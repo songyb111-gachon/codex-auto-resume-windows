@@ -1,50 +1,74 @@
-//! Rust twin of tests/test_source.py LocalSourceTests `test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_
-//! be_stated_is_unknown` (rust/LEDGER-DIFFS-REVIEW.md D1), which the core proxy cannot carry: it patches `Path.stat` to
-//! raise PermissionError for the rollout, and car-codex states the file with std::fs, which no patch reaches. Nor can a
-//! file on this PC stand in: std's `metadata` opens with no access asked (an ACL that denies reading the attributes
-//! does not stop it) and lists the folder on a sharing violation, and car-codex has no seam before it. Held here on
-//! car-codex's own source, as twin_null_never_told.rs holds P14: in `activity` the rollout's metadata that is not
-//! there skips the conversation (FileNotFoundError: nothing Codex could still be projecting), and any other failure
-//! answers unknown for all three (the reference's `except (OSError, ValueError): return unknown`, codex/history.py
-//! 668-675) - never history True, never a skip.
+//! Exercise activity against valid history and state databases with the rollout stat handed in.
+use car_codex::{LocalSource, system::PolicyOs};
+use car_machine::json::Value;
+use rusqlite::Connection;
+use std::{cell::Cell, fs, io, path::PathBuf, sync::Arc};
 
-fn source() -> String {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/source/turns.rs");
-    std::fs::read_to_string(&path).expect("car-codex's source.rs")
+const THREAD: &str = "0a1b2c3d-0001-7000-8000-00000000000a";
+
+struct Home(PathBuf);
+impl Drop for Home {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
 }
 
 #[test]
 fn a_rollout_that_cannot_be_stated_is_unknown_and_one_not_there_is_skipped() {
-    let text = source();
-    let activity = &text[text.find("    pub fn activity(").expect("activity")..];
-    let activity = &activity[..activity
-        .find(
-            "
-    }
-",
+    let home = Home(std::env::temp_dir().join(format!("car-stat-unknown-{}", std::process::id())));
+    fs::create_dir_all(home.0.join("sessions")).unwrap();
+    let rollout = home
+        .0
+        .join("sessions")
+        .join(format!("rollout-{THREAD}.jsonl"));
+    let state = Connection::open(home.0.join("state_5.sqlite")).unwrap();
+    state
+        .execute_batch(
+            "CREATE TABLE threads(id,rollout_path,source,thread_source,archived,history_mode)",
         )
-        .expect("activity's end")];
+        .unwrap();
+    state
+        .execute(
+            "INSERT INTO threads VALUES(?,?,'vscode','user',0,'paginated')",
+            [THREAD, rollout.to_str().unwrap()],
+        )
+        .unwrap();
+    let history = Connection::open(home.0.join("thread_history_1.sqlite")).unwrap();
+    history.execute_batch("CREATE TABLE thread_turns(thread_id,turn_id,status,error_json,started_at,completed_at,rollout_ordinal,first_user_item_id);
+        CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json);
+        CREATE TABLE thread_history_projection_state(thread_id,next_rollout_byte_offset)").unwrap();
+    drop((state, history));
+    let reader = LocalSource::new(Arc::new(PolicyOs), home.0.to_str().unwrap(), None).unwrap();
+    let threads = [THREAD.to_owned()];
+    let now = Value::from(1_790_000_000);
+    let recent = Value::from(60);
+    let booted = Value::Null;
+    // An unprojected, present rollout is known to be behind.
+    fs::write(&rollout, b"{}\n").unwrap();
     assert_eq!(
-        activity.matches("std::fs::metadata(&path)").count(),
-        1,
-        "activity states the rollout once"
+        reader
+            .activity(&threads, &now, &recent, &booted)
+            .unwrap()
+            .get("history"),
+        Some(&Value::Bool(false))
     );
-    let at = activity
-        .find("let facts = match std::fs::metadata(&path) {")
-        .expect("the rollout stated");
-    let arms = &activity[at..];
-    let arms = &arms[..arms.find("};").expect("the match's end")];
-    let gone = arms
-        .find("Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,")
-        .unwrap_or_else(|| panic!("a rollout not there is skipped: {arms}"));
-    let other = arms
-        .find("Err(_) => return Ok(unknown()),")
-        .unwrap_or_else(|| panic!("any other failure is unknown: {arms}"));
-    assert!(gone < other, "NotFound is decided first: {arms}");
-    assert_eq!(arms.matches("Err(").count(), 2, "no third answer: {arms}");
-    // And `unknown` is None for all three, as the reference's.
-    assert!(
-        text.contains("let unknown = || result(Value::Null, Value::Null, Value::Null);"),
-        "unknown answers None for history, running and queued"
-    );
+    fs::remove_file(&rollout).unwrap();
+    // A missing file and an inaccessible file have different meanings even when exists() would say false.
+    for (kind, expected) in [
+        (io::ErrorKind::PermissionDenied, Value::Null),
+        (io::ErrorKind::NotFound, Value::Bool(true)),
+    ] {
+        let calls = Cell::new(0);
+        let answer = reader
+            .activity_with_stat(&threads, &now, &recent, &booted, &|path| {
+                assert_eq!(PathBuf::from(path), rollout);
+                calls.set(calls.get() + 1);
+                Err(io::Error::from(kind))
+            })
+            .unwrap();
+        assert_eq!(calls.get(), 1, "the rollout must be stated");
+        assert_eq!(answer.get("history"), Some(&expected), "{kind:?}");
+        assert_eq!(answer.get("running"), Some(&Value::Null));
+        assert_eq!(answer.get("queued"), Some(&Value::Null));
+    }
 }

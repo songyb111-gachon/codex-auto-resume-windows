@@ -40,6 +40,7 @@ fn not_checked_note(why: &str) -> &'static str {
         "conversation_off" => "recovery is off for this conversation",
         "observe_only" => "Observe only is on",
         "quiet_hours" => "it is quiet hours",
+        "settings_unreadable" => "the settings file could not be read",
         _ => "Windows reports no internet",
     }
 }
@@ -384,19 +385,28 @@ impl Control {
     /// `_not_checked(store, record, now)`: what would stop the watcher reading usage for `record` now, or None.
     fn not_checked(&self, store: &Store, row: &Row, now: f64) -> Res<Option<&'static str>> {
         let stored = store.settings().map_err(from_store)?;
-        let values = self
-            .get_settings()
-            .map(Value::Object)
-            .unwrap_or_else(|_| Value::Object(Map::new()));
-        let enabled = pyval::truthy(get(&stored, "enabled")) && !self.managed().disable_auto_resume;
+        let held = self.managed();
+        let os = self.host.os();
+        let Ok(own) = car_policy::settings::read(&*os, &self.settings_path()) else {
+            return Ok(Some("settings_unreadable"));
+        };
+        let values = Value::Object(car_policy::settings::managed::clamp(&own, &held));
+        let enabled = pyval::truthy(get(&stored, "enabled")) && !held.disable_auto_resume;
         let thread = text_of(row, "thread_id").unwrap_or_default();
         let conversation_on = store.thread_enabled(thread).map_err(from_store)?;
         let observing = stored.get("observe_only").is_some_and(pyval::truthy)
             || pyval::get(&values, "observe_only").is_ok_and(pyval::truthy);
         let clock = self.host.local_clock();
-        let quiet = quiet::quiet_until(&Value::Float(now), &values, &*clock)
-            .map_err(|class| Failure::Other(class.to_owned()))?
-            .is_some();
+        let mut quiet = false;
+        for source in car_policy::settings::managed::quiet_sources(&Value::Object(own), &held) {
+            if quiet::quiet_until(&Value::Float(now), &source, &*clock)
+                .map_err(|class| Failure::Other(class.to_owned()))?
+                .is_some()
+            {
+                quiet = true;
+                break;
+            }
+        }
         if let Some(stopped) = gates::usage_read_stopped(enabled, conversation_on, observing, quiet)
         {
             return Ok(Some(stopped));
@@ -708,7 +718,7 @@ impl Control {
             let store = self.open_current()?;
             bound_record(&store, &key, &thread)?
         };
-        let values = self.get_settings()?;
+        let values = self.stored_settings()?;
         let others =
             crate::records::other_homes(self, values.get(homes::FIELD).unwrap_or(&Value::Null));
         let mut readers: Vec<(Str, Option<car_codex::source::LocalSource>)> = Vec::new();
@@ -753,18 +763,16 @@ impl Control {
                 "project_unreadable",
             );
         }
-        let stored = Value::Object(self.stored_settings()?);
-        let changes = match projects::rule(&stored, &project, always) {
-            Ok(changes) => changes,
-            Err("ValueError") => {
-                return refuse(
+        let saved =
+            self.edit_settings(|stored| match projects::rule(stored, &project, always) {
+                Ok(changes) => Ok(changes),
+                Err("ValueError") => refuse(
                     format!("at most {} projects can be listed", projects::MAX_KEYS),
                     "too_many_projects",
-                );
-            }
-            Err(class) => return Err(Failure::Other(class.to_owned())),
-        };
-        let saved = Value::Object(self.update_settings(&changes)?);
+                ),
+                Err(class) => Err(Failure::Other(class.to_owned())),
+            })?;
+        let saved = Value::Object(saved);
         let allowed = projects::allows(&saved, &project);
         let mut held = Value::from(0);
         if !allowed {

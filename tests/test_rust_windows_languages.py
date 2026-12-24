@@ -19,6 +19,8 @@ from pathlib import Path
 import re
 import unittest
 
+from rustscan import Tree, product_text
+
 ROOT = Path(__file__).resolve().parents[1]
 CRATES = ROOT / "rust" / "crates"
 ADVANCED = ROOT / "advanced" / "rust" / "crates"
@@ -34,22 +36,20 @@ READER = "car_platform::languages::preferred_ui_languages"
 
 
 def product(path: Path) -> str:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    for index, line in enumerate(lines):
-        if line.strip() == "#[cfg(test)]":
-            following = next((each.strip() for each in lines[index + 1:] if each.strip()), "")
-            if following.startswith(("mod ", "pub mod ")):
-                return "\n".join(lines[:index])
-    return "\n".join(lines)
+    return product_text(path.read_text(encoding="utf-8"))
 
 
 class WindowsLanguagesTests(unittest.TestCase):
     def test_no_language_choice_is_handed_an_empty_list(self):
         found, kept = [], {}
+        tree = Tree(ROOT)
         for crate in sorted(CRATES.iterdir()) + sorted(ADVANCED.iterdir()):
             if crate.name == "car-harness" or not (crate / "src").is_dir():
                 continue
+            tests = tree.test_files(crate.relative_to(ROOT).as_posix())
             for source in sorted((crate / "src").rglob("*.rs")):
+                if source.relative_to(ROOT).as_posix() in tests:
+                    continue
                 text = re.sub(r"\s+", " ", product(source))
                 name = source.relative_to(ROOT).as_posix()
                 matches = [match.group(0) for match in EMPTY.finditer(text)]

@@ -183,6 +183,22 @@ impl LocalSource {
             placed.push(rollout::placed(&row.dict(), &Value::from(thread_id), index));
         }
         sort_by_ordinal(&mut placed)?;
+        let (slots, order) = Self::orders(&chain);
+        if slots != order {
+            // Keep each part's sorted rows together in time order. The stored
+            // ordinal still names its original slot. Missing ordinals stay last.
+            let ranks: Vec<_> = slots
+                .iter()
+                .map(|id| order.iter().position(|part| part == id))
+                .collect();
+            placed.sort_by_key(|row| {
+                row.get("rollout_ordinal")
+                    .and_then(whole)
+                    .and_then(|n| usize::try_from(n.div_euclid(SPAN)).ok())
+                    .and_then(|slot| ranks.get(slot).copied().flatten())
+                    .unwrap_or(usize::MAX)
+            });
+        }
         placed.iter().map(|row| Ok(later_turn(row)?)).collect()
     }
 }

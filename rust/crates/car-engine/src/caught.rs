@@ -54,8 +54,13 @@ impl car_scheduler::Store for Caught<dyn Store> {
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool> {
         car_scheduler::caught(|| self.0.release_withdrawn(interruption_id, now, proofs))
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>> {
-        car_scheduler::caught(|| self.0.records_in(states, home_key))
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
+        car_scheduler::caught(|| self.0.records_where(states, home_key, wanted))
     }
 }
 
@@ -193,14 +198,21 @@ impl Store for Caught<dyn Store> {
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value> {
         car_scheduler::caught(|| self.0.usage_check_taken(interruption_id))
     }
-    fn usage_checked(
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Row>> {
-        car_scheduler::caught(|| self.0.usage_checked(interruption_id, now, read, source))
+        car_scheduler::caught(|| self.0.usage_answered(interruption_id, asked, now, read))
+    }
+    fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> bool {
+        car_scheduler::caught(|| Ok(self.0.usage_check_done(interruption_id, asked, now)))
+            .unwrap_or(false)
+    }
+    fn retried_at(&self, interruption_id: &str, at: f64) -> bool {
+        car_scheduler::caught(|| Ok(self.0.retried_at(interruption_id, at))).unwrap_or(true)
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         car_scheduler::caught(|| self.0.early_check_asked(now))

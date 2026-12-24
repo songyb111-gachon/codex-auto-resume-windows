@@ -14,6 +14,8 @@
 //! Everything is read-only: the connections are opened `mode=ro` with `query_only`, and nothing here writes to Codex.
 //! Held to the reference by `tests/rustdiff/diffs_codex_*.py` against v0.6.26-beta.2.
 
+#![forbid(unsafe_code)]
+
 pub mod appserver;
 pub mod chains;
 pub mod compat;
@@ -37,6 +39,7 @@ pub mod transport;
 pub mod unknown;
 pub mod usage;
 pub mod values;
+mod wait;
 pub mod workspace;
 
 pub use errors::{Error, Result, SourceError};

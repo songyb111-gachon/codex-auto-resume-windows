@@ -340,6 +340,13 @@ impl Handle<'_> {
         is_on(self.on)
     }
 
+    /// Whether it was turned off since the tick (its own stored state says off, read afresh). `is_on` is what the tick
+    /// read, and an errand can run for minutes after it: asked right before an errand acts. What it did is still
+    /// written down as before, by `is_on`.
+    pub fn turned_off(&self) -> Result<bool> {
+        self.state.turned_off_now(self.capability)
+    }
+
     /// `writing(call)`: refused unless on.
     fn writing(&self) -> Result<()> {
         if self.is_on() { Ok(()) } else { Err(not_on()) }

@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use car_machine::json::Str;
 use car_machine::json::Value;
 use rusqlite::Connection;
 
@@ -16,9 +17,11 @@ use crate::machine::ids;
 use crate::machine::vocab::{CLAIMED, IN_FLIGHT, OBSERVING, V2_STATES, WAITING, WATCHED};
 use crate::schema::{MARK, TABLES_V4, TABLES_V5, create_interruptions_named, table_set, tables};
 use crate::session::{Links, connect, utc_stamp, wall_clock};
+use crate::tx::{Begin, Tx};
 use crate::validate::validated_record;
 use crate::value::{
-    Row, execute, get, int, integer, key, marks, number, rows, set, string, text, text_of, words,
+    Row, execute, get, int, integer, key, marks, number, rows, set_lit, string, text, text_of,
+    words,
 };
 
 /// What each schema-3 state means to a schema-2 reader.
@@ -92,8 +95,8 @@ fn downgrade_open(connection: &Connection, state_dir: &Path, target: i64, now: f
     let version = integer(connection, "PRAGMA user_version", &[])?;
     if (1..=target).contains(&version) {
         let mut report = Row::new();
-        report.insert(key("changed"), Value::Bool(false));
-        report.insert(key("rows"), Value::Null);
+        report.insert(Str::lit("changed"), Value::Bool(false));
+        report.insert(Str::lit("rows"), Value::Null);
         return Ok(report);
     }
     if !matches!(version, 3..=5) {
@@ -110,7 +113,7 @@ fn downgrade_open(connection: &Connection, state_dir: &Path, target: i64, now: f
         "VACUUM INTO ?",
         &[string(&backup.to_string_lossy())],
     )?;
-    execute(connection, "BEGIN IMMEDIATE", &[])?;
+    let tx = Tx::begin(connection, Begin::Immediate)?;
     let outcome = (|| -> Result<Row> {
         if integer(connection, "PRAGMA user_version", &[])? != version {
             return Err(Error::store(
@@ -118,7 +121,7 @@ fn downgrade_open(connection: &Connection, state_dir: &Path, target: i64, now: f
             ));
         }
         let mut report = Row::new();
-        report.insert(key("changed"), Value::Bool(true));
+        report.insert(Str::lit("changed"), Value::Bool(true));
         if version == 5 {
             for (name, value) in to_v4(connection, now)? {
                 report.insert(name, value);
@@ -130,25 +133,30 @@ fn downgrade_open(connection: &Connection, state_dir: &Path, target: i64, now: f
                 report.insert(name, value);
             }
             let total = count(&report, "made_final") + fours;
-            set(&mut report, "made_final", int(total));
+            set_lit(&mut report, "made_final", int(total));
         }
         let kept = if target == 2 {
             to_v2(connection)?
         } else {
             integer(connection, "SELECT count(*) FROM interruptions", &[])?
         };
-        report.insert(key("rows"), int(kept));
+        report.insert(Str::lit("rows"), int(kept));
         execute(connection, &format!("PRAGMA user_version={target}"), &[])?;
         if integer(connection, "PRAGMA application_id", &[])? & 0xFFFF_0000 == MARK {
             execute(connection, "PRAGMA application_id=0", &[])?;
         }
-        execute(connection, "COMMIT", &[])?;
         Ok(report)
     })();
-    if outcome.is_err() && !connection.is_autocommit() {
-        execute(connection, "ROLLBACK", &[])?;
+    match outcome {
+        Ok(report) => {
+            tx.commit()?;
+            Ok(report)
+        }
+        Err(error) => {
+            tx.rollback()?;
+            Err(error)
+        }
     }
-    outcome
 }
 
 fn count(report: &Row, name: &str) -> i64 {
@@ -193,9 +201,9 @@ fn to_v4(connection: &Connection, now: f64) -> Result<Row> {
         &[],
     )?;
     let mut report = Row::new();
-    report.insert(key("made_final"), int(0));
+    report.insert(Str::lit("made_final"), int(0));
     if extra != 0 {
-        report.insert(key("extra_home_rows"), int(extra));
+        report.insert(Str::lit("extra_home_rows"), int(extra));
     }
     let (waiting, observing) = (words(WAITING), words(OBSERVING));
     let mut made = 0;
@@ -219,7 +227,7 @@ fn to_v4(connection: &Connection, now: f64) -> Result<Row> {
         ),
         &parameters,
     )?;
-    set(&mut report, "made_final", int(made as i64));
+    set_lit(&mut report, "made_final", int(made as i64));
     for (new, old) in NEW_WITHDRAWALS {
         execute(
             connection,
@@ -258,7 +266,7 @@ fn to_v3(connection: &Connection, now: f64) -> Result<Row> {
     let found: Vec<Row> = rows(connection, "SELECT * FROM interruptions", &[])?
         .into_iter()
         .map(|mut row| {
-            set(&mut row, "home_key", string(""));
+            set_lit(&mut row, "home_key", string(""));
             validated_record(row)
         })
         .collect::<Result<_>>()?;
@@ -341,11 +349,11 @@ fn to_v3(connection: &Connection, now: f64) -> Result<Row> {
             &[string(thread)],
         )?;
     }
-    set(&mut report, "short_markers", int(short));
-    set(&mut report, "made_final", int(made));
-    set(&mut report, "postponed", int(postponed));
-    set(&mut report, "conversations_off", int(held.len() as i64));
-    set(&mut report, "unfollowed_off", int(unfollowed.len() as i64));
+    set_lit(&mut report, "short_markers", int(short));
+    set_lit(&mut report, "made_final", int(made));
+    set_lit(&mut report, "postponed", int(postponed));
+    set_lit(&mut report, "conversations_off", int(held.len() as i64));
+    set_lit(&mut report, "unfollowed_off", int(unfollowed.len() as i64));
     if crate::value::truthy(&crate::value::scalar(
         connection,
         "SELECT observe_only FROM settings WHERE singleton=1",
@@ -356,7 +364,7 @@ fn to_v3(connection: &Connection, now: f64) -> Result<Row> {
             "UPDATE settings SET enabled=0 WHERE singleton=1",
             &[],
         )?;
-        set(&mut report, "observe_only_paused", Value::Bool(true));
+        set_lit(&mut report, "observe_only_paused", Value::Bool(true));
     }
     execute(connection, "DROP TABLE notices", &[])?;
     for (table, name, _) in SCHEMA_4_COLUMNS.iter().rev() {

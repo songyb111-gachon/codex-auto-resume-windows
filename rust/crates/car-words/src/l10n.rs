@@ -8,16 +8,12 @@
 //! * **What happens to a key a translator has not reached yet** - English is the source and every other catalog is a
 //!   layer over it, so a missing key is impossible at runtime.
 //!
-//! The catalogs are JSON in `locales/` beside this crate, embedded in the program (they are copies of the
-//! Python's, held to them by `tests/rustdiff/diffs_leaves_words.py`). Nothing here reaches the network.
+//! The catalogs are compiled from the JSON files in `locales/` beside this crate. Nothing here reaches the network.
 
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use car_machine::compat::decode;
 use car_machine::json::Value;
 use car_machine::pytext::{py_str, strip};
-use indexmap::IndexMap;
 
 use crate::bidi_tables::{ARABIC_LETTER, LEFT_TO_RIGHT, RIGHT_TO_LEFT as RIGHT_TO_LEFT_CLASS};
 use crate::vocab_gen::l10n as table;
@@ -36,137 +32,67 @@ pub const RIGHT_TO_LEFT: &[&str] = table::RIGHT_TO_LEFT;
 pub const SYSTEM: &str = table::SYSTEM;
 pub const CHOICES: &[&str] = table::CHOICES;
 
-/// A catalog file is not usable. Raised at load time, never at lookup time.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CatalogError(pub String);
+pub use crate::catalog_data::{Catalog, CatalogError, placeholders, read_catalog};
 
-impl std::fmt::Display for CatalogError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+struct CompiledTexts {
+    blob: &'static str,
+    offsets: &'static [u32],
+}
+
+impl CompiledTexts {
+    fn get(&self, index: usize) -> &'static str {
+        let start = self.offsets[index] as usize;
+        let end = self.offsets[index + 1] as usize - 1;
+        &self.blob[start..end]
     }
 }
 
-impl std::error::Error for CatalogError {}
-
-/// A catalog: keys in the order the file (and then each layer's new keys) gives them.
-pub type Catalog = IndexMap<String, String>;
-
-macro_rules! sources {
-    ($($locale:literal),* $(,)?) => {
-        &[$(($locale, include_str!(concat!("../locales/", $locale, ".json")))),*]
-    };
+struct CompiledCatalog {
+    locale: &'static str,
+    keys: &'static [u16],
+    values: CompiledTexts,
+    sorted: &'static [u16],
 }
 
-/// Each shipped catalog's file, as embedded.
-pub const SOURCES: &[(&str, &str)] = sources![
-    "en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru", "it", "tr", "pl", "uk",
-    "vi", "id", "ar", "he", "fa", "cs", "hu", "th"
-];
-
-fn source(locale: &str) -> Option<&'static str> {
-    SOURCES
-        .iter()
-        .find(|(name, _)| *name == locale)
-        .map(|(_, text)| *text)
-}
-
-/// `repr()` of a short text, as the Python's messages quote a key.
-fn quoted(text: &str) -> String {
-    let single = text.contains('\'') && !text.contains('"');
-    let quote = if single { '"' } else { '\'' };
-    let mut out = String::from(quote);
-    for each in text.chars() {
-        match each {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c if c.is_control() => out.push_str(&format!("\\x{:02x}", c as u32)),
-            c => out.push(c),
-        }
+impl CompiledCatalog {
+    fn entries(&self) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
+        self.keys
+            .iter()
+            .enumerate()
+            .map(|(index, &key)| (KEYS.get(usize::from(key)), self.values.get(index)))
     }
-    out.push(quote);
-    out
-}
 
-/// `read_catalog(path)` for the bytes of one file named `name`: UTF-8 JSON, one object, every value text, no key twice.
-pub fn read_catalog(name: &str, raw: &[u8]) -> Result<Catalog, CatalogError> {
-    let not_json = |why: &str| CatalogError(format!("{name} is not JSON ({why})"));
-    if raw.starts_with(b"\xEF\xBB\xBF") {
-        return Err(not_json("Unexpected UTF-8 BOM"));
+    fn get(&self, key: &str) -> Option<&'static str> {
+        let index = self
+            .sorted
+            .binary_search_by_key(&key, |&i| KEYS.get(usize::from(self.keys[usize::from(i)])))
+            .ok()?;
+        Some(self.values.get(usize::from(self.sorted[index])))
     }
-    let loaded = match decode(raw, usize::MAX) {
-        Ok(value) => value,
-        Err(refused) if refused.code == "duplicate_key" => {
-            return Err(CatalogError("duplicate key".into()));
-        }
-        Err(refused) => return Err(not_json(refused.code)),
-    };
-    let Value::Object(map) = loaded else {
-        return Err(CatalogError(format!(
-            "{name} does not hold an object of key to string"
-        )));
-    };
-    let mut found = Catalog::with_capacity(map.len());
-    for (key, value) in &map {
-        let key = String::from_utf8_lossy(key.as_bytes()).into_owned();
-        match value {
-            Value::Str(text) => {
-                found.insert(key, String::from_utf8_lossy(text.as_bytes()).into_owned());
-            }
-            _ => {
-                return Err(CatalogError(format!(
-                    "{name}: {} is not text",
-                    quoted(&key)
-                )));
-            }
-        }
-    }
-    Ok(found)
 }
 
-fn read(locale: &str) -> Result<Catalog, CatalogError> {
-    let text =
-        source(locale).ok_or_else(|| CatalogError(format!("{locale}.json is unreadable")))?;
-    read_catalog(&format!("{locale}.json"), text.as_bytes())
+include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
+
+fn compiled(locale: &str) -> Option<&'static CompiledCatalog> {
+    CATALOGS.iter().find(|table| table.locale == locale)
 }
 
-fn cache() -> &'static Mutex<HashMap<String, Catalog>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Catalog>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn english() -> &'static CompiledCatalog {
+    &CATALOGS[0]
 }
 
-/// `catalog(locale)`: every key, in this locale where it exists and in English where it does not. Cached; a catalog
-/// that is missing, malformed or truncated is a packaging or translation fault the tests fail on, not a reason to take
-/// a window down, so the English underneath is what a person gets.
+/// Every catalog key in the order of the English source, overlaid with the chosen locale's words.
 pub fn catalog(locale: &str) -> Catalog {
-    with_catalog(locale, Catalog::clone)
-}
-
-/// `body` of the cached catalog of `locale` (`catalog`'s, without a copy: `text` reads one key of it).
-fn with_catalog<R>(locale: &str, body: impl FnOnce(&Catalog) -> R) -> R {
-    let locale = if LOCALES.contains(&locale) {
-        locale
-    } else {
-        DEFAULT
-    };
-    let mut kept = cache().lock().unwrap_or_else(PoisonError::into_inner);
-    if !kept.contains_key(locale) {
-        let mut found = read(DEFAULT).unwrap_or_default();
-        if locale != DEFAULT
-            && let Ok(layer) = read(locale)
-        {
-            for (key, value) in layer {
-                found.insert(key, value);
-            }
+    let mut result: Catalog = english()
+        .entries()
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect();
+    if let Some(selected) = compiled(locale).filter(|table| table.locale != DEFAULT) {
+        for (key, value) in selected.entries() {
+            result.insert(key.to_owned(), value.to_owned());
         }
-        kept.insert(locale.to_owned(), found);
     }
-    body(&kept[locale])
+    result
 }
 
 // ---------------------------------------------------------------- which language
@@ -327,38 +253,6 @@ pub fn offered_endonyms() -> Vec<(&'static str, &'static str)> {
 }
 
 // ---------------------------------------------------------------- strings
-/// `placeholders(value)`: the `{name}` placeholders in one string, a name being `[a-z_][a-z0-9_]*`; sorted, once each.
-pub fn placeholders(value: &str) -> Vec<String> {
-    let chars: Vec<char> = value.chars().collect();
-    let mut found: Vec<String> = Vec::new();
-    let mut at = 0;
-    while at < chars.len() {
-        if chars[at] == '{'
-            && chars
-                .get(at + 1)
-                .is_some_and(|each| each.is_ascii_lowercase() || *each == '_')
-        {
-            let mut end = at + 2;
-            while chars.get(end).is_some_and(|each| {
-                each.is_ascii_lowercase() || each.is_ascii_digit() || *each == '_'
-            }) {
-                end += 1;
-            }
-            if chars.get(end) == Some(&'}') {
-                let name: String = chars[at + 1..end].iter().collect();
-                if !found.contains(&name) {
-                    found.push(name);
-                }
-                at = end + 1;
-                continue;
-            }
-        }
-        at += 1;
-    }
-    found.sort();
-    found
-}
-
 /// `fill(value, **fields)`: `value` with every `{name}` the caller supplies filled in, one after another in the order
 /// given, and nothing else touched.
 pub fn fill(value: &str, fields: &[(&str, String)]) -> String {
@@ -371,10 +265,10 @@ pub fn fill(value: &str, fields: &[(&str, String)]) -> String {
 
 /// `text(key, locale, **fields)`: one string, formatted; a key the catalog lacks is a KeyError (`None`).
 pub fn text(key: &str, locale: &str, fields: &[(&str, String)]) -> Option<String> {
-    // The reference copies the whole catalog for each key (`dict(_CACHE[locale])`); one key is read from the cache.
-    with_catalog(locale, |found| {
-        found.get(key).map(|value| fill(value, fields))
-    })
+    compiled(locale)
+        .and_then(|table| table.get(key))
+        .or_else(|| english().get(key))
+        .map(|value| fill(value, fields))
 }
 
 /// `messages(locale)`: the plugin's own sentences in one locale, keyed without their `msg.` prefix.
@@ -455,13 +349,20 @@ pub fn available() -> Vec<&'static str> {
     LOCALES
         .iter()
         .copied()
-        .filter(|locale| source(locale).is_some())
+        .filter(|locale| compiled(locale).is_some())
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn source(locale: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("locales")
+            .join(format!("{locale}.json"));
+        std::fs::read_to_string(path).unwrap()
+    }
 
     fn none(_: &str) -> Option<String> {
         None
@@ -475,7 +376,25 @@ mod tests {
         for locale in LOCALES {
             let layered = catalog(locale);
             assert_eq!(layered.len(), english.len(), "{locale}");
-            assert!(read(locale).is_ok(), "{locale}");
+            let raw = read_catalog(&format!("{locale}.json"), source(locale).as_bytes()).unwrap();
+            let table = compiled(locale).unwrap();
+            assert_eq!(
+                table.entries().collect::<Vec<_>>(),
+                raw.iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect::<Vec<_>>()
+            );
+            let mut wanted = read_catalog("en.json", source("en").as_bytes()).unwrap();
+            for (key, value) in raw {
+                wanted.insert(key, value);
+            }
+            assert_eq!(
+                layered.iter().collect::<Vec<_>>(),
+                wanted.iter().collect::<Vec<_>>()
+            );
+            for (key, value) in wanted {
+                assert_eq!(text(&key, locale, &[]).as_deref(), Some(value.as_str()));
+            }
         }
     }
 
@@ -524,15 +443,14 @@ mod tests {
 
     #[test]
     fn a_panic_while_a_process_lock_is_held_leaves_the_words_readable() {
-        // D15: a panic caught at a boundary while the catalog cache or the preference is held poisons the lock; the
-        // next `strings`/`describe` must still read them (bridgefix B1), never panic in turn.
+        // D15: a boundary may poison the preference lock. Compiled catalogs remain readable,
+        // and the next preference read must recover from the poisoned lock.
         let poisoned = std::panic::catch_unwind(|| {
-            let _cache = cache().lock();
             let _preference = preference_cell().lock();
-            panic!("a panic under both locks");
+            panic!("a panic under the preference lock");
         });
         assert!(poisoned.is_err());
-        assert!(cache().is_poisoned() && preference_cell().is_poisoned());
+        assert!(preference_cell().is_poisoned());
         assert!(text("app.name", "en", &[]).is_some() || catalog("en").len() > 1000);
         let _ = preference();
     }

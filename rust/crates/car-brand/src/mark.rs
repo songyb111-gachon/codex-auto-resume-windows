@@ -121,6 +121,24 @@ pub fn icon_samples(size: i64, asked: &Samples) -> Py<Vec<Vec<Sample>>> {
         top_colour = rgb(first)?;
         bottom_colour = rgb(last)?;
     }
+    Ok(raster_samples(
+        size,
+        asked,
+        steps,
+        scale,
+        radius,
+        [top_colour, bottom_colour, mark],
+    ))
+}
+
+fn raster_samples(
+    size: i64,
+    asked: &Samples,
+    steps: i64,
+    scale: f64,
+    radius: f64,
+    [top_colour, bottom_colour, mark]: [[i64; 3]; 3],
+) -> Vec<Vec<Sample>> {
     let (inner, outer) = (shape("ring_inner"), shape("ring_outer"));
     let (start, end) = (
         shape("arc_start").to_radians(),
@@ -169,7 +187,7 @@ pub fn icon_samples(size: i64, asked: &Samples) -> Py<Vec<Vec<Sample>>> {
         }
         rows.push(row);
     }
-    Ok(rows)
+    rows
 }
 
 fn floor_div(a: i64, b: i64) -> i64 {

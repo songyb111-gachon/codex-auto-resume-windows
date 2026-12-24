@@ -17,7 +17,8 @@ use std::rc::Rc;
 use car_store::Store;
 
 use crate::fail::{Failed, Res, guarded};
-use crate::watchloop::{Adapter, TickEngine};
+use crate::waking::Sleeper;
+use crate::watchloop::{Adapter, TickEngine, World};
 
 /// How often a home that could not be watched is tried again, and how often a watched one is asked whether the
 /// ChatGPT app runs on it.
@@ -101,6 +102,25 @@ pub struct Homes {
     tried: Vec<(String, f64)>,
     swept: bool,
     exe: Option<String>,
+}
+
+/// Every engine of one watcher as `Waking` tells them of a sleep: the default home's holds what fell due in every home,
+/// under one notice, and each other one forgets what it read before.
+pub struct EveryHome<'a> {
+    pub default: &'a mut dyn Sleeper,
+    pub homes: &'a mut Homes,
+}
+
+impl Sleeper for EveryHome<'_> {
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
+        self.woken();
+        self.default.after_sleep(since, slept, woke)
+    }
+    fn woken(&mut self) {
+        for run in &mut self.homes.runs {
+            run.engine.woken();
+        }
+    }
 }
 
 /// `Path(text)`'s `str`.
@@ -344,13 +364,64 @@ impl Homes {
         Ok("watched")
     }
 
-    /// `tick()`: each home's engine; what fails costs that home alone.
-    pub fn tick(&mut self, app: &mut dyn HomesApp) {
-        for run in &mut self.runs {
-            if let Err(failed) = guarded(|| run.engine.tick()) {
+    /// `_other_homes(store)`: the other Codex homes' tick, after the default home's, `first` before each. What fails here
+    /// is logged and costs the default home nothing.
+    pub fn look(
+        &mut self,
+        world: &mut dyn World,
+        store: &Rc<Store>,
+        first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
+    ) -> Res<()> {
+        let result = guarded(|| {
+            self.sync(world, store)?;
+            self.tick(world, first)?;
+            self.requests_left(store, world.now())
+        });
+        match result {
+            Err(failed) if failed.newer() => Err(failed),
+            Err(failed) => {
+                world.record_failure("other Codex homes", &failed);
+                Ok(())
+            }
+            Ok(()) => Ok(()),
+        }
+    }
+
+    /// `tick()`: each home's engine; what fails costs that home alone. `first` is done before each: a look may take as
+    /// long as a send does, and this PC may have slept since the one before.
+    pub fn tick(
+        &mut self,
+        app: &mut dyn HomesApp,
+        first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
+    ) -> Res<()> {
+        for index in 0..self.runs.len() {
+            first(&*app, self)?;
+            if let Err(failed) = guarded(|| self.runs[index].engine.tick()) {
                 app.record_failure("tick of another Codex home", &failed);
             }
         }
+        Ok(())
+    }
+
+    /// A person's request to read usage for a recovery of a home no engine of this watcher looks at (its lock is another
+    /// watcher's, its folder cannot be read): taken and said not checked, once every home watched has had its look.
+    pub fn requests_left(&self, store: &Store, now: f64) -> Res<()> {
+        for key in store.usage_checks_asked(now)?.keys() {
+            let Some(key) = key.as_str() else {
+                continue;
+            };
+            let Some(row) = store.get(key)? else {
+                continue; // no recovery of any home: the default engine takes it
+            };
+            let home = match row.get("home_key") {
+                Some(Value::Str(home)) => home.as_str().unwrap_or_default(),
+                _ => "",
+            };
+            if !home.is_empty() && self.runs.iter().all(|run| run.key != home) {
+                store.usage_not_checked(key, now, "held")?;
+            }
+        }
+        Ok(())
     }
 
     pub fn watch_needed(&mut self) -> Res<bool> {

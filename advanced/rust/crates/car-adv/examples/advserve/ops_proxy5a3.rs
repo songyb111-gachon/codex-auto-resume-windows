@@ -29,7 +29,7 @@ use car_adv::engine::usagestop::UsageStop;
 use car_adv::engine::{chat, markerfree, promptqueue};
 use car_adv::state::calls::{self, Call};
 use car_machine::json::{Str, Value};
-use car_policy::plug::{Channel, HookFailed, View};
+use car_policy::plug::{Channel, HookFailed, Still, View};
 
 use crate::Fault;
 use crate::ops_proxy5a2::{AskGuard, preflight, thread_of};
@@ -49,8 +49,8 @@ struct Labelled {
 }
 
 impl Channel for Labelled {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
-        self.inner.send(thread_id, prompt, client_id)
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value {
+        self.inner.send(thread_id, prompt, client_id, still)
     }
     fn pools(&self) -> Result<bool, HookFailed> {
         self.inner.pools()
@@ -133,6 +133,7 @@ fn channel_send(line: &Value) -> Result<Value, Fault> {
         } else {
             None
         };
+    let guard = markerfree::Look::Within(guard);
     Ok(match field(line, "images") {
         Value::Array(items) => {
             let images = items

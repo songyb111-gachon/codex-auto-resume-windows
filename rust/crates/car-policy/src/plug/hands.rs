@@ -234,7 +234,7 @@ pub fn power_of(answer: &Value) -> Option<Value> {
         }
     }
     let mut out = Map::new();
-    out.insert(Str::from("tasks"), Value::from(word));
-    out.insert(Str::from("threads"), Value::Array(kept));
+    out.insert(Str::lit("tasks"), Value::from(word));
+    out.insert(Str::lit("threads"), Value::Array(kept));
     Some(Value::Object(out))
 }

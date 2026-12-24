@@ -129,10 +129,13 @@ dependencies = [
 name = "car-platform"
 version = "0.0.0"
 dependencies = [
+ "car-brand",
  "car-machine",
  "schannel",
  "serde_json",
  "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]
@@ -173,6 +176,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-ui"
+version = "0.0.0"
+dependencies = [
+ "car-brand",
+ "car-platform",
+ "car-words",
+ "serde_json",
+]
+
+[[package]]
 name = "car-watcher"
 version = "0.0.0"
 dependencies = [
@@ -195,6 +208,7 @@ version = "0.0.0"
 dependencies = [
  "car-machine",
  "indexmap",
+ "serde_json",
 ]
 
 [[package]]

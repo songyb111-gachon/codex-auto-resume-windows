@@ -168,8 +168,10 @@ impl Session {
         };
         for each in text.split('\n').skip(1) {
             // OLDSTYLE_AUTH: `auth=(.*)`, any case.
-            if each.len() >= 5 && each[..5].eq_ignore_ascii_case("auth=") {
-                put("auth".into(), each[5..].to_owned(), true);
+            if let Some((head, value)) = each.split_at_checked(5)
+                && head.eq_ignore_ascii_case("auth=")
+            {
+                put("auth".into(), value.to_owned(), true);
                 continue;
             }
             // `(?P<feature>[A-Za-z0-9][A-Za-z0-9\-]*) ?`
@@ -601,14 +603,7 @@ pub struct Timed {
 
 impl Timed {
     fn left(&self) -> std::io::Result<Duration> {
-        let left = self.deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                "the time in all is up",
-            ));
-        }
-        Ok(left.min(self.limit))
+        Ok(left_until(self.deadline)?.min(self.limit))
     }
 }
 
@@ -632,25 +627,68 @@ impl Write for Timed {
     }
 }
 
+/// What is left until `deadline`, or a timeout's error once it has come.
+fn left_until(deadline: Instant) -> std::io::Result<Duration> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "the time in all is up",
+        ));
+    }
+    Ok(left)
+}
+
+/// A host's addresses, asked on a thread of its own: Windows' resolver takes no time limit, and one that does not answer
+/// is left behind at `deadline` - the courier's process ends soon after.
+fn resolved(
+    deadline: Instant,
+    ask: impl FnOnce() -> std::io::Result<Vec<std::net::SocketAddr>> + Send + 'static,
+) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    let (told, answer) = std::sync::mpsc::channel();
+    std::thread::Builder::new().spawn(move || {
+        // D15: a panic ends this thread alone; nothing told is read as no answer
+        let _ = car_machine::caught::catch(|| told.send(ask()));
+    })?;
+    answer
+        .recv_timeout(left_until(deadline)?)
+        .unwrap_or_else(|_| Err(std::io::ErrorKind::TimedOut.into()))
+}
+
+/// The first of `addresses` that answers, each given at most `limit` and all together no more than is left until
+/// `deadline`: a name with many dead addresses does not hold the outbox for each in turn.
+fn first_connected<T>(
+    addresses: &[std::net::SocketAddr],
+    limit: Duration,
+    deadline: Instant,
+    connect: &dyn Fn(&std::net::SocketAddr, Duration) -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let mut last = std::io::Error::other("no address");
+    for address in addresses {
+        match connect(address, left_until(deadline)?.min(limit)) {
+            Ok(stream) => return Ok(stream),
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
+}
+
 impl Wire for TcpWire {
     fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>> {
         let limit = Duration::from_secs(timeout.max(1) as u64);
         let stream = match self.loopback {
             Some(port) => TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), limit)?,
             None => {
-                use std::net::ToSocketAddrs;
-                let mut last = std::io::Error::other("no address");
-                let mut made = None;
-                for address in (host, port).to_socket_addrs()? {
-                    match TcpStream::connect_timeout(&address, limit) {
-                        Ok(stream) => {
-                            made = Some(stream);
-                            break;
-                        }
-                        Err(error) => last = error,
-                    }
-                }
-                made.ok_or(last)?
+                let asked = (host.to_owned(), port);
+                let addresses = resolved(self.deadline, move || {
+                    std::net::ToSocketAddrs::to_socket_addrs(&asked).map(Iterator::collect)
+                })?;
+                first_connected(
+                    &addresses,
+                    limit,
+                    self.deadline,
+                    &TcpStream::connect_timeout,
+                )?
             }
         };
         Ok(Box::new(Timed {
@@ -677,213 +715,4 @@ impl Wire for TcpWire {
 }
 
 #[cfg(test)]
-mod tests {
-    //! The time in all after STARTTLS and at QUIT (audit4 J2), as test_advanced_courier_mail_tls_time's server holds
-    //! it: a loopback server that answers at once but trickles one reply - the second EHLO or QUIT - a line every 0.1 s
-    //! for 6 s. Each case runs ten times: a cut that holds only most of the time (proxy5b step 0: the timer's shutdown
-    //! of a duplicated socket let the trickle run its whole 6 s in about one run of five) fails here.
-    use super::*;
-    use std::net::TcpListener;
-
-    fn serve(slow: &'static str) -> u16 {
-        let server = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = server.local_addr().unwrap().port();
-        std::thread::spawn(move || {
-            for client in server.incoming().flatten() {
-                std::thread::spawn(move || answer(client, slow));
-            }
-        });
-        port
-    }
-
-    fn trickle(client: &mut TcpStream, code: u32) {
-        let ends = Instant::now() + Duration::from_secs(6);
-        while Instant::now() < ends {
-            if client
-                .write_all(format!("{code}-still answering\r\n").as_bytes())
-                .is_err()
-            {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-    }
-
-    fn answer(mut client: TcpStream, slow: &str) {
-        let mut reader = BufReader::new(client.try_clone().unwrap());
-        let mut tls = false;
-        if slow == "refuse" {
-            // a greeting that refuses: smtplib's SMTPConnectError, raised before it names this PC
-            let _ = client.write_all(b"554 not here\r\n");
-            std::thread::sleep(Duration::from_millis(200));
-            return;
-        }
-        let _ = client.write_all(b"220 hello\r\n");
-        if slow == "silent" {
-            // the greeting, then nothing for 12 s - past smtplib's own timeout of 10 s a read
-            std::thread::sleep(Duration::from_secs(12));
-            return;
-        }
-        loop {
-            let mut line = Vec::new();
-            if reader.read_until(b'\n', &mut line).unwrap_or(0) == 0 {
-                return;
-            }
-            let verb = String::from_utf8_lossy(&line)
-                .split(' ')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_uppercase();
-            let said: &[u8] = match verb.as_str() {
-                "EHLO" | "HELO" => {
-                    if tls && slow == "ehlo_after_tls" {
-                        trickle(&mut client, 250);
-                    }
-                    if tls {
-                        b"250-hello\r\n250 AUTH PLAIN\r\n"
-                    } else {
-                        b"250-hello\r\n250 STARTTLS\r\n"
-                    }
-                }
-                "STARTTLS" => {
-                    tls = true;
-                    b"220 go ahead\r\n"
-                }
-                "AUTH" => b"235 accepted\r\n",
-                "MAIL" | "RCPT" => b"250 ok\r\n",
-                "DATA" => {
-                    let _ = client.write_all(b"354 go on\r\n");
-                    loop {
-                        let mut body = Vec::new();
-                        if reader.read_until(b'\n', &mut body).unwrap_or(0) == 0 || body == b".\r\n"
-                        {
-                            break;
-                        }
-                    }
-                    b"250 queued\r\n"
-                }
-                "QUIT" => {
-                    if slow == "quit" {
-                        trickle(&mut client, 221);
-                    }
-                    let _ = client.write_all(b"221 bye\r\n");
-                    return;
-                }
-                _ => b"250 ok\r\n",
-            };
-            if client.write_all(said).is_err() {
-                return;
-            }
-        }
-    }
-
-    fn settings() -> car_machine::json::Value {
-        car_machine::json::from_str(
-            r#"{"host": "mail.example.invalid", "port": 587, "user": "example", "password": "example-password",
-                "from": "example@example.invalid", "to": "example@example.invalid"}"#,
-        )
-        .unwrap()
-    }
-
-    fn mail_on(
-        slow: &'static str,
-    ) -> (
-        Result<&'static str, crate::courier::http::Failure>,
-        Duration,
-    ) {
-        let port = serve(slow);
-        let wire = TcpWire::new("pc.example.test".into(), Some(port), Duration::from_secs(1));
-        let started = Instant::now();
-        let said = crate::courier::channels::mail(&settings(), "test", "words", &wire);
-        (said, started.elapsed())
-    }
-
-    #[test]
-    fn a_reply_that_never_ends_after_starttls_is_cut_at_the_time_in_all() {
-        for _ in 0..10 {
-            let (said, took) = mail_on("ehlo_after_tls");
-            assert_eq!(
-                said.err()
-                    .and_then(|failure| failure.word().map(str::to_owned)),
-                Some("timeout".to_owned())
-            );
-            assert!(took < Duration::from_secs(3), "{took:?}");
-        }
-    }
-
-    /// A server that greets and then says nothing: the read waiting for EHLO's reply returns at the time in all, not
-    /// at its own timeout of 10 s (the timer's shutdown, which waited for that read, made it 10 s or more each time).
-    #[test]
-    fn a_read_that_waits_on_a_silent_server_returns_at_the_time_in_all() {
-        for _ in 0..3 {
-            let (said, took) = mail_on("silent");
-            assert_eq!(
-                said.err()
-                    .and_then(|failure| failure.word().map(str::to_owned)),
-                Some("timeout".to_owned())
-            );
-            assert!(took < Duration::from_secs(3), "{took:?}");
-        }
-    }
-
-    #[test]
-    fn a_quit_that_never_ends_is_cut_at_the_time_in_all() {
-        for _ in 0..10 {
-            let (said, took) = mail_on("quit");
-            assert_eq!(said.ok(), Some("2xx"));
-            assert!(took < Duration::from_secs(3), "{took:?}");
-        }
-    }
-
-    /// The wire's `local_hostname` asked, counted: car-adv's TcpWire under it.
-    struct Named {
-        inner: TcpWire,
-        asked: std::sync::atomic::AtomicUsize,
-    }
-
-    impl Wire for Named {
-        fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>> {
-            self.inner.connect(host, port, timeout)
-        }
-        fn secure(
-            &self,
-            stream: Box<dyn Stream>,
-            host: &str,
-        ) -> Result<Box<dyn Stream>, Handshake> {
-            self.inner.secure(stream, host)
-        }
-        fn local_hostname(&self) -> String {
-            self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            self.inner.local_hostname()
-        }
-    }
-
-    fn named_on(
-        slow: &'static str,
-    ) -> (Result<&'static str, crate::courier::http::Failure>, usize) {
-        let port = serve(slow);
-        let wire = Named {
-            inner: TcpWire::new("pc.example.test".into(), Some(port), Duration::from_secs(1)),
-            asked: std::sync::atomic::AtomicUsize::new(0),
-        };
-        let said = crate::courier::channels::mail(&settings(), "test", "words", &wire);
-        (said, wire.asked.load(std::sync::atomic::Ordering::SeqCst))
-    }
-
-    /// smtplib names this PC (`socket.getfqdn()`, slow on some networks) only once `connect` has read a 220: a
-    /// greeting that refuses asks no name (fails with the name read as the session is made, before the greeting).
-    #[test]
-    fn the_name_is_asked_only_after_the_greeting() {
-        let (said, asked) = named_on("refuse");
-        assert_eq!(
-            said.err()
-                .and_then(|failure| failure.word().map(str::to_owned)),
-            Some("4xx".to_owned())
-        );
-        assert_eq!(asked, 0);
-        let (said, asked) = named_on("quit");
-        assert_eq!(said.ok(), Some("2xx"));
-        assert!(asked >= 1, "{asked}");
-    }
-}
+mod tests;

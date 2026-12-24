@@ -28,6 +28,29 @@ enum Program<'a> {
     Dll(&'a str),
 }
 
+/// The manifest every executable of ours carries (FLOW-7, PLAT-7, PLAT-8): it runs as the signed-in user and is never
+/// raised - Windows' installer detection would ask for administrator rights for a program whose name says setup
+/// (BRIDGE.md section 4) - and it takes a path past 260 characters as it is, as python.exe and pythonw.exe did, where
+/// Windows allows it at all (LongPathsEnabled; where it does not, the core's own calls name such a path in the extended
+/// form, car-machine's winpath::extended). A DLL carries none: Windows reads the setting off the program it is loaded in
+/// (gui/host.manifest).
+const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+    </windowsSettings>
+  </application>
+</assembly>
+"#;
+
 /// Writes the program's .res file into OUT_DIR and hands it to the linker for that program alone.
 fn link_version(fields: &Fields, program: Program<'_>, description: &str) {
     let (stem, file_name, dll) = match program {
@@ -248,7 +271,7 @@ fn entry(kind: u16, name: u16, flags: u16, data: &[u8]) -> Vec<u8> {
 }
 
 /// The .res file: the empty entry every .res file starts with, then RT_VERSION (16) number 1, language neutral,
-/// MOVEABLE | PURE (0x30), as rc.exe and the C# compiler write it.
+/// MOVEABLE | PURE (0x30), as rc.exe and the C# compiler write it; in an executable's, RT_MANIFEST (24) number 1 after it.
 fn resource(fields: &Fields, description: &str, file_name: &str, dll: bool) -> Vec<u8> {
     let mut out = entry(0, 0, 0, &[]);
     out.extend(entry(
@@ -257,5 +280,8 @@ fn resource(fields: &Fields, description: &str, file_name: &str, dll: bool) -> V
         0x30,
         &version_info(fields, description, file_name, dll),
     ));
+    if !dll {
+        out.extend(entry(24, 1, 0x30, MANIFEST.replace("\r\n", "\n").as_bytes()));
+    }
     out
 }

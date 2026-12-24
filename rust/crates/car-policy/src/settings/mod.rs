@@ -43,8 +43,10 @@ use ownvalues::Own;
 use vocab_gen::settings as words;
 
 mod fields;
+mod typed;
 use FieldDefault as D;
 pub use fields::*;
+pub use typed::Settings;
 
 pub const CONFIG_VERSION: i64 = 2;
 /// The most a settings file may hold (v0.6.23): 4 MiB.
@@ -157,7 +159,7 @@ pub fn coerce(os: &dyn Os, raw: &Value) -> Map {
             if let Some(found) = given.get(field.name) {
                 let coerced = coerce_field(os, field, found);
                 values.insert(
-                    Str::from(field.name),
+                    Str::lit(field.name),
                     storable(coerced, field.default.value()),
                 );
             }
@@ -360,15 +362,15 @@ fn fold(mut raw: Map) -> Map {
         .get("design")
         .is_some_and(|design| pyval::is(design, FOLDED_DESIGN))
     {
-        raw.insert(Str::from("design"), Value::from(words::DEFAULT_DESIGN));
-        raw.insert(Str::from("reduce_motion"), Value::Bool(true));
+        raw.insert(Str::lit("design"), Value::from(words::DEFAULT_DESIGN));
+        raw.insert(Str::lit("reduce_motion"), Value::Bool(true));
     }
     if let Some(Value::Str(style)) = raw.get("continuation_style")
         && let Some((_, became)) = continuation::FOLDED_STYLES
             .iter()
             .find(|(folded, _)| style.as_str() == Some(folded))
     {
-        raw.insert(Str::from("continuation_style"), Value::from(*became));
+        raw.insert(Str::lit("continuation_style"), Value::from(*became));
     }
     raw
 }
@@ -391,7 +393,7 @@ pub fn migrate(raw: &Value) -> Map {
             .iter()
             .filter_map(|field| {
                 raw.get(field.name)
-                    .map(|value| (Str::from(field.name), value.clone()))
+                    .map(|value| (Str::lit(field.name), value.clone()))
             })
             .collect();
         return fold(kept);
@@ -400,38 +402,59 @@ pub fn migrate(raw: &Value) -> Map {
 }
 
 /// `read(path)`: the settings, or Unreadable for a file that is there and cannot be read now, holds no JSON, or is
-/// too large. No file (or a link) is the defaults.
+/// too large. Only a missing file gives the defaults.
 pub fn read(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    if !std::fs::metadata(path).is_ok_and(|found| found.is_file()) || os.is_symlink(path) {
-        return Ok(defaults());
+    read_stamped(os, path).map(|(values, _)| values)
+}
+
+/// The identity compared at a tick. None records a missing file, never a failed lookup.
+pub type Stamp = Option<(std::time::SystemTime, u64)>;
+
+fn unavailable(error: std::io::Error) -> SettingsError {
+    SettingsError::Unreadable {
+        reason: os_error_class(&error).to_owned(),
+        transient: true,
     }
-    let transient = |error: &std::io::Error| match os_error_class(error) {
-        "FileNotFoundError" => Ok(defaults()),
-        class => Err(SettingsError::Unreadable {
-            reason: class.to_owned(),
-            transient: true,
-        }),
-    };
-    let size = match std::fs::metadata(path) {
-        Ok(found) => found.len(),
-        Err(error) => return transient(&error),
-    };
-    if size > MAX_SETTINGS_BYTES {
-        return Err(SettingsError::Unreadable {
-            reason: "too_large".into(),
-            transient: false,
-        });
+}
+
+fn version(meta: &std::fs::Metadata) -> Result<Stamp, SettingsError> {
+    if !meta.is_file() {
+        return Err(unavailable(std::io::ErrorKind::PermissionDenied.into()));
     }
-    let bytes = {
-        use std::io::Read;
-        // Python's open(): shared for reading and writing, not for deleting.
-        let opened = car_machine::pyfile::open(path);
-        let mut bytes = Vec::new();
-        match opened.and_then(|mut file| file.read_to_end(&mut bytes)) {
-            Ok(_) => bytes,
-            Err(error) => return transient(&error),
-        }
-    };
+    Ok(Some((meta.modified().map_err(unavailable)?, meta.len())))
+}
+
+/// Inspect the name without following a link. Only a missing name is absence, even if
+/// some other Windows errors also map to Python's FileNotFoundError.
+pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
+    match std::fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(unavailable(error)),
+        Ok(meta) => version(&meta),
+    }
+}
+
+/// Keep the stamp and bytes of one open file together, including at startup.
+pub fn read_stamped(os: &dyn Os, path: &Path) -> Result<(Map, Stamp), SettingsError> {
+    read_open(os, path, |path| car_machine::pyfile::open(path))
+}
+
+fn read_open(
+    os: &dyn Os,
+    path: &Path,
+    open: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
+) -> Result<(Map, Stamp), SettingsError> {
+    if stamp(path)?.is_none() {
+        return Ok((defaults(), None));
+    }
+    if os.is_symlink(path) {
+        return Err(unavailable(std::io::ErrorKind::PermissionDenied.into()));
+    }
+    // A failure after a successful lookup (even a disappearance) is retried next tick.
+    let file = open(path).map_err(unavailable)?;
+    let meta = file.metadata().map_err(unavailable)?;
+    let stamp = version(&meta)?;
+    let bytes = bounded_bytes(file, meta.len())?;
     let Ok(text) = std::str::from_utf8(&bytes) else {
         return Err(SettingsError::Unreadable {
             reason: "UnicodeDecodeError".into(),
@@ -461,10 +484,31 @@ pub fn read(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
             });
         }
     };
-    Ok(coerce(os, &Value::Object(migrate(&raw))))
+    let values = coerce(os, &Value::Object(migrate(&raw)));
+    Ok((values, stamp))
 }
 
-/// `load(path)`: read, falling back to the defaults for a file that cannot be read.
+fn bounded_bytes(reader: impl std::io::Read, size: u64) -> Result<Vec<u8>, SettingsError> {
+    use std::io::Read;
+    let too_large = || SettingsError::Unreadable {
+        reason: "too_large".into(),
+        transient: false,
+    };
+    if size > MAX_SETTINGS_BYTES {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_SETTINGS_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(unavailable)?;
+    if bytes.len() as u64 > MAX_SETTINGS_BYTES {
+        return Err(too_large());
+    }
+    Ok(bytes)
+}
+
+/// Display only (E5). Actions and edits must use [read] or [kept].
 pub fn load(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
     match read(os, path) {
         Err(SettingsError::Unreadable { .. }) => Ok(defaults()),
@@ -480,7 +524,7 @@ pub fn kept(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
 /// The bytes `save` writes for a complete settings dict: with config_version, indent 2, keys sorted, UTF-8.
 pub fn file_bytes(complete: &Map) -> Result<Vec<u8>, SettingsError> {
     let mut payload = complete.clone();
-    payload.insert(Str::from("config_version"), Value::from(CONFIG_VERSION));
+    payload.insert(Str::lit("config_version"), Value::from(CONFIG_VERSION));
     match json::to_string(
         &Value::Object(payload),
         &Options::wire().indent(2).sort_keys(true),
@@ -534,20 +578,128 @@ pub(crate) fn temporary_named(
     Err(last.unwrap_or_else(|| std::io::Error::other("no temporary name")))
 }
 
+/// How long a save waits for another program's: a save takes milliseconds, and a person is waiting for this one.
+const SAVE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The settings file held for one edit, from its read to its replacement: until this is dropped no other edit reads it
+/// (PLAT-5). Every program of ours that writes the file does so through [`save`] or [`update`], and both hold it.
+pub struct Held {
+    file: Option<std::fs::File>,
+    path: std::path::PathBuf,
+    /// Held by the thread that holds it, whose own edits inside this one pass.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+thread_local! {
+    static HOLDING: std::cell::RefCell<Vec<std::path::PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if self.file.is_some() {
+            HOLDING.with_borrow_mut(|held| held.retain(|path| *path != self.path));
+        }
+    }
+}
+
+/// Holds the settings file at `path` for an edit that reads it before it calls [`save`] or [`update`]. The edit waits
+/// while another program or thread holds it, and is refused as a save that cannot be written once that has lasted
+/// [`SAVE_WAIT`]: nothing is changed, and the person is told their setting was not saved. The hold is an open file
+/// beside the settings, `settings.json.lock`, which no one else can open and which Windows deletes as it is closed - so
+/// a program that ends in the middle holds nothing. One left there read-only is made writable and held. Where the file
+/// cannot be made at all (no folder yet, one that is not writable) no one holds it, and the save says what is wrong.
+pub fn hold(path: &Path) -> Result<Held, SettingsError> {
+    let mut held = Held {
+        file: None,
+        path: path.to_path_buf(),
+        _thread: std::marker::PhantomData,
+    };
+    if HOLDING.with_borrow(|holding| holding.contains(&held.path)) {
+        return Ok(held);
+    }
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".lock");
+    let name = Path::new(&name);
+    let since = std::time::Instant::now();
+    loop {
+        match car_machine::pyfile::sole(name) {
+            Ok(file) => {
+                held.file = Some(file);
+                HOLDING.with_borrow_mut(|holding| holding.push(held.path.clone()));
+                return Ok(held);
+            }
+            Err(error) => {
+                let waited = since.elapsed();
+                let most = match error.raw_os_error() {
+                    Some(car_machine::pyfile::IN_USE) => SAVE_WAIT,
+                    // One just let go of, still on its way out, answers so for a moment too.
+                    Some(car_machine::pyfile::DENIED) => SAVE_WAIT / 10,
+                    _ => std::time::Duration::ZERO,
+                };
+                let there = std::fs::symlink_metadata(name);
+                if waited >= most {
+                    return match there {
+                        Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => Ok(held),
+                        _ => Err(SettingsError::refused("cannot save settings")),
+                    };
+                }
+                if let Ok(there) = there
+                    && there.is_file()
+                    && there.permissions().readonly()
+                {
+                    let mut access = there.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    access.set_readonly(false);
+                    let _ = std::fs::set_permissions(name, access);
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// Observe only as the settings file at `path` says it now, under `policy`'s keys, given to `write` with the file held:
+/// no save comes between the reading and the writing, so the file and the state end up saying the same. `known`, what was
+/// read before, answers for a file that cannot be read now.
+pub fn observed<T>(
+    os: &dyn Os,
+    path: &Path,
+    policy: &managed::Managed,
+    known: &Map,
+    write: impl FnOnce(bool) -> T,
+) -> T {
+    let _held = hold(path);
+    let now = read(os, path).map(|stored| managed::clamp(&stored, policy));
+    let values = now.as_ref().unwrap_or(known);
+    write(values.get("observe_only").is_some_and(pyval::truthy))
+}
+
 /// `save(path, values)`: persist a complete settings dict atomically; what was written.
 pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsError> {
-    let complete = coerce(os, values);
+    save_within(os, path, values, MAX_SETTINGS_BYTES)
+}
+
+#[doc(hidden)]
+pub fn save_within(
+    os: &dyn Os,
+    path: &Path,
+    values: &Value,
+    bound: u64,
+) -> Result<Map, SettingsError> {
+    let complete = Settings::read(os, values).into_map();
+    let bound = bound.min(MAX_SETTINGS_BYTES);
+    let data = file_bytes(&complete)?;
+    if data.len() as u64 > bound {
+        return Err(SettingsError::refused(format!(
+            "the settings would be {} bytes, past the {bound} allowed",
+            data.len()
+        )));
+    }
     let folder = path.parent().unwrap_or(Path::new("."));
     if let Err(error) = std::fs::create_dir_all(folder) {
         return Err(SettingsError::Raised(os_error_class(&error)));
     }
-    let data = file_bytes(&complete)?;
-    if data.len() as u64 > MAX_SETTINGS_BYTES {
-        return Err(SettingsError::refused(format!(
-            "the settings would be {} bytes, past the {MAX_SETTINGS_BYTES} allowed",
-            data.len()
-        )));
-    }
+    let _held = hold(path)?;
     let (temporary, mut file) = temporary_named(folder, "settings.")
         .map_err(|error| SettingsError::Raised(os_error_class(&error)))?;
     let written = file
@@ -565,9 +717,87 @@ pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsErr
 /// `update(path, changes)`: validate and merge an edit into the stored settings.
 pub fn update(os: &dyn Os, path: &Path, changes: &Value) -> Result<Map, SettingsError> {
     let clean = validate_update(os, changes)?;
+    // The first save of all makes the folder, and holds the file in it like any other.
+    let _ = path.parent().map(std::fs::create_dir_all);
+    let _held = hold(path)?;
     let mut merged = kept(os, path)?;
     for (name, value) in clean {
         merged.insert(name, value);
     }
     save(os, path, &Value::Object(merged))
+}
+
+#[cfg(test)]
+mod read_tests {
+    use super::*;
+
+    struct Plain;
+    impl Os for Plain {
+        fn is_symlink(&self, _: &Path) -> bool {
+            false
+        }
+        fn is_junction(&self, _: &Path) -> bool {
+            false
+        }
+        fn normcase(&self, text: &[u16]) -> Vec<u16> {
+            text.to_vec()
+        }
+        fn abspath(&self, text: &[u16]) -> Vec<u16> {
+            text.to_vec()
+        }
+        fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str> {
+            Ok(text.to_vec())
+        }
+    }
+
+    #[test]
+    fn the_stamp_is_the_opened_versions_even_when_the_name_now_points_elsewhere() {
+        let root =
+            std::env::temp_dir().join(format!("car-v0629-fixr4-version-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("settings.json");
+        let old = root.join("original");
+        std::fs::write(&path, br#"{"recover_timeout":true}"#).unwrap();
+        let before = std::fs::metadata(&path).unwrap();
+        let (values, stamp) = read_open(&Plain, &path, |path| {
+            let opened = std::fs::File::open(path)?;
+            std::fs::rename(path, &old)?;
+            std::fs::write(path, br#"{"recover_timeout":false}"#)?;
+            Ok(opened)
+        })
+        .unwrap();
+        let next = read_stamped(&Plain, &path).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        assert_eq!(values.get("recover_timeout"), Some(&Value::Bool(true)));
+        assert_eq!(stamp, Some((before.modified().unwrap(), before.len())));
+        assert_ne!(stamp, next.1);
+        assert_eq!(next.0.get("recover_timeout"), Some(&Value::Bool(false)));
+    }
+
+    #[test]
+    fn growth_after_the_handle_check_stops_at_the_first_byte_over() {
+        use std::io::Read;
+        let mut growing = std::io::repeat(b' ').take(MAX_SETTINGS_BYTES + 100);
+        assert!(
+            matches!(bounded_bytes(&mut growing, 2), Err(SettingsError::Unreadable {reason, transient:false}) if reason=="too_large")
+        );
+        assert_eq!(growing.limit(), 99);
+    }
+
+    #[test]
+    fn a_larger_replacement_is_refused_on_the_handle() {
+        let path =
+            std::env::temp_dir().join(format!("car-v0629-fixr4-read-{}.json", std::process::id()));
+        std::fs::write(&path, "{}").unwrap();
+        let answer = read_open(&Plain, &path, |path| {
+            let mut data = br#"{"observe_only":false}"#.to_vec();
+            data.resize(MAX_SETTINGS_BYTES as usize + 1, b' ');
+            std::fs::write(path, data)?;
+            car_machine::pyfile::open(path)
+        });
+        std::fs::remove_file(&path).unwrap();
+        assert!(
+            matches!(answer, Err(SettingsError::Unreadable {ref reason, transient:false}) if reason=="too_large")
+        );
+    }
 }

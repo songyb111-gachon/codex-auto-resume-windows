@@ -151,7 +151,7 @@ impl Engine {
     pub(crate) fn skip(&mut self, thread_id: &str, turn_id: &Value, reason: &str, kind: &Value) {
         if self
             .skips_told
-            .keep((turn_key(turn_id), reason.to_owned()), SKIPS_KEPT)
+            .keep_pair(&turn_key(turn_id), reason, SKIPS_KEPT)
         {
             let detail = Value::Array(vec![turn_id.clone(), Value::from(reason), kind.clone()]);
             self.log(Some(thread_id), "not_taken_up", detail);
@@ -167,7 +167,7 @@ impl Engine {
             since
         };
         self.passed_since = Some(since);
-        let known: BTreeSet<String> = self.passed_known.keys().cloned().collect();
+        let known: BTreeSet<String> = self.passed_known.keys().map(str::to_owned).collect();
         let Ok(read) = self.source.passed_over(since, before, &known) else {
             return;
         };
@@ -187,7 +187,7 @@ impl Engine {
                 }
                 if self
                     .passed_known
-                    .keep(turn_key(get(entry, "turn_id")), SKIPS_KEPT)
+                    .keep(&turn_key(get(entry, "turn_id")), SKIPS_KEPT)
                     && !matches!(reason, Value::Null)
                 {
                     said.push(entry.clone());
@@ -213,7 +213,7 @@ impl Engine {
         for entry in said.iter().skip(SKIPS_AT_ONCE) {
             let reason = py_str(get(entry, "reason"));
             self.skips_told
-                .keep((turn_key(get(entry, "turn_id")), reason), SKIPS_KEPT);
+                .keep_pair(&turn_key(get(entry, "turn_id")), &reason, SKIPS_KEPT);
         }
         if said.len() > SKIPS_AT_ONCE {
             let more = (said.len() - SKIPS_AT_ONCE).to_string();
@@ -329,7 +329,7 @@ impl Engine {
                 // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
                 // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
                 self.passed_known
-                    .keep(turn_key(get(&found, "turn_id")), SKIPS_KEPT);
+                    .keep(&turn_key(get(&found, "turn_id")), SKIPS_KEPT);
                 (record, hint) = (Some(found), Some(corroborated));
             }
             let admissible = record.is_none() && truthy(&admissible);
@@ -406,7 +406,11 @@ impl Engine {
             && failures::snapshot_high(&snapshot)
             && now - completed <= failures::CORROBORATION_SECONDS
         {
-            // An unreadable reading is no evidence either way: looked at again at the next check, while still fresh.
+            // No reading is started while the wait for a connection holds (`usage_later`'s), and an unreadable one is no
+            // evidence either way: looked at again at the next check, while still fresh.
+            if self.offline() {
+                return Ok(None);
+            }
             let Ok(reading) = self.usage() else {
                 return Ok(None);
             };
@@ -600,7 +604,7 @@ impl Engine {
         let registered = self.store.get(&key)?.ok_or("TypeError")?;
         if admissible {
             self.log(Some(&thread), "failure_taken_up", Value::from(key.as_str()));
-            self.passed_known.keep(turn.clone(), SKIPS_KEPT);
+            self.passed_known.keep(&turn, SKIPS_KEPT);
         } else if usage {
             self.log(
                 Some(&thread),

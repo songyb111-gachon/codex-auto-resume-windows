@@ -9,6 +9,7 @@
 //! argument outside a closed list, an `OverflowError` for an `int` too large to be a time - as
 //! [`Error::Python`], named by their class.
 
+use car_machine::lax::Fault;
 use std::fmt;
 
 /// Which of the four `StoreError` classes.
@@ -71,6 +72,15 @@ impl Error {
         }
     }
 
+    /// The typed class and message after translation at a public store boundary.
+    pub fn fault(&self) -> Option<Fault> {
+        match self {
+            Error::Store(kind, message) => Some(Fault::of(kind.class(), message.clone())),
+            Error::Python(class, message) => Some(Fault::of(class, message.clone())),
+            Error::Sqlite(_) => None,
+        }
+    }
+
     /// Whether this is one of the store's own errors (`isinstance(exc, StoreError)`).
     pub fn is_store(&self) -> bool {
         matches!(self, Error::Store(..))
@@ -102,6 +112,19 @@ impl std::error::Error for Error {}
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Error {
         Error::Sqlite(error)
+    }
+}
+
+impl From<Fault> for Error {
+    fn from(fault: Fault) -> Self {
+        let kind = match fault.class() {
+            "StoreError" => Kind::Store,
+            "UpgradePending" => Kind::UpgradePending,
+            "StateFromNewerVersion" => Kind::StateFromNewerVersion,
+            "RecordSchemaMismatch" => Kind::RecordSchemaMismatch,
+            class => return Error::Python(class, fault.message().to_owned()),
+        };
+        Error::Store(kind, fault.message().to_owned())
     }
 }
 

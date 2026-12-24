@@ -5,9 +5,10 @@
 //! (archived, deleted), and an id the next listing no longer finds would drop out of A's chain: A's own old failure
 //! would be the latest again although the person worked under B, and every later id's place would move
 //! (`rollout::SPAN`). So the chain a conversation has had is remembered here, and only ever extended: an id never
-//! leaves it.
+//! leaves it. Their order is the one Codex made them in: an id whose file was away when a later one was first seen goes
+//! before it once the file is back, and the current id is always the last (v0.6.29, `arrange`).
 //!
-//! What is kept is ids only - per Codex home (`homes::key`, a digest of its path), each conversation's ids in order -
+//! What is kept is ids, their slots and the dates of the parts - per Codex home (`homes::key`, a digest of its path) -
 //! in a small JSON file of the product's own state folder (config/split-chains.json), written whole and atomically, by
 //! the watcher alone (the Dashboard's bridge reads it). Bounded: the newest MAX_CONVERSATIONS conversations of each
 //! home and MAX_IDS ids each. Without a file (a test, the command line) it is remembered for this process only.
@@ -30,7 +31,16 @@ pub const MAX_CONVERSATIONS: usize = 2000;
 pub const MAX_IDS: usize = 64;
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
-type Table = IndexMap<String, Vec<String>>;
+// A legacy list supplies both orders. A newly discovered predecessor gets the
+// next unused slot, never the slot of a turn already written to the store.
+#[derive(Clone, Debug, Default)]
+struct Parts {
+    order: Vec<String>,
+    slots: Vec<String>,
+    stamps: HashMap<String, String>,
+}
+
+type Table = IndexMap<String, Parts>;
 
 /// Each split conversation's ids, in order (its own first), as this product has seen them.
 #[derive(Debug)]
@@ -39,6 +49,14 @@ pub struct ChainMemory {
     writable: bool,
     homes: Option<IndexMap<String, Table>>,
     stamp: Option<i128>,
+}
+
+// Keep only Codex's sortable date/time, never a path or a free-form filename.
+pub(crate) fn valid_stamp(stamp: &str) -> bool {
+    (10..=32).contains(&stamp.len())
+        && stamp
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b"-T.".contains(&b))
 }
 
 fn is_uuid(text: &str) -> bool {
@@ -52,6 +70,15 @@ pub fn mtime_ns(path: &Path) -> Option<i128> {
         Ok(after) => i128::try_from(after.as_nanos()).ok()?,
         Err(before) => -i128::try_from(before.duration().as_nanos()).ok()?,
     })
+}
+
+/// A conversation's chain as the table's newest, the oldest let go of over MAX_CONVERSATIONS.
+fn put(table: &mut Table, thread_id: &str, parts: Parts) {
+    table.shift_remove(thread_id);
+    table.insert(thread_id.to_owned(), parts);
+    while table.len() > MAX_CONVERSATIONS {
+        table.shift_remove_index(0);
+    }
 }
 
 impl ChainMemory {
@@ -133,7 +160,50 @@ impl ChainMemory {
                     .take(MAX_IDS)
                     .map(str::to_owned)
                     .collect();
-                table.insert(owner.to_owned(), kept);
+                let mut parts = Parts {
+                    slots: kept.clone(),
+                    order: kept,
+                    ..Parts::default()
+                };
+                let extra = document
+                    .get("places")
+                    .and_then(|v| match v {
+                        Value::Object(m) => m.get(home),
+                        _ => None,
+                    })
+                    .and_then(|v| match v {
+                        Value::Object(m) => m.get(owner),
+                        _ => None,
+                    });
+                if let Some(Value::Array(rows)) = extra {
+                    let mut slots = Vec::new();
+                    for row in rows.iter().take(MAX_IDS) {
+                        let Value::Array(pair) = row else { break };
+                        let Some(Value::Int(i)) = pair.first() else {
+                            break;
+                        };
+                        let Some(id) = i
+                            .as_i64()
+                            .and_then(|n| usize::try_from(n).ok())
+                            .and_then(|i| parts.order.get(i))
+                        else {
+                            break;
+                        };
+                        if slots.contains(id) {
+                            break;
+                        }
+                        slots.push(id.clone());
+                        if let Some(Value::Str(stamp)) = pair.get(1)
+                            && let Some(text) = stamp.as_str().filter(|s| valid_stamp(s))
+                        {
+                            parts.stamps.insert(id.clone(), text.to_owned());
+                        }
+                    }
+                    if slots.len() == parts.order.len() {
+                        parts.slots = slots;
+                    }
+                }
+                table.insert(owner.to_owned(), parts);
             }
             homes.insert(home.to_owned(), table);
         }
@@ -160,7 +230,7 @@ impl ChainMemory {
             .load()?
             .get(&key)
             .and_then(|table| table.get(thread_id))
-            .cloned()
+            .map(|parts| parts.order.clone())
             .unwrap_or_default())
     }
 
@@ -189,15 +259,106 @@ impl ChainMemory {
         if grown != held && grown.len() <= MAX_IDS {
             let key = homes::key(os, &Str::from(home))?;
             let table = self.load()?.entry(key).or_default();
-            table.shift_remove(thread_id);
-            table.insert(thread_id.to_owned(), grown.clone());
-            while table.len() > MAX_CONVERSATIONS {
-                table.shift_remove_index(0);
-            }
+            let mut parts = table.get(thread_id).cloned().unwrap_or_default();
+            parts.slots.extend_from_slice(&grown[held.len()..]);
+            parts.order = grown.clone();
+            put(table, thread_id, parts);
             self.save();
             return Ok(grown);
         }
         Ok(held)
+    }
+
+    /// `chain` (the ids after its own, oldest first, as Codex's files order them) as what is remembered - joined as
+    /// `extend` joins where it lacks an id that is remembered. Returns the remembered chain, saved if it changed.
+    pub fn arrange(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+        chain: &[String],
+    ) -> crate::errors::Result<Vec<String>> {
+        self.arrange_files(os, home, thread_id, chain, HashMap::new())
+    }
+
+    fn parts(&mut self, os: &dyn Os, home: &str, thread_id: &str) -> Py<Parts> {
+        let key = homes::key(os, &Str::from(home))?;
+        Ok(self
+            .load()?
+            .get(&key)
+            .and_then(|t| t.get(thread_id))
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    pub(crate) fn stamps(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+    ) -> Py<HashMap<String, String>> {
+        Ok(self.parts(os, home, thread_id)?.stamps)
+    }
+
+    pub(crate) fn slots(&mut self, os: &dyn Os, home: &str, thread_id: &str) -> Py<Vec<String>> {
+        Ok(self.parts(os, home, thread_id)?.slots)
+    }
+
+    pub(crate) fn arrange_files(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+        chain: &[String],
+        stamps: HashMap<String, String>,
+    ) -> crate::errors::Result<Vec<String>> {
+        let mut parts = self.parts(os, home, thread_id)?;
+        let held = parts.order.clone();
+        if held.iter().any(|each| !chain.contains(each)) {
+            return Ok(self.extend(os, home, thread_id, chain)?);
+        }
+        let mut order: Vec<String> = Vec::new();
+        for each in chain {
+            if each != thread_id && !order.contains(each) {
+                order.push(each.clone());
+            }
+        }
+        if order.len() > MAX_IDS {
+            return Ok(held);
+        }
+        let old = parts.stamps.clone();
+        parts
+            .stamps
+            .extend(stamps.into_iter().filter(|(id, _)| order.contains(id)));
+        let changed = order != held || old != parts.stamps;
+        if !changed && self.path.is_none() {
+            return Ok(held);
+        }
+        for id in &order {
+            if !parts.slots.contains(id) {
+                parts.slots.push(id.clone());
+            }
+        }
+        parts.order = order.clone();
+        let key = homes::key(os, &Str::from(home))?;
+        if self.path.is_some() {
+            // The advanced reader only knows the Codex home. Give the process
+            // reader the file's slots even on the first unchanged read after a
+            // restart. It never writes back or locks a file-backed memory.
+            let shared = memory(None, true);
+            let mut reader = shared.lock().unwrap_or_else(|p| p.into_inner());
+            put(
+                reader.load()?.entry(key.clone()).or_default(),
+                thread_id,
+                parts.clone(),
+            );
+        }
+        if !changed {
+            return Ok(held);
+        }
+        put(self.load()?.entry(key).or_default(), thread_id, parts);
+        self.save();
+        Ok(order)
     }
 
     fn save(&mut self) {
@@ -208,9 +369,27 @@ impl ChainMemory {
             return;
         };
         let mut all = Map::new();
+        let mut places = Map::new();
         for (home, held) in homes {
             let mut table = Map::new();
-            for (owner, chain) in held {
+            let mut positions = Map::new();
+            for (owner, parts) in held {
+                let chain = &parts.order;
+                if parts.order != parts.slots || !parts.stamps.is_empty() {
+                    let rows = parts
+                        .slots
+                        .iter()
+                        .filter_map(|id| {
+                            let at = chain.iter().position(|each| each == id)?;
+                            let mut row = vec![Value::from(at as i64)];
+                            if let Some(stamp) = parts.stamps.get(id) {
+                                row.push(Value::from(stamp.as_str()));
+                            }
+                            Some(Value::Array(row))
+                        })
+                        .collect();
+                    positions.insert(Str::from(owner.as_str()), Value::Array(rows));
+                }
                 table.insert(
                     Str::from(owner.as_str()),
                     Value::Array(
@@ -222,10 +401,16 @@ impl ChainMemory {
                 );
             }
             all.insert(Str::from(home.as_str()), Value::Object(table));
+            if !positions.is_empty() {
+                places.insert(Str::from(home.as_str()), Value::Object(positions));
+            }
         }
         let mut document = Map::new();
         document.insert(Str::from("format"), Value::from(FORMAT));
         document.insert(Str::from("homes"), Value::Object(all));
+        if !places.is_empty() {
+            document.insert(Str::from("places"), Value::Object(places));
+        }
         let Ok(text) = to_string(&Value::Object(document), &Options::new()) else {
             return;
         };

@@ -106,7 +106,7 @@ pub fn present(paths: &Paths, path: &Path, unreadable: &'static str) -> Result<b
 /// `readonly(path)`: a SQLite file opened so that nothing can be written to it.
 pub fn readonly(path: &Path) -> rusqlite::Result<Connection> {
     let connection = Connection::open_with_flags(
-        path,
+        car_machine::pyfile::extended(path),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(Duration::from_secs(TIMEOUT))?;

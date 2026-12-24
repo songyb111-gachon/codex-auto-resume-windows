@@ -1130,6 +1130,9 @@ namespace CodexAutoResume
             Soft.Chip(e.Graphics, cell, e.SubItem == null ? "" : e.SubItem.Text, list.Font, tone, back);
         }
 
+        /// The features that send a message of their own though no point of theirs is a sending one.
+        private static readonly string[] SendsItself = { "usage_wrap_up", "keep_going", "empty_response" };
+
         // ---------------------------------------------------------------- the open capability
         /// What bounds an action other than the report, in its Limits card: each its own sentence, or null where it has
         /// none to state. (Until v0.6.23 every action showed Longer reset messages' sentence, python_choice's included.)
@@ -1357,13 +1360,18 @@ namespace CodexAutoResume
                 // never bind them; what does is said instead.
                 limits.Controls.Add(HelpText(Word("page.pause_limits",
                     "It has no daily send limits. Each time a window reaches its stop percentage, it stops each conversation's running turn once, and continues that conversation once after the reset.")));
+            else if (Str(item, "id") == "window_anchor")
+                // The same for the window anchor: it sends nothing, but it does start Codex, by numbers of its own.
+                limits.Controls.Add(HelpText(Word("page.anchor_limits",
+                    "It sends no message, but it starts Codex once for each window it opens, at most five times a day.")));
             else
             {
                 TableLayoutPanel numbers = Facts(limits);
                 Dictionary<string, object> ceilings = Map(item, "ceilings");
                 Fact(numbers, Word("page.per_day", "Sends a day, all conversations together")).Text = CeilingText(Get(ceilings, "per_day"));
                 Fact(numbers, Word("page.per_conversation", "Sends a day in any one conversation")).Text = CeilingText(Get(ceilings, "per_conversation"));
-                if (Equals(Get(item, "sends"), false))
+                // Three send from the watcher's own round, which no sending point says: theirs do bind.
+                if (Equals(Get(item, "sends"), false) && Array.IndexOf(SendsItself, Str(item, "id")) < 0)
                     limits.Controls.Add(HelpText(Word("page.nominal", "It sends nothing itself, so these limits never come into play.")));
             }
             advancedHourly = HourlyNumber();

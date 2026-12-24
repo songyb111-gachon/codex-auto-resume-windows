@@ -102,6 +102,8 @@
   경로 검사를 정확히 짚고 수정 방법까지 제안하며 알려 주셨습니다([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
 - [@qiuyu07215](https://github.com/qiuyu07215) 님은 워처 자신의 프로그램이 빠져 있어도 설치 프로그램이 알아차리지 못한다는 것을 찾고, 그 수정과 Codex 앱의 두 엔진 프로세스를
   구별하는 수정을 보내 주셨습니다([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81)).
+- [@dombrovsky](https://github.com/dombrovsky) 님은 VS Code의 Agents 창에서 시작한 대화도 복구해 달라고, 어디를 보면 되는지 알려 주는 링크와 함께
+  청해 주셨고, 쓰는 VS Code의 정확한 빌드와 그 세션을 어떻게 시작했는지도 알려 주셨습니다([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83)).
 
 ## AI 기여자에 대한 참고
 

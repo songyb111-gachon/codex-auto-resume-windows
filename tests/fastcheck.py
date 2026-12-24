@@ -10,13 +10,14 @@ The parts, each with what it stands for in the 24-hour run:
               and the plants of test_repeat_check and test_repeat_window)
     actions   everything the app does again and again, done N, 2N and 4N times: the engine's events, the whole watcher's ticks and
               commands, the tray, the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
-    days      eight simulated days of the watcher on its own heap: every event answered, no second send, no file left or
-              unbounded, what stays held from day 4 to day 8, committed pages at rest every six hours, two days of planted faults
+    days      sixteen simulated days of the watcher on its own heap: every event answered, no second send, no file left or
+              unbounded, what stays held from day 8 to day 16, committed pages at rest every six hours, two days of planted faults
     real      the real host and core together for nineteen minutes, the light drawn: a day's events (rustdiff/soak.py --short)
 
 Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
 One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep (default: a temporary folder, kept where something failed).
-Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`.
+Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`,
+in three jobs beside each other (tests/test_fastcheck_parts.py holds that they are the whole of it).
 """
 from __future__ import annotations
 
@@ -162,6 +163,11 @@ def table(done: list, parts, editions) -> str:
     return "\n".join(lines)
 
 
+def say(step: Step) -> None:
+    print("%-9s %-9s %-32s %-5s %7.0f  %s" % (step.part, step.edition, step.name, "ok" if step.passed else "FAIL", step.seconds, step.said),
+          flush=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--part", action="append", choices=PARTS)
@@ -184,8 +190,7 @@ def main(argv=None) -> int:
     began = time.monotonic()
     for step in every:
         run(step, keep)
-        print("%-9s %-9s %-32s %-5s %7.0f  %s" % (step.part, step.edition, step.name, "ok" if step.passed else "FAIL", step.seconds, step.said),
-              flush=True)
+        say(step)
     passed = all(step.passed for step in every)
     print(table(every, parts, editions))
     print("%s: %d of %d, %.0f minutes with the builds%s" % ("PASS" if passed else "FAIL", sum(step.passed for step in every), len(every),

@@ -29,6 +29,15 @@ impl LocalSource {
         turn_id: Option<&str>,
     ) -> Result<(Option<String>, Vec<String>, Option<Why>)> {
         let (path, why) = self.eligibility(thread_id, strict, None, turn_id, None)?;
+        self.chain_from(thread_id, path, why)
+    }
+
+    pub(super) fn chain_from(
+        &self,
+        thread_id: &str,
+        path: Option<String>,
+        why: Option<Why>,
+    ) -> Result<(Option<String>, Vec<String>, Option<Why>)> {
         let current = path
             .as_deref()
             .and_then(|file| rollout::continued_id(thread_id, &name_of(file)));
@@ -37,19 +46,53 @@ impl LocalSource {
         };
         // What was seen before is kept (`chains.rs`); an earlier file's id joins only if it says it is A's.
         let held = self.chain_get(thread_id)?;
-        let found: Vec<String> = rollout::earlier(self.os(), &self.home, thread_id, &current)
-            .into_iter()
-            .filter(|(other, file)| {
-                !held.contains(other) && rollout::meta_id(file).as_deref() == Some(thread_id)
-            })
-            .map(|(other, _)| other)
-            .collect();
+        let files = rollout::earlier(self.os(), &self.home, thread_id, &current);
+        let found = files.iter().filter(|(other, file)| {
+            !held.contains(other) && rollout::meta_id(file).as_deref() == Some(thread_id)
+        });
+        // What is remembered keeps its order. An id found late - its file was away when a later one was first seen - goes
+        // before the first one whose file is named after its own, and the current one is the last (v0.6.29).
+        let mut stamps = self
+            .chains
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .stamps(self.os(), &self.home, thread_id)?;
+        // The current file may already be gone when the next part starts.
+        for (id, file) in files
+            .iter()
+            .map(|(id, file)| (id, file))
+            .chain(path.iter().map(|file| (&current, file)))
+        {
+            let name = name_of(file);
+            if let Some(stamp) = name
+                .strip_prefix("rollout-")
+                .and_then(|text| text.split_once(thread_id))
+                .and_then(|(prefix, _)| prefix.strip_suffix('-'))
+                .filter(|stamp| crate::chains::valid_stamp(stamp))
+            {
+                stamps.insert(id.clone(), stamp.to_owned());
+            }
+        }
+        let named = |id: &String| files.iter().position(|(other, _)| other == id);
         let mut chain: Vec<String> = Vec::new();
-        for each in held.iter().chain(&found).chain(std::iter::once(&current)) {
+        for each in held.iter().filter(|each| **each != current) {
             if !chain.contains(each) {
                 chain.push(each.clone());
             }
         }
+        for (other, _) in found {
+            if !chain.contains(other) {
+                let at =
+                    chain
+                        .iter()
+                        .position(|each| match (stamps.get(each), stamps.get(other)) {
+                            (Some(a), Some(b)) => (a, each) > (b, other),
+                            _ => named(each) > named(other),
+                        });
+                chain.insert(at.unwrap_or(chain.len()), other.clone());
+            }
+        }
+        chain.push(current.clone());
         let rows = self.with_db("state", |connection| {
             let matches = vec!["instr(rollout_path,?)>0"; chain.len()].join(" OR ");
             let statement = format!(
@@ -83,18 +126,66 @@ impl LocalSource {
             .filter(|other| !taken.contains(*other))
             .cloned()
             .collect();
-        let chain = self.chain_extend(thread_id, &wanted)?;
         let mut all = vec![thread_id.to_owned()];
-        all.extend(chain.iter().cloned());
-        if !chain.contains(&current) {
-            all.push(current);
-        }
+        let chain = if stamps.is_empty() {
+            self.chain_arrange(thread_id, &wanted)?
+        } else {
+            self.chains
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .arrange_files(self.os(), &self.home, thread_id, &wanted, stamps)?
+        };
+        all.extend(chain.into_iter().filter(|each| *each != current));
+        all.push(current);
         Ok((path, all, why))
     }
 
     /// `_ids(thread_id)`: every id a conversation's turns are recorded under (`chain`): every read of its turns asks
     /// this.
     pub(super) fn ids(&self, thread_id: &str) -> Result<Vec<String>> {
+        let order = self.turn_chain(thread_id)?;
+        let mut slots = self.slot_order(&order)?;
+        // SQL uses these ids as an IN set. First occurrence gives the immutable
+        // ordinal slot to every row reader. Where the orders differ, carry the
+        // chronological list too, starting at the repeated owner: after() needs
+        // it, and the last id is always the projection's current part.
+        if slots != order {
+            slots.extend(order);
+        }
+        Ok(slots)
+    }
+
+    fn slot_order(&self, order: &[String]) -> Result<Vec<String>> {
+        if order.len() <= 1 {
+            return Ok(order.to_vec());
+        }
+        let mut slots = vec![order[0].clone()];
+        let remembered = self
+            .chains
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .slots(self.os(), &self.home, &order[0])?;
+        for id in remembered.iter().chain(order) {
+            if order.contains(id) && !slots.contains(id) {
+                slots.push(id.clone());
+            }
+        }
+        Ok(slots)
+    }
+
+    fn slot(&self, order: &[String], index: usize) -> Result<usize> {
+        if index == 0 {
+            return Ok(0);
+        }
+        self.slot_order(order)?
+            .iter()
+            .position(|id| *id == order[index])
+            .ok_or(Error::Python("ValueError"))
+    }
+
+    /// `turn_chain(thread_id)`: `_ids`, for the advanced edition's turn reader, which reads a split conversation as
+    /// core does.
+    pub fn turn_chain(&self, thread_id: &str) -> Result<Vec<String>> {
         if is_uuid(thread_id) {
             Ok(self.chain(thread_id, false, None)?.1)
         } else {
@@ -102,10 +193,29 @@ impl LocalSource {
         }
     }
 
-    /// `turn_chain(thread_id)`: `_ids`, for the advanced edition's turn reader, which reads a split conversation as
-    /// core does.
-    pub fn turn_chain(&self, thread_id: &str) -> Result<Vec<String>> {
-        self.ids(thread_id)
+    /// Chronological parts paired with their stable ordinal slots. A slot need
+    /// not be the index of a part discovered after its successor.
+    pub fn turn_places(&self, thread_id: &str) -> Result<Vec<(String, usize)>> {
+        let order = self.turn_chain(thread_id)?;
+        let slots = self.slot_order(&order)?;
+        order
+            .into_iter()
+            .map(|id| {
+                let slot = slots
+                    .iter()
+                    .position(|s| *s == id)
+                    .ok_or(Error::Python("ValueError"))?;
+                Ok((id, slot))
+            })
+            .collect()
+    }
+
+    /// Split the query ids into slot order and time order (usually identical).
+    pub(super) fn orders(chain: &[String]) -> (&[String], &[String]) {
+        match chain[1..].iter().position(|id| *id == chain[0]) {
+            Some(i) => chain.split_at(i + 1),
+            None => (chain, chain),
+        }
     }
 
     /// `_after(chain, ordinal, prefix)`: (condition, parameters) for the turns after the one at `ordinal`
@@ -117,10 +227,20 @@ impl LocalSource {
     ) -> Result<(String, Vec<Param<'a>>)> {
         let ordinal = whole(ordinal).ok_or(Error::Python("OverflowError"))?;
         let (index, own) = (ordinal.div_euclid(SPAN), ordinal.rem_euclid(SPAN));
-        let last = chain.len() as i128 - 1;
+        let (slots, order) = Self::orders(chain);
+        let last = slots.len() as i128 - 1;
         let pick = index.min(last);
-        let later = &chain[from_start(chain.len(), pick + 1)..];
-        let own_id = &chain[at(chain.len(), pick).ok_or(Error::Python("IndexError"))?];
+        let own_id = &slots[at(slots.len(), pick).ok_or(Error::Python("IndexError"))?];
+        let start = if slots == order {
+            from_start(order.len(), pick + 1)
+        } else {
+            order
+                .iter()
+                .position(|id| id == own_id)
+                .ok_or(Error::Python("ValueError"))?
+                + 1
+        };
+        let later = &order[start..];
         let extra = if later.is_empty() {
             String::new()
         } else {
@@ -174,9 +294,19 @@ impl LocalSource {
                 &[Param::Text(turns_id), Param::Text(turns_id)],
             )?)
         })?;
+        self.owner_from(turns_id, turn_id, &rows)
+    }
+
+    pub(super) fn owner_from(
+        &self,
+        turns_id: &str,
+        turn_id: Option<&str>,
+        rows: &[Row],
+    ) -> Result<Owned> {
+        let unknown = (None, Some(Why::new(skips_unknown(), None)), 0);
         // `{row[0] for row in ...}`: a set - equal values once.
         let mut found: Vec<Cell> = Vec::new();
-        for row in &rows {
+        for row in rows {
             if !found.contains(row.at(0)) {
                 found.push(row.at(0).clone());
             }
@@ -202,7 +332,18 @@ impl LocalSource {
         else {
             return Ok(unknown);
         };
-        let (path, chain, why) = self.chain(owner, false, turn_id)?;
+        let verdict = self.eligibility(owner, false, None, turn_id, None)?;
+        self.place_owner(owner, turns_id, turn_id, verdict)
+    }
+
+    pub(super) fn place_owner(
+        &self,
+        owner: &str,
+        turns_id: &str,
+        turn_id: Option<&str>,
+        (path, why): Verdict,
+    ) -> Result<Owned> {
+        let (path, chain, why) = self.chain_from(owner, path, why)?;
         if path.is_none() {
             return Ok((Some(owner.to_owned()), why, 0));
         }
@@ -213,6 +354,7 @@ impl LocalSource {
                 0,
             ));
         };
+        let place = self.slot(&chain, place)?;
         if let Some(turn) = turn_id
             && chain.len() > 1
         {
@@ -248,7 +390,15 @@ impl LocalSource {
         if !is_uuid(thread_id) {
             return Ok(None);
         }
-        let row = self.with_db("state", |connection| {
+        self.path_in(thread_id, &mut batch::ReadBatch::once(self))
+    }
+
+    pub(super) fn path_in(
+        &self,
+        thread_id: &str,
+        batch: &mut batch::ReadBatch<'_>,
+    ) -> Result<Option<String>> {
+        let row = batch.read("state", |connection| {
             Ok(sql::first(
                 connection,
                 "SELECT rollout_path FROM threads WHERE id=?",
@@ -281,7 +431,11 @@ impl LocalSource {
         })?;
         match row {
             Some(row) => {
-                let placed = rollout::placed(&row.dict(), &Value::from(thread_id), index);
+                let placed = rollout::placed(
+                    &row.dict(),
+                    &Value::from(thread_id),
+                    self.slot(&chain, index)?,
+                );
                 Ok(normalize(&Value::Object(placed))?)
             }
             None => Ok(None),

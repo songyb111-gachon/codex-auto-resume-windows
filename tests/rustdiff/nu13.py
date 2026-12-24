@@ -50,11 +50,22 @@ takes View logs, counted apart (`memnow_words`), and `judge` judges that count u
 `memnow-words-*`, DECISIONS.md "Diagnostics shows the watcher's memory now beside its peak").
 
 Seat resetname (v0.6.28, the maintainer 2026-12-20: "공식 명칭대로 해줘") changed one value in every catalog, the sentence shown
-where a weekly limit is used up (`WEEKLY`, usage.weekly_credit; gen_catalogs.CHANGED_EVERYWHERE): it calls Codex's saved
+where a weekly limit is used up (`WEEKLY`, usage.weekly_credit): it calls Codex's saved
 usage-limit reset by its official name. `take_out` puts the tag's value back where ours stands, as it does for the Checked
 sentence, counted apart (`weekly_sentence`), and `judge` judges that count under `<label> [resetname]` (intended.json
 `resetname-weekly-*`, DECISIONS.md "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)").
 A value changed in place moves no count, so `settle_counts` has none of it.
+
+Seat l10n (v0.6.29) changed values in place all over the catalogs: ten reviewers read every translation whole, and the
+English sentences were held against the code. A person meets those sentences filled and placed, in streams that carry no key,
+so no reader of streams could put them back. Instead the reference SPEAKS them: `reference.package` is the tag's tree
+with exactly the values of `reviewed()` written over the tag's (`speak`), every key, the order and every other value the
+tag's, and all streams compare the code and not the sentence. `pairs` is that spoken tree's catalogs, so nothing below meets a
+reviewed value; `tag_pairs` is the tag's own. What the words are is judged once, against the tag's own files:
+diffs_leaves_words CatalogsDiff.test_reviewed_words holds, language by language, the digests of the tag's values and of
+those Rust carries (intended.json `l10n-reviewed-words`), so one wrong sentence in one language fails there.
+`put_back_reviewed` is left for one use: the digest of a whole stream (diffs_bridge) is taken with the tag's words on
+both sides, so the entry that holds it is moved by no sentence.
 
 `settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
 them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
@@ -62,6 +73,7 @@ checkout's added words (NU13's, the moved and the installer's), judged under the
 """
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 from pathlib import Path
@@ -75,7 +87,7 @@ ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat
 CHANGED = "compat.meaning.COMPATIBLE"
 # Seat makerword: the Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
 MAKER = "compat.meaning.CHECKED"
-# Seat resetname: the saved usage-limit reset by its official name, in every catalog (gen_catalogs.CHANGED_EVERYWHERE).
+# Seat resetname: the saved usage-limit reset by its official name, in every catalog.
 WEEKLY = "usage.weekly_credit"
 # Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
@@ -103,21 +115,55 @@ SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
 
 _PAIRS: list | None = None
+_TAG_PAIRS: dict | None = None
+_REVIEWED: dict | None = None
 
 
-def pairs() -> list:
-    """[(this checkout's catalog, the tag's catalog)] of every language."""
-    global _PAIRS
-    if _PAIRS is None:
+def tag_pairs() -> dict:
+    """{language: (this checkout's catalog, the tag's own catalog)}, in the languages' file order."""
+    global _TAG_PAIRS
+    if _TAG_PAIRS is None:
         sys.path[:0] = [str(ROOT / "tests")]
         import released
         from rustdiff import reference
         tagged = released.package(reference.TAG) / "codex_auto_resume" / "locales"
-        _PAIRS = []
-        for each in sorted(tagged.glob("*.json")):
-            ours = LOCALES / each.name
-            _PAIRS.append((json.loads(ours.read_text(encoding="utf-8")), json.loads(each.read_text(encoding="utf-8"))))
+        _TAG_PAIRS = {each.stem: (json.loads((LOCALES / each.name).read_text(encoding="utf-8")),
+                                  json.loads(each.read_text(encoding="utf-8"))) for each in sorted(tagged.glob("*.json"))}
+    return _TAG_PAIRS
+
+
+def pairs() -> list:
+    """[(this checkout's catalog, the catalog the reference speaks: the tag's with the reviewed values)] of every language."""
+    global _PAIRS
+    if _PAIRS is None:
+        _PAIRS = [(ours, {**old, **{key: ours[key] for key in changed(language, ours, old)}})
+                  for language, (ours, old) in tag_pairs().items()]
     return _PAIRS
+
+
+def changed(language: str, ours: dict, old: dict) -> list:
+    """The keys whose value v0.6.29's review changed in place in `language`: not the sentences an older decision changed,
+    which are judged under their own labels - the Compatible sentence and the saved reset's in every language, the Checked
+    sentence in Korean - nor the first-run hint, whose 22 sentences the entry of nopy.py holds."""
+    from rustdiff import nopy
+    return [key for key in old if key in ours and ours[key] != old[key] and key not in (CHANGED, WEEKLY, nopy.KEY)
+            and (key, language) != (MAKER, "ko")]
+
+
+def speak(source: Path) -> None:
+    """The tag's catalogs under `source` (a copy of its `src`) given this checkout's values of `changed`: each on the line
+    its key has, the file's other bytes left."""
+    for language, (ours, old) in tag_pairs().items():
+        path = source / "codex_auto_resume" / "locales" / (language + ".json")
+        text = path.read_bytes().decode("utf-8")
+        for key in changed(language, ours, old):
+            line, new = ("%s: %s" % (json.dumps(key), json.dumps(value[key], ensure_ascii=False)) for value in (old, ours))
+            if text.count("\n  " + line) != 1:
+                raise AssertionError("%s: %s does not stand once in the tag's catalog as it was read" % (language, key))
+            text = text.replace("\n  " + line, "\n  " + new)
+        path.write_bytes(text.encode("utf-8"))
+        if list(json.loads(text)) != list(old):
+            raise AssertionError("%s: the spoken catalog's keys are not the tag's" % language)
 
 
 def spelled(value, level: int, modes) -> str:
@@ -129,6 +175,7 @@ def spelled(value, level: int, modes) -> str:
     return text
 
 
+@functools.lru_cache(maxsize=None)
 def spellings(value, level: int) -> list:
     """Every distinct way `value` can stand `level` strings deep."""
     return sorted({spelled(value, level, modes) for modes in itertools.product((False, True), repeat=level + 1)})
@@ -186,7 +233,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = moved = setup = maker = history = logs76 = memnow = weekly = 0
+    entries = compatible = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
         for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW:
             value = ours.get(key)
@@ -194,6 +241,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                 continue
             for level in LEVELS:
                 for key_text in spellings(key, level):
+                    if key_text not in got:  # no piece with this key at this level: its values need no look
+                        continue
                     for value_text in spellings(value, level):
                         for colon in COLONS:
                             piece = key_text + colon + value_text
@@ -238,13 +287,47 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         else:
                                             entries += count
         box = [got]
-        changed += put_back(ours, old, CHANGED, want, box)
+        compatible += put_back(ours, old, CHANGED, want, box)
         maker += put_back(ours, old, MAKER, want, box)
         weekly += put_back(ours, old, WEEKLY, want, box)
         got = box[0]
-    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
+    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": compatible, "moved_words": moved,
                  "setup_words": setup, "maker_sentence": maker, "history_words": history, "logs76_words": logs76,
                  "memnow_words": memnow, "weekly_sentence": weekly}
+
+
+def reviewed() -> dict:
+    """{key: [(this checkout's value, the tag's)]} of the values `changed` names, the languages in `tag_pairs`' order."""
+    global _REVIEWED
+    if _REVIEWED is None:
+        _REVIEWED = {}
+        for language, (ours, old) in tag_pairs().items():
+            for key in changed(language, ours, old):
+                _REVIEWED.setdefault(key, []).append((ours[key], old[key]))
+    return _REVIEWED
+
+
+def put_back_reviewed(got: str, want=None) -> tuple[str, bool]:
+    """`got` with the tag's value where a reviewed key stands with this checkout's, and whether there was one. Two
+    languages may say the same: with `want` the tag's value has to stand there under that key."""
+    made = False
+    for level in LEVELS:
+        mark = quote(level)
+        parts, at = [], 0
+        for found in re.finditer(re.escape(mark) + r"([a-z_]+\.[A-Za-z0-9_.:-]+)" + re.escape(mark) + r": ?", got):
+            for value, was in reviewed().get(found.group(1), ()):
+                for modes in itertools.product((False, True), repeat=level + 1):
+                    new, old = spelled(value, level, modes), spelled(was, level, modes)
+                    if got.startswith(new, found.end()) and (want is None or found.group() + old in want):
+                        break
+                else:
+                    continue
+                parts += [got[at:found.end()], old]
+                at, made = found.end() + len(new), True
+                break
+        if parts:
+            got = "".join(parts) + got[at:]
+    return got, made
 
 
 def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:

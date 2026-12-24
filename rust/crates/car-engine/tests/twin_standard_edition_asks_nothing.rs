@@ -2,7 +2,7 @@
 //! B7): LedgerTests `test_the_standard_editions_claim_runs_no_statement_it_did_not_run` traces the reference store's
 //! connection for the claim's SAVEPOINT, and TickTests `test_the_standard_edition_reads_no_consent_for_an_outcome_it_
 //! asks_nobody_about` counts its consent reads; car-store's statements run on its own connection, which neither trace
-//! sees. Held here as twin_null_never_told.rs holds P14, on car-engine's own source and car-policy's Guarded:
+//! sees. Held here through dispatch and the consent-read source rule:
 //!
 //! - every claim the engine makes is `plugged` only where its plug is not NULL's, so the standard edition's claim never
 //!   reaches the ledger and its `SAVEPOINT claim_ledger` (car-store/tests/twin_crash_injection.rs holds that a claim
@@ -31,31 +31,14 @@ fn sources() -> Vec<(String, String)> {
     found
 }
 
+mod common;
+
 #[test]
 fn every_claim_is_plugged_only_where_the_plug_is_not_null() {
-    let all = sources();
-    assert!(all.len() > 10, "the scan read car-engine's sources");
-    let made: usize = all
-        .iter()
-        .filter(|(path, _)| !path.ends_with("seam.rs"))
-        .map(|(_, text)| text.matches("Claim {").count())
-        .sum();
-    let plugged: usize = all
-        .iter()
-        .map(|(_, text)| text.matches("plugged: !self.plug.is_null(),").count())
-        .sum();
-    assert!(made >= 2, "the dispatch's claim and the route's");
-    assert_eq!(
-        plugged, made,
-        "each claim the engine makes is plugged exactly where its plug is not NULL's"
-    );
-    for (path, text) in &all {
-        assert!(
-            !text.contains("plugged: true"),
-            "{path}: a claim plugged whatever the plug"
-        );
+    for unloaded in [false, true] {
+        let (_, claims) = common::dispatch(std::sync::Arc::new(Guarded::null()), unloaded);
+        assert_eq!(*claims.borrow(), vec![false], "unloaded route: {unloaded}");
     }
-    assert!(Guarded::null().is_null());
 }
 
 #[test]

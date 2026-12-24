@@ -588,6 +588,8 @@ class InstallerProofs(unittest.TestCase):
         self.assertEqual([path.name for path in home.iterdir() if ".old-" in path.name or "migrating" in path.name
                           or "journal" in path.name], [])
         self.assertEqual(self.scratch.running_as(), "python")
+        self.assertFalse((home / ".codex-auto-resume-installing").exists())
+        self.assertFalse((home / "app/.codex-auto-resume-installing").exists())
         self.assertEqual(self.scratch.calls("engine")[-1], "setup --keep-state")
         self.assertIn("watcher-launcher.py", self.scratch.registered()["run"])
         self.assertEqual(self.scratch.snapshot(), kept)
@@ -643,7 +645,9 @@ class InstallerProofs(unittest.TestCase):
         self.assertFalse(self.scratch.running())
         for name in ("app", "runtime", "uninstall", "CodexAutoResumeSettings.exe"):
             self.assertFalse((self.scratch.home / name).exists(), name)
-        self.assertEqual(self.scratch.snapshot(), kept)
+        # The data as it was, and the two notes for a reinstall: the edition, and whether it started at sign-in.
+        self.assertEqual(self.scratch.snapshot(), dict(kept, **{"config/edition-left.txt": b"standard\r\n",
+                                                                "config/sign-in-left.txt": b"on\r\n"}))
         registry = self.scratch.registered()
         self.assertEqual((registry["run"], registry["protocol"], registry["entries"]), (None, None, {}))
         codex = self.scratch.codex_log.read_text(encoding="utf-8-sig")
@@ -696,7 +700,8 @@ class InstallerShapeTests(unittest.TestCase):
         ours, theirs = self.functions(self.rust), self.functions(self.reference)
         self.assertEqual(set(theirs) - set(ours), {"Get-ChosenPython", "Get-CompilePythons", "Invoke-Precompile"})
         self.assertEqual(set(ours) - set(theirs),
-                         {"Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
+                         {"Get-PendingInstall", "Save-PendingInstall", "Set-InstallTag", "Complete-InstallRecord",
+                          "Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
                           "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies",
                           # A failed migration's put-back of the state and the advanced settings (seat migundo), with
                           # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
@@ -718,11 +723,16 @@ class InstallerShapeTests(unittest.TestCase):
                           # (v0.6.28-beta.2, tests/test_setup_answers.py).
                           "Get-SetupClaim",
                           # A missing host or DLL is a broken payload even if the console can still answer setup.
-                          "Get-MissingWatcherFile", "Write-MissingWatcherFile"})
+                          "Get-MissingWatcherFile", "Write-MissingWatcherFile",
+                          # Whose a folder is before anything there is moved or removed, an uninstall that can be
+                          # finished, an interrupted pick's state put back, and the sign-in choice read again (the
+                          # installer's review for v0.6.29, tests/test_rev_install.py).
+                          "Test-InstalledHere", "Get-NotOurs", "Write-NotOurs", "Test-OrdinaryFile", "Write-RemovalFile",
+                          "Get-StateForm", "Restore-PickedState", "Get-SignInLeft"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).
-        self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
+        self.assertEqual(changed, {"Resolve-Canonical", "Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
                                    "Invoke-Codex", "Get-InstalledPluginSource"})
 
     def test_the_outside_gate_is_v0626s_byte_for_byte(self):

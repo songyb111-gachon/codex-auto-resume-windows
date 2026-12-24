@@ -501,6 +501,7 @@ fn rf9_mr_failed_here_never_learns_and_never_spends_on_its_own() {
         Some((1, 0, 0, 1)),
         "the person's spend is not read back"
     );
+    assert_eq!(home.spends().len(), 1, "the person's spend happened");
     let next = home.carried("rf9b");
     due_rule(&next, Some(narrowing(&next, Some(ENGINE), failed)), false);
     assert!(next.spends().is_empty(), "the due rule asks first");
@@ -639,4 +640,175 @@ fn rf5_an_attempt_a_restart_left_closes_the_route() {
     let after = narrowing(&home, Some(ENGINE), Table::new());
     due_rule(&home, Some(after), false);
     assert!(home.spends().is_empty(), "the route closed");
+}
+
+/// Core's view of the one waiting recovery, `after` called at each read of it with how many there were before.
+struct Going<'a> {
+    asked: std::cell::Cell<usize>,
+    gone_at: usize,
+    after: &'a dyn Fn(usize),
+}
+
+impl car_policy::plug::View for Going<'_> {
+    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, car_policy::plug::ReadFailed> {
+        let nth = self.asked.replace(self.asked.get() + 1);
+        (self.after)(nth);
+        Ok(if nth >= self.gone_at {
+            Vec::new()
+        } else {
+            vec![json(&format!(
+                r#"{{"category": "usage_limit", "state": "waiting_reset", "detected_at": {}}}"#,
+                1_764_000_000 - 50
+            ))]
+        })
+    }
+}
+
+/// v0.6.29 (the bug hunt's suspected item): the detailed reading before a spend can take long. A credit is not spent when
+/// the last recovery it was for, or the rule itself, went during it; nothing gone, it is spent as before.
+#[test]
+fn no_credit_is_spent_for_a_recovery_or_a_rule_that_went_during_the_reading() {
+    let run = |name: &str, gone_at: usize, cancel: bool| {
+        let home = home(name);
+        home.rule(0, false);
+        let shared = world(&[
+            reply(100, RESET5, 2, false),
+            reply(100, RESET5, 2, false),
+            r#"{"reply": {"outcome": "reset"}}"#.to_owned(),
+        ]);
+        let code = code(&home, &shared, None);
+        let after = |nth: usize| {
+            if cancel && nth == 1 {
+                home.call("cancel_reset_rule", vec![Value::from(1)], Map::new());
+            }
+        };
+        let view = Going {
+            asked: std::cell::Cell::new(0),
+            gone_at,
+            after: &after,
+        };
+        code.look(&view, &mut shared.guards()).expect("the look");
+        let Value::Array(log) = shared.take_log() else {
+            panic!("the log");
+        };
+        log.iter()
+            .filter(|entry| {
+                matches!(entry, Value::Array(entry) if entry[0] == Value::from("session.submit"))
+            })
+            .count()
+    };
+    assert_eq!(run("going-stays", usize::MAX, false), 1);
+    assert_eq!(run("going-went", 2, false), 0);
+    assert_eq!(run("going-rule", usize::MAX, true), 0);
+}
+
+fn submits(shared: &world::Shared) -> usize {
+    let Value::Array(log) = shared.take_log() else {
+        panic!("the log");
+    };
+    log.iter()
+        .filter(|entry| {
+            matches!(entry, Value::Array(entry) if entry[0] == Value::from("session.submit"))
+        })
+        .count()
+}
+
+/// A person's Cancel written while the errand waits for core's guard: it came first, and nothing is spent.
+#[test]
+fn a_rule_cancelled_before_the_guard_spends_nothing() {
+    let home = home("guard-cancel");
+    home.rule(0, false);
+    let shared = world(&[
+        reply(100, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        RESET.to_owned(),
+    ]);
+    let code = code(&home, &shared, None);
+    let mut inner = shared.guards();
+    let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+        home.call("cancel_reset_rule", vec![Value::from(1)], Map::new());
+        inner(body)
+    };
+    code.look(&world::ScriptView(&shared), &mut guards)
+        .expect("the look");
+    assert_eq!(submits(&shared), 0);
+    assert!(home.spends().is_empty());
+}
+
+/// The watcher ends between writing a spend down and asking for it. Its rule cancelled, the next watcher never asks for
+/// it, whatever other rule waits; its rule still there, it is looked at like any other and spends once.
+#[test]
+fn a_spend_never_asked_for_is_not_asked_for_after_a_restart() {
+    let run = |name: &str, cancel: bool| {
+        let home = home(name);
+        home.verdict("mu", "pass");
+        home.verdict("mr", "pass");
+        let more = |used: i64| reply(used, RESET5, 2, false);
+        home.rule(1, false);
+        let first = world(&[more(50), more(100), more(100), RESET.to_owned()]);
+        let ended = code(&home, &first, None);
+        for at in LOOKS {
+            home.at(at);
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut guards = |_: &mut dyn FnMut(bool) -> Value| panic!("the watcher ended");
+                ended.look(&world::ScriptView(&first), &mut guards)
+            }));
+        }
+        assert_eq!(home.spends().len(), 1, "written down");
+        assert_eq!(submits(&first), 0);
+        drop(ended);
+        if cancel {
+            home.call("cancel_reset_rule", vec![Value::from(1)], Map::new());
+            home.rule(9, false);
+        }
+        let second = world(&[more(100), RESET.to_owned(), more(100)]);
+        let next = code(&home, &second, None);
+        let mut trips = Vec::new();
+        for at in [LOOKS[2] + 601.0, LOOKS[2] + 1_300.0] {
+            home.at(at);
+            trips.push(look(&next, &second));
+        }
+        assert_eq!(trips, [Value::Null, Value::Null]);
+        submits(&second)
+    };
+    assert_eq!(run("unasked-cancelled", true), 0);
+    assert_eq!(run("unasked-stands", false), 1);
+}
+
+/// The answer of a spend that was asked for is not seen, and its rule is cancelled: it is not asked again.
+#[test]
+fn a_cancelled_rules_unknown_spend_is_not_asked_again() {
+    let run = |name: &str, cancel: bool| {
+        let home = home(name);
+        home.verdict("mu", "pass");
+        home.verdict("mr", "pass");
+        home.rule(1, false);
+        let full = || reply(100, RESET5, 2, false);
+        let shared = world(&[
+            reply(50, RESET5, 2, false),
+            full(),
+            full(),
+            r#"{"raise": "adapter", "code": "protocol_timeout"}"#.to_owned(),
+            RESET.to_owned(),
+        ]);
+        let code = code(&home, &shared, None);
+        for at in LOOKS {
+            home.at(at);
+            look(&code, &shared);
+        }
+        assert_eq!(submits(&shared), 1);
+        if cancel {
+            home.call("cancel_reset_rule", vec![Value::from(1)], Map::new());
+            home.rule(9, false);
+        }
+        home.at(LOOKS[2] + 601.0);
+        look(&code, &shared);
+        let Some(Value::Object(spend)) = home.spends().pop() else {
+            panic!("the spend is kept: it may have been made");
+        };
+        let ended = car_machine::pytext::py_str(&spend["outcome"]);
+        (submits(&shared), ended)
+    };
+    assert_eq!(run("unknown-cancelled", true), (0, "unknown".to_owned()));
+    assert_eq!(run("unknown-stands", false), (1, "reset".to_owned()));
 }

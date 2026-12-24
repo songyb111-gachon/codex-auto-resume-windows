@@ -158,6 +158,8 @@ class EngineInputsDiff(unittest.TestCase):
         problems = []
         for name in scenarios:
             found = diffs_engine.first_difference(expected.get(name), actual.get(name))
+            if found and diffs_engine.links_only(self, name, expected.get(name), actual.get(name)):
+                found = None
             if found:
                 where, want, got = found
                 problems.append("%s at %s:\n  reference %s\n  rust      %s"

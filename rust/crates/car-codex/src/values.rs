@@ -35,7 +35,8 @@ pub const ADOPTED_ORIGINATORS: [&str; 1] = ["codex-tui"];
 /// Issue #66: a conversation a person forked from a `codex exec` run into the Desktop app.
 pub const EXEC_FORK_ORIGINATORS: [&str; 1] = ["codex_exec"];
 /// The originators confirmed not to be the app's desktop conversations (the closed deny-list of P19).
-pub const NOT_DESKTOP_ORIGINATORS: [&str; 1] = ["codex_vscode"];
+pub const NOT_DESKTOP_ORIGINATORS: [&str; 2] = ["codex_vscode", AGENT_HOST];
+pub const AGENT_HOST: &str = "vscode_agent_host";
 
 /// Codex's own four statuses (`"other"` is ours).
 pub const KNOWN_STATUSES: [&str; 4] = ["completed", "failed", "inProgress", "interrupted"];
@@ -201,20 +202,20 @@ pub fn normalize(row: &Value) -> Py<Option<Map>> {
         };
     }
     let mut found = Map::new();
-    found.insert(Str::from("thread_id"), thread.clone());
-    found.insert(Str::from("turn_id"), turn.clone());
-    found.insert(Str::from("status"), status.clone());
-    found.insert(Str::from("started_at"), started.clone());
-    found.insert(Str::from("completed_at"), completed.clone());
-    found.insert(Str::from("ordinal"), ordinal.clone());
+    found.insert(Str::lit("thread_id"), thread.clone());
+    found.insert(Str::lit("turn_id"), turn.clone());
+    found.insert(Str::lit("status"), status.clone());
+    found.insert(Str::lit("started_at"), started.clone());
+    found.insert(Str::lit("completed_at"), completed.clone());
+    found.insert(Str::lit("ordinal"), ordinal.clone());
     found.insert(
-        Str::from("category"),
+        Str::lit("category"),
         category.map_or(Value::Null, Value::from),
     );
     if let Some(seconds) = wait
         && category.is_some_and(|word| failures::TRANSIENT.contains(&word))
     {
-        found.insert(Str::from("retry_after"), Value::from(seconds));
+        found.insert(Str::lit("retry_after"), Value::from(seconds));
     }
     Ok(Some(found))
 }
@@ -247,7 +248,7 @@ pub fn error_shape(row: &Map) -> Value {
     if let Some(raw) = row.get("error_json") {
         let err = json_of(raw);
         if !matches!(raw, Value::Null) && !matches!(err, Some(Value::Object(_))) {
-            return failures::shape(&Value::Bool(false), &Value::Null);
+            return failures::shape(&Value::Bool(false), &car_machine::json::NULL);
         }
     }
     let (info, text) = error_parts(row);

@@ -5,9 +5,10 @@
 //! The DLL read is the one this `cargo test` built beside this test (the newest `car_core.dll` of this profile's
 //! folder), or the one `CAR_CORE_DLL` names (a release build, the other edition's).
 
-use std::path::{Path, PathBuf};
-
 use car_core::abi::{self, ABI, ActionKind, EXPORTS, EventKind};
+
+#[path = "../../car-bin/tests/imports/mod.rs"]
+mod imports;
 
 /// The six, each pinned to the type `export_core!` gives it: a change of any parameter or result fails to compile.
 #[test]
@@ -55,6 +56,10 @@ fn the_six_have_the_contracts_types() {
 #[test]
 fn the_release_dll_has_no_panic_wire() {
     let Some(named) = std::env::var_os("CAR_CORE_DLL").filter(|value| !value.is_empty()) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI must name the release DLL with CAR_CORE_DLL"
+        );
         eprintln!("CAR_CORE_DLL is not set: no release DLL to read");
         return;
     };
@@ -73,6 +78,10 @@ fn the_release_dll_has_no_panic_wire() {
 #[test]
 fn the_release_dll_has_no_soak_probe() {
     let Some(named) = std::env::var_os("CAR_CORE_DLL").filter(|value| !value.is_empty()) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI must name the release DLL with CAR_CORE_DLL"
+        );
         eprintln!("CAR_CORE_DLL is not set: no release DLL to read");
         return;
     };
@@ -86,9 +95,15 @@ fn the_release_dll_has_no_soak_probe() {
     }
 }
 
+/// The core is loaded into the watcher and into the window alike; the watcher has nothing to draw.
+#[test]
+fn the_built_dll_imports_no_drawing() {
+    imports::draws_nothing(imports::built_dll());
+}
+
 #[test]
 fn the_built_dll_exports_the_six_and_nothing_else() {
-    let dll = built_dll();
+    let dll = imports::built_dll();
     let bytes = std::fs::read(&dll).unwrap_or_else(|error| panic!("{}: {error}", dll.display()));
     let table = exports(&bytes).unwrap_or_else(|why| panic!("{}: {why}", dll.display()));
     let mut expected: Vec<String> = EXPORTS.iter().map(|name| (*name).to_owned()).collect();
@@ -102,41 +117,6 @@ fn the_built_dll_exports_the_six_and_nothing_else() {
     );
     assert_eq!(table.forwarded, 0, "{}: a forwarded export", dll.display());
     assert_eq!(table.dll_name, "car_core.dll");
-}
-
-/// The DLL this test reads: `CAR_CORE_DLL`, else the newest `car_core.dll` in this test's profile folder.
-fn built_dll() -> PathBuf {
-    if let Some(named) = std::env::var_os("CAR_CORE_DLL").filter(|value| !value.is_empty()) {
-        return PathBuf::from(named);
-    }
-    let exe = std::env::current_exe().expect("the test's own path");
-    let profile = exe
-        .ancestors()
-        .find(|folder| {
-            folder.parent().and_then(Path::file_name) == Some("target".as_ref())
-                || folder.join("car_core.dll").is_file()
-        })
-        .unwrap_or_else(|| panic!("no profile folder above {}", exe.display()));
-    let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-    let mut look = |path: PathBuf| {
-        if let Ok(meta) = std::fs::metadata(&path)
-            && meta.is_file()
-        {
-            found.push((meta.modified().expect("a modified time"), path));
-        }
-    };
-    look(profile.join("car_core.dll"));
-    look(profile.join("deps").join("car_core.dll"));
-    if let Ok(units) = std::fs::read_dir(profile.join("build").join("car-host")) {
-        for unit in units.flatten() {
-            look(unit.path().join("out").join("car_core.dll"));
-        }
-    }
-    found
-        .into_iter()
-        .max()
-        .map(|(_, path)| path)
-        .unwrap_or_else(|| panic!("no car_core.dll under {}", profile.display()))
 }
 
 struct Table {

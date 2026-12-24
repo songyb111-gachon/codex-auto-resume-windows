@@ -4,6 +4,9 @@
 //! watcher shows each once in its life, under the notifications switch and off the tick path. The standard edition
 //! adds none.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Answer;
 
@@ -13,6 +16,26 @@ use crate::fail::Res;
 /// many the OLDEST is forgotten, never a new one refused.
 pub const SHOWN_KEYS: usize = 64;
 
+/// Where a click on a notice about one conversation goes, as the edition's plug said it at the last look. A notice is
+/// shown on another thread than the watcher's own, so the watcher's events hold it (`events::Events::clicks`).
+#[derive(Debug, Default)]
+pub struct Clicks {
+    open_codex: AtomicBool,
+    chat: AtomicBool,
+}
+
+impl Clicks {
+    /// `self._open_codex`: the click opens Codex at the conversation.
+    pub fn open_codex(&self) -> bool {
+        self.open_codex.load(Ordering::SeqCst)
+    }
+
+    /// `self._chat`: the chat is on, so the person's own choice of a click counts.
+    pub fn chat(&self) -> bool {
+        self.chat.load(Ordering::SeqCst)
+    }
+}
+
 /// The watcher's part (App's `_open_codex`, `_chat` and the four `_<part>_shown` memories).
 #[derive(Clone, Debug, Default)]
 pub struct PlugNotices {
@@ -20,6 +43,8 @@ pub struct PlugNotices {
     pub open_codex: bool,
     /// Whether the in-app chat is on (v0.6.19, notifier.click_destination).
     pub chat: bool,
+    /// The same two, where a notice is shown.
+    clicks: Arc<Clicks>,
     /// The keys shown, per memory (`_near_limit_shown`, `_update_shown`, `_account_shown`, `_autoswitch_shown`),
     /// oldest first.
     shown: Vec<(&'static str, Vec<Str>)>,
@@ -49,6 +74,14 @@ impl PlugNotices {
         PlugNotices::default()
     }
 
+    /// The part of the watcher whose events these are.
+    pub fn of(events: &crate::events::Events) -> PlugNotices {
+        PlugNotices {
+            clicks: events.clicks(),
+            ..PlugNotices::default()
+        }
+    }
+
     /// `_edition_notices(added)`: what the plug added to the icon's snapshot - the meter's warnings, the update
     /// check's offers and whether a notice offers Open Codex, whether the in-app chat is on, a change of account -
     /// each only while the plug says so. `notice(event, detail)` is `_watcher_notice`; what it raises ends the rest,
@@ -70,6 +103,10 @@ impl PlugNotices {
         };
         self.open_codex = is_true("open_codex");
         self.chat = is_true("chat");
+        self.clicks
+            .open_codex
+            .store(self.open_codex, Ordering::SeqCst);
+        self.clicks.chat.store(self.chat, Ordering::SeqCst);
         let Answer::Is(added) = added else {
             return Ok(());
         };

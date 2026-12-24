@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import namedtuple
 import os
 from pathlib import Path
+import posixpath
 import re
 import tomllib
 
@@ -40,9 +41,14 @@ _MASTER = re.compile(
     r"|(?P<id>(?:r#)?[A-Za-z_][A-Za-z0-9_]*)|(?P<num>[0-9][A-Za-z0-9_]*)|(?P<p>.)", re.S)
 
 
-def tokenize(text: str) -> list[Token]:
+def tokenize(text: str, spans: list[tuple[int, int]] | None = None) -> list[Token]:
     out: list[Token] = []
-    append, match, n, i, line = out.append, _MASTER.match, len(text), 0, 1
+    match, n, i, line = _MASTER.match, len(text), 0, 1
+    def append(token):
+        out.append(token)
+        if spans is not None:
+            spans.append((found.start(), i))
+
     while i < n:
         found = match(text, i)
         kind = found.lastgroup
@@ -79,9 +85,11 @@ def tokenize(text: str) -> list[Token]:
             close = '"' + "#" * (found.group().count("#"))
             j = text.find(close, i)
             j = n if j < 0 else j
-            append(Token("str", text[i:j], line))
+            body = text[i:j]
+            start_line = line
             line += text.count("\n", i, j)
             i = min(n, j + len(close))
+            append(Token("str", body, start_line))
         elif kind == "chr":
             append(Token("str", "", line))           # a character: never a word the checks look for
         else:
@@ -111,6 +119,7 @@ def matching(tokens: list[Token]) -> dict[int, int]:
     return pairs
 
 
+_TEST_MODULE = re.compile(r"cfg\([^\]]*\btest\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*;")
 _BLOCK_ITEMS = {"mod", "fn", "impl", "trait", "struct", "enum", "union", "extern", "macro_rules"}
 
 
@@ -151,6 +160,66 @@ def cut_tests(tokens: list[Token]) -> list[Token]:
                 continue
         i += 1
     return [t for t, k in zip(tokens, keep) if k]
+
+
+def product_text(text: str) -> str:
+    """Keep source spelling and line numbers, blanking the test-only items cut by the reader."""
+    spans = []
+    tokens = tokenize(text, spans)
+    kept = {id(token) for token in cut_tests(tokens)}
+    parts, end = [], 0
+    start = None
+    for token, (left, right) in zip(tokens, spans):
+        if id(token) not in kept:
+            if start is None:
+                start = left
+            stop = right
+        elif start is not None:
+            parts.extend((text[end:start], re.sub(r"[^\r\n]", " ", text[start:stop])))
+            end, start = stop, None
+    if start is not None:
+        parts.extend((text[end:start], re.sub(r"[^\r\n]", " ", text[start:stop])))
+        end = stop
+    parts.append(text[end:])
+    return "".join(parts)
+
+
+def _test_only(tokens: list[Token], start: int, end: int) -> bool:
+    """`#[cfg(test)]` or `#[cfg(all(test, ...))]`: compiled for tests alone. One a feature can turn on too is not."""
+    words = [t.text for t in tokens[start:end] if t.kind == "id"]
+    return words == ["cfg", "test"] or (words[:3] == ["cfg", "all", "test"] and not {"any", "not"} & set(words))
+
+
+def module_files(rel: str, text: str) -> tuple[set[str], set[str]]:
+    """The files `mod x;` declarations of this file (outside any block) are written in: (those compiled for tests alone,
+    every other one). A comment or a text declares nothing."""
+    tokens = tokenize(text)
+    pairs = matching(tokens)
+    only_tests, others = set(), set()
+    folder, _, name = rel.rpartition("/")
+    if name not in ("mod.rs", "lib.rs", "main.rs"):
+        folder = rel[:-len(".rs")]
+    i, n, test, path = 0, len(tokens), False, None
+    while i < n:
+        token = tokens[i]
+        if token.kind == "punct" and token.text == "#" and i + 1 < n and tokens[i + 1].text == "[":
+            close = pairs[i + 1]
+            test = test or _test_only(tokens, i + 2, close)
+            if tokens[i + 2].text == "path":
+                path = tokens[close - 1].text.strip('"')
+            i = close + 1
+            continue
+        if token.kind == "id" and token.text == "mod" and i + 2 < n and tokens[i + 2].text == ";":
+            stem = tokens[i + 1].text
+            found = ({posixpath.normpath(rel.rpartition("/")[0] + "/" + path)} if path is not None
+                     else {"%s/%s.rs" % (folder, stem), "%s/%s/mod.rs" % (folder, stem)})
+            (only_tests if test else others).update(found)
+        if token.kind == "punct" and token.text in _OPEN:
+            i = pairs[i]
+        if tokens[i].text in (";", "}"):
+            test, path = False, None
+        i += 1
+    return only_tests, others
 
 
 def _item_end(tokens: list[Token], pairs: dict[int, int], start: int) -> int:
@@ -351,6 +420,7 @@ class Tree:
         self._texts: dict[str, str] = base._texts if base is not None else {}        # files as they are on disk
         self._listings: dict[str, list[str]] = base._listings if base is not None else {}
         self._parsed: dict[str, dict] = base._parsed if base is not None else {}      # manifests as they are on disk
+        self._modules: dict[str, tuple] = base._modules if base is not None else {}   # module_files, as on disk
 
     def read(self, rel: str) -> str:
         if rel in self.overrides:
@@ -407,6 +477,33 @@ class Tree:
         found = set(self._listings[folder])
         found |= {rel for rel in self.overrides if rel.startswith(folder + "/src/") and rel.endswith(".rs")}
         return sorted(found)
+
+    def modules(self, rel: str) -> tuple[set[str], set[str]]:
+        """`module_files` of one file."""
+        if rel in self.overrides:
+            return module_files(rel, self.read(rel))
+        if rel not in self._modules:
+            self._modules[rel] = module_files(rel, self.read(rel))
+        return self._modules[rel]
+
+    def test_files(self, folder: str) -> set[str]:
+        """The files under one crate's src/ that no shipped build compiles: each declared by `#[cfg(test)] mod x;` (or
+        within such a file) and by nothing else. The declaration says it, never the file's name."""
+        files = self.product_files(folder)
+        only_tests, others = set(), set()
+        for rel in files:
+            text = self.read(rel)
+            if _TEST_MODULE.search(text) or "#[path" in text:
+                found = self.modules(rel)
+                only_tests |= found[0]
+                others |= found[1]
+        known = {rel for rel in files if rel in only_tests - others}
+        waiting = sorted(known)
+        while waiting:
+            for rel in set().union(*self.modules(waiting.pop())) & set(files) - known - others:
+                known.add(rel)
+                waiting.append(rel)
+        return known
 
     def source(self, rel: str) -> Source:
         cache = self._own if rel in self.overrides else self._shared

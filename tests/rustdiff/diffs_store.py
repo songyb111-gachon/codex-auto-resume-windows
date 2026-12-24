@@ -266,7 +266,7 @@ def reference_process(kind: str, home: Path, profile: Path, **request) -> subpro
     request = dict(request, kind=kind, home=str(home))
     path = profile / ("request-%d.json" % time.perf_counter_ns())
     path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
-    source = released.package(reference.TAG)
+    source = reference.package()
     environment = reference.scratch_environment(profile, PYTHONPATH=str(source))
     return subprocess.Popen(reference.command(_RUNNER, path, paths=[source]), stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, env=environment, cwd=str(profile), creationflags=NO_WINDOW)
@@ -403,16 +403,16 @@ class SeamVocabularyDiff(Base):
                 for name, body in re.findall(r"pub const (\w+): &\[&str\] =\s*&\[(.*?)\];", source, re.S)}
         for name, values in theirs.items():
             if name in MACHINE_OWNED:
-                # car-machine's: no copy in the store (the seam is gone but python.rs), held by diffs_leaves_machine.
+                # car-machine's: no copy in the store (its seam is gone), held by diffs_leaves_machine.
                 continue
             self.assertIn(name, mine, name)
             if name in ORDERED:
                 self.assertEqual(mine[name], [str(value) for value in values], name)
             else:
                 self.assertEqual(sorted(mine[name]), sorted(str(value) for value in values), name)
-        self.assertEqual(sorted(path.name for path in SEAM.iterdir()), ["mod.rs", "python.rs"],
-                         "car-store's seam holds only CPython's readings now; the policy is car-policy's")
-        RECORD.append("store seam: gone but python.rs; the policy's %d closed lists car-policy's, equal to %s's; "
+        # R3 took the last two files: the policy is car-policy's and CPython's readings are car-machine's.
+        self.assertEqual(sorted(path.name for path in SEAM.rglob("*.rs")), [], "car-store has no seam of its own")
+        RECORD.append("store seam: gone; the policy's %d closed lists car-policy's, equal to %s's; "
                       "%d lists are car-machine's" % (len(theirs) - len(MACHINE_OWNED), reference.TAG,
                                                       len(MACHINE_OWNED) - 1))
 

@@ -38,7 +38,11 @@ pub fn breath(elapsed_ms: f64, cycle_ms: f64) -> Py<f64> {
     if cycle_ms == 0.0 {
         return Err("ZeroDivisionError");
     }
-    Ok(0.5 - 0.5 * (2.0 * PI * pyfmt::rem(elapsed_ms, cycle_ms) / cycle_ms).cos())
+    Ok(breath_at(elapsed_ms, cycle_ms))
+}
+
+fn breath_at(elapsed_ms: f64, cycle_ms: f64) -> f64 {
+    0.5 - 0.5 * (2.0 * PI * pyfmt::rem(elapsed_ms, cycle_ms) / cycle_ms).cos()
 }
 
 /// `glow_floor()`: what the dot is drawn at when the breath is at its lowest.

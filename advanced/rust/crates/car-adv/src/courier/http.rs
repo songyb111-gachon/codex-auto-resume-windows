@@ -260,9 +260,9 @@ fn opened(
     }
 }
 
-/// `request(url, body, headers, method=, timeout=, opener=, most=)`: what the service answered, at most `most` bytes,
-/// for a 2xx; Failed otherwise, and AddressRefused for an address no push may go to - before anything is sent.
-pub fn request(
+/// The answer of a service that said 2xx, its body as far as it came; Failed for any other status, and AddressRefused
+/// for an address no push may go to - before anything is sent.
+fn accepted(
     url: &str,
     body: Option<&[u8]>,
     headers: &[(&str, &str)],
@@ -270,7 +270,7 @@ pub fn request(
     timeout: f64,
     opener: &dyn Opener,
     most: usize,
-) -> Result<Vec<u8>, Failure> {
+) -> Result<Answer, Failure> {
     let answer = opened(url, body, headers, method, timeout, opener, most)?;
     // The audit's F17 (seat fixb): a reply whose status is no number is no answer, never a 200 - the reference read it
     // as 200, so a broken reply counted as delivered and the row left the outbox. It fails as http.client's own
@@ -281,6 +281,21 @@ pub fn request(
     if class_of(status) != "2xx" {
         return Err(Failure::failed(class_of(status), Some(status)));
     }
+    Ok(answer)
+}
+
+/// `request(url, body, headers, method=, timeout=, opener=, most=)`: what the service answered, at most `most` bytes,
+/// for a 2xx whose body came whole; Failed otherwise.
+pub fn request(
+    url: &str,
+    body: Option<&[u8]>,
+    headers: &[(&str, &str)],
+    method: &str,
+    timeout: f64,
+    opener: &dyn Opener,
+    most: usize,
+) -> Result<Vec<u8>, Failure> {
+    let answer = accepted(url, body, headers, method, timeout, opener, most)?;
     match answer.body {
         Ok(read) => {
             if answer.expired {
@@ -294,7 +309,8 @@ pub fn request(
     }
 }
 
-/// `post(url, body, headers, timeout=, opener=)`: "2xx", or Failed. What the service answered is read and dropped.
+/// `post(url, body, headers, timeout=, opener=)`: "2xx", or Failed. A service that said 2xx has taken the message,
+/// whatever becomes of the rest of its answer: that is read, dropped and never a reason to send again.
 pub fn post(
     url: &str,
     body: &[u8],
@@ -302,7 +318,7 @@ pub fn post(
     timeout: f64,
     opener: &dyn Opener,
 ) -> Result<&'static str, Failure> {
-    request(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
+    accepted(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
     Ok("2xx")
 }
 

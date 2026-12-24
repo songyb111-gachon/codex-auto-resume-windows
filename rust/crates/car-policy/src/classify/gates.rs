@@ -183,7 +183,23 @@ const PACING: &[(&str, &str)] = &[
     ("schedule", "waiting_reset"),
     ("attempt_budget", "daily_submission_cap"),
     ("attempt_budget", "thread_submission_cooldown"),
+    ("attempt_budget", NOT_DUE),
 ];
+const NOT_DUE: &str = "not_due";
+
+/// The word for a wait of the conversation's day or spacing (`reason`), whose sentence says that continuations went to
+/// it: only where as many as it says (`said`: one, or the day's number) did, after `since`, the start of the spacing or
+/// of the day. A claim counts for the wait also when its launch did not start, or was taken back (`claimed`'s
+/// `submitted_at` is None again), and a record counts for the day once for each attempt; the wait stays, and says only
+/// that the next check has not come.
+pub fn paced<'a>(claimed: &[Row], since: f64, said: f64, reason: &'a str) -> &'a str {
+    let went = |row: &&Row| number(get(row, "submitted_at")).is_some_and(|at| at > since);
+    if claimed.iter().filter(went).count() as f64 >= said {
+        reason
+    } else {
+        NOT_DUE
+    }
+}
 
 /// `waited_aside(vector)`.
 pub fn waited_aside(vector: &Vector) -> bool {

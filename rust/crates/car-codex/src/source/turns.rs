@@ -194,7 +194,7 @@ impl LocalSource {
             Ok(obj(vec![
                 ("found", Value::Bool(true)),
                 ("ordinal", ordinal.clone()),
-                ("status", row_status(turn.get("status").unwrap_or(&Value::Null))?.map_or(Value::Null, Value::from)),
+                ("status", row_status(turn.get("status").unwrap_or(&car_machine::json::NULL))?.map_or(Value::Null, Value::from)),
                 ("completed_at", if epoch(&completed)? { completed } else { Value::Null }),
                 ("progress", Value::Bool(PROGRESS_ITEM_TYPES.iter().any(|kind| has(kind)))),
                 ("foreign_user_messages", Value::from(foreign_count)),
@@ -388,29 +388,33 @@ impl LocalSource {
         let outcome = (|| -> Result<(Option<Row>, bool, Option<String>)> {
             // The current file's projection: a split's newest id.
             let turns = self.ids(thread_id)?.last().cloned().unwrap_or_default();
-            let (row, table) = self.with_db("history", |connection| {
-                let table = sql::first(
-                    connection,
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_history_projection_state'",
-                    &[],
-                )?;
-                if table.is_none() {
-                    return Ok((None, false));
-                }
-                Ok((
-                    sql::first(
-                        connection,
-                        "SELECT next_rollout_byte_offset FROM thread_history_projection_state WHERE thread_id=?",
-                        &[Param::Text(&turns)],
-                    )?,
-                    true,
-                ))
-            })?;
-            if !table {
-                return Ok((None, false, None));
-            }
-            Ok((row, true, self.rollout_path(thread_id)?))
+            self.project_current(thread_id, &turns)
         })();
+        Self::projection_result(outcome)
+    }
+
+    pub(super) fn project_current(
+        &self,
+        thread_id: &str,
+        turns: &str,
+    ) -> Result<(Option<Row>, bool, Option<String>)> {
+        let (row, table) = self.with_db("history", |connection| {
+            if !batch::projection_table(connection)? {
+                return Ok((None, false));
+            }
+            let query = "SELECT next_rollout_byte_offset FROM thread_history_projection_state WHERE thread_id=?";
+            Ok((sql::first(connection, query, &[Param::Text(turns)])?, true))
+        })?;
+        if !table {
+            return Ok((None, false, None));
+        }
+        Ok((row, true, self.rollout_path(thread_id)?))
+    }
+
+    pub(super) fn projection_result(
+        outcome: Result<(Option<Row>, bool, Option<String>)>,
+    ) -> Result<Map> {
+        let answer = |table: Value, fresh: Value| obj(vec![("table", table), ("fresh", fresh)]);
         let (row, table, path) = match outcome {
             Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
                 return Ok(answer(Value::Null, Value::Null));
@@ -451,6 +455,20 @@ impl LocalSource {
         now: &Value,
         recent: &Value,
         booted: &Value,
+    ) -> Result<Map> {
+        self.activity_with_stat(threads, now, recent, booted, &|path| {
+            std::fs::metadata(path)
+        })
+    }
+
+    /// The rollout stat is handed in so its distinct OS errors can be exercised deterministically.
+    pub fn activity_with_stat(
+        &self,
+        threads: &[String],
+        now: &Value,
+        recent: &Value,
+        booted: &Value,
+        stat: &dyn Fn(&str) -> std::io::Result<std::fs::Metadata>,
     ) -> Result<Map> {
         let result = |history: Value, running: Value, queued: Value| {
             obj(vec![
@@ -536,7 +554,7 @@ impl LocalSource {
                 Err(Error::Os | Error::Python("ValueError")) => return Ok(unknown()),
                 Err(other) => return Err(other),
             };
-            let facts = match std::fs::metadata(&path) {
+            let facts = match stat(&path) {
                 Ok(facts) => facts,
                 // No file: nothing Codex could still be projecting.
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,

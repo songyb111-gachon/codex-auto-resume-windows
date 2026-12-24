@@ -397,7 +397,7 @@ namespace CodexAutoResume
             string state = Str(row, "state"), reason = Str(row, "reason");
             string meaning;
             if (state == "accepted")
-                meaning = Word("page.steer.note.accepted", "The Codex app took it into the running turn, where it shows as your own message. Whether it was seen there is not checked here.");
+                meaning = Word("page.steer.note.accepted", "The Codex app took it into the running turn, where it shows as your own message. Whether it did show there is not checked here.");
             else if (state == "unconfirmed")
                 meaning = Word("page.steer.note.unconfirmed", "It was written and no answer came, so it may have been delivered. It was not sent again.");
             else if (state == "refused")
@@ -543,7 +543,7 @@ namespace CodexAutoResume
                     ids.Add(Whole(Get(Map(row, RowSourceKey), "prompt_id")).ToString(CultureInfo.InvariantCulture));
             string question = recoveries > 0
                 ? Word("page.confirm.clear_both",
-                       "Hide {recoveries} finished recoveries from the history and delete {n} delivered messages? Messages that changed since, and waiting, held, cancelled and failed ones, are kept, and nothing in Codex changes.",
+                       "Hide finished recoveries from the history ({recoveries}) and delete delivered messages ({n})? Messages that changed since, and waiting, held, cancelled and failed ones, are kept, and nothing in Codex changes.",
                        "n", ids.Count).Replace("{recoveries}", Mirror.Embed(recoveries.ToString(CultureInfo.CurrentCulture)))
                 : Word("page.confirm.clear",
                        "Delete {n} completed messages from this list? Waiting, held, cancelled and failed ones are kept, and nothing in Codex changes.",

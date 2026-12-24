@@ -191,24 +191,14 @@ pub fn save(
                     Value::Str(text) if text.is_empty() => None,
                     other => Some(address::checked_token(other, Shape::Printable)?),
                 };
-                secrets.write(PUSH, &name("webhook_url"), &Value::from(url))?;
-                match token {
-                    None => {
-                        secrets.delete(PUSH, &name("webhook_token"))?;
-                    }
-                    Some(token) => {
-                        secrets.write(PUSH, &name("webhook_token"), &Value::from(token))?
-                    }
-                }
+                keep::change_webhook(runtime.state(), secrets, &url, token.as_deref())?;
             }
             "telegram" if matches!(get("pair"), Value::Bool(true)) => {
                 return Ok(Some(begin_pair(runtime, secrets, seams.code, seams.start)));
             }
             "telegram" => {
                 let token = address::checked_token(&get("token"), Shape::TelegramToken)?;
-                secrets.write(PUSH, &name("telegram_token"), &Value::from(token))?;
-                secrets.delete(PUSH, &name("telegram_chat"))?;
-                secrets.delete(PUSH, &name("telegram_chat_name"))?;
+                keep::change_bot(runtime.state(), secrets, &token)?;
             }
             _ => {
                 let mut blob = Map::new();
@@ -235,12 +225,23 @@ pub fn save(
         ]),
         Err(Kept::Address(word)) => refused_why(Refusal::AddressRefused, word),
         Err(Kept::Secret) => refused(Refusal::SecretUnavailable),
+        Err(Kept::State) => refused(Refusal::StateUnavailable),
     }
 }
 
 enum Kept {
     Address(&'static str),
     Secret,
+    State,
+}
+
+impl From<keep::Unchanged> for Kept {
+    fn from(why: keep::Unchanged) -> Kept {
+        match why {
+            keep::Unchanged::Secret => Kept::Secret,
+            keep::Unchanged::State => Kept::State,
+        }
+    }
 }
 
 impl From<address::AddressRefused> for Kept {
@@ -267,10 +268,16 @@ pub fn begin_pair(
     }
     let code = code();
     let now = runtime.clock();
-    if keep::begin_pairing(runtime.state(), &Value::from(code.as_str()), now).is_err() {
+    let state = runtime.state();
+    let Ok(before) = keep::pairing(state) else {
+        return refused(Refusal::StateUnavailable);
+    };
+    if keep::begin_pairing(state, &Value::from(code.as_str()), now).is_err() {
         return refused(Refusal::StateUnavailable);
     }
     if !start(&["--pair"]) {
+        // no one listens for this code: the commands go on, and so does a code given before
+        let _ = keep::undo_pairing(state, &code, before.as_ref());
         return refused(Refusal::CourierUnavailable);
     }
     object([
@@ -287,10 +294,8 @@ pub fn forget(runtime: &dyn Runtime, channel: &Value, secrets: &Secrets<'_>) -> 
     let Some(channel) = channel.filter(|_| runtime.registry().get(PUSH).is_some()) else {
         return refused(Refusal::InvalidRequest);
     };
-    for name in keep::channel_secrets(channel) {
-        if secrets.delete(PUSH, &string(name)).is_err() {
-            return refused(Refusal::SecretUnavailable);
-        }
+    if keep::forget(runtime.state(), secrets, channel).is_err() {
+        return refused(Refusal::SecretUnavailable);
     }
     object([("done", Value::Bool(true)), ("refusal", Value::Null)])
 }

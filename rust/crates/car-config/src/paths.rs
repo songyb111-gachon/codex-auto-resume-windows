@@ -16,7 +16,8 @@ use car_machine::json::Value;
 use car_machine::pyval::Py;
 
 use crate::winpath::{self, Env};
-
+mod which;
+pub use which::Which;
 pub const ENV_HOME: &str = "CODEX_AUTO_RESUME_HOME";
 pub const ENV_CODEX_EXE: &str = "CODEX_AUTO_RESUME_CODEX_EXE";
 /// Provenance marker: uninstall deletes ONLY inside a directory this tool created.
@@ -216,12 +217,91 @@ fn sorted(mut paths: Vec<String>) -> Vec<String> {
     paths
 }
 
-/// `name` matches `prefix*suffix`, as `glob` matches on Windows (case-insensitively).
-fn globbed(name: &str, prefix: &str, suffix: &str) -> bool {
-    let name = name.to_lowercase();
-    name.len() >= prefix.len() + suffix.len()
-        && name.starts_with(&prefix.to_lowercase())
-        && name.ends_with(&suffix.to_lowercase())
+// The two store writers and Restore defaults use YYYYMMDDTHHMMSSZ in UTC.
+fn utc_stamp(stamp: &str) -> bool {
+    if stamp.len() != 16
+        || !stamp.bytes().enumerate().all(|(i, b)| match i {
+            8 => b == b'T',
+            15 => b == b'Z',
+            _ => b.is_ascii_digit(),
+        })
+    {
+        return false;
+    }
+    let year = stamp[..4].parse::<u32>().unwrap();
+    let days = match &stamp[4..6] {
+        "02" if year.is_multiple_of(400)
+            || (year.is_multiple_of(4) && !year.is_multiple_of(100)) =>
+        {
+            "29"
+        }
+        "02" => "28",
+        "04" | "06" | "09" | "11" => "30",
+        "01" | "03" | "05" | "07" | "08" | "10" | "12" => "31",
+        _ => return false,
+    };
+    year != 0
+        && &stamp[6..8] >= "01"
+        && &stamp[6..8] <= days
+        && &stamp[9..11] < "24"
+        && &stamp[11..13] < "60"
+        && &stamp[13..15] < "60"
+}
+
+fn backup(name: &str) -> bool {
+    let Some((version, stamp)) = name
+        .strip_prefix("state.v")
+        .and_then(|s| s.strip_suffix(".sqlite"))
+        .and_then(|s| s.split_once("-backup-"))
+    else {
+        return false;
+    };
+    // car-store session migrates 1..5, downgrade accepts 3..=5.
+    matches!(version, "1" | "2" | "3" | "4" | "5") && utc_stamp(stamp)
+}
+
+fn pid(text: &str) -> bool {
+    !text.starts_with('0')
+        && text.bytes().all(|b| b.is_ascii_digit())
+        && text.parse::<u32>().is_ok()
+}
+
+fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
+    let Some(part) = name
+        .strip_prefix(prefix)
+        .and_then(|s| s.strip_suffix(suffix))
+    else {
+        return false;
+    };
+    // Python mkstemp and its Rust equivalents use eight characters from this alphabet.
+    let random = |s: &str| {
+        s.len() == 8
+            && s.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    };
+    match prefix {
+        "settings.unreadable-" => match part.split_once('-') {
+            Some((stamp, number)) => utc_stamp(stamp) && number.len() <= 2 && pid(number),
+            None => utc_stamp(part),
+        },
+        "edition-left." | "split-chains." | "codex-layout." => pid(part),
+        "failure-seen." | "power-action." | "once-words." => random(part),
+        _ => part.strip_suffix(".json").is_some_and(|stem| {
+            if random(stem) {
+                return true;
+            }
+            // car-codex compat/files.rs concatenates process id and decimal u64 counter.
+            matches!(prefix, "compatibility." | "compat-cache." | "selfcheck.")
+                && stem.len() <= 30
+                && stem.bytes().all(|b| b.is_ascii_digit())
+                && (1..stem.len().min(11)).any(|i| {
+                    let (process, counter) = stem.split_at(i);
+                    pid(process)
+                        && (counter == "0" || !counter.starts_with('0'))
+                        && counter.parse::<u64>().is_ok()
+                })
+        }),
+    }
 }
 
 fn base_name(path: &str) -> String {
@@ -236,7 +316,6 @@ fn entries(directory: &str) -> Result<Vec<String>, std::io::Error> {
     }
     Ok(found)
 }
-
 /// All files this tool owns live under one root (default: the project directory).
 #[derive(Clone, Debug)]
 pub struct Paths {
@@ -265,7 +344,6 @@ pub struct Paths {
     pub icon_file: String,
     os: Os,
 }
-
 impl Paths {
     /// `Paths(home)`: `home`, else `CODEX_AUTO_RESUME_HOME`, else the project root; expanded and resolved. `Err` names
     /// the exception the Python raises (`RuntimeError` for a home it cannot expand, `OSError` for a path the system
@@ -482,7 +560,8 @@ impl Paths {
             let matching = listing
                 .iter()
                 .filter(|path| {
-                    globbed(&base_name(path), prefix, suffix)
+                    temporary_or_aside(&base_name(path), prefix, suffix)
+                        && is_file(path)
                         && !is_link(path)
                         && self.confined(path)
                 })
@@ -490,6 +569,37 @@ impl Paths {
                 .collect();
             files.extend(sorted(matching));
         }
+        // Other writers in config: the store, bootstrap, setup and Dashboard.
+        // Match whole names only, including the UTC stamp produced by utc_stamp.
+        let extra = listing
+            .into_iter()
+            .filter(|path| {
+                let name = base_name(path);
+                let pid_file = [
+                    ("reopen-after-update-", ".txt"),
+                    ("update-unsaved-", ".txt"),
+                    ("strings-cache.", ".tmp"),
+                ]
+                .iter()
+                .any(|(prefix, suffix)| {
+                    name.strip_prefix(prefix)
+                        .and_then(|s| s.strip_suffix(suffix))
+                        .is_some_and(pid)
+                });
+                (matches!(
+                    name.as_str(),
+                    "compat-advanced.json"
+                        | "compat-advanced.download.json"
+                        | "sign-in-left.txt"
+                        | "strings-cache.json"
+                ) || backup(&name)
+                    || pid_file)
+                    && is_file(path)
+                    && !is_link(path)
+                    && self.confined(path)
+            })
+            .collect();
+        files.extend(sorted(extra));
         files.extend(self.owned_advanced_files());
         files.push(child(&self.state_dir, OWNER_MARKER));
         files
@@ -611,127 +721,4 @@ pub fn installed_home(project_root: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn env(name: &str) -> Option<String> {
-        (name == "USERPROFILE").then(|| "C:\\Users\\ExampleUser".to_owned())
-    }
-
-    /// A probe that says nothing is a symbolic link; the real one is car-platform's.
-    #[derive(Debug)]
-    struct NoLinks;
-
-    impl Links for NoLinks {
-        fn is_symlink(&self, _path: &Path) -> bool {
-            false
-        }
-    }
-
-    #[test]
-    fn names_are_the_pythons() {
-        let scratch = std::env::temp_dir().join("car-config-paths-test");
-        let _ = std::fs::create_dir_all(&scratch);
-        let os = Os::here(false, Arc::new(NoLinks));
-        let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
-        assert!(paths.settings_file.ends_with("config\\settings.json"));
-        assert!(paths.log_file.ends_with("logs\\auto-resume.log"));
-        assert!(paths.entry_script.ends_with("root\\src\\auto_resume.py"));
-        assert_eq!(installed_home("C:\\x\\app").as_deref(), Some("C:\\x"));
-        assert_eq!(installed_home("C:\\x\\y"), None);
-        assert!(
-            log_name("auto-resume.log.3")
-                && log_name("errors.log")
-                && !log_name("errors.log.")
-                && !log_name("x.log")
-        );
-        let _ = std::fs::remove_dir_all(&scratch);
-    }
-
-    /// portfixc (AUDIT-v0628 88): a `runtime.json` nested past what `json.loads` reads raises RecursionError out of
-    /// `owns_home` (the reference's `except` takes OSError, ValueError and AttributeError); one below the limit is
-    /// read, and says whose it is.
-    #[test]
-    fn a_runtime_json_past_the_reader_s_depth_leaves_owns_home() {
-        car_machine::stack::run_deep(|| {
-            let scratch = std::env::temp_dir().join("car-config-owns-deep-test");
-            let _ = std::fs::remove_dir_all(&scratch);
-            std::fs::create_dir_all(&scratch).unwrap();
-            let os = Os::here(false, Arc::new(NoLinks));
-            let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
-            let record = scratch.join("runtime.json");
-            let write = |text: &str| std::fs::write(&record, text).unwrap();
-            let named = paths.home.replace('\\', "\\\\");
-            for levels in [20_000_usize, 40_000] {
-                write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
-                assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} levels");
-                write(&format!(
-                    "{{\"home\": \"{named}\", \"x\": {}1{}}}",
-                    "{\"a\": ".repeat(levels),
-                    "}".repeat(levels)
-                ));
-                assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} objects");
-            }
-            // Below the limit the file is read: ours where it names this home, not ours where it does not or is no object.
-            let nested = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
-            write(&format!("{{\"home\": \"{named}\", \"x\": {nested}}}"));
-            assert_eq!(paths.owns_home(), Ok(true));
-            write(&format!(
-                "{{\"home\": \"Z:\\\\elsewhere\", \"x\": {nested}}}"
-            ));
-            assert_eq!(paths.owns_home(), Ok(false));
-            write(&nested);
-            assert_eq!(paths.owns_home(), Ok(false));
-            let _ = std::fs::remove_dir_all(&scratch);
-        });
-    }
-
-    /// A probe that holds the folder named `junction` to be a junction: a name surrogate that `is_symlink` is not.
-    #[derive(Debug)]
-    struct JunctionAt(String);
-
-    impl Links for JunctionAt {
-        fn is_symlink(&self, _path: &Path) -> bool {
-            false
-        }
-        fn is_name_surrogate(&self, path: &Path) -> bool {
-            path.file_name().is_some_and(|name| name == self.0.as_str())
-        }
-    }
-
-    /// F1 (AUDIT-v0628): an owned folder that is a junction is refused as a symbolic link is, and nothing is made in it.
-    #[test]
-    fn ensure_refuses_a_junction_at_config_or_logs() {
-        for name in ["config", "logs"] {
-            let scratch = std::env::temp_dir()
-                .join(format!("car-config-junction-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&scratch);
-            std::fs::create_dir_all(scratch.join(name)).unwrap();
-            let os = Os::here(false, Arc::new(JunctionAt(name.to_owned())));
-            let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
-            assert!(
-                matches!(paths.ensure(), Err(EnsureError::Config(_))),
-                "{name}: a junction passed ensure()"
-            );
-            assert!(
-                !scratch.join(name).join(OWNER_MARKER).exists(),
-                "{name}: marked"
-            );
-            let _ = std::fs::remove_dir_all(&scratch);
-        }
-        // Nothing a link: both folders are made and marked, as ever.
-        let scratch =
-            std::env::temp_dir().join(format!("car-config-nolink-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&scratch);
-        let paths = Paths::new(
-            scratch.to_str(),
-            "C:\\root",
-            &env,
-            Os::here(false, Arc::new(NoLinks)),
-        )
-        .unwrap();
-        assert!(paths.ensure().is_ok());
-        assert!(scratch.join("config").join(OWNER_MARKER).is_file());
-        let _ = std::fs::remove_dir_all(&scratch);
-    }
-}
+mod tests;

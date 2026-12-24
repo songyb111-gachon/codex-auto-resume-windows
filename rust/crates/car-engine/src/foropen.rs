@@ -91,6 +91,22 @@ impl Engine {
         Ok(None)
     }
 
+    /// The times kept of continuations queued for opening, `rows` being every recovery waiting or watched: those of one
+    /// that cannot be in Codex's queue any more go. A window that ended keeps its own until then, for its item may not
+    /// be deleted at the first try.
+    pub(crate) fn for_open_kept(&mut self, rows: &[Row]) {
+        if self.loaded_since.is_empty() && self.for_open_seen.is_empty() {
+            return;
+        }
+        let queued: std::collections::HashSet<String> = rows
+            .iter()
+            .filter(|row| may_be_queued(get(row, "state"), get(row, "queue_id")).unwrap_or(true))
+            .map(|row| s(row, "interruption_id"))
+            .collect();
+        self.loaded_since.retain(|key, _| queued.contains(key));
+        self.for_open_seen.retain(|key, _| queued.contains(key));
+    }
+
     /// `_for_open_rests(row)`: whether the one-second watch leaves a continuation queued for opening alone this pass.
     pub fn for_open_rests(&mut self, row: &Row) -> Py<bool> {
         let Some(seen) = self.for_open_seen.get(&s(row, "interruption_id")).copied() else {

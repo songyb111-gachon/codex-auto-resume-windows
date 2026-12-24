@@ -108,7 +108,15 @@ pub fn shadow_offset(shadow: &Shadow, side: &str) -> Py<Num> {
 
 /// `shadow_alpha(shadow, d, side, scale)`: one shadow's alpha `d` device px from a straight edge of its box.
 pub fn shadow_alpha(shadow: &Shadow, d: Num, side: &str, scale: Num) -> Py<f64> {
-    let offset = shadow_offset(shadow, side)?.times(scale);
+    Ok(shadow_alpha_at(
+        shadow,
+        d,
+        shadow_offset(shadow, side)?.times(scale),
+        scale,
+    ))
+}
+
+fn shadow_alpha_at(shadow: &Shadow, d: Num, offset: Num, scale: Num) -> f64 {
     let sigma = shadow.blur.times(scale).f() / 2.0;
     if sigma <= 0.0 {
         let step = if offset.gt(d) {
@@ -118,9 +126,9 @@ pub fn shadow_alpha(shadow: &Shadow, d: Num, side: &str, scale: Num) -> Py<f64> 
         } else {
             0.0
         };
-        return Ok(shadow.alpha.f() * step);
+        return shadow.alpha.f() * step;
     }
-    Ok(shadow.alpha.f() * 0.5 * pyfmt::erfc(-(offset.minus(d).f() / sigma) / 2.0f64.sqrt()))
+    shadow.alpha.f() * 0.5 * pyfmt::erfc(-(offset.minus(d).f() / sigma) / 2.0f64.sqrt())
 }
 
 /// `elevation_colour(recipe, side, d, ground, theme, scale, inside, design)`: the colour `d` device px from one edge

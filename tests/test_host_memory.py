@@ -193,7 +193,9 @@ def without_heap_type(text: str) -> str:
 class ManifestTests(unittest.TestCase):
     def test_the_host_asks_for_the_segment_heap(self):
         manifest = (test_host_shell.GUI / "host.manifest").read_text(encoding="utf-8")
-        self.assertRegex(manifest, r'<windowsSettings>\s*<heapType xmlns="http://schemas.microsoft.com/SMI/2020/'
+        self.assertRegex(manifest, r'<windowsSettings>\s*(<!--[^>]*-->\s*<longPathAware xmlns="http://'
+                                   r'schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>\s*)'
+                                   r'<heapType xmlns="http://schemas.microsoft.com/SMI/2020/'
                                    r'WindowsSettings">SegmentHeap</heapType>\s*</windowsSettings>')
 
 

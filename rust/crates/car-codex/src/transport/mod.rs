@@ -399,7 +399,9 @@ impl Backend {
     /// `_compatible()`.
     pub fn compatible(&mut self) -> Result<()> {
         let checks = self.engine_checks();
-        let is = |key: &str, word: &str| pyval::is(checks.get(key).unwrap_or(&Value::Null), word);
+        let is = |key: &str, word: &str| {
+            pyval::is(checks.get(key).unwrap_or(&car_machine::json::NULL), word)
+        };
         if !is("official_location", PASS) {
             return Err(Error::Adapter("unsupported_codex_location"));
         }

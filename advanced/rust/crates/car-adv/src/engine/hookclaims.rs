@@ -170,8 +170,11 @@ pub fn blocked_at(paths: &Paths, interruption_id: &Value) -> Option<f64> {
     if !readable(&path) {
         return None;
     }
-    let connection =
-        Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let connection = Connection::open_with_flags(
+        car_machine::pyfile::extended(&path),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .ok()?;
     connection.busy_timeout(Duration::from_secs(1)).ok()?;
     let row = sql::first(
         &connection,
@@ -452,7 +455,7 @@ pub fn claim(
         Arc::clone(&world.tokens),
     );
     let outcome = (|| -> Result<Option<HookOutcome>> {
-        let connection = Connection::open(&core)?;
+        let connection = Connection::open(car_machine::pyfile::extended(&core))?;
         connection.busy_timeout(Duration::from_secs_f64(busy.max(0.0)))?;
         connection.execute_batch("PRAGMA trusted_schema=OFF")?;
         if !state.attach(&connection)? {

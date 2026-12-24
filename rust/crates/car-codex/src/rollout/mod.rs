@@ -27,6 +27,7 @@ use car_config::winpath;
 use car_machine::domain::ids;
 use car_machine::json::{Int, Map, Str, Value};
 use car_machine::pyval;
+use car_platform::files::file_identity;
 use car_policy::settings::os::Os;
 use indexmap::IndexMap;
 
@@ -35,7 +36,10 @@ use crate::paths::{child, name_of, safe_path};
 use crate::payload::{choose_reset, unknown_reset};
 use crate::values::{MAX_ITEM_BYTES, MAX_META_BYTES, MAX_SCAN_BYTES, json_text};
 
+mod lines;
+mod profile;
 mod scan;
+pub use profile::requires_vscode;
 pub use scan::*;
 
 /// What `superseded_in` finds (v0.6.16, issue #39): a person's message after the failed turn's own end; that end and
@@ -80,13 +84,22 @@ struct Caches {
     asked: HashSet<Vec<String>>,
     /// `_RELISTED`: when each home was listed again for `named_after`.
     relisted: HashMap<String, Vec<f64>>,
-    /// `_META`: the id an earlier file's first line says it is.
-    meta: IndexMap<String, Option<String>>,
-    /// `_TRIGGERS`: (file, turn id, size, mtime) -> the trigger found.
+    /// `_META`: the id an earlier file's first line says it is; for none, the file's size when it said so.
+    meta: IndexMap<String, std::result::Result<String, u64>>,
+    /// `_TRIGGERS`: (file, turn id, which file or which state of it) -> the trigger found.
     triggers: IndexMap<TriggerKey, Option<String>>,
 }
 
-type TriggerKey = (String, Option<String>, Option<(u64, i128)>);
+type TriggerKey = (String, Option<String>, Stamp);
+
+/// What a remembered trigger was read from.
+#[derive(PartialEq, Eq, Hash)]
+enum Stamp {
+    /// The file itself (volume and file index), whatever is added to it; None where Windows will not say.
+    File(Option<(u32, u64)>),
+    /// The file as it stood: its size and its modification time.
+    Written(u64, i128),
+}
 
 static CACHES: LazyLock<Mutex<Caches>> = LazyLock::new(|| Mutex::new(Caches::default()));
 
@@ -309,10 +322,16 @@ pub fn taken(chain: &[String], rows: &[(Option<String>, Option<String>)]) -> Has
 }
 
 /// `meta_id(path)`: the id an earlier file's first line says it is (`session_meta`), read once and remembered - None
-/// for none.
+/// for none, which is asked again once the file's size changed: its first line may not have been finished (v0.6.29).
 pub fn meta_id(path: &str) -> Option<String> {
-    if let Some(held) = caches().meta.get(path) {
-        return held.clone();
+    let held = caches().meta.get(path).cloned();
+    if let Some(Ok(id)) = &held {
+        return Some(id.clone());
+    }
+    // Before the read: a line finished between the two is asked for again.
+    let size = std::fs::metadata(path).ok()?.len();
+    if held == Some(Err(size)) {
+        return None;
     }
     let Ok(payload) = session_meta(path) else {
         return None;
@@ -328,7 +347,7 @@ pub fn meta_id(path: &str) -> Option<String> {
     if held.meta.len() >= 4096 {
         held.meta.shift_remove_index(0);
     }
-    held.meta.insert(path.to_owned(), id.clone());
+    held.meta.insert(path.to_owned(), id.clone().ok_or(size));
     id
 }
 

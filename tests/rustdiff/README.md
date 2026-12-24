@@ -8,7 +8,7 @@ Python 3.14.10 (`refpython.py`, below).
 
 | Piece | Where | What it does |
 |---|---|---|
-| reference | `reference.py` | the tag's tree (`released.package`), run with every home in a scratch folder, PYTHONPATH the tag's `src` alone, no console window; answers are kept as bytes |
+| reference | `reference.py` | the tag's tree (`released.package`), its catalogs giving the values v0.6.29's review of the words changed (`reference.package`, `nu13.speak`; those values are judged once, in diffs_leaves_words `test_reviewed_words`), run with every home in a scratch folder, PYTHONPATH the tag's `src` alone, no console window; answers are kept as bytes |
 | Rust | `rust/crates/car-harness` (PLAN 1.2 row 17, `publish = false`) | `car-harness serve`: JSON-lines calls, the framing `controlcli serve` uses; `car-core-stub`: the stand-in for `codex-auto-resume.exe` (`bridge`/`mcp`/`cli` + the Python entry point's argv) |
 | Rust, from Python | `core.py` | where the binaries are (`CODEX_AR_CORE_EXE`, `CODEX_AR_HARNESS_EXE`, `CARGO_TARGET_DIR`, else the crate's release build), `build()`, `stub()`, `Harness` |
 | shim | `shim.py` | `CODEX_AR_CORE=rust`: the entry points' `main` runs the Rust binary (below) |
@@ -677,3 +677,8 @@ in all 22 languages and judges each through `held`, and every other stream of `B
 or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
 edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
 exactly the entry's bytes.
+The panel's script (seat fixmcp, v0.6.29) is no longer v0.6.26's in every piece: `panelscript.py` `CHANGED` names the
+top-level functions and variables of car-control's `assets/panel.js` that moved and why, `check` holds every other piece to
+the reference's, and `diffs_mcp` reads the reference's pages with the shipped script in them (`approve`), so the rest of a
+page is still held byte for byte. `tests/test_rust_panel.py` runs the page's own tests on the shipped script. A stream of
+`diffs_mcp` or `diffs_bridge_acting` whose answers differ is judged one line at a time (`<label> / line N`) through `held`.

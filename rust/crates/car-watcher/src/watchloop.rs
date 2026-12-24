@@ -22,7 +22,7 @@ use car_store::Store;
 use crate::afterwork::AfterWork;
 use crate::fail::{Failed, Res, guarded};
 use crate::health::Health;
-use crate::homes::Homes;
+use crate::homes::{EveryHome, Homes, HomesApp};
 use crate::waking::Waking;
 
 mod selfcheck;
@@ -740,35 +740,25 @@ fn tick_body(
     }
     let engine = engine.as_mut().expect("built above");
     // Before any gate runs: what fell due during a long sleep waits for a person first.
-    if let Some(waking) = waking {
-        let values = world.values();
-        let seen: &dyn World = world;
-        let log = |line: &str| seen.info(line);
-        let sleeper: &mut dyn crate::waking::Sleeper = &mut **engine;
-        waking.before(Some(sleeper), &values, &log)?;
-    }
+    let mut waking = waking;
+    let mut slept_first = |world: &dyn HomesApp, engine: &mut dyn TickEngine, homes: &mut Homes| {
+        let Some(waking) = waking.as_deref_mut() else {
+            return Ok(());
+        };
+        let default = engine;
+        let mut every = EveryHome { default, homes };
+        let log = |line: &str| world.info(line);
+        let held = waking.before(Some(&mut every), &world.values(), &log);
+        held.map(|_| ())
+    };
+    slept_first(world, &mut **engine, &mut state.homes)?;
     engine.tick()?;
     #[cfg(feature = "soak-probe")]
     crate::probe::after_tick(&engine.probe_sizes(), store);
     // ok = True is the caller's, once this returns.
-    other_homes(world, state, store)
-}
-
-/// `_other_homes(store)`: the other Codex homes' tick, after the default home's.
-fn other_homes(world: &mut dyn World, state: &mut Loop, store: &Rc<Store>) -> Res<()> {
-    let result = guarded(|| {
-        state.homes.sync(world, store)?;
-        state.homes.tick(world);
-        Ok(())
-    });
-    match result {
-        Err(failed) if failed.newer() => Err(failed),
-        Err(failed) => {
-            world.record_failure("other Codex homes", &failed);
-            Ok(())
-        }
-        Ok(()) => Ok(()),
-    }
+    state.homes.look(world, store, &mut |world, homes| {
+        slept_first(world, &mut **engine, homes)
+    })
 }
 
 /// O4: the one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).

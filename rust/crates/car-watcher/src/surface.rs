@@ -467,7 +467,8 @@ pub fn activate_with(
     };
     let setting = crate::notices::card_setting(&settings);
     let announce = |notice: car_surface::notifier::Notice| -> Result<(), Raised> {
-        let notice = car_surface::notifier::with_open_codex(&notice, false).map_err(Raised::new)?;
+        let on = press.events.clicks().open_codex();
+        let notice = car_surface::notifier::with_open_codex(&notice, on).map_err(Raised::new)?;
         crate::notices::deliver(&notice, Some(press.events.inbox()), &setting)
             .map(|_| ())
             .map_err(|failed| Raised::new(&failed.class))

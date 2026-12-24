@@ -73,8 +73,8 @@ class O4WordsDiff(BridgeBase):
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
                 # The Compatible sentence (NU13), the saved reset's (resetname) and, in Korean, the Checked one (makerword)
-                # are judged by nu13.settle.
-                changed = (nu13.CHANGED, nu13.MAKER, nu13.WEEKLY)
+                # are judged by nu13.settle; the values v0.6.29's review changed (l10n) the reference speaks too.
+                changed = (nu13.CHANGED, nu13.WEEKLY) + ((nu13.MAKER,) if locale == "ko" else ())
                 self.assertEqual({key: value for key, value in rest.items() if key not in changed},
                                  {key: value for key, value in theirs["strings"].items() if key not in changed})
                 self.assertTrue(nu13.settle(self, "strings %s" % locale, expected, intended.without_added_words(actual)),

@@ -155,7 +155,7 @@ class ActingBase(BridgeBase):
         return super().template(kind)
 
     def run_both(self, kind, *, requests=None, world=None, tune=None, label="", mode="serve", argv=(),
-                 method=None, args=(), stdin=None, held=False, held_calls=False):
+                 method=None, args=(), stdin=None, held=False, held_calls=False, compare_logs=None):
         """Both sides on fresh copies at one path; everything compared. Returns the reference's output.
 
         `held`: True judges the method's answer through `intended.held`; a tuple of file names (seat cxstart) judges the
@@ -193,7 +193,8 @@ class ActingBase(BridgeBase):
         if isinstance(held, tuple):
             result, files, calls = held_run(workspace, held, result, files, calls)
             result2, files2, calls2 = held_run(workspace, held, result2, files2, calls2)
-        if actual != expected and not nu13.settle(self, label, expected, actual):
+        if actual != expected and not nu13.settle(self, label, expected, actual) and not self.lines_judged(
+                label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"
@@ -203,6 +204,8 @@ class ActingBase(BridgeBase):
                           actual[max(0, at - 300):at + 300].decode("utf-8", "replace")))
         self.assertEqual(code2, code, "%s: the exit code differs (reference stderr %r)" % (label, err[-600:]))
         # Compared without unittest's difflib, which takes hours over a list of a thousand calls.
+        if compare_logs:
+            compare_logs(label, files, files2)
         for what, mine, theirs in (("the method's answer", result2, result), ("the files written", files2, files),
                                    ("the state written", state2, state), ("the Host calls", calls2, calls)):
             if held and what == "the method's answer":
@@ -221,6 +224,24 @@ class ActingBase(BridgeBase):
         COUNTS["requests"] += len(requests) if isinstance(requests, list) else 0
         COUNTS["calls"] += len(calls or [])
         return expected, result
+
+    def lines_judged(self, label: str, expected: bytes, actual: bytes) -> bool:
+        """v0.6.29: a stream whose answers differ where an intended entry may name them, one response line at a time:
+        `<label> / line N` through `intended.held`, both answers as data; every other line is equal byte for byte, or
+        NU13's. False (nothing judged) where the lines do not pair up as JSON."""
+        pairs = list(zip(expected.split(b"\n"), actual.split(b"\n")))
+        if expected.count(b"\n") != actual.count(b"\n"):
+            return False
+        try:
+            moved = [(number, want, got, json.loads(want), json.loads(got))
+                     for number, (want, got) in enumerate(pairs, 1) if want != got]
+        except ValueError:
+            return False
+        for number, want, got, asked, answered in moved:
+            name = "%s / line %d" % (label, number)
+            if not nu13.settle(self, name, want, got):
+                intended.held(self, name, asked, answered)
+        return True
 
 
 MISSING = object()
@@ -853,6 +874,42 @@ class OwnReportDiff(ActingBase):
 
 # ------------------------------------------------------------------------------ the diagnostics bundle
 class DiagnosticsDiff(ActingBase):
+    def compare_bundle_logs(self, label, files, files2):
+        """Hold just the changed log lines, with their exact JSON spelling. All other bytes still compare."""
+        for name in ("out/bundle.json", "out/B.JSON", "out/x/y.json"):
+            if name not in files:
+                continue
+            prefix, marker, old = files.pop(name).partition(b'"logs": {')
+            new_prefix, new_marker, new = files2.pop(name).partition(b'"logs": {')
+            self.assertTrue(marker)
+            self.assertEqual((prefix, marker), (new_prefix, new_marker))
+            for number, (a, b) in enumerate(zip(old.splitlines(True), new.splitlines(True), strict=True)):
+                if a != b:
+                    intended.held(self, f"{label} / {name} / logs line {number + 1}", a.decode(), b.decode())
+
+    def test_private_log_text(self):
+        logged = log_file(r'open "D:\Example Files\Private\notes.txt" failed',
+                          r"C:\Users\Example Person\Documents\Secret Plan\notes.txt: Access is denied.",
+                          r"\\ExampleHost\Team Files\Private Notes.txt",
+                          r"\\?\D:\Team Files\Draft A.txt",
+                          r'{"where":"C:\\Example Files\\Draft A.txt"}',
+                          r"open D:/Example Files/Draft A.txt",
+                          "account=example personi", "address=private'box@example.com")
+        self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
+                      tune=logged, world={"environ": {"USERNAME": "Example Person\u0130"}},
+                      label="private log text", compare_logs=self.compare_bundle_logs)
+
+    def test_private_log_forms(self):
+        """v0.6.29, rev-agentwin 7 to 14: the other forms of a path, an address, an id and a short name."""
+        logged = log_file("open /home/someone/private/payroll", r"read %USERPROFILE%\Clients\Acme: missing",
+                          r"open 'C:\Clients' 'North\Payroll.csv'", "mail \"Alice Smith\"@example.org, a&b@example.org",
+                          r'{"detail":"{\"mail\":\"alice\\u0040example.org\"}"}', "account Li failed: a list",
+                          "%s_retry record_%s.json" % (T1, RESET[:12]), "GET https://example.org failed HTTP 503",
+                          r"open 'C:\A': read/write failed")
+        self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
+                      tune=logged, world={"environ": {"USERNAME": "Li"}},
+                      label="private log forms", compare_logs=self.compare_bundle_logs)
+
     def test_bundles(self):
         logged = chained(
             log_file(*ENGINE_LINES, "[2026-09-21 10:00:00] thread %s at C:\\Users\\ExampleUser\\x for ExampleUser "
@@ -877,7 +934,8 @@ class DiagnosticsDiff(ActingBase):
                                     ident=5),
                             request("diagnostics", {"path": 5}, ident=6), request("diagnostics", {}, ident=7),
                             request("diagnostics", {"path": "x.jsonx"}, ident=8)]
-                self.run_both("acts", requests=build, world=world, tune=tune, label="bundle: " + label)
+                self.run_both("acts", requests=build, world=world, tune=tune, label="bundle: " + label,
+                              compare_logs=self.compare_bundle_logs if tune is logged else None)
         for kind in ("empty", "fresh"):
             with self.subTest(kind):
                 self.run_both(kind, requests=lambda ws: [request("diagnostics", {"path": str(ws / "b.json")})],

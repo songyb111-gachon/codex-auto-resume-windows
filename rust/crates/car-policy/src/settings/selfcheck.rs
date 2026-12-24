@@ -69,8 +69,8 @@ pub fn self_check(value: &Value, started_at: &Value) -> Py<Value> {
             match (code, count) {
                 (Some(code), Some(count)) => {
                     let mut kept = Map::new();
-                    kept.insert(Str::from("code"), Value::from(code));
-                    kept.insert(Str::from("count"), Value::from(count));
+                    kept.insert(Str::lit("code"), Value::from(code));
+                    kept.insert(Str::lit("count"), Value::from(count));
                     Value::Object(kept)
                 }
                 _ => Value::Null,
@@ -94,12 +94,12 @@ pub fn self_check(value: &Value, started_at: &Value) -> Py<Value> {
         return Ok(Value::Null);
     }
     let mut out = Map::new();
-    out.insert(Str::from("blocked"), word);
-    out.insert(Str::from("unknown_error"), unknown);
-    out.insert(Str::from("layout_untested"), layout);
-    out.insert(Str::from("updated_from"), updated);
+    out.insert(Str::lit("blocked"), word);
+    out.insert(Str::lit("unknown_error"), unknown);
+    out.insert(Str::lit("layout_untested"), layout);
+    out.insert(Str::lit("updated_from"), updated);
     if !matches!(label, Value::Null) {
-        out.insert(Str::from("unknown_label"), label);
+        out.insert(Str::lit("unknown_label"), label);
     }
     Ok(Value::Object(out))
 }

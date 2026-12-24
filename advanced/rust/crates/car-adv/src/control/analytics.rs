@@ -63,12 +63,31 @@ fn verdict(runtime: &Runtime) -> Value {
     }
 }
 
-/// `first_day(now, days)`: the first local day of the last `days` days up to `now`'s.
+/// The token rows of the last `days` days up to today: a day after it - the clock was set back since - is none of them.
+fn token_days(runtime: &Runtime, now: f64, days: i64) -> Result<Vec<Map>> {
+    let clock = car_platform::localclock::Crt;
+    let (first, today) = (first_day(&clock, now, days)?, first_day(&clock, now, 1)?);
+    let rows = state(runtime, "token_days")?.token_days(&text(&first))?;
+    Ok(up_to(rows, &today))
+}
+
+/// The rows of no later day than `today`.
+pub fn up_to(mut rows: Vec<Map>, today: &str) -> Vec<Map> {
+    let today = Str::from(today);
+    rows.retain(|row| !matches!(row.get("day"), Some(Value::Str(day)) if *day > today));
+    rows
+}
+
+/// `first_day(now, days)`: the first local day of the last `days` days up to `now`'s. Days of the calendar: one of 23 or
+/// 25 hours, where the clocks change, is one day.
 pub fn first_day(local: &dyn LocalClock, now: f64, days: i64) -> Result<String> {
     let tm = local
-        .localtime(now - ((days - 1) * 86400) as f64)
+        .localtime(now)
         .map_err(|_| Error::python("OSError", "localtime"))?;
-    Ok(format!("{:04}-{:02}-{:02}", tm.year, tm.mon, tm.mday))
+    let today = crate::pytime::days_from_civil(tm.year, tm.mon, tm.mday);
+    Ok(crate::state::journal::utc_day(
+        ((today - (days - 1)) * 86400) as f64,
+    ))
 }
 
 /// `_Labels(homes)`: labels resolved at display time, never stored.
@@ -296,8 +315,7 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
     let homes = crate::engine::analytics::watched(&runtime.paths);
     let mut labels = Labels::new(&homes);
     let rows = if way == "per_day" {
-        let first = first_day(&car_platform::localclock::Crt, now, days)?;
-        state(runtime, "token_days")?.token_days(&text(&first))?
+        token_days(runtime, now, days)?
     } else {
         Vec::new()
     };

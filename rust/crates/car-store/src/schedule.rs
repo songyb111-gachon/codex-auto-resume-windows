@@ -1,5 +1,6 @@
 //! A record made later, held for a person and let go, and a person's usage check (store/schedule.py).
 
+use std::os::windows::fs::MetadataExt;
 use std::path::PathBuf;
 
 use car_machine::json::{Options, Value, to_string};
@@ -13,7 +14,7 @@ use crate::machine::vocab::{TERMINAL, WAITING};
 use crate::machine::{has, ids, own_postponement, raised};
 use crate::session::Store;
 use crate::validate::{now as check_now, timestamp, uuid_text};
-use crate::value::{Row, execute, get, number, or_zero, string, text_of, truthy};
+use crate::value::{Row, execute, get, integer, number, or_zero, string, text_of, truthy};
 
 /// The folder beside the state a person's usage-check request is written in.
 pub const USAGE_CHECKS: &str = "usage-checks";
@@ -48,6 +49,33 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
     bytes
         .is_ascii()
         .then(|| String::from_utf8(bytes).expect("ascii"))
+}
+
+/// Whether the journal has an answer of `interruption_id` to a request of `asked`, by a clock that reads `now`: one from
+/// later than now is from before the clock was put back.
+fn answered_since(
+    connection: &Connection,
+    interruption_id: &str,
+    asked: f64,
+    now: f64,
+) -> rusqlite::Result<bool> {
+    let sql = "SELECT count(*) FROM events WHERE code='usage_checked' AND interruption_id=? AND at > ? AND at <= ?";
+    let given = [
+        string(interruption_id),
+        Value::Float(asked),
+        Value::Float(now),
+    ];
+    Ok(asked > 0.0 && integer(connection, sql, &given)? > 0)
+}
+
+fn usage_request_time(path: &std::path::Path) -> f64 {
+    read_ascii(path)
+        .and_then(|said| {
+            car_machine::pytext::split(&said)
+                .next()
+                .and_then(|word| car_machine::pytext::float_from_text(word).ok())
+        })
+        .unwrap_or(0.0)
 }
 
 impl Store {
@@ -304,28 +332,70 @@ impl Store {
             if !ids::is_digest_text(&name) || self.links.is_symlink(&path) {
                 continue;
             }
-            let at = read_ascii(&path)
-                .and_then(|said| {
-                    crate::seam::python::split(&said)
-                        .first()
-                        .and_then(|word| crate::seam::python::float(word))
-                })
-                .unwrap_or(0.0);
+            let at = usage_request_time(&path);
             found.insert(crate::value::key(&name), Value::Float(at));
         }
         Ok(found)
     }
 
-    /// `usage_not_checked(interruption_id, now, why)`: a request the watcher could not serve, taken and journaled.
+    /// One request as `usage_checks_asked` would report it now. A matching entry whose contents are
+    /// unreadable (including a directory) is still 0. A missing or linked entry is absent.
+    pub fn usage_check_asked(&self, interruption_id: &str) -> Option<f64> {
+        if !ids::is_digest_text(interruption_id) {
+            return None;
+        }
+        let folder = self.usage_checks().ok()?;
+        let path = folder.join(interruption_id);
+        if self.links.is_symlink(&path) {
+            return None;
+        }
+        let entry = std::fs::symlink_metadata(&path);
+        if entry
+            .as_ref()
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        {
+            return None;
+        }
+        // The map reader also requires the directory itself to be readable. Open its listing
+        // even when the matching filename can be resolved directly, usually without iterating it.
+        if !folder.is_dir() {
+            return None;
+        }
+        let entries = std::fs::read_dir(&folder).ok()?;
+        // Windows can find an upper-case or otherwise aliased name through the lower-case request path.
+        // A directory listing keys requests by their actual spelling. Use an exact-name fallback where
+        // the final path cannot positively establish that spelling (also covers unreadable entries). A
+        // junction's final path spells what it leads to, not the entry.
+        const REPARSE_POINT: u32 = 0x400;
+        let exact = entry.is_ok_and(|entry| entry.file_attributes() & REPARSE_POINT == 0)
+            && std::fs::canonicalize(&path)
+                .ok()
+                .is_some_and(|name| name.file_name().is_some_and(|name| name == interruption_id));
+        if !exact
+            && !entries
+                .flatten()
+                .any(|entry| entry.file_name() == interruption_id)
+        {
+            return None;
+        }
+        Some(usage_request_time(&path))
+    }
+
+    /// `usage_not_checked(interruption_id, now, why)`: a request the watcher could not serve, journaled and taken. The
+    /// request goes only once its answer is written: a store that is busy leaves it for the next look. One that stands
+    /// although it was answered (the watcher ended, or the file could not be deleted, in between) keeps that answer.
     pub fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Result<()> {
         check_now(now)?;
-        let source = self.usage_check_taken(interruption_id);
+        let source = self.usage_check_source(interruption_id);
+        let asked = self.usage_check_asked(interruption_id);
         let index = NOT_CHECKED
             .iter()
             .position(|word| *word == why)
             .unwrap_or(NOT_CHECKED.len() - 1);
         self.transaction(|connection| {
-            if let Some(row) = self.row(connection, interruption_id)? {
+            if let Some(row) = self.row(connection, interruption_id)?
+                && !answered_since(connection, interruption_id, asked.unwrap_or(0.0), now)?
+            {
                 let state = text_of(&row, "state");
                 event(
                     connection,
@@ -346,30 +416,86 @@ impl Store {
                 )?;
             }
             Ok(())
+        })?;
+        self.usage_check_over(interruption_id, asked);
+        Ok(())
+    }
+
+    /// The request of `asked` taken, now that it is answered. One written over it since, by a second click in another
+    /// process, is a request of its own and stands.
+    fn usage_check_over(&self, interruption_id: &str, asked: Option<f64>) {
+        let bits = |at: Option<f64>| at.map(f64::to_bits); // a file that says nan is a request too
+        if bits(self.usage_check_asked(interruption_id)) == bits(asked) {
+            self.usage_check_taken(interruption_id);
+        }
+    }
+
+    /// Whether the request of `asked` was answered before - the watcher ended before its file went, or the file could
+    /// not be deleted. It is then taken: one request is one reading.
+    pub fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> Result<bool> {
+        let done =
+            self.read(|connection| Ok(answered_since(connection, interruption_id, asked, now)?))?;
+        if done {
+            self.usage_check_over(interruption_id, Some(asked));
+        }
+        Ok(done)
+    }
+
+    /// Whether a person's Retry now brought the record's next look to `at`.
+    pub fn retried_at(&self, interruption_id: &str, at: f64) -> Result<bool> {
+        self.read(|connection| {
+            Ok(integer(
+                connection,
+                "SELECT count(*) FROM events WHERE code='retry_now' AND interruption_id=? AND at=?",
+                &[string(interruption_id), Value::Float(at)],
+            )? > 0)
         })
     }
 
-    /// `usage_check_taken(interruption_id)`: the request taken; who asked it, or None.
-    pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
+    /// What a reading said, written of the record it was asked for, and only then the request of `asked` taken. The
+    /// record after, or None.
+    pub fn usage_answered(
+        &self,
+        interruption_id: &str,
+        asked: f64,
+        now: f64,
+        read: &str,
+    ) -> Result<Option<Row>> {
+        let source = self.usage_check_source(interruption_id);
+        let source = source.as_deref().unwrap_or(USAGE_BY_RETRY);
+        let row = self.usage_checked(interruption_id, now, read, source)?;
+        self.usage_check_over(interruption_id, Some(asked));
+        Ok(row)
+    }
+
+    /// The file of a standing request.
+    fn usage_request(&self, interruption_id: &str) -> Option<PathBuf> {
         if !ids::is_digest_text(interruption_id) {
             return None;
         }
         let entry = self.usage_checks().ok()?.join(interruption_id);
-        if !entry.is_file() || self.links.is_symlink(&entry) {
-            return None;
+        (entry.is_file() && !self.links.is_symlink(&entry)).then_some(entry)
+    }
+
+    /// `usage_check_taken(interruption_id)`: the request taken; who asked it, or None.
+    pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
+        let source = self.usage_check_source(interruption_id)?;
+        match car_machine::pyfile::unlink(self.usage_request(interruption_id)?) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => None,
+            _ => Some(source),
         }
+    }
+
+    /// Who asked the request that stands, or None.
+    fn usage_check_source(&self, interruption_id: &str) -> Option<String> {
+        let entry = self.usage_request(interruption_id)?;
         let words: Vec<String> = read_ascii(&entry)
             .map(|said| {
-                crate::seam::python::split(&said)
-                    .into_iter()
+                car_machine::pytext::split(&said)
                     .map(str::to_string)
                     .collect()
             })
             .unwrap_or_default();
-        match std::fs::remove_file(&entry) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return None,
-            _ => {}
-        }
         Some(
             if words.get(1).map(String::as_str) == Some(USAGE_BY_RESCAN) {
                 USAGE_BY_RESCAN
@@ -405,7 +531,9 @@ impl Store {
         if !entry.is_file() || self.links.is_symlink(&entry) {
             return false;
         }
-        let Some(at) = read_ascii(&entry).and_then(|said| crate::seam::python::float(&said)) else {
+        let Some(at) =
+            read_ascii(&entry).and_then(|said| car_machine::pytext::float_from_text(&said).ok())
+        else {
             return false;
         };
         if 0.0 <= now - at && now - at < EARLY_CHECK_LONGEST {
@@ -418,7 +546,7 @@ impl Store {
     /// `early_check_taken()`.
     pub fn early_check_taken(&self) {
         if let Ok(folder) = self.usage_checks() {
-            let _ = std::fs::remove_file(folder.join(EARLY_CHECK));
+            let _ = car_machine::pyfile::unlink(folder.join(EARLY_CHECK));
         }
     }
 

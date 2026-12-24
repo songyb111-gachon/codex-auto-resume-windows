@@ -197,9 +197,12 @@ class IntendedVerdicts(unittest.TestCase):
 class Nu13Parts(unittest.TestCase):
     def test_a_korean_catalog_is_the_tags_once_every_part_is_taken_out(self):
         from rustdiff import nu13
-        korean = [(ours, old) for ours, old in nu13.pairs() if ours.get(nu13.MAKER) != old.get(nu13.MAKER)]
-        self.assertEqual(len(korean), 1, "makerword changed the Checked sentence in Korean only")
-        ours, old = korean[0]
+        languages = sorted(each.stem for each in nu13.LOCALES.glob("*.json"))
+        changed = {language: pair for language, pair in zip(languages, nu13.pairs())
+                   if pair[0].get(nu13.MAKER) != pair[1].get(nu13.MAKER)}
+        self.assertEqual(list(changed), ["ko"], "makerword changed the Checked sentence in Korean alone: in the others v0.6.29's "
+                         "review changed it (seat l10n), and the reference speaks that")
+        ours, old = changed["ko"]
         made = nu13.explain(json.dumps(old, ensure_ascii=False), json.dumps(ours, ensure_ascii=False))
         self.assertEqual(made, {"local": [], "catalog_entries": len(nu13.ADDED), "compatible_sentence": 1,
                                 "moved_words": len(nu13.MOVED), "setup_words": len(nu13.SETUP), "maker_sentence": 1,
@@ -217,6 +220,36 @@ class Nu13Parts(unittest.TestCase):
                 self.assertIsNotNone(made, "something else than nu13's parts differs")
                 self.assertEqual(made["weekly_sentence"], 1)
                 self.assertEqual(made["maker_sentence"], int(ours[nu13.MAKER] != old[nu13.MAKER]))
+
+    def test_the_reference_speaks_the_reviewed_values_and_nothing_else_of_ours(self):
+        # Seat l10n: the reference's tree is the tag's own, file for file, but for the values nu13.changed names in the 22
+        # catalogs - each this checkout's, under the tag's keys in the tag's order.
+        import released
+        from rustdiff import nu13, reference
+        own, spoken = released.package(reference.TAG).parent, reference.package().parent
+        self.assertNotEqual(own, spoken)
+        listed = [sorted(path.relative_to(root).as_posix() for path in root.rglob("*")
+                         if path.is_file() and "__pycache__" not in path.parts) for root in (own, spoken)]
+        self.assertEqual(*listed)
+        differ = [name for name in listed[0] if (own / name).read_bytes() != (spoken / name).read_bytes()]
+        locales = "src/codex_auto_resume/locales/%s.json"
+        self.assertEqual(differ, sorted(locales % language for language in nu13.tag_pairs()))
+        for language, (ours, old) in nu13.tag_pairs().items():
+            with self.subTest(language):
+                self.assertEqual(json.loads((own / (locales % language)).read_text(encoding="utf-8")), old)
+                keys = nu13.changed(language, ours, old)
+                self.assertFalse({nu13.CHANGED, nu13.WEEKLY} & set(keys), "an older decision's sentence stays the tag's")
+                said = json.loads((spoken / (locales % language)).read_text(encoding="utf-8"))
+                self.assertEqual(list(said.items()), [(key, ours[key] if key in keys else old[key]) for key in old])
+        self.assertEqual(reference.package("v0.6.10"), released.package("v0.6.10"), "another tag's tree is that tag's")
+
+    def test_a_reviewed_value_is_put_back_only_under_its_own_key(self):
+        from rustdiff import nu13
+        key, pairs = next((key, pairs) for key, pairs in nu13.reviewed().items() if len(pairs) == 1)
+        (ours, old), = pairs
+        self.assertEqual(nu13.put_back_reviewed(json.dumps({key: ours})), (json.dumps({key: old}), True))
+        for beside in ({"other.key": ours}, {key: ours + "x"}, [ours]):
+            self.assertEqual(nu13.put_back_reviewed(json.dumps(beside)), (json.dumps(beside), False))
 
     def test_counts_are_explained_only_by_exactly_the_words_added(self):
         from rustdiff import nu13

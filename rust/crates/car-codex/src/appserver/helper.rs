@@ -23,9 +23,9 @@ impl<'a> Protocol<'a> {
 /// backend borrowed. Dropped, it is closed as `__exit__` closes it.
 pub struct Helper {
     process: Option<Child>,
-    input: Input,
+    input: Arc<Input>,
     answers: Option<Receiver<Map>>,
-    reader: Option<std::thread::JoinHandle<()>>,
+    reader: Option<Reader>,
     closed: Arc<AtomicBool>,
     sequence: i64,
 }
@@ -62,7 +62,7 @@ impl Helper {
         self.sequence += 1;
         let id = Value::from(self.sequence);
         let input = Value::Array(vec![object(vec![
-            ("type", Value::from("text")),
+            ("type", Value::lit("text")),
             ("text", Value::from(text)),
         ])]);
         let params = object(vec![
@@ -71,10 +71,13 @@ impl Helper {
             ("clientUserMessageId", Value::from(client_id)),
         ]);
         let mut request = Map::new();
-        request.insert(Str::from("id"), id.clone());
-        request.insert(Str::from("method"), Value::from(ROUTE_METHODS[0]));
-        request.insert(Str::from("params"), params);
-        if write_line(&self.input, &Value::Object(request)).is_err() {
+        request.insert(Str::lit("id"), id.clone());
+        request.insert(Str::lit("method"), Value::from(ROUTE_METHODS[0]));
+        request.insert(Str::lit("params"), params);
+        let until = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
+        self.input.asks(self.sequence);
+        let request = Value::Object(request);
+        if self.input.write_line(&request, Some(until)).is_err() {
             return Err(Unwritten);
         }
         Ok(PendingAdd { helper: self, id })
@@ -104,13 +107,14 @@ impl PendingAdd {
                 Err(RecvTimeoutError::Timeout) => return AddAnswer::Timeout,
                 Err(RecvTimeoutError::Disconnected) => return AddAnswer::Ended,
             };
-            if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &self.id) {
+            let answer = wire::RpcAnswer(response);
+            if !answer.matches(&self.id) {
                 continue;
             }
-            if let Some(error) = response.get("error") {
-                return AddAnswer::Error(error.clone());
-            }
-            return AddAnswer::Result(response.get("result").cloned().unwrap_or(Value::Null));
+            return match answer.result() {
+                Err(error) => AddAnswer::Error(error),
+                Ok(result) => AddAnswer::Result(result),
+            };
         }
     }
 }

@@ -496,3 +496,16 @@ fn a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast() {
     assert_eq!(record_state(&home, &host), pending, "nothing was cancelled");
     twin_machine::nothing_else_reached(&place);
 }
+
+#[test]
+fn unreadable_policy_does_not_enable_recovery_or_prevent_a_pause() {
+    let _one = held();
+    let place = guards("cli");
+    let home = fresh(&place, "unreadable");
+    let standard = machine(Knobs::new(), Recording::new(), car_watcher::api::null, &[]);
+    std::fs::create_dir_all(home.join("config")).unwrap();
+    std::fs::write(home.join("config/settings.json"), "{").unwrap();
+    let run = |command: &str| cli(&standard, &["--quiet", "--home", &text(&home), command]);
+    assert_ne!(run("enable").0, 0);
+    assert_eq!(run("disable").0, 0);
+}

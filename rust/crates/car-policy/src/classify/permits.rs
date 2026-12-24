@@ -37,10 +37,11 @@ pub fn permits(
 ) -> (bool, &'static str) {
     let answer = || -> Option<(bool, &'static str)> {
         let entry = match view {
-            Value::Object(map) => {
-                or_get(map.get("capabilities").unwrap_or(&Value::Null), capability)?
-            }
-            _ => &Value::Null,
+            Value::Object(map) => or_get(
+                map.get("capabilities").unwrap_or(&car_machine::json::NULL),
+                capability,
+            )?,
+            _ => &car_machine::json::NULL,
         };
         let mut state = match entry {
             Value::Object(entry) => entry.get("state").cloned().unwrap_or(Value::Null),
@@ -75,7 +76,7 @@ pub fn permits(
             return None;
         };
         let reported = or_get(
-            view.get("engine").unwrap_or(&Value::Null),
+            view.get("engine").unwrap_or(&car_machine::json::NULL),
             &Value::from("version"),
         )?;
         if !matches!(engine_version, Value::Str(_))

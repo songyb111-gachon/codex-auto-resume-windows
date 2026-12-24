@@ -356,7 +356,7 @@ namespace CodexAutoResume
             string grace = Chosen(powerGrace);
             if (action == null || after == null || repeat == null || grace == null) return;
             string question = S("power.confirm",
-                "Turn this on?\n\nThen: {action}\nWhen: {after}\nHow often: {repeat}\nWarn me first for: {grace}\n\nIt waits until no recovery waits or runs, no turn is running and no input is queued in Codex, and nobody has used this PC for 2 minutes. Then a notice gives you {grace} to stop it. Pausing recovery stops it too. You can turn it off here, from the notification-area icon, from the notice or from Codex.")
+                "Turn this on?\n\nThen: {action}\nWhen: {after}\nHow often: {repeat}\nWarn me first for: {grace}\n\nIt waits until no recovery waits or runs, no turn is running and no input is queued in Codex, and nobody has used this PC for 2 minutes. Then a notice gives you {grace} to stop it. While recovery is paused, it waits. You can turn it off here, from the notification-area icon or from Codex; the notice's button stops it for that one time.")
                 .Replace("{action}", ChoiceWords(powerAction)).Replace("{after}", ChoiceWords(powerAfter))
                 .Replace("{repeat}", ChoiceWords(powerRepeat)).Replace("{grace}", ChoiceWords(powerGrace));
             if (action == "shut_down")

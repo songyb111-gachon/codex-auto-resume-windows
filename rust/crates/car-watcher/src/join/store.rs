@@ -78,9 +78,13 @@ impl car_scheduler::Store for EngineStore {
         };
         py(self.0.release_withdrawn(interruption_id, now, &proofs))
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Map>> {
-        let states: Vec<String> = states.iter().map(|state| (*state).to_owned()).collect();
-        py(self.0.records_in(&states, home_key))
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Map) -> bool,
+    ) -> Py<Vec<Map>> {
+        py(self.0.records_where(states, home_key, wanted))
     }
 }
 
@@ -273,15 +277,22 @@ impl car_engine::Store for EngineStore {
             .usage_check_taken(interruption_id)
             .map_or(Value::Null, |source| Value::from(source.as_str())))
     }
-    fn usage_checked(
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Map>> {
-        let source = car_policy::classify::value::text(source).unwrap_or_default();
-        py(self.0.usage_checked(interruption_id, now, read, source))
+        py(self.0.usage_answered(interruption_id, asked, now, read))
+    }
+    fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> bool {
+        self.0
+            .usage_check_done(interruption_id, asked, now)
+            .unwrap_or(false)
+    }
+    fn retried_at(&self, interruption_id: &str, at: f64) -> bool {
+        self.0.retried_at(interruption_id, at).unwrap_or(true)
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         Ok(self.0.early_check_asked(now))

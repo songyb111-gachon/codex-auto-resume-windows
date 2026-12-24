@@ -15,13 +15,14 @@ use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::{USAGE_LIMIT, reset_carried};
 use car_policy::classify::gates::{
     BLOCK, PASS, POSTPONED, QUIET_HOURS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets,
-    gate_consent, gate_submission_safe,
+    gate_consent, gate_submission_safe, paced,
 };
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
+use crate::launches::SubmissionGuard;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, field, get, s, text_of, truthy};
-use crate::seam::{Claim, LaunchGuard};
+use crate::seam::Claim;
 use crate::{Engine, Row, UNSENT};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
@@ -82,21 +83,6 @@ fn reason_of(vector: &Vector, name: &str) -> String {
         .get(name)
         .map(|gate| gate.1.clone())
         .unwrap_or_default()
-}
-
-/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it.
-pub struct SubmissionGuard<'a> {
-    pub store: &'a dyn crate::Store,
-    pub key: String,
-}
-
-impl LaunchGuard for SubmissionGuard<'_> {
-    fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
-        self.store.submission_guard(&self.key, body)
-    }
-    fn key(&self) -> Option<&str> {
-        Some(&self.key)
-    }
 }
 
 impl Engine {
@@ -336,26 +322,20 @@ impl Engine {
         let (per_day, cooldown) = self.caps(relaxed);
         if (self.store.recent_claim_count(&thread, now - 86400.0)? as f64) >= per_day {
             // Defer until the oldest claim rolls out of the 24h window. Bounded to N/day per thread.
-            vector.set("attempt_budget", gate(WAIT, "daily_submission_cap"));
+            let word = "daily_submission_cap";
+            let claimed = self.store.claimed_on_thread(&thread)?;
+            let said = paced(&claimed, now - 86400.0, per_day, word);
+            vector.set("attempt_budget", gate(WAIT, said));
             let oldest = least(&recent)?;
             let wait = 60.0_f64.max(oldest + 86400.0 - now + 5.0);
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("daily_submission_cap"),
-                wait,
-                &mut vector,
-            );
+            return self.wait(&row, "waiting_retry", Some(word), wait, &mut vector);
         }
         if !recent.is_empty() && now - greatest(&recent)? < cooldown && !forced {
-            vector.set("attempt_budget", gate(WAIT, "thread_submission_cooldown"));
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("thread_submission_cooldown"),
-                cooldown,
-                &mut vector,
-            );
+            let word = "thread_submission_cooldown";
+            let claimed = self.store.claimed_on_thread(&thread)?;
+            let said = paced(&claimed, now - cooldown, 1.0, word);
+            vector.set("attempt_budget", gate(WAIT, said));
+            return self.wait(&row, "waiting_retry", Some(word), cooldown, &mut vector);
         }
         if self.plugged("attempt_budget", &row, &mut vector)?
             || self.offline_wait(&row, &mut vector, now)?
@@ -462,6 +442,10 @@ impl Engine {
             return Ok(());
         }
         let thread = s(&current, "thread_id");
+        // P7 cannot turn an uncertain handoff to another window into a Desktop send.
+        if resend && Self::to_session(&current) {
+            return Ok(());
+        }
         // A fresh process identity prevents a prior app's status authorizing a new app; a route only while the
         // conversation is still not held (engine/routes.rs).
         if !self.still_where(&thread, app, route)? {
@@ -480,13 +464,14 @@ impl Engine {
         let usage = self.usage()?;
         if !matches!(field(&usage, "available")?, Value::Bool(true)) {
             if !resend && !self.parked(&current, vector)? {
+                let later = self.later_reset(&current, &usage)?;
                 self.transition(
                     &current,
                     "waiting_for_usage",
                     Some("usage_recheck_failed"),
                     Some(900.0),
                     None,
-                    Row::new(),
+                    later,
                 )?;
             }
             return Ok(());
@@ -638,6 +623,9 @@ impl Engine {
         if !resend && self.once_words_moved(&claim)? {
             return Ok(()); // given back (engine/delivery.rs)
         }
+        if route.is_some_and(|route| route.is(Alternative::ToSession)) {
+            self.bind_session(&claim)?;
+        }
         let mut message = message;
         if let Some(once) = &once
             && !self.spend_once_words(&claim, once)
@@ -681,7 +669,7 @@ impl Engine {
         }
         let response = {
             let guard = SubmissionGuard {
-                store: self.store.as_ref(),
+                engine: self,
                 key: key.clone(),
             };
             let words = Str::from(words.as_str());

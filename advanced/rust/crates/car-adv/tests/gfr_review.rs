@@ -570,10 +570,16 @@ impl Store for Core {
         self.released.fetch_add(1, Ordering::SeqCst);
         Ok(true)
     }
-    fn records_in(&self, states: &[&str], _: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        states: &[&str],
+        _: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         Ok(lock(&self.rows)
             .values()
             .filter(|row| text_of(row, "state").is_some_and(|state| states.contains(&state)))
+            .filter(|row| wanted(row))
             .cloned()
             .collect())
     }
@@ -665,7 +671,7 @@ impl Host for Core {
         &mut self.offset
     }
     fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        self.records_in(states, None)
+        self.records_where(states, None, &mut |_| true)
     }
     fn proof(&self, row: &Row) -> String {
         text_of(row, "marker").unwrap_or_default().to_owned()
@@ -899,7 +905,7 @@ impl Case {
         *lock(&self.codex.proof) = marker.clone();
         let (queue_id, sent) = match sender {
             Sender::Channel { channel, .. } => {
-                let told = channel.send(THREAD, &Str::from(WORDS), None);
+                let told = channel.send(THREAD, &Str::from(WORDS), None, &|| true);
                 if text(get_of(&told, "outcome")).as_deref() != Some("accepted") {
                     let before = self.row(id);
                     self.core

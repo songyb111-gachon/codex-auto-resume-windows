@@ -40,6 +40,7 @@ pub struct Events {
     ready: Condvar,
     inbox: Inbox<Notice>,
     posted: Mutex<(i64, BTreeMap<i64, Notice>)>,
+    clicks: Arc<crate::plugnotices::Clicks>,
 }
 
 fn event<const N: usize>(kind: &str, fields: [(&str, Value); N]) -> Value {
@@ -163,6 +164,11 @@ impl Events {
                 ("letters", Value::from(catalog.letters.as_str())),
             ],
         ));
+    }
+
+    /// Where a click on a notice goes, as the edition's plug has it (`App._open_codex`, `App._chat`).
+    pub fn clicks(&self) -> Arc<crate::plugnotices::Clicks> {
+        Arc::clone(&self.clicks)
     }
 
     /// The card stack's inbox (`App._inbox`), which `notifier.deliver` posts to.

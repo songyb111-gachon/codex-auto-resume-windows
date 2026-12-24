@@ -82,12 +82,15 @@ impl LaunchGuard for RecordGuard<'_> {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
         self.engine
             .store
-            .record_guard(self.record, &self.engine.plug, self.now, body)
+            .record_guard(self.record, &self.engine.plug, self.now, &mut |permitted| {
+                body(self.engine.launch_now(permitted))
+            })
     }
 }
 
 /// `plughands.Channel.send(thread, prompt, launch_guard=guard, client_id=client)`: the guard entered first, and the
-/// plug's channel called only where it permitted the launch.
+/// plug's channel called only where it permitted the launch. A channel that first starts a session of its own asks the
+/// guard again once that is open: consent and quiet hours as they are then, and nothing of Codex's a second time.
 pub(crate) fn guarded_send(
     channel: &dyn car_policy::plug::Channel,
     thread_id: &str,
@@ -99,7 +102,8 @@ pub(crate) fn guarded_send(
     if !matches!(permitted, Value::Bool(true)) {
         return Ok(refused_launch());
     }
-    Ok(channel.send(thread_id, words, client_id))
+    let still = || matches!(guard.enter(&mut Value::Bool), Ok(Value::Bool(true)));
+    Ok(channel.send(thread_id, words, client_id, &still))
 }
 
 /// What a channel or a route answers when its launch guard refused it.

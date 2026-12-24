@@ -3,7 +3,7 @@
 use super::*;
 
 /// `Path.open("rb").readline(limit)`: up to `limit` bytes, through the first newline.
-fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
+pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
     let mut line = Vec::new();
     while line.len() < limit {
         let buffer = stream.fill_buf()?;
@@ -39,19 +39,9 @@ pub fn session_meta(path: &str) -> Result<Option<Map>> {
     let Ok(text) = String::from_utf8(first) else {
         return Ok(None);
     };
-    let Some(Value::Object(event)) = json_text(&text) else {
-        return Ok(None);
-    };
-    if !event
-        .get("type")
-        .is_some_and(|word| pyval::is(word, "session_meta"))
-    {
-        return Ok(None);
-    }
-    Ok(match event.get("payload") {
-        Some(Value::Object(payload)) => Some(payload.clone()),
-        _ => None,
-    })
+    Ok(json_text(&text)
+        .and_then(lines::SessionMeta::decode)
+        .map(|meta| meta.0))
 }
 
 fn bucket_name(text: &Str) -> bool {
@@ -190,25 +180,17 @@ fn read_scan(
         let Some(Value::Object(event)) = json_text(text) else {
             continue;
         };
-        if !event
-            .get("type")
-            .is_some_and(|word| pyval::is(word, "event_msg"))
-        {
-            continue;
-        }
-        let Some(Value::Object(payload)) = event.get("payload") else {
+        let Some(scan) = lines::ScanLine::decode(&event) else {
             continue;
         };
-        let kind = payload.get("type");
+        let kind = scan.kind;
         if kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && payload
-                .get("turn_id")
-                .is_some_and(|held| pyval::is(held, turn_id))
+            && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
         {
             found = match ended {
-                Ended::UsageLimit => matches!(payload.get("error"), Some(Value::Object(error))
+                Ended::UsageLimit => matches!(scan.error, Some(error)
                     if error.get("codex_error_info").is_some_and(|held| pyval::is(held, "usage_limit_exceeded"))),
-                Ended::AnyError => matches!(payload.get("error"), Some(Value::Object(_))),
+                Ended::AnyError => scan.error.is_some(),
             };
             break;
         }
@@ -216,13 +198,13 @@ fn read_scan(
         // that completed after it without an error ran, so the window it showed was not blocking - forget it.
         if matches!(ended, Ended::AnyError)
             && kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && !matches!(payload.get("error"), Some(Value::Object(_)))
+            && scan.error.is_none()
         {
             buckets.clear();
             continue;
         }
         if kind.is_some_and(|word| pyval::is(word, "token_count"))
-            && let Some(Value::Object(limits)) = payload.get("rate_limits")
+            && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
             // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
@@ -309,14 +291,16 @@ pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
 /// file: the file whole, up to `limit` bytes, one line at a time, each line parsed and dropped. Nothing of what a line
 /// says is kept; the answer is one of six words.
 ///
-/// A line over MAX_ITEM_BYTES, a line that is not JSON and any event but those two are passed over, which can only
-/// lose an answer, never make one: no anchor, nothing later. Where a person's message comes before that end, it is not
-/// after it, so a conversation's earlier work - or a file that replays it (a split's, issue #30) - proves nothing.
+/// Before the anchor a line over MAX_ITEM_BYTES, a line that is not JSON and any other event are passed over, which
+/// can only lose an answer, never make one: no anchor, nothing later. Where a person's message comes before that end,
+/// it is not after it, so a conversation's earlier work - or a file that replays it (a split's, issue #30) - proves
+/// nothing.
 ///
 /// A rollback undoes turns, and only Codex's history - which the engine reads, and which a rollback rewrites - says
 /// which. So the whole file is read, and a rollback anywhere after the anchor (`ROLLBACK`, whatever its event), or a
 /// line after it that cannot be read and so could be one, means nothing after the anchor proves anything:
-/// ROLLED_BACK, never LATER_MESSAGE, though a person's message came before it.
+/// ROLLED_BACK, never LATER_MESSAGE, though a person's message came before it. v0.6.29: every line after the anchor is
+/// parsed to know that; one still being written, or cut by a crash, does not say yet - or any more - what it is.
 pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static str {
     let read = || -> std::io::Result<(bool, bool, bool, bool)> {
         let size = std::fs::metadata(path)?.len();
@@ -344,7 +328,12 @@ pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static 
                 doubt = true;
                 continue;
             }
-            if !contains(&line, b"\"event_msg\"") {
+            let passed = if anchored {
+                line.trim_ascii().is_empty()
+            } else {
+                !contains(&line, b"\"event_msg\"")
+            };
+            if passed {
                 continue;
             }
             let event = std::str::from_utf8(&line).ok().and_then(json_text);
@@ -396,7 +385,7 @@ pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static 
     }
 }
 
-fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+pub(super) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack
         .windows(needle.len())
         .any(|window| window == needle)
@@ -413,18 +402,24 @@ pub fn turn_trigger(path: &str, turn_id: Option<&str>) -> Result<Option<String>>
     {
         return Ok(None);
     }
-    let facts = std::fs::metadata(path)?;
-    let size = facts.len();
-    // The last turn's answer is the file's as it stands (size and time), nothing found included; a turn's is its own
-    // for good.
-    let stamp = crate::chains::mtime_ns(Path::new(path));
-    let key: TriggerKey = match turn_id {
-        Some(turn) => (path.to_owned(), Some(turn.to_owned()), None),
-        None => (path.to_owned(), None, Some((size, stamp.unwrap_or(0)))),
+    // The last turn's answer is the file's as it stands (size and time), nothing found included; a turn's is for good in
+    // the file it was read from: Codex only adds to it, and another file put in its place is another one (v0.6.29).
+    let (stamp, size) = match turn_id {
+        Some(_) => (Stamp::File(file_identity(Path::new(path))), None),
+        None => {
+            let size = std::fs::metadata(path)?.len();
+            let time = crate::chains::mtime_ns(Path::new(path)).unwrap_or(0);
+            (Stamp::Written(size, time), Some(size))
+        }
     };
+    let key: TriggerKey = (path.to_owned(), turn_id.map(str::to_owned), stamp);
     if let Some(held) = caches().triggers.get(&key) {
         return Ok(held.clone());
     }
+    let size = match size {
+        Some(size) => size,
+        None => std::fs::metadata(path)?.len(),
+    };
     let wanted = turn_id.map(str::as_bytes);
     let mut found: Option<String> = None;
     let mut stream = BufReader::new(car_machine::pyfile::open(path)?);
@@ -458,46 +453,19 @@ pub fn turn_trigger(path: &str, turn_id: Option<&str>) -> Result<Option<String>>
         let Some(text) = std::str::from_utf8(&line).ok() else {
             continue;
         };
-        let event = json_text(text);
-        let payload = match &event {
-            Some(Value::Object(map))
-                if map
-                    .get("type")
-                    .is_some_and(|word| pyval::is(word, "event_msg")) =>
-            {
-                map.get("payload")
-            }
-            _ => None,
-        };
-        let Some(Value::Object(payload)) = payload else {
+        let Some(Value::Object(event)) = json_text(text) else {
             continue;
         };
-        if !payload
-            .get("type")
-            .is_some_and(|word| pyval::is(word, "task_started"))
-        {
+        let Some(trigger) = lines::ScanLine::decode(&event).and_then(|line| line.trigger(turn_id))
+        else {
             continue;
-        }
-        if let Some(turn) = turn_id
-            && !payload
-                .get("turn_id")
-                .is_some_and(|held| pyval::is(held, turn))
-        {
-            continue;
-        }
-        let value = match payload.get("turn_attribution") {
-            Some(Value::Object(attribution)) => attribution.get("turn_trigger"),
-            _ => None,
         };
-        found = match value {
-            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
-            _ => None,
-        };
+        found = trigger.0.map(str::to_owned);
         if turn_id.is_some() {
             break;
         }
     }
-    if found.is_some() || turn_id.is_none() {
+    if key.2 != Stamp::File(None) && (found.is_some() || turn_id.is_none()) {
         let mut held = caches();
         if held.triggers.len() >= 4096 {
             held.triggers.shift_remove_index(0);

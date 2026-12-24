@@ -43,8 +43,7 @@ fn rows_of(runtime: &Runtime, days: i64) -> Result<Vec<Vec<Field>>> {
     };
     let mut per_day: Vec<((Value, Value), Map)> = Vec::new();
     if matches!(found.get("route"), Some(Value::Str(way)) if way.as_str() == Some("per_day")) {
-        let first = first_day(&car_platform::localclock::Crt, now, days)?;
-        for row in state(runtime, "token_days")?.token_days(&text(&first))? {
+        for row in token_days(runtime, now, days)? {
             let key = (get(&row, "day"), get(&row, "project_digest"));
             let at = match per_day.iter().position(|((day, digest), _)| {
                 pyval::eq(day, &key.0) && pyval::eq(digest, &key.1) && same_kind(digest, &key.1)
@@ -147,6 +146,44 @@ fn csv_line(fields: &[String]) -> String {
     line
 }
 
+/// The file written whole or not at all: a new one that cannot be finished is taken away again, and one that is
+/// replaced keeps what it had until the new text is on the disk beside it.
+pub fn save_whole(path: &std::path::Path, bytes: &[u8], replace: bool) -> std::io::Result<()> {
+    let written = |path: &std::path::Path| {
+        let mut handle = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)?;
+        let done = std::io::Write::write_all(&mut handle, bytes).and_then(|()| handle.sync_all());
+        drop(handle);
+        if done.is_err() {
+            let _ = std::fs::remove_file(path);
+        }
+        done
+    };
+    if !replace || !path.exists() {
+        return written(path);
+    }
+    // a link's own file is the one replaced
+    let target = std::fs::canonicalize(path)?;
+    // a name of its own, short enough beside any other, and never one that is there already
+    let folder = target.parent().unwrap_or(std::path::Path::new("."));
+    let mut number = 0;
+    let beside = loop {
+        let beside = folder.join(format!("car-{}-{number}.tmp", std::process::id()));
+        match written(&beside) {
+            Ok(()) => break beside,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && number < 1000 => {
+                number += 1;
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    std::fs::rename(&beside, &target).inspect_err(|_| {
+        let _ = std::fs::remove_file(&beside);
+    })
+}
+
 /// `save_csv(runtime, argument)`: advanced-analytics-csv.
 pub fn save_csv(runtime: &Runtime, argument: &Map) -> Result<Value> {
     let days = days_of(runtime, argument.get("days").unwrap_or(&Value::Null));
@@ -196,16 +233,7 @@ pub fn save_csv(runtime: &Runtime, argument: &Map) -> Result<Value> {
             .collect();
         written.push_str(&csv_line(&fields));
     }
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true);
-    if replace {
-        options.create(true).truncate(true);
-    } else {
-        options.create_new(true);
-    }
-    let outcome = options
-        .open(&path)
-        .and_then(|mut handle| std::io::Write::write_all(&mut handle, written.as_bytes()));
+    let outcome = save_whole(std::path::Path::new(&path), written.as_bytes(), replace);
     match outcome {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -221,4 +249,61 @@ pub fn save_csv(runtime: &Runtime, argument: &Map) -> Result<Value> {
         ("refusal", Value::Null),
         ("rows", Value::Int(Int::from(lines.len() as i64))),
     ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::save_whole;
+
+    /// A disk that fills up is stood in for by a lock on the file: it can be opened and emptied, and not written.
+    #[test]
+    fn an_export_that_cannot_be_finished_leaves_the_one_before() {
+        let folder = std::env::temp_dir().join(format!("car-csv-whole-{}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let file = folder.join("usage.csv");
+        let names = || std::fs::read_dir(&folder).unwrap().count();
+        save_whole(&file, b"first", false).unwrap();
+        let again = save_whole(&file, b"second", false).unwrap_err();
+        assert_eq!(again.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&file).unwrap(), b"first");
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&file)
+            .unwrap();
+        held.lock().unwrap();
+        let done = save_whole(&file, b"second", true);
+        held.unlock().unwrap();
+        drop(held);
+        let now = std::fs::read(&file).unwrap();
+        let expected: &[u8] = if done.is_ok() { b"second" } else { b"first" };
+        assert_eq!((now.as_slice(), names()), (expected, 1), "{done:?}");
+        save_whole(&file, b"third", true).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"third");
+        let mut kept = std::fs::metadata(&file).unwrap().permissions();
+        kept.set_readonly(true);
+        std::fs::set_permissions(&file, kept.clone()).unwrap();
+        assert!(save_whole(&file, b"fourth", true).is_err());
+        assert_eq!(
+            (std::fs::read(&file).unwrap(), names()),
+            (b"third".to_vec(), 1)
+        );
+        // the longest name a folder takes, and a file of someone else's under the first name tried beside it
+        let long = folder.join(format!("{}.csv", "u".repeat(251)));
+        let other = folder.join(format!("car-{}-0.tmp", std::process::id()));
+        std::fs::write(&other, b"other").unwrap();
+        save_whole(&long, b"first", false).unwrap();
+        save_whole(&long, b"second", true).unwrap();
+        assert_eq!(std::fs::read(&long).unwrap(), b"second");
+        assert_eq!(std::fs::read(&other).unwrap(), b"other");
+        std::fs::remove_file(&other).unwrap();
+        std::fs::remove_file(&long).unwrap();
+        #[allow(clippy::permissions_set_readonly_false)]
+        kept.set_readonly(false);
+        std::fs::set_permissions(&file, kept).unwrap();
+        // a file that is not there yet is made whether it was to be replaced or not
+        save_whole(&folder.join("new.csv"), b"new", true).unwrap();
+        assert_eq!(names(), 2);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 }

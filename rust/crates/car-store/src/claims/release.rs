@@ -42,13 +42,20 @@ impl Store {
     ) -> Result<bool> {
         check_now(now)?;
         if !(has(WAITING, target)
-            || matches!(target, "cancelled" | "superseded" | "superseded_by_user"))
+            || matches!(
+                RecordState::parse(target),
+                Some(
+                    RecordState::Cancelled
+                        | RecordState::Superseded
+                        | RecordState::SupersededByUser
+                )
+            ))
         {
             return Err(Error::store("Invalid release target"));
         }
         self.transaction(|connection| {
             let Some(row) = self.row(connection, interruption_id)? else { return Ok(false) };
-            if text_of(&row, "state") != Some("submitting")
+            if text_of(&row, "state") != Some(RecordState::Submitting.as_str())
                 || !matches!(get(&row, "queue_id"), Value::Null)
                 || matches!(get(&row, "submitted_at"), Value::Null)
                 || was_resent(&row)
@@ -72,7 +79,7 @@ impl Store {
             )?;
             event(connection, now, "release_claim", Event {
                 record: Some(&row),
-                from_state: Some("submitting"),
+                from_state: Some(RecordState::Submitting.as_str()),
                 to_state: Some(target),
                 reason: string(reason),
                 actor,
@@ -98,7 +105,7 @@ impl Store {
         self.transaction(|connection| {
             let Some(row) = self.row(connection, interruption_id)? else { return Ok(false) };
             let withdrawn_at = crate::value::number(get(&row, "withdrawn_at")).unwrap_or(f64::INFINITY);
-            if text_of(&row, "state") != Some("withdrawn_unconfirmed")
+            if text_of(&row, "state") != Some(RecordState::WithdrawnUnconfirmed.as_str())
                 || !text_of(&row, "withdraw_reason").is_some_and(|reason| has(RELEASABLE_WITHDRAWALS, reason))
                 || !truthy(get(&row, "withdraw_deleted"))
                 || now - withdrawn_at < proofs.window
@@ -122,7 +129,7 @@ impl Store {
             )?;
             event(connection, now, "release_withdrawn", Event {
                 record: Some(&row),
-                from_state: Some("withdrawn_unconfirmed"),
+                from_state: Some(RecordState::WithdrawnUnconfirmed.as_str()),
                 to_state: Some(&proofs.target),
                 reason: get(&row, "withdraw_reason").clone(),
                 flags: FLAG_WITHDRAW_DELETED,

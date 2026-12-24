@@ -18,6 +18,7 @@ use std::thread::JoinHandle;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 
+use crate::Engine;
 use crate::py::row;
 use crate::seam::LaunchGuard;
 
@@ -39,7 +40,29 @@ pub type Opener = Arc<dyn Fn() -> Py<Box<dyn WorkerStore>> + Send + Sync>;
 /// The bound send handed to a worker: called once with the worker's launch guard.
 pub type Call = Box<dyn FnOnce(&dyn LaunchGuard) -> Py<Value> + Send>;
 
-/// The worker's own store's guard for one key.
+/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
+/// quiet hours inside it (`Engine::launch_now`).
+pub struct SubmissionGuard<'a> {
+    pub engine: &'a Engine,
+    pub key: String,
+}
+
+impl LaunchGuard for SubmissionGuard<'_> {
+    fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.engine
+            .store
+            .submission_guard(&self.key, &mut |permitted| {
+                body(self.engine.launch_now(permitted))
+            })
+    }
+    fn key(&self) -> Option<&str> {
+        Some(&self.key)
+    }
+}
+
+/// The worker's own store's guard for one key. It reads consent alone: the engine's clock and its quiet hours stay on the
+/// tick thread, whose own guards look at them again inside the lock (`Engine::launch_now`). No program of ours opens a
+/// pool (nothing but a test calls `Engine::set_opener`); one that does has to hand its workers that look too.
 struct WorkerGuard<'a> {
     store: &'a dyn WorkerStore,
     key: Option<String>,

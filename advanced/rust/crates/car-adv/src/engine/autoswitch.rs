@@ -23,6 +23,9 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 
+mod times;
+use times::{set_number, still_wanted};
+
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
@@ -184,7 +187,7 @@ impl AutoSwitch {
         now: f64,
         manual: bool,
     ) -> Result<(&'static str, Vec<Value>), Fault> {
-        put_in(&mut lock(&self.inner), target, now, manual)
+        put_in(&mut lock(&self.inner), target, now, manual, &mut |_| true)
     }
 
     /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
@@ -270,11 +273,13 @@ fn busy(inner: &Inner) -> Result<bool, Fault> {
 }
 
 /// `_restart_now(between, away=)`: codex/restart.restart for a switch or a later look's put-back - None where it may
-/// not restart now (something runs or is queued, or someone uses this PC), looked at again right before the close.
+/// not restart now (something runs or is queued, someone uses this PC, or it is `still` wanted no more), looked at
+/// again right before the close.
 fn restart_now(
     seams: &mut Hands,
     between: &mut dyn FnMut() -> Result<(), Fault>,
     away: bool,
+    still: &mut dyn FnMut() -> bool,
 ) -> Result<Option<(Value, Value)>, Fault> {
     if (seams.busy)()? {
         return Ok(None);
@@ -285,6 +290,9 @@ fn restart_now(
         Value::Float(IDLE)
     };
     if !number(Some(&idle)) || pyval::less(&idle, &Value::Float(IDLE)).unwrap_or(true) {
+        return Ok(None);
+    }
+    if !still() {
         return Ok(None);
     }
     if let Some(restart) = seams.restart.as_mut() {
@@ -352,105 +360,6 @@ fn why_not(
         return Ok(Some("in_use"));
     }
     Ok(None)
-}
-
-/// `_recent(now)`: the switch times within the last DAY seconds, or None where they were kept and cannot be read.
-fn recent(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i64>>, Fault> {
-    let attempts = match replaced("store.attempts", &[]) {
-        Some(found) => found,
-        None => inner.seams.store.attempts().map_err(Fault::from),
-    };
-    let kept = match attempts {
-        Ok(Value::Array(times)) => Some(times),
-        Ok(_) => None,
-        Err(fault) => {
-            if fault.is_os() {
-                return Ok(None); // kept but unreadable: not "none made" (M4)
-            }
-            None
-        }
-    };
-    let times: Vec<Value> = match kept {
-        Some(times) => times,
-        None => {
-            // Before v0.6.23 the count was the UTC day's, in two stamps: kept as switches made now.
-            let day = Value::from((now / DAY).floor() as i64 + 1);
-            let legacy = scoped
-                .stamped(&text(OptionKey::AutoSwitchCount.as_str()))
-                .map_err(state_fault)?;
-            let legacy = if pyval::truthy(&legacy) {
-                legacy
-            } else {
-                Value::from(0)
-            };
-            let same_day = pyval::eq(
-                &scoped
-                    .stamped(&text(OptionKey::AutoSwitchDay.as_str()))
-                    .map_err(state_fault)?,
-                &day,
-            );
-            let legacy = if same_day { legacy } else { Value::from(0) };
-            let legacy = crate::state::py::int_of(&legacy)
-                .ok()
-                .and_then(|value| crate::state::py::small(&value))
-                .ok_or_else(|| Fault::new("ValueError", "int()"))?;
-            let made: Vec<Value> = (0..legacy.clamp(0, PER_DAY as i64))
-                .map(|_| Value::from(now.trunc() as i64))
-                .collect();
-            if !made.is_empty() {
-                keep(
-                    inner,
-                    &made
-                        .iter()
-                        .filter_map(crate::state::py::small)
-                        .collect::<Vec<_>>(),
-                );
-            }
-            made
-        }
-    };
-    Ok(Some(
-        times
-            .iter()
-            .filter(|value| {
-                pyval::minus(&Value::Float(now), value).is_ok_and(|age| (0.0..DAY).contains(&age))
-            })
-            .filter_map(crate::state::py::small)
-            .collect(),
-    ))
-}
-
-fn keep(inner: &Inner, times: &[i64]) {
-    let kept: Vec<Value> = times.iter().map(|at| Value::from(*at)).collect();
-    if replaced("store.note_attempts", &[Value::Array(kept)]).is_some() {
-        return; // whatever it raised is let go, as the reference's `_keep` lets it go
-    }
-    let _ = inner.seams.store.note_attempts(times);
-}
-
-/// `_today(now)`: how many switches in the last DAY seconds - PER_DAY where the times kept cannot be read.
-fn today(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<usize, Fault> {
-    match recent(inner, scoped, now)? {
-        None => {
-            keep(inner, &[now.trunc() as i64; PER_DAY]);
-            Ok(PER_DAY)
-        }
-        Some(found) => Ok(found.len()),
-    }
-}
-
-/// `_attempted(now)`: one more switch counted toward the ceiling.
-fn attempted(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<(), Fault> {
-    let times = match recent(inner, scoped, now)? {
-        None => vec![now.trunc() as i64; PER_DAY],
-        Some(mut found) => {
-            found.push(now.trunc() as i64);
-            let skip = found.len().saturating_sub(PER_DAY);
-            found[skip..].to_vec()
-        }
-    };
-    keep(inner, &times);
-    Ok(())
 }
 
 fn switched(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<(), Fault> {
@@ -560,8 +469,9 @@ fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'sta
         hands,
         ..
     } = &mut inner.seams;
-    let mut restart =
-        |between: &mut dyn FnMut() -> Result<(), Fault>| restart_now(hands, between, true);
+    let mut restart = |between: &mut dyn FnMut() -> Result<(), Fault>| {
+        restart_now(hands, between, true, &mut || true)
+    };
     let world = world.world();
     swap::recover(
         &world,
@@ -633,12 +543,21 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 .iter()
                 .all(|each| episode.iter().any(|other| pyval::eq(each, other)))
     });
-    if same {
-        return Ok(()); // one attempt for each set of waiting records
+    // One attempt for each set of waiting records: another set between, or a watcher that ended, forgets none (bug hunt
+    // ADVE-9).
+    let set = set_number(&episode);
+    if same || scoped.state.switch_tried(set).map_err(state_fault)? {
+        inner.episode = Some(episode);
+        return Ok(());
     }
+    // Kept before anything is tried: where it cannot be, nothing is, and the next look asks again.
+    scoped
+        .state
+        .note_switch_tried(set, true)
+        .map_err(state_fault)?;
     inner.episode = Some(episode);
-    let unread = recent(inner, scoped, now)?.is_none();
-    if today(inner, scoped, now)? >= PER_DAY {
+    let (made, unread) = times::today(&inner.seams.store, scoped, now)?;
+    if made >= PER_DAY {
         count(scoped, "ceiling");
         if unread {
             not_finished(inner, &text("ceiling")); // M4: no switch, said once in the not-finished words
@@ -672,7 +591,28 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         inner.notice = Some(Value::Object(notice));
         return Ok(());
     };
-    let (outcome, closed) = put_in(inner, &target, now, false)?;
+    // The search read every saved account, one after another. What it was for is looked at again after it, and once more
+    // right before the app is closed: recovery paused, this switch turned off, or nothing waiting any more, and there is
+    // nothing to switch for. Nothing was tried, so the set stays one that may be.
+    let mut begun = None;
+    let mut wanted = still_wanted(scoped, view, now);
+    let mut found = None;
+    if wanted {
+        found = Some(put_in(inner, &target, now, false, &mut |store| {
+            wanted = still_wanted(scoped, view, now);
+            if wanted {
+                begun = times::begin(store, scoped, now);
+            }
+            wanted
+        })?);
+    }
+    let Some((outcome, closed)) = found.filter(|_| wanted) else {
+        inner.episode = None;
+        return scoped
+            .state
+            .note_switch_tried(set, false)
+            .map_err(state_fault);
+    };
     // A switch that leaves a wait is told once, here: the looks after it only count the day's repeats.
     let left = if REPEATING.contains(&outcome) {
         intent_of(inner)?
@@ -686,18 +626,26 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     if outcome == swap::SWITCHED {
         switched(inner, scoped, now)?; // NOT_STARTED: the app is closed, so P7 releases nothing early
     }
+    let store = &inner.seams.store;
     if outcome == swap::SWITCHED || outcome == swap::NOT_STARTED || !closed.is_empty() {
-        attempted(inner, scoped, now)?;
+        if begun.is_none() {
+            times::begin(store, scoped, now);
+        }
+    } else if let Some(before) = begun {
+        times::take_back(store, before); // nothing was closed: no switch was made
     }
     Ok(())
 }
 
-/// `put_in(target, now, manual=)`: the switch itself through this capability's restart hands.
+/// `put_in(target, now, manual=)`: the switch itself through this capability's restart hands; `begins`: whether it is
+/// still wanted, asked once, right before the app is closed. The restart that puts the account before back is part of a
+/// switch already made: it is never asked about.
 fn put_in(
     inner: &mut Inner,
     target: &Value,
     now: f64,
     manual: bool,
+    begins: &mut dyn FnMut(&Profiles) -> bool,
 ) -> Result<(&'static str, Vec<Value>), Fault> {
     let home = (inner.seams.home)()?;
     if let Some(found) = replaced("swap.switch", &[target.clone(), Value::Float(now)]) {
@@ -713,8 +661,12 @@ fn put_in(
         hands,
         ..
     } = &mut inner.seams;
+    let store: &Profiles = store;
+    let mut begun = false;
     let mut restart = |between: &mut dyn FnMut() -> Result<(), Fault>| {
-        let found = restart_now(hands, between, !manual)?;
+        let found = restart_now(hands, between, !manual, &mut || {
+            std::mem::replace(&mut begun, true) || begins(store)
+        })?;
         if let Some((_, how)) = &found
             && !matches!(how, Value::Null)
         {

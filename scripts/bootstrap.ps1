@@ -2131,6 +2131,26 @@ function Get-IncompleteWatcherFile {
     }
 }
 
+function Get-PendingInstall {
+    # A pre-record installer replaces app wholesale. Its complete tree without our tag
+    # supersedes a leftover record, even after a downgrade to the same edition.
+    param([string]$Root)
+    $name = '.codex-auto-resume-installing'
+    $path = Join-Path $Root $name
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $app = Join-Path $Root 'app'
+    if ((Test-Path -LiteralPath (Join-Path $app '.codex-plugin\plugin.json') -PathType Leaf) -and
+        -not (Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) { return }
+    $line = [IO.File]::ReadAllText($path)
+    if ($line -cnotmatch '\A(first|first-advanced|standard|advanced) (running|stopped) (on|off) ([0-9A-Za-z.+-]*)\z') {
+        throw 'The unfinished installation record cannot be read. No program files were replaced. Uninstall, which keeps your settings, and install again.'
+    }
+    $returning = $Matches[1] -ceq 'first-advanced'
+    $from = if ($returning) { 'first' } else { $Matches[1] }
+    return @{ From = $from; Returning = $returning; Running = $Matches[2] -ceq 'running'
+              Skip = $Matches[3] -ceq 'off'; Version = $Matches[4] }
+}
+
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
     # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
@@ -2708,6 +2728,112 @@ function Restore-AfterFailedPick {
     return 'restored'
 }
 
+# What Install another version... writes down before it changes anything, at the root of the installation: the version
+# that is installed, whether its watcher ran, and which copies of the state were there already; and beside it the
+# uninstaller kept for Settings > Apps. A PC that lost power between the conversion and the older version's installer had
+# neither the entry nor its state back, for what to put back was known to that run alone (REV-INST-5).
+$PickRecordName = '.codex-auto-resume-pick.json'
+$PickUninstallerName = '.codex-auto-resume-pick-uninstaller.ps1'
+
+function Save-PickRecord {
+    # Whole or not at all. One that cannot be written stops nothing: the pick goes on as it always did.
+    param([string]$Home_, [string]$Installed, [bool]$WasStopped, [hashtable]$Before, [string]$KeptCopy)
+    try {
+        if (Test-Path -LiteralPath $KeptCopy -PathType Leaf) {
+            [IO.File]::Copy($KeptCopy, (Join-Path $Home_ $PickUninstallerName), $true)
+        }
+        $path = Join-Path $Home_ $PickRecordName
+        $record = @{ installed = $Installed; stopped = $WasStopped; before = @($Before.Keys | ForEach-Object { [string]$_ }) }
+        [IO.File]::WriteAllText(($path + '.writing'), (ConvertTo-Json $record))
+        Move-Item -LiteralPath ($path + '.writing') -Destination $path -Force -ErrorAction Stop
+    } catch { Remove-PickRecord -Home_ $Home_ }
+}
+
+function Remove-PickRecord {
+    param([string]$Home_)
+    foreach ($name in @($PickRecordName, ($PickRecordName + '.writing'), $PickUninstallerName)) {
+        Remove-Item -LiteralPath (Join-Path $Home_ $name) -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-StateForm {
+    # The schema a state file says it is on (SQLite's user_version, four bytes of its header), or $null.
+    param([string]$Path)
+    try {
+        $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            $head = New-Object byte[] 64
+            if ($stream.Read($head, 0, 64) -ne 64) { return $null }
+        } finally { $stream.Dispose() }
+        if ([Text.Encoding]::ASCII.GetString($head, 0, 15) -cne 'SQLite format 3') { return $null }
+        return [int](16777216 * [int64]$head[60] + 65536 * $head[61] + 256 * $head[62] + $head[63])
+    } catch { return $null }
+}
+
+function Resume-InterruptedPick {
+    <#
+        A pick that ended without a word - the power went - before the older version's installer replaced anything: what
+        it had changed is put back as a failed pick's is (Restore-AfterFailedPick). The caller holds the install lock; a
+        run that hands over to a setup program holds none, and that archive's install.ps1 does this under its own. The state
+        only where nothing has opened it since: still on the older version's schema, with this pick's copy of it on this
+        version's; a watcher that ran since has brought it up again and may have added to it. Where another version is
+        installed by now, the record is only removed.
+    #>
+    param([string]$Home_, [switch]$NoStartup)
+    $path = Join-Path $Home_ $PickRecordName
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $now = Get-InstalledVersion -Home_ $Home_
+    if (-not $now) { return }
+    # Each of the three is $null where the record lacks it, so a record cut short is no record.
+    $record = $null
+    try {
+        $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json |
+            Select-Object -Property installed, stopped, before
+    } catch { $record = $null }
+    $was = ''
+    if ($record) { $was = [string]$record.installed }
+    if ($was -ceq [string]$now) {
+        Step 'Install another version... was interrupted before the other version was installed.'
+        $before = @{}
+        foreach ($key in @($record.before | Where-Object { $_ })) { $before[[string]$key] = $true }
+        $backup = Find-NewStateBackup -Home_ $Home_ -Before $before
+        $state = Join-Path (Join-Path $Home_ 'config') 'state.sqlite'
+        $log = New-Object IO.FileInfo ($state + '-wal')
+        $converted = 'nothing'
+        $form = Get-StateForm -Path $state
+        if ($backup -and $null -ne $form -and $form -lt (Get-StateForm -Path $backup) -and -not ($log.Exists -and $log.Length -gt 0)) {
+            $converted = 'converted before it was interrupted'
+        }
+        $wasStopped = [bool]$record.stopped
+        $null = Restore-AfterFailedPick -Home_ $Home_ -Installed $was -Converted $converted -Since ([datetime]::MinValue) `
+            -KeptCopy (Join-Path $Home_ $PickUninstallerName) -NoStartup:$NoStartup -WasStopped:$wasStopped -Backup $backup
+    }
+    Remove-PickRecord -Home_ $Home_
+}
+
+function Get-ReplacedMeanwhile {
+    <#
+        The installation as it is now, in words, where it is not the one this run looked at when it began and going on would
+        put an older version or the other edition over it, which nobody was asked about: an update that waited for its
+        download while a newer version was installed (REV-INST-6). $null where this run may go on. -Any: for a pick,
+        whose row was judged - and its state converted - for the version that was there, any other one stops it.
+    #>
+    param([string]$Home_, [string]$Was, [string]$WasEdition, [string]$Target, [string]$Edition, [switch]$Any)
+    $now = [string](Get-InstalledVersion -Home_ $Home_)
+    $nowEdition = [string](Get-InstalledEdition -Home_ $Home_)
+    if (-not $now -or ($now -ceq $Was -and $nowEdition -ceq $WasEdition)) { return $null }
+    if (-not $Any -and $nowEdition -ceq $Edition) {
+        try { if ((Compare-ProductVersion -Left $now -Right $Target) -le 0) { return $null } } catch { }
+    }
+    return ('v' + $now + ' (' + $nowEdition + ')')
+}
+
+function Write-ReplacedMeanwhile {
+    param([string]$Now, [string]$Target)
+    Fail ($Now + ' was installed while this run was preparing v' + $Target + ', so v' + $Target + ' was not installed over it.')
+    Step 'Nothing was installed, and nothing was changed.'
+}
+
 # ---------------------------------------------------------------------------- run
 
 # The setup window's progress lines (CODEX_AUTO_RESUME_PROGRESS_LINES=1, gui/InstallerFlow.cs InstallerProgress): this
@@ -2732,7 +2858,16 @@ if ([string]::IsNullOrWhiteSpace($installHome)) {
     $installHome = Join-Path $env:USERPROFILE '.codex-auto-resume'
 }
 
+$pending = Get-PendingInstall $installHome
 $installed = Get-InstalledVersion -Home_ $installHome
+if ($pending) {
+    $installed = $pending.Version
+    Step 'The previous installation did not finish. Run its installer again to finish it before choosing another version.'
+    if ($Pick) { Write-Host 'pick: refused state'; exit $ExitPickRefused }
+}
+# What is there as this run begins, looked at again under the install lock (Get-ReplacedMeanwhile).
+$foundVersion = [string](Get-InstalledVersion -Home_ $installHome)
+$foundEdition = [string](Get-InstalledEdition -Home_ $installHome)
 
 # ------------------------------------------------------ the versions a person may pick
 # Its own run, which installs nothing and asks one thing: the list of this repository's releases,
@@ -2740,6 +2875,7 @@ $installed = Get-InstalledVersion -Home_ $installHome
 # the last line says what they were judged against. A list that could not be read lists nothing:
 # `versions: unavailable`, never a part of it, and never the Codex compatibility data either.
 if ($Versions) {
+    if ($pending) { Write-Host 'versions: unavailable'; exit $ExitUnavailable }
     if ($CheckOnly -or $Update -or $ArchivePath -or $Compatibility -or $Version -or $Pick -or $Edition -or $Force) {
         Fail '-Versions lists the versions there are to pick from, and goes with nothing else.'
         Write-Host 'versions: unavailable'
@@ -2916,6 +3052,10 @@ if ($Edition -and ($CheckOnly -or $Update)) {
     exit $ExitUnavailable
 }
 $installedEdition = Get-InstalledEdition -Home_ $installHome
+if ($pending) {
+    $installedEdition = $pending.From
+    if ($installedEdition -ceq 'first') { $installedEdition = $null }
+}
 $plan = Resolve-Edition -Asked $Edition -Installed $installedEdition -Tree (Get-TreeEdition -Root $PluginRoot) -Force:$Force
 $targetEdition = $plan.Edition
 if ($plan.Verdict -eq 'refused') {
@@ -3115,6 +3255,7 @@ if ($unread -and -not $Force) {
     exit 1
 }
 
+if ($pending -and $standing -eq 0) { $standing = $null }
 if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
     $missing = Get-IncompleteWatcherFile -Home_ $installHome -Standing $standing
     if ($missing) {
@@ -3155,6 +3296,12 @@ if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
         Step 'Wait for it to finish, then try again.'
         exit 1
     }
+    if (Get-PendingInstall $installHome) {
+        Fail 'An installation did not finish. Run the installer again to finish it.'
+        exit 1
+    }
+    # What a pick that a restart ended left changed is put back first.
+    Resume-InterruptedPick -Home_ $installHome -NoStartup:$NoStartup
     $python = Join-Path $installHome 'runtime\python.exe'
     $setup = Join-Path $installHome 'app\scripts\plugin_setup.py'
     # `--keep-state`, always: this branch is reached only when the installation is already
@@ -3290,6 +3437,16 @@ try {
     # shell here otherwise, so it opens no console and holds none of this run's handles. A pick needs no lock or state
     # conversion here: a release that hands over is on this version's schema.
     if ($handover) {
+        $meanwhile = $null
+        if ($Pick -or -not $Force) {
+            $meanwhile = Get-ReplacedMeanwhile -Home_ $installHome -Was $foundVersion -WasEdition $foundEdition `
+                                               -Target $target -Edition $targetEdition -Any:([bool]$Pick)
+        }
+        if ($meanwhile) {
+            Write-ReplacedMeanwhile -Now $meanwhile -Target $target
+            if ($Pick) { Write-Host 'pick: refused changed'; exit $ExitPickRefused }
+            exit 1
+        }
         # Gone already, though the archive just verified carries it: said as a start that failed is, below.
         $setupProgram = Join-Path $unpacked $handover.Setup.Replace('/', '\')
         if (Test-Path -LiteralPath $setupProgram -PathType Leaf) {
@@ -3352,6 +3509,15 @@ try {
             Step 'Nothing was installed, and nothing was changed.'
             exit $ExitPickRefused
         }
+        $meanwhile = Get-ReplacedMeanwhile -Home_ $installHome -Was $foundVersion -WasEdition $foundEdition `
+                                           -Target $target -Edition $targetEdition -Any
+        if ($meanwhile) {
+            Write-ReplacedMeanwhile -Now $meanwhile -Target $target
+            Write-Host 'pick: refused changed'
+            exit $ExitPickRefused
+        }
+        # A pick a restart ended is put right first: its copy of the state is of the state as it was, and this one's would not be.
+        Resume-InterruptedPick -Home_ $installHome -NoStartup:$NoStartup
         # What a failed installer below finds put back (Restore-AfterFailedPick): when this began, whether a watcher
         # ran, and the uninstaller kept for the entry in Add or remove programs, saved before remove-entry takes it.
         $pickSince = Get-Date
@@ -3363,6 +3529,9 @@ try {
         if ($pickKeptItem.Exists -and -not ($pickKeptItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             try { [IO.File]::Copy($pickKept, $pickKeptCopy, $true) } catch { }
         }
+        # And written down where a restart leaves it (Resume-InterruptedPick), until the installer below has ended.
+        Save-PickRecord -Home_ $installHome -Installed ([string]$installed) -WasStopped ($pickWatcherStopped -eq $true) `
+                        -Before (Get-StateBackupKeys -Home_ $installHome) -KeptCopy $pickKeptCopy
         $converted = 'nothing'
         $pickBackup = ''
         if ($pickConvert) {
@@ -3376,6 +3545,7 @@ try {
                 Fail 'The watcher did not stop within a minute; it was asked to, and was not stopped any other way.'
                 Write-Host 'pick: refused watcher-running'
                 Step 'Nothing was installed, and the state was not converted.'
+                Remove-PickRecord -Home_ $installHome
                 exit $ExitPickRefused
             }
             if ($converted -cnotlike 'converted *' -and $converted -cne 'nothing') {
@@ -3383,6 +3553,7 @@ try {
                 Start-CurrentWatcher -Home_ $installHome -NoStartup:$NoStartup
                 Write-Host 'pick: refused state'
                 Step 'Nothing was installed, and the watcher was started again.'
+                Remove-PickRecord -Home_ $installHome
                 exit $ExitPickRefused
             }
             if ($converted -clike 'converted *') { Write-Host ('pick: state ' + $converted) }
@@ -3404,6 +3575,16 @@ try {
             Step 'Nothing was installed.'
             exit 1
         }
+        # -Force was given for what is there, whatever it is; every other run was judged against what it found first.
+        if ((Test-Path variable:foundVersion) -and -not $Force) {
+            $meanwhile = Get-ReplacedMeanwhile -Home_ $installHome -Was $foundVersion -WasEdition $foundEdition `
+                                               -Target $target -Edition $targetEdition
+            if ($meanwhile) {
+                Write-ReplacedMeanwhile -Now $meanwhile -Target $target
+                exit 1
+            }
+        }
+        if (Test-Path variable:PickRecordName) { Resume-InterruptedPick -Home_ $installHome -NoStartup:$NoStartup }
     }
 
     # v0.6.27 (PLAN 6.10): a Rust watcher the older version's installer cannot see is stopped before it runs - on every
@@ -3418,6 +3599,10 @@ try {
         }
         # The Dashboard knows a fixed list of reasons (DashboardVersions.cs); both are a watcher that runs and was not stopped.
         if ($Pick) { Write-Host 'pick: refused watcher-running' }
+        # The watcher might have opened the converted database. Never replace it underneath one.
+        if ($Pick -and $converted -clike 'converted *') {
+            Step 'The state stays converted for the older version. The copy made before conversion is in the config folder.'
+        }
         Step 'Nothing was installed.'
         if ($Pick) { exit $ExitPickRefused }
         exit 1
@@ -3489,6 +3674,8 @@ try {
                                             -Since $pickSince -KeptCopy $pickKeptCopy -NoStartup:$NoStartup `
                                             -WasStopped:($pickWatcherStopped -eq $true) @restoreFrom
     }
+    # The installer ended, and a failed one's changes are put back: nothing is left for a later run to put right.
+    if ($Pick -and (Test-Path variable:PickRecordName)) { Remove-PickRecord -Home_ $installHome }
     # The Rust watcher stopped for the older installer runs again (review 9, S1), on whichever version is installed now:
     # the older one after its installer ended 0, or the one left after it failed - except where a failed pick's
     # put-back above already started the version that was installed. `$older` is set above on every route that reaches

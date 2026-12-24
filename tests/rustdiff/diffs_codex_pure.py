@@ -249,6 +249,17 @@ class PureDiff(Leaves):
         self.pure(cases, "labels and words")
 
     # ------------------------------------------------------------------------------------------ eligibility
+    def test_agents_window(self):
+        cases = []
+        for name in ("Codex Desktop", "codex_work_desktop", "codex-tui", "codex_vscode", "vscode_agent_host", "unseen"):
+            source = "cli" if name == "codex-tui" else "vscode"
+            first = {"source": source, "originator": name}
+            for kinds in ([], ["cli", "ide"]):
+                for widened in ([], ["every_desktop"]):
+                    cases.append(["eligibility.kind_of", source, first, kinds, widened])
+                    cases.append(["eligibility.originator_taken", source, first, kinds, widened])
+        self.pure(cases, "Agents window")
+
     def test_eligibility_functions(self):
         sources = ["vscode", "cli", "exec", None, "x", 5, [], "Subagent"]
         originators = ["Codex Desktop", "codex_work_desktop", "codex-tui", "codex_vscode", "codex_exec", "x", None, 5, [], {}, "o" * 65, "o" * 64, ""]

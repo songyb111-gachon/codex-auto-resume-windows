@@ -955,8 +955,21 @@ class AdvAccountDiff(unittest.TestCase):
             self.assertEqual(sorted(want_files), sorted(got_files),
                              "%s: the files left differ (case %s)" % (label, json.dumps(batch[0])[:300]))
             for name in want_files:
-                self.assertEqual(want_files[name], got_files[name], "%s: %s differs (case %s)" % (
-                    label, name, json.dumps(batch[0])[:300]))
+                one, other = want_files[name], got_files[name]
+                message = "%s: %s differs (case %s)" % (label, name, json.dumps(batch[0])[:300])
+                if one_by_one and isinstance(one, dict) and isinstance(other, dict) and "dump" in one and "dump" in other:
+                    # A state left: only the statements one side has, so an entry names what it is about.
+                    from rustdiff import intended
+                    intended.held_where_named(
+                        self, "%s, %s left" % (label, name), batch[0],
+                        [line for line in one["dump"] if line not in other["dump"]],
+                        [line for line in other["dump"] if line not in one["dump"]], one == other, message)
+                elif one_by_one:
+                    from rustdiff import intended
+                    intended.held_where_named(self, "%s, %s left" % (label, name), batch[0], one, other, one == other,
+                                              message)
+                else:
+                    self.assertEqual(one, other, message)
             answers += want
         # A family whose every case raised (a seed or a store that cannot be made) would be equal and prove nothing.
         self.assertTrue(any("ok" in each for each in answers), "%s: every case raised" % label)

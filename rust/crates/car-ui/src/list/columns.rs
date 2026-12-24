@@ -1,0 +1,119 @@
+//! Dashboard.cs:3288-3459. Heading and widest sampled cell include their padding.
+//! Sampling belongs to the data change, never to a paint or a scroll.
+
+#[derive(Clone, Debug)]
+pub struct Column {
+    pub title: String,
+    pub weight: u32,
+    pub heading: f32,
+    pub widest: f32,
+    pub switch: bool,
+    pub whole: bool,
+    pub descending: Option<bool>,
+}
+impl Column {
+    pub fn new(title: impl Into<String>, weight: u32, heading: f32, widest: f32) -> Self {
+        Self {
+            title: title.into(),
+            weight,
+            heading,
+            widest,
+            switch: false,
+            whole: false,
+            descending: None,
+        }
+    }
+}
+
+pub fn fit(columns: &[Column], available: i32, scale: f32) -> Vec<i32> {
+    let px = |d: f32| (d * scale).round_ties_even() as i32;
+    let mut least = Vec::new();
+    let mut hold = Vec::new();
+    let mut keep = Vec::new();
+    let mut full = Vec::new();
+    for (i, c) in columns.iter().enumerate() {
+        let floor = if c.switch {
+            px(car_brand::checkbox::LAYOUT.at("switch_width").f() as f32 + 2.) + px(14.)
+        } else {
+            px(48.)
+        };
+        let title = px(c.heading).max(px(48.));
+        let cell = px(c.widest);
+        let need = floor.max(if i == 0 { cell.min(title) } else { cell });
+        let held = need.min(px(96.)).max(floor);
+        least.push(floor);
+        hold.push(held);
+        keep.push(held.max(title));
+        full.push(title.max(if i == 0 { cell } else { need }));
+    }
+    if columns.is_empty() {
+        return full;
+    }
+    let sum = |v: &[i32]| v.iter().sum::<i32>();
+    let others = sum(&full[1..]);
+    let title = px(columns[0].heading).max(px(48.));
+    let mut widths = if title + others <= available {
+        full[0] = full[0].min(available - others);
+        full
+    } else {
+        let (lower, upper) = if sum(&keep) <= available {
+            full[0] = keep[0];
+            (&keep, &full)
+        } else if sum(&hold) <= available {
+            (&hold, &keep)
+        } else {
+            (&least, &hold)
+        };
+        let capped = |cap: i32| {
+            lower
+                .iter()
+                .zip(upper)
+                .map(|(&a, &b)| a.max(b.min(cap)))
+                .collect::<Vec<_>>()
+        };
+        let (mut lo, mut hi) = (0, *upper.iter().max().unwrap());
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2;
+            if sum(&capped(mid)) <= available {
+                lo = mid
+            } else {
+                hi = mid - 1
+            }
+        }
+        capped(lo)
+    };
+    if let Some(i) = columns.iter().position(|c| c.whole) {
+        let need = px(columns[i].widest.max(columns[i].heading));
+        let mut missing = (need - widths[i]).max(0);
+        widths[i] += missing;
+        while missing > 0 {
+            let Some(j) = (0..columns.len())
+                .rev()
+                .filter(|&j| j != i && widths[j] > least[j])
+                .max_by_key(|&j| widths[j] - least[j])
+            else {
+                break;
+            };
+            let take = missing.min(widths[j] - least[j]);
+            widths[j] -= take;
+            missing -= take;
+        }
+    }
+    let spare = (available - sum(&widths)).max(0);
+    let total = columns
+        .iter()
+        .map(|c| u64::from(c.weight))
+        .sum::<u64>()
+        .max(1);
+    let mut rest = spare;
+    for (i, w) in widths.iter_mut().enumerate() {
+        let extra = if i + 1 == columns.len() {
+            rest
+        } else {
+            (spare as u64 * u64::from(columns[i].weight) / total) as i32
+        };
+        *w += extra;
+        rest -= extra;
+    }
+    widths
+}

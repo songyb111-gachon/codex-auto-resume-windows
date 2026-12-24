@@ -17,13 +17,13 @@ mod world;
 static RECORDING: meter::Recording = meter::Recording;
 
 #[test]
-fn eight_days_leave_what_four_left() {
+fn sixteen_days_leave_what_eight_left() {
     days::check(
         "advanced",
         // Every capability the soak arms, but the two that read every conversation's newest turn at each look
         // (armed::LOOKING): on the days' turned clock every tick is a look, and a day took more than ten minutes here
         // with them on (2026-12-21). The whole watcher's check (repeat_host.rs) has them on.
-        &|base, _, clock| plugged::plug(base, clock, armed::LOOKING),
+        &|base, codex, clock| plugged::plug(base, codex, clock, armed::LOOKING),
         // Measured on this PC, 2026-12-21 (fastfull, `days-adv3`, 3,303 s): from day 4 to day 8, a day, blocks +146 and
         // bytes +18,346 (allowance 304 and 40,600), native 0, committed +43,008, handles 0, threads 0; config/advanced/
         // advanced.sqlite +3,072 and state.sqlite +48,128 for 16 recoveries. SQLite held 826,480 on day 1 and 844,520 on

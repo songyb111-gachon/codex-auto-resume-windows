@@ -1,0 +1,252 @@
+//! `plugin_setup`'s commands where something is in the way: a folder that is somebody's is not claimed, a switch that
+//! was not made is not said to be, and an edition that could not be entered starts nothing (REV-INST-1, WCORE-1,
+//! REV-INST-3, and `enter-edition` for REV-INST-2). In process on tests/twin_machine's host, outside and private
+//! registry, as twin_cli.rs runs the command line.
+
+mod twin_machine;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use car_bin::cli::{Io, Machine};
+use car_policy::plug::{Edition, Guarded, HookFailed, Plug};
+use twin_machine::{Knobs, Recording, fresh, guards, machine, registry};
+
+fn held() -> std::sync::MutexGuard<'static, ()> {
+    twin_machine::ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A machine whose runtime home is `home`.
+fn on(host: &Arc<Knobs>, home: &Path, factory: car_watcher::api::Factory) -> Machine {
+    let home = home.to_string_lossy().into_owned();
+    machine(
+        Arc::clone(host),
+        Recording::new(),
+        factory,
+        &[
+            (car_bin::setup::ENV_RUNTIME_HOME, &home),
+            (car_bin::setup::ENV_ENGLISH, "1"),
+        ],
+    )
+}
+
+/// `codex-auto-resume <words>` as the installer and the skill start it: (code, stdout, stderr).
+fn asked(machine: &Machine, words: &[&str]) -> (i32, String, String) {
+    let all: Vec<String> = words.iter().map(|each| (*each).to_owned()).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = {
+        let mut io = Io {
+            out: &mut out,
+            err: &mut err,
+            silent: false,
+        };
+        car_bin::roles::dispatch(machine, &[], &all, &mut io, &mut std::io::empty())
+    };
+    (
+        code,
+        String::from_utf8_lossy(&out).replace("\r\n", "\n"),
+        String::from_utf8_lossy(&err).replace("\r\n", "\n"),
+    )
+}
+
+/// What an installation has where `setup` looks for one, and nothing that could run.
+fn laid_out(place: &Path, name: &str) -> PathBuf {
+    let home = fresh(place, name);
+    for file in [
+        "runtime/python.exe",
+        "runtime/pythonw.exe",
+        "app/bin/CodexAutoResume.exe",
+        "app/src/codex_auto_resume/__init__.py",
+    ] {
+        let file = home.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, b"").unwrap();
+    }
+    home
+}
+
+#[test]
+fn a_folder_with_somebodys_app_in_it_is_not_claimed_however_it_is_spelled() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    for name in ["app", "App", "Runtime", "runtimes", "Accounts", "LOGS"] {
+        let home = fresh(&place, "claimed");
+        let theirs = home.join(name).join("notes.txt");
+        std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+        std::fs::write(&theirs, b"somebody's").unwrap();
+        let (code, out, _) = asked(&on(&host, &home, car_watcher::api::null), &["claim-home"]);
+        assert_eq!(code, 1, "{name}: {out}");
+        assert!(out.starts_with("not-owned\n"), "{name}: {out}");
+        assert!(out.ends_with(&format!("\n{name}\n")), "{name}: {out}");
+        assert!(!home.join(".owned-by-codex-auto-resume").exists(), "{name}");
+    }
+    // A folder with files of somebody's that no installation touches is claimed, as before.
+    let home = fresh(&place, "claimed");
+    std::fs::write(home.join("notes.txt"), b"somebody's").unwrap();
+    let (code, out, _) = asked(&on(&host, &home, car_watcher::api::null), &["claim-home"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.starts_with("claimed\n"), "{out}");
+}
+
+#[test]
+fn a_switch_that_was_refused_is_not_said_to_be_made() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    // The state cannot be opened: a folder where the database should be.
+    let home = fresh(&place, "unopened");
+    std::fs::create_dir_all(home.join("config").join("state.sqlite")).unwrap();
+    let here = on(&host, &home, car_watcher::api::null);
+    for (word, said) in [
+        ("disable", "Auto resume is off"),
+        ("enable", "Auto resume is on"),
+    ] {
+        let (code, out, err) = asked(&here, &[word]);
+        assert_eq!(code, 1, "{word}: {out}{err}");
+        assert!(!out.contains(said), "{word}: {out}");
+        assert!(err.starts_with("error: "), "{word} says why: {err}");
+    }
+    assert!(
+        host.launched.lock().unwrap().is_empty(),
+        "no watcher starts"
+    );
+    // Where the switch is made it is said, as before.
+    let home = fresh(&place, "opened");
+    let here = on(&host, &home, car_watcher::api::null);
+    let (code, out, err) = asked(&here, &["disable"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("Auto resume is off"), "{out}");
+}
+
+#[test]
+fn an_uninstall_leaves_the_sign_in_choice_before_it_takes_the_start_away() {
+    let _one = held();
+    let place = guards("refusals");
+    let registry = registry();
+    let host = Knobs::new();
+    let home = fresh(&place, "sign-in");
+    let words = home.to_string_lossy().into_owned();
+    let here = on(&host, &home, car_watcher::api::null);
+    let installed = asked(
+        &here,
+        &["--home", &words, "--quiet", "install", "--startup"],
+    );
+    assert_eq!(installed.0, 0, "{installed:?}");
+    let note = home.join("config").join("sign-in-left.txt");
+    // install.ps1 never hears of this uninstall: the PC restarted. What it reads the next time is there already.
+    let (code, out, _) = asked(&here, &["uninstall"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("removed: login autostart value"), "{out}");
+    assert_eq!(std::fs::read(&note).unwrap(), b"on\r\n");
+    assert_eq!(
+        car_platform::startup::current_value(&registry).unwrap(),
+        None
+    );
+    // Run again, it finds no value of its own and leaves the note as it is.
+    assert_eq!(asked(&here, &["uninstall"]).0, 0);
+    assert_eq!(std::fs::read(&note).unwrap(), b"on\r\n");
+}
+
+#[test]
+fn a_purge_takes_the_state_that_was_on_its_way_back() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    let home = fresh(&place, "restoring");
+    let words = home.to_string_lossy().into_owned();
+    let here = on(&host, &home, car_watcher::api::null);
+    assert_eq!(asked(&here, &["--home", &words, "--quiet", "install"]).0, 0);
+    let left = home.join("config").join("state.sqlite.restoring");
+    std::fs::write(&left, b"the whole recovery history").unwrap();
+    assert_eq!(asked(&here, &["uninstall"]).0, 0);
+    assert!(left.is_file(), "the settings and the history were kept");
+    let (code, out, _) = asked(&here, &["uninstall", "--purge"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(!left.exists(), "{out}");
+    assert!(
+        !home.join("config").exists(),
+        "nothing was left in it: {out}"
+    );
+}
+
+static TOLD: Mutex<Vec<Edition>> = Mutex::new(Vec::new());
+
+struct Entered {
+    fails: bool,
+}
+
+impl Plug for Entered {
+    fn edition(&self) -> Edition {
+        Edition::Advanced
+    }
+    fn badge(&self) -> &'static str {
+        "Advanced"
+    }
+    fn edition_changed(&self, previous: Edition) -> Result<(), HookFailed> {
+        if self.fails {
+            return Err(HookFailed);
+        }
+        TOLD.lock().unwrap().push(previous);
+        Ok(())
+    }
+}
+
+fn entered(_paths: &car_config::Paths) -> Guarded {
+    Guarded::new(Box::new(Entered { fails: false }))
+}
+
+fn failing(_paths: &car_config::Paths) -> Guarded {
+    Guarded::new(Box::new(Entered { fails: true }))
+}
+
+#[test]
+fn an_edition_that_could_not_be_entered_registers_and_starts_nothing() {
+    let _one = held();
+    let place = guards("refusals");
+    let registry = registry();
+    let _ = car_platform::startup::uninstall(&registry);
+    let host = Knobs::new();
+    let home = laid_out(&place, "not-entered");
+    let words = ["setup", "--edition-from", "standard"];
+    let (code, out, err) = asked(&on(&host, &home, failing), &words);
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(err.contains("could not be set up"), "{err}");
+    assert!(
+        host.launched.lock().unwrap().is_empty(),
+        "the watcher would run the features left armed"
+    );
+    assert_eq!(
+        car_platform::startup::current_value(&registry).unwrap(),
+        None,
+        "and so would the next sign-in"
+    );
+}
+
+#[test]
+fn enter_edition_tells_the_plug_and_does_nothing_else() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    let home = fresh(&place, "entering");
+    let words = ["enter-edition", "standard"];
+    // Not this program's folder: nothing there is touched.
+    let (code, _, err) = asked(&on(&host, &home, entered), &words);
+    assert_eq!(code, 1, "{err}");
+    assert!(TOLD.lock().unwrap().is_empty());
+    std::fs::write(home.join(".owned-by-codex-auto-resume"), b"").unwrap();
+    let (code, out, err) = asked(&on(&host, &home, entered), &words);
+    assert_eq!(
+        (code, out.as_str()),
+        (0, concat!("entered: advanced", "\n")),
+        "{err}"
+    );
+    assert_eq!(*TOLD.lock().unwrap(), vec![Edition::Standard]);
+    let (code, _, err) = asked(&on(&host, &home, failing), &words);
+    assert_eq!(code, 1);
+    assert!(err.contains("could not be set up"), "{err}");
+    assert_eq!(asked(&on(&host, &home, entered), &["enter-edition"]).0, 2);
+    assert!(host.launched.lock().unwrap().is_empty());
+}

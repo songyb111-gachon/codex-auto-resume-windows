@@ -119,16 +119,10 @@ pub(crate) fn communicate(child: &mut Child, output: &mut Output, until: Instant
     if !output.ended_by(until) {
         return Communicated::Timeout;
     }
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Communicated::Done(status, output.finish()),
-            Ok(None) => {}
-            Err(_) => return Communicated::Os,
-        }
-        if Instant::now() >= until {
-            return Communicated::Timeout;
-        }
-        std::thread::sleep(Duration::from_millis(5));
+    match crate::wait::until(child, until) {
+        Ok(Some(status)) => Communicated::Done(status, output.finish()),
+        Ok(None) => Communicated::Timeout,
+        Err(_) => Communicated::Os,
     }
 }
 

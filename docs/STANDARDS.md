@@ -68,7 +68,7 @@ changed).
 **A7** A withdrawal (thread/queue/delete) that cannot be confirmed becomes submission_unknown and is never re-sent, even though Codex may still deliver it.  
 *tested*: `test_engine.py`
 
-**A8** 13 gates run in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction.  
+**A8** 13 gates are recorded in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. The schedule (the due time, a postponement, quiet hours) is looked at right after consent, and while it waits none of the others is evaluated. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction (amended by the maintainer on 2026-12-22).  
 *tested*: `test_engine.py`
 
 **A9** A change between the claim and the send hands the claim back unsent. Such a change is a cancel, a pause, a conversation switched off, a superseded failure, history lag, someone's queued input, our marker already there, or a lost home lock. Attempts are returned, and the claim time is kept for the caps.  
@@ -102,7 +102,7 @@ changed).
 **A18** A history that has fallen behind its rollout blocks a new send. A missing projection table blocks as incompatible.  
 *tested*: `test_engine.py`
 
-**A19** One continuation is in flight per conversation, dispatched in sequence under one lock. There is no bulk retry. Cancel all and Rescan and reconcile act on the waiting recoveries one exact record at a time, and neither sends. (corrected to match the code on 2026-11-11)  
+**A19** One continuation is in flight per conversation, dispatched in sequence under one lock. There is no bulk retry. Cancel all and *Rescan* act on the waiting recoveries one exact record at a time, and neither sends. (corrected to match the code on 2026-11-11)  
 *tested for bulk actions; code for the in-flight gate*: `test_control_continuation.py`
 
 **A20** Caps are engine constants, not settings. A conversation takes at most 5 claims in any 24 h, at least 15 min apart. There are at most 5 failed queue launches. A usage chain unavailable for 7 days expires, never before its reset plus a day.  
@@ -111,7 +111,7 @@ changed).
 **A21** Budgets are settings with capped ranges: transient attempts 4 (1-20), recoveries in a row with no progress 3 (1-10), continuations per task chain 6 (1-10, never higher). A usage limit spends no attempt, and no continuation when the turn it ended had made progress (amended by the maintainer on 2026-12-05).  
 *tested*: `test_engine.py`, `test_recovery.py`, `test_chain_usage_progress.py`
 
-**A22** Waits are bounded. A transient wait comes only from a preset ladder or from Custom's five waits, each picked from a closed list and never typed. A Retry-After or jitter only lengthens a wait. A rate limit's first wait is at least a minute.  
+**A22** Waits are bounded. A transient wait comes only from a preset ladder or from Custom's five waits, each picked from a closed list or typed within a fixed range: 5 seconds to 2 hours for the first, 15 minutes to 6 hours for the others. A Retry-After or jitter only lengthens a wait. A rate limit's first wait is at least a minute (amended by the maintainer on 2026-12-22).  
 *tested*: `test_recovery.py`, `test_ladder_and_guards.py`
 
 **A23** One failure is recovered once. The same Codex turn under a new identity is refused. A chain child inherits its counters. It is created already stopped if its parent was cancelled or out of budget, or handed over by a person who joined before the recovery turn made any progress (amended by the maintainer on 2026-10-22).  
@@ -158,7 +158,7 @@ changed).
 **B5** Only the newest database generation is read, and only if every column it reads exists. Paths stay inside the Codex home.  
 *tested*: `test_source.py`
 
-**B6** Rollout files are read only under <home>\sessions. The product reads the first line (at most 256 KiB: id and origin). For a usage limit only, it reads up to 8 MiB before the failure, in memory, and keeps only the reset time and the limit id. Only when a person presses *Rescan and reconcile*, and only for a waiting recovery whose history has not caught up, it reads that conversation's rollout file from start to end, a line at a time, up to 32 MiB, and a larger file is not read. Each of those lines is parsed in memory and dropped, and the product keeps only whether a message of the person's that carries no marker of its own follows the failed turn's end. It also lists the file names under <home>\sessions, opening none, to follow a conversation Codex split across files. For a conversation an agent made, it reads the file's last 32 MiB at most, a line at a time, and keeps only how the failed turn was started (corrected to match the code on 2026-10-22; added for A15's amendment of 2026-10-28; amended by the maintainer on 2026-11-10).  
+**B6** Rollout files are read only under <home>\sessions. The product reads the first line (at most 256 KiB: id and origin). For a usage limit only, it reads up to 8 MiB before the failure, in memory, and keeps only the reset time and the limit id. Only when a person presses *Rescan*, and only for a waiting recovery whose history has not caught up, it reads that conversation's rollout file from start to end, a line at a time, up to 32 MiB, and a larger file is not read. Each of those lines is parsed in memory and dropped, and the product keeps only whether a message of the person's that carries no marker of its own follows the failed turn's end. It also lists the file names under <home>\sessions, opening none, to follow a conversation Codex split across files. For a conversation an agent made, it reads the file's last 32 MiB at most, a line at a time, and keeps only how the failed turn was started (corrected to match the code on 2026-10-22; added for A15's amendment of 2026-10-28; amended by the maintainer on 2026-11-10).  
 *tested for the path; code for the byte caps*: `test_source.py`
 
 **B7** Queries that return message content are bounded by instr(col, marker)>0. Other people's rows come back only as counts or booleans.  
@@ -220,7 +220,7 @@ changed).
 **C8** Requests carry no product-invented identifier. GitHub sees the IP, the time and PowerShell's User-Agent, which is disclosed.  
 *tested for the constant URLs; no custom header exists in bootstrap.ps1*: `test_update_check.py`
 
-**C9** OpenAI is reached only through official Codex: a usage read when a recovery is due or when a person asks (Retry now, Rescan), reused for 30 s, identified as codex_auto_resume with the real version (amended by the maintainer on 2026-11-10).  
+**C9** OpenAI is reached only through official Codex: a usage read when a recovery is due, when a person asks (Retry now, Rescan), or when an error this version does not know is at most 15 minutes old and its own turn recorded a Codex limit at 90 % or more, reused for 30 s, identified as codex_auto_resume with the real version (amended by the maintainer on 2026-11-10 and 2026-12-22).  
 *code*
 
 **C10** Every `codex queue` send, App Server helper and codex plugin command the product starts runs with OTEL_SDK_DISABLED, analytics off, OTel exporters none, log_user_prompt=false and chatgpt_base_url pinned. The --version and queue --help probes run with OTEL_SDK_DISABLED. (corrected to match the code on 2026-11-11)  

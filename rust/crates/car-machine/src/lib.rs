@@ -20,6 +20,7 @@ mod alpha_gen;
 mod pytext_tables;
 pub mod pyval;
 pub mod stack;
+pub mod textset;
 pub mod vocab;
 pub mod vocab_beta;
 pub mod winpath;

@@ -69,11 +69,12 @@ class Leaves(diffs.Base):
     """A diff of the leaf crates: `family(script)` runs the script in the reference and the same cases in Rust."""
 
     def answers(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 4000,
-                approved: bool = True) -> tuple:
+                approved: bool = True, own_words: bool = False) -> tuple:
         """(cases, the reference's answers, Rust's) for the family, not yet compared. `approved`: the reference's bytes are
-        read through nopy's entry (its old first-run hint as the new one); False for the one test that holds that entry."""
+        read through nopy's entry (its old first-run hint as the new one); False for a test that holds the words. `own_words`:
+        the tag's own catalogs, not the reviewed values the reference speaks (reference.run)."""
         profile = self.profile("reference-%s" % label)
-        made = reference.run(PRELUDE + script, *arguments, profile=profile)
+        made = reference.run(PRELUDE + script, *arguments, profile=profile, own_words=own_words)
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
         stdout = nopy.approve(made.stdout, "leaves") if approved else made.stdout
         done = json.loads(stdout.decode("utf-8"))

@@ -205,7 +205,15 @@ pub const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
 /// `SchemaMixin._connect(path)`: read-only by the URI, `query_only`, `trusted_schema=OFF`, a 3 s timeout.
 pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     let text = path.to_string_lossy();
-    let uri = as_uri(&text).ok_or_else(|| rusqlite::Error::InvalidPath(path.to_path_buf()))?;
+    // SQLite reads the address of a name in the extended form where the name is escaped whole, its `\\?\` too: one made
+    // so here for its length, or one a link had resolved to already.
+    let long = car_machine::pyfile::extended(path);
+    let long = long.to_string_lossy();
+    let uri = as_uri(&text).map(|plain| match long.starts_with(r"\\?\") {
+        true => format!("file:///{}", quote(&long)),
+        false => plain,
+    });
+    let uri = uri.ok_or_else(|| rusqlite::Error::InvalidPath(path.to_path_buf()))?;
     // `sqlite3.connect(uri, uri=True)` opens with READWRITE | CREATE; `mode=ro` in the URI is what makes it read-only.
     let connection = Connection::open_with_flags(
         format!("{uri}?mode=ro"),
@@ -226,7 +234,7 @@ pub fn query(
     sql: &str,
     parameters: &[Param<'_>],
 ) -> rusqlite::Result<Vec<Row>> {
-    let mut statement = connection.prepare(sql)?;
+    let mut statement = connection.prepare_cached(sql)?;
     let names = Rc::new(
         statement
             .column_names()

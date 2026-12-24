@@ -198,6 +198,7 @@ pub struct App {
     mark: String,
     console: bool,
     pub settings: Map,
+    settings_error: Option<CliError>,
     pub codex_exe_override: Option<String>,
     pub codex_home: String,
 }
@@ -233,8 +234,18 @@ impl App {
         let control = machine.control(paths.clone());
         let managed = machine.host.managed();
         let os = machine.host.os();
-        let stored = car_policy::settings::load(&*os, Path::new(&paths.settings_file))
-            .unwrap_or_else(|_| car_policy::settings::defaults());
+        // Keep display, stop and uninstall available (E5). A command that would act on
+        // these settings must first have a good read.
+        let (stored, settings_error) =
+            match car_policy::settings::read(&*os, Path::new(&paths.settings_file)) {
+                Ok(values) => (values, None),
+                Err(error) => (
+                    car_policy::settings::defaults(),
+                    Some(CliError(
+                        String::from_utf8_lossy(error.message().as_bytes()).into_owned(),
+                    )),
+                ),
+            };
         let settings = car_policy::settings::managed::clamp(&stored, &managed);
         let host = Arc::clone(&machine.host);
         let environ = |name: &str| host.environ(name);
@@ -277,6 +288,7 @@ impl App {
             mark: mark.to_owned(),
             console,
             settings,
+            settings_error,
             codex_exe_override,
             codex_home,
         })
@@ -342,6 +354,13 @@ impl App {
 
     pub fn format_local(&self, value: &Value) -> String {
         car_config::logbook::format_local(value, &HostClock(&*self.machine.host))
+    }
+
+    fn require_settings(&self) -> Result<(), CliError> {
+        match &self.settings_error {
+            Some(error) => Err(error.clone()),
+            None => Ok(()),
+        }
     }
 
     pub fn setting_f64(&self, name: &str) -> f64 {
@@ -489,6 +508,7 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
 // ------------------------------------------------------------------------------------------------ records.py
 fn cmd_enable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
     let mut app = app_of(machine, global)?;
+    app.require_settings()?;
     let thread = args.get("thread_id").text().map(str::to_owned);
     if thread.is_none() && app.host().managed().disable_auto_resume {
         return Err(CliError(
@@ -793,6 +813,7 @@ fn cmd_logs(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -
 // ------------------------------------------------------------------------------------------------ watcher.py
 fn cmd_run(machine: &Machine, global: &Global, args: &Namespace) -> Done {
     let app = app_of(machine, global)?;
+    app.require_settings()?;
     let poll = args.get("poll").int();
     Ok(machine
         .outside
@@ -1301,6 +1322,7 @@ fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&
 
 fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
+    app.require_settings()?;
     let mut failed: Vec<String> = Vec::new();
     let fail = |failed: &mut Vec<String>, io: &mut Io, line: String| {
         io.say(&line);
@@ -1555,26 +1577,10 @@ fn edition_changed(
     previous: &str,
     io: &mut Io,
 ) -> Result<(), CliError> {
-    let plug = machine.plugs.get(&app.paths);
-    let held = plug.held();
-    if let Some(reason) = held.damaged() {
-        return Err(CliError(format!(
-            "the advanced package could not be loaded ({}); the edition change was not completed",
-            reason.as_str()
-        )));
-    }
-    let edition = held.edition().as_str();
-    if edition == previous {
+    let (edition, changed) = crate::edition::tell(machine, &app.paths, previous)?;
+    if !changed {
         io.say(&format!("edition               : {edition} (unchanged)"));
         return Ok(());
-    }
-    let told = car_policy::plug::Edition::parse(previous).map(|from| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| held.edition_changed(from)))
-    });
-    if !matches!(told, Some(Ok(Ok(())))) {
-        return Err(CliError(format!(
-            "the {edition} edition could not be set up after the change"
-        )));
     }
     app.info(io, &format!("edition changed from {previous} to {edition}"));
     io.say(&format!(
@@ -1585,6 +1591,7 @@ fn edition_changed(
 
 fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
+    app.require_settings()?;
     let opened = app.open_state()?;
     let enabled = match &opened {
         Opened::Store(store) => {
@@ -1749,6 +1756,9 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         Ok(None) => {}
         Ok(Some(value)) => {
             if car_platform::startup::belongs_to(&value, &paths.home) {
+                if args.get("keep_state").on() {
+                    crate::left::note_starts_at_sign_in(&paths);
+                }
                 if host
                     .startup_uninstall()
                     .map_err(|raised| CliError(raised.message))?
@@ -1842,7 +1852,8 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
     let mut targets: Vec<String> = if keep_state {
         Vec::new()
     } else {
-        let mut all = paths.owned_state_files();
+        let mut all = crate::left::also_owned(&paths);
+        all.extend(paths.owned_state_files());
         all.extend(paths.owned_account_files());
         all
     };

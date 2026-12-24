@@ -66,14 +66,18 @@ impl App {
                     &Value::Object(detail.clone()),
                     &identity,
                     sound,
-                    car_surface::notifier::click_destination(&values, false),
+                    car_surface::notifier::click_destination(&values, route.events.clicks().chat()),
                     &stay,
                 )
                 .map_err(fail)?;
                 let Some(built) = built else {
                     return Ok(false);
                 };
-                let notice = car_surface::notifier::with_open_codex(&built, false).map_err(fail)?;
+                let notice = car_surface::notifier::with_open_codex(
+                    &built,
+                    route.events.clicks().open_codex(),
+                )
+                .map_err(fail)?;
                 let setting = crate::notices::card_setting(&values);
                 let shown = route.deliver(&notice, detail, true, &setting)?;
                 Ok(shown)

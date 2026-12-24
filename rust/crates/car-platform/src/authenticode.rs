@@ -17,7 +17,7 @@ use windows::Win32::Security::WinTrust::{
 };
 use windows::core::PCWSTR;
 
-use crate::paths::{from_wide, wide_os};
+use crate::paths::{from_wide, wide_file};
 use car_machine::domain::errors::AdapterError;
 
 // Two helpers of wintrust.dll the `windows` crate carries no declaration for (its metadata lists the others of the
@@ -160,7 +160,7 @@ fn verified(
     path: &std::path::Path,
     read: fn(HANDLE) -> Result<String, AdapterError>,
 ) -> Result<String, AdapterError> {
-    let file = wide_os(path.as_os_str());
+    let file = wide_file(path);
     let mut info = WINTRUST_FILE_INFO {
         cbStruct: std::mem::size_of::<WINTRUST_FILE_INFO>() as u32,
         pcwszFilePath: PCWSTR(file.as_ptr()),

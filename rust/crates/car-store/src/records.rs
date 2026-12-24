@@ -1,5 +1,9 @@
 //! Records: registering one, reading them back, and the rules a change must obey (store/records.py).
 
+use car_machine::domain::newtypes::{HomeKey, InterruptionId};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
+use car_machine::json::Str;
 use car_machine::json::Value;
 use rusqlite::Connection;
 
@@ -13,13 +17,25 @@ use crate::machine::{has, ids, plain_move_allowed};
 use crate::session::Store;
 use crate::validate::{is_usage, now as check_now, uuid_text, validated_record};
 use crate::value::{
-    Row, execute, first, get, int, key, marks, py_eq, set, string, text, text_of, truthy, tuples,
-    words,
+    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, truthy,
+    tuples, words,
 };
+
+/// A record's `columns`, in their order; one it does not have is left out.
+fn only(mut row: Row, columns: &[&str]) -> Row {
+    let mut kept = Row::with_capacity(columns.len());
+    for name in columns {
+        if let Some((name, value)) = row.swap_remove_entry(*name) {
+            kept.insert(name, value);
+        }
+    }
+    kept
+}
 
 /// `register`'s keywords, at their defaults.
 #[derive(Clone, Debug)]
 pub struct Register {
+    /// Compatibility field for callers still passing state words. Use `Register::new` for typed callers.
     pub state: String,
     pub next_retry_at: Option<f64>,
     pub owner_id: Option<String>,
@@ -35,8 +51,14 @@ pub struct Register {
 
 impl Default for Register {
     fn default() -> Self {
+        Self::new(RecordState::WaitingReset)
+    }
+}
+
+impl Register {
+    pub fn new(state: RecordState) -> Self {
         Register {
-            state: "waiting_reset".into(),
+            state: state.as_str().into(),
             next_retry_at: None,
             owner_id: None,
             failed_turn_progress: Value::Null,
@@ -84,13 +106,16 @@ const REQUIRED: &[&str] = &[
 
 /// `failure_marks`' states (v0.6.20, standard J14).
 pub const FAILED_STATES: &[&str] = &[
-    "failed",
-    "recovery_turn_failed",
-    "retry_budget_exhausted",
-    "no_progress_exhausted",
-    "handed_over",
+    RecordState::Failed.as_str(),
+    RecordState::RecoveryTurnFailed.as_str(),
+    RecordState::RetryBudgetExhausted.as_str(),
+    RecordState::NoProgressExhausted.as_str(),
+    RecordState::HandedOver.as_str(),
 ];
-pub const UNCONFIRMED_STATES: &[&str] = &["submission_unknown", "outcome_unverified"];
+pub const UNCONFIRMED_STATES: &[&str] = &[
+    RecordState::SubmissionUnknown.as_str(),
+    RecordState::OutcomeUnverified.as_str(),
+];
 
 impl Store {
     /// `register(record, now, ...)`: the record with its schedule and its chain, in one transaction. False,
@@ -105,13 +130,13 @@ impl Store {
         if !keys_ok {
             return Err(Error::store("Invalid detection record"));
         }
-        if !has(WAITING, &options.state) {
+        if !RecordState::parse(&options.state).is_some_and(RecordState::is_waiting) {
             return Err(Error::store(
                 "A new interruption must start in a waiting state",
             ));
         }
         let mut row = Row::new();
-        set(&mut row, "category", string(USAGE_LIMIT));
+        set_lit(&mut row, "category", string(USAGE_LIMIT));
         for (name, value) in record {
             row.insert(name.clone(), value.clone());
         }
@@ -188,7 +213,7 @@ impl Store {
             )?
             .is_some()
             {
-                set(&mut row, "marker", string(&ids::marker(&record_key)));
+                set_lit(&mut row, "marker", string(&ids::marker(&record_key)));
             }
             let drift = first(
                 connection,
@@ -214,13 +239,13 @@ impl Store {
             );
             let mut reason = None;
             if let Some((state, why)) = stop {
-                set(&mut row, "state", string(state));
+                set_lit(&mut row, "state", string(state));
                 reason = Some(why);
                 if why == "parent_cancelled" {
-                    set(&mut row, "cancel_requested", Value::Bool(true));
+                    set_lit(&mut row, "cancel_requested", Value::Bool(true));
                 }
             }
-            set(&mut row, "last_error", crate::value::optional(reason));
+            set_lit(&mut row, "last_error", crate::value::optional(reason));
             let row = validated_record(row.clone())?;
             let columns = record_columns();
             let values: Vec<Value> = columns.iter().map(|name| get(&row, name).clone()).collect();
@@ -315,7 +340,7 @@ impl Store {
                     string(owner_id.unwrap_or_default()),
                 ],
             ) {
-                Ok(_) => set(&mut owner, "recovery_turn_id", get(row, "turn_id").clone()),
+                Ok(_) => set_lit(&mut owner, "recovery_turn_id", get(row, "turn_id").clone()),
                 Err(error) => {
                     let error = Error::from(error);
                     if !error.is_integrity() {
@@ -332,10 +357,24 @@ impl Store {
         self.read(|connection| self.row(connection, interruption_id))
     }
 
+    pub fn record(&self, interruption_id: &InterruptionId) -> Result<Option<Record>> {
+        let id = interruption_id
+            .as_text()
+            .as_str()
+            .ok_or_else(|| Error::store("Invalid interruption_id"))?;
+        self.read(|connection| self.record_row(connection, id))
+    }
+
     /// `all_records()`, oldest first.
     pub fn all_records(&self) -> Result<Vec<Row>> {
         self.read(|connection| {
-            self.records(connection, " ORDER BY detected_at, interruption_id", &[])
+            self.sorted_as(
+                connection,
+                "",
+                " ORDER BY detected_at, interruption_id",
+                &[],
+                Some,
+            )
         })
     }
 
@@ -346,10 +385,67 @@ impl Store {
             .copied()
             .filter(|state| states.iter().any(|asked| asked == state))
             .collect();
+        Ok(self
+            .records_selected(&wanted, home_key)?
+            .into_iter()
+            .map(Record::into_row)
+            .collect())
+    }
+
+    /// [`Store::records_in`], but for those `wanted` says no to: none of them is held once it is read, however many a
+    /// person's history keeps.
+    pub fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Result<Vec<Row>> {
+        let known: Vec<&str> = STATES
+            .iter()
+            .copied()
+            .filter(|state| states.contains(state))
+            .collect();
+        self.selected_as(&known, home_key, |row| wanted(&row).then_some(row))
+    }
+
+    /// The same oldest-first query with typed states and home. The legacy row signature remains available.
+    pub fn records_with(
+        &self,
+        states: &[RecordState],
+        home_key: Option<&HomeKey>,
+    ) -> Result<Vec<Record>> {
+        let wanted: Vec<&str> = STATES
+            .iter()
+            .copied()
+            .filter(|word| states.iter().any(|state| state.as_str() == *word))
+            .collect();
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let mut parameters = words(&wanted);
+        let home = home_key
+            .map(|key| {
+                key.as_text()
+                    .as_str()
+                    .ok_or_else(|| Error::store("Invalid home_key"))
+            })
+            .transpose()?;
+        self.records_selected(&wanted, home)
+    }
+
+    fn records_selected(&self, wanted: &[&str], home_key: Option<&str>) -> Result<Vec<Record>> {
+        self.selected_as(wanted, home_key, |row| Some(Record::from_row(row)))
+    }
+
+    fn selected_as<T>(
+        &self,
+        wanted: &[&str],
+        home_key: Option<&str>,
+        keep: impl FnMut(Row) -> Option<T>,
+    ) -> Result<Vec<T>> {
+        if wanted.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut parameters = words(wanted);
         let home = match home_key {
             Some(home) => {
                 parameters.push(string(home));
@@ -358,13 +454,12 @@ impl Store {
             None => "",
         };
         self.read(|connection| {
-            self.records(
+            self.sorted_as(
                 connection,
-                &format!(
-                    " WHERE state IN ({}){home} ORDER BY detected_at, interruption_id",
-                    marks(wanted.len())
-                ),
+                &format!(" AND state IN ({}){home}", marks(wanted.len())),
+                " ORDER BY detected_at, interruption_id",
                 &parameters,
+                keep,
             )
         })
     }
@@ -404,7 +499,7 @@ impl Store {
                 event(connection, now, "state", Event {
                     record: Some(row),
                     from_state: text_of(row, "state"),
-                    to_state: Some("cancelled"),
+                    to_state: Some(RecordState::Cancelled.as_str()),
                     reason: string(reason),
                     ..Event::default()
                 })?;
@@ -421,6 +516,16 @@ impl Store {
             .map(|state| state.to_string())
             .collect();
         self.records_in(&states, None)
+    }
+
+    /// [`Store::pending`]'s records, only these columns of each held: for a look that repeats all day and reads a few.
+    pub fn pending_of(&self, columns: &[&str]) -> Result<Vec<Row>> {
+        let open: Vec<&str> = STATES
+            .iter()
+            .copied()
+            .filter(|state| !TERMINAL.contains(state))
+            .collect();
+        self.selected_as(&open, None, |row| Some(only(row, columns)))
     }
 
     /// `failure_marks()`: {failed_at, started_at, unconfirmed_at} for the icon.
@@ -446,12 +551,12 @@ impl Store {
         let started = finite_value(&started, None).filter(|started| *started != 0.0);
         let mut marks_found = Row::new();
         marks_found.insert(
-            key("failed_at"),
+            Str::lit("failed_at"),
             crate::value::float_or_null(finite_value(&failed, None)),
         );
-        marks_found.insert(key("started_at"), crate::value::float_or_null(started));
+        marks_found.insert(Str::lit("started_at"), crate::value::float_or_null(started));
         marks_found.insert(
-            key("unconfirmed_at"),
+            Str::lit("unconfirmed_at"),
             crate::value::float_or_null(finite_value(&unconfirmed, None)),
         );
         Ok(marks_found)
@@ -459,17 +564,38 @@ impl Store {
 
     /// `history(include_hidden=False, limit=500)`: records for display, newest first.
     pub fn history(&self, include_hidden: bool, limit: i64) -> Result<Vec<Row>> {
+        self.history_as(include_hidden, limit, Some)
+    }
+
+    /// [`Store::history`]'s records, only these columns of each held: for a look that repeats all day and reads a few.
+    pub fn history_of(
+        &self,
+        include_hidden: bool,
+        limit: i64,
+        columns: &[&str],
+    ) -> Result<Vec<Row>> {
+        self.history_as(include_hidden, limit, |row| Some(only(row, columns)))
+    }
+
+    fn history_as<T>(
+        &self,
+        include_hidden: bool,
+        limit: i64,
+        keep: impl FnMut(Row) -> Option<T>,
+    ) -> Result<Vec<T>> {
         let limit = limit.clamp(1, 10000);
         let filter = if include_hidden {
             ""
         } else {
-            "WHERE history_hidden_at IS NULL"
+            " AND history_hidden_at IS NULL"
         };
         self.read(|connection| {
-            self.records(
+            self.sorted_as(
                 connection,
-                &format!(" {filter} ORDER BY detected_at DESC, interruption_id LIMIT ?"),
-                &[int(limit)],
+                filter,
+                &format!(" ORDER BY detected_at DESC, interruption_id LIMIT {limit}"),
+                &[],
+                keep,
             )
         })
     }
@@ -505,13 +631,18 @@ impl Store {
             }
             let was_sent = !matches!(get(&old, "submitted_at"), Value::Null);
             if was_sent && matches!(get(&row, "submitted_at"), Value::Null) {
-                if !(old_state == "submitting"
-                    && matches!(new_state, "waiting_retry" | "failed")
+                if !(old_state == RecordState::Submitting.as_str()
+                    && matches!(
+                        RecordState::parse(new_state),
+                        Some(RecordState::WaitingRetry | RecordState::Failed)
+                    )
                     && matches!(get(&old, "queue_id"), Value::Null))
                 {
                     return Err(Error::store("Cannot clear possible submission"));
                 }
-            } else if old_state == "submitting" && new_state == "waiting_retry" {
+            } else if old_state == RecordState::Submitting.as_str()
+                && new_state == RecordState::WaitingRetry.as_str()
+            {
                 return Err(Error::store(
                     "A claimed record returns to waiting only with its send disproved",
                 ));

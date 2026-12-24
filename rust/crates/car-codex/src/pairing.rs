@@ -1,9 +1,6 @@
-//! `codex/pairing.py`: binding the configured Codex to exactly one Windows Store package, and the inventory it reads.
-//!
-//! The inventory uses the reference's rows: the dicts `processes_named` lists, read as Python reads a dict
-//! (a row that is no dict, a path that is no text, a time that is no int each answer as the reference answers them,
-//! the exception it would raise included). The outside world - the process list, who holds a file, a process's
-//! identity, a file's signer, the environment, this process's id and the clock - is asked of a [`System`].
+//! Bind the configured Codex to one Windows Store package. Inventory rows
+//! retain the reference's field types and exceptions. All external reads
+//! (including process identities, paths and signatures) go through System.
 
 use std::os::windows::fs::MetadataExt;
 use std::sync::Mutex;
@@ -22,7 +19,7 @@ mod desktop;
 mod reported;
 pub(crate) use desktop::paths_for_home;
 pub use desktop::{bind_desktop, desktop_pair};
-pub use reported::reported_apps;
+pub use reported::{agent_host_version, reported_apps};
 
 /// The two program files the inventory lists: the Codex app's (ChatGPT.exe) and every Codex engine's (codex.exe).
 pub const INVENTORY_NAMES: [&str; 2] = ["ChatGPT.exe", "codex.exe"];
@@ -922,7 +919,10 @@ pub fn session_kind(
     };
     let path = path_text(row).unwrap_or_default();
     let configured = lower(&path) == lower(codex_exe) && !under_app(system, rows, row, &main)?;
-    if !(configured || extension_engine(system, &path)) {
+    if !(configured
+        || extension_engine(system, &path)
+        || agent_host_version(system, &path).is_some())
+    {
         return Ok(false);
     }
     let held = match system.process_identity(index(row, "pid")?) {

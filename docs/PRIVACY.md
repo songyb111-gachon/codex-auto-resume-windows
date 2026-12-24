@@ -87,8 +87,8 @@ footnote. There are four kinds, and they are genuinely different:
   In the advanced edition alone, each such refresh makes one more `GET`, by the same rules, to that
   edition's own measurement data: a second constant file on the same branch of this repository at
   the same host, in the edition's own folder. It is saved unread and kept only if the edition finds it
-  valid and newer than what it has; it can only add a warning or stand in for a measurement the
-  maintainer made on your exact Codex version. A standard installation never makes this request.
+  valid and newer than what it has. All it can do is add a warning, or take away the warning that your exact
+  Codex version was not measured. A standard installation never makes this request.
 - **Nothing more for what other people report.** From v0.6.10 the Diagnostics page shows, beside
   the Codex version, how many of the reports other people filed for that exact version saw it
   work, saw it fail, or saw neither. Those counts are not fetched: they come with each release, in
@@ -246,8 +246,8 @@ file signed by anyone else: up to v0.6.26 the bundled Python interpreter (`pytho
 and its DLLs) kept the Python Software Foundation's signature, and two Visual C++ runtime DLLs
 Microsoft's.
 
-The watcher itself contacts no GitHub host: the code that reaches the network is the
-PowerShell installer: the Rust core imports no networking library, and a test fails if any
+The watcher itself contacts no GitHub host. In the standard edition the code that reaches the network is the
+PowerShell installer. The Rust core imports no networking library, and a test fails if any
 module under `src/` or `scripts/*.py` imports a networking module. The update check and the compatibility refresh are that same installer,
 run by a button rather than on a schedule, and never by the watcher. A Codex
 process, including one this tool starts, may refresh Git marketplaces of its own accord;
@@ -665,6 +665,9 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   edition coming back from a change of edition, and the next install deletes it. No path, id or text. It goes
   with the rest of `config/` under `Uninstall.cmd -Purge`, and the command line's `uninstall` deletes it unless
   you pass `--keep-state`;
+- `config/sign-in-left.txt`, from v0.6.27, only when an uninstall keeps your state: one word, `on` or `off`, whether
+  **Run at Windows sign-in** was on. The setup window of a reinstall over what was kept starts its switch from it, and
+  the installation deletes it once it is set up. It goes with the rest of `config/` under `Uninstall.cmd -Purge`;
 - `config/codex-layout.json`, from v0.6.26 — how the Codex app's processes were laid out at the watcher's last look
   that changed: counted by role (the app's main processes, its helpers, the engines under each and elsewhere, whether
   a server was paired), the app package's version as the digits Windows names its folder with, the Codex engine's
@@ -678,8 +681,10 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   it changes: when that watcher started, one closed word where recovery or detection cannot work here (Codex changed;
   see the guide), the newest error code Codex reported that this version does not know with how many in the last
   day, Codex's version where it runs in a layout this version was not tested on, and the version of this product it
-  was updated from while no look since has paired a server. Closed words, a code, a count and versions: no id, path
-  or text. A reader shows it only while the watcher that wrote it still runs. It goes with the rest of `config/` under
+  was updated from while no look since has paired a server. From v0.6.27 also the newest label of Codex's this version does not
+  know, on a conversation it therefore left alone: what kind of label it is, the label's word, how many conversations carry
+  it, Codex's version, and whether this edition can take such conversations up. Closed words, a code, a label, counts and
+  versions: no id, path or text of yours. A reader shows it only while the watcher that wrote it still runs. It goes with the rest of `config/` under
   `Uninstall.cmd -Purge`, and the command line's `uninstall` deletes it unless you pass `--keep-state`;
 - `config/settings.unreadable-<time>.json`, from v0.6.23, only when **Restore defaults** meets a settings file it
   cannot read: that file, renamed beside it before the defaults are written, with the UTC time in its name. It holds
@@ -740,7 +745,7 @@ the rest.
 One more file exists only if you ask for it, and only where you put it. **Export
 diagnostics...** in the window, or `codex-auto-resume.exe diagnostics` on the command line (`--out`
 names the file; without it, a new one in the current directory), writes one JSON file: your
-settings (a Custom message included), one entry per recovery with its state,
+settings (of a Custom message only that one is set, never its text), one entry per recovery with its state,
 reason and the checks it is waiting on, up to 2,000 journal entries, the last 300 lines
 of each log and, from v0.6.19, this PC's own compatibility report - counts, states, times and
 Codex versions, with its SHA-256. Conversation and interruption ids are replaced by aliases that mean nothing
@@ -916,7 +921,13 @@ and is never offered: the product is no longer Python.
   and when it changed. The goal's words are never selected. From v0.6.16-beta (first published as v0.6.15-beta), while the capabilities
   that use them are on: from Codex's turn history, the kinds and counts of the items a turn left, whether
   it recorded a final reply, a plan's step statuses (never a step's words), and from the state database
-  which subagents a conversation spawned and how each one's latest turn ended, as a category word.
+  which subagents a conversation spawned and how each one's latest turn ended, as a category word. Four more read
+  something else while each is on. *Chat with a conversation in the Dashboard* reads the last twenty turns of the
+  conversation you open there - your messages and Codex's replies - and shows them in the window only. *Usage and token
+  analytics* reads what Codex adds to its conversations' files, and takes only each model call's token counts and when each turn began.
+  *Open a waiting conversation in Codex* asks Windows when this PC was last used - a time, never what was typed.
+  *Switch the Codex account* asks Codex which account is signed in, its plan and address, when the watcher starts, every
+  30 minutes and while its card is open.
 - **What it runs.** While start with Codex is on, when Codex starts the plugin's MCP server and
   Codex's job would end what the server starts: one constant PowerShell script, by its full path,
   that asks WMI (`Win32_Process.Create`) to start this installation's own launcher, windowless, and
@@ -927,10 +938,15 @@ and is never offered: the product is no longer Python.
   pinned ChatGPT address - that call, after `initialize`, only the methods that capability declares (the advanced core's `codex/protocol.rs`): `thread/queue/add` (the continuation's
   words, under a client id derived from the interruption), `thread/goal/set` (a goal's status), and, for the capabilities that run, compact or
   re-model a conversation here, `thread/resume`, `turn/start`, `turn/interrupt`, `thread/compact/start`, `model/list`,
-  `thread/settings/update` and `thread/unsubscribe`, and, for usage and a banked reset, `account/rateLimits/read` and
-  the account's request that uses one banked reset; nothing else.
-- **What reaches OpenAI.** Nothing new from a capability, except the turn run while Codex is closed
-  (the next bullet) and that Codex is asked about your usage on a schedule while one of these is on: the early
+  `thread/settings/update` and `thread/unsubscribe`, for usage and a banked reset, `account/rateLimits/read` and
+  the account's request that uses one banked reset, and, for the features that look at which account is signed in,
+  `account/read`; nothing else. Two features start a Codex command of their own, with no window: *Switch the Codex account* runs
+  `codex logout` and `codex login` when you ask for a sign-in or add an account, and *Start the 5-hour window early* runs `codex exec`
+  once for each start, from an empty folder of its own.
+- **What reaches OpenAI.** Through Codex and under your account, as everything does: the words you give a capability to send
+  - a message for a reset, a queued message with its pictures, a line for the turn running now, a chat message - once each is
+  sent; the capabilities' own continuations; the turn run while Codex is closed (the bullet after next); and, for *Start the 5-hour window
+  early*, one tiny request for each start, the words "Reply with OK". Codex is also asked about your usage on a schedule while one of these is on: the early
   usage-reset check every five minutes while a conversation waits for a reset, the usage meter every 5 to 60 minutes
   (15 by default), and a waiting banked-reset rule or reset message about every 15 minutes
   (`account/rateLimits/read`, as the standard edition asks when a recovery is due); a banked reset the banked-reset capability
@@ -939,10 +955,12 @@ and is never offered: the product is no longer Python.
   and Codex keeps the client id on the message. A goal set active is left for Codex to carry on when
   the app next opens the conversation, under your own Codex settings. A measurement is the
   exception, below.
-- **What else it starts or reads near a notice or a limit.** While *Open Codex on a notice* is on, pressing *Open Codex* starts
+- **What else it starts or reads near a notice or a limit.** While *Open Codex on a notice* is on, a click on a notice about one conversation starts
   `explorer.exe` with the conversation's `codex:` link, and the program reads - never writes - whether Windows has
   something registered for such links. While *Stop near a limit* is on, a window that reaches its stop percentage
   has each running turn stopped through the Codex app's own channel, the `\\.\pipe\codex-ipc` pipe, once for that window.
+  *Steer the running turn* puts your line into the running turn through that same pipe, and *Open a waiting conversation in Codex*
+  opens one through the same `codex:` link.
 - **A conversation run while Codex is closed.** With the advanced edition's feature that runs a
   conversation here while Codex is closed, and the features that build on it, a turn runs on Codex's own
   app server on this PC, started by this program and signed in as you, under the conversation's own
@@ -975,9 +993,16 @@ and is never offered: the product is no longer Python.
   counts, a time rounded to the minute and a duration - never a word of the error or the
   conversation, and kept 90 days at most. A message you wrote for a reset (from v0.6.14) or queue (from
   v0.6.16-beta) is kept there until it is sent - a series until its last occurrence - cancelled or ended,
-  and then deleted; from v0.6.20, a line you steer into a running turn, with its conversation and what came of it, kept 30 days so History can show you exactly what was sent (the Codex app does not show it); the edition's own continuations, in its fixed words, until they are sent; and which
-  conversations you keep going, with their counts. No reply, error text, title, path or secret. `Uninstall.cmd -Purge` removes it
-  with the rest of `config\`. A diagnostics export you ask for adds, for each capability watched or
+  and then deleted; from v0.6.20, a line you steer into a running turn, with its conversation and what came of it, kept 30 days so History can show you exactly what was sent; the edition's own continuations, in its fixed words, until they are sent; and which
+  conversations you keep going, with their counts; the usage meter's readings and, for the analytics, token counts by day under
+  digests of each project and file, for 90 days; a keyed digest of the account signed in; and the name and folder you gave *See
+  your other PCs*. No reply, error text, title or secret, and no other path. Beside it, in the same folder, are the pictures of a queued message, as copies of
+  the product's own until it is delivered, cancelled or deleted, and small files of closed words, counts, times and versions: what
+  the automatic check of your Codex found, what came of each goal it tried and of each route it judged for itself on this PC, for
+  each version of Codex, the conversation and turn ids of the tasks a sleep or shut down waits for, and what your other PCs last
+  wrote. The measurement data a refresh fetched is kept in `config\` too, and while the watcher is not looked after,
+  `logs\` holds a line that says why. `Uninstall.cmd -Purge` removes all of it
+  with the rest of `config\` and `logs\`. A diagnostics export you ask for adds, for each capability watched or
   with answers in the last 30 days, the capability's own id, the minute it has been watched since,
   the minute its answers are counted from and whether older ones were cut; and the word of each
   answer it would have given, where it was asked, how many times and the first and last minute. No
@@ -998,8 +1023,8 @@ and is never offered: the product is no longer Python.
 - **Check for updates once a week.** While that capability is on, at most once a week, while no recovery waits, is
   sent or is watched, and never while recovery is paused or `DisableUpdateCheck` is set, the watcher runs the installed
   `scripts/bootstrap.ps1 -CheckOnly` - the requests a *Check for updates* you press makes, to github.com, to the list of
-  releases on api.github.com and, once github.com has answered, for the Codex compatibility data on
-  raw.githubusercontent.com - so GitHub sees this PC's address and the time, once a week. It downloads nothing; the
+  releases on api.github.com and, once github.com has answered, for the Codex compatibility data and this edition's measurement
+  data on raw.githubusercontent.com - so GitHub sees this PC's address and the time, once a week. It downloads no release; the
   time of the last check, and a version it found, are kept in `config/advanced/advanced.sqlite`.
 - **What Codex is told.** What its three MCP tools return, listed under
   [When you use it from Codex](#when-you-use-it-from-codex).

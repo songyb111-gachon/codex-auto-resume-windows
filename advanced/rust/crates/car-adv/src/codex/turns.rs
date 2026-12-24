@@ -5,7 +5,7 @@
 //! The file is found as core finds every Codex database (car-codex's `paths::newest_generation`): the newest
 //! generation, a link never followed, the columns read required, opened read-only with `query_only` on and
 //! `trusted_schema` off ([`connect`], which `lineage`, `threads`, `conversation` and `sessions` share). A conversation
-//! Codex split (issue #30) is read as core reads it, through car-codex's `LocalSource` (`turn_chain`, `owner_of`).
+//! Codex split (issue #30) is read as core reads it, through car-codex's `LocalSource` (`turn_places`, `owner_of`).
 //! Anything that goes wrong is `TurnsUnavailable` ([`Failure::Unavailable`]), with the reference's own words; a class
 //! the reference does not catch is [`Failure::Raised`].
 //!
@@ -212,14 +212,14 @@ impl Turns {
 
     /// `_core(ask, *arguments)`: `ask` of core's reader of this home. A home whose state database core does not read maps
     /// nothing.
-    fn chain(&self, thread_id: &str) -> Read<Vec<String>> {
+    fn chain(&self, thread_id: &str) -> Read<Vec<(String, usize)>> {
         let core = LocalSource::new(Arc::clone(&self.os), &self.home, None).map_err(raised)?;
         match core.resolve("state") {
             Ok(_) => {}
-            Err(Error::Source(_)) => return Ok(vec![thread_id.to_owned()]),
+            Err(Error::Source(_)) => return Ok(vec![(thread_id.to_owned(), 0)]),
             Err(other) => return Err(raised(other)),
         }
-        core.turn_chain(thread_id).map_err(core_failure)
+        core.turn_places(thread_id).map_err(core_failure)
     }
 
     fn owner_of(&self, turns_id: &str) -> Read<Option<String>> {
@@ -255,15 +255,15 @@ impl Turns {
         self.read(|connection| {
             let failed = caught("the turn history cannot be read");
             let mut found = None;
-            for index in (0..chain.len()).rev() {
+            for (id, slot) in chain.iter().rev() {
                 if let Some(row) =
-                    sql::first(connection, LATEST, &[text_param(&chain[index])]).map_err(&failed)?
+                    sql::first(connection, LATEST, &[text_param(id)]).map_err(&failed)?
                 {
-                    found = Some((index, row));
+                    found = Some((id, *slot, row));
                     break;
                 }
             }
-            let Some((index, row)) = found else {
+            let Some((id, slot, row)) = found else {
                 return Ok(None);
             };
             let turn_id = row.at(0).value();
@@ -276,12 +276,8 @@ impl Turns {
             };
             let turn_id = thread_id_text(&turn_id);
             let mut kinds: Vec<(String, i64)> = Vec::new();
-            for each in sql::query(
-                connection,
-                KINDS,
-                &[text_param(&chain[index]), text_param(&turn_id)],
-            )
-            .map_err(&failed)?
+            for each in sql::query(connection, KINDS, &[text_param(id), text_param(&turn_id)])
+                .map_err(&failed)?
             {
                 let word = kind_word(each.at(0));
                 let count = match each.at(1) {
@@ -312,7 +308,7 @@ impl Turns {
                 errored: row.at(2).truthy(),
                 completed_at: completed,
                 final_agent: row.at(4).truthy(),
-                ordinal: index as i128 * SPAN + i128::from(ordinal),
+                ordinal: slot as i128 * SPAN + i128::from(ordinal),
                 kinds,
                 started_at: started,
             }))
@@ -355,7 +351,7 @@ impl Turns {
         let (thread, turn) = (thread_id_text(thread_id), thread_id_text(turn_id));
         let chain = self.chain(&thread)?;
         self.read(|connection| {
-            for other in chain.iter().rev() {
+            for (other, _) in chain.iter().rev() {
                 let row = sql::first(connection, STATUS, &[text_param(other), text_param(&turn)])
                     .map_err(caught("the turn history cannot be read"))?;
                 if let Some(row) = row {
@@ -438,6 +434,16 @@ impl Turns {
         let (first, low) = (after.div_euclid(span), after.rem_euclid(span) as i64);
         let (last, high) = (before.div_euclid(span), before.rem_euclid(span) as i64);
         let length = chain.len() as i128;
+        // Validate and walk the interval in time order. A predecessor that
+        // returned late can have a higher slot than the final endpoint.
+        // Leave negative and out-of-range inputs to the reference checks below.
+        let position = |slot: i128| {
+            chain
+                .iter()
+                .position(|(_, place)| *place as i128 == slot)
+                .map_or(slot, |index| index as i128)
+        };
+        let (first, last) = (position(first), position(last));
         if !(first <= last && last < length) {
             return Err(unavailable("a turn of no shape this knows"));
         }
@@ -446,7 +452,7 @@ impl Turns {
             let real = if index < 0 { index + length } else { index };
             usize::try_from(real)
                 .ok()
-                .and_then(|real| chain.get(real).cloned())
+                .and_then(|real| chain.get(real).map(|(id, _)| id.clone()))
                 .ok_or(Failure::Raised("IndexError"))
         };
         let mut spans: Vec<(String, i64, i64)> = Vec::new();
@@ -460,7 +466,7 @@ impl Turns {
                 real.clamp(0, length)
             };
             for index in clamp(first + 1)..clamp(last) {
-                spans.push((chain[index as usize].clone(), -1, SPAN as i64));
+                spans.push((chain[index as usize].0.clone(), -1, SPAN as i64));
             }
             spans.push((at(last)?, -1, high));
         }
@@ -493,7 +499,7 @@ impl Turns {
         self.read(|connection| {
             let failed = caught("the turn history cannot be read");
             let mut held: Vec<&String> = Vec::new();
-            for other in &chain {
+            for (other, _) in &chain {
                 let row = sql::first(
                     connection,
                     HAS_PLAN,
@@ -548,5 +554,77 @@ fn core_failure(error: Error) -> Failure {
             unavailable("the conversation cannot be read")
         }
         other => raised(other),
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+    use car_codex::{chains::ChainMemory, rollout, system::PolicyOs};
+    use std::sync::Mutex;
+
+    struct Scratch(std::path::PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_returning_part_changes_neither_the_latest_slot_nor_the_order_between_turns() {
+        let a = "0a1b2c3d-0001-7000-8000-00000000000a";
+        let b = "0a1b2c3d-0001-7000-8000-00000000000b";
+        let c = "0a1b2c3d-0001-7000-8000-00000000000c";
+        let d = "0a1b2c3d-0001-7000-8000-00000000000d";
+        let root =
+            std::env::temp_dir().join(format!("car-v0629-fixbeta2-turns-{}", std::process::id()));
+        let _scratch = Scratch(root.clone());
+        let home = root.to_str().unwrap();
+        let sessions = root.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let split = |day, id| {
+            let path = sessions.join(format!("rollout-2026-12-{day:02}-{a}_{id}.jsonl"));
+            std::fs::write(&path, format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{a}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n")).unwrap();
+            rollout::forget();
+            path
+        };
+        let current = split(3, d);
+        let state = Connection::open(root.join("state_5.sqlite")).unwrap();
+        state.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY,rollout_path TEXT,source TEXT,thread_source TEXT,archived INTEGER,history_mode TEXT)").unwrap();
+        state
+            .execute(
+                "INSERT INTO threads VALUES(?,?,'vscode','user',0,'paginated')",
+                [a, current.to_str().unwrap()],
+            )
+            .unwrap();
+        drop(state);
+        let db = Connection::open(root.join("thread_history_1.sqlite")).unwrap();
+        db.execute_batch("CREATE TABLE thread_turns(thread_id,turn_id,status,error_json,started_at,completed_at,rollout_ordinal,first_user_item_id,final_agent_item_id);
+                          CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json,rollout_ordinal);
+                          CREATE TABLE thread_history_projection_state(thread_id TEXT PRIMARY KEY,next_rollout_byte_offset)").unwrap();
+        for id in [b, c, d] {
+            db.execute("INSERT INTO thread_turns VALUES(?,?,'failed',NULL,1788627900,1788628000,5,NULL,NULL)",[id,id]).unwrap();
+        }
+        drop(db);
+        let memory = ChainMemory::new(Some(&root.join("split-chains.json")), true);
+        let core =
+            LocalSource::new(Arc::new(PolicyOs), home, Some(Arc::new(Mutex::new(memory)))).unwrap();
+        let original = core.latest(a).unwrap().unwrap()["ordinal"].clone();
+        let thread = Value::from(a);
+        let turns = Turns::new(home, Arc::new(PolicyOs));
+        let span = SPAN as i64;
+        assert_eq!(original, Value::from(span + 5));
+        // Only core saw D alone. The advanced reader first sees B and D together.
+        split(1, b);
+        assert_eq!(turns.latest(&thread).unwrap().unwrap().ordinal, SPAN + 5);
+        assert_eq!(core.latest(a).unwrap().unwrap()["ordinal"], original);
+        split(2, c);
+        assert_eq!(turns.latest(&thread).unwrap().unwrap().ordinal, SPAN + 5);
+        let at_b = Value::from(2 * span + 5);
+        let at_c = Value::from(3 * span + 5);
+        assert_eq!(turns.between(&thread, &at_b, &original), Ok(1));
+        assert_eq!(turns.between(&thread, &at_c, &original), Ok(0));
+        assert_eq!(turns.between(&thread, &Value::from(0), &original), Ok(2));
+        assert!(turns.between(&thread, &original, &at_b).is_err());
     }
 }

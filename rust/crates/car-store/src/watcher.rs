@@ -1,6 +1,7 @@
 //! The watcher's heartbeat, and what it says about itself (store/watcher.py); the needs-you notices
 //! (store/notices.py); counts and the last seven days (store/reporting.py).
 
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
 
 use crate::errors::{Error, Result};
@@ -86,8 +87,8 @@ pub fn homes_text(homes: &Value) -> Option<String> {
             return None;
         }
         let mut entry = Map::new();
-        entry.insert(Str::new("key"), found.clone());
-        entry.insert(Str::new("state"), state.clone());
+        entry.insert(Str::lit("key"), found.clone());
+        entry.insert(Str::lit("state"), state.clone());
         keys.push(text(found).unwrap_or_default().to_string());
         kept.push(Value::Object(entry));
     }
@@ -105,7 +106,7 @@ pub fn homes_read(stored: &Value) -> Value {
     let Some(stored) = text(stored).filter(|stored| stored.chars().count() <= 2000) else {
         return Value::Null;
     };
-    let Ok(value) = crate::seam::python::loads(stored) else {
+    let Ok(value) = car_policy::classify::pyjson::loads(stored) else {
         return Value::Null;
     };
     match homes_text(&value) {
@@ -264,8 +265,8 @@ impl Store {
             match (windows, at) {
                 (Some(windows), Some(at)) => {
                     let mut reading = Map::new();
-                    reading.insert(Str::new("read_at"), Value::Float(at));
-                    reading.insert(Str::new("windows"), Value::Array(windows));
+                    reading.insert(Str::lit("read_at"), Value::Float(at));
+                    reading.insert(Str::lit("windows"), Value::Array(windows));
                     Value::Object(reading)
                 }
                 _ => Value::Null,
@@ -306,11 +307,11 @@ impl Store {
         now: f64,
     ) -> Result<bool> {
         let mut row = Row::new();
-        row.insert(key("interruption_id"), string(notice_key));
-        row.insert(key("thread_id"), string(thread_id));
-        row.insert(key("category"), string(kind));
-        row.insert(key("raised_at"), Value::Float(now));
-        row.insert(key("seen_at"), Value::Null);
+        row.insert(Str::lit("interruption_id"), string(notice_key));
+        row.insert(Str::lit("thread_id"), string(thread_id));
+        row.insert(Str::lit("category"), string(kind));
+        row.insert(Str::lit("raised_at"), Value::Float(now));
+        row.insert(Str::lit("seen_at"), Value::Null);
         let row = validated_notice(row)?;
         self.transaction(|connection| {
             execute(connection, "DELETE FROM notices WHERE raised_at<?", &[Value::Float(now - KEEP_SECONDS as f64)])?;
@@ -353,22 +354,22 @@ impl Store {
                 number(get(row, "detected_at")).is_some_and(|at| since <= at && at < until)
             })
             .collect();
-        const OUTCOME: &[(&str, &str)] = &[
-            ("recovered", "recovered"),
-            ("completed_no_progress", "no_progress"),
-            ("recovery_turn_failed", "recovery_failed"),
-            ("outcome_unverified", "outcome_unverified"),
-            ("handed_over", "handed_over"),
-            ("stopped_by_user", "stopped_by_user"),
-            ("cancelled", "cancelled"),
-            ("superseded", "superseded"),
-            ("superseded_by_user", "superseded"),
-            ("retry_budget_exhausted", "exhausted"),
-            ("no_progress_exhausted", "exhausted"),
-            ("failed", "failed_terminal"),
-            ("terminal_failure", "failed_terminal"),
-            ("submission_unknown", "submission_unknown"),
-            ("resumed", "delivered_legacy"),
+        const OUTCOME: &[(RecordState, &str)] = &[
+            (RecordState::Recovered, "recovered"),
+            (RecordState::CompletedNoProgress, "no_progress"),
+            (RecordState::RecoveryTurnFailed, "recovery_failed"),
+            (RecordState::OutcomeUnverified, "outcome_unverified"),
+            (RecordState::HandedOver, "handed_over"),
+            (RecordState::StoppedByUser, "stopped_by_user"),
+            (RecordState::Cancelled, "cancelled"),
+            (RecordState::Superseded, "superseded"),
+            (RecordState::SupersededByUser, "superseded"),
+            (RecordState::RetryBudgetExhausted, "exhausted"),
+            (RecordState::NoProgressExhausted, "exhausted"),
+            (RecordState::Failed, "failed_terminal"),
+            (RecordState::TerminalFailure, "failed_terminal"),
+            (RecordState::SubmissionUnknown, "submission_unknown"),
+            (RecordState::Resumed, "delivered_legacy"),
         ];
         let mut names: Vec<&str> = OUTCOME.iter().map(|(_, bucket)| *bucket).collect();
         names.sort_unstable();
@@ -377,7 +378,7 @@ impl Store {
         let mut by_category = Row::new();
         for row in &found {
             let state = text(get(row, "state")).unwrap_or_default();
-            if let Some((_, bucket)) = OUTCOME.iter().find(|(from, _)| *from == state) {
+            if let Some((_, bucket)) = OUTCOME.iter().find(|(from, _)| from.as_str() == state) {
                 buckets
                     .iter_mut()
                     .find(|(name, _)| name == bucket)
@@ -422,7 +423,7 @@ impl Store {
             .collect();
         let latencies: Vec<f64> = found
             .iter()
-            .filter(|row| text(get(row, "state")) == Some("recovered"))
+            .filter(|row| text(get(row, "state")) == Some(RecordState::Recovered.as_str()))
             .filter_map(
                 |row| match (at(row, "outcome_at"), at(row, "first_queued_at")) {
                     (Some(outcome), Some(queued)) if outcome >= queued => Some(outcome - queued),

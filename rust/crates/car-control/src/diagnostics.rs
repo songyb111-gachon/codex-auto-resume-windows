@@ -2,17 +2,13 @@
 //! to a file the person picks, sent nowhere, and redacted before it is written: ids become aliases valid only inside
 //! the one bundle (the key is random and discarded with it), and paths, the Windows user name and e-mail addresses
 //! are replaced.
-//!
-//! The redactor's patterns are Python's `re` patterns, matched here by hand over code points with Python's own word
-//! characters (car-policy `classify::text::is_word`) and white space (car-machine `pytext::is_space`).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext::{is_space, py_str};
+use car_machine::pytext::py_str;
 use car_machine::pyval;
-use car_policy::classify::text::is_word;
 use car_policy::plug::{Answer, EXTRA, Surface};
 use car_policy::settings::{homefind, homes, is_custom_text};
 use car_store::value::get;
@@ -20,260 +16,22 @@ use car_store::value::get;
 use crate::error::{ControlError, Failure, Res, refuse};
 use crate::layer::{Control, State};
 
+mod literals;
+mod mail;
+mod paths;
+mod redact;
+pub use redact::Redactor;
+
 /// `LOG_LINES`: the tail of each log the bundle carries.
 pub const LOG_LINES: i64 = 300;
 pub const FORMAT: &str = "codex-auto-resume-diagnostics/1";
 pub const NOTE: &str = "Redacted: ids are aliases valid only inside this file; paths, the Windows user name and e-mail addresses are removed. The logs never held prompts or replies. errors.log holds exception messages that are not filtered - read it before sharing this file.";
-/// `ids.INTERRUPTION_ID_LENGTH`.
-const KEY_LONGEST: usize = 64;
-const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
 const LOGS: &[&str] = &[
     "auto-resume.log",
     "errors.log",
     "launcher.log",
     "codex-start.log",
 ];
-
-/// `Redactor`: aliases and replacements for one bundle. The key never leaves it.
-pub struct Redactor {
-    key: Vec<u8>,
-    user: Option<String>,
-}
-
-fn word_at(chars: &[char], at: usize) -> bool {
-    chars.get(at).is_some_and(|c| is_word(*c as u32))
-}
-
-/// `\b` before position `at`.
-fn boundary(chars: &[char], at: usize) -> bool {
-    let before = at > 0 && word_at(chars, at - 1);
-    before != word_at(chars, at)
-}
-
-fn hex_any_case(c: char) -> bool {
-    c.is_ascii_hexdigit()
-}
-
-fn hex_lower(c: char) -> bool {
-    c.is_ascii_digit() || ('a'..='f').contains(&c)
-}
-
-/// `pattern.sub(replace, text)` for a pattern given as a matcher: `matcher(chars, at)` is the end of a match that
-/// starts at `at`, or None. Matches are found leftmost first and never overlap, as `re.sub` finds them.
-fn substitute(
-    text: &str,
-    matcher: impl Fn(&[char], usize) -> Option<usize>,
-    mut replace: impl FnMut(&str) -> String,
-) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::new();
-    let mut at = 0;
-    while at <= chars.len() {
-        match matcher(&chars, at) {
-            Some(end) if end > at => {
-                let found: String = chars[at..end].iter().collect();
-                out.push_str(&replace(&found));
-                at = end;
-            }
-            _ => {
-                if at < chars.len() {
-                    out.push(chars[at]);
-                }
-                at += 1;
-            }
-        }
-    }
-    out
-}
-
-/// `UUID_RE`: `\b` + the UUID's groups of either case + `\b`.
-fn uuid_at(chars: &[char], at: usize) -> Option<usize> {
-    if !boundary(chars, at) {
-        return None;
-    }
-    let mut end = at;
-    for (index, size) in UUID_GROUPS.iter().enumerate() {
-        if index > 0 {
-            if chars.get(end) != Some(&'-') {
-                return None;
-            }
-            end += 1;
-        }
-        for _ in 0..*size {
-            if !chars.get(end).is_some_and(|c| hex_any_case(*c)) {
-                return None;
-            }
-            end += 1;
-        }
-    }
-    boundary(chars, end).then_some(end)
-}
-
-/// `KEY_RE`: `\b[0-9a-f]{12,64}\b`, the longest that ends at a boundary.
-fn key_at(chars: &[char], at: usize) -> Option<usize> {
-    if !boundary(chars, at) {
-        return None;
-    }
-    let run = chars[at..].iter().take_while(|c| hex_lower(**c)).count();
-    (12..=run.min(KEY_LONGEST))
-        .rev()
-        .map(|length| at + length)
-        .find(|end| boundary(chars, *end))
-}
-
-fn email_local(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "._%+-".contains(c)
-}
-
-fn email_domain(c: char) -> bool {
-    c.is_ascii_alphanumeric() || ".-".contains(c)
-}
-
-/// `EMAIL_RE`: `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, backtracking as `re` does.
-fn email_at(chars: &[char], at: usize) -> Option<usize> {
-    let local = chars[at..].iter().take_while(|c| email_local(**c)).count();
-    for split in (1..=local).rev() {
-        if chars.get(at + split) != Some(&'@') {
-            continue;
-        }
-        let start = at + split + 1;
-        let domain = chars[start..]
-            .iter()
-            .take_while(|c| email_domain(**c))
-            .count();
-        for length in (1..=domain).rev() {
-            let dot = start + length;
-            if chars.get(dot) != Some(&'.') {
-                continue;
-            }
-            let letters = chars[dot + 1..]
-                .iter()
-                .take_while(|c| c.is_ascii_alphabetic())
-                .count();
-            if letters >= 2 {
-                return Some(dot + 1 + letters);
-            }
-        }
-    }
-    None
-}
-
-/// `PATH_RE`: `(?:[A-Za-z]:[\\/]|\\\\\?\\|\\\\)[^\s'"<>|]*`.
-fn path_at(chars: &[char], at: usize) -> Option<usize> {
-    let lead = if chars.get(at).is_some_and(char::is_ascii_alphabetic)
-        && chars.get(at + 1) == Some(&':')
-        && chars.get(at + 2).is_some_and(|c| *c == '\\' || *c == '/')
-    {
-        3
-    } else if chars.get(at) == Some(&'\\') && chars.get(at + 1) == Some(&'\\') {
-        2
-    } else {
-        return None;
-    };
-    let body = chars[at + lead..]
-        .iter()
-        .take_while(|c| !is_space(**c) && !"'\"<>|".contains(**c))
-        .count();
-    Some(at + lead + body)
-}
-
-/// One character under `re.IGNORECASE`: its simple lower case.
-fn folded(c: char) -> char {
-    let mut lower = c.to_lowercase();
-    match (lower.next(), lower.next()) {
-        (Some(one), None) => one,
-        _ => c,
-    }
-}
-
-impl Redactor {
-    /// `Redactor()`: a key of 16 random bytes, and the Windows user name when it is three characters or more.
-    pub fn new(control: &Control) -> Redactor {
-        let user = control.host.environ("USERNAME").unwrap_or_default();
-        Redactor {
-            key: control.host.token_bytes(16),
-            user: (user.chars().count() >= 3).then_some(user),
-        }
-    }
-
-    /// `Redactor()` whose key is `key` (the bundle's own, handed to `checkup.for_bundle`'s check): no random bytes
-    /// are asked for.
-    pub fn with_key(control: &Control, key: &[u8]) -> Redactor {
-        let user = control.host.environ("USERNAME").unwrap_or_default();
-        Redactor {
-            key: key.to_vec(),
-            user: (user.chars().count() >= 3).then_some(user),
-        }
-    }
-
-    pub fn key(&self) -> &[u8] {
-        &self.key
-    }
-
-    /// `alias(value, prefix)`.
-    pub fn alias(&self, value: &Value, prefix: &str) -> String {
-        let mut data = self.key.clone();
-        data.extend_from_slice(py_str(value).to_lowercase().as_bytes());
-        let digest = car_machine::hash::hex(&car_machine::hash::sha256(&data));
-        format!("{prefix}-{}", &digest[..8])
-    }
-
-    fn alias_text(&self, value: &str, prefix: &str) -> String {
-        self.alias(&Value::from(value), prefix)
-    }
-
-    /// `text(value)`: a log line or any other text, redacted.
-    pub fn text(&self, value: &str) -> String {
-        let value = substitute(value, uuid_at, |found| self.alias_text(found, "thread"));
-        let value = substitute(&value, key_at, |found| self.alias_text(found, "record"));
-        let value = substitute(&value, email_at, |_| "<email>".to_owned());
-        let value = substitute(&value, path_at, |_| "<path>".to_owned());
-        match &self.user {
-            Some(user) => {
-                let wanted: Vec<char> = user.chars().map(folded).collect();
-                substitute(
-                    &value,
-                    |chars, at| {
-                        let end = at + wanted.len();
-                        (end <= chars.len()
-                            && chars[at..end]
-                                .iter()
-                                .zip(&wanted)
-                                .all(|(c, w)| folded(*c) == *w))
-                        .then_some(end)
-                    },
-                    |_| "<user>".to_owned(),
-                )
-            }
-            None => value,
-        }
-    }
-
-    /// `_redacted(value, redact)`: a plug's fields with every word in them - keys too - redacted.
-    pub fn redacted(&self, value: &Value) -> Value {
-        match value {
-            Value::Str(text) => Value::from(self.text(&text.as_str().map_or_else(
-                || String::from_utf8_lossy(text.as_bytes()).into_owned(),
-                str::to_owned,
-            ))),
-            Value::Array(items) => {
-                Value::Array(items.iter().map(|item| self.redacted(item)).collect())
-            }
-            Value::Object(map) => {
-                let mut out = Map::new();
-                for (key, item) in map {
-                    let key = self.text(&key.as_str().map_or_else(
-                        || String::from_utf8_lossy(key.as_bytes()).into_owned(),
-                        str::to_owned,
-                    ));
-                    out.insert(Str::from(key), self.redacted(item));
-                }
-                Value::Object(out)
-            }
-            other => other.clone(),
-        }
-    }
-}
 
 fn first(text: &str, count: usize) -> String {
     text.chars().take(count).collect()
@@ -715,3 +473,8 @@ impl Control {
         Ok(Value::Object(out))
     }
 }
+
+#[cfg(test)]
+mod table_tests;
+#[cfg(test)]
+mod tests;

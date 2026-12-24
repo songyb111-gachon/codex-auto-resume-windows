@@ -27,8 +27,7 @@ import tempfile
 import time
 import unittest
 
-import released
-from rustdiff import reference
+from rustdiff import pace, reference
 
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent
@@ -83,6 +82,10 @@ ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split
 # so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
 # is held to intended.json like every other.
 DECIDED = {
+    # Names, paths and addresses in the diagnostics file: no case of this family reads it (its own differences are held by
+    # the diagnostics families and intended.json).
+    "src/codex_auto_resume/diagnostics.py":
+        "redaction (maintainer, 2026-12-22, v0.6.29): the export removes whole paths, user names and addresses",
     "src/codex_auto_resume/store/claims.py": "issue #73 (maintainer, 2026-12-05): the claim's price read with its parent",
     "src/codex_auto_resume/store/validate.py": "issue #73 (maintainer, 2026-12-05): a usage limit after progress spends no "
                                                "link of its chain (progress_link)",
@@ -218,7 +221,7 @@ def run_side(rust: bool, names: list, scratch: Path) -> dict:
         environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(TESTS)]))
         argv = [sys.executable, "-X", "utf8", str(TWIN), str(out), *names]
     else:
-        source = released.package(reference.TAG)
+        source = reference.package()
         environment = guarded(reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join([str(source),
                                                                                                     str(TESTS)])))
         argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS])
@@ -257,8 +260,9 @@ def short(value, limit=700) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-def compare(group: str) -> tuple:
-    """(problems, counts) for one group: every test's trace on both sides."""
+def compare(group: str, case: unittest.TestCase) -> tuple:
+    """(problems, counts) for one group: every test's trace on both sides; `case` is the test that runs, by which
+    intended.json names a difference that is meant."""
     names = GROUPS[group]
     with tempfile.TemporaryDirectory(prefix="rustdiff-covcases-") as own:
         scratch = Path(own)
@@ -287,7 +291,11 @@ def compare(group: str) -> tuple:
             problems.append("%s: %s on the reference, %s on Rust: %s" % (test, want["outcome"], got["outcome"],
                                                                           got["detail"]))
             continue
-        difference = first_difference(want["harnesses"], got["harnesses"])
+        # The word of a wait of the conversation's spacing or day (PROM-10), harness by harness: held to intended.json.
+        traces = [pace.aside_on_the_tags_store(case, "%s harness %d" % (test, index), *sides)
+                  for index, sides in enumerate(zip(want["harnesses"], got["harnesses"]))]
+        difference = (first_difference([each[0] for each in traces], [each[1] for each in traces])
+                      or first_difference(len(want["harnesses"]), len(got["harnesses"]), "harnesses"))
         if difference:
             where, a, b = difference
             problems.append("%s at %s:\n  reference %s\n  rust      %s" % (test, where, short(a), short(b)))
@@ -315,7 +323,7 @@ class CovCasesEngineDiff(unittest.TestCase):
         self.assertEqual(changed, [], "this checkout's src differs from %s: the Rust side's driver would not be the "
                                       "tag's" % reference.TAG)
         started = time.monotonic()
-        problems, counts = compare(group)
+        problems, counts = compare(group, self)
         RECORD.append("covcases engine %s: %d tests (%d not compared: EXCLUDED), %d harnesses, %d steps equal "
                       "(reference %s on python %s)%s, %.0f s"
                       % (group, counts["tests"], counts["excluded"], counts["harnesses"], counts["steps"], reference.TAG,

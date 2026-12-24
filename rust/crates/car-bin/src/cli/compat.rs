@@ -38,6 +38,7 @@ pub(super) fn cmd_compat(
         return Ok(EXIT_ERROR);
     }
     let view = if args.get("live").on() {
+        app.require_settings()?;
         let explicit = app.codex_exe_override.clone().or_else(|| {
             machine
                 .env("CODEX_AUTO_RESUME_CODEX_EXE")

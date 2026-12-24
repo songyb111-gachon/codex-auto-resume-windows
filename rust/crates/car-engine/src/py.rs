@@ -1,11 +1,9 @@
 //! Python's operators on the engine's values: a record is a `dict`, read with `row[name]` / `row.get(name)` (one
 //! here: every record the store hands out has every column), `x or y`, `dict(row, name=value)`.
 
-use std::collections::{HashSet, VecDeque};
-use std::hash::Hash;
-
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
+use car_machine::textset::TextSet;
 pub use car_policy::classify::value::{arithmetic, get, number, or_zero, text, text_of, truthy};
 
 /// A `dict` in the order the pairs are given.
@@ -105,47 +103,38 @@ pub fn int_of(value: &Value) -> Py<i64> {
 
 /// A `dict` that keeps at most `limit` keys, the oldest let go first, never all at once (engine/detect.py `_keep`).
 #[derive(Debug, Default)]
-pub struct Kept<K: Hash + Eq + Clone> {
-    order: VecDeque<K>,
-    held: HashSet<K>,
-}
+pub struct Kept(TextSet);
 
-impl<K: Hash + Eq + Clone> Kept<K> {
+impl Kept {
     pub fn new() -> Self {
-        Kept {
-            order: VecDeque::new(),
-            held: HashSet::new(),
-        }
+        Kept::default()
     }
 
     /// `_keep(held, key)`: whether `key` is new, which it joins.
-    pub fn keep(&mut self, key: K, limit: usize) -> bool {
-        if self.held.contains(&key) {
+    pub fn keep(&mut self, key: &str, limit: usize) -> bool {
+        if self.0.contains(key) {
             return false;
         }
-        if self.held.len() >= limit
-            && let Some(oldest) = self.order.pop_front()
-        {
-            self.held.remove(&oldest);
+        if self.0.len() >= limit {
+            self.0.pop_first();
         }
-        self.held.insert(key.clone());
-        self.order.push_back(key);
-        true
+        self.0.insert(key)
     }
 
-    pub fn contains(&self, key: &K) -> bool {
-        self.held.contains(key)
+    /// `_keep(held, (first, second))`: a pair of texts, no two pairs the same key.
+    pub fn keep_pair(&mut self, first: &str, second: &str, limit: usize) -> bool {
+        self.keep(&format!("{} {first}{second}", first.len()), limit)
     }
 
     pub fn len(&self) -> usize {
-        self.held.len()
+        self.0.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.held.is_empty()
+        self.0.is_empty()
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &K> {
-        self.order.iter()
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.0.iter()
     }
 }

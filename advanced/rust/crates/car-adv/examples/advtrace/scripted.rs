@@ -51,6 +51,7 @@ impl Channel for Thing {
         _thread_id: &str,
         _prompt: &car_machine::json::Str,
         _client_id: Option<&str>,
+        _still: car_policy::plug::Still,
     ) -> Value {
         let mut map = Map::new();
         map.insert("ok".into(), Value::Bool(true));

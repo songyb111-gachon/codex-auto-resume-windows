@@ -135,7 +135,7 @@ impl Kernel for Windows {
 /// that keeps no access list does not). `sid` is checked by the caller.
 pub fn private_folder(directory: &Path, sid: &str) -> bool {
     let sddl = wide(&format!("D:P(A;OICI;FA;;;{sid})"));
-    let path = wide(&directory.to_string_lossy());
+    let path = crate::paths::wide_file(directory);
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     let (mut present, mut defaulted) = (BOOL(0), BOOL(0));
     let mut dacl: *mut ACL = std::ptr::null_mut();

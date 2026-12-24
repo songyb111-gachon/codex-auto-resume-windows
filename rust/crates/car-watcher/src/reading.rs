@@ -45,7 +45,12 @@ impl car_scheduler::Store for NoStore {
     fn release_withdrawn(&self, _: &str, _: f64, _: &Withdrawn) -> Py<bool> {
         Err(NONE)
     }
-    fn records_in(&self, _: &[&str], _: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        _: &[&str],
+        _: Option<&str>,
+        _: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         Err(NONE)
     }
 }
@@ -117,7 +122,7 @@ impl car_engine::Store for NoStore {
     fn usage_check_taken(&self, _: &str) -> Py<Value> {
         Err(NONE)
     }
-    fn usage_checked(&self, _: &str, _: f64, _: &str, _: &Value) -> Py<Option<Row>> {
+    fn usage_answered(&self, _: &str, _: f64, _: f64, _: &str) -> Py<Option<Row>> {
         Err(NONE)
     }
     fn early_check_asked(&self, _: f64) -> Py<bool> {

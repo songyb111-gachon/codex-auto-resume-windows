@@ -44,7 +44,9 @@
     "histrange": "maintainer 2026-12-15: History's date filter takes a period of the person's own (\"기록에서 최근 24시간 최근7일 최근30일 말고도 사용자가 지정한 값도 가능했으면 좋겠어\", both shapes; seat histrange, for the v0.6.27 final) - and, shown its inputs in the filter row, asked for a pop-up (\"저렇게 하지 말고 사용자 지정을 할 수 있는 팝업이 뜨게 해\") and approved it as drawn: Custom... opens the Custom period dialog, Last a number of hours or days back from now or Date range a first and a last calendar day; fourteen words join every catalog among History's filter words (history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused, .to), a tag file that holds a whole catalog carries them and one that lists the window's dialogs lists this one, every tag string and assertion kept",
     "memnow": "maintainer 2026-12-16 (DECISIONS.md 'Diagnostics shows the watcher's memory now beside its peak'; seat memnow): Diagnostics shows what the running watcher holds now beside its peak, so its Current memory word, diag.memory_now, is added to every catalog and to the bridge's strings golden, every tag string unchanged",
     "resetname": "maintainer 2026-12-20, \"공식 명칭대로 해줘\" (seat resetname): Codex's saved usage-limit reset is called by OpenAI's official name - a banked reset (Korean 사용 한도 초기화, each language the Codex app's own word), never a credit - in every catalog, the C# fallbacks and the documents; wording only: ids, keys and behaviour unchanged; a tag test or golden that holds the old words holds the new ones, every assertion kept",
-    "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay"
+    "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay",
+    "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept",
+    "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -54,6 +56,24 @@
     "A": "additive only"
   },
   "amended": {
+    "tests/data/release_budget.json": {
+      "class": "W-i",
+      "decision": "size0629",
+      "commits": [
+        "3479c736a"
+      ],
+      "sha256": "945ebbdb6902d00aaa7420e8cc17b9e4b0e8e0610b44607b9b8b285b514dd3ba",
+      "keeps": "tests/test_release_size.py holds both editions to this file as before; only the standard number moved, 2.5 to 2.6, with what it was measured from; the advanced number is the tag's 2.1"
+    },
+    "tests/test_conversation_message.py": {
+      "class": "W-i",
+      "decision": "words0629",
+      "commits": [
+        "a14526500"
+      ],
+      "sha256": "f3f0505df0dd6faa1044b92c57a231e4c347b061d9e8401b5702e27b5ae8605c",
+      "keeps": "every test and assertion is the tag's, and BUILT, the digest of every message the styles send, is unchanged; the eighteen catalogs' pinned digests of the styles' words are renewed for one of their 21 keys, help.style.custom, the window's description of Custom, which now says that the placeholders are filled in and is never sent"
+    },
     "advanced/tests/test_advanced_page_resets.py": {
       "class": "W-d",
       "decision": "D8",
@@ -84,10 +104,11 @@
         "d0da80e95",
         "77394c4e9",
         "58f0ccb0b",
-        "c355cf25a"
+        "c355cf25a",
+        "9e4bce0dd"
       ],
-      "sha256": "fd413fdfe52898b4c1090397a40856f3eeb4b7f82891109065ea339afdb278db",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') and beta.4's page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (seat minor4) and beta.6's four page.diagnostics.local_proof.* keys, Diagnostics' rows of what this PC proved of each narrowed feature (seat localproof, NARROW-TRY-DESIGN 3) and beta.6's page.analytics.lifetime_checked, the analytics card's sentence for lifetime totals this PC's own check decided (seat ntc, NARROW-TRY-DESIGN 2.6) and beta.8's six page.anchor.last.* keys and page.powertasks.last.not_met, the window anchor's last-run line and the tasks power card's not-met last line (seat logs76, Discussion #76) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
+      "sha256": "274139014ecc8888cdcf996581b02f9ad7498118660c42b6acd2e79d75efbd51",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') and beta.4's page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (seat minor4) and beta.6's four page.diagnostics.local_proof.* keys, Diagnostics' rows of what this PC proved of each narrowed feature (seat localproof, NARROW-TRY-DESIGN 3) and beta.6's page.analytics.lifetime_checked, the analytics card's sentence for lifetime totals this PC's own check decided (seat ntc, NARROW-TRY-DESIGN 2.6) and beta.8's six page.anchor.last.* keys and page.powertasks.last.not_met, the window anchor's last-run line and the tasks power card's not-met last line (seat logs76, Discussion #76) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged; and, under decision 'words0629' (9e4bce0dd): the exact-key-set tests also take page.anchor_limits, the window anchor's own Limits sentence",
       "also": [
         "maintainerword"
       ]
@@ -418,10 +439,11 @@
       "decision": "S6.2a",
       "commits": [
         "23aacba3b",
-        "d0da80e95"
+        "d0da80e95",
+        "6fdd5812e"
       ],
-      "sha256": "b3348f609af985b1f6278e92365865bb5195ef6b7999601a091229e694c96684",
-      "keeps": "the decisions' assertions are the tag's; Repair takes four arguments (no setup script path), so the probe reads argument 2, not 3",
+      "sha256": "4198ac2be43ba27d29b1538b0d2e5ad3446921a3439657c7c275f2717b327389",
+      "keeps": "the decisions' assertions are the tag's; Repair takes four arguments (no setup script path), so the probe reads argument 2, not 3; and, under decision 'words0629' (6fdd5812e): the History page's answer to Give attempts back reads \"Attempts given back.\"; nothing asserted is dropped",
       "also": [
         "maintainerword"
       ]
@@ -622,9 +644,9 @@
         "fe34802b4",
         "12a0bed14",
         "25ee706fd",
-        "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4", "6376882ba"],
-      "sha256": "ef303b333ff6fc1faca23ba36b80256c8c69869707bfdb6cf6b0ffa68240b021",
-      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta and v0.6.28-beta.2 join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
+        "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4", "6376882ba", "1949fd67d", "5995547d7"],
+      "sha256": "b0f2ffc9d155c52b91a39e03bf390daeb93e1c4b174a2fce04742530d88099ef",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
@@ -854,10 +876,10 @@
         "93a38d8d4",
         "68f499ad4",
         "3deb42a69",
-        "9fb3be16b", "855b1eaf1", "e489a7677"
+        "9fb3be16b", "855b1eaf1", "e489a7677", "1ec1601bb"
       ],
-      "sha256": "65463d2e7837c2cb5f7bbea937a82431b7b2c28a405b452bf5e3f3a088dc1ea1",
-      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept; and (fastfix, 2026-12-21) count named parts as well as numeric parts, and include the fast check in the same 40-job limit",
+      "sha256": "3dfd117511e0d52cd72fbe7ed242fe8af01c10437bb3d85a1f8178491b907d98",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept; and (fastfix, 2026-12-21) count named parts as well as numeric parts, and include the fast check in the same 40-job limit; and (2026-12-24) the fast check's three jobs and the proxy's three parts are counted in that same limit, still 40",
       "also": [
         "maintainerword"
       ]
@@ -978,10 +1000,11 @@
         "343b7cc25",
         "1ed106322",
         "ef23a5a16",
-        "0bf1d54ed"
+        "0bf1d54ed",
+        "6fdd5812e"
       ],
-      "sha256": "9aa4c6940bd7d045dda1e037871dfed6bb326eed23b572ce231c0cde2a03c591",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged"
+      "sha256": "cac260b89d0f793763edb2a237540215c4ac3ce208453bf0fc363424d9b68cd6",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged; and, under decision 'words0629' (6fdd5812e): twenty-four sentences are the catalog's new ones, their keys and places unchanged"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
@@ -1808,10 +1831,11 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "6fdd5812e"
       ],
-      "sha256": "ec5b6f9c7abc6f04f760ebaab9b11252ba35875fd455f58a8f2eab59f593f0ca",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "ee8b0d534ea1ab783de11e98d9f05177989fe484c785d98c88c211ed26229bf4",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'words0629' (6fdd5812e): the two counts read \"Older conversations not shown: 50 (only the newest ... are).\" and \"Conversations not checked in time: 30.\"; nothing asserted is dropped"
     },
     "tests/test_chosen_start_wait.py": {
       "class": "W-i",

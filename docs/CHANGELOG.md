@@ -1,5 +1,128 @@
 # Changelog
 
+## v0.6.29-beta.2 — An installer that leaves your own folders alone, a panel in Codex that saves only what you changed, and more hidden in diagnostics
+
+> **The rest of the first bug hunt.** This beta finishes the repairs to setup, to the settings panel inside Codex and to the diagnostics file, and a click on a notice can open Codex.
+
+**Kind:** Bug fixes · New features · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.29-beta...v0.6.29-beta.2)
+
+**A pre-release: the second of v0.6.29.** It is a GitHub pre-release, so `releases/latest` stays v0.6.28. *Check for updates*
+offers it where pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it,
+in the edition you pick. Like v0.6.28, it is not signed. Both editions change in the first group; the second is the advanced
+edition's alone.
+
+**From v0.6.29-beta, v0.6.28, its pre-releases, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history, armed
+choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.28 reads changes shape; *Install another version...* takes you back with everything kept.
+
+### Both editions
+
+- **The installer leaves a folder of yours alone.** A folder you name for the app that already holds files the installer would write over
+  or delete is refused before anything changes, and the message names what it found. Before, such a folder could be taken for an
+  empty one.
+- **Your choice about sign-in is kept.** Installing again without the setup window, as winget does, leaves *Run at Windows sign-in* off if
+  you had turned it off. A first installation still turns it on.
+- **A restart in the middle of setup leaves less behind.** After a cut-off *Install another version...*, the next update or repair puts
+  back the entry in Windows' *Settings > Apps*, and your recovery history too if the app has not run in between. *Uninstall* in
+  *Settings > Apps* finishes a removal that was cut off. An update that waited for its download no longer replaces a newer version, or
+  the other edition, installed in the meantime.
+- **The settings panel inside Codex saves only what you changed on it.** A panel left open since an earlier day no longer puts back settings
+  you changed elsewhere since. It opens while an upgrade is pending and says why the list of waiting recoveries is missing, the keyboard
+  stays where you were, and turning the power action off says so when the saved choice could not be read.
+- **What Codex is told about your recoveries is complete.** A list with the finished ones says when older ones may be missing and leaves
+  out what you cleared. Starting the watcher from Codex answers within about 45 seconds.
+- **Recoveries read Codex's record with more care.** *Rescan* no longer takes a line Codex was still writing for a message of yours and
+  closes the recovery, a task split into parts keeps its newest turn when an earlier part comes back, and a Codex helper that stops
+  answering no longer holds up the watcher.
+- **The diagnostics file hides more.** Paths of WSL and Linux, paths that begin with a variable, unusual e-mail addresses, and names and
+  passwords in web addresses are removed too, and a short Windows user name no longer cuts other words apart. Read the file before you
+  share it all the same.
+- **`enable` and `disable` say what happened.** On the command line they said auto resume was on or off even when the change was refused.
+  They now give the reason.
+
+### Advanced edition
+
+- **A click on a notice opens what you chose.** With *Open Codex on a notice* on, a click on a notice about a conversation opens Codex at it;
+  before, it always opened the Dashboard.
+- **Advanced features start only from your own choice.** Changing from the standard to the advanced edition turns off what an earlier
+  advanced installation had left on before the new files are in place. Where that cannot be done, the installation says so and starts
+  nothing.
+
+## v0.6.29-beta — Recoveries that keep to your hours and limits, setup you can run again after it was cut off, diagnostics without names and paths, and VS Code's Agents window
+
+> **Fixes from a long bug hunt.** This beta fixes what a long bug hunt found in recoveries, setup and diagnostics, and the advanced edition can now continue conversations started in VS Code's Agents window.
+
+**Kind:** Bug fixes · New features · Languages · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.28...v0.6.29-beta)
+
+**A pre-release: the first of v0.6.29.** It is a GitHub pre-release, so `releases/latest` stays v0.6.28. *Check for updates*
+offers it where pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it,
+in the edition you pick. Like v0.6.28, it is not signed. Both editions change in the first group; the second is the advanced
+edition's alone.
+
+**From v0.6.28, its pre-releases, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history, armed choices and
+waiting recoveries. Nobody walked through this beta by hand before it went out, so if a long task depends on a recovery, v0.6.28 is the
+safer choice.
+
+**Going back.** Nothing that v0.6.28 reads changes shape; *Install another version...* takes you back with everything kept.
+
+### Both editions
+
+- **A continuation that was taken back is not sent a second time.** When Codex's history was behind, a continuation taken back from
+  its queue could be sent once more, for example by a watcher started again in between. It now ends as uncertain and is not sent again.
+- **Messages keep to your quiet hours, and to what you chose after a sleep.** A message whose quiet hours began just before it was sent
+  could still go out; it now waits until they end, and quiet hours also hold on the days the clocks change. With *Ask me after a sleep longer
+  than*, everything that fell due during the sleep waits for you, in every Codex home, and nothing else does. Setting the PC's clock no
+  longer counts as a sleep.
+- **Usage limits are waited out as Codex reports them.** A later reset that Codex names while a recovery waits is kept, and a wait it
+  names is followed for up to seven days instead of one. Quiet hours no longer use up the day after which a recovery that still finds no
+  usage is given up. An error that means you are signed out ends as *Sign-in needed*, whatever else it says, and is not tried again.
+- **Retry now is answered.** With more than one Codex home, *Retry now* and *Rescan* on a task of another home always said that something
+  else held the recovery; they now check that home. A *Retry now* pressed while the watcher's own file was busy is no longer lost
+  without a word, and after a launch that did not start, Pending no longer says that a continuation went.
+- **Setup, an update or a removal that was cut off can be run again.** A first installation finishes as one, an update starts the
+  watcher it had stopped, and running a switch to the advanced edition again turns every advanced feature off. Where a file in use stops a
+  removal, close it and remove again from Windows' *Settings > Apps*. Choosing to delete your settings and history now also deletes
+  the copies of that history the app had made, and a folder with square brackets in its name can be installed into.
+- **The diagnostics file holds fewer names, paths and addresses.** Part of a path with spaces, a Windows user name in other capitals or an
+  e-mail address with an apostrophe could stay in the file *Export diagnostics...* writes; all three are now removed whole. What can
+  still slip through is being worked on for the next beta, so read the file before you share it.
+- **Settings and logs are kept in more cases.** Two settings changed at the same moment, in the window and in the tray for example, are
+  both kept, and you are told when a change could not be saved. Settings, history and Codex's own data open in a folder with a very long
+  path. A log that another program holds open costs at most the oldest log file.
+- **Every translation was read from start to end and corrected.** Sentences that said something other than the English, or
+  other than what the app does, are put right in every language, and so are the documents.
+- **Under the hood.** The first part of a restructuring of the Rust core is in: how it reads Codex's data, keeps its own and handles
+  settings and words. It is meant to change nothing you see.
+
+### Advanced edition
+
+- **Conversations started in VS Code's Agents window can be continued.** *Recover CLI, TUI and VS Code conversations* now finds them too,
+  once you turn it on. We have **not measured this on a real Agents window yet**, so the option shows its warning: a message the window
+  does not take within five minutes is taken back, the recovery waits, and Pending says why. The app never runs such a conversation itself
+  in the background, because it needs permissions only VS Code knows, and *Recover every conversation but Codex's own* no longer takes
+  one for the Codex app's. (with thanks to [@dombrovsky](https://github.com/dombrovsky), who asked for it and
+  said exactly how these sessions are started, [#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83))
+- **Notices to your phone, webhook or inbox go to the right place, once.** When you change the webhook or the Telegram bot, its token or
+  chat changes with it, so a token never goes to the other service. A notice the service took is not sent again because its answer was
+  slow, and turning notices off stops the ones still waiting. Above 30 in an hour, the rest wait for the next hour instead of being dropped.
+- **Telegram obeys only the chat you paired.** A code that was replaced or is over two minutes old no longer pairs, a command read
+  before you changed the chat is not carried out, and `/cancel task` acts only on the list that chat was last sent.
+- **What acts by itself looks once more before it acts.** A banked reset is not used, the account is not switched, the PC is not woken and
+  the 5-hour window is not started once you turned that feature off or what it was for is gone. A banked reset whose expiry Codex does
+  not say is not used by itself, and *Sleep or shut down after tasks you pick* leaves the PC on when it cannot tell how a task ended.
+- **A restart or a changed clock repeats nothing.** *Continue after the reset* is not sent twice, and the account is switched at most once
+  for the same waiting recoveries and ten times a day. When *Stop near a limit* cannot see what is running, it tries again for five
+  minutes and then tells you that nothing was stopped.
+- **Your phone hears when the watcher stopped unexpectedly.** If you picked these notices, one goes out when the watcher next starts,
+  and says whether it had stopped or was started again.
+- **Usage and token analytics count the right days.** *Last 7 days* and the longer periods begin on the right day in the weeks the clocks
+  change, and an export that cannot be finished leaves the file that was there before.
+
 ## v0.6.28 — Setup and updates that start our programs without PowerShell, an installer that says when a security program stopped it, a steadier Dashboard, and a watcher that pairs the right Codex engine
 
 > **A clearer way in, and a steadier Dashboard.** Setup and updates start our programs without PowerShell and say when a security program stopped one, and the watcher pairs the right Codex engine.

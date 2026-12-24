@@ -20,7 +20,13 @@ pub(super) fn lock(backend: &Shared) -> MutexGuard<'_, Backend> {
 struct RouteChannel(Shared);
 
 impl car_policy::plug::Channel for RouteChannel {
-    fn send(&self, thread_id: &str, prompt: &Str, _client_id: Option<&str>) -> Value {
+    fn send(
+        &self,
+        thread_id: &str,
+        prompt: &Str,
+        _client_id: Option<&str>,
+        _still: car_policy::plug::Still,
+    ) -> Value {
         let mut scope = |body: &mut dyn FnMut(bool)| -> Result<(), GuardRaised> {
             body(true);
             Ok(())

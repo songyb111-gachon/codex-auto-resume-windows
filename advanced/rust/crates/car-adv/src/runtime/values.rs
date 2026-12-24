@@ -76,3 +76,12 @@ pub(crate) fn journal_word(said: &Said, point: Point) -> String {
 }
 
 // ------------------------------------------------------------------ the lock
+
+/// `getattr(NULL, HOOKS[point])(*arguments)`: DEFER - and at P5 the backend it was handed.
+pub(crate) fn null_answer(point: Point) -> Said {
+    if point == Point::Sender {
+        Said::Backend
+    } else {
+        Said::Defer
+    }
+}

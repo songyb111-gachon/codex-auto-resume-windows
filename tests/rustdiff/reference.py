@@ -13,8 +13,10 @@ The Python it runs on is the one the product ships, the bundled embeddable 3.14.
 """
 from __future__ import annotations
 
+import atexit
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,30 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HOME_VARIABLES = ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "CODEX_AUTO_RESUME_HOME")
 # What never reaches the reference: the shim's switch, and the edition the lane under it runs.
 DROPPED = ("CODEX_AR_CORE", "CODEX_AR_CORE_EXE", "CODEX_AR_HARNESS_EXE", "CODEX_AR_EDITION")
+
+
+_SPOKEN: dict = {}   # the tag's own tree -> the copy of it that speaks the reviewed values
+
+
+def package(tag: str | None = None) -> Path:
+    """The `src` the reference runs from: the tag's (`released.package`), its catalogs giving the values v0.6.29's review
+    changed (nu13.speak; seat l10n), so a stream is compared for what the code does with a sentence. Every other file, key
+    and value is the tag's. Another tag than TAG is that tag's tree untouched, and so is `released.package(TAG)` itself:
+    what the words are is judged against it (diffs_leaves_words, the generators, nu13.tag_pairs)."""
+    tagged = released.package(tag or TAG)
+    if (tag or TAG) != TAG:
+        return tagged
+    spoken = _SPOKEN.get(tagged)
+    files = [path.relative_to(tagged.parent) for path in tagged.parent.rglob("*") if path.is_file()
+             and "__pycache__" not in path.parts]
+    if spoken is None or not all((spoken.parent / name).is_file() for name in files):
+        from rustdiff import nu13
+        folder = Path(tempfile.mkdtemp(prefix="reference-%s-" % TAG))
+        atexit.register(shutil.rmtree, folder, True)
+        shutil.copytree(tagged.parent, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+        nu13.speak(folder / "src")
+        spoken = _SPOKEN[tagged] = folder / "src"
+    return spoken
 
 
 def scratch_environment(profile: Path, **extra) -> dict:
@@ -55,10 +81,11 @@ def script_command(path, *arguments, paths, which=None) -> list:
 
 
 def run(script: str, *arguments, profile: Path | None = None, tag: str | None = None,
-        stdin: bytes | None = None) -> subprocess.CompletedProcess:
+        stdin: bytes | None = None, own_words: bool = False) -> subprocess.CompletedProcess:
     """Run `script` under the reference tag's package with `arguments` as sys.argv[1:]. Returns the finished
-    process with stdout and stderr as bytes; a non-zero exit is the caller's to judge (a refusal exits 1)."""
-    source = released.package(tag or TAG)
+    process with stdout and stderr as bytes; a non-zero exit is the caller's to judge (a refusal exits 1).
+    `own_words`: from the tag's tree untouched, for what judges or generates the words themselves (`package`)."""
+    source = released.package(tag or TAG) if own_words else package(tag)
     with tempfile.TemporaryDirectory(prefix="rustdiff-reference-") as own:
         home = Path(profile) if profile is not None else Path(own)
         environment = scratch_environment(home, PYTHONPATH=str(source))

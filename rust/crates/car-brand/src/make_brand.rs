@@ -9,7 +9,7 @@
 use crate::Py;
 use crate::checkbox::{CHECK_MARK, CHECKBOX, CHECKBOX_SYSTEM};
 use crate::colour::rgb;
-use crate::data::{D, Num};
+use crate::data::D;
 use crate::days;
 use crate::design::{ACCENT_BAR, DEFAULT_DESIGN, DESIGN, DESIGN_RADII};
 use crate::elevation;
@@ -174,55 +174,8 @@ fn camel(key: &str) -> String {
         .collect()
 }
 
-/// One constant's value as `_literal` reads it.
-#[derive(Clone, Copy, Debug)]
-enum Lit {
-    Bool(bool),
-    N(Num),
-}
-
-fn literal(kind: &str, value: Lit) -> Py<String> {
-    let number = match value {
-        Lit::Bool(flag) => {
-            if kind == "bool" {
-                return Ok(if flag { "true" } else { "false" }.to_owned());
-            }
-            Num::I(i64::from(flag))
-        }
-        Lit::N(number) => {
-            if kind == "bool" {
-                return Err("ValueError");
-            }
-            number
-        }
-    };
-    if kind == "int" {
-        return match number {
-            Num::I(int) => Ok(int.to_string()),
-            Num::F(x) if x.fract() == 0.0 => Ok(pyfmt::d(x)),
-            Num::F(_) => Err("ValueError"),
-        };
-    }
-    let x = number.f();
-    let text = if x.fract() == 0.0 && x.is_finite() {
-        pyfmt::d(x)
-    } else {
-        pyfmt::repr(pyfmt::round_to(x, 6))
-    };
-    Ok(if kind == "float" { text + "f" } else { text })
-}
-
-fn int(value: i64) -> Lit {
-    Lit::N(Num::I(value))
-}
-
-fn double(value: f64) -> Lit {
-    Lit::N(Num::F(value))
-}
-
-fn num(value: &D) -> Lit {
-    Lit::N(value.n())
-}
+mod literal;
+use literal::{Lit, double, int, literal, num};
 
 fn colour_literal(rgb: [i64; 3]) -> String {
     format!(

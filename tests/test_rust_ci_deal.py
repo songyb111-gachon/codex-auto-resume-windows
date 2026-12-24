@@ -253,7 +253,7 @@ class TheRefreshTests(unittest.TestCase):
         # a table that holds every file at 10 s
         self.heavy = self.files["standard"][0]
         self.write_table({lane: {name: 10.0 for name in names} for lane, names in self.files.items()})
-        self.counts = {"standard": 7, "advanced": 7, "proxy": 4}
+        self.counts = {"standard": 7, "advanced": 7, "proxy": 3}
 
     def write_table(self, lanes_, over=None):
         lanes_ = {lane: dict(table) for lane, table in lanes_.items()}

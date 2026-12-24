@@ -19,7 +19,10 @@ use crate::vocabulary::OptionKey;
 
 mod held;
 mod printed;
+mod stands;
+mod view;
 pub use printed::*;
+pub use view::view;
 
 pub const CAPABILITY: &str = "window_anchor";
 pub const FIVE_HOUR: i64 = 300;
@@ -1407,6 +1410,9 @@ struct Held {
 
 #[derive(Clone, Debug)]
 struct Occasion {
+    /// What the request is for, asked again before it is sent once more ([`WindowAnchor::stands`]).
+    why: &'static str,
+    occurrence: i64,
     at: i64,
     plain: bool,
 }
@@ -1835,6 +1841,9 @@ impl WindowAnchor {
             return Ok(());
         };
         let (why, occurrence) = (pending.why, pending.occurrence);
+        if matches!(self.stands(why, occurrence), Ok(false)) {
+            return Ok(());
+        }
         let reading = self.read(false);
         self.remember(&reading, now)?;
         let found = if matches!(reading, Value::Null) {
@@ -1934,6 +1943,7 @@ impl WindowAnchor {
         };
         let mut process: Option<Process> = None;
         let mut refused: Option<&'static str> = None;
+        let mut switched_off = false;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         // The guard's `except Exception` (refused "state" where nothing started) and the start's (nothing started, its
         // stamp taken back), each a panic too (D15).
@@ -1942,6 +1952,17 @@ impl WindowAnchor {
                 if !permitted {
                     refused = Some("paused");
                     return Value::Null;
+                }
+                match self.stands(why, occurrence) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        switched_off = true;
+                        return Value::Null;
+                    }
+                    Err(_) => {
+                        refused = Some("state");
+                        return Value::Null;
+                    }
                 }
                 match self.stamp(OptionKey::AnchorStartedAt, whole.max(1)) {
                     None => refused = Some("state"),
@@ -1962,6 +1983,9 @@ impl WindowAnchor {
         if let Some(reason) = refused {
             return self.skip(why, occurrence, reason, None);
         }
+        if switched_off {
+            return Ok(());
+        }
         let Some(process) = process else {
             return self.skip(why, occurrence, "failed", None);
         };
@@ -1978,6 +2002,8 @@ impl WindowAnchor {
         }
         self.wait(
             Occasion {
+                why,
+                occurrence,
                 at: whole,
                 plain: false,
             },
@@ -2041,7 +2067,7 @@ impl WindowAnchor {
         let mut process = None;
         let _ = car_machine::caught::catch(|| {
             guards(&mut |permitted| {
-                if permitted {
+                if permitted && matches!(self.stands(occasion.why, occasion.occurrence), Ok(true)) {
                     process = car_machine::caught::catch(|| {
                         self.start_one(backend.as_ref(), &folder, true)
                     })
@@ -2287,45 +2313,6 @@ impl Code for WindowAnchor {
     fn tick(&mut self, _view: &dyn View) -> Spoke {
         self.ticked()
     }
-}
-
-/// `view(runtime)`: `{"window_anchor": {"started_at", "fixed_at", "retry_until", "stopped_at"}}` while it stands on.
-pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64) -> Value {
-    let mut found = car_machine::json::Map::new();
-    if !armed {
-        return Value::Object(found);
-    }
-    // `except Exception: return {}` - a panic too (D15).
-    let Ok((Some(started), Some(fixed), Some(retry), Some(stopped))) =
-        car_machine::caught::catch(|| {
-            (
-                stamped(OptionKey::AnchorStartedAt),
-                stamped(OptionKey::AnchorFixedAt),
-                stamped(OptionKey::AnchorRetryUntil),
-                stamped(OptionKey::AnchorStoppedAt),
-            )
-        })
-    else {
-        return Value::Object(found);
-    };
-    let ahead = |value: &Value| match int_value(value) {
-        Some(at) if (at as f64) > now => value.clone(),
-        _ => Value::Null,
-    };
-    let whole = |value: &Value| {
-        if int_value(value).is_some() {
-            value.clone()
-        } else {
-            Value::Null
-        }
-    };
-    let mut inner = car_machine::json::Map::new();
-    inner.insert("started_at".into(), whole(&started));
-    inner.insert("fixed_at".into(), ahead(&fixed));
-    inner.insert("retry_until".into(), ahead(&retry));
-    inner.insert("stopped_at".into(), whole(&stopped));
-    found.insert(CAPABILITY.into(), Value::Object(inner));
-    Value::Object(found)
 }
 
 /// The product's begin: a daemon thread.

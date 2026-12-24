@@ -243,8 +243,8 @@ pub fn product_texts() -> &'static std::collections::BTreeSet<String> {
                         &Value::from(*category),
                         locale,
                         &Value::from(style),
-                        &Value::Null,
-                        &Value::Null,
+                        &car_machine::json::NULL,
+                        &car_machine::json::NULL,
                     ) {
                         found.insert(folded(&text));
                     }
@@ -339,7 +339,7 @@ pub fn coerce_by_thread(value: &Value, default: &Value) -> Value {
 /// `conversation_text(values, thread_id)`: this conversation's own message, as stored and checked again, or None.
 pub fn conversation_text(values: &Value, thread_id: &Value) -> Py<Value> {
     let values = or_empty(values)?;
-    let held = coerce_by_thread(get(values, BY_THREAD_FIELD), &Value::Null);
+    let held = coerce_by_thread(get(values, BY_THREAD_FIELD), &car_machine::json::NULL);
     Ok(match (&held, thread_id) {
         (Value::Object(held), Value::Str(thread)) => {
             held.get(thread).cloned().unwrap_or(Value::Null)
@@ -411,7 +411,7 @@ fn record(row: &Value) -> Py<Option<&Map>> {
 pub fn metadata_for(row: &Value, locale: &str, limits: &Value, reset_time: &Value) -> Py<Map> {
     let mut values = Map::new();
     let row = record(row)?;
-    let category = row.map_or(&Value::Null, |row| get(row, "category"));
+    let category = row.map_or(&car_machine::json::NULL, |row| get(row, "category"));
     let counted = !pyval::is(category, USAGE_LIMIT);
     if let Some(row) = row
         && counted
@@ -639,7 +639,7 @@ fn settings_metadata(
     clock: &dyn LocalClock,
 ) -> Py<(&'static str, Map)> {
     let locale = resolve_locale(values, environ)?;
-    let reset_at = record(row)?.map_or(&Value::Null, |row| get(row, "reset_at"));
+    let reset_at = record(row)?.map_or(&car_machine::json::NULL, |row| get(row, "reset_at"));
     let reset_time = format_reset_time(reset_at, clock);
     Ok((locale, metadata_for(row, locale, limits, &reset_time)?))
 }

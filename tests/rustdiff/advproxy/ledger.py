@@ -31,6 +31,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -441,6 +442,18 @@ RUN_INTENDED = {
     # code yet and holds it for the next look, and the test stops at that comparison. The file's other tests are equal.
     "test_advanced_window_anchor_retry.AFailedReadTests.test_a_reset_seen_long_ago_ends_at_once_with_one_line":
         "anchor-late-look",
+    # v0.6.29's account_auto_switch (seat fixadv, ADVE-10; found on rust-proxy part 1): the last ten switch times are kept
+    # whatever their age, so a clock that jumps a day ahead for a moment does not forget today's. The ceiling, the switch
+    # a day later and every counted word are the reference's; the test stops at its last line, where the file holds the
+    # nine older times beside the new one.
+    "test_advanced_autoswitch.WhenTests.test_at_most_ten_a_day":
+        "ADVE-10-times",
+    # v0.6.29 (seat fixadv; rust-proxy part 1): whether the switch is still wanted is read again right before the app is
+    # closed, and what cannot be read is no reason to close it. The test hands the look no view at all (None), which core
+    # never does: v0.6.26 asks its replaced swap and says engine_alive, Rust asks nothing and closes nothing. The file's
+    # other tests, with a view, are equal.
+    "test_advanced_autoswitch_security.AStoppedSwitchSaysSo.test_engine_alive_from_a_switch_asks_for_the_notice":
+        "ADVE-9",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -758,9 +771,11 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (seat proxy5b3, INSTALLED)
     which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
                          [ROOT / "src", ROOT / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
-    subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
-                                            str(report), *files, paths=folders, guard=False, which=which),
-                   cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
+    done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests",
+                                                   "--report", str(report), *files, paths=folders, guard=False,
+                                                   which=which),
+                          cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
+    SAID["rust" if proxied else "reference"] = (done.stdout + done.stderr).decode("utf-8", "replace")
     outcomes = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
     calls = {}
     if proxied and counts.is_file():
@@ -768,6 +783,22 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
             for call, number in json.loads(line)["counts"].items():
                 calls[call] = calls.get(call, 0) + number
     return outcomes, calls
+
+
+# What the last file's lanes printed, by lane: a file that is not GREEN says why its tests failed (`failures`).
+SAID = {}
+
+
+def failures(said: str, most: int = 60) -> list:
+    """unittest's own blocks of the tests that failed (`FAIL:` or `ERROR:` and what follows, up to the summary), at most
+    `most` lines; where there is none, the last lines printed. A red part names its reason in the run's own log."""
+    lines = said.replace("\r\n", "\n").split("\n")
+    first = next((at for at, line in enumerate(lines) if line.startswith(("FAIL: ", "ERROR: "))), None)
+    if first is None:
+        return [line for line in lines if line.strip()][-12:]
+    last = next((at for at, line in enumerate(lines) if at > first and re.match(r"Ran \d+ tests? in ", line)), len(lines))
+    found = [line for line in lines[first:last] if line.strip()]
+    return found if len(found) <= most else found[:most] + ["(%d more lines)" % (len(found) - most)]
 
 
 def _outcomes(report) -> dict:
@@ -812,6 +843,11 @@ def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) ->
                                                  "" if not differ else "  differ: " + ", ".join(differ[:6])) +
               ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])) +
               "".join("  intended (%s): %s" % (RUN_INTENDED[key], key) for key in meant), flush=True)
+        if not ok:
+            for lane, found in (("reference", want), ("rust", got)):
+                if lane == "rust" or any(found.get(key) in ("fail", "error") for key in differ):
+                    for line in failures(SAID.get(lane, "")):
+                        print("    %s | %s" % (lane, line), flush=True)
     print("GREEN %d of %d files run" % (green, len(files)), flush=True)
     return worst
 
