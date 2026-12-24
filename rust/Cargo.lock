@@ -129,6 +129,7 @@ dependencies = [
 name = "car-platform"
 version = "0.0.0"
 dependencies = [
+ "car-brand",
  "car-machine",
  "schannel",
  "serde_json",
