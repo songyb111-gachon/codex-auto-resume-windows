@@ -98,7 +98,8 @@ program it only starts: there, in the folder it is in, run `cmd /c .\CodexAutoRe
 which waits, shows its lines and leaves its exit code in `$LASTEXITCODE`. `winget`, a `.cmd` script and `cmd /c` wait for it as they are. The
 same switch works on the archive's `Install.cmd` and `Uninstall.cmd`, and the setup program does not wait for Enter
 when it stops. From v0.6.29, installing again without the setup window over settings an uninstall kept leaves **Run at
-Windows sign-in** off if it was off then. A first installation still turns it on.
+Windows sign-in** off if it was off then. If removal stopped partway through deleting program files, installing
+again starts the watcher and restores your saved sign-in choice. A first installation still turns it on.
 
 The setup window can add a shortcut on your Desktop, which opens what the Start Menu entry opens: *Add a shortcut to
 the desktop*, on the last page - Finish, once the installation is made, as an ordinary installer has it - off unless you

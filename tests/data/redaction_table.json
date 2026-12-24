@@ -1,6 +1,16 @@
 {
  "about": "What the diagnostics file hides: [the Windows user name, a line, the line as the file has it], with an alias key of sixteen zero bytes. tests/test_diagnostics_redaction.py and rust/crates/car-control/src/diagnostics/table_tests.rs both read it.",
  "lines": [
+  ["ExampleUser", "\\??\\C:\\Clients\\Acme Corp\\secret plan.txt", "<path>"],
+  ["ExampleUser", "Open \"\\??\\C:\\Clients\\Acme Corp\\secret plan.txt\". Try again.", "Open \"<path>\". Try again."],
+  ["ExampleUser", "read '\\??\\C:\\Users\\O'Neil\\My Notes.txt': access denied", "read '<path>': access denied"],
+  ["ExampleUser", "\\??\\UNC\\Private Server\\Work Files\\secret plan.txt: Access is denied.", "<path>: Access is denied."],
+  ["ExampleUser", "\\\\?\\UNC\\Private Server\\Work Files\\secret plan.txt: error 5", "<path>: error 5"],
+  ["ExampleUser", "\\??\\C:\\First Project\\one file.txt \\??\\D:\\Second Project\\two files: sharing violation", "<path> <path>: sharing violation"],
+  ["ExampleUser", "\\Device\\HarddiskVolume1\\My Folder\\my file: not found. Try again.", "<path>: not found. Try again."],
+  ["ExampleUser", "\\DosDevices\\C:\\Client Name\\my file | error 5", "<path>| error 5"],
+  ["ExampleUser", "\\GLOBAL??\\C:\\My Files\\secret draft.txt", "<path>"],
+  ["ExampleUser", "\\SystemRoot\\My Files\\secret draft.txt", "<path>"],
   ["ExampleUser", "open C:\\Clients\\Acme\\plan.txt", "open <path>"],
   ["ExampleUser", "C:\\Clients\\Acme: Access is denied. (os error 5)", "<path>: Access is denied. (os error 5)"],
   ["ExampleUser", "d:/work/Client Files/plan a.txt: failed", "<path>: failed"],

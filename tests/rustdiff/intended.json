@@ -902428,5 +902428,136 @@
    }
   },
   "summary": "The same file from setup's own uninstall command."
+ },
+ {
+  "id": "FIXBETA2-split",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-24, fixbeta2: A returning earlier part of a split conversation does not count as progress after a waiting turn."
+  },
+  "family": "diffs_fixbeta2",
+  "test": "SplitDiff.test_returning_predecessor",
+  "cases": {
+   "predecessor and progress": {
+    "reference": [
+     [
+      "0a1b2c3d-0001-7000-8000-00000000000a",
+      "0a1b2c3d-0001-7000-8000-00000000000c",
+      "0a1b2c3d-0001-7000-8000-00000000000b"
+     ],
+     {
+      "assistant_reply": false,
+      "later_completed": false,
+      "later_turn": true
+     }
+    ],
+    "rust": [
+     [
+      "0a1b2c3d-0001-7000-8000-00000000000a",
+      "0a1b2c3d-0001-7000-8000-00000000000b",
+      "0a1b2c3d-0001-7000-8000-00000000000c"
+     ],
+     {
+      "assistant_reply": false,
+      "later_completed": false,
+      "later_turn": false
+     }
+    ]
+   }
+  },
+  "summary": "A returning earlier part of a split conversation does not count as progress after a waiting turn."
+ },
+ {
+  "id": "FIXBETA2-fleet",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-24, fixbeta2: The fleet journal retries a refused write without repeating a line already recorded."
+  },
+  "family": "diffs_fixbeta2",
+  "test": "FleetDiff.test_retry_refused_journal_line",
+  "cases": {
+   "retry refused 0": {
+    "reference": [],
+    "rust": [
+     [
+      "fleet_view",
+      "refused",
+      20833,
+      1
+     ],
+     [
+      "fleet_view",
+      "ignored",
+      20833,
+      1
+     ]
+    ]
+   },
+   "retry ignored 0": {
+    "reference": [
+     [
+      "fleet_view",
+      "refused",
+      20833,
+      1
+     ]
+    ],
+    "rust": [
+     [
+      "fleet_view",
+      "refused",
+      20833,
+      1
+     ],
+     [
+      "fleet_view",
+      "ignored",
+      20833,
+      1
+     ]
+    ]
+   }
+  },
+  "summary": "The fleet journal retries a refused write without repeating a line already recorded."
+ },
+ {
+  "id": "FIXBETA2-claim",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-24, fixbeta2: The installer refuses a personal uninstall\\install.ps1 and names it."
+  },
+  "family": "diffs_fixbeta2",
+  "test": "ClaimDiff.test_uninstaller_belongs_to_the_person",
+  "cases": {
+   "personal uninstaller": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nuninstall\\install.ps1\r\n"
+    }
+   }
+  },
+  "summary": "The installer refuses a personal uninstall\\install.ps1 and names it."
+ },
+ {
+  "id": "FIXBETA2-native-path",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, the maintainer's answer 2026-12-22"
+  },
+  "family": "diffs_fixbeta2",
+  "test": "NativePathDiff.test_native_path_with_spaces",
+  "cases": {
+   "native path / out/bundle.json / logs line 3": {
+    "reference": "   \"read \\\\Device\\\\HarddiskVolume1\\\\My Folder\\\\my file: not found. Try again.\"\r\n",
+    "rust": "   \"read <path>: not found. Try again.\"\r\n"
+   }
+  },
+  "summary": "Diagnostics hides an entire NT path with spaces and keeps the error that follows it."
  }
 ]
