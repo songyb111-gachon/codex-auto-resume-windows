@@ -163,7 +163,7 @@ impl Number {
 
     fn step(&self, half: Half) -> Option<Set> {
         let to = self.bounds.stepped(self.draft(), half);
-        (to != self.now).then_some(Set(to))
+        (to != self.now || self.editor.value() != to.to_string()).then_some(Set(to))
     }
 }
 

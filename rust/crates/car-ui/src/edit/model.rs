@@ -15,10 +15,17 @@ impl Selection {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct Delta {
+    bytes: Range<usize>,
+    unit: usize,
+    removed: String,
+    selection: Selection,
+}
 #[derive(Default, Clone, Debug, PartialEq)]
 pub(super) struct History {
-    undo: Vec<(String, Selection)>,
-    redo: Vec<(String, Selection)>,
+    undo: Vec<Delta>,
+    redo: Vec<Delta>,
     pub(super) typing: bool,
 }
 
@@ -44,20 +51,26 @@ pub(super) fn slice(s: &str, r: Range<usize>) -> &str {
 pub(super) fn stops(s: &str, word: bool) -> Vec<usize> {
     breaks(&s.encode_utf16().collect::<Vec<_>>(), word)
 }
-pub(super) fn snap(stops: &[usize], pos: usize) -> usize {
-    stops[stops.partition_point(|&i| i < pos).min(stops.len() - 1)]
-}
 impl Editor {
     pub fn selection(&self) -> Selection {
         self.sel
     }
     pub fn select(&mut self, anchor: usize, caret: usize) {
-        let all = stops(&self.value, false);
+        let snap = |n: usize| {
+            if n == 0 {
+                0
+            } else if n >= self.utf16.len() {
+                self.utf16.len()
+            } else {
+                car_platform::ui::text::adjacent(&self.utf16, n - 1, true)
+            }
+        };
         self.sel = Selection {
-            anchor: snap(&all, anchor),
-            caret: snap(&all, caret),
+            anchor: snap(anchor),
+            caret: snap(caret),
             upstream: false,
         };
+        self.inbox.select(self.sel.range());
         self.history.typing = false;
         self.caret_on = true;
         self.goal = None;
@@ -67,27 +80,91 @@ impl Editor {
         (self.field.kind != Kind::Password).then(|| slice(&self.value, self.sel.range()))
     }
     pub fn append(&mut self, text: &str) {
-        if self.field.kind == Kind::Log {
-            self.value.push_str(&self.field.clean(text));
+        if self.field.kind != Kind::Log || text.is_empty() {
+            return;
+        }
+        let tail = {
+            let l = self.layout.borrow();
+            l.dy + l.room.h + 0.5 >= l.height
+        };
+        let joined = self.value.ends_with('\r') && text.starts_with('\n');
+        if joined {
+            // The previous last line has lost its CR. Do not reuse it by length.
+            self.layout.borrow_mut().invalidate_tail();
+            self.full.borrow_mut().invalidate_tail();
+        }
+        let n = self.value.len();
+        self.splice(
+            n - usize::from(joined)..n,
+            self.utf16.len() - usize::from(joined),
+            &self.field.clean(text),
+        );
+        let pos = self.utf16.len();
+        if tail && self.sel.range().is_empty() {
+            self.select(pos, pos);
+        } else {
+            self.select(self.sel.anchor, self.sel.caret);
+            self.follow.set(false);
         }
     }
     pub fn can_undo(&self) -> bool {
         !self.history.undo.is_empty()
     }
+
+    fn offset(&self, n: usize) -> usize {
+        if n >= self.utf16.len() {
+            return self.value.len();
+        }
+        if self.value.len() == self.utf16.len() {
+            return n;
+        }
+        if n <= self.utf16.len() / 2 {
+            return byte(&self.value, n);
+        }
+        let mut unit = self.utf16.len();
+        for (at, c) in self.value.char_indices().rev() {
+            unit -= c.len_utf16();
+            if unit <= n {
+                return at;
+            }
+        }
+        0
+    }
+
+    fn splice(&mut self, r: Range<usize>, unit: usize, insert: &str) {
+        let removed = &self.value[r.clone()];
+        self.newlines =
+            self.newlines - removed.matches('\n').count() + insert.matches('\n').count();
+        self.utf16
+            .splice(unit..unit + units(removed), insert.encode_utf16());
+        self.inbox.splice(r.clone(), insert);
+        self.value.replace_range(r, insert);
+        self.dirty.set(true);
+    }
+
     pub fn undo(&mut self, redo: bool) -> bool {
         self.history.typing = false;
-        let (from, to) = if redo {
-            (&mut self.history.redo, &mut self.history.undo)
+        let Some(delta) = (if redo {
+            self.history.redo.pop()
         } else {
-            (&mut self.history.undo, &mut self.history.redo)
-        };
-        let Some((text, sel)) = from.pop() else {
+            self.history.undo.pop()
+        }) else {
             return false;
         };
-        to.push((
-            std::mem::replace(&mut self.value, text),
-            std::mem::replace(&mut self.sel, sel),
-        ));
+        let reverse = Delta {
+            bytes: delta.bytes.start..delta.bytes.start + delta.removed.len(),
+            unit: delta.unit,
+            removed: self.value[delta.bytes.clone()].into(),
+            selection: self.sel,
+        };
+        self.splice(delta.bytes, delta.unit, &delta.removed);
+        self.sel = delta.selection;
+        self.inbox.select(self.sel.range());
+        if redo {
+            self.history.undo.push(reverse)
+        } else {
+            self.history.redo.push(reverse)
+        }
         self.follow.set(true);
         self.goal = None;
         true
@@ -100,12 +177,12 @@ impl Editor {
             return false;
         }
         let mut s = self.field.clean(input);
-        let start = byte(&self.value, range.start);
-        let end = byte(&self.value, range.end);
+        let start = self.offset(range.start);
+        let end = self.offset(range.end);
         let room = self
             .field
             .limit
-            .saturating_sub(cost(&self.value[..start]) + cost(&self.value[end..]));
+            .saturating_sub(self.utf16.len() + self.newlines - cost(&self.value[start..end]));
         if cost(&s) > room {
             let data: Vec<_> = s.encode_utf16().collect();
             let mut fit = 0;
@@ -122,34 +199,45 @@ impl Editor {
         if s.is_empty() && (!input.is_empty() || range.is_empty()) {
             return false;
         }
-        if self.field.kind == Kind::Number {
-            let mut draft = self.value.clone();
-            draft.replace_range(start..end, &s);
-            if !draft
-                .strip_prefix('-')
-                .unwrap_or(&draft)
+        if self.field.kind == Kind::Number
+            && !self.value[..start]
                 .bytes()
-                .all(|c| c.is_ascii_digit())
-            {
-                return false;
-            }
+                .chain(s.bytes())
+                .chain(self.value[end..].bytes())
+                .enumerate()
+                .all(|(i, b)| b.is_ascii_digit() || (i == 0 && b == b'-'))
+        {
+            return false;
         }
         let h = &mut self.history;
-        if self.field.kind != Kind::Password && !(typing && h.typing && range.is_empty()) {
-            if h.undo.len() == 100 {
-                h.undo.remove(0);
+        if self.field.kind != Kind::Password {
+            if typing
+                && h.typing
+                && range.is_empty()
+                && let Some(last) = h.undo.last_mut()
+                && last.bytes.end == start
+            {
+                last.bytes.end += s.len();
+            } else {
+                if h.undo.len() == 100 {
+                    h.undo.remove(0);
+                }
+                h.undo.push(Delta {
+                    bytes: start..start + s.len(),
+                    unit: range.start,
+                    removed: self.value[start..end].into(),
+                    selection: self.sel,
+                });
             }
-            h.undo.push((self.value.clone(), self.sel));
         }
         h.redo.clear();
-        self.value.replace_range(start..end, &s);
+        self.splice(start..end, range.start, &s);
         let at = range.start + units(&s);
         self.select(at, at);
         self.history.typing = typing && range.is_empty();
         true
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,4 +289,29 @@ mod tests {
         assert!(!e.insert("two"));
         assert_eq!(e.value(), "one");
     }
+}
+
+#[test]
+fn a_million_letters_do_not_make_a_million_byte_undo() {
+    use super::{Field, TextField};
+    let mut e = Editor::new(Field::new(Kind::Multi, ""));
+    e.load(&"x".repeat(1_000_000));
+    e.select(1_000_000, 1_000_000);
+    assert!(e.replace("", false, 999_999..1_000_000));
+    assert_eq!(e.history.undo[0].removed.len(), 1);
+    for n in (999_900..999_999).rev() {
+        assert!(e.replace("", false, n..n + 1));
+    }
+    assert_eq!(
+        e.history
+            .undo
+            .iter()
+            .map(|d| d.removed.len())
+            .sum::<usize>(),
+        100
+    );
+    for _ in 0..100 {
+        assert!(e.undo(false));
+    }
+    assert_eq!(e.value().len(), 1_000_000);
 }

@@ -9,6 +9,8 @@ use std::{collections::HashMap, rc::Rc};
 
 pub(super) struct Block {
     pub content: std::cell::OnceCell<Rc<crate::access::Content>>,
+    probe: Option<Rc<Paragraph>>,
+    pub continued: bool,
     pub start: usize,
     pub top: f32,
     pub len: usize,
@@ -26,8 +28,13 @@ pub(super) struct Layout {
     pub dy: f32,
     #[cfg(test)]
     made: usize,
+    #[cfg(test)]
+    measured: usize,
 }
 impl Layout {
+    pub(super) fn invalidate_tail(&mut self) {
+        self.bytes = usize::MAX;
+    }
     pub fn rtl(&self) -> bool {
         self.key.is_some_and(|k| k.1 == Reading::RightToLeft)
     }
@@ -43,6 +50,7 @@ impl Layout {
         // Between loads a log can only grow. Keep even the position table.
         // A full-width trial already taller than the viewport needs no more lines.
         if log
+            && self.bytes != usize::MAX
             && self.key == Some(key)
             && let Some(last) = self.blocks.last()
         {
@@ -75,6 +83,8 @@ impl Layout {
                 let len = units(line);
                 let height = text.extent().height;
                 added.push(Block {
+                    probe: None,
+                    continued: false,
                     start,
                     top,
                     len,
@@ -90,38 +100,86 @@ impl Layout {
             self.bytes = s.len();
             return Ok(());
         }
+        // A long wrapped draft is cut only at a complete DirectWrite row.
+        // Keep the lookahead that decided that break, so an edit before the
+        // next break cannot accidentally reuse a stale wrap.
+        const SAMPLE: usize = 8192;
         let mut kept = HashMap::new();
+        let mut probes = HashMap::new();
         if self.key == Some(key) {
             for b in &self.blocks {
                 kept.insert(b.text.text(), b);
+                if let Some(probe) = &b.probe {
+                    probes.insert(probe.text(), b);
+                }
             }
         }
         let mut next = Vec::new();
         let (mut start, mut top) = (0, 0.);
-        for line in s.split('\n') {
-            let (text, len) = if let Some(b) = kept.get(line) {
-                (b.text.clone(), b.len)
-            } else {
-                #[cfg(test)]
-                {
-                    self.made += 1;
+        'lines: for mut line in s.split('\n') {
+            let mut continued = false;
+            loop {
+                let mut probe = None;
+                let mut bytes = line.len();
+                if !log && setting.fit == Fit::Words && line.len() > SAMPLE {
+                    let sample = &line[..line.floor_char_boundary(SAMPLE)];
+                    if let Some(b) = probes.get(sample) {
+                        bytes = b.text.text().len();
+                        probe = b.probe.clone();
+                    } else {
+                        #[cfg(test)]
+                        {
+                            self.measured += sample.len();
+                        }
+                        let trial = t.paragraph(sample, &setting)?;
+                        let stops = super::model::stops(sample, false);
+                        if let Some(row) = trial.lines().iter().rev().find(|row| {
+                            row.range.start > 0
+                                && row.range.start < stops.last().copied().unwrap_or(0) * 3 / 4
+                                && stops.binary_search(&row.range.start).is_ok()
+                        }) {
+                            bytes = super::model::byte(sample, row.range.start);
+                            probe = Some(trial);
+                        }
+                    }
                 }
-                (t.paragraph(line, &setting)?, units(line))
-            };
-            let height = text.extent().height;
-            let content = kept
-                .get(line)
-                .map(|b| b.content.clone())
-                .unwrap_or_default();
-            next.push(Block {
-                content,
-                start,
-                top,
-                len,
-                text,
-            });
-            start += len + 1;
-            top += height;
+                let piece = &line[..bytes];
+                let (text, len, content) = if let Some(b) = kept.get(piece) {
+                    (b.text.clone(), b.len, b.content.clone())
+                } else {
+                    #[cfg(test)]
+                    {
+                        self.made += 1;
+                        self.measured += piece.len();
+                    }
+                    (
+                        t.paragraph(piece, &setting)?,
+                        units(piece),
+                        Default::default(),
+                    )
+                };
+                let height = text.extent().height;
+                next.push(Block {
+                    start,
+                    top,
+                    len,
+                    text,
+                    content,
+                    probe,
+                    continued,
+                });
+                start += len;
+                top += height;
+                if !log && overflow.is_some_and(|limit| top > limit) {
+                    break 'lines;
+                }
+                if bytes == line.len() {
+                    start += 1;
+                    break;
+                }
+                line = &line[bytes..];
+                continued = true;
+            }
         }
         self.bytes = s.len();
         self.key = Some(key);
@@ -139,21 +197,27 @@ impl Layout {
         Point::new(self.room.x - self.dx, self.room.y + b.top - self.dy)
     }
     pub fn caret(&self, pos: usize, up: bool) -> Drawn<Rect> {
-        let b = self.block(pos);
+        let mut b = self.block(pos);
+        if up && b.continued && pos == b.start {
+            b = self.block(pos - 1);
+        }
         let origin = self.at(b);
         Ok(b.text
             .caret((pos - b.start).min(b.len), up)?
             .moved(origin.x, origin.y))
     }
     pub fn hit(&self, p: Point) -> Drawn<(usize, bool)> {
+        self.pointer(p, false)
+    }
+    pub fn pointer(&self, p: Point, group: bool) -> Drawn<(usize, bool)> {
         let y = p.y - self.room.y + self.dy;
         let b = &self.blocks[self
             .blocks
             .partition_point(|b| b.top <= y)
             .saturating_sub(1)];
         let at = self.at(b);
-        let (index, up) = b.text.hit(Point::new(p.x - at.x, p.y - at.y))?;
-        Ok((b.start + index, up))
+        let (index, up, cluster) = b.text.hit_cluster(Point::new(p.x - at.x, p.y - at.y))?;
+        Ok((b.start + if group { cluster } else { index }, up))
     }
     pub fn scroll(&mut self, to: f32) -> bool {
         let old = self.dy;
@@ -162,9 +226,33 @@ impl Layout {
     }
 }
 impl Editor {
+    /// A burst of input can run before the next paint. Use the same face,
+    /// width and device scale for geometry requested during that burst.
+    pub(super) fn refresh(&self) -> Drawn<()> {
+        if !self.dirty.get() {
+            return Ok(());
+        }
+        let (room, key) = {
+            let l = self.layout.borrow();
+            (l.room, l.key)
+        };
+        if let Some((_, _, _, setting)) = key {
+            let cache = self.setter.borrow();
+            if let Some(t) = cache.as_ref() {
+                self.arrange(t, setting.style, room)?;
+            }
+        }
+        Ok(())
+    }
     /// Before dispatch and paint, in client DIPs. Returns the scrolled caret.
     pub fn arrange(&self, t: &Typesetter, style: Style, room: Rect) -> Drawn<Rect> {
         self.scale.set(t.scale());
+        let replace = self.setter.borrow().as_ref().is_none_or(|old| {
+            old.face() != t.face() || old.reading() != t.reading() || old.scale() != t.scale()
+        });
+        if replace {
+            self.setter.replace(Some(t.for_edit()));
+        }
         let mut l = self.layout.borrow_mut();
         let setting = Setting {
             room: room.w.max(1.),
@@ -183,6 +271,7 @@ impl Editor {
             self.field.kind == super::Kind::Log,
             None,
         )?;
+        self.dirty.set(false);
         l.room = room;
         let dy = l.dy;
         l.scroll(dy);
@@ -212,6 +301,40 @@ mod tests {
         theme::{Role, TextSize},
     };
     use car_platform::ui::Drawing;
+    #[test]
+    fn long_wrapped_edits_only_shape_the_changed_tail() {
+        let t = Typesetter::new(&Drawing::new().unwrap(), "en", Reading::LeftToRight);
+        let style = Role::Body.style(TextSize::default());
+        let room = Rect::new(0., 0., 240., 80.);
+        let mut f = Field::new(Kind::Multi, "draft");
+        f.limit = 1_100_000;
+        let mut e = Editor::new(f);
+        e.load(&"x".repeat(1_000_000));
+        e.select(1_000_000, 1_000_000);
+        let draw = |e: &Editor| {
+            e.full
+                .borrow_mut()
+                .set(
+                    &e.value,
+                    &t,
+                    Setting::words(style, 252.),
+                    false,
+                    Some(room.h),
+                )
+                .unwrap();
+            e.arrange(&t, style, room).unwrap();
+            e.layout.borrow().measured + e.full.borrow().measured
+        };
+        let first = draw(&e);
+        assert!(e.type_char('a'));
+        let second = draw(&e);
+        assert!(second - first <= 8192, "{} bytes", second - first);
+        assert!(e.undo(false));
+        assert!(draw(&e) - second <= 8192);
+        let l = e.layout.borrow();
+        assert_eq!(l.blocks.iter().map(|b| b.len).sum::<usize>(), 1_000_000);
+        assert_eq!(l.blocks.iter().filter(|b| !b.continued).count(), 1);
+    }
     #[test]
     fn one_more_log_paragraph_costs_one_layout_even_after_eviction() {
         let t = Typesetter::new(&Drawing::new().unwrap(), "ko", Reading::LeftToRight);

@@ -10,6 +10,7 @@ use car_platform::ui::{
 use std::time::Duration;
 
 pub struct Clicks {
+    pub wheel: crate::scroll::Wheel,
     pub interval: Duration,
     pub width: f32,
     pub height: f32,
@@ -24,8 +25,10 @@ impl Editor {
         c: &mut dyn Clipboard,
     ) -> Drawn<Reply> {
         use Reply::{Menu, Pass, Taken};
+        let changed = self.receive();
         let mut reply = Taken;
         match *event {
+            Event::Woken if changed => {}
             Event::Key(k) => return self.key(k, c),
             Event::Text(ch) => {
                 self.type_char(ch);
@@ -37,7 +40,7 @@ impl Editor {
                 across: false,
                 ..
             }) => {
-                if !self.wheel(notches) {
+                if !self.wheel(notches, clicks.wheel) {
                     reply = Pass;
                 }
             }

@@ -1,9 +1,10 @@
 use super::{
     Editor, Kind,
-    input::segment,
     model::{byte, units},
 };
-use car_platform::ui::ime::{Feed, Message};
+#[cfg(test)]
+use car_platform::ui::ime::Feed;
+use car_platform::ui::ime::{Message, Target};
 use std::ops::Range;
 
 #[derive(Default)]
@@ -13,7 +14,7 @@ pub(super) struct Preedit {
     cursor: usize,
     attributes: Vec<u8>,
     clauses: Vec<usize>,
-    late: Option<String>,
+    id: u64,
 }
 impl Editor {
     pub fn composing(&self) -> bool {
@@ -52,78 +53,106 @@ impl Editor {
         }
         runs
     }
-    pub fn finish(&mut self) {
-        let old = std::mem::take(&mut self.compose);
-        if !old.text.is_empty() {
-            self.insert(&old.text);
-            self.compose.late = Some(old.text);
-        } else {
-            self.compose.late = old.late
+    /// A mailbox follows this field through page borrows. Never bind a
+    /// password or a log to the shared context.
+    pub fn ime_target(&self) -> Target {
+        match self.field.kind {
+            Kind::Password => Target::Password,
+            Kind::Log => Target::None,
+            _ => {
+                self.inbox.watch(&self.value, self.sel.range());
+                Target::Field(self.inbox.clone())
+            }
         }
+    }
+    pub fn finish(&mut self) {
+        self.inbox.post(Message::Complete);
+        self.receive();
         self.history.typing = false;
     }
-    pub fn ime(&mut self, msg: Message) -> Option<Feed> {
-        if !self.field.writable() || self.field.kind == Kind::Password {
-            return None;
+    pub fn receive(&mut self) -> bool {
+        let events = self.inbox.take();
+        let any = !events.is_empty();
+        if any {
+            self.dirty.set(true);
         }
-        self.follow.set(true);
-        match msg {
-            Message::Confirm(r) => {
-                if r.start > r.end || r.end > units(&self.value) {
-                    return None;
+        for (id, msg) in events {
+            self.follow.set(true);
+            match msg {
+                Message::Start => {
+                    self.history.typing = false;
+                    self.compose = Preedit {
+                        id,
+                        active: true,
+                        ..Default::default()
+                    };
                 }
-                self.select(r.start, r.end);
-                return Some(Feed {
-                    text: String::new(),
-                    target: r,
-                });
-            }
-            Message::Feed(reconvert) => {
-                let mut target = self.sel.range();
-                if reconvert && target.is_empty() {
-                    target = segment(&self.value, target.start.saturating_sub(1));
-                }
-                return Some(Feed {
-                    text: self.value.clone(),
-                    target,
-                });
-            }
-            Message::Start => {
-                self.history.typing = false;
-                self.compose = Preedit {
-                    active: true,
-                    ..Default::default()
-                };
-            }
-            Message::Change(change) => {
-                if let Some(s) = change.result {
-                    let late = self.compose.late.take();
-                    self.compose = Preedit::default();
-                    if !s.is_empty() && late.as_ref() != Some(&s) {
-                        self.insert(&s);
+                Message::Confirm(r) => self.select(r.start, r.end),
+                Message::Change(change) => {
+                    if self.compose.active && self.compose.id != id {
+                        continue;
+                    }
+                    if let Some(s) = change.result {
+                        self.compose = Preedit::default();
+                        if !s.is_empty() {
+                            self.insert(&s);
+                        }
+                    }
+                    let p = &mut self.compose;
+                    if let Some(s) = change.preedit {
+                        p.id = id;
+                        p.text = s;
+                        p.active = true;
+                        p.cursor = units(&p.text);
+                        p.attributes.clear();
+                        p.clauses.clear();
+                    }
+                    if let Some(x) = change.cursor {
+                        let units: Vec<_> = p.text.encode_utf16().collect();
+                        p.cursor = if x == 0 {
+                            0
+                        } else {
+                            car_platform::ui::text::adjacent(&units, x - 1, true)
+                        };
+                    }
+                    if let Some(a) = change.attributes {
+                        p.attributes = a;
+                    }
+                    if let Some(c) = change.clauses {
+                        p.clauses = c;
                     }
                 }
-                let p = &mut self.compose;
-                if let Some(s) = change.preedit {
-                    p.text = s;
-                    p.active = true;
-                    p.cursor = units(&p.text);
-                    p.attributes.clear();
-                    p.clauses.clear();
+                Message::End | Message::Cancel | Message::Complete if self.compose.id == id => {
+                    let old = std::mem::take(&mut self.compose);
+                    if matches!(msg, Message::Complete) && !old.text.is_empty() {
+                        self.insert(&old.text);
+                    }
                 }
-                if let Some(x) = change.cursor {
-                    p.cursor = x.min(units(&p.text));
-                }
-                if let Some(a) = change.attributes {
-                    p.attributes = a;
-                }
-                if let Some(c) = change.clauses {
-                    p.clauses = c;
-                }
+                _ => {}
             }
-            Message::Complete => self.finish(),
-            Message::End => self.compose = Default::default(),
         }
+        any
+    }
+    #[cfg(test)]
+    pub(super) fn ime(&mut self, msg: Message) -> Option<Feed> {
+        let Target::Field(q) = self.ime_target() else {
+            return None;
+        };
+        match msg {
+            Message::Feed(reconvert) => return q.feed(reconvert),
+            Message::Confirm(range) => {
+                if !q.accept(range.clone()) {
+                    return None;
+                }
+                self.receive();
+                return Some(Feed {
+                    text: self.value.clone(),
+                    target: range,
+                });
+            }
+            _ => q.post(msg),
+        }
+        self.receive();
         None
     }
 }

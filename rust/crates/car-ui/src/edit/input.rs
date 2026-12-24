@@ -85,12 +85,11 @@ impl Editor {
         self.replace(ch.encode_utf8(&mut buf), true, self.sel.range())
     }
     fn neighbour(&self, on: bool, word: bool) -> usize {
-        let all = if word {
-            words(&self.value)
+        if word {
+            near(&words(&self.value), self.sel.caret, on, self.utf16.len())
         } else {
-            stops(&self.value, false)
-        };
-        near(&all, self.sel.caret, on, units(&self.value))
+            car_platform::ui::text::adjacent(&self.utf16, self.sel.caret, on)
+        }
     }
     fn point(&mut self, to: usize, extend: bool, up: bool) {
         self.select(if extend { self.sel.anchor } else { to }, to);
@@ -140,6 +139,7 @@ impl Editor {
         Ok(Reply::Taken)
     }
     fn navigate(&mut self, k: u16, ctrl: bool, shift: bool) -> Drawn<()> {
+        self.refresh()?;
         let l = self.layout.borrow();
         if l.blocks.is_empty() {
             return Ok(());
@@ -148,19 +148,15 @@ impl Editor {
         let mut goal = None;
         let len = units(&self.value);
         let (to, up) = match k {
-            0x25 | 0x27 => {
-                let on = (k == 0x27) != l.rtl();
-                let r = self.sel.range();
-                let p = if !shift && !r.is_empty() {
-                    if on { r.end } else { r.start }
-                } else {
-                    self.neighbour(on, ctrl)
-                };
-                (p, false)
-            }
+            0x25 | 0x27 => self.across(k == 0x27, ctrl, shift)?,
             0x23 | 0x24 if ctrl => (if k == 0x23 { len } else { 0 }, false),
             0x26 | 0x28 if ctrl => {
-                let starts: Vec<_> = l.blocks.iter().map(|b| b.start).collect();
+                let starts: Vec<_> = l
+                    .blocks
+                    .iter()
+                    .filter(|b| !b.continued)
+                    .map(|b| b.start)
+                    .collect();
                 (near(&starts, at, k == 0x28, len), false)
             }
             _ => {
@@ -211,8 +207,15 @@ impl Editor {
             2 => segment(&self.value, pos),
             3.. => {
                 let l = self.layout.borrow();
-                let b = l.block(pos);
-                b.start..(b.start + b.len + 1).min(units(&self.value))
+                let mut starts = l.blocks.iter().filter(|b| !b.continued).map(|b| b.start);
+                let mut a = 0;
+                for start in starts.by_ref() {
+                    if start > pos {
+                        return a..start;
+                    }
+                    a = start;
+                }
+                a..self.utf16.len()
             }
             _ => pos..pos,
         }
@@ -220,10 +223,11 @@ impl Editor {
     /// The router counts successive presses within Windows' double-click time and box.
     pub fn press(&mut self, p: Point, count: u8, shift: bool) -> Drawn<()> {
         self.finish();
+        self.refresh()?;
         if self.layout.borrow().blocks.is_empty() {
             return Ok(());
         }
-        let (pos, up) = self.layout.borrow().hit(p)?;
+        let (pos, up) = self.layout.borrow().pointer(p, count > 1)?;
         let r = self.group(pos, count);
         if count > 1 {
             self.select(r.start, r.end)
@@ -245,12 +249,18 @@ impl Editor {
         self.drag = None;
     }
     pub fn drag(&mut self, p: Point) -> Drawn<()> {
+        self.refresh()?;
         let Some(d) = &mut self.drag else {
             return Ok(());
         };
         d.at = p;
         let (start, count) = (d.start.clone(), d.count);
-        let (pos, up) = self.layout.borrow().hit(p)?;
+        let r = self.layout.borrow().room;
+        let inside = Point::new(
+            p.x.clamp(r.x, (r.end_x() - 0.01).max(r.x)),
+            p.y.clamp(r.y, (r.end_y() - 0.01).max(r.y)),
+        );
+        let (pos, up) = self.layout.borrow().pointer(inside, count > 1)?;
         let r = self.group(pos, count);
         if r.start < start.start {
             self.select(start.end, r.start)
@@ -270,9 +280,11 @@ impl Editor {
         let mut l = self.layout.borrow_mut();
         let r = l.room;
         let to = l.dy + (p.y - r.end_y()).max(0.) + (p.y - r.y).min(0.);
-        let mut moved = l.scroll(to);
+        let limited = to.clamp(l.dy - r.h, l.dy + r.h);
+        let mut moved = l.scroll(limited);
         if !self.field.multiline() {
             let delta = (p.x - r.end_x()).max(0.) + (p.x - r.x).min(0.);
+            let delta = delta.clamp(-r.w, r.w);
             let max = (l.blocks[0].text.extent().width - r.w).max(0.);
             let dx = if l.rtl() {
                 (l.dx + delta).clamp(-max, 0.)
@@ -288,12 +300,17 @@ impl Editor {
         }
         Ok(moved)
     }
-    pub fn wheel(&mut self, notches: f32) -> bool {
+    pub fn wheel(&mut self, notches: f32, wheel: crate::scroll::Wheel) -> bool {
         let mut l = self.layout.borrow_mut();
         let Some(b) = l.blocks.first() else {
             return false;
         };
-        let to = l.dy - notches * 3. * b.text.extent().line();
+        let line = b.text.extent().line();
+        let amount = match wheel {
+            crate::scroll::Wheel::Lines(n) => line * n as f32,
+            crate::scroll::Wheel::Page => (l.room.h - line).max(line),
+        };
+        let to = l.dy - notches * amount;
         l.scroll(to)
     }
 }
