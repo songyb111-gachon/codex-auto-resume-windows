@@ -306,12 +306,10 @@ impl Page {
         assert_eq!(stops, declared);
         for back in [false, true] {
             let mut visited = vec![];
-            for i in 0..=stops.len() {
-                if stops.is_empty() {
-                    break;
-                }
-                let index = if back { stops.len() - i } else { i };
-                let id = stops[index % stops.len()];
+            let mut focus = None;
+            for _ in 0..=stops.len() {
+                focus = car_ui::dialog::tab(&stops, focus, back);
+                let Some(id) = focus else { break };
                 let send = self.entries.iter().find(|(node, _)| *node == id).unwrap().1;
                 send(
                     &mut self.tree,
@@ -438,7 +436,7 @@ impl Context<'_> {
                 start_on_cancel: false,
             },
         };
-        let mut dialog = Dialog::build(prompt, self.setter, m, flow, self.skin.theme()).unwrap();
+        let mut dialog = Dialog::build(prompt, self.setter, m, flow, self.skin).unwrap();
         let mut checks = Checks::new(scale, flow);
         checks.lines = audit::audit("dialog", &dialog.tree, self.skin, m, flow);
         checks.dialog(&dialog, self.setter, m.text);
@@ -457,9 +455,61 @@ impl Context<'_> {
     }
 }
 
+// WindowAudit.cs 436-531, 697-756, 784-824. Build a small real page on
+// every visit, measuring both directions and the adjacent opening heights.
+fn example(drawing: &Drawing) {
+    use audit::{Match, Phase, Sample};
+    let skin = Skin::new(drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let lines = audit::drive(&["Start", "Pause"], |state, flow, phase| {
+        let rtl = flow == Flow::RightToLeft;
+        let setter = Typesetter::new(
+            drawing,
+            "en",
+            if rtl {
+                Reading::RightToLeft
+            } else {
+                Reading::LeftToRight
+            },
+        );
+        let m = Measuring {
+            measure: &setter,
+            text: TextSize::default(),
+            scale: 1.,
+        };
+        let mut p = Page::new();
+        p.control(Button::new(*state, Weight::Primary));
+        let width = if phase == Phase::Resize { 450 } else { 360 };
+        let extent = p.tree.tall(width, m);
+        let height = if let Phase::AtHeight(h) = phase {
+            h
+        } else {
+            extent + 20
+        };
+        p.tree.arrange(
+            Room {
+                width,
+                height,
+                scale: 1.,
+                flow,
+            },
+            m,
+        );
+        let at = p.tree.pixels(p.entries[0].0);
+        Sample {
+            width,
+            height,
+            extent,
+            needed: extent,
+            slots: vec![("action".into(), at, Match::Rigid)],
+            lines: audit::audit("example", &p.tree, &skin, m, flow),
+        }
+    });
+    assert!(lines.is_empty(), "{lines:?}");
+}
 fn gallery() {
     times();
     let drawing = Drawing::new().unwrap();
+    example(&drawing);
     let mut runs = 0;
     for design in Design::ALL {
         for a in [Appearance::Light, Appearance::Dark, contrast()] {

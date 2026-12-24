@@ -158,6 +158,16 @@ pub struct Header {
     pub caption: Caption,
 }
 /// SettingsApp.cs 1646-1664. Both keep the whole accessible name.
+pub fn hero(
+    headline: &str,
+    detail: &str,
+    state: crate::light::State,
+) -> (Spoken<crate::light::Light>, [crate::tree::Label; 2]) {
+    (
+        Spoken(crate::light::Light::new(headline, state)),
+        titles(headline, detail),
+    )
+}
 pub fn titles(headline: &str, detail: &str) -> [crate::tree::Label; 2] {
     use crate::{theme::Role, tree::Label};
     [
@@ -166,6 +176,16 @@ pub fn titles(headline: &str, detail: &str) -> [crate::tree::Label; 2] {
     ]
 }
 pub fn header(card: Pixels, dpi: Dpi, flow: Flow, lines: [i32; 2]) -> Header {
+    header_at(card, dpi, flow, lines, crate::theme::TextSize::default())
+}
+pub fn header_at(
+    card: Pixels,
+    dpi: Dpi,
+    flow: Flow,
+    lines: [i32; 2],
+    text: crate::theme::TextSize,
+) -> Header {
+    let dpi = Dpi::new((dpi.scale() * 96. * text.factor()).round() as u32);
     let mirrored = flow == Flow::RightToLeft;
     let px = |n| dpi.pixels(n);
     let pad = px(LAYOUT.at("hero_pad").list()[1].f() as f32);
@@ -199,7 +219,12 @@ pub fn header(card: Pixels, dpi: Dpi, flow: Flow, lines: [i32; 2]) -> Header {
     let end = px(buttons::INSET.1) + 3 * px(buttons::WIDTH) + 2 * px(buttons::GAP) + px(8.);
     Header {
         light: place(pad, top, px(28.), body),
-        headline: place(start, top, card.w - start - end.max(pad), body / 2),
+        headline: place(
+            start,
+            top + body / 2 - lines[0],
+            card.w - start - end.max(pad),
+            lines[0],
+        ),
         detail: place(
             start,
             top + body / 2 + gap,
@@ -217,6 +242,19 @@ pub fn header(card: Pixels, dpi: Dpi, flow: Flow, lines: [i32; 2]) -> Header {
 }
 
 // SoftChrome.cs 379, 1689. The scene under the glyph is already on opaque ground.
+pub fn tip(pointer: (i32, i32), words: (i32, i32), work: Pixels, flow: Flow, dpi: Dpi) -> Pixels {
+    let pad = 2 * dpi.pixels(8.);
+    let (w, h) = (words.0 + pad, words.1 + pad);
+    let x = pointer.0 - if flow == Flow::RightToLeft { w } else { 0 };
+    Pixels::new(
+        x.min(work.x + work.w - w).max(work.x),
+        (pointer.1 + dpi.pixels(20.))
+            .min(work.y + work.h - h)
+            .max(work.y),
+        w,
+        h,
+    )
+}
 pub fn under_glyph(picture: &Picture, dpi: Dpi) -> Option<Colour> {
     let side = dpi.pixels(LAYOUT.at("caption_glyph").f() as f32).max(1) as u32;
     let x = picture.width.checked_sub(side)? / 2;
@@ -279,7 +317,8 @@ pub struct CaptionButton {
     nc: Look,
     state: Look,
     tints: Tints,
-    colours: Glide<[Colour; 3]>,
+    from: [Colour; 3],
+    to: [Colour; 3],
     progress: Glide<f32>,
     tip: Option<Duration>,
 }
@@ -297,7 +336,8 @@ impl CaptionButton {
             nc: Look::Rest,
             state: Look::Rest,
             tints,
-            colours: Glide::at(colours(Face::of(command, Look::Rest, true, &tints))),
+            from: colours(Face::of(command, Look::Rest, true, &tints)),
+            to: colours(Face::of(command, Look::Rest, true, &tints)),
             progress: Glide::at(1.),
             tip: None,
         }
@@ -311,16 +351,22 @@ impl CaptionButton {
     pub fn stance(&mut self, stance: car_platform::ui::frame::Stance) {
         self.restores = stance == car_platform::ui::frame::Stance::Maximised;
     }
+    /// Call with the clipped scene behind the button on each scene paint.
+    pub fn scene(&mut self, theme: &Theme, picture: Option<&Picture>, dpi: Dpi) {
+        self.tints = tints(theme, picture.and_then(|p| under_glyph(p, dpi)));
+        self.to = colours(self.target());
+    }
     pub fn dress(&mut self, theme: &Theme, under: Option<Colour>) {
         self.tints = tints(theme, under);
-        self.colours.jump(colours(self.target()));
+        self.to = colours(self.target());
         self.progress.jump(1.);
     }
     fn target(&self) -> Face {
         Face::of(self.command, self.state, self.touch.is_ready(), &self.tints)
     }
     pub fn face(&self, clock: &Clock) -> Face {
-        let [fill, line, ink] = self.colours.value(clock);
+        let [fill, line, ink] =
+            crate::clock::Between::between(self.from, self.to, self.progress.value(clock) as f64);
         Face {
             fill,
             line,
@@ -360,17 +406,16 @@ impl CaptionButton {
         } else {
             None
         };
-        let duration = if next == Look::Down || before == Look::Down {
+        let duration = if next == Look::Down || before == Look::Down && next == Look::Under {
             PRESS
         } else {
             TRANSITION
         };
-        let target = colours(self.target());
+        self.from = colours(self.face(clock));
+        self.to = colours(self.target());
         if self.tints.contrast.is_some() {
-            self.colours.jump(target);
             self.progress.jump(1.);
         } else {
-            self.colours.go(clock, target, duration);
             self.progress.jump(0.);
             self.progress.go(clock, 1., duration);
         }
@@ -428,11 +473,11 @@ impl Widget for CaptionButton {
         }
     }
     fn widths(&self, with: &Measuring<'_>) -> Widths {
-        let w = crate::controls::exact(buttons::WIDTH, with.scale);
+        let w = crate::controls::exact(buttons::WIDTH * with.text.factor(), with.scale);
         Widths { least: w, ideal: w }
     }
     fn height(&self, with: &Measuring<'_>, _: f32) -> f32 {
-        crate::controls::exact(buttons::HEIGHT, with.scale)
+        crate::controls::exact(buttons::HEIGHT * with.text.factor(), with.scale)
     }
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
         let face = self.face(with.clock);
@@ -451,13 +496,14 @@ impl Widget for CaptionButton {
         let scale = with.painter.scale();
         let [x, y, w, h] = [rect.x, rect.y, rect.w, rect.h].map(|n| (n * scale).round() as i32);
         let dpi = Dpi::new((scale * 96.).round() as u32);
-        match Glyph::new(
+        match Glyph::scaled(
             with.skin.drawing(),
             self.command,
             self.restores,
             Pixels::new(x, y, w, h),
             dpi,
             &Curve::new(with.skin.theme()),
+            with.text.factor(),
         ) {
             Ok(glyph) => glyph.draw(with.painter, face.ink),
             Err(error) => with.painter.fail(error),
@@ -569,121 +615,5 @@ impl<T: Control> Control for Spoken<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{clock::Motion, theme::Design};
-    use car_platform::ui::{
-        Point,
-        frame::{Grip, Hit, hit},
-    };
-    #[test]
-    fn header_and_snap() {
-        // SettingsApp.cs 1389, 1632, 1697-1709 and SoftChrome.cs 663
-        for dots in [96, 120, 144, 192, 240] {
-            let dpi = Dpi::new(dots);
-            for lang in ["en", "ar", "he", "fa"] {
-                let card = Pixels::new(0, 0, dpi.pixels(800.), dpi.pixels(76.));
-                let h = header(
-                    card,
-                    dpi,
-                    Flow::of(lang),
-                    [dpi.pixels(20.), dpi.pixels(16.)],
-                );
-                assert_eq!(h.light.w, dpi.pixels(28.));
-                let size = (card.w, card.h);
-                let max = h.caption.maximise.unwrap().at;
-                assert_eq!(hit((max.x, max.y), size, Grip::Fixed, &h.caption).code(), 9);
-                assert_eq!(
-                    hit((h.headline.x, h.headline.y), size, Grip::Fixed, &h.caption),
-                    Hit::Caption
-                );
-                let x = if lang == "en" { card.w - 1 } else { 0 };
-                assert_eq!(
-                    hit((x, 0), size, Grip::Maximised, &h.caption),
-                    Hit::Button(Button::Close)
-                );
-                let min = h.caption.minimise.unwrap().at;
-                let gap = if lang == "en" {
-                    min.x - h.headline.x - h.headline.w
-                } else {
-                    h.headline.x - min.x - min.w
-                };
-                assert_eq!(gap, dpi.pixels(8.));
-                assert!(h.detail.y >= min.y + min.h);
-            }
-        }
-    }
-    #[test]
-    fn colours_and_input() {
-        // SoftChrome.cs 428, 1225, 1578-1592, 1722
-        for design in Design::ALL {
-            for a in [Appearance::Dark, Appearance::Light] {
-                let theme = Theme::new(a, design, None);
-                let clock = Clock::new(Motion::All);
-                let mut b = CaptionButton::new(Button::Maximise, "Max", &theme);
-                b.non_client(&clock, Look::Under);
-                assert_eq!(b.tip_at(true), None);
-                assert_eq!(b.tip_at(false), Some((Duration::from_millis(500), "Max")));
-                assert!(!b.face(&clock).well);
-                clock.tick(TRANSITION);
-                assert!(b.face(&clock).well);
-                assert_eq!(b.face(&clock).fill, theme.colour(Token::Inset));
-                b.non_client(&clock, Look::Down);
-                assert_eq!(b.tip_at(false), None);
-                clock.tick(TRANSITION + PRESS);
-                assert_eq!(b.face(&clock).line, theme.colour(Token::Line));
-                let mut x = CaptionButton::new(Button::Close, "X", &theme);
-                let at = Where {
-                    clock: &clock,
-                    flow: Flow::default(),
-                    scale: 1.,
-                    rect: Rect::new(0., 0., 34., 26.),
-                };
-                let p = Point::new(1., 1.);
-                x.handle(at, Input::Move(p));
-                clock.tick(2 * TRANSITION + PRESS);
-                assert_eq!(x.face(&clock).fill, theme.colour(Token::Danger));
-                x.handle(at, Input::Down(p));
-                x.handle(at, Input::Leave);
-                assert_eq!(x.handle(at, Input::Up(p)).event, None);
-                x.handle(at, Input::Down(p));
-                assert_eq!(x.handle(at, Input::Up(p)).event, Some(Button::Close));
-                assert!(!x.access().tab_stop);
-                assert_eq!(x.said().focus, access::Focus::Never);
-                assert!(x.said().can_act());
-                x.set_ability(&clock, Ability::Off);
-                assert_eq!(x.said().ready, access::Ready::No);
-            }
-        }
-    }
-    #[test]
-    fn still_and_taskbar() {
-        // WindowRender.cs 1633, 1648 and Marks.cs TaskbarMark
-        let theme = Theme::new(Appearance::Light, Design::Soft, None);
-        for corner in [Cut::Own, Cut::Round(8)] {
-            let mut p = Picture::of(96, 84, [20, 30, 40, 255]);
-            assert!(cut(&mut p, &theme, corner, 96));
-            assert_eq!(p.pixel(0, 0)[3], 0);
-            assert_eq!(under_glyph(&p, Dpi::PLAIN), Some(Colour::rgb(40, 30, 20)));
-        }
-        let q = Quiet {
-            unseen: true,
-            ..Quiet::default()
-        };
-        let c = Clock::new(Motion::of(q));
-        let mut mark = TaskbarMark::default();
-        mark.follow(crate::light::State::Monitoring);
-        let frame = || mark.0.show(&c, mark::may_move(q, false, Some(48))).unwrap();
-        let (first, next) = frame();
-        // Marks.cs 819 ticks even when adjacent samples quantise to the same icon.
-        let step = next.unwrap();
-        let mut changed = false;
-        for i in 1..=10 {
-            c.tick(step * i);
-            let (shown, following) = frame();
-            changed |= first != shown;
-            assert_eq!(following, Some(step));
-        }
-        assert!(changed);
-    }
-}
+#[path = "audit/hero.rs"]
+mod tests;

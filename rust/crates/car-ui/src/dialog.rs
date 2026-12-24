@@ -39,9 +39,12 @@ pub struct Fade {
 impl Fade {
     pub fn step(&mut self, clock: &Clock) -> u8 {
         let now = clock.now();
-        if clock.motion() == Motion::Nothing {
+        if self.last.is_none() && clock.motion() == Motion::Nothing {
             self.elapsed = TRANSITION;
         }
+        self.frame(now)
+    }
+    fn frame(&mut self, now: Duration) -> u8 {
         if let Some(last) = self.last.replace(now) {
             self.elapsed += now.saturating_sub(last).min(Duration::from_millis(30));
         }
@@ -82,7 +85,7 @@ pub fn cover<R: Receiver + 'static>(
     let Some(ink) = veil(theme, 255) else {
         return Ok(None);
     };
-    if owner.stance() == Stance::Minimised {
+    if !owner.visible() {
         return Ok(None);
     }
     let at = owner.visible_frame();
@@ -91,6 +94,11 @@ pub fn cover<R: Receiver + 'static>(
     } else {
         owner.corner()
     };
+    if corner != Corner::Squircle
+        && let Some(flat) = Veil::flat(owner, receiver, at, ink, corner == Corner::Round)?
+    {
+        return Ok(Some(flat));
+    }
     Veil::new(owner, receiver, at, |bytes| {
         shade(bytes, (at.w, at.h), owner.dpi().scale(), theme, corner, ink)
     })
@@ -146,10 +154,25 @@ pub(crate) fn shade(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ticket(u64);
+mod session;
+pub use session::Session;
+#[cfg(test)]
+mod orders;
+#[cfg(test)]
+use session::{Action, State};
+impl Ticket {
+    fn new() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(
+            NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+                .expect("ticket space exhausted"),
+        )
+    }
+}
 /// A request while busy waits its turn. A completion always names its own
 /// ticket, even after its window went away. T may own a Modal and its tree.
 pub struct Queue<T> {
-    next: u64,
     items: VecDeque<(Ticket, T)>,
     back: Option<NodeId>,
     minimised: bool,
@@ -158,7 +181,6 @@ pub struct Queue<T> {
 impl<T> Default for Queue<T> {
     fn default() -> Self {
         Self {
-            next: 0,
             items: VecDeque::new(),
             back: None,
             minimised: false,
@@ -174,8 +196,7 @@ impl<T> Queue<T> {
         if self.items.is_empty() && self.back.is_none() {
             self.back = focus;
         }
-        self.next = self.next.checked_add(1)?;
-        let id = Ticket(self.next);
+        let id = Ticket::new();
         self.items.push_back((id, request));
         Some(id)
     }
@@ -200,7 +221,9 @@ impl<T> Queue<T> {
         if self.minimised || !self.items.is_empty() {
             return None;
         }
-        self.back.take().filter(|id| owner.holds(*id))
+        self.back
+            .take()
+            .filter(|id| keys::stops(owner).contains(id))
     }
     pub fn owner_closed(&mut self) {
         self.closed = true;
@@ -210,12 +233,18 @@ impl<T> Queue<T> {
 }
 
 #[derive(Clone, Copy)]
+pub enum Sizing {
+    Fixed,
+    Resizable { minimum: (f32, f32) },
+}
+#[derive(Clone, Copy)]
 pub enum Answer<'a> {
     Notice,
     /// A page builds its own rows in body. Size excludes the title (SoftDialog.BuildTitle).
     Page {
         width: f32,
         height: f32,
+        sizing: Sizing,
         maximise: Option<&'a str>,
     },
     Question {
@@ -290,7 +319,14 @@ fn add(tree: &mut Tree, parent: NodeId, style: Style, widget: impl Widget) -> No
         .expect("live dialog parent")
 }
 
+pub struct Choice<'a> {
+    pub label: &'a str,
+    pub checked: bool,
+    pub when_checked: &'a str,
+}
 pub struct Dialog {
+    pub choice: Option<NodeId>,
+    messages: Option<[String; 2]>,
     pub tree: Tree,
     pub strip: NodeId,
     pub title: NodeId,
@@ -304,6 +340,9 @@ pub struct Dialog {
     pub focus: Option<NodeId>,
     pub progress: Option<NodeId>,
     pub room: Room,
+    pub sizing: Sizing,
+    pub(crate) wants_max: bool,
+    skin: Skin,
     keys: Vec<(char, NodeId)>,
 }
 
@@ -315,21 +354,48 @@ impl Dialog {
         setter: &Typesetter,
         m: Measuring<'_>,
         flow: Flow,
-        theme: &Theme,
+        skin: &Skin,
     ) -> Drawn<Self> {
+        Self::with_choice(prompt, None, setter, m, flow, skin)
+    }
+    pub fn with_choice(
+        prompt: Prompt<'_>,
+        choice: Option<Choice<'_>>,
+        setter: &Typesetter,
+        m: Measuring<'_>,
+        flow: Flow,
+        skin: &Skin,
+    ) -> Drawn<Self> {
+        let theme = skin.theme();
+        let sizing = match prompt.answer {
+            Answer::Page { sizing, .. } => sizing,
+            _ => Sizing::Fixed,
+        };
+        let factor = m.text.factor();
         let scale = m.scale;
         setter.set_scale(scale);
         m.measure.set_scale(scale);
-        let exact = |v| controls::exact(v, scale);
-        let px = |v: f32| (v * scale).round_ties_even() as i32;
+        let exact = |v| controls::exact(v * factor, scale);
+        let px = |v: f32| (v * factor * scale).round_ties_even() as i32;
         let dips = |n: i32| n as f32 / scale;
-        let label = Label::new(prompt.body, Role::Body, Token::Ink);
-        let inner = label.widths(&m).ideal.clamp(300., 420.);
+        let check = choice
+            .as_ref()
+            .map(|v| Spoken(controls::check::Check::new(v.label, v.checked)));
+        let text = choice
+            .as_ref()
+            .filter(|v| v.checked)
+            .map_or(prompt.body, |v| v.when_checked);
+        let other = choice.as_ref().map_or(prompt.body, |v| v.when_checked);
+        let label = Label::new(text, Role::Body, Token::Ink);
+        let inner = measure::message(prompt.body, m)
+            .max(measure::message(other, m))
+            .max(check.as_ref().map_or(0., |b| b.widths(&m).ideal));
         let (width, extra, max_word) = match prompt.answer {
             Answer::Page {
                 width,
                 height,
                 maximise,
+                ..
             } => (px(width), px(height), maximise),
             _ => (
                 (inner * scale - 0.0001).ceil() as i32 + 2 * px(16.) + px(24.),
@@ -337,7 +403,13 @@ impl Dialog {
                 None,
             ),
         };
-        let tall = label.height(&m, dips(width - 2 * px(16.) - 2 * px(12.)));
+        let tall = [prompt.body, other]
+            .into_iter()
+            .map(|s| {
+                Label::new(s, Role::Body, Token::Ink)
+                    .height(&m, dips(width - 2 * px(16.) - 2 * px(12.)))
+            })
+            .fold(0., f32::max);
         let mut tree = Tree::new(column(), Some(Box::new(Root(prompt.title.into()))));
         let root = tree.root();
         let heading = Role::Heading.style(m.text);
@@ -349,38 +421,11 @@ impl Dialog {
             .add(root, column().pad(Edges::of(exact(8.), 0.)), None)
             .unwrap();
         let words = Words::new(prompt.title, Role::Heading, Align::Start, Margin::Kept);
-        let (before, after) = words.margins(words.line(&m, Role::Heading).height, scale);
         let from = px(16.) + px(6.);
         let end = px(16.) + px(buttons::INSET.1) + px(buttons::WIDTH) + px(8.);
         let gap = px(buttons::GAP);
-        let more = if max_word.is_some() {
-            px(buttons::WIDTH) + gap
-        } else {
-            0
-        };
-        let room = (dips(width - from - end - more) - before - after).max(0.);
-        let ink = setter
-            .paragraph(
-                prompt.title,
-                &Setting {
-                    style: heading,
-                    room,
-                    fit: Fit::Ellipsis,
-                    align: Align::Start,
-                },
-            )?
-            .ink()?;
-        let bearing = if flow == Flow::RightToLeft {
-            room - ink.end_x() + after
-        } else {
-            ink.x + before
-        };
-        // SoftChrome.cs 1737, CrossInk. Round the origin before adding the round cap.
-        let unit = car_brand::scale::LAYOUT.at("caption_glyph").f() as f32 * scale;
-        let stroke = (car_brand::scale::CAPTION_STROKE.f() as f32 * scale).max(1.);
         let bw = px(buttons::WIDTH);
-        let cross = ((bw as f32 - unit) / 2.).round_ties_even() + 9. * scale + stroke / 2.;
-        let inset = (from + px(bearing) - bw + cross.ceil() as i32).clamp(0, end - bw - px(8.));
+        let inset = px(buttons::INSET.1);
         let band = row()
             .pad(Edges {
                 start: dips(from),
@@ -425,9 +470,9 @@ impl Dialog {
             tree.add(card, column().grow(1), None).unwrap()
         } else if tall > exact(240.) {
             let mut field = Field::new(EditKind::Log, prompt.title);
-            field.limit = prompt.body.len().max(field.limit);
+            field.limit = prompt.body.len().max(other.len()).max(field.limit);
             let mut editor = Editor::new(field);
-            editor.load(prompt.body);
+            editor.load(text);
             add(
                 &mut tree,
                 card,
@@ -435,7 +480,12 @@ impl Dialog {
                 editor,
             )
         } else {
-            add(&mut tree, card, Style::default().grow(1), label)
+            add(
+                &mut tree,
+                card,
+                Style::default().least(0., tall).grow(1),
+                label,
+            )
         };
         let (mut accept, mut cancel, mut default, mut progress) = (None, None, None, None);
         let mut keys = vec![];
@@ -443,6 +493,11 @@ impl Dialog {
             top: exact(gap),
             ..Edges::default()
         };
+        let messages = choice.map(|_| [prompt.body.to_owned(), other.to_owned()]);
+        let choice = check.map(|c| {
+            let row = tree.add(card, column().pad(above(8.)), None).unwrap();
+            add(&mut tree, row, Style::default(), c)
+        });
         match prompt.answer {
             Answer::Question {
                 accept: yes,
@@ -450,38 +505,45 @@ impl Dialog {
                 weight,
                 start_on_cancel,
             } => {
-                let (no, no_key) = car_platform::ui::window::modal::button_word(no);
-                let (yes, yes_key) = car_platform::ui::window::modal::button_word(yes);
                 let careful = weight != Weight::Primary;
                 let safe = if careful {
                     Weight::Primary
                 } else {
                     Weight::Plain
                 };
-                let dismiss = Button::new(no, safe);
-                let affirm = Button::new(yes, weight);
-                let wrap =
-                    dismiss.widths(&m).ideal + affirm.widths(&m).ideal + 2. * exact(9.) > inner;
-                let kind = if wrap {
-                    Kind::Column {
+                let (dismiss, no_key) = AnswerButton::new(no, safe, false);
+                let (affirm, yes_key) = AnswerButton::new(yes, weight, true);
+                let width_of =
+                    |b: &AnswerButton| (b.widths(&m).ideal * scale - 0.0001).ceil() as i32;
+                let (a, b) = (width_of(&affirm), width_of(&dismiss));
+                let available = width - 2 * px(16.) - 2 * px(12.);
+                let margin = px(9.);
+                // DashboardActions.cs 187-201. Advance from the trailing edge
+                // toward the start, keeping insertion and Tab order intact.
+                let style = if a + b + 2 * margin > available {
+                    Style::of(Kind::Column {
                         gap: 0.,
                         place: Place::End,
-                    }
+                    })
+                    .pad(Edges {
+                        start: dips(margin),
+                        ..above(12.)
+                    })
                 } else {
-                    Kind::Row {
-                        gap: exact(9.),
+                    Style::of(Kind::Row {
+                        gap: dips(-a - b - margin),
                         place: Place::Centre,
-                    }
+                    })
+                    .pad(Edges {
+                        start: dips(available - a),
+                        ..above(12.)
+                    })
                 };
-                let style = Style::of(kind).pad(above(12.));
                 let foot = tree.add(card, style, None).unwrap();
-                if !wrap {
-                    tree.add(foot, Style::default().grow(1), None);
-                }
-                cancel = Some(add(&mut tree, foot, Style::default(), Spoken(dismiss)));
-                accept = Some(add(&mut tree, foot, Style::default(), Spoken(affirm)));
-                keys.extend(no_key.zip(cancel));
+                accept = Some(add(&mut tree, foot, Style::default(), affirm));
+                cancel = Some(add(&mut tree, foot, Style::default(), dismiss));
                 keys.extend(yes_key.zip(accept));
+                keys.extend(no_key.zip(cancel));
                 default = if careful || start_on_cancel {
                     cancel
                 } else {
@@ -508,6 +570,8 @@ impl Dialog {
         };
         tree.arrange(room, m);
         let mut dialog = Self {
+            choice,
+            messages,
             tree,
             strip,
             title,
@@ -522,10 +586,15 @@ impl Dialog {
             focus: default,
             progress,
             room,
+            sizing,
+            wants_max: max_word.is_some(),
+            skin: Skin::new(skin.drawing(), theme.clone()),
         };
+        dialog.arrange(setter, m, room, prompt.title)?;
         if dialog.focus.is_none() {
             dialog.focus = dialog.stops().first().copied();
         }
+        dialog.activation(&Clock::new(Motion::Nothing), true);
         Ok(dialog)
     }
     pub fn caption(&self) -> Caption {
@@ -544,14 +613,13 @@ impl Dialog {
         }
     }
     /// Returns a hidden pair. Keep it while minimised, drop on owner close.
-    pub fn windows<R: Receiver + 'static>(
+    fn windows<R: Receiver + 'static>(
         &mut self,
         owner: &Window,
         receiver: &Rc<RefCell<R>>,
         work: Pixels,
         theme: &Theme,
     ) -> Drawn<Modal> {
-        let veil = cover(owner, receiver, theme)?;
         let Room {
             width,
             height,
@@ -562,7 +630,7 @@ impl Dialog {
         let plan = Plan {
             kind: WindowKind::Dialog {
                 owner,
-                sizable: self.maximise.is_some(),
+                sizable: matches!(self.sizing, Sizing::Resizable { .. }),
                 holds: true,
             },
             title: self.tree.get::<Root>(self.tree.root()).unwrap().name(),
@@ -571,10 +639,16 @@ impl Dialog {
                 work,
                 (width, height),
             ),
-            sizes: Sizes::new(size, size),
+            sizes: Sizes::new(
+                size,
+                match self.sizing {
+                    Sizing::Fixed => size,
+                    Sizing::Resizable { minimum } => minimum,
+                },
+            ),
             framed: Some(chrome::framed(theme)),
         };
-        let modal = Modal::new(plan, receiver, work, veil)?;
+        let modal = Modal::new(plan, receiver, work, None)?;
         for id in [Some(self.close), self.maximise].into_iter().flatten() {
             self.tree.change::<CaptionButton>(id, |b| {
                 b.refresh(&modal.dialog);
@@ -584,113 +658,12 @@ impl Dialog {
         modal.dialog.set_caption(self.caption());
         Ok(modal)
     }
-    pub fn stops(&self) -> Vec<NodeId> {
-        let mut ids = vec![];
-        self.tree.walk(|seen| {
-            if let Some(w) = seen.widget {
-                let said = w.said();
-                if said.focus == access::Focus::Can && said.ready == access::Ready::Yes {
-                    ids.push(seen.id);
-                }
-            }
-        });
-        ids
-    }
-    pub fn focus(&mut self, clock: &Clock, id: NodeId, by: By) {
-        if !self.stops().contains(&id) {
-            return;
-        }
-        for (node, input) in [(self.focus, Input::Blur), (Some(id), Input::Focus(by))] {
-            if let Some(node) = node {
-                controls::tell::<Spoken<Button>>(
-                    &mut self.tree,
-                    node,
-                    clock,
-                    self.room.flow,
-                    input,
-                );
-                self.tree.change::<Editor>(node, |e| {
-                    e.focus(clock, input != Input::Blur);
-                    Some(Change::Look)
-                });
-            }
-        }
-        self.focus = Some(id);
-        access::show(&mut self.tree, clock, id);
-    }
-    /// The character from the current keyboard layout, after IME handling.
-    pub fn mnemonic(&self, key: char) -> Option<Outcome> {
-        self.keys
-            .iter()
-            .filter(|(c, _)| c.to_uppercase().eq(key.to_uppercase()))
-            .find_map(|(_, id)| self.press(*id))
-    }
-    pub fn press(&self, id: NodeId) -> Option<Outcome> {
-        if id == self.close {
-            return Some(Outcome::Cancel);
-        }
-        if !self.stops().contains(&id) {
-            return None;
-        }
-        if Some(id) == self.accept {
-            Some(Outcome::Accept)
-        } else if Some(id) == self.cancel {
-            Some(Outcome::Cancel)
-        } else {
-            None
-        }
-    }
-    /// Give an editor its input first. A returned outcome belongs to this
-    /// ticket only. A repeating Enter must never answer the following one.
-    pub fn key(&mut self, clock: &Clock, key: Key) -> Option<Outcome> {
-        if key.code == 32 && !key.held.alt && !key.held.control {
-            let id = self.focus?;
-            let space = controls::Key::Space;
-            let input = if key.down {
-                Input::KeyDown(space)
-            } else {
-                Input::KeyUp(space)
-            };
-            controls::tell::<Spoken<Button>>(&mut self.tree, id, clock, self.room.flow, input)
-                .event?;
-            return self.press(id);
-        }
-        if !key.down || key.held.alt || key.held.control {
-            return None;
-        }
-        let stops = self.stops();
-        match key.code {
-            9 if !stops.is_empty() => {
-                let at = stops.iter().position(|id| Some(*id) == self.focus);
-                let n = stops.len();
-                let i = if key.held.shift {
-                    (at.unwrap_or(0) + n - 1) % n
-                } else {
-                    at.map_or(0, |i| (i + 1) % n)
-                };
-                self.focus(clock, stops[i], By::Keyboard);
-                None
-            }
-            13 if !key.again => self
-                .focus
-                .and_then(|id| self.press(id))
-                .or_else(|| self.default.and_then(|id| self.press(id))),
-            27 if !key.again => self.press(self.cancel.unwrap_or(self.close)),
-            _ => None,
-        }
-    }
-    pub fn advance(&mut self, clock: &Clock, fraction: f64) -> Option<Outcome> {
-        let progress = self.progress?;
-        self.tree.change::<Spoken<Progress>>(progress, |p| {
-            if fraction >= 1. {
-                p.0.finish(clock)
-            } else {
-                p.0.set(clock, fraction)
-            }
-        });
-        (fraction >= 1.).then_some(Outcome::Done)
-    }
 }
+mod button;
+mod keys;
+mod measure;
+pub use button::AnswerButton;
+pub use keys::tab;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Accept,

@@ -66,10 +66,32 @@ fn tab_strip() {
         next: Some(P::new(0, 130, 800, 100)),
         pill: Some(P::new(696, 92, 100, 22)),
         words: 100,
+        text_room: 100,
+        header_words: None,
     };
     let mut c = Checks::new(1., Flow::default());
     c.tabs(v);
     assert!(c.lines.is_empty());
+    let fallback = Version {
+        pill: Some(P::new(696, 0, 100, 22)),
+        header_words: Some([first, first]),
+        ..v
+    };
+    c.tabs(fallback);
+    assert!(c.lines.is_empty());
+    bad("covers header", |c| {
+        c.tabs(Version {
+            header_words: Some([fallback.pill.unwrap(), first]),
+            ..fallback
+        })
+    });
+    bad("outside header", |c| {
+        c.tabs(Version {
+            header_words: Some([first, first]),
+            ..v
+        })
+    });
+    bad("version cut", |c| c.tabs(Version { text_room: 99, ..v }));
     for (name, wrong) in [
         ("spacing", Version { next: None, ..v }),
         ("first tab", Version { tabs: &[], ..v }),
@@ -112,6 +134,17 @@ fn overview() {
     };
     let face = |h| P::new(0, 0, 200, h);
     let a = card(0, 100);
+    let mut clean = Checks::new(1., Flow::default());
+    clean.rows(face(40), &[], true, true);
+    clean.overview(face(98), &[a], false);
+    clean.pin(
+        P::new(0, 0, 112, 100),
+        P::new(0, 66, 112, 34),
+        Side::End,
+        12,
+        &[P::new(0, 55, 12, 8)],
+    );
+    assert!(clean.lines.is_empty());
     bad("no grid", |c| c.overview(face(100), &[], true));
     for (name, h) in [
         ("too short", 99),
@@ -172,6 +205,32 @@ fn text_and_controls() {
     bad("wrong mirror", |c| {
         c.mirror(240, &[("one", b)], &[("one", b)])
     });
+    bad("first column", |c| {
+        c.list(
+            card,
+            Some(card),
+            &[Column {
+                at: P::new(5, 0, 100, 30),
+                heading: 60,
+            }],
+        )
+    });
+    bad("past edge", |c| {
+        c.list(
+            card,
+            Some(card),
+            &[
+                caption,
+                Column {
+                    at: P::new(150, 0, 100, 30),
+                    heading: 60,
+                },
+            ],
+        )
+    });
+    bad("duplicate", |c| {
+        c.mirror(240, &[("one", b), ("one", b)], &[("one", b), ("two", b)])
+    });
     let mut c = Checks::new(1., Flow::RightToLeft);
     c.mirror(240, &[("one", b)], &[("one", P::new(128, 66, 112, 34))]);
     c.pin(card, b, Side::End, 0, &[]);
@@ -202,10 +261,7 @@ fn build<'a>(
             start_on_cancel: false,
         },
     };
-    (
-        Dialog::build(prompt, setter, m, flow, skin.theme()).unwrap(),
-        m,
-    )
+    (Dialog::build(prompt, setter, m, flow, skin).unwrap(), m)
 }
 #[test]
 fn catalogs() {
@@ -268,6 +324,54 @@ fn title_card_and_walk() {
     let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
     let (mut d, m) = build(&setter, &skin, Flow::default(), 1., "en");
     bad("tab walk", |c| c.walk(&d.tree, &[d.focus.unwrap()], false));
+    let ids = d.stops();
+    // DashboardActions.cs 187-201. Deliberately reverse the button row.
+    let row = d.tree.holder(ids[0]).unwrap();
+    let original = *d.tree.style(row);
+    d.tree.set_style(
+        row,
+        crate::layout::Style::of(Kind::Row {
+            gap: 9.,
+            place: crate::layout::Place::Centre,
+        }),
+    );
+    d.tree.arrange(d.room, m);
+    assert!(
+        audit("buttons", &d.tree, &skin, m, Flow::default())
+            .iter()
+            .any(|line| line.contains("dismissal must precede"))
+    );
+    d.tree.set_style(row, original);
+    d.tree.arrange(d.room, m);
+    bad("tab return", |c| c.walk(&d.tree, &ids, false));
+    bad("tab order", |c| {
+        c.walk(&d.tree, &[ids[0], ids[0], ids[0]], false)
+    });
+    let close = d.tree.pixels(d.close);
+    let strip = d.tree.pixels(d.strip);
+    bad("close centre", |c| {
+        c.close(
+            strip,
+            P::new(close.x, close.y + 1, close.w, close.h),
+            8,
+            26,
+            (34, 26),
+        )
+    });
+    // WindowAudit.cs 1177-1211. Raise the footer inside an unchanged card.
+    let mut style = *d.tree.style(d.card);
+    style.pad.bottom += 6.;
+    d.tree.set_style(d.card, style);
+    d.tree.arrange(d.room, m);
+    bad("above foot", |c| c.dialog(&d, &setter, m.text));
+    let mut limited = Checks::new(1., Flow::default());
+    limited.track_limit(d.tree.pixels(d.tree.root()), (1, 1));
+    limited.dialog(&d, &setter, m.text);
+    assert!(limited.lines.is_empty(), "{:?}", limited.lines);
+    d.maximise = Some(d.close);
+    bad("unexpected maximise", |c| c.dialog(&d, &setter, m.text));
+    bad("maximise outside", |c| c.dialog(&d, &setter, m.text));
+    d.maximise = None;
     d.room.width += 5;
     bad("strip", |c| c.dialog(&d, &setter, m.text));
     d.room.width -= 5;
@@ -279,7 +383,65 @@ fn title_card_and_walk() {
     bad("missing title", |c| c.dialog(&d, &setter, m.text));
     d.strip = d.card;
     d.card = d.body;
-    for line in ["one card", "margins", "outside foot", "above foot"] {
+    for line in [
+        "one card",
+        "margins",
+        "outside foot",
+        "button outside card",
+        "close outside strip",
+    ] {
         bad(line, |c| c.dialog(&d, &setter, m.text));
+    }
+}
+
+#[test]
+fn page_states() {
+    // WindowAudit.cs 647-52,1018-25,1037-80,1564-79,2229-44.
+    let card = P::new(0, 0, 800, 76);
+    let header = crate::chrome::header(card, Dpi::PLAIN, Flow::default(), [20, 16]);
+    bad("caption absent", |c| c.painted(&header, 1, &[]));
+    bad("wraps", |c| c.fact(card, (300, 20), 320));
+    bad("first button", |c| c.answers(card, card));
+    let mut t = Tree::new(Default::default(), None);
+    let root = t.root();
+    let a = t.add(root, Default::default(), None).unwrap();
+    let b = t.add(root, Default::default(), None).unwrap();
+    bad("watcher outside", |c| c.watcher(&t, b, a, b));
+    bad("Pause beside", |c| c.watcher(&t, root, a, b));
+    t.show(a, false);
+    bad("Start absent", |c| c.watcher(&t, root, a, b));
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    bad("wrong list ground", |c| c.seated(&t, &skin, b, root, &[]));
+    let slot = |x, w, k| ("id".into(), P::new(x, 0, w, 20), k);
+    let mut c = Checks::new(1., Flow::RightToLeft);
+    c.slots(
+        200,
+        &[slot(10, 40, Match::Words)],
+        &[slot(140, 50, Match::Words)],
+    );
+    c.slots(
+        200,
+        &[slot(10, 40, Match::Caption(4))],
+        &[slot(153, 40, Match::Caption(7))],
+    );
+    assert!(c.lines.is_empty(), "{:?}", c.lines);
+    bad("kind changed", |c| {
+        c.slots(
+            200,
+            &[slot(0, 40, Match::Rigid)],
+            &[slot(160, 40, Match::Fixed)],
+        )
+    });
+    let lines = drive(&[()], |_, flow, phase| Sample {
+        width: if flow == Flow::RightToLeft { 220 } else { 200 },
+        height: 100,
+        extent: 70,
+        needed: if phase == Phase::Reopen { 90 } else { 70 },
+        slots: vec![],
+        lines: vec![],
+    });
+    for expected in ["mirror holder", "reopening changed"] {
+        assert!(lines.iter().any(|s| s.contains(expected)));
     }
 }

@@ -284,3 +284,74 @@ fn the_record_says_where_everything_stands() {
         "== en/overview\n/:box 0,0,100,60\n/0/:button 0,0,100,34\n/1/:text 0,34,100,16\n"
     );
 }
+
+#[test]
+fn clipped_editor_and_gutter() {
+    // WindowAudit.cs 1459-64,1523,2321-41. The editor fits on its own.
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let setter = car_platform::ui::text::Typesetter::new(
+        &drawing,
+        "en",
+        car_platform::ui::text::Reading::LeftToRight,
+    );
+    let m = Measuring {
+        measure: &setter,
+        text: TextSize::default(),
+        scale: 2.5,
+    };
+    let room = Room {
+        width: 300,
+        height: 10,
+        scale: 2.5,
+        flow: Flow::default(),
+    };
+    let column = Style::of(Kind::Column {
+        gap: 0.,
+        place: Place::Fill,
+    });
+    let mut t = Tree::new(column, None);
+    let mut part = words("Field");
+    part.said.role = Role::Edit;
+    t.add(t.root(), Style::default(), Some(Box::new(part)));
+    t.arrange(room, m);
+    assert!(
+        audit("field", &t, &skin, m, room.flow)
+            .iter()
+            .any(|s| s.contains("text line cut"))
+    );
+    let mut t = Tree::new(Style::of(Kind::Page), None);
+    // Force an over-wide child across the trailing display edge.
+    t.add(
+        t.root(),
+        column.pad(Edges::all(0.)).least(200., 90.),
+        Some(Box::new(words("Page"))),
+    );
+    t.arrange(room, m);
+    let holder = Thing {
+        id: t.root(),
+        rect: t.rect(t.root()),
+        said: None,
+        ground: skin.colour(Token::Canvas),
+    };
+    let mut report = Report {
+        place: "page",
+        tree: &t,
+        lines: vec![],
+    };
+    let id = t.shown_children(t.root())[0];
+    let child = Thing {
+        id,
+        rect: Rect::new(0., 0., 119., 40.),
+        said: None,
+        ground: holder.ground,
+    };
+    reaches_past(&mut report, &child, &holder);
+    assert!(report.lines.iter().any(|s| s.contains("side of its page")));
+    let mut text = words("Line");
+    text.size = (120., 41.);
+    room_for_words(&mut report, &child, &text, m);
+    for expected in ["wide", "high"] {
+        assert!(report.lines.iter().any(|s| s.contains(expected)));
+    }
+}

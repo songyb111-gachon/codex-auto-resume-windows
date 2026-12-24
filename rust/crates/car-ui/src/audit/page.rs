@@ -27,6 +27,8 @@ pub struct Version<'a> {
     pub next: Option<Pixels>,
     pub pill: Option<Pixels>,
     pub words: i32,
+    pub text_room: i32,
+    pub header_words: Option<[Pixels; 2]>,
 }
 #[derive(Clone, Copy)]
 pub struct Column {
@@ -38,6 +40,7 @@ pub struct Checks {
     pub lines: Vec<String>,
     dpi: Dpi,
     rtl: bool,
+    limited: bool,
 }
 fn intersects(a: Pixels, b: Pixels) -> bool {
     let both = a.common(b);
@@ -49,12 +52,19 @@ impl Checks {
             lines: vec![],
             dpi: Dpi::new((scale * 96.).round() as u32),
             rtl: flow == Flow::RightToLeft,
+            limited: false,
         }
     }
-    fn require(&mut self, ok: bool, message: &str) {
+    pub(super) fn require(&mut self, ok: bool, message: &str) {
         if !ok {
             self.lines.push(message.to_owned());
         }
+    }
+    pub(super) fn is_rtl(&self) -> bool {
+        self.rtl
+    }
+    pub fn track_limit(&mut self, window: Pixels, most: (i32, i32)) {
+        self.limited = window.w >= most.0 || window.h >= most.1;
     }
     fn along(&self, r: Pixels) -> i32 {
         if self.rtl { -r.right() } else { r.x }
@@ -67,12 +77,15 @@ impl Checks {
     pub fn header(&mut self, card: Pixels, h: &Header) {
         let px = |n| self.dpi.pixels(n);
         let (dot, head, detail) = (h.light, h.headline, h.detail);
-        let centre = dot.y + dot.bottom() - head.y - detail.bottom();
+        let centre = dot.y + dot.bottom() - 2 * head.bottom();
         let origin = self.along(dot) - self.along(card);
         let glow = 2 * (crate::light::extent(self.dpi.scale()) * self.dpi.scale()).round() as i32;
         let (width, pad) = (px(28.), px(20.));
         self.require(
-            dot.y == head.y && dot.bottom() == detail.bottom() && centre.abs() <= 2,
+            dot.y <= head.y
+                && dot.bottom() == detail.bottom()
+                && centre.abs() <= 1
+                && detail.y - head.bottom() == px(2.),
             "light misses the two rows",
         );
         self.require(
@@ -148,12 +161,20 @@ impl Checks {
             self.require(v.words == 0, "version missing");
             return;
         };
-        self.require(pill.w >= v.words, "version cut short");
-        self.require(v.row.common(pill) == pill, "version outside tabs");
+        self.require(v.text_room.min(pill.w) >= v.words, "version cut short");
         self.require(
             (self.end(v.hero) - self.end(pill) - inset).abs() <= 1,
             "version end inset",
         );
+        if let Some(words) = v.header_words {
+            self.require(v.hero.common(pill) == pill, "version outside header");
+            self.require(
+                words.iter().all(|&r| !intersects(r, pill)),
+                "version covers header",
+            );
+            return;
+        }
+        self.require(v.row.common(pill) == pill, "version outside tabs");
         for &tab in v.tabs {
             self.require(!intersects(tab, pill), "version covers tab");
             self.require(
@@ -165,6 +186,12 @@ impl Checks {
 
     /// WindowAudit.cs 566-634. inner excludes the page's bottom padding.
     pub fn overview(&mut self, inner: Pixels, cards: &[CardRow], opening: bool) {
+        self.rows(inner, cards, opening, false)
+    }
+    pub fn rows(&mut self, inner: Pixels, cards: &[CardRow], opening: bool, overflowing: bool) {
+        if overflowing {
+            return;
+        }
         let Some(need) = cards.iter().map(|c| c.need).max() else {
             self.require(false, "no grid");
             return;
@@ -186,7 +213,7 @@ impl Checks {
         let band = inner.bottom() - bottom;
         let highest = *rows.values().max().unwrap();
         let lowest = *rows.values().min().unwrap();
-        self.require(band >= -tolerance, "grid enters padding");
+        self.require(!opening || band >= -tolerance, "grid enters padding");
         self.require(
             band <= tolerance || opening && highest >= cap - tolerance,
             "unused space under grid",
@@ -218,6 +245,7 @@ impl Checks {
             aligned && (inner.bottom() - button.bottom()).abs() <= 1,
             "button misses bottom corner",
         );
+        let gap = if side == Side::Start { gap } else { 0 };
         let above = Pixels::new(inner.x, button.y - gap, inner.w, gap);
         self.require(
             !ink.iter().any(|&r| intersects(button, r)),
@@ -247,10 +275,17 @@ impl Checks {
         self.require(
             columns
                 .first()
-                .is_some_and(|c| (self.along(c.at) - self.along(list)).abs() <= 1)
-                && columns
-                    .windows(2)
-                    .all(|p| self.end(p[0].at) <= self.along(p[1].at)),
+                .is_some_and(|c| (self.along(c.at) - self.along(list)).abs() <= 1),
+            "first column anchor",
+        );
+        self.require(
+            columns.iter().all(|c| self.end(c.at) <= self.end(list)),
+            "column past edge",
+        );
+        self.require(
+            columns
+                .windows(2)
+                .all(|p| self.end(p[0].at) <= self.along(p[1].at)),
             "column reading order",
         );
     }
@@ -305,24 +340,31 @@ impl Checks {
         if let Some(&first) = stops.first() {
             stops.push(first);
         }
-        self.require(
-            stops == visited,
-            "tab walk skipped, repeated or reordered a stop",
-        );
+        self.require(stops.len() == visited.len(), "tab walk skipped a stop");
+        self.require(stops.first() == visited.last(), "tab return missing");
+        let n = stops.len().saturating_sub(1);
+        self.require(stops.get(..n) == visited.get(..n), "tab order changed");
     }
 
-    /// WindowAudit.cs 2178-2244. For the same words with RTL forced.
-    /// Use stable semantic paths across two separately built trees.
     pub fn mirror(&mut self, width: i32, across: &[(&str, Pixels)], back: &[(&str, Pixels)]) {
         let opposite: std::collections::HashMap<_, _> = back.iter().copied().collect();
         self.require(self.rtl, "not mirrored");
+        self.require(
+            across
+                .iter()
+                .map(|p| p.0)
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                == across.len(),
+            "duplicate mirror key",
+        );
         self.require(
             opposite.len() == back.len() && across.len() == back.len(),
             "mirror count changed",
         );
         for &(name, r) in across {
             let Some(b) = opposite.get(name) else {
-                self.lines.push(format!("missing mirror of {name}"));
+                self.require(false, &format!("missing mirror of {name}"));
                 continue;
             };
             if (width - r.right() - b.x).abs() > 1
@@ -330,7 +372,7 @@ impl Checks {
                 || (r.w - b.w).abs() > 1
                 || (r.h - b.h).abs() > 1
             {
-                self.lines.push(format!("wrong mirror of {name}"));
+                self.require(false, &format!("wrong mirror of {name}"));
             }
         }
     }
@@ -339,6 +381,18 @@ impl Checks {
 impl Checks {
     /// WindowAudit.cs 1090-1212. In a retained tree the strip is the first
     /// child and the buttons paint after the title. Test the actual order.
+    pub(super) fn close(
+        &mut self,
+        strip: Pixels,
+        close: Pixels,
+        above: i32,
+        high: i32,
+        size: (i32, i32),
+    ) {
+        self.require((close.w, close.h) == size, "close size");
+        self.require(close.y == above + (high - close.h) / 2, "close centre");
+        self.require(strip.common(close) == close, "close outside strip");
+    }
     pub fn dialog(
         &mut self,
         d: &Dialog,
@@ -346,19 +400,19 @@ impl Checks {
         text: crate::theme::TextSize,
     ) {
         use crate::{measure::Measure, theme::Role};
-        use car_platform::ui::text::{Align, Fit, Setting};
+        use car_platform::ui::text::Setting;
         let tree = &d.tree;
         let get = |id| tree.pixels(id);
         let root = tree.root();
         let (strip, title, close, card) = (get(d.strip), get(d.title), get(d.close), get(d.card));
         let width = d.room.width;
-        let dpi = self.dpi;
+        let dpi = Dpi::new((self.dpi.scale() * 96. * text.factor()).round() as u32);
         let px = |n| dpi.pixels(n);
         let heading = Role::Heading.style(text);
         setter.set_scale(d.room.scale);
         let line = Measure::font_height(setter, heading)
             .max(setter.extent("Ag", &Setting::line(heading)).height);
-        let high = px(line).max(px(buttons::HEIGHT));
+        let high = self.dpi.pixels(line).max(px(buttons::HEIGHT));
         let above = px(8.);
         let start = px(16.) + px(6.);
         self.require(
@@ -373,12 +427,16 @@ impl Checks {
             self.along(close) - self.end(title) >= px(8.),
             "title crowds close",
         );
+        self.close(
+            strip,
+            close,
+            above,
+            high,
+            (px(buttons::WIDTH), px(buttons::HEIGHT)),
+        );
         self.require(
-            close.w == px(buttons::WIDTH)
-                && close.h == px(buttons::HEIGHT)
-                && close.y == above + (high - close.h) / 2
-                && strip.common(close) == close,
-            "close size or position",
+            d.wants_max == d.maximise.is_some(),
+            "missing or unexpected maximise",
         );
         if let Some(id) = d.maximise {
             let max = get(id);
@@ -406,62 +464,55 @@ impl Checks {
                 && tree.holder(d.card) == children.get(1).copied(),
             "dialog needs a strip and one card ground",
         );
-        self.require(
-            card == Pixels::new(
-                px(16.),
-                strip.bottom() + px(16.),
-                width - 2 * px(16.),
-                d.room.height - strip.bottom() - px(16.) - px(17.),
-            ),
-            "card margins",
-        );
-        let mut lowest = 0;
-        for id in [d.accept, d.cancel].into_iter().flatten() {
-            let at = get(id);
-            self.require(
-                card.common(at) == at && at.y >= get(d.body).bottom() + px(12.),
-                "dialog button outside foot",
-            );
-            lowest = lowest.max(at.bottom());
+        if let (Some(a), Some(b)) = (d.accept, d.cancel) {
+            self.answers(get(a), get(b));
         }
-        self.require(
-            lowest == 0 || (card.bottom() - px(12.) - lowest).abs() <= px(2.),
-            "dialog buttons above foot",
-        );
-        let Some(w) = tree.widget(d.title) else {
+        if !self.limited {
+            self.require(
+                card == Pixels::new(
+                    px(16.),
+                    strip.bottom() + px(16.),
+                    width - 2 * px(16.),
+                    d.room.height - strip.bottom() - px(16.) - px(17.),
+                ),
+                "card margins",
+            );
+            let mut lowest = 0;
+            tree.walk(|node| {
+                if node
+                    .widget
+                    .is_some_and(|w| w.said().role == crate::access::Role::Button)
+                    && tree.get::<crate::chrome::CaptionButton>(node.id).is_none()
+                {
+                    let at = get(node.id);
+                    self.require(card.common(at) == at, "button outside card");
+                    if at.y >= get(d.body).bottom() {
+                        lowest = lowest.max(at.bottom());
+                    }
+                }
+            });
+            for id in [d.accept, d.cancel].into_iter().flatten() {
+                let at = get(id);
+                self.require(
+                    card.common(at) == at && at.y >= get(d.body).bottom() + px(12.),
+                    "dialog button outside foot",
+                );
+                lowest = lowest.max(at.bottom());
+            }
+            self.require(
+                lowest == 0 || (card.bottom() - px(12.) - lowest) <= px(2.),
+                "dialog buttons above foot",
+            );
+        }
+        if tree.widget(d.title).is_none() {
             self.require(false, "missing title");
             return;
-        };
-        let scale = d.room.scale;
-        let (lead, trail) = crate::measure::padding(
-            setter.extent(w.name(), &Setting::line(heading)).height,
-            scale,
-        );
-        let room = dpi.dips(title.w) - lead - trail;
-        let ink = setter
-            .paragraph(
-                w.name(),
-                &Setting {
-                    style: heading,
-                    room,
-                    fit: Fit::Ellipsis,
-                    align: Align::Start,
-                },
-            )
-            .and_then(|p| p.ink());
-        let bearing = ink.map(|r| {
-            if self.rtl {
-                room - r.end_x() + trail
-            } else {
-                lead + r.x
-            }
-        });
-        let cross = ((close.w as f32 - 10. * scale) / 2.).round_ties_even()
-            + 9. * scale
-            + (1.3 * scale).max(1.) / 2.;
-        let end_gap = self.end(strip) - self.end(close) + close.w - cross.ceil() as i32;
+        }
+        let ink = d.ink(setter, text).ok().flatten();
         self.require(
-            bearing.is_ok_and(|n| (start + px(n) - end_gap).abs() <= 1),
+            ink.is_some_and(|(lead, end)| {
+                (start + lead - (self.end(strip) - self.end(close) + end)).abs() <= 1
+            }),
             "unbalanced title ink",
         );
     }

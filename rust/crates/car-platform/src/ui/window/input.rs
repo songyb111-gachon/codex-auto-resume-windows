@@ -43,7 +43,7 @@ impl Inner {
             1 => Press::Back,
             _ => Press::Forward,
         };
-        self.tell(match message {
+        let event = match message {
             WM_MOUSEMOVE => {
                 self.track(window, false);
                 Event::Pointer(Pointer::Moved(at()))
@@ -89,21 +89,45 @@ impl Inner {
             WM_KILLFOCUS => Event::Focus(false),
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP => {
                 let down = matches!(message, WM_KEYDOWN | WM_SYSKEYDOWN);
-                self.tell(Event::Key(Key {
+                let key = Event::Key(Key {
                     code: w.0 as u16,
                     down,
                     again: down && l.0 >> 30 & 1 == 1,
                     held: held(),
-                }));
+                });
+                if self.sessions.input(&key) {
+                    return DONE;
+                }
+                self.tell(key);
                 // Alt+F4, Alt+Space and F10 are Windows'.
                 return None;
             }
+            WM_UPDATEUISTATE => {
+                let result = default(window, message, w, l);
+                // SAFETY: WM_QUERYUISTATE carries no pointers.
+                let state = unsafe { SendMessageW(window, WM_QUERYUISTATE, None, None) };
+                self.sessions.notify(super::modal::Signal::Cues(
+                    state.0 & UISF_HIDEACCEL as isize == 0,
+                ));
+                return Some(result);
+            }
+            WM_SYSCHAR if w.0 != 32 => match self.typed(w.0 as u16) {
+                Some(c) => Event::SystemChar(c),
+                None => return DONE,
+            },
             WM_CHAR => match self.typed(w.0 as u16) {
                 Some(typed) => Event::Text(typed),
                 None => return DONE,
             },
             _ => return None,
-        });
+        };
+        if !self.sessions.input(&event) {
+            if matches!(event, Event::SystemChar(_)) {
+                self.tell(event);
+                return None;
+            }
+            self.tell(event);
+        }
         DONE
     }
 

@@ -40,7 +40,7 @@ fn prompt(body: &str, answer: Answer<'static>) -> Dialog {
         &setter,
         m,
         Flow::default(),
-        &Theme::new(Appearance::Light, Design::Soft, None),
+        &crate::paint::Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None)),
     )
     .unwrap()
 }
@@ -99,7 +99,7 @@ fn questions_and_notices() {
                 ..key(13)
             }
         ),
-        None
+        Some(Outcome::Accept)
     );
     d.key(&c, key(9));
     assert_eq!(d.focus, d.cancel);
@@ -154,7 +154,13 @@ fn questions_and_notices() {
 fn queue_and_completion() {
     let c = Clock::new(Motion::All);
     let mut owner = Tree::new(Style::default(), None);
-    let saved = owner.add(owner.root(), Style::default(), None);
+    let saved = owner.add(
+        owner.root(),
+        Style::default(),
+        Some(Box::new(crate::chrome::Spoken(
+            crate::controls::button::Button::new("Start", Weight::Plain),
+        ))),
+    );
     let mut queue = Queue::default();
     let a = queue.ask(prompt("One", Answer::Wait), saved).unwrap();
     let b = queue.ask(prompt("Two", Answer::Notice), None).unwrap();
@@ -166,6 +172,7 @@ fn queue_and_completion() {
         queue.front().unwrap().1.advance(&c, 1.),
         Some(Outcome::Done)
     );
+    assert_eq!(queue.front().unwrap().1.advance(&c, 1.), None);
     assert!(queue.finish(a));
     assert_eq!(queue.front().unwrap().0, b);
     assert!(!queue.finish(a));
@@ -194,6 +201,7 @@ fn sized_pages_keep_their_title_and_owner_shape() {
         Answer::Page {
             width: 640.,
             height: 420.,
+            sizing: Sizing::Resizable { minimum: (0., 0.) },
             maximise: Some("Maximise"),
         },
     );
@@ -241,6 +249,8 @@ fn fade_and_veil() {
     let c = Clock::new(Motion::All);
     let mut fade = Fade::default();
     assert_eq!(fade.step(&c), 0);
+    // SoftChrome.cs 2343-57, 2448-51. The opening policy is sampled once.
+    c.set_motion(Motion::Nothing);
     c.tick(Duration::from_secs(1));
     assert_eq!(fade.step(&c), Fade::alpha(Duration::from_millis(2 * 15)));
     for i in 1..=10 {
@@ -281,4 +291,233 @@ fn fade_and_veil() {
             );
         }
     }
+}
+
+#[test]
+fn winforms_keys() {
+    // DashboardActions.cs 187-209, SoftFields.cs 100-130, InstallerWindow.cs 1663.
+    use crate::controls::{Ability, Control};
+    use crate::dialog::AnswerButton;
+    let c = Clock::new(Motion::Nothing);
+    let mut d = prompt("Choose", question(Weight::Primary));
+    let (a, b) = (d.accept.unwrap(), d.cancel.unwrap());
+    assert_eq!(d.stops(), [a, b]);
+    assert!(d.tree.pixels(a).x > d.tree.pixels(b).x);
+    assert_ne!(
+        d.tree
+            .get::<AnswerButton>(a)
+            .unwrap()
+            .touch()
+            .press()
+            .focus(),
+        crate::controls::Focus::Away
+    );
+    d.key(&c, key(32));
+    d.activation(&c, false);
+    d.activation(&c, true);
+    assert_eq!(
+        d.key(
+            &c,
+            Key {
+                down: false,
+                ..key(32)
+            }
+        ),
+        None
+    );
+    d.tree
+        .change::<AnswerButton>(a, |x| x.set_ability(&c, Ability::Off));
+    assert_eq!(d.key(&c, key(13)), None);
+    assert_eq!(d.focus, Some(b));
+    // SoftChrome.cs 2167-74 only falls back to Close without a CancelButton.
+    d.tree
+        .change::<AnswerButton>(b, |x| x.set_ability(&c, Ability::Off));
+    assert_eq!(d.key(&c, key(27)), None);
+    d.tree.remove(b);
+    assert_eq!(d.key(&c, key(27)), Some(Outcome::Cancel));
+    let mut wait = prompt("Wait", Answer::Wait);
+    assert_eq!(wait.key(&c, key(27)), None);
+    assert_eq!(wait.press(wait.close), None);
+    let long = prompt(
+        "Choose",
+        Answer::Question {
+            accept: "&Remove this item and all of its remaining contents",
+            cancel: "&Keep everything",
+            weight: Weight::Plain,
+            start_on_cancel: false,
+        },
+    );
+    assert!(long.tree.pixels(long.accept.unwrap()).y < long.tree.pixels(long.cancel.unwrap()).y);
+    assert_eq!(long.character('k', false), Some(Outcome::Cancel));
+    assert_eq!(long.character('r', true), Some(Outcome::Accept));
+}
+
+#[test]
+fn scaled_title() {
+    // SettingsApp.cs 898-903, 1632,1650-55. SoftChrome.cs 1929,1969-73,2220-36.
+    let drawing = Drawing::new().unwrap();
+    let skin = crate::paint::Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let m = Measuring {
+        measure: &setter,
+        text: TextSize::new(1.5),
+        scale: 1.,
+    };
+    let flow = Flow::default();
+    let mut d = Dialog::build(
+        Prompt {
+            title: "Alpha",
+            body: "Sure?",
+            close: "Close",
+            answer: question(Weight::Primary),
+        },
+        &setter,
+        m,
+        flow,
+        &skin,
+    )
+    .unwrap();
+    let close = d.tree.pixels(d.close);
+    assert_eq!((close.w, close.h, close.y), (51, 39, 12));
+    let h = crate::chrome::header_at(
+        car_platform::ui::Pixels::new(0, 0, 1200, 114),
+        car_platform::ui::dpi::Dpi::PLAIN,
+        flow,
+        [30, 24],
+        m.text,
+    );
+    assert_eq!(h.light.w, 42);
+    assert_eq!(h.headline.y + h.headline.h, h.detail.y - 3);
+    assert_eq!(h.headline.h, 30);
+    let mut room = d.room;
+    room.width += 120;
+    for title in [
+        "",
+        "Wide heading",
+        "Long heading repeated ".repeat(50).as_str(),
+    ] {
+        d.arrange(&setter, m, room, title).unwrap();
+        assert_eq!(d.name(), title);
+        let mut checks = super::Checks::new(1., flow);
+        checks.dialog(&d, &setter, m.text);
+        assert!(checks.lines.is_empty(), "{:?}", checks.lines);
+    }
+}
+
+#[test]
+fn optional_check() {
+    // DashboardActions.cs 113-26,155-76. Both wordings reserve their space.
+    let drawing = Drawing::new().unwrap();
+    let skin = crate::paint::Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let m = Measuring {
+        measure: &setter,
+        text: TextSize::default(),
+        scale: 1.,
+    };
+    let c = Clock::new(Motion::Nothing);
+    let other = "Different words ".repeat(500);
+    let mut d = Dialog::with_choice(
+        Prompt {
+            title: "Question",
+            body: "First",
+            close: "Close",
+            answer: question(Weight::Primary),
+        },
+        Some(Choice {
+            label: "Include",
+            checked: false,
+            when_checked: &other,
+        }),
+        &setter,
+        m,
+        Flow::default(),
+        &skin,
+    )
+    .unwrap();
+    let at = d.tree.pixels(d.body);
+    assert_eq!(at.h, 240);
+    let check = d.choice.unwrap();
+    d.focus(&c, check, crate::controls::By::Keyboard);
+    d.key(&c, key(32));
+    d.key(
+        &c,
+        Key {
+            down: false,
+            ..key(32)
+        },
+    );
+    assert_eq!(d.checked(), Some(true));
+    assert_eq!(d.tree.get::<Editor>(d.body).unwrap().value(), other);
+    assert_eq!(d.tree.pixels(d.body), at);
+}
+
+#[test]
+#[ignore = "under gui_lock, all three windows stay hidden"]
+fn hidden_sessions() {
+    // SoftChrome.cs 2185-96, 2284-2317. DashboardActions.cs 179-218.
+    use car_platform::ui::{
+        Pixels,
+        frame::Sizes,
+        window::{Event, Id, Kind, Plan, Receiver, Window},
+    };
+    use std::{cell::RefCell, rc::Rc};
+    struct Sink;
+    impl Receiver for Sink {
+        fn event(&mut self, _: Id, _: Event) {}
+    }
+    let sink = Rc::new(RefCell::new(Sink));
+    let work = Pixels::new(-12000, -12000, 800, 600);
+    let owner = Rc::new(
+        Window::new(
+            Plan {
+                kind: Kind::Main,
+                title: "Example",
+                at: work,
+                sizes: Sizes::new((800., 600.), (0., 0.)),
+                framed: None,
+            },
+            &sink,
+        )
+        .unwrap(),
+    );
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let c = Rc::new(Clock::new(Motion::Nothing));
+    let ask = |answer| {
+        Session::ask(
+            &owner,
+            &sink,
+            prompt("Example", answer),
+            work,
+            &theme,
+            c.clone(),
+            None,
+        )
+        .unwrap()
+    };
+    let parent = ask(question(Weight::Primary));
+    let child = parent
+        .nested(&sink, prompt("Wait", Answer::Wait), work, &theme)
+        .unwrap()
+        .unwrap();
+    assert_eq!(parent.with_window(Window::enabled), Some(false));
+    child.advance(parent.ticket, 1.);
+    child.key(key(27));
+    assert_eq!(child.take(child.ticket), None);
+    child.advance(child.ticket, 1.);
+    child.advance(child.ticket, 1.);
+    assert_eq!(child.take(parent.ticket), None);
+    assert_eq!(child.take(child.ticket), Some(Outcome::Done));
+    assert_eq!(child.take(child.ticket), None);
+    assert_eq!(parent.with_window(Window::enabled), Some(true));
+    parent.key(key(13));
+    parent.key(key(27));
+    assert_eq!(parent.take(parent.ticket), Some(Outcome::Accept));
+    assert_eq!(parent.take(parent.ticket), None);
+    assert!(owner.enabled());
+    let lost = ask(Answer::Notice);
+    drop(sink);
+    lost.with_window(|w| w.set_title("Closed"));
+    assert_eq!(lost.take(lost.ticket), Some(Outcome::Cancel));
+    assert!(owner.enabled());
 }

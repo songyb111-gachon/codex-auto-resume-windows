@@ -72,9 +72,11 @@ pub fn button_word(text: &str) -> (String, Option<char>) {
     (name, key)
 }
 
+mod veil;
 pub struct Veil {
     window: Window,
-    picture: Picture,
+    picture: Option<Picture>,
+    full: u8,
     at: (i32, i32),
 }
 impl Veil {
@@ -86,6 +88,19 @@ impl Veil {
     ) -> Drawn<Self> {
         let mut picture = Picture::new((at.w, at.h))?;
         paint(picture.bytes());
+        let window = Self::layer(owner, receiver, at)?;
+        Ok(Self {
+            window,
+            picture: Some(picture),
+            full: 255,
+            at: (at.x, at.y),
+        })
+    }
+    fn layer<R: Receiver + 'static>(
+        owner: &Window,
+        receiver: &Rc<RefCell<R>>,
+        at: Pixels,
+    ) -> Drawn<Window> {
         let window = Window::new(
             Plan {
                 kind: Kind::Veil(owner),
@@ -96,11 +111,11 @@ impl Veil {
             },
             receiver,
         )?;
-        Ok(Self {
-            window,
-            picture,
-            at: (at.x, at.y),
-        })
+        use windows::Win32::UI::WindowsAndMessaging::{HTTRANSPARENT, WM_NCHITTEST};
+        window.answer_with(Box::new(|msg, _, _| {
+            (msg == WM_NCHITTEST).then_some(HTTRANSPARENT as isize)
+        }));
+        Ok(window)
     }
     fn behind(&self, dialog: &Window) -> Drawn<()> {
         // SAFETY: two live windows on this thread. Keep the layer out of
@@ -121,8 +136,11 @@ impl Veil {
 }
 
 pub struct Modal {
-    pub veil: Option<Veil>,
-    pub dialog: Window,
+    veil: RefCell<Option<Rc<Veil>>>,
+    placed: Cell<bool>,
+    work: Pixels,
+    pub dialog: Rc<Window>,
+    maximised: Cell<bool>,
 }
 impl Modal {
     pub fn new<R: Receiver + 'static>(
@@ -151,37 +169,88 @@ impl Modal {
             full.w,
             full.h,
         ));
-        Ok(Self { dialog, veil })
+        Ok(Self {
+            dialog: Rc::new(dialog),
+            maximised: Cell::new(false),
+            veil: RefCell::new(veil.map(Rc::new)),
+            placed: Cell::new(false),
+            work,
+        })
+    }
+    /// SoftChrome.cs 2600-24. Read the current owner and its monitor at first show.
+    pub fn prepare(&self, owner: &Window, veil: Option<Veil>) {
+        self.veil.replace(veil.map(Rc::new));
+        if self.placed.replace(true) || self.dialog.stance() != Stance::Normal {
+            return;
+        }
+        let work = screen::of_window(owner.handle()).map_or(self.work, |m| m.work);
+        let full = self.dialog.place();
+        let seen = self.dialog.visible_frame();
+        let at = first_show(
+            owner.visible().then(|| owner.visible_frame()),
+            work,
+            (seen.w, seen.h),
+        );
+        self.dialog.move_to(Pixels::new(
+            at.x + full.x - seen.x,
+            at.y + full.y - seen.y,
+            full.w,
+            full.h,
+        ));
     }
     pub fn fade(&self, alpha: u8) -> Drawn<()> {
         self.dialog.fade(alpha)?;
-        if let Some(v) = &self.veil {
-            v.window.lay(&v.picture, v.at, alpha)?;
+        if let Some(v) = self.veil.borrow().clone() {
+            let _ = v.draw(alpha);
         }
         Ok(())
     }
     /// Called once after the first complete paint, and when the owner returns.
     pub fn reveal(&self, alpha: u8) -> Drawn<()> {
         self.fade(alpha)?;
-        self.dialog.show(Show::Normal);
-        if let Some(v) = &self.veil {
-            v.behind(&self.dialog)?;
+        self.dialog.show(if self.maximised.get() {
+            Show::Maximised
+        } else {
+            Show::Normal
+        });
+        if let Some(v) = self.veil.borrow().clone() {
+            let _ = v.behind(&self.dialog);
         }
+        self.dialog.flush_frame(true, false);
         self.dialog.drawn();
         Ok(())
     }
     pub fn hide(&self) {
-        if let Some(v) = &self.veil {
+        self.maximised
+            .set(self.dialog.stance() == Stance::Maximised);
+        if let Some(v) = self.veil.take() {
             v.window.show(Show::Hidden);
         }
         self.dialog.show(Show::Hidden);
     }
+}
+fn first_show(owner: Option<Pixels>, work: Pixels, size: (i32, i32)) -> Pixels {
+    centred(owner.unwrap_or(work), work, size)
 }
 #[cfg(test)]
 mod checks {
     use super::*;
     #[test]
     fn centre_and_clamp() {
+        // SoftChrome.cs 2610-22. Invisible owner uses the screen. CentreOn only clamps the origin.
+        let work = Pixels::new(800, 0, 800, 600);
+        assert_eq!(
+            first_show(None, work, (200, 100)),
+            Pixels::new(1100, 250, 200, 100)
+        );
+        assert_eq!(
+            first_show(Some(Pixels::new(900, 0, 400, 400)), work, (200, 100)),
+            Pixels::new(1000, 150, 200, 100)
+        );
+        assert_eq!(
+            first_show(None, work, (900, 700)),
+            Pixels::new(800, 0, 900, 700)
+        );
         let owner = Pixels::new(-300, 10, 500, 400);
         assert_eq!(
             centred(owner, Pixels::default(), (300, 100)),
@@ -209,11 +278,181 @@ mod checks {
             let modal = Modal::new(plan(kind, false), &book, FAR, Some(veil)).unwrap();
             assert!(!owner.enabled());
             assert!(!shown(modal.dialog.handle()));
-            assert!(!shown(modal.veil.as_ref().unwrap().window.handle()));
+            assert!(!shown(
+                modal.veil.borrow().as_ref().unwrap().window.handle()
+            ));
             modal.fade(0).unwrap();
             modal.fade(255).unwrap();
             drop(modal);
             assert!(owner.enabled());
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Signal {
+    Close,
+    Shutdown,
+    Gone,
+    ReceiverGone,
+    Minimise,
+    Restore,
+    Move,
+    Resize,
+    Scale,
+    Theme,
+    Tick,
+    Focus(bool),
+    Cues(bool),
+}
+pub trait Observer {
+    fn notify(&self, owner: bool, event: Signal);
+    fn input(&self, event: &Event) -> bool;
+    fn fading(&self) -> bool;
+}
+#[derive(Default)]
+pub(super) struct Observers(RefCell<Vec<(bool, Weak<dyn Observer>)>>);
+impl Observers {
+    pub(super) fn input(&self, event: &Event) -> bool {
+        let list = self.0.borrow().clone();
+        list.into_iter()
+            .any(|(owner, w)| !owner && w.upgrade().is_some_and(|s| s.input(event)))
+    }
+    pub(super) fn notify(&self, e: Signal) -> bool {
+        let mut child = false;
+        let listeners = self.0.borrow().clone();
+        for (owner, weak) in listeners.into_iter().rev() {
+            if let Some(s) = weak.upgrade() {
+                child |= !owner;
+                s.notify(owner, e);
+            }
+        }
+        child
+    }
+}
+const PULSE: usize = 3;
+impl Window {
+    pub fn observe(&self, observer: &Rc<dyn Observer>, owner: bool) {
+        let mut list = self.inner.sessions.0.borrow_mut();
+        list.retain(|(_, w)| w.strong_count() > 0);
+        list.push((owner, Rc::downgrade(observer)));
+        drop(list);
+        if !owner {
+            // SAFETY: the live dialog owns this timer until destruction.
+            unsafe { SetTimer(Some(self.handle()), PULSE, 15, None) };
+        }
+    }
+    pub fn visible(&self) -> bool {
+        shown(self.handle()) && self.stance() != Stance::Minimised
+    }
+    pub fn cues(&self) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        // SAFETY: WM_QUERYUISTATE takes no pointers.
+        unsafe {
+            SendMessageW(self.handle(), WM_QUERYUISTATE, None, None).0 & UISF_HIDEACCEL as isize
+                == 0
+        }
+    }
+    pub fn foreground(&self) -> bool {
+        // SAFETY: comparison only.
+        unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() == self.handle() }
+    }
+    pub fn has_receiver(&self) -> bool {
+        self.inner.receiver.strong_count() > 0
+    }
+    pub fn held(&self) -> bool {
+        self.inner.held.get() != 0
+    }
+}
+impl Inner {
+    pub(super) fn modal(
+        &self,
+        msg: u32,
+        w: WPARAM,
+        l: LPARAM,
+    ) -> Option<windows::Win32::Foundation::LRESULT> {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        if self.sessions.0.borrow().is_empty() {
+            return None;
+        }
+        let notify = |e| self.sessions.notify(e);
+        if self.receiver.strong_count() == 0 && msg != WM_DESTROY {
+            notify(Signal::ReceiverGone);
+            if self.window.get().is_invalid() {
+                return answer::DONE;
+            }
+        }
+        match msg {
+            WM_CLOSE
+                if self.held.get() > 0
+                    && self
+                        .sessions
+                        .0
+                        .borrow()
+                        .iter()
+                        .any(|(owner, w)| !*owner && w.strong_count() > 0) =>
+            {
+                return answer::DONE;
+            }
+            WM_CLOSE if notify(Signal::Close) => return answer::DONE,
+            WM_ENDSESSION if w.0 != 0 => {
+                notify(Signal::Shutdown);
+            }
+            WM_DESTROY => {
+                notify(Signal::Gone);
+            }
+            WM_SHOWWINDOW
+                if w.0 == 0
+                    && l.0 == SW_PARENTCLOSING.0 as isize
+                    && self
+                        .sessions
+                        .0
+                        .borrow()
+                        .iter()
+                        .any(|(o, s)| !*o && s.strong_count() > 0) =>
+            {
+                return answer::DONE;
+            }
+            WM_SIZE => {
+                notify(if w.0 as u32 == SIZE_MINIMIZED {
+                    Signal::Minimise
+                } else {
+                    Signal::Restore
+                });
+                notify(Signal::Resize);
+            }
+            WM_MOVE => {
+                notify(Signal::Move);
+            }
+            WM_DPICHANGED => {
+                notify(Signal::Scale);
+            }
+            WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => {
+                notify(Signal::Theme);
+            }
+            WM_KILLFOCUS | WM_SETFOCUS => {
+                notify(Signal::Focus(msg == WM_SETFOCUS));
+            }
+            WM_TIMER if w.0 == PULSE => {
+                let fading = self
+                    .sessions
+                    .0
+                    .borrow()
+                    .iter()
+                    .any(|(owner, s)| !*owner && s.upgrade().is_some_and(|s| s.fading()));
+                if fading {
+                    self.tell(Event::Beat);
+                    self.deliver();
+                }
+                notify(Signal::Tick);
+                return answer::DONE;
+            }
+            _ => {}
+        }
+        if self.window.get().is_invalid() {
+            answer::DONE
+        } else {
+            None
         }
     }
 }

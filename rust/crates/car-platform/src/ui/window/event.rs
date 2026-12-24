@@ -90,6 +90,7 @@ pub enum Event {
     Key(Key),
     /// One character typed: what the keyboard made of the keys, never a control character.
     Text(char),
+    SystemChar(char),
     /// The window's own menu is asked for: at a place, or by the keyboard.
     Menu(Option<Point>),
     Focus(bool),

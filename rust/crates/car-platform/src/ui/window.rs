@@ -101,6 +101,7 @@ struct Inner {
     asked: RefCell<Vec<Rc<Asked>>>,
     waker: RefCell<Option<Waker>>,
     held: Cell<u32>,
+    sessions: modal::Observers,
 }
 
 impl Inner {
@@ -261,7 +262,7 @@ impl Hold {
 impl Drop for Hold {
     fn drop(&mut self) {
         self.0.held.set(self.0.held.get() - 1);
-        if self.0.held.get() == 0 {
+        if self.0.held.get() == 0 && !self.0.window.get().is_invalid() {
             // SAFETY: a window of this thread's; one that is gone makes the call fail.
             let _ = unsafe { EnableWindow(self.0.window.get(), true) };
         }
@@ -318,6 +319,7 @@ impl Window {
             asked: RefCell::default(),
             waker: RefCell::default(),
             held: Cell::default(),
+            sessions: Default::default(),
         });
         let make = Make {
             class,
@@ -629,6 +631,7 @@ impl Window {
 
 impl Drop for Window {
     fn drop(&mut self) {
+        self.inner.sessions.notify(modal::Signal::Gone);
         self.hold = None;
         self.watching = None;
         if let Some(edge) = self.inner.edge.take() {
