@@ -983,10 +983,12 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
     let settings_failed = |error: car_policy::settings::SettingsError| {
         Raised::new(error.class(), lossy_text(&error.message()))
     };
-    let values = car_policy::settings::load(&*os, &path).map_err(settings_failed)?;
-    let unread = match car_policy::settings::read(&*os, &path) {
-        Ok(_) => None,
-        Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => Some(reason),
+    // The display-only fallback and its warning must describe the same read.
+    let (values, unread) = match car_policy::settings::read(&*os, &path) {
+        Ok(values) => (values, None),
+        Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => {
+            (car_policy::settings::defaults(), Some(reason))
+        }
         Err(error) => return Err(settings_failed(error)),
     };
     let held = control.managed();
@@ -1140,4 +1142,25 @@ pub fn for_bundle(
             presence,
         },
     )
+}
+
+#[cfg(test)]
+mod count_tests {
+    #[test]
+    fn one_conversation_in_each_checkup_count() {
+        let result =
+            car_machine::compat::loads(r#"{"left_out":{"conversations":1,"unchecked":1}}"#)
+                .unwrap();
+        let lines = super::lines(&result, 0., "en");
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("Older conversations not shown: 1 (only the newest"))
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("Conversations not checked in time: 1."))
+        );
+    }
 }

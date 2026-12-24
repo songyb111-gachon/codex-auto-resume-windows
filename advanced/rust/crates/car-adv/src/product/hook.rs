@@ -74,7 +74,7 @@ impl Hands for LiveHands {
     }
 
     fn settings(&self) -> Result<Value, String> {
-        car_policy::settings::load(
+        car_policy::settings::read(
             &car_codex::system::PolicyOs,
             Path::new(&self.paths.settings_file),
         )

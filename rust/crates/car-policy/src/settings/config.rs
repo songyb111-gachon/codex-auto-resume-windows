@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use car_machine::json::{Map, Str, Value};
 
 use super::os::Os;
-use super::{SettingsError, load, save, update};
+use super::{SettingsError, read, save, update};
 
 /// What the three functions need of car-config's `Paths`: where the settings file is, and `ensure()`.
 pub trait Home {
@@ -53,9 +53,9 @@ fn wrapped(error: SettingsError) -> ConfigFailure {
     }
 }
 
-/// `load_settings(paths)`: the user's settings, the defaults for anything missing or malformed.
+/// `load_settings(paths)`: the user's settings, the defaults only when the file is absent.
 pub fn load_settings(os: &dyn Os, home: &dyn Home) -> Result<Map, ConfigFailure> {
-    load(os, &home.settings_file()).map_err(|error| ConfigFailure::Raised(error.class()))
+    read(os, &home.settings_file()).map_err(|error| ConfigFailure::Raised(error.class()))
 }
 
 /// `save_settings(paths, values)`: persist a complete settings mapping through the shared validator.

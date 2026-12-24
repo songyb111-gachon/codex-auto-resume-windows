@@ -123,13 +123,16 @@ pub fn home(installation: Option<&str>, env: Env, os: &Os) -> Result<String, &'s
 }
 
 /// `_pinned(paths)`: the codex.exe the `codex_exe` setting pins, or none.
-pub fn pinned(settings_file: Option<&Path>) -> Option<String> {
-    let file = settings_file?;
-    let settings = car_policy::settings::load(&car_codex::system::PolicyOs, file).ok()?;
-    match settings.get("codex_exe") {
+pub fn pinned(settings_file: Option<&Path>) -> Result<Option<String>, BackendError> {
+    let Some(file) = settings_file else {
+        return Ok(None);
+    };
+    let settings = car_policy::settings::read(&car_codex::system::PolicyOs, file)
+        .map_err(|error| BackendError::Raised(error.class()))?;
+    Ok(match settings.get("codex_exe") {
         Some(Value::Str(text)) if !text.is_empty() => text.as_str().map(str::to_owned),
         _ => None,
-    }
+    })
 }
 
 /// Why `backend` raised: discovery's refusal (core's ConfigError, its text) or the engine check's (an AdapterError code).
@@ -170,7 +173,7 @@ pub fn backend(
         None => {
             let where_ =
                 car_config::codex::codex_home(world.env, world.os).map_err(BackendError::Raised)?;
-            let pinned = installation.and(pinned(settings_file));
+            let pinned = pinned(installation.and(settings_file))?;
             let system = Arc::clone(&world.system);
             let compatible = |path: &str| -> Result<(), String> {
                 let mut made = Backend::new(

@@ -34,10 +34,22 @@ fn written_names() -> Vec<String> {
             .filter(|l| l.contains("state_dir.join(\"") || l.contains("-backup-"))
         {
             let name = line.split('"').nth(1).unwrap();
-            names.push(
-                name.replace("{version}", "5")
-                    .replace("{}", "20261222T101500Z"),
-            );
+            if name.contains("-backup-") {
+                // Migration backs up schemas 1..SCHEMA_VERSION, downgrade accepts 3..=5.
+                let versions = if source.contains("fn downgrade_open(") {
+                    3..=5
+                } else {
+                    1..=4
+                };
+                for version in versions {
+                    names.push(
+                        name.replace("{version}", &version.to_string())
+                            .replace("{}", "20240229T235959Z"),
+                    );
+                }
+                continue;
+            }
+            names.push(name.to_owned());
         }
     }
     for (source, writer, suffix) in [
@@ -98,13 +110,52 @@ fn a_purge_names_every_file_this_product_writes_in_config() {
     let os = Os::here(false, Arc::new(NoLinks));
     let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
     std::fs::write(config.join(OWNER_MARKER), "marker").unwrap();
-    let written = written_names();
+    let mut written = written_names();
+    written.extend(
+        [
+            "settings.az09_abc.json.tmp",
+            "status.abcd_123.json.tmp",
+            "compat-cache.42420.json.tmp",
+            "compatibility.abcd0123.json.tmp",
+            "selfcheck.12301.json.tmp",
+            "failure-seen.abc_1234.tmp",
+            "once-words.abcd0123.tmp",
+            "power-action.abcd0123.tmp",
+            "split-chains.123.tmp",
+            "codex-layout.123.tmp",
+            "edition-left.123.tmp",
+            "settings.unreadable-20261222T101500Z.json",
+            "settings.unreadable-20261222T101500Z-99.json",
+        ]
+        .map(str::to_owned),
+    );
     let unrelated = [
+        "state.v999-backup-20261345T296199Z.sqlite",
+        "state.v999-backup-20261222T101500Z.sqlite",
+        "state.v05-backup-20261222T101500Z.sqlite",
+        "state.v0-backup-20261222T101500Z.sqlite",
+        "state.v5-backup-20260229T101500Z.sqlite",
+        "state.v5-backup-19000229T101500Z.sqlite",
+        "state.v5-backup-20260431T101500Z.sqlite",
+        "state.v5-backup-20261222T240000Z.sqlite",
+        "state.v5-backup-20261222T236000Z.sqlite",
+        "state.v5-backup-20261222T235960Z.sqlite",
+        "strings-cache.0001.tmp",
+        "update-unsaved-0.txt",
+        "reopen-after-update-9999999999.txt",
         "state.v5-backup-not-mine.sqlite",
         "state.v-backup-20261222T101500Z.sqlite",
         "state.v5-backup-20261222T101500Z.sqlite.bak",
         "update-unsaved-me.txt",
         "strings-cache.mine.tmp",
+        "settings.mine.tmp",
+        "status.private.json.tmp",
+        "selfcheck.01.json.tmp",
+        "failure-seen.1.tmp",
+        "edition-left.1234notes.tmp",
+        "settings.unreadable-draft.json",
+        "settings.unreadable-20261222T101500Z-100.json",
+        "settings.unreadable-20260229T101500Z.json",
     ];
     for name in written.iter().map(String::as_str).chain(unrelated) {
         std::fs::write(config.join(name), "synthetic").unwrap();
@@ -121,6 +172,9 @@ fn a_purge_names_every_file_this_product_writes_in_config() {
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(left.is_empty(), "left behind by a purge: {left:?}");
     for name in unrelated {
-        assert!(!owned.iter().any(|p| p.ends_with(&format!("\\{name}"))));
+        assert!(
+            !owned.iter().any(|p| p.ends_with(&format!("\\{name}"))),
+            "{name}"
+        );
     }
 }

@@ -49,20 +49,24 @@ fn stamp(exe: &str) -> Option<(u64, Option<std::time::SystemTime>)> {
 
 /// Everything [`inuse::backend`] finds Codex from that can change between two requests without the engine file
 /// changing, written out.
-fn key(installation: Option<&str>, settings_file: Option<&Path>, world: &Discovery) -> String {
+fn key(
+    installation: Option<&str>,
+    settings_file: Option<&Path>,
+    world: &Discovery,
+) -> Result<String, BackendError> {
     let home = car_config::codex::codex_home(world.env, world.os);
-    format!(
+    Ok(format!(
         "{:?}",
         (
             installation.map(str::to_lowercase),
             settings_file.map(|file| file.to_string_lossy().to_lowercase()),
             inuse::told(installation),
-            installation.and(inuse::pinned(settings_file)),
+            inuse::pinned(installation.and(settings_file))?,
             (world.env)(car_config::paths::ENV_CODEX_EXE),
             home,
             &world.product_version,
         )
-    )
+    ))
 }
 
 /// [`inuse::backend`], the Backend kept for [`KEPT_FOR`] and copied while nothing it was found from changed. `now` is
@@ -73,7 +77,7 @@ pub fn backend(
     world: &Discovery,
     now: Instant,
 ) -> Result<Backend, BackendError> {
-    let key = key(installation, settings_file, world);
+    let key = key(installation, settings_file, world)?;
     let copy = {
         let mut held = kept();
         held.retain(|each| {

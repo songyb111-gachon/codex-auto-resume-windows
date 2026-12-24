@@ -137,6 +137,13 @@ fn map_tag_and_status(map: &Map) -> (Option<Str>, Option<i128>) {
     static EMPTY: std::sync::LazyLock<Map> = std::sync::LazyLock::new(Map::new);
     if tag.is_none() && map.len() == 1 {
         let (key, payload) = map.iter().next().expect("one item");
+        // A duration is a field, not an externally tagged HTTP failure.
+        if key
+            .as_str()
+            .is_some_and(|name| RETRY_AFTER_KEYS.contains(&name))
+        {
+            return (None, None);
+        }
         tag = Some(key.clone());
         if let Some(status) = int_status(payload) {
             return (tag, Some(status));

@@ -272,7 +272,7 @@ impl Layer for CoreLayer {
         let control = self.control();
         let managed = control.managed();
         let loaded =
-            car_policy::settings::load(&car_codex::system::PolicyOs, &control.settings_path())
+            car_policy::settings::read(&car_codex::system::PolicyOs, &control.settings_path())
                 .map_err(|error| Failed::Raised(format!("{error:?}")))?;
         let values = car_policy::settings::managed::clamp(&loaded, &managed);
         let store_error = |error: car_store::Error| Failed::Raised(error.class().to_owned());

@@ -22,8 +22,8 @@ impl Control {
     /// `_compatibility(control, payload)`: the watcher's report, validated - or, with `live`, a fresh check made
     /// here and returned, never written. Either view carries `local` after `reported` (NU13, [`crate::worked`]).
     pub fn compatibility(&self, payload: &Map) -> Res<Value> {
-        let settings = self.get_settings()?;
         if boolean(payload, "live")? {
+            let settings = self.stored_settings()?;
             let explicit = match settings.get("codex_exe") {
                 Some(value) if car_machine::pyval::truthy(value) => value.clone(),
                 _ => Value::Null,
@@ -34,7 +34,10 @@ impl Control {
                 .map(|view| self.with_local(view))
                 .map_err(raised);
         }
-        Ok(self.with_local(self.host.compat_view(&self.state_dir(), &settings)))
+        Ok(self.with_local(
+            self.host
+                .compat_view(&self.state_dir(), &self.get_settings()?),
+        ))
     }
 
     /// `_compat_import(control, payload)`: one registry document validated and, only if it passes, made the cache;

@@ -297,7 +297,7 @@ impl Control {
             Failure::Control(_) => "ControlError".to_owned(),
             Failure::Other(class) => class,
         };
-        let settings = self.get_settings().map_err(class)?;
+        let settings = self.stored_settings().map_err(class)?;
         let setting_on = settings.get("start_with_codex").is_some_and(pyval::truthy);
         let in_job = pyval::truthy(&flag(context, "in_job"));
         let breakaway = in_job

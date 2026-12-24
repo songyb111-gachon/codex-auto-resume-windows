@@ -63,3 +63,21 @@ fn words_read_while_the_language_changes_are_of_one_language() {
         }
     });
 }
+
+#[test]
+fn usage_windows_use_the_catalogs_short_units_for_one_and_many() {
+    for (locale, units) in [
+        ("es", ["min", "h", "d"]),
+        ("pt-BR", ["min", "h", "d"]),
+        ("de", ["Min.", "Std.", "Tg."]),
+    ] {
+        let say = |key: &str, fields: &[(&str, String)]| l10n::text(key, locale, fields).unwrap();
+        for (size, unit) in [1, 60, 1440].into_iter().zip(units) {
+            for n in [1, 2] {
+                let shown =
+                    car_words::words::window_name(&car_machine::json::Value::from(n * size), &say);
+                assert_eq!(shown, format!("{n} {unit}"), "{locale}");
+            }
+        }
+    }
+}
