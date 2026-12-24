@@ -1601,17 +1601,26 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
     }
     // CAR_REPEAT_BASE names the folder, so that the days one run kept (CAR_REPEAT_KEEP) can go on in another, from
     // CAR_REPEAT_FROM on: Codex's databases hold its whole paths. `days` counts from the first day of all.
-    let base = std::env::var_os("CAR_REPEAT_BASE").map_or_else(
-        || std::env::temp_dir().join(format!("car-days-{name}-{}", std::process::id())),
-        PathBuf::from,
-    );
     let lived = meter::asked("CAR_REPEAT_FROM", 0) as usize;
     assert!(
         lived < days,
         "CAR_REPEAT_FROM must be earlier than the last day"
     );
-    // Even an explicitly named folder must be ours. Never reuse another run's live installation.
-    std::fs::create_dir(&base).expect("CAR_REPEAT_BASE must name a new scratch folder");
+    // Only a folder made here is ever used or removed. A process id comes back, and a run that was to fail leaves its
+    // folder: the name made here is the first one nobody has; a named one must be new.
+    let base = match std::env::var_os("CAR_REPEAT_BASE") {
+        Some(named) => {
+            let named = PathBuf::from(named);
+            std::fs::create_dir(&named).expect("CAR_REPEAT_BASE must name a new scratch folder");
+            named
+        }
+        None => (0..1000)
+            .map(|turn| {
+                std::env::temp_dir().join(format!("car-days-{name}-{}-{turn}", std::process::id()))
+            })
+            .find(|folder| std::fs::create_dir(folder).is_ok())
+            .expect("a new scratch folder"),
+    };
     let home = base.join("home");
     let side = Rc::new(if lived == 0 {
         std::fs::create_dir_all(home.join("config")).expect("a scratch home");
