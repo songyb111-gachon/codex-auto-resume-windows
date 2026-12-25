@@ -67,8 +67,10 @@ class NoWindow(Base):
                             # a doc comment that names the rule is not a call
                             code = [line for line in text.splitlines() if needle in line and not line.lstrip().startswith("//")]
                             if code:
-                                offenders.append((source.relative_to(core.ROOT).as_posix(), needle))
-        self.assertEqual(offenders, [])
+                                offenders.append((source.relative_to(core.ROOT).as_posix(), needle, len(code)))
+        # The one exception: the Rust Dashboard asks the desktop's own Shell object to start it again outside a packaged
+        # app's container, as src/gui/HostApp.cs does (car-platform/tests/golden.rs holds that file to it).
+        self.assertEqual(offenders, [("src/rust/crates/car-platform/src/ui/desktop.rs", "ShellExecute", 1)])
         spawn = (CRATES / "car-platform" / "src" / "spawn.rs").read_text(encoding="utf-8")
         # Seat spawnfix: no std `Command` in the core at all (it hands a child every inheritable handle); spawn.rs's
         # CreateProcessW calls are the Dashboard's start and the listed one, whose handle list names only the streams.
