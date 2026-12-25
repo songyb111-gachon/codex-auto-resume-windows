@@ -118,3 +118,24 @@ fn nothing_is_held_off_the_screen_that_is_no_window() {
     assert!(!held_off(0));
     assert_eq!(shown_from("C:\\no such folder", "nobody.exe"), None);
 }
+
+/// NotOpenedTwiceSourceTests: another process, and that very file however its path is written.
+#[test]
+fn only_that_very_program_in_another_process_is_running_already() {
+    let own = std::process::id();
+    let file = std::env::current_exe().unwrap();
+    let file = file.to_str().unwrap();
+    let wanted = handover::spelled(file);
+    let slashes = file.to_uppercase().replace('\\', "/");
+    let runs = |named: &[(u32, Option<&str>)]| {
+        let named = named
+            .iter()
+            .map(|(process, path)| (*process, path.map(str::to_owned)));
+        another_runs(&wanted, named)
+    };
+    let elsewhere = r"C:\elsewhere\CodexAutoResumeSettings.exe";
+    assert!(!runs(&[]));
+    assert!(!runs(&[(own, Some(file)), (own, Some(&slashes))]));
+    assert!(!runs(&[(own + 1, Some(elsewhere)), (own + 2, None)]));
+    assert!(runs(&[(own, Some(file)), (own + 1, Some(&slashes))]));
+}
