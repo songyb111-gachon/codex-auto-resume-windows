@@ -97,6 +97,85 @@ impl Input<'_> {
     }
 }
 
+fn with_input(flow: Flow, test: impl FnOnce(&mut Input<'_>)) {
+    let drawing = Drawing::new().unwrap();
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let flow_dir = Direction::of("en");
+    let t = typesetter(&drawing, "en", flow_dir);
+    let layout = Layout {
+        measure: Measuring {
+            measure: &t,
+            scale: 1.,
+            text: TextSize::default(),
+        },
+        flow: flow_dir,
+        theme: &theme,
+        work_height: 0,
+        commands: Default::default(),
+    };
+    let w = Window::new(flow, Words::new("en"));
+    let v = layout.build(&w);
+    test(&mut Input {
+        layout,
+        w,
+        v,
+        router: Router::default(),
+        clock: Clock::at_moment(Duration::ZERO),
+    });
+}
+#[test]
+fn cancel_request_cannot_toggle_purge() {
+    let facts = Facts {
+        installed: Some(Edition::Standard),
+        shortcut: true,
+        version: "0.6.29".into(),
+        from: "0.6.29".into(),
+        ..Default::default()
+    };
+    with_input(Flow::setup(facts, &[]), |u| {
+        u.click(Action::Remove);
+        assert_eq!(u.w.page, Page::Maintain);
+        let cancel = u.v.node(Action::Cancel).unwrap().key();
+        let key =
+            u.v.published(&u.w, &u.clock)
+                .0
+                .iter()
+                .find(|n| u.v.local_key(&u.w, n.key) == Some(cancel))
+                .unwrap()
+                .key;
+        u.click(Action::Forward);
+        assert_eq!(u.w.page, Page::Confirm);
+        assert_eq!(u.v.node(Action::Purge).unwrap().key(), cancel);
+        assert!(u.v.local_key(&u.w, key).is_none());
+    });
+}
+#[test]
+fn notes_enter_never_answers() {
+    with_input(Flow::update(Facts::default(), false), |u| {
+        u.w.shown(&u.clock);
+        u.w.ask(&u.clock, Some("read me".into()));
+        u.w.focus = Some(Action::Notes);
+        u.v = u.layout.build(&u.w);
+        assert!(u.v.node(Action::Notes).is_some());
+        assert_eq!(u.key(13, false), Effect::None);
+        assert_eq!(u.w.page, Page::Notes);
+    });
+}
+#[test]
+fn language_tab_commits_and_moves() {
+    for (shift, next) in [(false, Action::Cancel), (true, Action::Guide)] {
+        with_input(Flow::setup(Facts::default(), &[]), |u| {
+            u.key(9, false);
+            u.key(9, false);
+            assert_eq!(u.w.focus, Some(Action::Language));
+            u.key(115, false);
+            u.key(40, false);
+            u.key(9, shift);
+            assert_ne!(u.w.words.0, "en");
+            assert_eq!(u.w.focus, Some(next));
+        });
+    }
+}
 #[test]
 fn forward_focus_tab_space_click_log_and_close() {
     let drawing = Drawing::new().unwrap();

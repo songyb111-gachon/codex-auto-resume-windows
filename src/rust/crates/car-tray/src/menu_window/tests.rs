@@ -19,6 +19,42 @@ impl Measure for Font {
     }
 }
 #[test]
+fn modal_tracking_leaves_the_host_free_to_deliver_and_close() {
+    use std::sync::mpsc;
+    let (tx, rx) = mpsc::channel();
+    let (ring, bell) = mpsc::channel();
+    let limit = Duration::from_secs(5);
+    let menu = Native::start(
+        move |_| rx.recv_timeout(limit).ok(),
+        move || ring.send(()).unwrap(),
+    )
+    .unwrap();
+    assert!(menu.poll().is_none());
+    tx.send(2).unwrap();
+    bell.recv_timeout(limit).unwrap();
+    assert_eq!(menu.poll(), Some(Some(2)));
+}
+#[test]
+fn mnemonic_cancels_the_previous_hover() {
+    let rows = decode(
+        r#"[{"text":"How","enabled":true,"items":[{"text":"One","enabled":true,"id":1}]},{"text":"Postpone","enabled":true,"items":[{"text":"Two","enabled":true,"id":2}]}]"#,
+    );
+    let clock = Clock::new(Motion::Nothing);
+    let plan = menu::layout(list(&rows), 1., "en", &Font, None);
+    let mut m = menu::control(list(&rows), "Title", &Font, 1.);
+    m.show(&clock, false);
+    let (nodes, _) = access::menu(&plan, "Title", "Press", (0, 0), m.current(), None);
+    let p = nodes[1].at;
+    route(&mut m, &plan, &clock, Input::Move((p.x + 2, p.y + 2)));
+    assert_eq!(
+        route(&mut m, &plan, &clock, Input::Letter('p')),
+        Reply::Child(1)
+    );
+    clock.tick(Duration::from_secs(1));
+    m.rested(&clock);
+    assert_eq!(m.child(), Some(1));
+}
+#[test]
 fn accessible_hits_follow_the_drawn_rows_and_actions() {
     let rows = decode(
         r#"[{"text":"Status","enabled":false,"id":0},null,{"text":"A & B","enabled":true,"checked":true,"id":9},{"text":"More","enabled":true,"items":[{"text":"Menu","enabled":true,"id":10}]}]"#,

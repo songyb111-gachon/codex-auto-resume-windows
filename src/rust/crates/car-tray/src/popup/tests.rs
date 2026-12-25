@@ -15,6 +15,30 @@ fn snapshot(read: bool) -> Value {
 }
 const SELECT: Open = Open::Select { keyboard: false };
 #[test]
+fn a_completed_read_without_status_withdraws_rows_and_switch() {
+    for already_open in [true, false] {
+        let mut m = Model::default();
+        let mut g = Gate::default();
+        g.open(SELECT, ms(0));
+        if already_open {
+            m.display_snapshot(&snapshot(true));
+            assert!(g.present(m.field.as_ref(), ms(10)));
+        }
+        assert!(m.display_snapshot(&decode(
+            r#"{"read":true,"attention":false,"view":null,"menus":[]}"#
+        )));
+        assert!(g.visible || g.present(m.field.as_ref(), ms(301)));
+        let view = m.overlay(None, None).unwrap();
+        assert!(view.paused().is_none() && view.tasks().is_none_or(|v| v.is_empty()));
+        assert!(action_for(&view, &decode(r#"["toggle"]"#)).is_none());
+        assert!(action_for(&view, &decode(r#"["check","a"]"#)).is_none());
+        let empty = super::layout::layout(&view, 1., "en", &Measure);
+        assert!(empty.rows.is_empty());
+        m.display_snapshot(&snapshot(true));
+        assert_eq!(m.overlay(None, None).unwrap().paused(), Some(false));
+    }
+}
+#[test]
 fn no_view_after_first_timer_waits_for_real_snapshot() {
     let mut m = Model::default();
     let mut g = Gate::default();

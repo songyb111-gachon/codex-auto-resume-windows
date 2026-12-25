@@ -352,6 +352,8 @@
     "rust-thread: src/rust/crates/car-installer/src/start.rs | dispatch | try_spawn_deep": "excluded: one download token grants at most one launch and its waiter ends with that child",
     "rust-thread: src/rust/crates/car-tray/src/icon.rs | build | try_spawn_deep": "excluded: one drawing of the icon's frames for a new size or day, one at a time, and it ends when they are drawn",
     "rust-thread: src/rust/crates/car-tray/src/log.rs | start | try_spawn_deep": "excluded: the tray program's one log writer, once in a process",
+    "rust-thread: src/rust/crates/car-tray/src/log.rs | tail | try_spawn_deep": "excluded: at most one fallback writer at shutdown, ending when the log closes",
+    "rust-thread: src/rust/crates/car-tray/src/menu_window.rs | start | try_spawn_deep": "excluded: one native fallback for a menu a person opened, ending on selection, dismissal or owner cancellation",
     "rust-thread: src/rust/crates/car-tray/src/main.rs | main | run_deep": "excluded: the program's own main, once in a process",
     "rust-thread: src/rust/crates/car-tray/src/pump.rs | worker | try_spawn_deep": "excluded: each is one action for the core, ended by its answer",
     "rust-thread: src/rust/crates/car-tray/src/pump.rs | drive | try_spawn_deep": "excluded: the tray program's one reader of the core's events, once in a process",

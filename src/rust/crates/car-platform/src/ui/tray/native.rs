@@ -7,48 +7,71 @@ use windows::Win32::{
 };
 use windows::core::PCSTR;
 
-struct Menu(HMENU);
-impl Drop for Menu {
-    fn drop(&mut self) {
-        // SAFETY: only the menu created below, with no owner after tracking.
-        let _ = unsafe { DestroyMenu(self.0) };
+/// A modal fallback owns a separate, hidden window on its tracking
+/// thread. The host can cancel it without waiting for that thread.
+#[derive(Default)]
+pub struct Tracking(std::sync::Mutex<TrackingState>);
+#[derive(Default)]
+struct TrackingState {
+    cancelled: bool,
+    owner: Option<isize>,
+}
+impl Tracking {
+    pub fn cancel(&self) {
+        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state.cancelled = true;
+        if let Some(raw) = state.owner {
+            // SAFETY: the worker removes the handle under this lock before
+            // destroying it. Posting cannot re-enter the receiver here.
+            unsafe {
+                let _ = PostMessageW(
+                    Some(HWND(raw as *mut _)),
+                    WM_CANCELMODE,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
+            }
+        }
+    }
+    pub fn track(&self, items: &[Entry], at: (i32, i32), rtl: bool, restore: bool) -> Option<u32> {
+        let _dpi = PerMonitor::enter();
+        let owner = Hidden::new().ok()?;
+        {
+            let mut state = self.0.lock().ok()?;
+            if state.cancelled || state.owner.is_some() {
+                return None;
+            }
+            state.owner = Some(owner.window.0 as isize);
+        }
+        struct Active<'a>(&'a Tracking);
+        impl Drop for Active<'_> {
+            fn drop(&mut self) {
+                self.0.0.lock().unwrap_or_else(|e| e.into_inner()).owner = None;
+            }
+        }
+        let _active = Active(self);
+        // SAFETY: the tracking thread keeps owner alive. Only return focus
+        // if this menu still owns it and the host has not cancelled it.
+        let previous = unsafe {
+            let front = GetForegroundWindow();
+            let _ = SetForegroundWindow(owner.window);
+            front
+        };
+        let id = crate::ui::popup::native_row(owner.window, items, at, rtl);
+        if restore && !self.0.lock().ok()?.cancelled {
+            // SAFETY: Windows validates the previous foreground window.
+            unsafe {
+                let mut pid = 0;
+                GetWindowThreadProcessId(previous, Some(&mut pid));
+                if GetForegroundWindow() == owner.window && pid == std::process::id() {
+                    let _ = SetForegroundWindow(previous);
+                }
+            }
+        }
+        id
     }
 }
 impl Tray {
-    pub fn native(&self, items: &[Entry], at: (i32, i32)) -> Option<u32> {
-        let _dpi = PerMonitor::enter();
-        let hwnd = self.hidden.window;
-        // SAFETY: the borrowed labels last through AppendMenuW, the window
-        // and menu through the modal call. The icon's own menu is flat.
-        unsafe {
-            let menu = Menu(CreatePopupMenu().ok()?);
-            for i in items {
-                let mut flags = MF_STRING;
-                if !i.enabled {
-                    flags |= MF_GRAYED
-                }
-                if i.checked {
-                    flags |= MF_CHECKED
-                }
-                if i.rule {
-                    flags = MF_SEPARATOR
-                }
-                AppendMenuW(menu.0, flags, i.command, &HSTRING::from(&i.title)).ok()?;
-            }
-            let _ = SetForegroundWindow(hwnd);
-            let id = TrackPopupMenu(
-                menu.0,
-                TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY,
-                at.0,
-                at.1,
-                None,
-                hwnd,
-                None,
-            );
-            let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-            (id.0 > 0).then_some(id.0 as u32)
-        }
-    }
     /// TrayMenu.PreferAppMode. Earlier releases used another signature.
     pub fn prefer_dark(&self, dark: bool) -> bool {
         if !crate::measurehands::windows_build()

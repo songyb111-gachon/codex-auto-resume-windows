@@ -149,6 +149,25 @@ fn idle_is_not_a_dead_reader_and_ended_wins_over_disconnect() {
     }
 }
 #[test]
+fn stalled_file_writer_does_not_block_a_second_log_or_flush() {
+    let (entered, inside) = mpsc::channel();
+    let (release, wait) = mpsc::channel();
+    let wait = Mutex::new(wait);
+    let log = Log::start(Arc::new(Fake::default()), move |line| {
+        if line == "one" {
+            entered.send(()).unwrap();
+            let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(6));
+        }
+    });
+    log.write("one");
+    inside.recv_timeout(Duration::from_secs(5)).unwrap();
+    let start = Instant::now();
+    log.write("two");
+    log.flush(Duration::from_millis(25));
+    let _ = release.send(());
+    assert!(start.elapsed() < Duration::from_secs(3));
+}
+#[test]
 fn an_unanswered_log_call_cannot_leave_the_tail_unwritten() {
     struct Stalled(mpsc::Sender<()>, Mutex<mpsc::Receiver<()>>);
     impl Core for Stalled {

@@ -65,12 +65,20 @@ pub fn facts(root: &Path, edition: Edition, to: String) -> Facts {
         ..Default::default()
     };
     const PENDING: &str = ".codex-auto-resume-installing";
-    let pending = fs::read_to_string(root.join(PENDING)).ok();
+    let pending = fs::read(root.join(PENDING))
+        .ok()
+        .and_then(|b| crate::flow::record_text(&b));
     facts.pending(
-        pending.as_deref().map(|s| s.trim_start_matches('\u{feff}')),
+        pending.as_deref(),
         app.join(PENDING).is_file(),
         app.join(".codex-plugin/plugin.json").is_file(),
     );
+    // Get-PendingInstall wins over the removal note. Without a current
+    // install record, leftover program files do not identify an upgrade.
+    if facts.interrupted.is_none() && ordinary(&root.join(".codex-auto-resume-removing"), true) {
+        facts.installed = None;
+        facts.from.clear();
+    }
     facts.kept(
         small(&config.join("sign-in-left.txt")).as_deref(),
         small(&config.join("edition-left.txt")).as_deref(),
@@ -270,6 +278,73 @@ fn the_installed_look_uses_the_same_file_size_encoding_and_types() {
     assert!(Look::read(root).theme.is_empty());
 }
 
+#[cfg(test)]
+fn records(name: &str, value: &str, check: impl Fn(&crate::Flow)) {
+    let dir = crate::folder::Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-w2c-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let root = &dir.path;
+    fs::create_dir_all(root.join("config/advanced")).unwrap();
+    let marked = format!("\u{feff}{value}\r\n");
+    for bytes in [
+        value.as_bytes().to_vec(),
+        marked.as_bytes().to_vec(),
+        marked.encode_utf16().flat_map(u16::to_le_bytes).collect(),
+        marked.encode_utf16().flat_map(u16::to_be_bytes).collect(),
+    ] {
+        fs::write(root.join("config").join(name), bytes).unwrap();
+        check(&crate::Flow::setup(
+            facts(root, Edition::Advanced, "2".into()),
+            &[],
+        ));
+    }
+}
+#[test]
+fn kept_sign_in_records() {
+    records("sign-in-left.txt", "off", |f| {
+        assert!(f.switches(&[]).contains(&"-SkipStartup".into()))
+    });
+}
+#[test]
+fn kept_edition_records() {
+    records("edition-left.txt", "advanced", |f| {
+        assert!(f.choices_come_back())
+    });
+}
+#[test]
+fn interrupted_removal_keeps_sign_in_off_but_pending_install_wins() {
+    let dir = crate::folder::Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-w2c-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let root = &dir.path;
+    fs::create_dir_all(root.join("app/.codex-plugin")).unwrap();
+    fs::create_dir(root.join("config")).unwrap();
+    fs::write(
+        root.join("app/.codex-plugin/plugin.json"),
+        br#"{"version":"1"}"#,
+    )
+    .unwrap();
+    fs::write(root.join("config/sign-in-left.txt"), "off\r\n").unwrap();
+    fs::write(root.join(".codex-auto-resume-removing"), "").unwrap();
+    let flow = || crate::Flow::setup(facts(root, Edition::Standard, "1".into()), &[]);
+    assert!(!flow().upgrade());
+    assert!(flow().switches(&[]).contains(&"-SkipStartup".into()));
+    let pending = ".codex-auto-resume-installing";
+    fs::write(root.join(pending), "standard stopped on 1").unwrap();
+    assert!(!flow().upgrade());
+    fs::write(root.join("app").join(pending), "").unwrap();
+    assert!(flow().upgrade());
+}
 #[test]
 fn kept_settings_pending_marker_and_installation_are_separate() {
     let folder = crate::folder::Folder::fresh(

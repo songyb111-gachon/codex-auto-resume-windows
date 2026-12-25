@@ -256,14 +256,11 @@ impl Card {
 }
 impl Slot<Card> {
     fn clicked(&mut self, actions: &Actions, now: f64, request: Option<Action>) {
-        if self.motion.is_final {
-            return;
-        }
-        if let Some(a) = request {
+        if self.take_click(now)
+            && let Some(a) = request
+        {
             actions.post(a)
         }
-        self.seen = true;
-        let _ = self.motion.retire(now, false);
     }
     pub fn messages(&mut self, actions: &Actions, now: f64) -> bool {
         let mut refresh = false;

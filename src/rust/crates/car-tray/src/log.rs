@@ -67,11 +67,13 @@ pub fn complain(home: &Path, line: &str) {
 struct Queue {
     lines: VecDeque<String>,
     done: bool,
+    writing: bool,
+    tail: Option<std::sync::mpsc::Sender<String>>,
 }
 struct Inner {
     queue: Mutex<Queue>,
     change: Condvar,
-    fallback: Box<dyn Fn(String) + Send + Sync>,
+    fallback: Arc<dyn Fn(String) + Send + Sync>,
 }
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, Queue> {
@@ -93,7 +95,11 @@ impl Inner {
             if let Some(line) = q.lines.pop_front()
                 && !taken
             {
-                (self.fallback)(line)
+                q.writing = true;
+                drop(q);
+                (self.fallback)(line);
+                q = self.lock();
+                q.writing = false;
             }
             self.change.notify_all();
         }
@@ -106,7 +112,7 @@ impl Log {
         let inner = Arc::new(Inner {
             queue: Mutex::default(),
             change: Condvar::new(),
-            fallback: Box::new(fallback),
+            fallback: Arc::new(fallback),
         });
         let worker = inner.clone();
         let _ = car_machine::stack::try_spawn_deep("car-log", move || {
@@ -117,11 +123,28 @@ impl Log {
     pub fn write(&self, line: impl Into<String>) {
         let mut q = self.0.lock();
         if q.done {
-            (self.0.fallback)(line.into());
+            self.tail(&mut q, line.into());
             return;
         }
         q.lines.push_back(line.into());
         self.0.change.notify_all();
+    }
+    // Keep the timeout tail and late writes ordered, even if the core
+    // never returns. Neither the queue lock nor the UI waits for disk.
+    fn tail(&self, q: &mut Queue, line: String) {
+        let tx = q.tail.get_or_insert_with(|| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let write = self.0.fallback.clone();
+            let _ = car_machine::stack::try_spawn_deep("car-log-tail", move || {
+                let _ = catch(|| {
+                    for line in rx {
+                        write(line)
+                    }
+                });
+            });
+            tx
+        });
+        let _ = tx.send(line);
     }
     pub fn flush(&self, limit: Duration) {
         let mut q = self.0.lock();
@@ -130,10 +153,10 @@ impl Log {
         let (mut q, _) = self
             .0
             .change
-            .wait_timeout_while(q, limit, |q| !q.lines.is_empty())
+            .wait_timeout_while(q, limit, |q| q.writing || !q.lines.is_empty())
             .unwrap_or_else(|e| e.into_inner());
-        for line in q.lines.drain(..) {
-            (self.0.fallback)(line)
+        while let Some(line) = q.lines.pop_front() {
+            self.tail(&mut q, line);
         }
     }
 }

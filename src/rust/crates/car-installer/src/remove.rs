@@ -17,7 +17,7 @@ use std::{
 
 const PREFIX: &str = "CodexAutoResume-Uninstall-";
 const NOT_OURS: &str = "Codex Auto Resume cannot be removed from here: this is not its installation's own uninstaller.";
-const SCRIPT: &str = "uninstall/install.ps1";
+const SCRIPT: &str = r"uninstall\install.ps1";
 const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
 const TIDY: &str = concat!(
     "$p = [int]$env:CODEX_AR_UNINSTALL_PID; try { Wait-Process -Id $p -Timeout 120 -ErrorAction Stop } catch { }; ",
@@ -27,26 +27,38 @@ const TIDY: &str = concat!(
 );
 
 fn same(a: &Path, b: &Path) -> bool {
-    let (Ok(a), Ok(b)) = (std::path::absolute(a), std::path::absolute(b)) else {
+    let (Ok(a), Ok(b)) = (a.canonicalize(), b.canonicalize()) else {
         return false;
     };
-    a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+    a == b
 }
 fn kept(home: &Path, given: &Path) -> Option<PathBuf> {
     let script = home.join(SCRIPT);
     (home.is_absolute()
+        && look::ordinary(given, true)
         && same(given, &script)
         && look::ordinary(&home.join("uninstall"), false)
         && look::ordinary(&script, true))
     .then_some(script)
 }
 fn ours(folder: &Path, temp: &Path) -> bool {
-    folder
-        .file_name()
-        .and_then(|s| s.to_str())
-        .is_some_and(|s| s.starts_with(PREFIX))
-        && folder.parent().is_some_and(|p| same(p, temp))
-        && look::ordinary(folder, false)
+    copy_folder(folder, temp).is_some()
+}
+fn copy_folder(folder: &Path, temp: &Path) -> Option<PathBuf> {
+    if !look::ordinary(folder, false) || !same(folder.parent()?, temp) {
+        return None;
+    }
+    // Expand an 8.3 leaf, but give Windows PowerShell its own TEMP spelling.
+    let full = folder.canonicalize().ok()?;
+    let name = full.file_name()?.to_str()?;
+    let path = temp.join(name);
+    (name.get(..PREFIX.len())?.eq_ignore_ascii_case(PREFIX) && same(&path, folder)).then_some(path)
+}
+fn copied_script(parent: i32, beside: &Path, temp: &Path, home: &Path) -> Option<PathBuf> {
+    if parent < 0 || !ours(beside, temp) {
+        return None;
+    }
+    kept(home, &home.join(SCRIPT))
 }
 
 fn copy(exe: &Path, home: &Path, temp: &Path) -> io::Result<()> {
@@ -72,12 +84,11 @@ fn copy(exe: &Path, home: &Path, temp: &Path) -> io::Result<()> {
     installer::allow_foreground(child.id());
     Ok(())
 }
-fn powershell(temp: &Path, run: pwsh::Run<'_>, vars: [(&str, OsString); 2]) -> Option<Spawn> {
-    let exe = car_platform::setup::system_directory()
-        .ok()?
-        .join(r"WindowsPowerShell\v1.0\powershell.exe");
+fn powershell(temp: &Path, run: pwsh::Run<'_>, vars: [(&str, OsString); 2]) -> io::Result<Spawn> {
+    let exe =
+        car_platform::setup::system_directory()?.join(r"WindowsPowerShell\v1.0\powershell.exe");
     let cmd = pwsh::argv(
-        exe.to_str()?,
+        exe.to_str().ok_or(io::ErrorKind::InvalidInput)?,
         pwsh::Switches {
             no_logo: true,
             non_interactive: true,
@@ -88,18 +99,16 @@ fn powershell(temp: &Path, run: pwsh::Run<'_>, vars: [(&str, OsString); 2]) -> O
         .filter(|(name, _)| !vars.iter().any(|(k, _)| name.eq_ignore_ascii_case(k)))
         .collect();
     env.extend(vars.map(|(k, v)| (k.into(), v)));
-    Some(
-        Spawn::new(cmd)
-            .with_program_quoted()
-            .with_cwd(temp)
-            .with_env(env),
-    )
+    Ok(Spawn::new(cmd)
+        .with_program_quoted()
+        .with_cwd(temp)
+        .with_env(env))
 }
 fn tidy(folder: &Path, temp: &Path) {
-    if !ours(folder, temp) {
+    let Some(folder) = copy_folder(folder, temp) else {
         return;
-    }
-    if let Some(s) = powershell(
+    };
+    if let Ok(s) = powershell(
         temp,
         pwsh::Run::Command(TIDY),
         [
@@ -116,15 +125,22 @@ fn tidy(folder: &Path, temp: &Path) {
 fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -> i32 {
     let args = flow.switches(&[]);
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let Some(script) = script.to_str() else {
-        return NOT_STARTED;
-    };
-    let Some(plan) = powershell(
-        &std::env::temp_dir(),
-        pwsh::Run::File(script, &words),
-        [(HOME, home.into()), (crate::progress::VARIABLE, "1".into())],
-    ) else {
-        return NOT_STARTED;
+    let plan = script
+        .to_str()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))
+        .and_then(|script| {
+            powershell(
+                &std::env::temp_dir(),
+                pwsh::Run::File(script, &words),
+                [(HOME, home.into()), (crate::progress::VARIABLE, "1".into())],
+            )
+        });
+    let plan = match plan {
+        Ok(plan) => plan,
+        Err(error) => {
+            updates.line(&crate::install::uninstall_error(&error));
+            return NOT_STARTED;
+        }
     };
     let mut hear = |d: Delivery| updates.tell(d);
     let mut out = Output::hearing(&mut hear);
@@ -174,10 +190,7 @@ pub fn run(named: &str, parent: Option<i32>) -> i32 {
         };
     };
     let home = PathBuf::from(named);
-    if parent < 0 || !ours(beside, &temp) {
-        return refuse(beside, named);
-    }
-    let Some(script) = kept(&home, &home.join(SCRIPT)) else {
+    let Some(script) = copied_script(parent, beside, &temp, &home) else {
         return refuse(beside, named);
     };
     car_platform::setup::wait_parent(parent as u32);
@@ -189,6 +202,59 @@ pub fn run(named: &str, parent: Option<i32>) -> i32 {
     result.map_or(1, |end| end.code.unwrap_or(0))
 }
 
+#[test]
+fn copied_entry_uses_windows_temp_and_the_installed_script() {
+    let temp = std::env::temp_dir();
+    let name = format!(
+        "{PREFIX}car-v0629-w2c-{}",
+        car_platform::random::token_hex(8).unwrap()
+    );
+    let copy = Folder::fresh(&temp, &name).unwrap();
+    let exe = copy.path.join("Settings.exe");
+    let beside = exe.parent().unwrap();
+    let home = copy.path.join("Édition");
+    fs::create_dir_all(home.join("uninstall")).unwrap();
+    fs::write(home.join(SCRIPT), b"").unwrap();
+    assert!(kept(&home, &home.join(SCRIPT)).is_some());
+    for location in [
+        beside.to_owned(),
+        car_platform::setup::short_path(beside).unwrap(),
+        beside.canonicalize().unwrap(),
+        temp.join(name.to_lowercase()),
+        beside.join(""),
+    ] {
+        assert_eq!(
+            copied_script(1, &location, &temp, &home),
+            Some(home.join(SCRIPT))
+        );
+        assert_eq!(copy_folder(&location, &temp).unwrap(), copy.path);
+    }
+    assert!(copied_script(-1, beside, &temp, &home).is_none());
+    assert!(!ours(&home, &temp));
+}
+
+#[test]
+fn kept_script_accepts_windows_unicode_case() {
+    let dir = Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-w2c-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let home = dir.path.join("Édition");
+    fs::create_dir_all(home.join("uninstall")).unwrap();
+    fs::write(home.join(SCRIPT), b"").unwrap();
+    assert_eq!(
+        kept(&home, &dir.path.join("édition").join(SCRIPT)),
+        Some(home.join(SCRIPT))
+    );
+    assert_eq!(
+        kept(&home, &home.join(SCRIPT).canonicalize().unwrap()),
+        Some(home.join(SCRIPT))
+    );
+}
 #[test]
 fn only_the_kept_script_and_the_direct_copy_qualify() {
     let dir = Folder::fresh(
