@@ -61,7 +61,7 @@
   "src/rust/crates/car-machine/src/vocab_gen.rs": 964,
   "src/rust/crates/car-platform/src/kernel.rs": 831,
   "src/rust/crates/car-platform/src/registry.rs": 739,
-  "src/rust/crates/car-platform/src/spawn.rs": 1515,
+  "src/rust/crates/car-platform/src/spawn.rs": 1496,
   "src/rust/crates/car-policy/src/classify/continuation.rs": 714,
   "src/rust/crates/car-policy/src/plug/mod.rs": 810,
   "src/rust/crates/car-scheduler/src/watch.rs": 741,

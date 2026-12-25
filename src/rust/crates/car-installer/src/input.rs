@@ -1,5 +1,6 @@
 //! The native host supplies the same window events as the offscreen driver.
 //! Buttons, check marks and links retain their own hover and press clocks.
+use crate::log::Log as Editor;
 use crate::{
     view::View,
     window::{Action, Close, Effect, Window},
@@ -14,10 +15,9 @@ use car_ui::{
     clock::Clock,
     combo::Combo,
     controls::{
-        self, By, Input, Key, button::Button, check::Check, choice::Choice, link::Link,
-        switch::Switch,
+        self, By, Input, Key, button::Button, check::Check, choice::Choice, switch::Switch,
     },
-    edit::{Clicks, Editor, Reply},
+    edit::{Clicks, Reply},
     tree::{Change as Dirty, NodeId},
 };
 
@@ -38,7 +38,7 @@ impl View {
     pub fn action(&self, id: NodeId) -> Option<Action> {
         self.actions.iter().find(|p| p.1 == id).map(|p| p.0)
     }
-    fn hit(&self, p: Point) -> Option<Action> {
+    pub(crate) fn hit(&self, p: Point) -> Option<Action> {
         self.action(self.tree.at(p)?)
     }
     pub fn input(&mut self, a: Action, c: &Clock, input: Input) -> bool {
@@ -55,7 +55,7 @@ impl View {
         match a {
             Forward | Back | Cancel => tell!(Spoken<Button>),
             Repair | Remove => tell!(Choice),
-            Guide | Toggle => tell!(Spoken<Link>),
+            Guide | Toggle => tell!(crate::sheet::SheetLink),
             SignIn => tell!(Spoken<Switch>),
             Language => tell!(Combo),
             Log | Notes => {

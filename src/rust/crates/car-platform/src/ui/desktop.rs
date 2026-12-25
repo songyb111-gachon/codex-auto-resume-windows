@@ -232,7 +232,7 @@ fn a_refusal_is_final() {
     assert!(outside_result(Err(E_NOINTERFACE.into()), || true));
 }
 
-fn shell(path: &str, args: &str, dir: &str) -> windows::core::Result<bool> {
+pub(super) fn shell(path: &str, args: &str, dir: &str) -> windows::core::Result<bool> {
     use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, CoCreateInstance, IServiceProvider};
     use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::UI::Shell::{

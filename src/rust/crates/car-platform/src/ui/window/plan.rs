@@ -18,6 +18,8 @@ use crate::ui::frame::Sizes;
 pub enum Kind<'a> {
     /// The program's own, with a button in the taskbar.
     Main,
+    /// Fixed frame, taskbar presence unless modal over the Dashboard.
+    Installer { owner: Option<&'a Window> },
     /// Of `owner`, always above it, its caption ours. `holds`: the owner takes no input while it is there.
     Dialog {
         owner: &'a Window,
@@ -40,7 +42,10 @@ pub enum Kind<'a> {
 
 impl Kind<'_> {
     pub(super) fn framed(self) -> bool {
-        matches!(self, Kind::Main | Kind::Dialog { .. })
+        matches!(
+            self,
+            Kind::Main | Kind::Installer { .. } | Kind::Dialog { .. }
+        )
     }
 
     pub(super) fn sizable(self) -> bool {
@@ -50,7 +55,9 @@ impl Kind<'_> {
     pub(super) fn owner(self) -> Option<HWND> {
         match self {
             Kind::Dialog { owner, .. } => Some(owner.handle()),
-            Kind::Popup { owner } | Kind::Picture { owner, .. } => owner.map(Window::handle),
+            Kind::Installer { owner } | Kind::Popup { owner } | Kind::Picture { owner, .. } => {
+                owner.map(Window::handle)
+            }
             Kind::Veil(owner) => Some(owner.handle()),
             Kind::Main | Kind::Ear => None,
         }
@@ -59,6 +66,7 @@ impl Kind<'_> {
     pub(super) fn styles(self) -> (WINDOW_STYLE, WINDOW_EX_STYLE) {
         let none = WINDOW_EX_STYLE(0);
         match self {
+            Kind::Installer { owner } => crate::ui::installer::style(owner.is_some()),
             Kind::Main => (
                 WS_OVERLAPPED
                     | WS_CAPTION
@@ -110,7 +118,7 @@ pub struct Plan<'a> {
     /// The whole window on the screen ([`screen::placed`], [`screen::centred`]).
     pub at: Pixels,
     pub sizes: Sizes,
-    /// Only for [`Kind::Main`] and [`Kind::Dialog`].
+    /// Only for [`Kind::Main`], [`Kind::Installer`] and [`Kind::Dialog`].
     pub framed: Option<Framed>,
 }
 

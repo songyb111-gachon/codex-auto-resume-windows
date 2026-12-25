@@ -7,6 +7,9 @@ use car_platform::ui::{
 };
 use std::{collections::HashMap, rc::Rc};
 
+#[path = "installer.rs"]
+mod installer;
+
 pub(super) struct Block {
     pub content: std::cell::OnceCell<Rc<crate::access::Content>>,
     probe: Option<Rc<Paragraph>>,

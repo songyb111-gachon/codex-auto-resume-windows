@@ -1,5 +1,6 @@
 //! Place and Lay. Measure each element just once, then give up one device
 //! pixel per step at a time. Hidden log space stays in the calculation.
+use crate::log::Log as Editor;
 use crate::{
     Page,
     pages::{Item, Row},
@@ -13,13 +14,14 @@ use car_ui::{
     chrome::Spoken,
     combo::Combo,
     controls::{
+        self, Control,
         check::Check,
         choice::Choice,
         link::Link,
         step::{Stage, Step},
         switch::Switch,
     },
-    edit::{Editor, Field, Kind},
+    edit::{Field, Kind},
     layout::{Flow, Measuring},
     theme::{self, Role, Token},
     tree::{Label, Paint, Widget},
@@ -51,6 +53,104 @@ impl Widget for Disc {
     }
     fn paint(&self, p: &Paint<'_, '_>, r: Rect) {
         self.0.paint(p, r)
+    }
+}
+
+// In the reference Cyrillic run TextBoxControl uses the very end when
+// just one letter would enter the overhang. Keep the original accessible
+// name, including that letter, and split only the drawn paragraph.
+struct PointHelp(String, Label);
+impl PointHelp {
+    fn new(words: String, m: &Measuring<'_>, flow: Flow, width: i32) -> Self {
+        let mut visible = words.clone();
+        let line = Setting::line(Role::Body.style(m.text));
+        let span = |s: &str| m.up(m.measure.extent(s, &line).width);
+        let (a, b) = car_ui::measure::padding(m.measure.extent("Ag", &line).height, m.scale);
+        let room = width - m.up(a + b);
+        if span(&words) > room && flow == Flow::LeftToRight {
+            for (n, _) in words.match_indices(' ') {
+                let end = span(&words[..n]);
+                if end <= room {
+                    continue;
+                }
+                if end <= width
+                    && let Some((at, ch)) = words[..n].char_indices().next_back()
+                    && matches!(ch, '\u{0400}'..='\u{04ff}')
+                    && ch.is_alphabetic()
+                    && span(&words[..at]) <= room
+                {
+                    visible.insert(at, '\n');
+                }
+                break;
+            }
+        }
+        Self(words, Label::new(visible, Role::Body, Token::Secondary))
+    }
+}
+impl Widget for PointHelp {
+    fn name(&self) -> &str {
+        &self.0
+    }
+    fn widths(&self, m: &Measuring<'_>) -> car_ui::layout::Widths {
+        self.1.widths(m)
+    }
+    fn height(&self, m: &Measuring<'_>, width: f32) -> f32 {
+        self.1.height(m, width)
+    }
+    fn paint(&self, p: &Paint<'_, '_>, r: Rect) {
+        self.1.paint(p, r)
+    }
+    fn ink(&self, s: &car_ui::paint::Skin) -> Option<car_platform::ui::Colour> {
+        self.1.ink(s)
+    }
+}
+
+// SoftLink puts the odd spare pixel *below* the text. Only the paint
+// rectangle rounds down. The full measured box remains clickable.
+pub(crate) struct SheetLink(Spoken<Link>);
+impl Widget for SheetLink {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+    fn said(&self) -> Said<'_> {
+        self.0.said()
+    }
+    fn widths(&self, m: &Measuring<'_>) -> car_ui::layout::Widths {
+        self.0.widths(m)
+    }
+    fn height(&self, m: &Measuring<'_>, w: f32) -> f32 {
+        self.0.height(m, w)
+    }
+    fn overhang(&self) -> f32 {
+        self.0.overhang()
+    }
+    fn paint(&self, p: &Paint<'_, '_>, mut r: Rect) {
+        let scale = p.painter.scale();
+        r.h -= ((6. * scale).round_ties_even() % 2.) / scale;
+        self.0.paint(p, r)
+    }
+}
+impl Control for SheetLink {
+    type Event = <Link as Control>::Event;
+    fn handle(
+        &mut self,
+        at: controls::Where<'_>,
+        input: controls::Input,
+    ) -> controls::Reply<Self::Event> {
+        self.0.handle(at, input)
+    }
+    fn access(&self) -> controls::Access<'_> {
+        self.0.access()
+    }
+    fn touch(&self) -> &controls::Touch {
+        self.0.touch()
+    }
+    fn set_ability(
+        &mut self,
+        clock: &car_ui::clock::Clock,
+        a: controls::Ability,
+    ) -> Option<car_ui::tree::Change> {
+        self.0.set_ability(clock, a)
     }
 }
 
@@ -189,7 +289,7 @@ impl Measures<'_> {
             match item {
                 Item::Label(role, ink) => single(Box::new(label(text, role, ink)), None),
                 Item::Link(a) => {
-                    single(Box::new(Spoken(Link::new(text))), Some(a));
+                    single(Box::new(SheetLink(Spoken(Link::new(text)))), Some(a));
                     b.beside_steps = a == Action::Toggle && page == Page::Progress;
                 }
                 Item::Bar => b.add(full(px(10)), Spoken(window.bar.clone()), None),
@@ -276,10 +376,10 @@ impl Measures<'_> {
                 }
                 Item::Point(n, help) => {
                     let name = label(text, Role::Name, Token::Ink);
-                    let what = body(help);
                     let side = Disc::side(&self.m);
                     let x = side + space("m");
                     let h = self.height(&name, width - x);
+                    let what = PointHelp::new(help, &self.m, self.flow, width - x);
                     let rest = self.height(&what, width - x);
                     b.add(Pixels::new(x, 0, width - x, h), name, None);
                     // Lay first reserves the disc beside the title's first line.

@@ -1,5 +1,6 @@
 //! InstallerRender.Driver over the same Window, sheets, controls and clock.
 //! Jobs supply events, never executable commands or installation paths to read.
+use crate::log::Log as Editor;
 use crate::{
     Edition, Facts, Flow, Page, Words,
     native::typesetter,
@@ -10,17 +11,16 @@ use car_platform::ui::{
     Drawing, Pixels,
     painter::{Bitmap, Ground},
     png::Picture,
-    text::{Setting, Typesetter},
+    text::Typesetter,
 };
 use car_ui::{
     chrome::{self, Spoken},
     clock::{Clock, Motion},
     controls::{Input, button::Button},
-    edit::Editor,
     layout::{Flow as Direction, Measuring},
     paint::Skin,
     render_job::{Json, window::Corner},
-    theme::{Appearance, Design, Role, TextSize, Theme, Token},
+    theme::{Appearance, Design, TextSize, Theme, Token},
     tree::{Change, Paint},
 };
 use std::{fs, path::Path, time::Duration};
@@ -170,8 +170,14 @@ impl<'a> Driver<'a> {
         if old != w.state() {
             self.light_since = light
         }
-        c.set_light(light.saturating_sub(self.light_since));
+        let elapsed = light.saturating_sub(self.light_since);
+        c.set_light(elapsed);
         let mut view = layout.build(w);
+        view.tree
+            .change::<Spoken<car_ui::light::Light>>(view.light, |lamp| {
+                lamp.0.pin_breath(c.now(), elapsed);
+                Some(Change::Look)
+            });
         let pressed = frame["pressed"].as_str();
         let target = pressed.or(frame["hover"].as_str());
         let over = target == Some("button.forward");
@@ -249,7 +255,7 @@ fn picture(
 fn rect(p: Pixels) -> Json {
     [p.x, p.y, p.w, p.h].into()
 }
-fn bounds(v: &View, w: &Window, c: &Clock, job: &Json, t: &Typesetter) -> Json {
+fn bounds(v: &View, w: &Window, c: &Clock, job: &Json) -> Json {
     let mut bounds = Json::Object(Default::default());
     if let Some(id) = v.node(Action::Forward)
         && job["targets"]
@@ -269,29 +275,7 @@ fn bounds(v: &View, w: &Window, c: &Clock, job: &Json, t: &Typesetter) -> Json {
         let scale = v.room.scale;
         let px = |d: f32| (scale * d).round_ties_even() as i32;
         let height = area.h - 2 * px(12.);
-        let width = area.w
-            - px(14.)
-            - px(6.)
-            - if e.track().is_some() {
-                px(car_ui::scroll::TRACK_WIDTH)
-            } else {
-                0
-            };
-        let style = Role::Body.style(TextSize::default());
-        let words = Setting::words(style, width as f32 / scale);
-        let lines = e
-            .display()
-            .split('\n')
-            .map(|s| {
-                t.paragraph(s, &words)
-                    .map_or(1, |p| p.extent().lines.max(1)) as i32
-            })
-            .sum::<i32>();
-        let line = t
-            .paragraph("Ag", &Setting::line(style))
-            .map_or(1, |p| px(p.extent().height).max(1));
-        let visible = (height / line).max(1);
-        bounds["scroll.0"] = [(lines - visible).max(0), lines, visible].into();
+        bounds["scroll.0"] = e.installer_lines().into();
         bounds["native.0"] = [
             // The C# job reports where the clipped native scrollbar
             // would stand. A mirrored edit puts it before the clip.
@@ -416,7 +400,7 @@ impl Writer {
                 &arrived
             };
             let mut pic = picture(&d, &skin, &t, clock, &mut view)?;
-            let found = bounds(&view, &driver.window, clock, job, &t);
+            let found = bounds(&view, &driver.window, clock, job);
             let still = &job["still"];
             if still.is_object() {
                 let mut picture = pic.clone();
