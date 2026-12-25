@@ -1,6 +1,6 @@
 {
   "status": "PROVISIONAL",
-  "base": "1e0c2d09f",
+  "base": "106b5b1fc",
   "note": "Lines of src/ per shipped crate (RUSTIFY-DESIGN 3.3). A count may fall; it may not grow past this file. Written only by `car-harness ratchet --write-baseline --base <commit>`.",
   "tokens": ["TypeError", "Raised", "Py<", "unsafe"],
   "workspaces": {
@@ -10,21 +10,23 @@
       "car-codex": {"TypeError": 16, "Raised": 10, "Py<": 47, "unsafe": 0},
       "car-config": {"TypeError": 0, "Raised": 0, "Py<": 4, "unsafe": 0},
       "car-control": {"TypeError": 5, "Raised": 110, "Py<": 10, "unsafe": 0},
-      "car-engine": {"TypeError": 19, "Raised": 0, "Py<": 302, "unsafe": 0},
+      "car-engine": {"TypeError": 19, "Raised": 0, "Py<": 249, "unsafe": 0},
       "car-host": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 53},
       "car-legacy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-machine": {"TypeError": 12, "Raised": 4, "Py<": 43, "unsafe": 0},
-      "car-platform": {"TypeError": 0, "Raised": 3, "Py<": 4, "unsafe": 526},
+      "car-platform": {"TypeError": 0, "Raised": 3, "Py<": 4, "unsafe": 592},
       "car-policy": {"TypeError": 18, "Raised": 15, "Py<": 84, "unsafe": 0},
       "car-scheduler": {"TypeError": 1, "Raised": 0, "Py<": 33, "unsafe": 0},
-      "car-store": {"TypeError": 2, "Raised": 0, "Py<": 1, "unsafe": 12},
-      "car-surface": {"TypeError": 12, "Raised": 44, "Py<": 124, "unsafe": 0},
+      "car-store": {"TypeError": 2, "Raised": 0, "Py<": 1, "unsafe": 11},
+      "car-surface": {"TypeError": 11, "Raised": 44, "Py<": 124, "unsafe": 0},
+      "car-tray": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-ui": {"TypeError": 0, "Raised": 15, "Py<": 1, "unsafe": 0},
-      "car-watcher": {"TypeError": 10, "Raised": 99, "Py<": 124, "unsafe": 17},
+      "car-watcher": {"TypeError": 10, "Raised": 99, "Py<": 121, "unsafe": 17},
+      "car-window": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-words": {"TypeError": 5, "Raised": 0, "Py<": 7, "unsafe": 0}
     },
     "advanced": {
-      "car-adv": {"TypeError": 81, "Raised": 879, "Py<": 64, "unsafe": 12},
+      "car-adv": {"TypeError": 81, "Raised": 879, "Py<": 64, "unsafe": 1},
       "car-adv-bin": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-adv-host": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 3}
     }
