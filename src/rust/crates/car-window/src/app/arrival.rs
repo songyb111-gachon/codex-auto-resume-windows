@@ -108,7 +108,7 @@ impl Arrival {
             return;
         };
         let theme = surface.skin.theme();
-        let day = theme.day();
+        let day = surface.egg_day;
         let burst = |s: &Scene, kind| {
             s.clock.motion() != Motion::Nothing
                 && !theme.is_contrast()
@@ -324,6 +324,7 @@ fn opening_and_pill_drive_the_mounted_light_only_when_motion_is_allowed() {
     let drawing = Drawing::new().unwrap();
     let mut surface = Surface {
         book: Book::default(),
+        egg_day: None,
         locale: "en",
         plug: &NoPlug,
         skin: Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None)),
@@ -371,5 +372,16 @@ fn opening_and_pill_drive_the_mounted_light_only_when_motion_is_allowed() {
         s.clock.tick(Duration::from_millis(begin + HOLD + OUT));
         a.update(&mut s, &surface, &data);
         assert!(a.aside.is_none());
+        assert!(s.shell.day_band().is_none());
+        surface.follow_day(&mut s, Some(car_ui::theme::Day::NewYear));
+        assert_eq!(s.shell.day_band().unwrap().day, car_ui::theme::Day::NewYear);
+        let mut egg = Arrival::new(generation);
+        egg.press(&mut s, &surface, &mut data);
+        assert_eq!(
+            egg.aside.unwrap().1,
+            word("en", "status.aside_day_new_year")
+        );
+        surface.follow_day(&mut s, None);
+        assert!(s.shell.day_band().is_none());
     }
 }

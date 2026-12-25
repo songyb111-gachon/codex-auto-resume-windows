@@ -184,17 +184,38 @@ impl Skin {
 
     /// A box: what it casts, its fill, what falls in it, its edge.
     pub fn body(&self, painter: &Painter<'_>, rect: Rect, body: Body) {
-        let cast = |recipe, side| Cast {
-            recipe,
-            side,
-            lights: true,
-        };
         if let Some(recipe) = body.depth {
-            self.shadows(painter, rect, body.corner, cast(recipe, Side::Out));
+            self.lift(painter, rect, body.corner, recipe);
         }
+        self.face(painter, rect, body);
+    }
+
+    fn lift(&self, painter: &Painter<'_>, rect: Rect, corner: Corner, recipe: Recipe) {
+        self.shadows(
+            painter,
+            rect,
+            corner,
+            Cast {
+                recipe,
+                side: Side::Out,
+                lights: true,
+            },
+        );
+    }
+
+    fn face(&self, painter: &Painter<'_>, rect: Rect, body: Body) {
         self.fill(painter, rect, body.corner, body.fill);
         if let Some(recipe) = body.depth {
-            self.shadows(painter, rect, body.corner, cast(recipe, Side::In));
+            self.shadows(
+                painter,
+                rect,
+                body.corner,
+                Cast {
+                    recipe,
+                    side: Side::In,
+                    lights: true,
+                },
+            );
         }
         self.edge(
             painter,
@@ -207,7 +228,18 @@ impl Skin {
 
     /// A card on the page.
     pub fn card(&self, painter: &Painter<'_>, rect: Rect) {
-        self.body(
+        self.card_lift(painter, rect);
+        self.card_face(painter, rect);
+    }
+
+    /// The card's contribution to the ground beneath all its neighbours.
+    pub fn card_lift(&self, painter: &Painter<'_>, rect: Rect) {
+        self.lift(painter, rect, Corner::Card, Recipe::Card);
+    }
+
+    /// The opaque part of a card, once the ground holds all the lifts.
+    pub fn card_face(&self, painter: &Painter<'_>, rect: Rect) {
+        self.face(
             painter,
             rect,
             Body {

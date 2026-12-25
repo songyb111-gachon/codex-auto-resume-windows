@@ -289,8 +289,9 @@ pub(crate) fn middle(outer: f32, inner: f32, scale: f32) -> f32 {
     ((outer - inner) * scale / 2.0 + 1e-3).floor() / scale
 }
 
-/// What Windows' own button adds to the size it asks for, in device pixels at every scale.
-pub(crate) const OWN: f32 = 8.0;
+/// WinForms flat button's preferred size adds ten device pixels in both
+/// axes, independent of TextRenderer overhang and the control's Padding.
+pub(crate) const OWN: f32 = 10.0;
 
 /// How far a ring reaches past what it stands round.
 pub(crate) const RING: f32 = crate::paint::RING_GAP + crate::paint::RING_WIDTH;

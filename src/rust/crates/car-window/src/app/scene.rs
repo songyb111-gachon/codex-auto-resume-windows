@@ -55,11 +55,28 @@ pub(super) struct Surface<'a> {
     pub(super) locale: &'a str,
     pub(super) plug: &'a dyn WindowPlug,
     pub(super) skin: Skin,
+    // The press still has its words in high contrast, where Theme has no art.
+    pub(super) egg_day: Option<car_ui::theme::Day>,
     pub(super) setter: Typesetter,
     pub(super) room: Room,
     pub(super) commands: [String; 3],
 }
 impl Surface<'_> {
+    pub(super) fn follow_day(&mut self, s: &mut Scene, day: Option<car_ui::theme::Day>) {
+        if day == self.egg_day {
+            return;
+        }
+        self.egg_day = day;
+        let t = self.skin.theme();
+        let next = car_ui::theme::Theme::new(t.appearance(), t.design(), day);
+        self.skin.set_theme(next);
+        s.shell.tree.change_all(Change::Look);
+        s.shell.place_day(
+            self.skin.theme(),
+            crate::page::measure(&self.setter, self.room),
+        );
+    }
+
     pub(super) fn build(&mut self, data: &Data, clock: &Clock, hero: &Hero) -> Shell {
         Layout {
             locale: self.locale,
@@ -162,6 +179,15 @@ impl Surface<'_> {
         }
         if shell.tree.is_stale(self.room) {
             shell.tree.arrange_slots(self.room, measure, &shell.slots);
+            shell.place_day(self.skin.theme(), measure);
+        }
+        if let Some(id) = shell.pill {
+            let theme = self.skin.theme();
+            shell
+                .tree
+                .change::<Spoken<car_ui::controls::pill::Pill>>(id, |p| {
+                    p.0.follow(&s.clock, theme, self.egg_day)
+                });
         }
         if s.router
             .focus

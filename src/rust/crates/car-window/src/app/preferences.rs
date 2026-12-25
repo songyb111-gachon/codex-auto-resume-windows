@@ -9,6 +9,7 @@ use std::path::Path;
 
 pub struct Preferences {
     pub theme: Theme,
+    pub egg_day: Option<car_ui::theme::Day>,
     pub reduced: bool,
     pub text: TextSize,
 }
@@ -120,6 +121,7 @@ impl Preferences {
             Appearance::Light
         };
         let (year, month, day) = desktop::today();
+        let egg_day = car_ui::theme::Day::on(year, month, day);
         let text = TextSize::new(car_platform::registry_reads::text_size(reg) as f32)
             .fitting((m.dpi.dips(m.work.w), m.dpi.dips(m.work.h)), (816., 599.));
         Self {
@@ -130,8 +132,9 @@ impl Preferences {
                 } else {
                     design
                 },
-                car_ui::theme::Day::on(year, month, day),
+                egg_day,
             ),
+            egg_day,
             reduced,
             text,
         }

@@ -74,7 +74,7 @@ fn audit_cards(s: &Shell, m: Measuring<'_>) -> Vec<String> {
     {
         let id = at(name);
         let face = tree.pixels(id);
-        assert!((2 * face.w + px(14.) - grid.w).abs() <= 1);
+        assert!((2 * face.w + 2 * px(7.) - grid.w).abs() <= 1);
         let need = tree.needed(id, face.w, m);
         rows.push(CardRow {
             row: i / 2,

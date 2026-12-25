@@ -103,6 +103,9 @@ pub trait Widget: Any {
         0.0
     }
 
+    /// Paints a static lift into the nearest ground before any sibling faces.
+    fn paint_lift(&self, _with: &Paint<'_, '_>, _rect: Rect) {}
+
     /// Draws it in `rect`.
     fn paint(&self, _with: &Paint<'_, '_>, _rect: Rect) {}
 }
@@ -118,6 +121,11 @@ struct Node {
 }
 
 impl Node {
+    fn clips_children(&self) -> bool {
+        self.page
+            .as_ref()
+            .is_some_and(|page| page.extents().overflows())
+    }
     fn new(parent: Option<NodeId>, style: Style, widget: Option<Box<dyn Widget>>) -> Node {
         Node {
             parent,
@@ -320,7 +328,8 @@ impl Tree {
         self.stale |= change == Change::Size;
     }
 
-    pub(crate) fn style(&self, id: NodeId) -> &Style {
+    /// Current layout settings, including a page's scrollable margins.
+    pub fn style(&self, id: NodeId) -> &Style {
         const NONE: &Style = &Style {
             kind: Kind::Leaf,
             pad: crate::layout::Edges::all(0.0),
@@ -593,6 +602,26 @@ impl Tree {
         }
     }
 
+    // Ground.Stamps traverses transparent containers. A filled widget or
+    // scrolling viewport starts its own ground when its face is drawn.
+    fn lifts(&self, children: &[NodeId], with: &Paint<'_, '_>, area: Rect) {
+        for &id in children {
+            let Some(node) = self.node(id) else { continue };
+            if let Some(widget) = &node.widget {
+                let rect = self.rect(id);
+                if widget.overhang() > 0. && !rect.grown(widget.overhang()).meet(&area).is_empty() {
+                    widget.paint_lift(with, rect);
+                }
+                if widget.ground(with.skin).is_some() {
+                    continue;
+                }
+            }
+            if !node.clips_children() && !node.children.is_empty() {
+                self.lifts(&self.shown_children(id), with, area);
+            }
+        }
+    }
+
     fn paint_node(&self, id: NodeId, with: &Paint<'_, '_>, area: Rect, found: &mut Found) {
         let Some(node) = self.node(id) else { return };
         let rect = self.rect(id);
@@ -608,7 +637,12 @@ impl Tree {
             ..*with
         };
         let children = self.shown_children(id);
-        if node.page.is_none() {
+        // Ground.SeeThrough lets the card lift reach the canvas through a page
+        // that fits. A scrolling viewport still clips both content and shadow.
+        if !node.clips_children() {
+            if id == self.root || ground.is_some() {
+                self.lifts(&children, with, area);
+            }
             for child in children {
                 self.paint_node(child, with, area, found);
             }
@@ -619,7 +653,18 @@ impl Tree {
             return;
         }
         found.pages.push((id, shown, with.ground));
-        with.painter.clipped(shown, |_| {
+        with.painter.clipped(shown, |painter| {
+            self.lifts(&children, with, shown);
+            if node.style.pad.top > 0. {
+                with.skin.fade_top(
+                    painter,
+                    Rect {
+                        h: node.style.pad.top,
+                        ..rect
+                    },
+                    with.ground,
+                );
+            }
             for child in children {
                 self.paint_node(child, with, shown, found);
             }
@@ -634,4 +679,19 @@ struct Found {
     pages: Vec<(NodeId, Rect, Colour)>,
     /// What asked for another frame.
     moving: Vec<NodeId>,
+}
+
+#[test]
+fn a_page_clips_the_lift_only_while_it_overflows() {
+    let mut page = Node::new(None, Style::of(Kind::Page), None);
+    for (extent, clips) in [(691, false), (692, false), (693, true), (692, false)] {
+        page.page.as_mut().unwrap().set_extents(
+            Extents {
+                viewport: 692,
+                extent,
+            },
+            1.5,
+        );
+        assert_eq!(page.clips_children(), clips);
+    }
 }

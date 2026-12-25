@@ -314,3 +314,137 @@ fn hidden_main_installs_the_provider_and_names_caption_commands() {
     assert!(window.enabled());
     assert!(COMMANDS.iter().all(|&b| window.word(b).is_some()));
 }
+
+// Device advances and line boxes, not rendered pixels. Keep these inputs
+// independent of the test machine's fallback fonts.
+struct KoreanMetrics;
+impl car_ui::measure::Measure for KoreanMetrics {
+    fn extent(
+        &self,
+        text: &str,
+        q: &car_platform::ui::text::Setting,
+    ) -> car_platform::ui::text::Extent {
+        use car_ui::theme::Role;
+        let is = |role: Role| q.style == role.style(TextSize::default());
+        let height = if is(Role::Display) {
+            31.000002
+        } else if is(Role::Figure) {
+            32.
+        } else if is(Role::Title) {
+            30.
+        } else {
+            25.
+        };
+        let width = if text == word("ko", "action.pause") {
+            162.
+        } else if text == word("ko", "nav.pending") {
+            60.
+        } else if text == word("ko", "overview.sent") {
+            138.00001
+        } else if text == "0.6.29" {
+            48.
+        } else {
+            36.
+        };
+        car_platform::ui::text::Extent {
+            height: height / 1.5,
+            width: width / 1.5,
+            lines: 1,
+        }
+    }
+    fn narrowest(&self, _: &str, _: car_platform::ui::text::Style) -> f32 {
+        12.
+    }
+}
+
+#[test]
+fn dashboard_and_overview_follow_the_windows_device_measurements() {
+    use car_platform::ui::{Pixels, frame::Bounds};
+    use car_ui::tree::Widget;
+    let clock = Clock::new(Motion::Nothing);
+    let mut data = Data::new();
+    data.now = 1_800_000_000.;
+    data.still_shift = Some(0.);
+    data.complete(
+        crate::data::Read::Dashboard,
+        crate::data::tests::golden("dashboard"),
+        0,
+    );
+    let mut hero = Hero::read("ko", &data, data.now);
+    hero.version = "0.6.29".into();
+    hero.edition = None;
+    let m = Measuring {
+        measure: &KoreanMetrics,
+        text: TextSize::default(),
+        scale: 1.5,
+    };
+    assert_eq!(m.up(31.000002 / 1.5), 31);
+    assert_eq!(m.up(31.1 / 1.5), 32);
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    for flow in [Flow::LeftToRight, Flow::RightToLeft] {
+        let layout = Layout {
+            room: Room {
+                width: 1500,
+                height: 927,
+                scale: 1.5,
+                flow,
+            },
+            locale: "ko",
+            clock: &clock,
+            theme: &theme,
+            measure: m,
+            commands: Default::default(),
+            dirty: false,
+            note: false,
+        };
+        let s = layout.build(&data, &hero, &NoPlug);
+        let bounds = |id| {
+            let mut rect = s.tree.pixels(id);
+            if flow == Flow::RightToLeft {
+                rect.x = 1500 - rect.x - rect.w
+            }
+            rect
+        };
+        let at = |key| bounds(s.nodes.id(key).unwrap());
+        assert_eq!(bounds(s.labels[0]), Pixels::new(93, 44, 1194, 31));
+        assert_eq!(bounds(s.labels[1]).y, 78);
+        assert_eq!(bounds(s.pill.unwrap()), Pixels::new(1381, 152, 92, 37));
+        for (&id, (x, w)) in s.tabs.iter().zip([
+            (21, 112),
+            (136, 136),
+            (275, 112),
+            (390, 112),
+            (505, 112),
+            (620, 112),
+        ]) {
+            assert_eq!(bounds(id), Pixels::new(x, 141, w, 59));
+        }
+        assert_eq!(at("overview.now"), Pixels::new(24, 209, 715, 331));
+        assert_eq!(at("overview.waiting"), Pixels::new(759, 209, 715, 331));
+        assert_eq!(at("overview.week"), Pixels::new(24, 560, 715, 331));
+        assert_eq!(at("overview.recent"), Pixels::new(759, 560, 715, 331));
+        assert_eq!(at("overview.recovery").x, 228);
+        assert_eq!(at("overview.toggle"), Pixels::new(51, 465, 232, 51));
+        assert_eq!(at("nav.pending"), Pixels::new(786, 465, 168, 51));
+        assert!(!s.tree.page(s.page).unwrap().extents().overflows());
+        assert_eq!(crate::header::Card.overhang(), 34.);
+        let short = Layout {
+            room: Room {
+                height: 630,
+                ..layout.room
+            },
+            ..layout
+        }
+        .build(&data, &hero, &NoPlug);
+        let extent = short.tree.page(short.page).unwrap().extents();
+        assert_eq!(extent.viewport, 430);
+        // OverviewHeights gives up the comfort allowance before scrolling.
+        let row = |key| short.tree.pixels(short.nodes.id(key).unwrap());
+        assert_eq!(extent.extent, 9 + 295 + 20 + 288 + 26);
+        assert_eq!(row("overview.week").bottom() + 26, 200 + extent.extent);
+        let bar = short.tree.track(short.page).unwrap();
+        let px = |d: f32| (d * m.scale).round_ties_even() as i32;
+        assert_eq!(px(bar.x), if flow == Flow::RightToLeft { 4 } else { 1478 });
+        assert_eq!((px(bar.y), px(bar.w), px(bar.h)), (204, 18, 422));
+    }
+}

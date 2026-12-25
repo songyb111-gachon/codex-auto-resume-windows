@@ -98,7 +98,7 @@ fn ideal(v: &View<'_>, id: Id) -> f32 {
         .tree
         .get::<Label>(id)
         .unwrap_or_else(|| &v.tree.get::<Fact>(id).unwrap().label);
-    (l.widths(&v.measure).ideal * v.room.scale).ceil() / v.room.scale
+    v.measure.up(l.widths(&v.measure).ideal) as f32 / v.room.scale
 }
 
 impl Parts {

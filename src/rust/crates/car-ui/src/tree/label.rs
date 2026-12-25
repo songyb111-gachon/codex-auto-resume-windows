@@ -123,6 +123,7 @@ impl Widget for Label {
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
+        let bounds = rect;
         let colour = with.skin.colour(self.token);
         let (rect, colour) = if let Some((share, offset)) = self.arrival {
             if share <= 0. {
@@ -159,12 +160,63 @@ impl Widget for Label {
         let Some(words) = laid(&self.setting(with.text, room)) else {
             return;
         };
-        if words.is_cut() && self.fit != Fit::Ellipsis {
-            // A letter wider than the room there is stays in it, as Windows' own labels have it.
+        // WinForms LineLabel uses DT_END_ELLIPSIS (three periods). A
+        // DirectWrite trimming sign is a single glyph with a different advance
+        // and drops a space before the dots. Preserve the spoken text.
+        if self.fit == Fit::Ellipsis && !self.surface && words.is_cut() {
+            let setting = Setting {
+                fit: Fit::Line,
+                ..self.setting(with.text, room)
+            };
+            if let Some(line) = periods(&self.text, |s| laid_to_fit(with, s, &setting)) {
+                with.painter.clipped(bounds, |p| p.text(&line, at, colour));
+                return;
+            }
+        }
+        if !self.surface || (words.is_cut() && self.fit != Fit::Ellipsis) {
+            // A Windows label has its own client clip, even when glyph ink
+            // (an Arabic mark, for instance) extends beyond the line box.
             with.painter
-                .clipped(rect, |painter| painter.text(&words, at, colour));
+                .clipped(bounds, |painter| painter.text(&words, at, colour));
         } else {
             with.painter.text(&words, at, colour);
         }
     }
+}
+
+fn laid_to_fit(
+    with: &Paint<'_, '_>,
+    text: &str,
+    setting: &Setting,
+) -> Option<std::rc::Rc<car_platform::ui::text::Paragraph>> {
+    let p = with
+        .setter
+        .paragraph(text, setting)
+        .map_err(|error| with.painter.fail(error))
+        .ok()?;
+    (!p.is_cut()).then_some(p)
+}
+
+fn periods<T>(text: &str, mut fit: impl FnMut(&str) -> Option<T>) -> Option<T> {
+    let units = text.encode_utf16().collect::<Vec<_>>();
+    let stops = car_platform::ui::text::breaks(&units, false);
+    let mut best = None;
+    let _ = stops.partition_point(|&at| {
+        let mut line = String::from_utf16_lossy(&units[..at]);
+        line.push_str("...");
+        if let Some(p) = fit(&line) {
+            best = Some(p);
+            true
+        } else {
+            false
+        }
+    });
+    best
+}
+#[test]
+fn dots_keep_spaces_and_stop_between_graphemes() {
+    let fit = |s: &str| (s.chars().count() <= 6).then(|| s.to_owned());
+    assert_eq!(periods("ab cdef", fit).as_deref(), Some("ab ..."));
+    assert_eq!(periods("abe\u{301}cdef", fit).as_deref(), Some("ab..."));
+    assert!(periods::<String>("abc", |_| None).is_none());
 }

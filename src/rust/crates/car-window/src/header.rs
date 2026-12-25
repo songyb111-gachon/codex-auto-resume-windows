@@ -16,7 +16,7 @@ use car_ui::{
         pill::Pill,
         tab::{PAD, PAD_LEAST, Stand, Tab},
     },
-    layout::{Flow, Measuring, Style},
+    layout::{Edges, Flow, Measuring, Style},
     paint::Skin,
     theme::{Role, Theme, Token},
     tree::{Label, NodeId, Paint, Room, Tree, Widget},
@@ -24,11 +24,33 @@ use car_ui::{
 
 pub struct Card;
 impl Widget for Card {
+    fn overhang(&self) -> f32 {
+        // Dirty regions must also cover the dark recipe's wider shadow.
+        static REACH: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| {
+            ["light", "dark"]
+                .into_iter()
+                .flat_map(|name| car_brand::reach("card", Some(name), 1.).expect("brand card"))
+                .max()
+                .unwrap_or_default() as f32
+                + 1.
+        });
+        *REACH
+    }
     fn ground(&self, skin: &Skin) -> Option<Colour> {
         Some(skin.colour(Token::Card))
     }
+    fn paint_lift(&self, p: &Paint<'_, '_>, at: Rect) {
+        p.skin.card_lift(p.painter, at);
+    }
     fn paint(&self, p: &Paint<'_, '_>, at: Rect) {
-        p.skin.card(p.painter, at)
+        p.skin.card_face(p.painter, at);
+        p.skin.accent_bar(
+            p.painter,
+            at,
+            car_ui::theme::Corner::Card,
+            p.skin.colour(Token::Accent),
+            p.flow,
+        )
     }
 }
 struct Strip(String);
@@ -54,7 +76,8 @@ pub struct Shell {
     pub light: NodeId,
     pub labels: [NodeId; 2],
     pub room: Room,
-    pill_in_header: bool,
+    pub(crate) heading: NodeId,
+    pub(crate) pill_in_header: bool,
 }
 
 pub struct Layout<'a> {
@@ -99,7 +122,7 @@ impl Layout<'_> {
         m.measure.set_scale(room.scale);
         let dpi = Dpi::new((room.scale * 96.).round() as u32);
         let px = |v| dpi.pixels(v);
-        let up = |v: f32| (v * room.scale).ceil() as i32;
+        let up = |v| m.up(v);
         let mut builder = Builder {
             tree: Tree::new(Style::default(), None),
             slots: vec![],
@@ -113,7 +136,7 @@ impl Layout<'_> {
         let mut card = Pixels::new(px(14.), px(12.), room.width - 2 * px(14.), px(76.));
         let mut h = chrome::header_at(card, dpi, Flow::LeftToRight, lines, m.text);
         card.h = h.light.h + 2 * px(15.);
-        let top = builder.put(root, card, Card);
+        let top = builder.put(root, card, crate::day::Heading::default());
         let light = builder.put(top, h.light, dot);
         let pages = STANDARD
             .iter()
@@ -128,8 +151,8 @@ impl Layout<'_> {
         let known = !hero.version.is_empty();
         let (pw, ph) = (up(pill.widths(m).ideal), up(pill.height(m, 0.)));
         let ring = px(4.);
-        let start = card.x + px(4.) - ring;
-        let end = card.right() - px(4.);
+        let start = px(14.);
+        let end = room.width - px(18.);
         let fit = |tabs: &mut [Tab], taken: i32| {
             for pad in (px(PAD_LEAST)..=px(PAD)).rev() {
                 let mut width = 0;
@@ -148,10 +171,10 @@ impl Layout<'_> {
             fit(&mut strip, 0);
         }
         let height = strip.iter().map(|t| up(t.height(m, 0.))).max().unwrap_or(0);
-        let y = card.bottom() + px(10.) - ring;
+        let y = card.bottom() + px(2.) + px(4.);
         let pill_in_header = known && !in_row;
         let pill_y = if pill_in_header {
-            h.detail.w = end - pw - px(12.) - h.detail.x;
+            h.detail.w = card.right() - px(4.) - pw - px(12.) - h.detail.x;
             h.headline.bottom() + (h.light.bottom() - h.headline.bottom() - ph) / 2
         } else {
             y + (height - ph) / 2
@@ -187,7 +210,12 @@ impl Layout<'_> {
             pill.follow(self.clock, self.theme, self.theme.day());
             builder.put(
                 if in_row { nav } else { top },
-                Pixels::new(end - pw, pill_y, pw, ph),
+                Pixels::new(
+                    if in_row { end } else { card.right() - px(4.) } - pw,
+                    pill_y,
+                    pw,
+                    ph,
+                ),
                 Spoken(pill),
             )
         });
@@ -235,16 +263,6 @@ impl Layout<'_> {
                 builder.put(foot, Pixels::new(sx, by, sw, bh), Spoken(save)),
             ]
         });
-        let page_y = y + height - ring + px(10.);
-        builder.slots.push((
-            page,
-            Pixels::new(
-                px(16.),
-                page_y,
-                room.width - px(16.) - px(17.),
-                (bottom - page_y - px(17.)).max(0),
-            ),
-        ));
         let mut tree = builder.tree;
         let mut nodes = crate::page::Nodes::default();
         if let Some(spec) = pages.iter().find(|p| p.name == data.page) {
@@ -264,6 +282,31 @@ impl Layout<'_> {
                 },
             );
         }
+        // PageRoom belongs inside SoftPage. Its padding scrolls, the bar
+        // stays at the window edge and the first card can cast into the band.
+        let top_pad = px(10.) - ring;
+        let slot = if tree.page(page).is_some() {
+            let style = *tree.style(page);
+            tree.set_style(
+                page,
+                style.pad(Edges {
+                    start: 16.,
+                    top: dpi.dips(top_pad),
+                    end: 17.,
+                    bottom: 17.,
+                }),
+            );
+            Pixels::new(0, y + height, room.width, (bottom - y - height).max(0))
+        } else {
+            let page_y = y + height + top_pad;
+            Pixels::new(
+                px(16.),
+                page_y,
+                room.width - px(16.) - px(17.),
+                (bottom - page_y - px(17.)).max(0),
+            )
+        };
+        builder.slots.push((page, slot));
         plug.built(&mut tree);
         tree.arrange_slots(room, *m, &builder.slots);
         h.light = tree.pixels(light);
@@ -303,8 +346,10 @@ impl Layout<'_> {
             labels,
             room,
             pill_in_header,
+            heading: top,
         };
         book.restore(&mut shell);
+        shell.place_day(self.theme, *m);
         shell
     }
 }
@@ -327,13 +372,18 @@ impl Shell {
         let need = self
             .pill
             .and_then(|id| self.tree.get::<Spoken<Pill>>(id))
-            .map_or(0, |p| (p.widths(&m).ideal * m.scale).ceil() as i32);
+            .map_or(0, |p| m.up(p.widths(&m).ideal));
         let row = Pixels::new(self.hero.x, faces[0].y, self.hero.w, faces[0].h);
         checks.tabs(Version {
             hero: self.hero,
             row,
             tabs: &faces,
-            next: Some(self.tree.pixels(self.page)),
+            next: Some({
+                let mut content = self.tree.pixels(self.page);
+                content.y +=
+                    (self.tree.style(self.page).pad.top * self.room.scale).round_ties_even() as i32;
+                content
+            }),
             pill,
             words: need,
             text_room: pill.map_or(0, |p| p.w),

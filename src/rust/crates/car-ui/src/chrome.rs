@@ -591,6 +591,9 @@ impl<T: Widget> Widget for Spoken<T> {
     fn overhang(&self) -> f32 {
         self.0.overhang()
     }
+    fn paint_lift(&self, p: &Paint<'_, '_>, r: Rect) {
+        self.0.paint_lift(p, r)
+    }
     fn paint(&self, p: &Paint<'_, '_>, r: Rect) {
         self.0.paint(p, r)
     }
