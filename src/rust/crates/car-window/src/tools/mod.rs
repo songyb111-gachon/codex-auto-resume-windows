@@ -4,7 +4,7 @@ use crate::{
     bridge::{Answer, Call},
     data::Data,
     display::{Words, object, text, yes},
-    page::{Ask, Effect, Key, Message, Page, ResultOf, View, Work},
+    page::{Ask, Effect, Installation, Key, Message, Page, ResultOf, VersionFact, View, Work},
     prompts,
 };
 use car_machine::json::{self, Map, Value};
@@ -58,6 +58,9 @@ fn call(command: Key, fields: impl IntoIterator<Item = (&'static str, Value)>) -
 }
 
 pub(crate) trait Pane {
+    fn installation(&self) -> Installation {
+        Installation::Idle
+    }
     fn build(
         &mut self,
         setter: &Typesetter,
@@ -87,6 +90,7 @@ struct Active {
 // for a previous read of the same kind to finish on the shared pipe.
 #[derive(Default)]
 struct Tools {
+    takeover: bool,
     rendered: Option<Dialog>,
     active: Option<Active>,
     reading: std::collections::HashMap<Key, bool>,
@@ -267,6 +271,17 @@ impl Tools {
     }
 }
 impl Page for Tools {
+    fn installation(&self) -> Installation {
+        self.active
+            .as_ref()
+            .map_or(Installation::Idle, |a| a.pane.borrow().installation())
+    }
+    fn working(&self) -> bool {
+        self.installation() != Installation::Idle
+    }
+    fn dismiss_finish(&mut self) {
+        self.takeover = self.installation() == Installation::Finished;
+    }
     fn build(&mut self, _: &mut View<'_>) {}
     fn render(
         &mut self,
@@ -299,8 +314,27 @@ impl Page for Tools {
                 for live in self.reading.values_mut() {
                     *live = false
                 }
+                if std::mem::take(&mut self.takeover) {
+                    out.push(Effect::Version(VersionFact::Restore));
+                    return;
+                }
+                let before = active.pane.borrow().installation();
                 active.pane.borrow_mut().finish(a, d, out);
+                let now = active.pane.borrow().installation();
+                if now == Installation::Running && before == Installation::Idle {
+                    out.push(Effect::Version(VersionFact::Installing));
+                }
+                if now == Installation::Idle && before != Installation::Idle {
+                    if crate::versions::take_close() {
+                        out.push(Effect::Finish(crate::page::Finish::HandedOver));
+                        return;
+                    }
+                    out.push(Effect::Version(VersionFact::Restore));
+                }
                 if let Some(after) = active.pane.borrow_mut().after() {
+                    out.push(Effect::Version(VersionFact::Installed(
+                        after.version.clone(),
+                    )));
                     self.after = Some(after);
                     out.push(Effect::Call(
                         "pick-status",
@@ -328,6 +362,13 @@ impl Page for Tools {
             _ => {}
         }
     }
+    fn dialog_access(&mut self, key: Key, s: &Session, r: &crate::page::DialogAction) -> bool {
+        let Some(active) = self.active.as_mut().filter(|a| a.tag == key) else {
+            return false;
+        };
+        s.with_dialog(|d| form::access(d, &mut active.input, r))
+            .unwrap_or(false)
+    }
     fn dialog(
         &mut self,
         key: Key,
@@ -339,6 +380,12 @@ impl Page for Tools {
         let Some(active) = self.active.as_mut().filter(|x| x.tag == key) else {
             return;
         };
+        if self.takeover {
+            if let Some(close) = s.with_dialog(|d| d.close) {
+                s.press(close)
+            }
+            return;
+        }
         let Some(handle) = s.with_window(|w| w.number()) else {
             return;
         };

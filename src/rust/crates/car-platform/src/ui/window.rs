@@ -282,6 +282,31 @@ pub struct Window {
 impl Window {
     /// Makes it, hidden. One with a caption stays off the screen after it is shown until [`Window::drawn`].
     pub fn new<R: Receiver + 'static>(plan: Plan<'_>, receiver: &Rc<RefCell<R>>) -> Drawn<Window> {
+        Self::make(plan, receiver, false)
+    }
+
+    /// A separate class so a peer lookup cannot find the measuring window.
+    /// Never show, activate or call drawn() on this window.
+    #[doc(hidden)]
+    pub fn unshown<R: Receiver + 'static>(
+        plan: Plan<'_>,
+        receiver: &Rc<RefCell<R>>,
+    ) -> Drawn<Window> {
+        let w = Self::make(plan, receiver, true)?;
+        if !w.inner.veiled.get() || peer::cloaked(w.handle()) == 0 || shown(w.handle()) {
+            return Err(super::DrawError {
+                step: "hidden window cloak",
+                code: -1,
+            });
+        }
+        Ok(w)
+    }
+
+    fn make<R: Receiver + 'static>(
+        plan: Plan<'_>,
+        receiver: &Rc<RefCell<R>>,
+        probe: bool,
+    ) -> Drawn<Window> {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         let receiver: Rc<RefCell<dyn Receiver>> = receiver.clone();
         let kind = plan.kind;
@@ -290,9 +315,15 @@ impl Window {
         if let Some(framed) = &framed {
             styles.1 |= framed.route.style();
         }
-        let class = match kind {
-            Kind::Main | Kind::Installer { owner: None } => Class::Main,
-            _ => Class::Beside,
+        let class = if probe {
+            use windows::Win32::UI::WindowsAndMessaging::{WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW};
+            styles.1 |= WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+            Class::Probe
+        } else {
+            match kind {
+                Kind::Main | Kind::Installer { owner: None } => Class::Main,
+                _ => Class::Beside,
+            }
         };
         let inner = Rc::new(Inner {
             id: Id(NEXT.fetch_add(1, Ordering::Relaxed)),
@@ -635,6 +666,13 @@ impl Window {
     }
 }
 
+impl Window {
+    /// The calling thread's mouse capture, independent of foreground activation.
+    pub fn captured(&self) -> bool {
+        // SAFETY: GetCapture takes no pointers and returns a borrowed HWND.
+        unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetCapture() == self.handle() }
+    }
+}
 impl Drop for Window {
     fn drop(&mut self) {
         self.inner.sessions.notify(modal::Signal::Gone);

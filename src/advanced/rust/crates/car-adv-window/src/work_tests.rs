@@ -466,14 +466,25 @@ fn chat_serialises_reads_keeps_draft_on_transport_loss_and_drops_stale_turns() {
 fn chat_limit_counts_hero_and_tab_use_only_the_listing_and_view() {
     use car_ui::light::State as Light;
     let a = Advanced::default();
-    assert!(a.hold_tab("chat") && !a.tab_visible("chat"));
+    assert_eq!(
+        a.held_tabs().iter().map(|p| p.name).collect::<Vec<_>>(),
+        ["chat"]
+    );
+    assert_eq!(
+        a.pages().iter().map(|p| p.name).collect::<Vec<_>>(),
+        ["advanced"]
+    );
     let mut p = chat();
     p.shared = a.lists.shared.clone();
     a.adopt_catalog("en", &p.warm.c.words);
     p.shared
         .borrow_mut()
         .adopt("advanced-list", &p.warm.c.list, &Data::default());
-    assert!(!a.hold_tab("chat") && a.tab_visible("chat"));
+    assert!(a.held_tabs().is_empty());
+    assert_eq!(
+        a.pages().iter().map(|p| p.name).collect::<Vec<_>>(),
+        ["advanced", "chat"]
+    );
     let full = map(
         r#"{"done":true,"limit":{"full":true},"turns":[{"status":"inProgress","messages":[{"from":"you","words":"example"}],"counts":{"files":4}}],"messages":[{"state":"waiting"}]}"#,
     );

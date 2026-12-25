@@ -140,11 +140,12 @@ impl Layout<'_> {
         let light = builder.put(top, h.light, dot);
         let pages = STANDARD
             .iter()
-            .chain(plug.pages())
+            .chain(plug.pages().iter().filter(|_| book.tabs_ready()))
             .copied()
             .collect::<Vec<_>>();
         let mut strip = pages
             .iter()
+            .chain(plug.held_tabs().iter().filter(|_| book.tabs_ready()))
             .map(|p| {
                 Tab::new(
                     plug.tab_text(p.tab)
@@ -177,6 +178,21 @@ impl Layout<'_> {
             fit(&mut strip, 0);
         }
         let height = strip.iter().map(|t| up(t.height(m, 0.))).max().unwrap_or(0);
+        let line_height = height;
+        let wrap = strip.len() > STANDARD.len();
+        let mut positions = Vec::new();
+        let mut x = start;
+        let mut offset = 0;
+        for tab in &strip {
+            let width = up(tab.widths(m).ideal);
+            if wrap && x > start && x + width > end {
+                offset += line_height;
+                x = start;
+            }
+            positions.push((x, offset, width));
+            x += width + px(2.);
+        }
+        let height = line_height + offset;
         let y = card.bottom() + px(2.) + px(4.);
         let pill_in_header = known && !in_row;
         let pill_y = if pill_in_header {
@@ -204,12 +220,9 @@ impl Layout<'_> {
             Strip(data.word(self.locale, "nav.settings")),
         );
         let mut tabs = Vec::new();
-        let mut x = start;
-        for (spec, mut tab) in pages.iter().zip(strip) {
+        for ((spec, mut tab), (x, dy, width)) in pages.iter().zip(strip).zip(positions) {
             tab.set_chosen(self.clock, spec.name == data.page);
-            let width = up(tab.widths(m).ideal);
-            tabs.push(builder.put(nav, Pixels::new(x, y, width, height), Spoken(tab)));
-            x += width + px(2.);
+            tabs.push(builder.put(nav, Pixels::new(x, y + dy, width, line_height), Spoken(tab)));
         }
         let pill = known.then(|| {
             pill.set_rises(in_row);
@@ -364,6 +377,23 @@ impl Layout<'_> {
             heading: top,
         };
         book.restore(&mut shell);
+        if plug.pages().iter().any(|p| p.name == data.page) {
+            book.update(&mut crate::page::View {
+                tree: &mut shell.tree,
+                host: page,
+                nodes: &mut shell.nodes,
+                data,
+                locale: self.locale,
+                theme: self.theme,
+                clock: self.clock,
+                room,
+                measure: *m,
+                plug,
+            });
+            if shell.tree.is_stale(room) {
+                shell.tree.arrange_slots(room, *m, &shell.slots);
+            }
+        }
         shell.place_day(self.theme, *m);
         shell
     }
@@ -388,7 +418,12 @@ impl Shell {
             .pill
             .and_then(|id| self.tree.get::<Spoken<Pill>>(id))
             .map_or(0, |p| m.up(p.widths(&m).ideal));
-        let row = Pixels::new(self.hero.x, faces[0].y, self.hero.w, faces[0].h);
+        let row = Pixels::new(
+            self.hero.x,
+            faces[0].y,
+            self.hero.w,
+            faces.last().unwrap().bottom() - faces[0].y,
+        );
         checks.tabs(Version {
             hero: self.hero,
             row,

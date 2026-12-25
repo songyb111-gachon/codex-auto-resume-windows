@@ -95,7 +95,24 @@ fn names(s: &Shell) -> Vec<(String, NodeId)> {
     if let Some([restore, save]) = s.footer {
         out.extend([("restore".into(), restore), ("save".into(), save)])
     }
-    out.extend(s.nodes.named.iter().map(|&(k, id)| (k.into(), id)));
+    let mut tool = false;
+    if let Some(id) = s.nodes.id("tool.window") {
+        s.tree.walk(|node| tool |= node.id == id)
+    }
+    for &(key, id) in &s.nodes.named {
+        if tool && key.starts_with("dialog.") || key.starts_with("tool.") {
+            continue;
+        }
+        out.push((key.into(), id))
+    }
+    if tool {
+        for (name, k) in [
+            ("dialog.window", "tool.window"),
+            ("dialog.close", "tool.close"),
+        ] {
+            out.push((name.into(), s.nodes.id(k).unwrap()))
+        }
+    }
     out.extend([
         ("header.light".into(), s.light),
         ("header.headline".into(), s.labels[0]),
@@ -283,6 +300,8 @@ impl Form {
         };
         self.book.update(&mut view);
         self.book.render(f, &mut view, a, notes);
+        let dialog = car_window::tools::render_dialog(f, &mut view, a, notes);
+        car_window::timeline::tool_frame(s, f, dialog);
         let sweep = f
             .number("sweep")
             .filter(|ms| *ms >= 0. && *ms < car_ui::light::SWEEP.as_millis() as f64);

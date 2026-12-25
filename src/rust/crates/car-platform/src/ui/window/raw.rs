@@ -29,6 +29,7 @@ pub enum Class {
     Main,
     /// Everything beside one: dialogs, the edge, the surfaces of the notification area. Never found by that name.
     Beside,
+    Probe,
 }
 
 #[test]
@@ -54,12 +55,13 @@ impl Class {
         match self {
             Class::Main => w!("WindowsForms10.CodexAutoResume.Window"),
             Class::Beside => w!("CodexAutoResume.Beside"),
+            Class::Probe => w!("CarOpening.Hidden"),
         }
     }
 
     /// Registers it, once for the process; it stays for as long as the process does.
     fn register(self) -> Drawn<HINSTANCE> {
-        static MADE: [OnceLock<Result<(), DrawError>>; 2] = [OnceLock::new(), OnceLock::new()];
+        static MADE: [OnceLock<Result<(), DrawError>>; 3] = [const { OnceLock::new() }; 3];
         // SAFETY: the program's own module, which is never unloaded while it runs.
         let module = unsafe { GetModuleHandleW(None) }.step("GetModuleHandleW")?;
         MADE[self as usize]

@@ -99,17 +99,27 @@ impl WindowPlug for Advanced {
     fn render_state(&self, name: &str) -> bool {
         matches!(name, "advanced" | "chat")
     }
-    fn tab_visible(&self, page: &str) -> bool {
-        page != "chat" || chat::armed(&self.lists.shared.borrow().c)
+    /// Chat's room while no listing has said yet whether it shows.
+    fn held_tabs(&self) -> &[PageSpec] {
+        if self.lists.shared.borrow().known {
+            &[]
+        } else {
+            &PAGES[1..]
+        }
     }
-    fn hold_tab(&self, page: &str) -> bool {
-        page == "chat" && !self.lists.shared.borrow().known
+    fn adopt_listing(&self, result: &Map) {
+        let mut state = self.lists.shared.borrow_mut();
+        state.adopt("advanced-list", result, &car_window::data::Data::default());
     }
     fn hero(&self, h: &mut car_window::hero::Hero) {
         chat::hero(&self.lists.shared.borrow(), h)
     }
     fn pages(&self) -> &[PageSpec] {
-        PAGES
+        if chat::armed(&self.lists.shared.borrow().c) {
+            PAGES
+        } else {
+            &PAGES[..1]
+        }
     }
     fn adopt_catalog(&self, locale: &str, words: &Map) {
         if !words.is_empty() {

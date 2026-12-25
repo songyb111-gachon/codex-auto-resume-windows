@@ -30,7 +30,7 @@ fn screen(mut r: Pixels, (x, y): (i32, i32)) -> Pixels {
     r.y += y;
     r
 }
-fn place(
+pub(super) fn place(
     screens: &Screens,
     field: Pixels,
     room: Room,
@@ -366,7 +366,7 @@ fn an_outside_press_only_dismisses_the_list_and_never_commits_it() {
             (&Event::Uncaptured, false),
         ] {
             book.perform(
-                Message::Access(key, access::Act::Open, None),
+                Message::Access(key, access::Act::Open),
                 &mut view(&mut shell, &d, layout),
             );
             book.update(&mut view(&mut shell, &d, layout));

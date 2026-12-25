@@ -25,13 +25,13 @@ pub trait WindowPlug {
     fn page_state(&self) -> Option<std::rc::Rc<dyn std::any::Any>> {
         None
     }
-    /// Pages can be registered for reopening before their tab is offered.
-    fn tab_visible(&self, _page: &str) -> bool {
-        true
+    /// Tabs not yet visible whose translated widths still count in HoldTabs.
+    fn held_tabs(&self) -> &[PageSpec] {
+        &[]
     }
-    fn hold_tab(&self, _page: &str) -> bool {
-        false
-    }
+    /// A fresh successful capability listing can settle a held tab, even
+    /// while the Overview extension is the only reader.
+    fn adopt_listing(&self, _result: &car_machine::json::Map) {}
     fn pages(&self) -> &[PageSpec] {
         &[]
     }

@@ -69,6 +69,36 @@ fn the_actual_tree_takes_the_job_without_drawing_a_picture() {
             .1;
         assert!(stage.tree.pixels(id).w > 0);
     }
+    let mut tool = Json::Null;
+    tool["dialog"]["kind"] = "logs".into();
+    tool["dialog"]["query"] = "example".into();
+    tool["dialog"]["waiting"] = true.into();
+    for frame in [&tool, &Json::Null] {
+        window
+            .put(
+                &mut stage,
+                &look,
+                Frame(frame),
+                &clock,
+                &answers,
+                &mut notes,
+            )
+            .unwrap();
+        let boxes = stage
+            .named
+            .iter()
+            .filter(|(k, _)| k.starts_with("dialog."))
+            .map(|(_, id)| stage.tree.pixels(*id))
+            .collect::<Vec<_>>();
+        if frame.is_null() {
+            assert!(boxes.is_empty())
+        } else {
+            assert_eq!(boxes.len(), 2);
+            let [d, close] = [boxes[0], boxes[1]];
+            assert!((2 * d.x + d.w - 1500).abs() <= 1 && (2 * d.y + d.h - 927).abs() <= 1);
+            assert!(close.x >= d.x && close.y >= d.y && close.w > 0);
+        }
+    }
     assert!(notes.is_empty(), "{notes:?}");
     assert_eq!(misses.all(), Vec::<String>::new());
 }
@@ -267,4 +297,40 @@ fn the_settled_day_header_is_the_dashboards_in_both_reply_orders() {
         assert_eq!(settled(Some(Day::NewYear), last), plain);
     }
     assert!(misses.all().is_empty());
+}
+
+#[test]
+fn the_tool_close_target_follows_the_mirrored_dialog_once() {
+    let misses = Misses::default();
+    let answers = Answers::read(&replies(), &misses);
+    let look = Look {
+        theme: Theme::new(Appearance::Light, Design::Soft, None),
+        scale: 1.25,
+        locale: "ar".into(),
+        flow: Flow::RightToLeft,
+    };
+    let mut window = Dashboard::default();
+    let mut stage = window.open(&look, &answers).unwrap();
+    let clock = Clock::at_moment(Duration::ZERO);
+    let frame:Json=r#"{"page":"history","dialog":{"kind":"logs","waiting":true,"query":"example"},"hover":"dialog.close"}"#.parse().unwrap();
+    let mut notes = vec![];
+    window
+        .put(
+            &mut stage,
+            &look,
+            Frame(&frame),
+            &clock,
+            &answers,
+            &mut notes,
+        )
+        .unwrap();
+    let rect = |key: &str| {
+        stage
+            .tree
+            .pixels(stage.named.iter().find(|(k, _)| k == key).unwrap().1)
+    };
+    let d = rect("dialog.window");
+    let at = rect("dialog.close");
+    assert!(at.x >= d.x && at.x + at.w <= d.x + d.w / 2, "{d:?} {at:?}");
+    assert!(notes.is_empty(), "{notes:?}");
 }

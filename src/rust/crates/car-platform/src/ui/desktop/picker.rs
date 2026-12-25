@@ -67,31 +67,7 @@ impl Native {
                     save_as,
                     folder,
                 } => {
-                    let class = if save_as.is_some() {
-                        FileSaveDialog
-                    } else {
-                        FileOpenDialog
-                    };
-                    let dialog: IFileDialog = CoCreateInstance(&class, None, CLSCTX_INPROC_SERVER)?;
-                    dialog.SetTitle(&HSTRING::from(title))?;
-                    let mut opts = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
-                    if folder {
-                        opts |= FOS_PICKFOLDERS
-                    }
-                    // DashboardMaintenance.ExportDiagnostics rejects existing paths
-                    // itself. Never offer to replace a file on its behalf.
-                    if save_as.as_ref().is_some_and(|name| name.ends_with(".json")) && !folder {
-                        opts &= !FOS_OVERWRITEPROMPT;
-                        dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
-                            pszName: windows::core::w!("JSON (*.json)"),
-                            pszSpec: windows::core::w!("*.json"),
-                        }])?;
-                        dialog.SetDefaultExtension(windows::core::w!("json"))?;
-                    }
-                    dialog.SetOptions(opts)?;
-                    if let Some(name) = save_as {
-                        dialog.SetFileName(&HSTRING::from(name))?
-                    }
+                    let dialog = configure(title, save_as, folder)?;
                     dialog.Show(Some(owner))?;
                     let raw = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
                     let text = raw.to_string();
@@ -99,6 +75,69 @@ impl Native {
                     Ok(Picked::File(PathBuf::from(text?)))
                 }
             }
+        }
+    }
+}
+
+fn configure(
+    title: String,
+    save_as: Option<String>,
+    folder: bool,
+) -> windows::core::Result<IFileDialog> {
+    // SAFETY: the caller entered the apartment, and the shell copies the
+    // strings and filter before their backing storage goes away.
+    unsafe {
+        let class = if save_as.is_some() {
+            FileSaveDialog
+        } else {
+            FileOpenDialog
+        };
+        let dialog: IFileDialog = CoCreateInstance(&class, None, CLSCTX_INPROC_SERVER)?;
+        dialog.SetTitle(&HSTRING::from(title))?;
+        let mut opts = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
+        if folder {
+            opts |= FOS_PICKFOLDERS
+        }
+        // DashboardMaintenance.ExportDiagnostics rejects existing paths
+        // itself. Never offer to replace a file on its behalf.
+        if save_as.as_ref().is_some_and(|name| name.ends_with(".json")) && !folder {
+            opts &= !FOS_OVERWRITEPROMPT;
+            dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                pszName: windows::core::w!("JSON (*.json)"),
+                pszSpec: windows::core::w!("*.json"),
+            }])?;
+            dialog.SetDefaultExtension(windows::core::w!("json"))?;
+        }
+        dialog.SetOptions(opts)?;
+        if let Some(name) = save_as {
+            dialog.SetFileName(&HSTRING::from(name))?
+        }
+        Ok(dialog)
+    }
+}
+impl Native {
+    /// Read the configured shell object's flags and filter index before Show.
+    #[doc(hidden)]
+    pub fn file_options(self) -> Option<(bool, bool, bool, u32)> {
+        let Self::File {
+            title,
+            save_as,
+            folder,
+        } = self
+        else {
+            return None;
+        };
+        let _sta = crate::ui::Apartment::enter().ok()?;
+        let dialog = configure(title, save_as, folder).ok()?;
+        // SAFETY: the interface is alive in its creating apartment.
+        unsafe {
+            let flags = dialog.GetOptions().ok()?;
+            Some((
+                flags.contains(FOS_FORCEFILESYSTEM),
+                flags.contains(FOS_OVERWRITEPROMPT),
+                flags.contains(FOS_PICKFOLDERS),
+                dialog.GetFileTypeIndex().ok()?,
+            ))
         }
     }
 }

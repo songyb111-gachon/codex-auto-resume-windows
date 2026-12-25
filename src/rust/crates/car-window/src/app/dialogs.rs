@@ -2,6 +2,7 @@
 use super::*;
 use crate::page::{Ask, Key, ResultOf, measure};
 use car_ui::dialog::Session;
+mod editing;
 use ui::window::{Pointer, Press};
 #[derive(Default)]
 pub(super) struct Host {
@@ -18,6 +19,7 @@ struct Live {
 enum Kind {
     Native(mpsc::Receiver<desktop::Picked>, Box<dyn std::any::Any>),
     Own {
+        editing: Option<Box<editing::Editing>>,
         session: Rc<Session>,
         floats: Box<super::floating::Floating>,
         mail: Rc<RefCell<Mail>>,
@@ -29,6 +31,20 @@ enum Kind {
     },
 }
 impl Host {
+    pub(super) fn edit_menu(&mut self) {
+        if let Some(Live {
+            kind:
+                Kind::Own {
+                    editing: Some(edit),
+                    session,
+                    ..
+                },
+            ..
+        }) = &mut self.live
+        {
+            edit.menu(session);
+        }
+    }
     pub fn active(&self) -> bool {
         self.live.is_some()
     }
@@ -121,6 +137,8 @@ impl Host {
                             })
                             .unwrap()?;
                         Kind::Own {
+                            editing: (page == "tools")
+                                .then(|| Box::new(editing::Editing::new(&session))),
                             reader,
                             providers,
                             hover: None,
@@ -158,6 +176,7 @@ impl Host {
                 Err(_) => ResultOf::Unavailable,
             },
             Kind::Own {
+                editing,
                 session,
                 floats,
                 mail,
@@ -167,6 +186,9 @@ impl Host {
                 reader,
                 providers,
             } => {
+                if let Some(edit) = editing {
+                    edit.follow(session);
+                }
                 surface
                     .book
                     .dialog(live.page, live.key, session, None, data);
@@ -174,6 +196,11 @@ impl Host {
                 session.with_window(|w| events.extend(floats.events(w, w.dpi().scale())));
                 for event in events {
                     let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
+                    if let Some(edit) = editing
+                        && edit.before(session, &event)
+                    {
+                        continue;
+                    }
                     if session.checking()
                         && matches!(event, Event::Key(_) | Event::Pointer(_) | Event::Text(_))
                     {
@@ -331,6 +358,9 @@ impl Host {
                     }
                 }
                 if let Some(answer) = session.take(session.ticket) {
+                    // The input context owns the last window reference after
+                    // Session tears down the pair. Release the hold before restore.
+                    drop(editing.take());
                     live.focus = session.restore(&s.shell.tree);
                     ResultOf::Dialog(answer, session.checked())
                 } else {
@@ -403,6 +433,9 @@ impl Host {
                         .transpose()?;
                     if matches!(shown, Some(Shown::Yes)) {
                         session.with_window(|w| w.drawn());
+                    }
+                    if let Some(edit) = editing {
+                        edit.follow(session);
                     }
                     session.show()?;
                     session.with_dialog(|d| {
