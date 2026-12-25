@@ -4,15 +4,27 @@ use car_ui::render_job::Json;
 
 struct Recording(std::cell::Cell<Option<Output>>);
 impl Runner for Recording {
+    fn root(&self) -> std::path::PathBuf {
+        Default::default()
+    }
     fn accounts(&self) -> bool {
         false
     }
-    fn begin(&self, _: Request) -> Receiver<Event> {
-        let (tx, rx) = std::sync::mpsc::channel();
+    fn has_dashboard(&self) -> bool {
+        false
+    }
+    fn open_dashboard(&self, _: Option<&str>) -> bool {
+        false
+    }
+    fn listing(&self) -> Receiver<Output> {
+        let (tx, rx) = mpsc::channel();
         if let Some(answer) = self.0.take() {
-            let _ = tx.send(Event::End(answer));
+            let _ = tx.send(answer);
         }
         rx
+    }
+    fn install(&self, _: Request) -> runner::Install {
+        Box::new(|_| Output::default())
     }
 }
 
@@ -21,34 +33,21 @@ pub(crate) fn recorded(locale: &str, j: &Json) -> Option<Versions> {
     let chosen = j["selected"].as_u64().and_then(|n| usize::try_from(n).ok());
     let mut v = Versions::new(locale, Box::new(Recording(Default::default())));
     if j["waiting"] == true {
-        v.request = None;
+        v.asked = true;
         return Some(v);
     }
     if let Some(phase) = j["phase"].as_str() {
-        v.request = None;
+        // The install's own pages are the setup window's, and its render job draws them.
+        if phase != "confirm" {
+            return None;
+        }
+        v.asked = true;
         v.catalog = Some(parse::listing(listing, 0).ok()?);
         v.chosen = chosen;
         v.selected()?;
         v.accounts = j["accounts"] == true;
         v.observe = j["observe_only"] == true;
-        let lines = j["lines"].as_str().unwrap_or_default();
-        for line in lines.lines() {
-            v.run.line(line)
-        }
-        v.phase = match phase {
-            "confirm" => Phase::Confirm,
-            "progress" => Phase::Installing,
-            "finished" => {
-                let code = i32::try_from(j["code"].as_i64()?).ok()?;
-                v.ended(Output {
-                    end: End::Done(code),
-                    printed: lines.into(),
-                    errors: String::new(),
-                });
-                Phase::Finished
-            }
-            _ => return None,
-        };
+        v.phase = Phase::Confirm;
     } else {
         v.runner = Box::new(Recording(
             Some(Output {

@@ -3,6 +3,8 @@ use super::{
     layout::{self, Layout},
     tree::Tree,
 };
+#[cfg(test)]
+use crate::stage::Layer;
 use crate::{
     draw::{Frame, Interaction, MotionState},
     halo::Halo,
@@ -17,11 +19,13 @@ use crate::{
     words,
 };
 use car_machine::{caught::catch, json::Value};
+#[cfg(not(test))]
+use car_platform::ui::tray::layer::Layer;
 use car_platform::ui::{
     Drawn, Pixels,
     access::Act,
     edge::layer::Picture,
-    tray::layer::{Input, Kind, Layer},
+    tray::layer::{Input, Kind},
 };
 use car_surface::{popup::placement, wire::PopupView};
 use car_ui::{
@@ -682,3 +686,6 @@ fn row_menu_uses_the_visible_row_and_current_rise_in_both_directions() {
         assert_eq!(get(&call.action.request(), "args"), &decode(r#"["old",1]"#));
     }
 }
+
+#[cfg(test)]
+mod ledger;

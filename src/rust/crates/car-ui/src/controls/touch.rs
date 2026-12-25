@@ -417,6 +417,10 @@ impl Touch {
         self.live.holds(clock)
     }
 
+    pub fn shows_ring(&self, clock: &Clock) -> bool {
+        self.ringed() && !clock.hide_focus.get()
+    }
+
     /// Whether the ring is drawn round it.
     pub fn ringed(&self) -> bool {
         self.press.focus == Focus::Shown
@@ -481,3 +485,22 @@ impl Touch {
 #[cfg(test)]
 #[path = "touch_tests.rs"]
 mod tests;
+
+/// Observe before hit testing or consumption by a floating layer. A click
+/// on empty ground changes the ring without moving or blurring focus.
+pub fn cues(tree: &mut crate::tree::Tree, clock: &Clock, event: &car_platform::ui::window::Event) {
+    use car_platform::ui::{
+        frame::Look,
+        window::{Event, Pointer},
+    };
+    let hide = match event {
+        Event::Pointer(Pointer::Down { .. })
+        | Event::Caption(_, Look::Down)
+        | Event::Menu(Some(_)) => true,
+        Event::Key(k) if k.down => false,
+        _ => return,
+    };
+    if clock.hide_focus.replace(hide) != hide {
+        tree.change_all(Change::Look)
+    }
+}

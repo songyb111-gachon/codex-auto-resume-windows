@@ -368,3 +368,60 @@ fn update_supplies_the_look_before_another_poll_without_replacing_the_editors() 
         assert!(std::mem::take(&mut book.look_changed));
     }
 }
+
+#[test]
+fn ledger_page_editor_returns_only_to_the_asked_field() {
+    use car_ui::edit::{Action, Editor, Field, Kind, TextField};
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let room = Room {
+        width: 600,
+        height: 450,
+        scale: 1.,
+        flow: Flow::LeftToRight,
+    };
+    let mut editor = Editor::new(Field::new(Kind::Line, ""));
+    editor.load("abc");
+    let mut tree = Tree::new(Style::default(), Some(Box::new(editor.clone())));
+    let id = tree.root();
+    let other = tree
+        .add(id, Style::default(), Some(Box::new(editor)))
+        .unwrap();
+    let mut v = View {
+        tree: &mut tree,
+        host: id,
+        nodes: &mut Nodes::default(),
+        data: &Data::default(),
+        locale: "en",
+        theme: &Theme::new(Appearance::Light, Design::Soft, None),
+        clock: &Clock::new(Motion::Nothing),
+        room,
+        measure: measure(&setter, room),
+        plug: &Plug,
+    };
+    for mouse in [None, Some(car_platform::ui::Point::new(10., 12.))] {
+        let event = Event::Menu(mouse);
+        assert_eq!(v.edit_menu(id, &event), car_ui::edit::Reply::Menu);
+        assert_eq!(v.nodes.menu_request.take().unwrap().0, id);
+        for target in [other, id] {
+            v.nodes.menu_choice = Some((id, Action::All));
+            assert_eq!(
+                v.edit_menu(target, &event),
+                if target == id {
+                    car_ui::edit::Reply::Taken
+                } else {
+                    car_ui::edit::Reply::Menu
+                }
+            );
+        }
+        assert_eq!(v.tree.get::<Editor>(id).unwrap().selection().range(), 0..3);
+        assert!(
+            v.tree
+                .get::<Editor>(other)
+                .unwrap()
+                .selection()
+                .range()
+                .is_empty()
+        );
+    }
+}

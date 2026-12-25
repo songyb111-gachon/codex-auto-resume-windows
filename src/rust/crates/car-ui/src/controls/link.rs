@@ -115,7 +115,7 @@ impl Widget for Link {
                 with.painter.fill(under, ink.at(shown));
             }
         }
-        if self.touch.ringed() {
+        if self.touch.shows_ring(with.clock) {
             // Soft.FocusRing, the older ring: its line 2 out from a pixel round the words, on a corner half as round.
             let theme = with.skin.theme();
             let ring = block.grown(1.0 / scale + RING_GAP);

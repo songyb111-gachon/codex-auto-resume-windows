@@ -269,6 +269,7 @@ impl Native {
             clock,
             ..
         } = &mut *s;
+        car_ui::controls::touch::cues(&mut view.tree, clock, event);
         if let Event::Caption(button, look) = *event
             && let Some(i) = COMMANDS.iter().position(|b| *b == button)
         {

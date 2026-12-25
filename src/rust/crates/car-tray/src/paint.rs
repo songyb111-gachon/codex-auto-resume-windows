@@ -1,15 +1,18 @@
 //! GDI measures the plan in device pixels. DirectWrite draws the same faces.
 //! Recorded plan comparisons supply their own Measure and never need a desktop.
+#[cfg(test)]
+use crate::stage::desktop;
 use crate::{menu, plan::*, wire::text};
 use car_machine::json::Value;
+#[cfg(not(test))]
+use car_platform::ui::{desktop, screen::Screens};
 use car_platform::{
     registry::{KEY_READ, Open, Root, TYPE_DWORD, Value as Stored, WinRegistry},
     ui::{
-        desktop,
         dpi::PerMonitor,
         edge::layer::Picture,
         painter::{Bitmap, Ground},
-        screen::{Monitor, Screens},
+        screen::Monitor,
         text::{Reading, Style, Typesetter, Weight},
         *,
     },
@@ -26,6 +29,16 @@ pub fn pointer() -> (i32, i32) {
     let p = desktop::pointer();
     (p.x, p.y)
 }
+#[cfg(test)]
+pub fn screen(_: BoxPx) -> Drawn<Monitor> {
+    Ok(Monitor {
+        whole: Pixels::new(0, 0, 1440, 1000),
+        work: Pixels::new(0, 0, 1440, 940),
+        dpi: dpi::Dpi::new(96),
+        first: true,
+    })
+}
+#[cfg(not(test))]
 pub fn screen(anchor: BoxPx) -> Drawn<Monitor> {
     let _dpi = PerMonitor::enter();
     Screens::now().of(pixels(anchor)).copied().ok_or(DrawError {
@@ -89,6 +102,7 @@ pub fn appearance(settings: &Value) -> Appearance {
         Appearance::Contrast(c)
     } else if preference == "dark"
         || (preference != "light"
+            && !cfg!(test)
             && matches!(
                 Open::read(
                     &reg,
@@ -118,17 +132,13 @@ pub struct Canvas {
 }
 impl Canvas {
     pub fn new(locale: &str, settings: &Value, letters: &str) -> Drawn<Self> {
-        let reg = WinRegistry::current_user();
+        #[cfg(not(test))]
+        let size = car_platform::registry_reads::text_size(&WinRegistry::current_user());
+        #[cfg(test)]
+        let size = crate::stage::TEXT.get();
         let appearance = appearance(settings);
         let design = Design::named(text(settings, "design")).unwrap_or_default();
-        Self::fixed(
-            locale,
-            appearance,
-            design,
-            car_platform::registry_reads::text_size(&reg),
-            letters,
-            None,
-        )
+        Self::fixed(locale, appearance, design, size, letters, None)
     }
     pub(crate) fn fixed(
         locale: &str,

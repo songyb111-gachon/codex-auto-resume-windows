@@ -5,6 +5,7 @@ pub mod archive;
 pub mod carrier;
 #[cfg(test)]
 mod contracts;
+pub mod dashboard;
 pub mod flow;
 mod folder;
 pub mod handover;

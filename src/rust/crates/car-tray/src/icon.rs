@@ -1,5 +1,7 @@
 //! The shell callbacks and motion clock of TrayIcon.cs. Timers 1, 2 and 3
 //! keep the second, the current frame cadence and the hover probe separate.
+#[cfg(test)]
+use crate::stage::{Image, Placement, Tray, desktop, presence};
 use crate::{
     pump::Actions,
     wire::{get, text},
@@ -10,13 +12,18 @@ use car_machine::{
     caught::catch,
     json::{Str, Value},
 };
+use car_platform::ui::{
+    Pixels,
+    dpi::PerMonitor,
+    tray::{Change, Message},
+};
+#[cfg(not(test))]
 use car_platform::{
     presence,
     ui::{
-        Pixels, desktop,
-        dpi::PerMonitor,
+        desktop,
         taskbar::Icon as Image,
-        tray::{Change, Message, Placement, Tray},
+        tray::{Placement, Tray},
     },
 };
 use std::{

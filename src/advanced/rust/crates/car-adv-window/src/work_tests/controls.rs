@@ -401,3 +401,20 @@ fn regression_account_and_credit_confirm_the_row_that_was_visible() {
     send(&mut f, &d, Message::Press("family.now.0"));
     assert_eq!(get(&f.question.unwrap().1, "bucket"), "alpha");
 }
+
+#[test]
+fn ledger_field_menu_respects_the_pointer_and_leaves_the_hourly_timer_alone() {
+    use car_platform::ui::{Point, window::Event};
+    let mut f = crate::tests::loaded();
+    view(&Data::default(), &Advanced::default(), |v| {
+        f.limits(v, v.host);
+        let id = v.nodes.id("hourly").unwrap();
+        v.nodes.focused = Some(id);
+        let e = Event::Menu(Some(Point::new(5., 10.)));
+        assert!(!f.field_input(&e, None, v, &mut vec![]));
+        assert!(f.field_input(&e, Some("hourly"), v, &mut vec![]));
+        assert!(f.fields.hourly.is_none());
+        assert!(f.field_input(&Event::Menu(None), None, v, &mut vec![]));
+        assert!(f.fields.hourly.is_none());
+    });
+}

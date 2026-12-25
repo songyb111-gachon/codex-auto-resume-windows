@@ -32,7 +32,9 @@ use std::{
 };
 mod edition;
 mod fact;
+mod install;
 pub use fact::Fact;
+pub use install::{Ended, Setup};
 pub(crate) fn choice(part: car_ui::list::providers::Part) -> Option<usize> {
     if let car_ui::list::providers::Part::Choice(i) = part {
         Some(i)
@@ -49,6 +51,7 @@ pub enum Ask {
 pub enum ResultOf {
     Dialog(Outcome, Option<bool>),
     Windows(Picked),
+    Setup(Ended),
     Unavailable,
 }
 pub enum Message {
@@ -68,15 +71,12 @@ pub enum Work {
     Card,
     Read,
 }
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Installation {
+    #[default]
     Idle,
     Finished,
     Running,
-}
-pub enum Finish {
-    HandedOver,
-    OpenDashboard,
 }
 pub enum VersionFact {
     Installing,
@@ -87,7 +87,10 @@ pub enum Effect {
     Version(VersionFact),
     Demo(Box<crate::data::Demo>),
     DemoTick,
-    Finish(Finish),
+    /// The new version's Dashboard is open, or on its way: this one closes.
+    Close,
+    /// Run in the setup window, over this one. `Answered` says how it ended.
+    Setup(Key, Setup),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
     Call(Key, Call, Work),
@@ -119,7 +122,6 @@ pub trait Page {
     fn installation(&self) -> Installation {
         Installation::Idle
     }
-    fn dismiss_finish(&mut self) {}
     fn hidden(&mut self) {}
     fn dialog_access(
         &mut self,
@@ -200,6 +202,33 @@ pub struct View<'a> {
     pub plug: &'a dyn WindowPlug,
 }
 impl View<'_> {
+    /// First pass asks the host to track outside the tree borrow. On return,
+    /// commit through the same page logic as typing, including policy checks.
+    pub fn edit_menu(&mut self, id: NodeId, event: &Event) -> car_ui::edit::Reply {
+        use car_ui::{
+            edit::{Action, Reply},
+            menu::field::{self, FieldMenu},
+        };
+        let Event::Menu(mouse) = event else {
+            return Reply::Pass;
+        };
+        if let Some((target, action)) = self.nodes.menu_choice.take() {
+            if target == id {
+                field::apply(self.tree, id, action, self.nodes.owner);
+                if !matches!(action, Action::All | Action::Copy)
+                    || self.tree.get::<car_ui::edit::Editor>(id).is_some()
+                {
+                    return Reply::Taken;
+                }
+            }
+        } else if let Some(menu) =
+            FieldMenu::from_tree(self.tree, id, *mouse, self.room, self.nodes.owner)
+        {
+            self.nodes.menu_request = Some((id, menu));
+        }
+        // A request or selection alone must not schedule a numeric write.
+        Reply::Menu
+    }
     pub fn button(&mut self, parent: NodeId, key: Key, text: &str, weight: Weight) -> NodeId {
         let id = self
             .tree
@@ -264,7 +293,11 @@ pub struct Book {
     pub rebuild: bool,
     pub(crate) look_changed: bool,
     pub(crate) deferred_note: bool,
-    pub(crate) finished: Option<Finish>,
+    pub(crate) close: bool,
+    pub(crate) setup: Option<(Key, Key, Setup)>,
+    /// What the setup window over this one is at, and whether it is to close its finished page.
+    pub(crate) shown: Installation,
+    pub(crate) dismissed: bool,
     pub capture: Option<bool>,
     drag: Option<Key>,
     worker_busy: bool,
@@ -353,21 +386,19 @@ impl Book {
     pub fn dirty(&self) -> bool {
         self.pages.values().any(|p| p.dirty())
     }
+    /// The window that is up says it best; around it, the page that asked for it does.
     pub(crate) fn installation(&self) -> Installation {
+        if self.shown != Installation::Idle {
+            return self.shown;
+        }
         self.pages
             .values()
             .map(|p| p.installation())
             .max()
-            .unwrap_or(Installation::Idle)
+            .unwrap_or_default()
     }
     pub(crate) fn dismiss_finish(&mut self) {
-        for p in self
-            .pages
-            .values_mut()
-            .filter(|p| p.installation() == Installation::Finished)
-        {
-            p.dismiss_finish()
-        }
+        self.dismissed = self.shown == Installation::Finished
     }
     pub fn note(&self) -> bool {
         self.deferred_note || self.pages.values().any(|p| p.reopen_note())
@@ -606,7 +637,8 @@ impl Book {
                     d.ask(Read::Status);
                 }
                 Effect::Refresh => d.f5(),
-                Effect::Finish(f) => self.finished = Some(f),
+                Effect::Close => self.close = true,
+                Effect::Setup(key, setup) => self.setup = Some((k, key, setup)),
                 Effect::Supplements => d.diagnostics(),
                 Effect::AfterChange => d.after_change(),
                 Effect::Section(section) => d.select_section(section),

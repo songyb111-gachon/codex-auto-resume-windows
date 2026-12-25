@@ -324,7 +324,7 @@ pub(crate) fn ring(
     rect: car_platform::ui::Rect,
     corner: Corner,
 ) {
-    if touch.ringed() {
+    if touch.shows_ring(with.clock) {
         with.skin.ring(with.painter, rect, corner);
     }
 }

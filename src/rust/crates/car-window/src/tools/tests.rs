@@ -2,7 +2,7 @@ use super::*;
 use crate::page::measure;
 use car_platform::ui::{Colour, Drawing, text::Reading};
 use car_ui::{
-    audit::{self, Checks},
+    audit::Checks,
     dialog::{self, Outcome},
     layout::Flow,
     theme::{Appearance, Design, SystemColours, Theme},
@@ -52,8 +52,7 @@ pub(crate) fn checks(d: &Dialog, setter: &Typesetter, skin: &Skin) -> Vec<String
         }
         c.walk(&d.tree, &order, back);
     }
-    c.lines
-        .extend(audit::audit("tools", &d.tree, skin, m, d.room.flow));
+    c.tree("tools", &d.tree, skin, m, d.room.flow);
     c.lines
 }
 pub(crate) fn matrix(mut test: impl FnMut(&str, &Typesetter, Room, &Skin) -> Vec<String>) {
@@ -252,7 +251,6 @@ impl Harness {
             reading: &mut self.reads,
             saving: &mut self.saved,
             close: false,
-            progress: None,
             cursor: None,
         };
         p.turn(&mut t);
@@ -306,21 +304,30 @@ fn taking_words_away_also_works_after_waiting() {
 }
 
 #[test]
-fn the_progress_card_lasts_until_the_finished_page_yields_to_another_installer() {
-    struct Job(Installation);
+fn the_install_is_the_setup_windows_and_yields_to_another_installer() {
+    struct Job(Installation, bool);
     impl Pane for Job {
         fn installation(&self) -> Installation {
             self.0
         }
-        fn finish(&mut self, _: ResultOf, _: &Data, _: &mut Vec<Effect>) {
-            self.0 = match self.0 {
-                Installation::Idle => Installation::Running,
-                Installation::Running => Installation::Finished,
-                Installation::Finished => panic!("must not launch another Dashboard"),
+        fn finish(&mut self, a: ResultOf, _: &Data, _: &mut Vec<Effect>) {
+            self.0 = match (self.0, a) {
+                (Installation::Idle, ResultOf::Dialog(..)) => {
+                    self.1 = true;
+                    Installation::Running
+                }
+                (Installation::Running, ResultOf::Setup(ended)) => {
+                    assert!(ended.taken);
+                    Installation::Idle
+                }
+                _ => panic!("a second install"),
             }
         }
         fn reopen(&self) -> bool {
-            true
+            self.0 == Installation::Running
+        }
+        fn setup(&mut self) -> Option<Setup> {
+            std::mem::take(&mut self.1).then(|| Setup::new("".as_ref(), "2", None, |_| 0))
         }
         fn build(&mut self, _: &Typesetter, _: Measuring<'_>, _: Room, _: &Skin) -> Drawn<Dialog> {
             unreachable!()
@@ -331,26 +338,26 @@ fn the_progress_card_lasts_until_the_finished_page_yields_to_another_installer()
     }
     let mut t = Tools::default();
     let mut out = vec![];
-    t.open("versions", Job(Installation::Idle), &mut out);
-    let answer = |t: &mut Tools, out: &mut Vec<Effect>| {
+    t.open("versions", Job(Installation::Idle, false), &mut out);
+    let answer = |t: &mut Tools, a: ResultOf, out: &mut Vec<Effect>| {
         out.clear();
-        t.receive(
-            Message::Answered("versions", ResultOf::Dialog(Outcome::Done, None)),
-            &Data::new(),
-            out,
-        );
+        t.receive(Message::Answered("versions", a), &Data::new(), out);
     };
-    answer(&mut t, &mut out);
+    answer(&mut t, ResultOf::Dialog(Outcome::Accept, None), &mut out);
     assert!(matches!(
         out.as_slice(),
-        [Effect::Version(VersionFact::Installing), Effect::Ask(..)]
+        [
+            Effect::Version(VersionFact::Installing),
+            Effect::Setup("versions", _)
+        ]
     ));
     assert!(t.working());
-    t.dismiss_finish();
-    answer(&mut t, &mut out);
-    assert!(matches!(out.as_slice(), [Effect::Ask(..)]));
-    t.dismiss_finish();
-    answer(&mut t, &mut out);
+    let ended = crate::page::Ended {
+        code: Some(0),
+        taken: true,
+        ..Default::default()
+    };
+    answer(&mut t, ResultOf::Setup(ended), &mut out);
     assert!(!t.working());
     assert!(matches!(
         out.as_slice(),
@@ -410,27 +417,24 @@ fn provider_writes_the_edit_and_a_save_press_reaches_the_pane_once() {
     );
 }
 #[test]
-fn the_shell_consumes_the_recorded_versions_handover_once() {
-    let recorded= r#"{"listing":"version: 0.6.24 standard offered newer,release,kept\nversions: listed 0.6.23 standard - v0.6.2 v0.6.11-alpha","selected":0,"phase":"finished","lines":"pick: offered newer,release,kept\npick: handover 0.6.24 standard 0","code":17}"#.parse().unwrap();
+fn the_shell_consumes_a_handover_once() {
     let mut tools = Tools::default();
+    let mut h = Harness::default();
     let mut out = vec![];
-    tools.open(
-        "versions",
-        crate::versions::recorded("en", &recorded).unwrap(),
-        &mut out,
-    );
+    tools.open("versions", crate::versions::tests::handed(&mut h), &mut out);
     out.clear();
-    assert!(tools.installation() == Installation::Finished);
+    assert!(tools.installation() == Installation::Running);
     for _ in 0..2 {
+        let ended = crate::page::Ended {
+            code: Some(car_installer::HANDED_OVER),
+            ..Default::default()
+        };
         tools.receive(
-            Message::Answered("versions", ResultOf::Dialog(Outcome::Accept, None)),
+            Message::Answered("versions", ResultOf::Setup(ended)),
             &Data::new(),
             &mut out,
         );
     }
-    assert!(matches!(
-        out.as_slice(),
-        [Effect::Finish(crate::page::Finish::HandedOver)]
-    ));
+    assert!(matches!(out.as_slice(), [Effect::Close]));
     assert!(!crate::versions::take_close());
 }

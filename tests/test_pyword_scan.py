@@ -68,11 +68,8 @@ SENTENCES = {
         "A: the setup window's milestone for the line an earlier version's own installer prints (Install another "
         "version...); matched, never shown",
     ("src/rust/crates/car-installer/src/progress.rs", "[ok] Bundled Python"):
-        "A: the same milestone in the Rust setup window; matched, never shown",
-    ("src/rust/crates/car-window/src/maintenance/progress.rs", "[ok] Bundled Python"):
-        "A: the same milestone in the Rust Dashboard's update; matched, never shown",
-    ("src/rust/crates/car-window/src/versions/progress.rs", "[ok] Bundled Python"):
-        "A: the same milestone in the Rust Dashboard's Install another version...; matched, never shown",
+        "A: the same milestone in the Rust setup window, which the Dashboard shows for its own runs too; matched, "
+        "never shown",
 }
 RUST_ROOTS = ("src/rust/crates", "src/advanced/rust/crates")
 NOT_SHIPPED = ("car-harness",)

@@ -1,5 +1,8 @@
 //! The bootstrap's last lines and exit code together decide what the window offers.
-use crate::display::Words;
+use crate::{
+    bootstrap::{End, Output},
+    display::Words,
+};
 
 pub(super) fn tail(output: &str, errors: &str) -> String {
     let text = format!("{output}\n{errors}").replace('\r', "");
@@ -63,6 +66,14 @@ impl Update {
             ..Default::default()
         }
     }
+    pub fn of(run: Output) -> Self {
+        match run.end {
+            End::Done(code) => Self::parse(code, &run.printed, &run.errors),
+            End::Running => Self::other("running", String::new()),
+            End::Incomplete => Self::other("incomplete", String::new()),
+            End::Failed => Self::other("failed", run.errors),
+        }
+    }
     pub fn parse(code: i32, stdout: &str, stderr: &str) -> Self {
         let printed = stdout.replace('\r', "");
         let last = |prefix: &str| {
@@ -110,24 +121,17 @@ impl Update {
                 .map(String::from),
         }
     }
-    pub fn installer_words(&self, w: &Words<'_>) -> String {
+    /// The code the setup window ends an update's run on: the window's own where the run has none to give.
+    pub fn ending(&self) -> i32 {
+        use car_installer::{HANDED_OVER, LATER, NOT_STARTED, STILL_RUNNING};
         match self.outcome {
-            "running" => w.s("installer.done.still_running"),
-            "incomplete" => w.s("installer.done.not_started"),
-            _ => {
-                let code = if self.code == 0 { 1 } else { self.code };
-                let mut s = w.field("installer.done.failed", "code", code);
-                let detail = match code {
-                    14 => w.s("installer.done.edition_kept"),
-                    40..=46 => w.s("installer.done.setup_stopped"),
-                    _ => self.detail.clone(),
-                };
-                if !detail.is_empty() {
-                    s.push_str("\r\n\r\n");
-                    s.push_str(&detail)
-                }
-                s
-            }
+            "installed" => 0,
+            "later" => LATER,
+            "handover" => HANDED_OVER,
+            "running" => STILL_RUNNING,
+            "incomplete" => NOT_STARTED,
+            _ if self.code == 0 => 1,
+            _ => self.code,
         }
     }
     pub fn fact(&self, w: &Words<'_>) -> String {

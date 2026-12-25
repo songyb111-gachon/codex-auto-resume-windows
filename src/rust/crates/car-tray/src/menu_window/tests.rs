@@ -133,3 +133,56 @@ fn both_menu_paths_take_the_same_snapshot_and_commands() {
     assert_eq!(menu::action(5, false), Some(Wire::DisarmPower));
     assert_eq!(menu::action(6, false), None);
 }
+
+#[test]
+fn ledger_menu_lifecycle() {
+    let icon = crate::stage::icon();
+    let c = &icon.content;
+    let entries = menu::items(&c.snapshot, &c.catalog, 0., true, true);
+    let clock = Clock::new(Motion::All);
+    let mut m = MenuWindow::open(entries, c, (900, 670), false, &clock).unwrap();
+    let frame = |m: &MenuWindow| m.pages[0].layer.frames.borrow().last().unwrap().1;
+    assert_eq!(frame(&m), 0);
+    clock.tick(Duration::from_millis(160));
+    m.pages[0]
+        .layer
+        .events
+        .borrow_mut()
+        .push_back(Input::Key(0x28));
+    m.tick(&clock).unwrap();
+    assert_eq!(frame(&m), 255);
+    assert!(m.pages[0].layer.focus.get().is_some());
+    m.pages[0]
+        .layer
+        .events
+        .borrow_mut()
+        .extend([Input::Key(13), Input::Key(13)]);
+    m.tick(&clock).unwrap();
+    assert_eq!(m.take(), Some(Outcome::Chosen(1)));
+    assert!(!m.visible() && !m.done() && m.pages[0].layer.closing.get());
+    clock.tick(Duration::from_millis(240));
+    m.tick(&clock).unwrap();
+    assert!(m.done() && m.take().is_none());
+}
+#[test]
+fn ledger_menu_english_fallback() {
+    let catalog = crate::stage::catalog("en");
+    for power in ["sleep", "hibernate", "shut_down", ""] {
+        for enabled in [true, false] {
+            let mut status = decode(r#"{"waiting":1,"running":2}"#);
+            set(&mut status, "enabled", enabled);
+            set(
+                &mut status,
+                "power_armed",
+                crate::wire::object([("action", power.into())]),
+            );
+            let labels = |words: &Value| {
+                menu::items(&status, words, 0., true, true)
+                    .into_iter()
+                    .skip(1)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(labels(&Value::Null), labels(&catalog));
+        }
+    }
+}

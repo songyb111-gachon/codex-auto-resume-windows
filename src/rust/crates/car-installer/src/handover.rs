@@ -33,7 +33,7 @@ pub fn run(kind: &str) -> i32 {
         return 1;
     };
     let words = look::Look::read(&home).words(false);
-    live::present(Window::new(flow, words), None, |f, updates| {
+    live::present(Window::new(flow, words), |f, updates| {
         relay(io::stdin().lock(), &f.facts.from, &f.facts.version, |s| {
             updates.line(s)
         })
@@ -43,7 +43,7 @@ pub fn run(kind: &str) -> i32 {
 fn flow(dir: &Path, home: &Path, kind: &str) -> Option<Flow> {
     let app = dir.join("app");
     Flow::handover(
-        look::facts(home, look::edition(&app), look::version(&app)),
+        look::installed(home, look::edition(&app), look::version(&app)),
         kind,
     )
 }
@@ -65,4 +65,37 @@ fn explicit_end_missing_end_and_malformed_end() {
             vec!["line".to_owned(), format!("update: handover - 1 {code}")]
         );
     }
+}
+#[test]
+fn the_installation_there_is_named_even_where_a_removal_was_interrupted() {
+    use crate::{Edition, Mode};
+    let dir = crate::folder::Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-hand-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let (home, payload) = (dir.path.join("home"), dir.path.join("payload"));
+    for (root, version) in [(&home, "0.6.26"), (&payload, "0.6.29")] {
+        let plugin = root.join("app/.codex-plugin");
+        std::fs::create_dir_all(&plugin).unwrap();
+        let text = format!(r#"{{"version":"{version}"}}"#);
+        std::fs::write(plugin.join("plugin.json"), text).unwrap();
+    }
+    std::fs::write(home.join(".codex-auto-resume-removing"), "").unwrap();
+    for (kind, another) in [("update", false), ("another", true), ("install", true)] {
+        let f = flow(&payload, &home, kind).unwrap();
+        assert_eq!((f.mode, f.another, f.relay), (Mode::Update, another, true));
+        assert_eq!(
+            (f.facts.from.as_str(), f.facts.version.as_str()),
+            ("0.6.26", "0.6.29")
+        );
+        assert_eq!(f.facts.installed, Some(Edition::Standard));
+    }
+    assert!(flow(&payload, &home, "later").is_none());
+    std::fs::remove_dir_all(home.join("app")).unwrap();
+    let f = flow(&payload, &home, "install").unwrap();
+    assert!(f.facts.from.is_empty() && f.facts.installed.is_none());
 }

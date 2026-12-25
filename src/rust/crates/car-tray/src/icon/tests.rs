@@ -93,3 +93,45 @@ fn the_brand_clock_has_ninety_six_steps_and_the_three_cadences() {
         assert_eq!(frames.compose(pos, head).unwrap().len(), 16 * 16 * 4);
     }
 }
+
+#[test]
+fn ledger_flyout_gates_frames() {
+    let mut icon = crate::stage::icon();
+    icon.motion.frames = Some(IconFrames::new(16, ICON_MOTION.at("tray_fine").i(), day()).unwrap());
+    for (hidden, reduced, pace) in [
+        (true, false, false),
+        (false, false, true),
+        (false, true, false),
+        (true, false, false),
+    ] {
+        icon.placement.hidden = hidden;
+        crate::plan::set(&mut icon.content.settings, "reduce_motion", reduced);
+        icon.refresh(false);
+        assert_eq!(icon.motion.moving, pace);
+        assert_eq!(icon.motion.pace.is_some(), pace);
+    }
+}
+#[test]
+fn ledger_icon_bgra_matches_reference() {
+    // FNV-1a of each 16px BGRA frame from ui.tray.motion.IconFrames.compose,
+    // tray_fine, no day motif. Intercept only the final HICON allocation.
+    let mut motion = Motion {
+        frames: Some(IconFrames::new(16, ICON_MOTION.at("tray_fine").i(), None).unwrap()),
+        ..Default::default()
+    };
+    for (state, age, moving, expected) in [
+        ("watching", 0., true, 0xc34333fb1a4f2280),
+        ("recovering", 521., true, 0xe48c7745b488589b),
+        ("failed", 711., true, 0xf49d25c838637145),
+        ("waiting", 700., false, 0xe05aaf3b591dc0c9),
+    ] {
+        motion.state = state;
+        motion.moving = moving;
+        let bytes = motion.pixels(age).unwrap().unwrap().0;
+        let fingerprint = bytes.iter().fold(0xcbf29ce484222325u64, |h, &v| {
+            (h ^ u64::from(v)).wrapping_mul(0x100000001b3)
+        });
+        assert_eq!(fingerprint, expected, "{state}");
+        assert!(motion.pixels(age).unwrap().is_none());
+    }
+}

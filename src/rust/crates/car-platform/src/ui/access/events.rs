@@ -204,6 +204,9 @@ fn compared(key: Key, old: &Said<'_>, new: &Said<'_>, tales: &mut Vec<Tale>) {
         }
     }
     for id in TOLD {
+        if new.quiet_value && id == windows::Win32::UI::Accessibility::UIA_ValueValuePropertyId {
+            continue;
+        }
         let (before, now) = (property(old, id), property(new, id));
         if before != now {
             tales.push(Tale::Property {
@@ -279,4 +282,23 @@ fn popup_events_have_their_native_ids() {
         Popup::TipClosed(k).message(),
         (k, UIA_EVENT_ID(20001), None)
     );
+}
+
+#[test]
+fn ledger_popup_countdown() {
+    use super::{Edit, Role, Value};
+    for role in [Role::Row, Role::Text] {
+        let mut old = Said::new(role, "Example");
+        old.live = Live::Polite;
+        old.quiet_value = true;
+        old.value = Value::Text("0:42".into(), Edit::ReadOnly);
+        let mut new = old.clone();
+        new.value = Value::Text("0:41".into(), Edit::ReadOnly);
+        let mut told = vec![];
+        compared(Key(3), &old, &new, &mut told);
+        assert!(told.is_empty(), "{told:?}");
+        new.name = "Changed".into();
+        compared(Key(3), &old, &new, &mut told);
+        assert!(told.contains(&Tale::Said(Key(3))));
+    }
 }

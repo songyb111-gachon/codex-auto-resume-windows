@@ -22,28 +22,31 @@ pub struct Core {
     free: Release,
 }
 
+fn companion(
+    executable: &std::path::Path,
+) -> (
+    std::path::PathBuf,
+    windows::Win32::System::LibraryLoader::LOAD_LIBRARY_FLAGS,
+) {
+    (
+        executable.with_file_name(DLL),
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
+    )
+}
 impl Core {
     pub fn load() -> Result<Self, String> {
         // SAFETY: restrict subsequent loads before resolving any host import.
         unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) }
             .map_err(|e| format!("SetDefaultDllDirectories error {}", e.code().0 & 0xffff))?;
-        let file = env::current_exe()
-            .map_err(|e| e.to_string())?
-            .with_file_name(DLL);
+        let (file, flags) = companion(&env::current_exe().map_err(|e| e.to_string())?);
         if !file.is_absolute() || !file.is_file() {
             return Err("no such file".into());
         }
         let wide: Vec<_> = file.as_os_str().encode_wide().chain(Some(0)).collect();
         // SAFETY: terminated absolute path to our own companion. Only its
         // directory and System32 can supply imports. No FreeLibrary on success.
-        let module = unsafe {
-            LoadLibraryExW(
-                PCWSTR(wide.as_ptr()),
-                None,
-                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
-            )
-        }
-        .map_err(|e| format!("LoadLibraryExW error {}", e.code().0 & 0xffff))?;
+        let module = unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None, flags) }
+            .map_err(|e| format!("LoadLibraryExW error {}", e.code().0 & 0xffff))?;
         macro_rules! export {
             ($name:literal, $ty:ty) => {{
                 // SAFETY: the six fixed NUL-terminated names and exact function
@@ -166,4 +169,13 @@ mod tests {
         assert_eq!(core.next(1), None);
         assert_eq!(*RELEASED.lock().unwrap(), [3, 0, 1, 1, usize::MAX]);
     }
+}
+
+#[test]
+fn ledger_core_companion_is_absolute_and_searches_only_beside_it_and_system32() {
+    let exe = env::current_exe().unwrap();
+    let (path, flags) = companion(&exe);
+    assert!(path.is_absolute());
+    assert_eq!(path, exe.parent().unwrap().join("car_core.dll"));
+    assert_eq!(flags.0, 0x100 | 0x800);
 }

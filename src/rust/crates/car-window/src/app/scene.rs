@@ -218,6 +218,39 @@ impl Surface<'_> {
         s.hero = hero;
         s.focus_page(&data.page, By::Pointer);
     }
+    /// Release the owner borrow while the field menu pumps window messages.
+    pub(super) fn route_with_menu(
+        &mut self,
+        state: &RefCell<Scene>,
+        window: &Window,
+        data: &Data,
+        event: &Event,
+        target: Option<crate::page::Key>,
+    ) -> bool {
+        let used = self.route(&mut state.borrow_mut(), data, event, target);
+        let request = state.borrow_mut().shell.nodes.menu_request.take();
+        if let Some((id, menu)) = request {
+            let menu_clock = {
+                let mut s = state.borrow_mut();
+                let Scene {
+                    shell,
+                    router,
+                    clock,
+                    ..
+                } = &mut *s;
+                router.focus(shell, clock, id, By::Pointer);
+                clock.for_menu()
+            };
+            if let Ok(Some(choice)) = menu.track(window, self.skin.theme(), self.locale, menu_clock)
+            {
+                let mut s = state.borrow_mut();
+                s.shell.nodes.menu_choice = Some((id, choice));
+                self.route(&mut s, data, event, target);
+                s.shell.nodes.menu_choice = None;
+            }
+        }
+        used
+    }
     pub(super) fn route(
         &mut self,
         s: &mut Scene,

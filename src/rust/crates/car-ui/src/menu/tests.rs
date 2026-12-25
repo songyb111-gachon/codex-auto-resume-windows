@@ -145,3 +145,109 @@ fn two_menu_geometries() {
     let low = Pixels::new(100, 470, 100, 24);
     assert_eq!(soft.beside(a, low, (160, 80), Flow::LeftToRight, 1.).y, 419);
 }
+
+#[test]
+fn ledger_tray_has_only_its_fill_and_hairline() {
+    use crate::{
+        paint::Skin,
+        theme::{Appearance, Design, TextSize, Theme},
+    };
+    use car_platform::ui::{
+        Colour, Drawing,
+        painter::{Bitmap, Ground},
+        text::{Reading, Typesetter},
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let clock = Clock::new(Motion::Nothing);
+    for appearance in [Appearance::Dark, Appearance::Light] {
+        let skin = Skin::new(&drawing, Theme::new(appearance, Design::Soft, None));
+        let mut image = Bitmap::new(&drawing, 180, 140, 1., Ground::Clear).unwrap();
+        let rect = Rect::new(40., 40., 100., 60.);
+        let mut render = |menu: Option<Menu>| {
+            image
+                .draw(|p| {
+                    p.clear(Colour::default());
+                    if let Some(menu) = menu {
+                        menu.paint(
+                            &Paint {
+                                painter: p,
+                                skin: &skin,
+                                setter: &setter,
+                                clock: &clock,
+                                flow: Flow::LeftToRight,
+                                text: TextSize::default(),
+                                ground: skin.colour(Token::Canvas),
+                            },
+                            rect,
+                        );
+                    } else {
+                        skin.fill(p, rect, Corner::Card, skin.colour(Token::Card));
+                        skin.edge(p, rect, Corner::Card, skin.colour(Token::Line), 1.);
+                    }
+                })
+                .unwrap();
+            image.pixels().unwrap()
+        };
+        let expected = render(None);
+        let tray = render(Some(Menu::tray("", vec![], 16.)));
+        let row = render(Some(menu(vec![])));
+        assert!(row != expected);
+        assert_eq!(
+            tray.iter().zip(&expected).filter(|(a, b)| a != b).count(),
+            0
+        );
+    }
+}
+
+#[test]
+fn ledger_open_close_reverse_and_reduced() {
+    for tray in [false, true] {
+        let items = vec![Item::new("A", Some(Action::Command(1)))];
+        let mut m = if tray {
+            Menu::tray("", items, 16.)
+        } else {
+            menu(items)
+        };
+        let c = Clock::new(Motion::All);
+        m.show(&c, false);
+        let mut previous = (0, 6);
+        for t in 0..=160 {
+            c.tick(Duration::from_millis(t));
+            let frame = m.frame(&c, 1.5);
+            if t == 0 {
+                assert_eq!(frame, (0, 6))
+            }
+            assert!(frame.0 >= previous.0 && frame.1 <= previous.1);
+            if t == 80 {
+                assert!(frame.0 > 0 && frame.0 < 255)
+            }
+            previous = frame;
+        }
+        assert_eq!(previous, (255, 0));
+        m.close(&c);
+        for t in 161..=240 {
+            c.tick(Duration::from_millis(t));
+            assert_eq!(m.choose(&c, 0), Reply::Pass);
+            let frame = m.frame(&c, 1.5);
+            assert!(frame.0 <= previous.0 && frame.1 == 0);
+            if t == 200 {
+                assert!(frame.0 > 0 && frame.0 < 255)
+            }
+            previous = frame;
+        }
+        assert_eq!(previous, (0, 0));
+        m.show(&c, true);
+        c.tick(Duration::from_millis(300));
+        m.close(&c);
+        c.tick(Duration::from_millis(310));
+        m.show(&c, false);
+        assert_eq!(m.frame(&c, 1.5), (0, 6));
+        c.set_motion(Motion::Nothing);
+        m.show(&c, false);
+        assert_eq!(m.frame(&c, 1.5), (255, 0));
+        m.close(&c);
+        assert_eq!(m.frame(&c, 1.5), (0, 0));
+        assert_eq!(m.uses_native(true), !tray);
+    }
+}

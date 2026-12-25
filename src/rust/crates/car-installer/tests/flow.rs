@@ -140,6 +140,33 @@ fn unpack_does_not_swallow_removal_steps_and_counts_are_local() {
     assert_eq!(p.at, 0.99);
 }
 #[test]
+fn counted_progress_has_a_ceiling_and_keeps_the_step_that_earned_it() {
+    let f = Flow::update(Facts::default(), true);
+    let mut p = progress::Progress::new(&f);
+    let first = p.at;
+    let mut line = |s: &str| (p.line(f.mode, s), p.at);
+    // A count of a step that is not under way moves nothing, and is no line of the log either.
+    assert_eq!(line("progress: download 2/2"), (true, first));
+    assert_eq!(line("Downloading v2"), (false, 0.1));
+    for wrong in [
+        "progress: download 20/10",
+        "progress: download 0/0",
+        "progress: A 1/1",
+        "progress: download +1/4",
+        "progress: download 2/2147483648",
+    ] {
+        assert_eq!(line(wrong), (false, 0.1), "{wrong}");
+    }
+    assert_eq!(line("progress: verify 1/1"), (true, 0.1));
+    let (heard, at) = line("progress: download 1/2");
+    assert!(heard && (at - 0.175).abs() < 1e-9);
+    assert_eq!(line("progress: download 2/2"), (true, 0.25));
+    line("Asking github.com which release is newest");
+    assert_eq!(line("progress: download 1/2"), (true, 0.25));
+    line("Checking the installation");
+    assert_eq!(line("progress: check 9/9"), (true, 0.99));
+}
+#[test]
 fn refusal_and_notes() {
     for error in [0, 2, 3, 5, 225, 226, 1260, 4551, 77] {
         let lines = refusal(r"D:\Example\Setup.EXE", error, true);
@@ -156,6 +183,14 @@ fn refusal_and_notes() {
         "v1.2 - Changes\r\n\r\n• One more\r\n• Two here"
     );
     assert_eq!(notes::brief(&part, 2), "v1.2 - Changes\r\nOne more");
+    let part = notes::section(
+        "## v2.3\nwrong\n## v2 release\n\n- **One**\n  wrapped\n- [A](url) + `*`\n## v1\nold",
+        "2",
+    );
+    assert_eq!(
+        notes::readable(&part.unwrap()),
+        "v2 release\r\n\r\n• One wrapped\r\n• A + *"
+    );
     assert_eq!(
         relay(
             [Ok("codex-auto-resume-setup: ended -2".into())],

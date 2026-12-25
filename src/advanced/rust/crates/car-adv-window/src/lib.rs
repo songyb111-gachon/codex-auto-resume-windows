@@ -273,5 +273,21 @@ mod arguments {
         };
         assert_eq!((again.page, again.focus), (req.page, req.focus));
         assert!(parse(vec!["--unknown".into()]).is_err());
+        // The setup window's entries are the same in this edition: its program is the one Apps and a handover start.
+        for (line, code) in [
+            (vec!["--uninstall", "script"], 31),
+            (vec!["--uninstall-from", "home", "10"], 31),
+            (vec!["--uninstall"], 31),
+            (vec!["--setup-progress", "another"], 32),
+        ] {
+            let line: Vec<_> = line.into_iter().map(String::from).collect();
+            let ended = car_window::start::first(
+                &line,
+                |s, r| plug.argument(s, r),
+                |_| 31,
+                |kind| if kind == "another" { 32 } else { 0 },
+            );
+            assert_eq!(ended.err(), Some(code), "{line:?}");
+        }
     }
 }

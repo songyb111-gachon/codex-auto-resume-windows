@@ -1,5 +1,7 @@
 //! HostSurfaces and TrayIcon.
 //! Neither the icon nor an individual view runs a second event loop.
+#[cfg(test)]
+use crate::stage::desktop;
 use crate::{
     icon::{self, Content, Icon, Input},
     menu,
@@ -11,7 +13,9 @@ use crate::{
     words,
 };
 use car_machine::{caught::catch, json::Value};
-use car_platform::ui::{Drawn, Pixels, desktop, tray::Message};
+#[cfg(not(test))]
+use car_platform::ui::desktop;
+use car_platform::ui::{Drawn, Pixels, tray::Message};
 use car_ui::{
     clock::{Clock, Motion},
     theme::Appearance,
@@ -200,6 +204,8 @@ impl Host {
             }
             return;
         }
+        // Saver can change between the second tick and a click.
+        self.motion();
         let (Some(icon), Some(factory)) = (&mut self.icon, &self.factory) else {
             return;
         };
@@ -331,11 +337,12 @@ impl Host {
         icon.built(self.views.attention());
         let messages = icon.tray.take();
         for message in messages {
+            let Some(icon) = &mut self.icon else { break };
+            let input = icon.message(message, self.views.attention());
             if matches!(message, Message::Timer(1) | Message::Session(_)) {
                 self.motion()
             }
-            let Some(icon) = &mut self.icon else { break };
-            if let Some(input) = icon.message(message, self.views.attention()) {
+            if let Some(input) = input {
                 self.input(input)
             }
         }

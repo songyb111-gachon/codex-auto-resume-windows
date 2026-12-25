@@ -179,6 +179,8 @@ pub struct Said<'a> {
     pub ready: Ready,
     pub focus: Focus,
     pub live: Live,
+    /// Retain the current value for queries without announcing each clock tick.
+    pub quiet_value: bool,
     pub text: Option<Rc<document::Document>>,
 }
 
@@ -252,6 +254,7 @@ impl<'a> Said<'a> {
             ready: self.ready,
             focus: self.focus,
             live: self.live,
+            quiet_value: self.quiet_value,
             text: self.text,
         }
     }

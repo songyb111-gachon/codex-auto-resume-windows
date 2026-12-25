@@ -249,27 +249,6 @@ impl Page for Diagnostics {
             ),
         }
     }
-    fn dialog(
-        &mut self,
-        key: Key,
-        session: &car_ui::dialog::Session,
-        event: Option<&car_platform::ui::window::Event>,
-        d: &Data,
-        out: &mut Vec<Effect>,
-    ) {
-        if key == "install-wait" && event.is_none() {
-            self.maintenance.dialog(
-                session,
-                &Words {
-                    locale: &self.locale,
-                    data: d,
-                },
-                &mut self.compat,
-                &mut self.reads,
-                out,
-            )
-        }
-    }
     fn render(
         &mut self,
         _: car_ui::render_job::window::Frame<'_>,

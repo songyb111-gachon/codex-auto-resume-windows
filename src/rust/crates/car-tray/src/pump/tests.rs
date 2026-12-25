@@ -35,6 +35,9 @@ impl Core for Fake {
 #[derive(Default)]
 struct Seen(Vec<String>);
 impl Surfaces for Seen {
+    fn openings(&self) -> u64 {
+        self.0.len() as u64
+    }
     fn start(&mut self, e: &Value) {
         self.0.push(text(e, "edition").into())
     }
@@ -222,4 +225,68 @@ fn a_card_transition_precedes_the_acknowledgement_and_absent_cards_are_not_claim
         ]
     );
     log.flush(Duration::from_secs(1));
+}
+
+#[test]
+fn ledger_minute_and_whole_numbers() {
+    let mut ui = Seen::default();
+    let start = Instant::now();
+    let mut next = start + MINUTE;
+    let mut sent = vec![];
+    for (seconds, openings, wait) in [
+        (59, 1, 1),
+        (60, 2, 60),
+        (61, 3, 59),
+        (120, 4, 60),
+        (250, 5, 60),
+    ] {
+        ui.0.resize(openings, String::new());
+        let due = numbers_due(&mut next, start + Duration::from_secs(seconds), &ui, |a| {
+            sent.push(a)
+        });
+        assert_eq!(due, Duration::from_secs(wait));
+    }
+    assert_eq!(
+        sent,
+        [Action::Numbers(2), Action::Numbers(4), Action::Numbers(5)]
+    );
+    for n in [0, 7, 9_007_199_254_740_993u64] {
+        let message = encode(&Action::Numbers(n).request())
+            .unwrap()
+            .replace(' ', "");
+        assert_eq!(
+            message,
+            format!(r#"{{"action":"numbers","managed":0,"collections":0,"popups":{n}}}"#)
+        );
+    }
+}
+#[test]
+fn ledger_numbers_failure_does_not_break_actions() {
+    struct Refuse(mpsc::Sender<Action>);
+    impl Core for Refuse {
+        fn next(&self, _: u32) -> Option<String> {
+            None
+        }
+        fn stop(&self) -> i32 {
+            0
+        }
+        fn post(&self, a: Action) -> Value {
+            if matches!(a, Action::Numbers(_)) {
+                panic!("refused")
+            }
+            self.0.send(a).unwrap();
+            object([("ok", true.into())])
+        }
+    }
+    let (tx, rx) = mpsc::channel();
+    let a = Actions::isolated(Arc::new(Refuse(tx)));
+    a.post(Action::Numbers(3));
+    let limit = Duration::from_secs(3);
+    assert_eq!(
+        rx.recv_timeout(limit).unwrap(),
+        Action::Log("tray action failed (RuntimeError)".into())
+    );
+    a.post(Action::Stop);
+    assert_eq!(rx.recv_timeout(limit).unwrap(), Action::Stop);
+    a.log.flush(limit);
 }
