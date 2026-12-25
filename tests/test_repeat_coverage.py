@@ -133,13 +133,14 @@ def bridge(items: Items) -> None:
     folder = ROOT / "src" / "rust" / "crates" / "car-control" / "src"
     text = (folder / "commands.rs").read_text(encoding="utf-8")
     code = bare(text, rust=True)
-    found = []
-    for name in ("pub fn run(", "fn acting("):
-        start = code.index(name)
-        end = block_end(code, start)
-        # The arms of the one `match command`: at its own depth, which rustfmt writes eight spaces in.
-        found += re.findall(r'(?m)^ {8}((?:"[a-z-]+"(?:\s*\|\s*)?)+)\s*(?:if [^=]+)?=>', text[start:end])
-    core = [name for arm in found for name in re.findall(r'"([a-z-]+)"', arm)]
+    start = code.index("pub fn run(")
+    # The arms of the one `match command`: at its own depth, which rustfmt writes eight spaces in.
+    found = re.findall(r'(?m)^ {8}((?:Command::\w+(?:\s*\|\s*)?)+)\s*(?:if [^=]+)?=>', text[start:block_end(code, start)])
+    # What each is called on the wire: its one declaration.
+    declared = (folder / "bridge" / "command.rs").read_text(encoding="utf-8")
+    listed = re.search(r'(?ms)^commands! \{\s*(.*?)^\}', declared)
+    names = dict(re.findall(r'\b(\w+) => "([a-z-]+)"', listed.group(1) if listed else ""))
+    core = [names[each] for arm in found for each in re.findall(r'Command::(\w+)', arm)]
     words = (ROOT / "src/advanced/rust/crates/car-adv/src/vocabulary_gen.rs").read_text(encoding="utf-8")
     added = re.findall(r'\bBridgeCommand::\w+ => "([a-z-]+)"', words)
     if len(core) < 40 or len(added) < 30:

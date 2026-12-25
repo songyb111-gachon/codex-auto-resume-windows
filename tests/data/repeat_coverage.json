@@ -344,6 +344,8 @@
     "rust-thread: src/advanced/rust/crates/car-adv/src/report/github.rs | fed | thread::spawn": "excluded: one for each run of gh, one run at a time in a report; it ends when gh has read its input or has ended, and gh is ended at its time limit",
     "rust-thread: src/advanced/rust/crates/car-adv/src/surfaces.rs | bare | try_spawn_deep": "excluded: one at a time: an account switch is refused while another runs (switch_state)",
     "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | relay_thread | thread::spawn": "excluded: a launcher lives for one relay and ends",
-    "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | answer | thread::spawn": "excluded: a launcher lives for one relay and ends"
+    "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | answer | thread::spawn": "excluded: a launcher lives for one relay and ends",
+    "rust-thread: src/rust/crates/car-window/src/bridge.rs | start | thread::Builder::new": "excluded: the window's one owner of the pipe, once in a process",
+    "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | thread::Builder::new": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit"
   }
 }

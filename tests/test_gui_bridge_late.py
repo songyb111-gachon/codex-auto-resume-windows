@@ -543,11 +543,11 @@ class LateTests(unittest.TestCase):
         self.assertLess(int(kept) * 4, int(whole))
 
     def test_every_command_of_the_bridge_is_a_read_or_an_action(self):
-        core = (ROOT / "src/rust/crates/car-control/src/bridge.rs").read_text(encoding="utf-8")
+        core = (ROOT / "src/rust/crates/car-control/src/bridge/command.rs").read_text(encoding="utf-8")
         commands = []
-        for name in ("PLAIN", "WITH_ARGUMENT"):
-            listed = re.search(r"pub const %s: &\[&str\] = &\[(.*?)\];" % name, core, re.S).group(1)
-            commands += re.findall(r'"([a-z-]+)"', listed)
+        for name in ("plain", "argument"):
+            listed = re.search(r"(?m)^    %s \{\r?$(.*?)^    \}" % name, core, re.S).group(1)
+            commands += re.findall(r'=> "([a-z-]+)"', listed)
         self.assertGreater(len(commands), 40)
         bridge = guiscan.type_body("PersistentBridge")
         actions = re.findall(r'"([a-z-]+)"', re.search(r"string\[\] Actions =\s*\{(.*?)\};", bridge, re.S).group(1))
