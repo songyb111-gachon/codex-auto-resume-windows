@@ -40,7 +40,6 @@ pub mod control;
 pub mod courier;
 pub mod engine;
 pub mod evidence;
-pub mod hook;
 pub mod measure;
 #[cfg(feature = "soak-probe")]
 mod memprobe;
@@ -64,6 +63,7 @@ pub mod state {
 pub mod surfaces;
 
 pub use car_adv_codex::{autocheck, compatdata};
+pub use car_adv_hook::hook;
 use car_adv_machine::kept;
 #[cfg(test)]
 use car_adv_machine::reference as vocabulary_gen;

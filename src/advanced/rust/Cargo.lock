@@ -13,6 +13,7 @@ name = "car-adv"
 version = "0.0.0"
 dependencies = [
  "car-adv-codex",
+ "car-adv-hook",
  "car-adv-host",
  "car-adv-machine",
  "car-adv-platform",
@@ -66,6 +67,17 @@ dependencies = [
  "car-store",
  "car-surface",
  "rusqlite",
+]
+
+[[package]]
+name = "car-adv-hook"
+version = "0.0.0"
+dependencies = [
+ "car-adv-machine",
+ "car-codex",
+ "car-machine",
+ "car-platform",
+ "car-policy",
 ]
 
 [[package]]

@@ -133,7 +133,7 @@ SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::
 # Only extracted responsibilities move. Live composition stays with the engine.
 EXTRACTED = {
     MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform", POLICY: "car-adv-policy",
-    STORE: "car-adv-store", CODEX: "car-adv-codex",
+    STORE: "car-adv-store", CODEX: "car-adv-codex", HOOK: "car-adv-hook",
 }
 COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
 

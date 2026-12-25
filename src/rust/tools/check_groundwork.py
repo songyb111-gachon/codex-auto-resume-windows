@@ -92,13 +92,14 @@ STANDARD = {
 # Only the edition window needs car-ui and Direct2D.
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 ADVANCED = {
     "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
-                             "car-adv-codex"},
+                             "car-adv-codex", "car-adv-hook"},
     "car-adv-machine": {"car-machine"},
+    "car-adv-hook": {"car-adv-machine", "car-codex", "car-machine", "car-platform", "car-policy"},
     "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
                      "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
                      "car-surface"},

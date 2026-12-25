@@ -53,6 +53,14 @@ Both `cargo clippy -j 2 --locked --all-targets -- -D warnings` runs passed (stan
 
 Groundwork passed with 21 standard and 9 advanced packages. The final normal ratchet passed. Across the four units the edition went from 81/879/64/4 to 81/878/64/4, in TypeError, Raised, Py< and unsafe order. Standard rows and the standard Cargo.lock are unchanged.
 
+## 14. Hook
+
+`hook/{mod,format,handler}` move unchanged into car-adv-hook, rank 4, over car-adv-machine, car-codex, car-machine, car-platform and car-policy. `product/hook`, the live hands, stays in E. `car_adv::hook` is a re-export. No external dependency.
+
+Both locked all-target checks passed. The crate's own test 1, race_stophook 7, d15_engine 2 and r9_platform 2 passed. Placement 8 (rows unchanged), groundwork 21 and 10. All five planted faults were caught (root left out, wrong owner, second owner, dev edge up, writing call in handler.rs) and the tree was clean after them. Ratchet row 0/0/0/0, every other row unchanged.
+
+14 passed. diffs_advhook (claim, handler, plugin) ran 6 tests in 431 s, 1403 EQUAL, 0 INTENDED, 0 DIFFER and 0 STALE. Structure, repeat coverage and deep threads passed (64).
+
 ## Gains and retained behaviour
 
 - G1. Store builds without courier, Codex, engine or a report runner. The product supplies one live profile host while file handling stays with the store.

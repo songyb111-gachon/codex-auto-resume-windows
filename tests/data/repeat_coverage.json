@@ -337,7 +337,7 @@
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs | communicate | thread::spawn #2": "thread-child-output",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs | thread_start | try_spawn_deep": "thread-check-begun",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/wake.rs | thread_start | try_spawn_deep": "thread-check-begun",
-    "rust-thread: src/advanced/rust/crates/car-adv/src/hook/handler.rs | main_within | try_spawn_deep": "excluded: the Stop hook's process lives for one answer and ends",
+    "rust-thread: src/advanced/rust/crates/car-adv-hook/src/hook/handler.rs | main_within | try_spawn_deep": "excluded: the Stop hook's process lives for one answer and ends",
     "rust-thread: src/advanced/rust/crates/car-adv/src/measure_held.rs | add_all | try_spawn_deep": "excluded: only in a measurement a person asks for, at most four, each waited for before the measurement ends",
     "rust-thread: src/advanced/rust/crates/car-adv/src/report/flow.rs | start | try_spawn_deep": "excluded: one at a time: a report is refused while another is made or sent (inner.running)",
     "rust-thread: src/advanced/rust/crates/car-adv/src/report/github.rs | drained | thread::spawn": "excluded: two for each run of gh, one run at a time in a report, which waits until both have ended; past its time limit gh is ended, and each ends when the last program gh started lets go of its output",
