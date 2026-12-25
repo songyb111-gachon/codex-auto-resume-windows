@@ -264,7 +264,8 @@ def check_graph(root: Path, members: set[str], expected: dict[str, set[str]]) ->
         for package in meta["packages"]:
             name = package["name"]
             if name in expected and name not in {"car-adv", "car-adv-host", "car-adv-bin"}:
-                deps = {dep["name"] for dep in package["dependencies"]}
+                deps = {dep["name"] for dep in package["dependencies"]
+                        if not (name == "car-adv-window" and dep["kind"] == "build" and dep["name"] == "serde_json")}
                 if deps != expected[name]:
                     fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(expected[name])}")
         # the standard crates reached by path must have exactly the standard edges

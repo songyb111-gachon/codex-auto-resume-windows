@@ -387,8 +387,10 @@ def check_digests(standard: dict, advanced: Inventory) -> list:
 
 
 def _spells(haystack: str, name: str) -> bool:
+    if name not in haystack:
+        return False
     if name in (PACKAGE, SKILL, SENTINEL):
-        return name in haystack
+        return True
     return re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(name), haystack) is not None
 
 
@@ -599,7 +601,7 @@ def check_setups(standard_zip: bytes, advanced_zip: bytes, standard_setup: bytes
             continue
         if image[start:end] != archive:
             found.append("(h) the %s setup program does not carry the %s archive byte for byte" % (label, label))
-        if hashlib.sha256(archive).hexdigest().encode("utf-16-le") not in image[:start] + image[end:]:
+        if hashlib.sha256(archive).hexdigest().encode("ascii") not in image[:start] + image[end:]:
             found.append("(h) the %s setup program does not hold the %s archive's SHA-256" % (label, label))
         if label != "standard":
             continue

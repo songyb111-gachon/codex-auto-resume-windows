@@ -20,3 +20,6 @@ car-brand = { path = "../../../../rust/crates/car-brand" }
 car-machine = { path = "../../../../rust/crates/car-machine" }
 car-platform = { path = "../../../../rust/crates/car-platform", features = ["ui"] }
 car-words = { path = "../../../../rust/crates/car-words" }
+
+[build-dependencies]
+serde_json = { version = "1", default-features = false, features = ["std"] }

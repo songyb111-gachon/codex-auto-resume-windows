@@ -215,6 +215,24 @@ class TheReleaseChecksWhatItTakesTests(unittest.TestCase):
         with self.assertRaises(rust_release.NotThisTree):
             rust_release.check_launchers("advanced", legacy=given)       # the hook launcher is still the build's
 
+    def test_both_windows_and_the_shared_host_must_be_current_before_staging(self):
+        for edition in ("standard", "advanced"):
+            for folder, name in ((edition, rust_release.WINDOW_EXES[edition]), ("standard", rust_release.HOST_EXE)):
+                exe = rust_release.built(folder) / name
+                source = self.tree.root / (name + ".rs")
+                self.tree.write(source, "input")
+                self.tree.write(exe, "binary")
+                self.tree.write(exe.with_suffix(".d"), "%s: %s\n" % (_escaped(exe), _escaped(source)))
+                os.utime(exe, (BUILT, BUILT))
+                self.assertIsNone(rust_release.check_cargo_built(exe, rust_release.WORKSPACES[folder]))
+                os.utime(source, (LATER, LATER))
+                with self.subTest(edition=edition, name=name), self.assertRaises(rust_release.NotThisTree) as caught:
+                    rust_release.stage_edition(self.stage, edition, "1.2.3")
+                self.assertIn(name, str(caught.exception))
+                self.assertIn("changed after", str(caught.exception))
+                self.assertFalse(self.stage.exists())
+                os.utime(source, (OLD, OLD))
+
     def test_the_release_names_both_launchers_and_their_workspaces(self):
         self.assertEqual(rust_release.CARGO_LAUNCHERS, {MCP: "standard", HOOK: "advanced"})
         self.assertEqual(rust_release.HOOK_LAUNCHER, "codex-auto-resume-hook.exe")
@@ -225,7 +243,8 @@ class TheBuildHereTests(unittest.TestCase):
     since (a source edited after the build is the refusal above, and the test says so instead of failing)."""
 
     def test_the_launchers_cargo_built_here_are_taken(self):
-        for edition, name in (("standard", MCP), ("advanced", HOOK)):
+        for edition, name in (("standard", MCP), ("advanced", HOOK), ("standard", rust_release.HOST_EXE),
+                              *rust_release.WINDOW_EXES.items()):
             with self.subTest(edition=edition):
                 exe = rust_release.built(edition) / name
                 if not exe.is_file():

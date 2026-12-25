@@ -64,14 +64,14 @@ trap 'exit 130' INT TERM
 echo "scratch: $work ($([ "$keep" = 1 ] && echo "kept: --keep" || echo "removed when this script exits"))"
 rm -rf "$work/with" "$work/without" "$work/twice" "$work/elsewhere"
 mkdir -p "$work/with" "$work/without" "$work/twice"
-git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin | tar -x -C "$work/with"
-git -C "$repo" archive "$ref" "${prefix}rust" .codex-plugin | tar -x -C "$work/without"
+git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin assets/codex-auto-resume.ico | tar -x -C "$work/with"
+git -C "$repo" archive "$ref" "${prefix}rust" .codex-plugin assets/codex-auto-resume.ico | tar -x -C "$work/without"
 elsewhere="${CAR_REBUILD_ADVANCED_ELSEWHERE:-}"
 third="$work/elsewhere/a-much-longer-folder/than-the-first/checkout"
 if [ -n "$elsewhere" ]; then
     mkdir -p "$third"
     for folder in "$work/twice" "$third"; do
-        git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin | tar -x -C "$folder"
+        git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin assets/codex-auto-resume.ico | tar -x -C "$folder"
         test -d "$folder/${prefix}advanced/rust"
     done
 fi
@@ -97,14 +97,16 @@ else
 fi
 
 status=0
-# compare FIRST SECOND REQUIRED: every .exe and .dll of FIRST's release folder against SECOND's; REQUIRED must be one.
+# compare FIRST SECOND REQUIRED...: every .exe and .dll of FIRST's release folder against SECOND's; each REQUIRED must be present.
 compare() {
-    local names name a b
+    local names name a b required
     names="$(cd "$1/target/release" && ls *.exe *.dll)"
-    case " $(echo $names) " in
-        *" $3 "*) ;;
-        *) echo "MISSING   $3 is not among $1's binaries"; status=1 ;;
-    esac
+    for required in "${@:3}"; do
+        if [ ! -f "$1/target/release/$required" ]; then
+            echo "MISSING   $required is not among $1's binaries"
+            status=1
+        fi
+    done
     for name in $names; do
         a="$(sha256sum "$1/target/release/$name" | cut -d' ' -f1)"
         b="$(sha256sum "$2/target/release/$name" 2>/dev/null | cut -d' ' -f1 || true)"
@@ -112,12 +114,12 @@ compare() {
     done
 }
 echo "standard, with and without the advanced tree:"
-compare "$work/with/${prefix}rust" "$work/without/${prefix}rust" codex-auto-resume-mcp.exe
+compare "$work/with/${prefix}rust" "$work/without/${prefix}rust" codex-auto-resume-mcp.exe CodexAutoResumeSettings.exe CodexAutoResume.exe car-setup-carrier.exe
 echo "advanced, built twice ($([ -n "$elsewhere" ] && echo "in two folders" || echo "in one folder, from nothing")):"
-compare "$work/with/${prefix}advanced/rust" "$second" codex-auto-resume-hook.exe
+compare "$work/with/${prefix}advanced/rust" "$second" codex-auto-resume-hook.exe CodexAutoResumeSettingsAdvanced.exe
 if [ -n "$elsewhere" ]; then
     echo "advanced, built a third time in a deeper folder:"
-    compare "$work/with/${prefix}advanced/rust" "$third/${prefix}advanced/rust" codex-auto-resume-hook.exe
+    compare "$work/with/${prefix}advanced/rust" "$third/${prefix}advanced/rust" codex-auto-resume-hook.exe CodexAutoResumeSettingsAdvanced.exe
 fi
 checkouts=()
 for folder in "$work/with" "$work/without" "$work/twice" "$third"; do

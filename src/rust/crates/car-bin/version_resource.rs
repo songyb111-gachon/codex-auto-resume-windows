@@ -52,6 +52,7 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 "#;
 
 /// Writes the program's .res file into OUT_DIR and hands it to the linker for that program alone.
+#[allow(dead_code)] // window build scripts use version_info with their own manifest and icon
 fn link_version(fields: &Fields, program: Program<'_>, description: &str) {
     let (stem, file_name, dll) = match program {
         Program::Bin(name) => (name, format!("{name}.exe"), false),

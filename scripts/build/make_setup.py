@@ -3,30 +3,9 @@
     python scripts/build/make_setup.py [--edition standard|advanced] [--dist build/dist]
     python scripts/build/make_setup.py --check [--edition ...] [--dist ...]
 
-Each is src/setup/window/Setup.cs compiled around its edition's release archive: the ZIP's bytes, exactly as
-scripts/build/make_release.py wrote them, as the program's one managed resource, and their SHA-256 as a constant
-beside it. Double-clicked, it checks those bytes, unpacks them into a new folder of its own in the user's
-temporary folder, runs that archive's own Install.cmd there and removes the folder afterwards - so it installs
-what the ZIP installs, asking what the ZIP's Install.cmd asks, and ends with its exit code. make_release.py
-builds it right after the archive, from the very file it wrote, and writes a .sha256 beside it as it does for
-the archive.
-
-Double-clicked, it is a window (v0.6.16): the product's installer window, src/gui/InstallerWindow.cs and
-src/gui/InstallerFlow.cs, drawn with the settings window's own controls in its palette - the [installer], [controls] and
-[generated] groups of src/gui/window.sources, and src/gui/WindowJson.cs for the catalogs it reads - beside
-src/setup/window/SetupWindow.cs, which gives the window what a setup program has. So it is a Windows program, not a
-console one: with -Silent it shows nothing and asks nothing, as before.
-
-It is compiled the way scripts/build/make_gui.ps1 compiles the settings window: by the in-box C# compiler of .NET
-Framework 4.8, which every supported Windows has, for x64, with the product's icon and a version resource made
-from .codex-plugin/plugin.json, and then scripts/build/normalize_pe.py fixes the two fields the compiler stamps anew
-each run - so the same archive always gives the same bytes, and anyone can rebuild a published setup program
-from the published archive and compare. `--check` does that to what is in the dist folder: builds it again,
-compares, and holds the carried archive to the one beside it byte for byte. The manifest is embedded with CRLF
-line endings whatever the checkout wrote, since its bytes are part of the program's.
-
-The archive goes in unchanged, so the ZIP, its name and every published bootstrap that takes it are exactly
-what they were; this is one more file beside them.
+The Rust car-installer carrier links the unmodified ZIP as neutral RT_RCDATA 101 and verifies
+the compiled length and digest before unpacking and running Install.cmd. The published program
+and its sidecar can be checked without running it. --check relinks from the ZIP beside it.
 """
 from __future__ import annotations
 
@@ -35,8 +14,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import struct
-import subprocess
 import sys
 import tempfile
 
@@ -46,8 +23,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import legacy_bootstraps  # noqa: E402  (the version rule, `order`)
-import normalize_pe  # noqa: E402
 
+# The picture tools and historical source tests still read these until W5.
 SOURCE = "src/setup/window/Setup.cs"
 WINDOW = "src/setup/window/SetupWindow.cs"
 # What the setup program takes of the settings window's sources: the groups of src/gui/window.sources it is drawn with,
@@ -55,9 +32,9 @@ WINDOW = "src/setup/window/SetupWindow.cs"
 GROUPS = ("installer", "controls", "generated")
 JSON = "src/gui/WindowJson.cs"
 MANIFEST = "src/setup/window/setup.manifest"
-ICON = "assets/codex-auto-resume.ico"
-# The name of the one managed resource, the carried archive, as Setup.cs asks for it (Embedded.Resource).
+NATIVE_MANIFEST = "src/rust/crates/car-installer/setup.manifest"
 RESOURCE = "archive.zip"
+ICON = "assets/codex-auto-resume.ico"
 REFERENCES = ("System.dll", "System.IO.Compression.dll", "System.Drawing.dll", "System.Windows.Forms.dll")
 EDITIONS = ("standard", "advanced")
 # Each edition's file name, beside its archive's (scripts/release.json holds those). The release workflow
@@ -65,7 +42,6 @@ EDITIONS = ("standard", "advanced")
 NAMES = {"standard": "CodexAutoResume-Setup-v{version}.exe",
          "advanced": "CodexAutoResume-Advanced-Setup-v{version}.exe"}
 WORDS = {"standard": "Standard", "advanced": "Advanced"}
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def window_sources(root: Path = ROOT) -> list:
@@ -150,7 +126,7 @@ def embedded_source(archive_name: str, data: bytes) -> str:
 
 
 def manifest_bytes(root: Path = ROOT) -> bytes:
-    """src/setup/window/setup.manifest as it is embedded: with CRLF line endings, however it was checked out."""
+    """The picture shim manifest with CRLF line endings, however it was checked out."""
     return (root / MANIFEST).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
 
 
@@ -162,68 +138,55 @@ def _said(raw: bytes) -> str:
 
 
 def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROOT) -> Path:
-    """Compile the edition's setup program around `archive` into `out`, reproducibly; its path."""
+    """Build the native carrier around this exact ZIP. Cargo tracks the constants as well as the resource."""
+    import rust_release
+
     if edition not in EDITIONS:
         raise SystemExit("no edition named %s" % edition)
-    csc = compiler()
-    archive, out = Path(archive), Path(out)
+    legacy_bootstraps.order(version)
+    archive, out = Path(archive).resolve(), Path(out)
     data = archive.read_bytes()
-    out.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(data).hexdigest()
     exe = out / setup_name(edition, version)
-    with tempfile.TemporaryDirectory(prefix="setup-exe-") as work:
-        work = Path(work)
-        info = work / "Setup.VersionInfo.cs"
-        info.write_bytes(version_source(edition, version, root).encode("ascii"))
-        embedded = work / "Setup.Embedded.cs"
-        embedded.write_bytes(embedded_source(archive.name, data).encode("ascii"))
-        manifest = work / "setup.manifest"
-        manifest.write_bytes(manifest_bytes(root))
-        # csc reads /resource:<file>,<name>: the archive is given from here, under a path with no comma.
-        carried_copy = work / RESOURCE
-        carried_copy.write_bytes(data)
-        if "," in str(carried_copy):
-            raise SystemExit("the temporary folder's path holds a comma, which csc would misread: %s" % carried_copy)
-        arguments = [str(csc), "/nologo", "/utf8output", "/target:winexe", "/platform:x64", "/optimize+",
-                     "/warn:4", "/warnaserror+", "/out:" + str(exe), "/win32manifest:" + str(manifest),
-                     "/win32icon:" + str(root / ICON), "/resource:%s,%s" % (carried_copy, RESOURCE)]
-        # CS0649, a field never assigned, alone: the controls have fields the window's two halves assign (Soft's
-        # stored Reduce motion, a transition's moving area), which the setup program leaves at their defaults.
-        arguments += ["/nowarn:0649"]
-        arguments += ["/reference:" + reference for reference in REFERENCES]
-        arguments += [str(root / SOURCE), str(root / WINDOW)]
-        arguments += [str(root / name) for name in window_sources(root)]
-        arguments += [str(info), str(embedded)]
-        done = subprocess.run(arguments, capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
-                              creationflags=NO_WINDOW)
-    if done.returncode:
-        raise SystemExit("%s did not compile:\n%s%s" % (exe.name, _said(done.stdout), _said(done.stderr)))
-    # The in-box compiler has no /deterministic: every build stamps the second it ran into the PE header and a
-    # fresh random GUID into the module's metadata, and nothing else varies.
-    normalize_pe.normalise_file(exe)
+    workspace = root.resolve() / "src" / "rust"
+    built = rust_release.standard_build(
+        workspace, "-p", "car-installer", "--bin", "car-setup-carrier",
+        CAR_SETUP_ARCHIVE_PATH=str(archive), CAR_SETUP_ARCHIVE_NAME=archive.name,
+        CAR_SETUP_ARCHIVE_LENGTH=str(len(data)), CAR_SETUP_ARCHIVE_SHA256=digest,
+        CAR_SETUP_EDITION=WORDS[edition], CAR_SETUP_FILENAME=exe.name, CAR_SETUP_VERSION=version)
+    image = (built / "car-setup-carrier.exe").read_bytes()
+    try:
+        pe = rust_release.WindowImage(image)
+        pe.check(exe.name, "Codex Auto Resume setup (%s edition)" % WORDS[edition], version,
+                 root / NATIVE_MANIFEST, root / ICON)
+        start, end = pe.resource(10, 101)
+        if image[start:end] != data or archive.read_bytes() != data:
+            raise ValueError("the embedded archive differs from %s" % archive)
+        outside = image[:start] + image[end:]
+        if digest.encode("ascii") not in outside or archive.name.encode("utf-8") not in outside:
+            raise ValueError("missing the archive name or SHA-256")
+        if rust_release.PROOF_REGISTRY in outside:
+            raise ValueError("a proof-registry build")
+        imports = rust_release.foreign_imports(image)
+        if imports:
+            raise ValueError("imports what a setup program may not: " + ", ".join(imports))
+    except ValueError as exc:
+        raise SystemExit("%s: %s" % (exe.name, exc)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as work:
+        candidate = Path(work) / exe.name
+        candidate.write_bytes(image)
+        candidate.replace(exe)
     return exe
 
 
 def carried_span(image: bytes) -> tuple:
-    """Where the archive a setup program carries lies in its bytes, as (start, end): the managed resources
-    its CLI header points at, which must be exactly one resource - a length, the bytes, and nothing after
-    them but the compiler's alignment to eight. Raises ValueError for anything else."""
+    """Exactly one language-neutral RT_RCDATA, ordinal 101. Exclude alignment and any signature."""
+    import rust_release
     try:
-        normalize_pe.locate(image)
-        pe = struct.unpack_from("<I", image, 0x3C)[0]
-        directories = pe + 24 + (112 if struct.unpack_from("<H", image, pe + 24)[0] == 0x20B else 96)
-        sections = normalize_pe._sections(image, pe)
-        cli = normalize_pe._rva_to_offset(sections, struct.unpack_from("<I", image, directories + 14 * 8)[0])
-        rva, size = struct.unpack_from("<II", image, cli + 24)
-        if not rva or size < 4:
-            raise ValueError("the program carries no managed resource")
-        start = normalize_pe._rva_to_offset(sections, rva)
-        length = struct.unpack_from("<I", image, start)[0]
-    except (normalize_pe.NotNormalisable, struct.error) as exc:
+        return rust_release.WindowImage(image).resource(10, 101)
+    except ValueError as exc:
         raise ValueError("not a setup program this can read: %s" % exc) from None
-    rest = size - 4 - length
-    if rest < 0 or rest >= 8 or start + size > len(image) or image[start + 4 + length:start + size] != bytes(rest):
-        raise ValueError("the program's resources are not exactly one archive")
-    return start + 4, start + 4 + length
 
 
 def carried(image: bytes) -> bytes:
@@ -246,11 +209,14 @@ def check(dist: Path, edition: str, version: str, archive_name: str) -> list:
             found.append("%s does not carry %s byte for byte" % (exe.name, archive.name))
     except ValueError as exc:
         found.append("%s: %s" % (exe.name, exc))
-    recorded = Path(str(exe) + ".sha256").read_text(encoding="utf-8").split(" ")[0].strip()
-    if recorded != hashlib.sha256(image).hexdigest():
+    recorded = Path(str(exe) + ".sha256").read_bytes()
+    if recorded != ("%s  %s\n" % (hashlib.sha256(image).hexdigest(), exe.name)).encode("utf-8"):
         found.append("the checksum beside %s is not its digest" % exe.name)
     with tempfile.TemporaryDirectory(prefix="setup-again-") as again:
-        if build(archive, Path(again), edition, version).read_bytes() != image:
+        # A distinct resource path forces a new link even after a just-completed build.
+        copy = Path(again) / archive.name
+        copy.write_bytes(archive.read_bytes())
+        if build(copy, Path(again), edition, version).read_bytes() != image:
             found.append("%s differs from a second build of the same archive" % exe.name)
     return found
 
@@ -276,8 +242,8 @@ def main(argv=None) -> int:
         print("%s carries %s byte for byte and is reproducible" % (setup_name(args.edition, version), archive_name))
         return 0
     if not (dist / archive_name).is_file():
-        raise SystemExit("missing %s - run scripts/build/make_release.py --edition %s first" % (dist / archive_name,
-                                                                                       args.edition))
+        raise SystemExit("missing %s - run scripts/build/make_release.py --rust --edition %s --output build/dist first"
+                         % (dist / archive_name, args.edition))
     exe = build(dist / archive_name, dist, args.edition, version)
     print("%s  %s" % (make_release.write_sidecar(exe), exe))
     return 0

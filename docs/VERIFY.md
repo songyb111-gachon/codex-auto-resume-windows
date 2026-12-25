@@ -317,10 +317,9 @@ state, and every click should be yours rather than a script's.
 
 ## Rebuilding a release yourself
 
-A rebuild compares a published archive with what its tagged source produces. It can match only
-for a release whose tag contains `normalize_pe.py`, and no release from v0.5.0 through
-v0.5.7 does. Reproducible builds - `normalize_pe.py`, the CRLF checkout and the release
-workflow's second build - are new in v0.6.0. Every archive from v0.5.0 through
+A rebuild compares a published archive with what its tagged source produces. Reproducible builds
+began in v0.6.0 with the CRLF checkout, a second build and, for C# executables, `normalize_pe.py`.
+Native Rust executables use reproducible linker settings. Every archive from v0.5.0 through
 v0.5.7 was built by the earlier single-job release workflow, which referred to its actions by
 floating tags rather than pinned commits, and its executables carry a build time and a random
 GUID that no rebuild reproduces. For those releases, the digest checks above apply, and the
@@ -330,13 +329,12 @@ The build's tools are in `scripts/build/`, and the Rust workspaces in `src/rust/
 no `scripts/build/` folder is from before the folders moved: its tools are in `build/`, and its workspaces in `rust/` and
 `advanced/rust/`.
 
-For a release whose tag has `normalize_pe.py`, you need what follows. From v0.6.27 the
+For a reproducible release, you need the following tools. From v0.6.27 the
 product is built from Rust as well, so a rebuild of v0.6.27 or later also needs what
 [Rebuilding v0.6.27 or later](#rebuilding-v0627-or-later) lists.
 
-- Windows 10 or 11 with .NET Framework 4.8, whose C# compiler the build uses. Windows 11
-  and Windows 10 version 1903 or later include it; an older Windows 10 build, such as
-  LTSC 2019, comes with 4.7.2, so for a digest comparison install 4.8 first.
+- Windows 10 or 11. Older tags whose release workflow invokes `make_gui.ps1` also need the
+  .NET Framework 4.8 C# compiler. Windows 11 and Windows 10 version 1903 or later include it.
 - Git.
 - Python on `PATH`. The build runs on Python 3.13 or newer, but for a digest comparison
   use the Python line the tag's release workflow used: 3.14 from v0.6.19-beta.3 on, 3.13
@@ -357,11 +355,11 @@ unchanged, while its standard-library ZIP holds fewer modules than python.org's 
 
 ### Rebuilding v0.6.27 or later
 
-From v0.6.27 the release archives are the Rust-shaped ones (`scripts/build/rust_release.py`, which
-`scripts/build/make_release.py --rust` runs): the Rust core's programs and `car_core.dll` from the two
-Rust workspaces (`src/rust/` and `src/advanced/rust/`), the settings windows and the watcher host from
-`scripts/build/make_gui.ps1`, and the plugin tree and data. No Python interpreter is downloaded or
-bundled any more. Besides what is listed above, you need:
+The Rust release builder (`scripts/build/rust_release.py`, called by `scripts/build/make_release.py --rust`)
+packages the core programs, `car_core.dll`, the plugin tree and data. No Python interpreter is bundled.
+On tags with `car-adv-window` in the release build, Cargo also builds each edition's Dashboard and a
+single watcher host for both. The advanced Dashboard is installed as `CodexAutoResumeSettings.exe`.
+The one-file setup program embeds the published ZIP as resource 101. You also need these tools.
 
 - rustup. Each workspace's `rust-toolchain.toml` pins the toolchain (Rust 1.100.0, target
   `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `src\rust\` and in
@@ -372,18 +370,17 @@ bundled any more. Besides what is listed above, you need:
   image had when the tag was built.
 - Git Bash, which `tools/rustflags.sh` (the build flags every checked build uses) runs in.
 
-Then, from a fresh clone of the tag, build both workspaces first - `scripts/build/make_gui.ps1` places
-the MCP launcher from the standard workspace's build - then the windows, then the archives, as
-the release workflow does. In a tag without `scripts/build/`, take `src/` off both workspaces' folders and `scripts/` off the
-tools':
+Start from a fresh clone of the tag. Follow its release workflow. On older tags that still run
+`make_gui.ps1`, run both of that workflow's window build commands after Cargo and before packing.
+On tags without `scripts/build/`, omit `src/` from both workspace paths and `scripts/` from the tool paths.
 
 ```powershell
 bash -c "cd src/rust && . tools/rustflags.sh release && cargo build --release --locked"
 bash -c "cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
 python scripts/build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
 python scripts/build/make_release.py --edition advanced --rust --version X.Y.Z --output build/dist --setup
+python scripts/build/make_setup.py --check --edition standard
+python scripts/build/make_setup.py --check --edition advanced
 python scripts/build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild --setups
 Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 ```
@@ -435,7 +432,7 @@ with the one beside it byte for byte, compares the setup program with its `.sha2
 setup program again around that archive and compares the two. The release workflow runs the same
 check before anything is published.
 
-`make_gui.ps1` prints the compiler it used (a `compiler` line with its version) and the
+For older releases that built C# windows, `make_gui.ps1` prints the compiler it used (a `compiler` line with its version) and the
 SHA-256 of each executable it built. The release run's log in the repository's Actions tab has
 the same lines while GitHub retains the run's logs, which is for the repository's retention
 period (90 days unless the repository sets otherwise), and GitHub shows them only to signed-in
@@ -446,9 +443,11 @@ through v0.5.7 print each executable's size, with no `compiler` line and no exec
 
 ### How the build is made reproducible
 
-These are new in v0.6.0.
-
-- The in-box C# compiler has no `/deterministic` switch. Two builds of the same source
+- Rust builds remap source paths, link with `/Brepro` and omit the PDB. The release compares
+  the two Dashboards, shared watcher host and MCP launcher with a second build in separate target
+  directories. For each setup program, `--check` compares the embedded ZIP with the one beside it,
+  verifies the digest file and links the program again from those bytes.
+- For older releases with C# windows, the in-box C# compiler has no `/deterministic` switch. Two builds of the same source
   differ, as measured, in exactly two fields: the PE header's timestamp and the module's random version
   GUID (MVID). `normalize_pe.py` sets the timestamp to a constant and replaces the
   GUID with one derived from the module's own content. It refuses a file that fails its
