@@ -210,6 +210,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         locale: &locale,
         plug,
         skin: Skin::new(&drawing, prefs.theme),
+        egg_day: prefs.egg_day,
         setter: Typesetter::new(&drawing, &locale, reading),
         room: Room {
             width: at.w,
@@ -525,6 +526,11 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         }
         if now >= tick {
             repaint = true;
+            let (year, month, day) = desktop::today();
+            surface.follow_day(
+                &mut state.borrow_mut(),
+                car_ui::theme::Day::on(year, month, day),
+            );
             data.tick(ms, stamp(root), false);
             tick = now + Duration::from_secs(1);
         }
@@ -590,8 +596,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         let cursor = if held == Some(Duration::ZERO) {
             Cursor::Wait
         } else if s.router.hover.is_some_and(|id| {
-            s.shell.tabs.contains(&id)
-                || (Some(id) == s.shell.pill && surface.skin.theme().day().is_some())
+            s.shell.tabs.contains(&id) || (Some(id) == s.shell.pill && surface.egg_day.is_some())
         }) {
             Cursor::Hand
         } else {

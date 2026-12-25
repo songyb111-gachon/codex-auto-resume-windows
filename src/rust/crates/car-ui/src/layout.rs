@@ -127,7 +127,8 @@ pub enum Kind {
     /// It holds nothing: its widget says how large it is.
     #[default]
     Leaf,
-    /// Two equal columns. Rows share height up to the tallest need plus comfort.
+    /// Two equal columns. Each neighbour owns half the gap, rounded separately.
+    /// Rows share height up to the tallest need plus comfort.
     Pairs { gap: f32, comfort: f32 },
     /// Side by side, from the start. What is too much is taken from those that can be narrower.
     Row { gap: f32, place: Place },
@@ -227,6 +228,14 @@ pub struct Measuring<'a> {
 /// Pads in pixels: start, top, end, bottom.
 type PixelPads = [i32; 4];
 
+impl Measuring<'_> {
+    /// Round a measured DIP size up without promoting a device pixel that
+    /// came back from DirectWrite as, for example, 31.000002.
+    pub fn up(&self, dips: f32) -> i32 {
+        (f64::from(dips) * f64::from(self.scale) - 1e-4).ceil() as i32
+    }
+}
+
 /// Where one node ended up, from the start of the page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Placed {
@@ -264,7 +273,7 @@ impl<'a> Pass<'a> {
 
     /// What a content needs: never less than it asked for.
     fn up(&self, dips: f32) -> i32 {
-        (f64::from(dips) * f64::from(self.measuring.scale) - 1e-4).ceil() as i32
+        self.measuring.up(dips)
     }
 
     fn pads(&self, style: &Style) -> PixelPads {
@@ -295,8 +304,8 @@ impl<'a> Pass<'a> {
                 (least, self.up(widths.ideal).max(least))
             }
             Kind::Pairs { gap, .. } => (
-                2 * widest(|each| each.0) + self.near(gap),
-                2 * widest(|each| each.1) + self.near(gap),
+                2 * widest(|each| each.0) + self.pair_gap(gap),
+                2 * widest(|each| each.1) + self.pair_gap(gap),
             ),
             Kind::Row { gap, .. } => (
                 whole(|each| each.0) + gaps(gap),
@@ -431,7 +440,7 @@ impl<'a> Pass<'a> {
             }
             Kind::Pairs { gap, .. } => {
                 self.pair_needs(&children, room, gap).iter().sum::<i32>()
-                    + self.between(gap, children.len().div_ceil(2))
+                    + self.pair_gap(gap) * (children.len().div_ceil(2) as i32 - 1).max(0)
             }
             Kind::Row { gap, .. } => {
                 let widths = self.row(&children, gap, room);
@@ -591,16 +600,19 @@ impl<'a> Pass<'a> {
                 } else {
                     inner.w
                 };
+                // SoftPage scrolls the padding with its contents. The track
+                // and thumb measure the entire client, including both margins.
+                let content = self.height_of_all(&children, width).max(inner.h);
                 let extents = Extents {
-                    viewport: inner.h,
-                    extent: self.height_of_all(&children, width).max(inner.h),
+                    viewport: at.h,
+                    extent: content + top + bottom,
                 };
                 self.placed[slot].1.page = Some(extents);
                 let offset = self.tree.page_offset(id, extents, self.measuring.scale);
                 for child in children {
                     let y = inner.y - offset;
                     let width = self.filled(child, width);
-                    self.place(child, Pixels::new(inner.x, y, width, extents.extent));
+                    self.place(child, Pixels::new(inner.x, y, width, content));
                 }
             }
         }

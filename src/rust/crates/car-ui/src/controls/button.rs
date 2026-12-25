@@ -116,7 +116,9 @@ impl Widget for Button {
         let across = 2.0 * exact(pad().1, with.scale) + OWN / with.scale;
         let least = exact(LEAST_WIDTH, with.scale);
         let words = self.words.widths(with);
-        let ideal = (words.ideal + across).max(least);
+        // GetPreferredSize measures a single line. The wrapping allowance in
+        // Words::widths must not add another device pixel to that line.
+        let ideal = (self.words.line(with, Role::Button).width + across).max(least);
         Widths {
             least: (words.least + across).max(least).min(ideal),
             ideal,

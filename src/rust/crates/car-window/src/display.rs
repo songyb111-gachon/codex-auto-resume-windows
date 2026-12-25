@@ -236,10 +236,10 @@ impl Words<'_> {
     }
     pub fn rate(&self, m: &Map) -> String {
         if matches!(m.get("success_rate"), Some(Value::Int(_) | Value::Float(_))) {
-            format!(
+            self.embed(format!(
                 "{}%",
                 (number(m, "success_rate") * 100.).round_ties_even() as i32
-            )
+            ))
         } else {
             self.s("overview.not_enough")
         }
@@ -294,4 +294,22 @@ impl Words<'_> {
             state
         }
     }
+}
+
+#[test]
+fn the_percent_sign_stays_with_its_digits() {
+    let data = Data::new();
+    let map = car_machine::json::from_str(r#"{"success_rate":0.8}"#)
+        .unwrap()
+        .into_object()
+        .unwrap();
+    let rate = |locale| {
+        Words {
+            locale,
+            data: &data,
+        }
+        .rate(&map)
+    };
+    assert_eq!(rate("en"), "80%");
+    assert_eq!(rate("ar"), "\u{202a}80%\u{202c}");
 }

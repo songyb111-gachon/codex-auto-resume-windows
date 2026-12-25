@@ -23,8 +23,6 @@ use crate::tree::{Change, NodeId, Paint, Tree, Widget};
 pub const PAD: f32 = 18.0;
 pub const PAD_LEAST: f32 = 9.0;
 const PAD_DOWN: f32 = 8.0;
-/// What Windows' own button adds to the height it asks for, in device pixels.
-const OWN_DOWN: f32 = 10.0;
 /// A section's tab, and where its word begins and ends.
 const SECTION: (f32, f32) = (230.0, 40.0);
 const INDENT: (f32, f32) = (12.0, 4.0);
@@ -193,7 +191,7 @@ impl Widget for Tab {
                     .map(|role| self.words.line(with, role).height)
                     .into_iter()
                     .fold(0.0, f32::max);
-                line + 2.0 * exact(PAD_DOWN, with.scale) + OWN_DOWN / with.scale
+                line + 2.0 * exact(PAD_DOWN, with.scale) + OWN / with.scale
             }
             Stand::Column => exact(SECTION.1, with.scale),
         }

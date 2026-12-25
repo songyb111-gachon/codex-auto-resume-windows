@@ -8,7 +8,7 @@ use car_brand::days::DAY_RINGS;
 use car_brand::motion;
 use car_brand::tokens::EDITION_INK;
 use car_platform::ui::painter::Stroke;
-use car_platform::ui::text::Align;
+use car_platform::ui::text::{Align, Paragraph, Setting, Typesetter};
 use car_platform::ui::{Colour, Point, Rect, to_dips};
 
 use super::{
@@ -17,9 +17,9 @@ use super::{
     words::{Margin, Words},
 };
 use crate::clock::{Clock, Motion, Pace};
-use crate::layout::{Measuring, Widths};
+use crate::layout::{Flow, Measuring, Widths};
 use crate::paint::Body;
-use crate::theme::{Appearance, Corner, Day, Recipe, Role, Theme, Token};
+use crate::theme::{Appearance, Corner, Day, Recipe, Role, TextSize, Theme, Token};
 use crate::tree::{Change, Paint, Widget};
 
 /// What is free beside the number, and above and under it.
@@ -250,11 +250,28 @@ impl Pill {
         }
     }
 
+    fn number(
+        &self,
+        setter: &Typesetter,
+        text: TextSize,
+        flow: Flow,
+    ) -> car_platform::ui::Drawn<std::rc::Rc<Paragraph>> {
+        let mut setting = Setting::line(Role::Body.style(text));
+        // Leading alignment in an unbounded RTL paragraph puts the digits
+        // at its far edge. Fit the label to its own advances as VersionPill does.
+        if flow == Flow::RightToLeft {
+            setting.room = setter
+                .paragraph(self.version.text(), &setting)?
+                .extent()
+                .width;
+        }
+        setter.paragraph(self.version.text(), &setting)
+    }
+
     /// The number, the tops of its digits as far from the edge as its baseline is.
     fn paint_number(&self, with: &Paint<'_, '_>, rect: Rect) {
         let scale = with.painter.scale();
-        let setting = car_platform::ui::text::Setting::line(Role::Body.style(with.text));
-        let Ok(line) = with.setter.paragraph(self.version.text(), &setting) else {
+        let Ok(line) = self.number(with.setter, with.text, with.flow) else {
             return;
         };
         let Ok(ink) = line.ink() else { return };
@@ -296,5 +313,21 @@ impl Control for Pill {
     /// It is never switched off.
     fn set_ability(&mut self, _clock: &Clock, _ability: Ability) -> Option<Change> {
         None
+    }
+}
+
+#[test]
+fn rtl_version_ink_stays_inside_the_measured_number() {
+    use car_platform::ui::{Drawing, text::Reading};
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "ar", Reading::RightToLeft);
+    let pill = Pill::new("0.6.29", None);
+    for scale in [1., 1.25, 1.5, 1.75, 2.] {
+        setter.set_scale(scale);
+        let line = pill
+            .number(&setter, TextSize::default(), Flow::RightToLeft)
+            .unwrap();
+        let ink = line.ink().unwrap();
+        assert!(ink.w > 0. && ink.x >= -1. && ink.x + ink.w <= line.extent().width + 1.);
     }
 }

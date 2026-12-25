@@ -2,8 +2,13 @@
 use super::{NodeId, Pass, Pixels, shares};
 
 impl Pass<'_> {
+    // Dashboard.RowGap assigns half to each neighbour before Px rounds it.
+    pub(super) fn pair_gap(&self, gap: f32) -> i32 {
+        2 * self.near(gap / 2.)
+    }
+
     pub(super) fn pair_needs(&mut self, ids: &[NodeId], width: i32, gap: f32) -> Vec<i32> {
-        let width = (width - self.near(gap)).max(0) / 2;
+        let width = (width - self.pair_gap(gap)).max(0) / 2;
         ids.chunks(2)
             .map(|row| {
                 row.iter()
@@ -17,10 +22,10 @@ impl Pass<'_> {
         let needs = self.pair_needs(ids, inner.w, gap);
         let heights = heights(
             &needs,
-            inner.h - self.between(gap, needs.len()),
+            inner.h - self.pair_gap(gap) * (needs.len() as i32 - 1).max(0),
             self.near(comfort),
         );
-        let gap = self.near(gap);
+        let gap = self.pair_gap(gap);
         let room = (inner.w - gap).max(0);
         let mut y = inner.y;
         for (row, h) in ids.chunks(2).zip(heights) {
