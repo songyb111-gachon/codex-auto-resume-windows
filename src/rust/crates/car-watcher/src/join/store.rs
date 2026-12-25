@@ -4,8 +4,15 @@
 use std::rc::Rc;
 
 use car_engine::seam::{Claimed, Correlate, Withdrawn};
-use car_engine::{Claim, Register};
+use car_engine::{Claim, RecordFacts, Register, Session};
+use car_machine::domain::{
+    ids,
+    newtypes::{HomeKey, InterruptionId, ThreadId},
+    record::Record,
+    states::RecordState,
+};
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_store::Store;
@@ -20,10 +27,38 @@ fn py<T>(found: car_store::Result<T>) -> Py<T> {
 /// it was told of the plug's answers, `note.claim`, which nothing else of a trace shows); the product passes None.
 pub struct EngineStore(pub Rc<Store>, pub Option<fn(&Claim)>);
 
+// Plain scalar reads differ only in the store method and its successful answer.
+macro_rules! reads {
+    ($(fn $name:ident($($arg:ident: $ty:ty),*) -> $out:ty;)+) => {
+        $(fn $name(&self, $($arg: $ty),*) -> Py<$out> {
+            py(self.0.$name($($arg),*))
+        })+
+    };
+}
+
 impl car_scheduler::Store for EngineStore {
-    fn get(&self, interruption_id: &str) -> Py<Option<Map>> {
-        py(self.0.get(interruption_id))
+    fn record(&self, id: &InterruptionId) -> Result<Option<Record>, Fault> {
+        self.0
+            .record(id)
+            .map_err(|error| Fault::from_class(error.class()))
     }
+
+    fn records_with(
+        &self,
+        states: &[RecordState],
+        home: Option<&HomeKey>,
+    ) -> Result<Vec<Record>, Fault> {
+        self.0
+            .records_with(states, home)
+            .map_err(|error| Fault::from_class(error.class()))
+    }
+
+    reads! {
+        fn get(interruption_id: &str) -> Option<Map>;
+        fn thread_enabled(thread_id: &str) -> bool;
+        fn settings() -> Map;
+    }
+
     fn update(
         &self,
         interruption_id: &str,
@@ -39,12 +74,6 @@ impl car_scheduler::Store for EngineStore {
             flags,
         };
         py(self.0.update(interruption_id, changes, &options))
-    }
-    fn thread_enabled(&self, thread_id: &str) -> Py<bool> {
-        py(self.0.thread_enabled(thread_id))
-    }
-    fn settings(&self) -> Py<Map> {
-        py(self.0.settings())
     }
     fn correlate(
         &self,
@@ -118,6 +147,45 @@ impl EngineStore {
 }
 
 impl car_engine::Store for EngineStore {
+    fn record_facts(&self, id: &str, thread: &str) -> Option<Py<RecordFacts>> {
+        let key = InterruptionId::new(id.into());
+        let conversation = ThreadId::new(thread.into());
+        if !ids::is_digest(&key.to_value()) || !ids::is_uuid(&conversation.to_value()) {
+            return None;
+        }
+        match self.0.read_facts(&[key], &[conversation]) {
+            Ok(mut facts) => Some(Ok(RecordFacts {
+                record: facts.records.pop()?.map(Record::into_row),
+                thread_enabled: facts.thread_enabled.pop()?,
+            })),
+            Err(error) => Some(Err(error.class())),
+        }
+    }
+
+    fn session(&self) -> Py<Session> {
+        let facts = py(self.0.settings_facts())?;
+        Ok(Session {
+            enabled: facts.enabled,
+            observe_only: facts.observe_only,
+            armed_at: facts.armed_at,
+            poll_seconds: Value::from(facts.poll_seconds),
+        })
+    }
+
+    fn usage_check_asked(&self, id: &str, _now: f64) -> Py<Value> {
+        Ok(self
+            .0
+            .usage_check_asked(id)
+            .map_or(Value::Null, Value::Float))
+    }
+
+    reads! {
+        fn claimed_on_thread(thread_id: &str) -> Vec<Map>;
+        fn thread_tier(thread_id: &str) -> Value;
+        fn watcher_status() -> Option<Map>;
+        fn usage_checks_asked(now: f64) -> Map;
+    }
+
     fn record_gates(&self, interruption_id: &str, gates: &Vector, now: f64) -> Py<()> {
         py(self.0.record_gates(interruption_id, gates, now))
     }
@@ -202,9 +270,6 @@ impl car_engine::Store for EngineStore {
             "engine",
         ))
     }
-    fn claimed_on_thread(&self, thread_id: &str) -> Py<Vec<Map>> {
-        py(self.0.claimed_on_thread(thread_id))
-    }
     fn chain_parent(
         &self,
         thread_id: &str,
@@ -227,9 +292,6 @@ impl car_engine::Store for EngineStore {
             home_key: Value::from(options.home_key.as_str()),
         };
         py(self.0.register(detection, now, &options))
-    }
-    fn thread_tier(&self, thread_id: &str) -> Py<Value> {
-        py(self.0.thread_tier(thread_id))
     }
     fn enrol_conversation(&self, thread_id: &str, tier: &str, now: f64) -> Py<bool> {
         py(self
@@ -261,12 +323,6 @@ impl car_engine::Store for EngineStore {
     }
     fn raise_notice(&self, notice_key: &str, thread_id: &str, kind: &str, now: f64) -> Py<bool> {
         py(self.0.raise_notice(notice_key, thread_id, kind, now))
-    }
-    fn watcher_status(&self) -> Py<Option<Map>> {
-        py(self.0.watcher_status())
-    }
-    fn usage_checks_asked(&self, now: f64) -> Py<Map> {
-        py(self.0.usage_checks_asked(now))
     }
     fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Py<()> {
         py(self.0.usage_not_checked(interruption_id, now, why))
@@ -300,5 +356,140 @@ impl car_engine::Store for EngineStore {
     fn early_check_taken(&self) -> Py<()> {
         self.0.early_check_taken();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use car_engine::Store as _;
+    use car_scheduler::Store as _;
+    use car_store::records::Register;
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        sync::Arc,
+    };
+
+    const NOW: f64 = 1_700_000_100.0;
+    const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
+
+    struct Home(PathBuf);
+    impl Home {
+        fn new(label: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("car-v0629-r6-{label}-{}", std::process::id()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for Home {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    struct Links;
+    impl car_store::session::Links for Links {
+        fn is_symlink(&self, path: &Path) -> bool {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.len() == 64 && name.bytes().all(|b| b == b'd'))
+        }
+    }
+
+    #[test]
+    fn record_and_settings_reads_match_scalars_and_see_changes() {
+        let home = Home::new("facts");
+        let store = EngineStore(
+            Rc::new(Store::open(&home.0, Arc::new(Links)).unwrap()),
+            None,
+        );
+        let id = "a".repeat(64);
+        let key = InterruptionId::new(id.as_str().into());
+        let detection = car_engine::py::row(vec![
+            ("thread_id", Value::from(THREAD)),
+            (
+                "turn_id",
+                Value::from("0a1b2c3d-0002-7000-8000-000000000001"),
+            ),
+            ("completed_at", Value::Float(110.0)),
+            ("started_at", Value::Float(105.0)),
+            ("ordinal", Value::from(1_i64)),
+            ("interruption_id", Value::from(id.as_str())),
+            ("reset_at", Value::Null),
+            ("limit_type", Value::from("x")),
+            ("uncertain", Value::Bool(false)),
+            ("category", Value::from("server_5xx")),
+        ]);
+        store.0.set_enabled(true, NOW).unwrap();
+        let state = RecordState::WaitingReset;
+        assert!(
+            store
+                .0
+                .register(&detection, NOW, &Register::new(state))
+                .unwrap()
+        );
+        let record = store.record(&key).unwrap().unwrap();
+        assert_eq!(record.to_row(), &store.get(&id).unwrap().unwrap());
+        let rows = store
+            .records_with(&[state], Some(&HomeKey::lit("")))
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].to_row(), record.to_row());
+        assert!(store.record_facts("invalid", THREAD).is_none());
+        assert!(store.record_facts(&id, "invalid").is_none());
+        for enabled in [true, false] {
+            if !enabled {
+                store
+                    .0
+                    .set_thread_enabled(THREAD, false, "gui", Some(NOW))
+                    .unwrap();
+                store.0.set_enabled(false, NOW + 1.0).unwrap();
+            }
+            let session = store.session().unwrap();
+            let settings = store.settings().unwrap();
+            assert_eq!(session.enabled, enabled);
+            assert_eq!(settings["enabled"], Value::Bool(session.enabled));
+            assert_eq!(settings["observe_only"], Value::Bool(session.observe_only));
+            assert_eq!(settings["armed_at"], session.armed_at);
+            assert_eq!(settings["poll_seconds"], session.poll_seconds);
+            for candidate in [&id, &"b".repeat(64)] {
+                let facts = store.record_facts(candidate, THREAD).unwrap().unwrap();
+                assert_eq!(facts.thread_enabled, enabled);
+                assert_eq!(facts.thread_enabled, store.thread_enabled(THREAD).unwrap());
+                assert_eq!(facts.record, store.get(candidate).unwrap());
+                assert_eq!(facts.record.is_some(), candidate == &id);
+            }
+        }
+    }
+
+    #[test]
+    fn one_request_preserves_exact_spelling_links_and_unreadable_times() {
+        let home = Home::new("requests");
+        let store = EngineStore(
+            Rc::new(Store::open(&home.0, Arc::new(Links)).unwrap()),
+            None,
+        );
+        let folder = home.0.join("usage-checks");
+        let id = "a".repeat(64);
+        assert!(store.0.ask_usage_check(&id, NOW, "retry").unwrap());
+        fs::create_dir(folder.join("c".repeat(64))).unwrap();
+        fs::write(folder.join("d".repeat(64)), "10").unwrap();
+        fs::write(folder.join("E".repeat(64)), "12").unwrap();
+        let map = store.usage_checks_asked(NOW).unwrap();
+        for (digit, expected) in [
+            ("a", Value::Float(NOW)),
+            ("b", Value::Null),
+            ("c", Value::Float(0.0)),
+            ("d", Value::Null),
+            ("e", Value::Null),
+        ] {
+            let key = digit.repeat(64);
+            assert_eq!(store.usage_check_asked(&key, NOW).unwrap(), expected);
+            assert_eq!(map.get(key.as_str()).unwrap_or(&Value::Null), &expected);
+        }
+        fs::write(folder.join(&id), "14.5 rescan").unwrap();
+        assert_eq!(store.usage_check_asked(&id, NOW), Ok(Value::Float(14.5)));
     }
 }

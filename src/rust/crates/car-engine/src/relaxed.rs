@@ -234,9 +234,9 @@ impl Engine {
             None => 0,
         };
         let mut wait = Value::from(steps[index as usize]);
-        if matches!(get(&self.policy_values, "retry_jitter"), Value::Bool(true)) {
+        if matches!(get(self.policy_map(), "retry_jitter"), Value::Bool(true)) {
             let draw = self.draw();
-            wait = ladder::jittered(&wait, &self.values(), &Value::Float(draw))?;
+            wait = ladder::jittered(&wait, &self.policy(), &Value::Float(draw))?;
         }
         let first = self.detection_wait(
             UNKNOWN_KIND,

@@ -16,18 +16,18 @@ impl Engine {
     /// `tell_needs_you(failures, since)`: raise each notice not raised before. A notice that cannot be raised costs
     /// its notice; a failure a record holds needs no notice of its own.
     pub fn tell_needs_you(&mut self, failures: &[Map], since: f64) {
-        let values = self.values();
+        let values = self.policy();
         if !needsyou::told(&values) {
             return;
         }
         let now = self.now();
-        if self.needs_you(failures, since, now, &values).is_err() {
+        if self.needs_you(failures, since, now).is_err() {
             self.log(None, "needs_you_unavailable", Value::Null);
         }
     }
 
-    fn needs_you(&mut self, failures: &[Map], since: f64, now: f64, values: &Value) -> Py<()> {
-        let kinds = needsyou::kinds(values);
+    fn needs_you(&mut self, failures: &[Map], since: f64, now: f64) -> Py<()> {
+        let kinds = needsyou::kinds(&self.policy());
         for failure in failures {
             let done = get(failure, "completed_at");
             let category = text_of(failure, "category").unwrap_or_default().to_owned();
@@ -43,7 +43,7 @@ impl Engine {
                 }
             }
         }
-        let Some(quiet) = needsyou::stall_seconds(values) else {
+        let Some(quiet) = needsyou::stall_seconds(&self.policy()) else {
             return Ok(());
         };
         let start = since.max(now - needsyou::WINDOW_SECONDS as f64);

@@ -130,6 +130,9 @@ impl Source for CodexSource {
     fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map> {
         codex(LocalSource::marker_presence(&self.0, thread_id, marker))
     }
+    fn projections<'a>(&'a self, ids: &'a [String]) -> car_engine::Projections<'a> {
+        Box::new(self.0.projections(ids).map(codex))
+    }
     fn projection(&self, thread_id: &str) -> Py<Map> {
         codex(LocalSource::projection(&self.0, thread_id))
     }
@@ -495,5 +498,87 @@ mod tests {
             Some(&Value::from("queue_preflight_failed"))
         );
         assert_eq!(guard.0.get(), 0);
+    }
+}
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    use car_codex::system::PolicyOs;
+    use car_store::session::connect;
+    use std::{fs, path::PathBuf};
+
+    struct Home(PathBuf);
+    impl Drop for Home {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    #[test]
+    fn ordered_readings_match_individual_checks_across_chunks() {
+        let path =
+            std::env::temp_dir().join(format!("car-v0629-r6-projections-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let home = Home(path);
+        let sessions = home.0.join("sessions");
+        fs::create_dir(&sessions).unwrap();
+        let state = connect(&home.0.join("state_5.sqlite")).unwrap();
+        let history = connect(&home.0.join("thread_history_1.sqlite")).unwrap();
+        state.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY,rollout_path TEXT,source TEXT,thread_source TEXT,archived INTEGER,history_mode TEXT); BEGIN").unwrap();
+        history.execute_batch("CREATE TABLE thread_turns(thread_id TEXT,turn_id TEXT,status TEXT,error_json TEXT,started_at INTEGER,completed_at INTEGER,rollout_ordinal INTEGER,first_user_item_id TEXT);
+            CREATE TABLE thread_items(thread_id,turn_id,item_id,item_type,item_json);
+            CREATE TABLE thread_history_projection_state(thread_id TEXT PRIMARY KEY,next_rollout_byte_offset); BEGIN").unwrap();
+        let mut ids = Vec::new();
+        for i in 1..=130 {
+            let id = format!("0a1b2c3d-0001-7000-8000-{i:012x}");
+            let file = sessions.join(format!("rollout-{id}.jsonl"));
+            let line = format!(
+                "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{id}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n"
+            );
+            fs::write(&file, &line).unwrap();
+            state
+                .execute(
+                    "INSERT INTO threads VALUES(?,?,'vscode','user',?,'paginated')",
+                    (&id, file.to_str().unwrap(), i % 13 == 0),
+                )
+                .unwrap();
+            let offset = if i % 7 == 0 { 0 } else { line.len() as i64 };
+            history
+                .execute(
+                    "INSERT INTO thread_history_projection_state VALUES(?,?)",
+                    (&id, offset),
+                )
+                .unwrap();
+            ids.push(id);
+        }
+        state.execute_batch("COMMIT").unwrap();
+        history.execute_batch("COMMIT").unwrap();
+        let reader = CodexSource(
+            LocalSource::new(Arc::new(PolicyOs), home.0.to_str().unwrap(), None).unwrap(),
+        );
+        ids[62] = "invalid".into();
+        ids[64] = ids[0].clone();
+        for n in [0, 1, 2, 65, 130] {
+            let scalar: Vec<_> = ids[..n].iter().map(|id| reader.projection(id)).collect();
+            assert_eq!(reader.projections(&ids[..n]).collect::<Vec<_>>(), scalar);
+        }
+        assert_eq!(
+            reader.projection(&ids[0]).unwrap().get("fresh"),
+            Some(&Value::Bool(true))
+        );
+        assert_eq!(
+            reader.projection(&ids[6]).unwrap().get("fresh"),
+            Some(&Value::Bool(false))
+        );
+
+        // A change after taking the first answer must be visible in the next.
+        let mut batch = reader.projections(&ids[..2]);
+        assert_eq!(batch.next(), Some(reader.projection(&ids[0])));
+        let file = sessions.join(format!("rollout-{}.jsonl", ids[1]));
+        fs::write(file, "x".repeat(1024)).unwrap();
+        let changed = reader.projection(&ids[1]).unwrap();
+        assert_eq!(changed.get("fresh"), Some(&Value::Bool(false)));
+        assert_eq!(batch.next(), Some(Ok(changed)));
     }
 }

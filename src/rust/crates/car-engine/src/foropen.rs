@@ -116,9 +116,9 @@ impl Engine {
         if !(0.0..self.options.state_poll_seconds).contains(&age) || !Engine::for_open(row)? {
             return Ok(false);
         }
-        let settings = self.store.settings()?;
-        Ok(truthy(get(&settings, "enabled"))
-            && !self.observing(&settings)
+        let settings = self.store.session()?;
+        Ok(settings.enabled
+            && !self.observing_of(&settings)
             && !truthy(get(row, "cancel_requested"))
             && self.store.thread_enabled(&s(row, "thread_id"))?)
     }

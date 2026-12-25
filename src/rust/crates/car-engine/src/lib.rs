@@ -38,6 +38,7 @@ pub mod guard;
 pub mod host;
 pub mod impossible;
 pub mod kinds;
+mod lags;
 pub mod launches;
 pub mod measurement;
 pub mod notices;
@@ -69,7 +70,10 @@ use car_policy::settings::os::Os;
 pub use options::{
     BACKOFF_LADDER, DELIVERY_TIMEOUT, Options, TRANSIENT_BACKOFF, backoff_delay, transient_delay,
 };
-pub use seam::{Backend, Claim, LaunchGuard, OnceWords, Register, Row, Source, Store};
+pub use seam::{
+    Backend, Claim, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session,
+    Source, Store,
+};
 
 /// `UNSENT` (engine/reconcile.py): the states a record may be sent from.
 pub const UNSENT: &[&str] = WAITING;
@@ -131,6 +135,7 @@ pub struct Engine {
     pub open_store: bool,
     pub once_words: Option<Box<dyn OnceWords>>,
     pub policy_values: Map,
+    tick_policy: Value,
     pub managed: Managed,
     pub options: Options,
     /// v0.6.26: whether this tick's detection could read Codex's history (None: it did not try).
@@ -167,11 +172,8 @@ pub struct Engine {
     pub(crate) early_at: Option<f64>,
     pub(crate) schedule_said: Option<Answer<Alternative>>,
     pub(crate) announced: TextSet,
-    pub(crate) stale_since: HashMap<String, f64>,
-    pub(crate) stale_seen: HashMap<String, f64>,
+    pub(crate) lags: lags::Lags,
     pub(crate) watching_since: f64,
-    /// Until when a conversation whose lag is no longer remembered was seen behind.
-    pub(crate) stale_cleared_at: f64,
     pub(crate) no_trace: indexed::Indexed,
     pub(crate) seen_queued: HashSet<String>,
     pub(crate) seen_queued_cleared_at: f64,
@@ -208,6 +210,7 @@ pub struct Engine {
 #[cfg(feature = "soak-probe")]
 impl Engine {
     pub fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        let (since, seen) = self.lags.sizes();
         vec![
             ("handed_waits", self.handed_waits.len()),
             ("more_quiet", self.more_quiet.len()),
@@ -217,8 +220,8 @@ impl Engine {
             ("passed_known", self.passed_known.len()),
             ("unadmitted", self.unadmitted.len()),
             ("announced", self.announced.len()),
-            ("stale_since", self.stale_since.len()),
-            ("stale_seen", self.stale_seen.len()),
+            ("stale_since", since),
+            ("stale_seen", seen),
             ("no_trace", self.no_trace.0.len()),
             ("seen_queued", self.seen_queued.len()),
             ("loaded_cache", self.loaded_cache.len()),
@@ -232,7 +235,7 @@ impl Engine {
             ("records_flying", self.records_flying.len()),
             ("back_refused", self.back_refused.len()),
             ("records_noted", self.records_noted.len()),
-            ("policy_values", self.policy_values.len()),
+            ("policy_values", self.policy_map().len()),
         ]
     }
 }
@@ -292,6 +295,7 @@ impl Engine {
                 .once_words
                 .map(|words| Box::new(caught::Caught(words)) as Box<dyn OnceWords>),
             policy_values: car_policy::settings::defaults(),
+            tick_policy: Value::Null,
             managed: Managed::default(),
             options,
             detection_failed: None,
@@ -317,10 +321,8 @@ impl Engine {
             early_at: None,
             schedule_said: None,
             announced: TextSet::new(),
-            stale_since: HashMap::new(),
-            stale_seen: HashMap::new(),
+            lags: lags::Lags::default(),
             watching_since,
-            stale_cleared_at: f64::NEG_INFINITY,
             no_trace: indexed::Indexed::default(),
             seen_queued: HashSet::new(),
             seen_queued_cleared_at: f64::NEG_INFINITY,
@@ -366,7 +368,13 @@ impl Engine {
         let before = self.store.usage_checks_asked(now).unwrap_or_default();
         // `try: self._tick() finally: self._usage_checks_left(before)`: run however the tick ends, a panic included,
         // which then goes on to the caller as the exception would.
+        // Lend one value to all the looks. Restore the public map before
+        // cleanup even when a seam unwinds, so the next tick sees edits.
+        self.tick_policy = Value::Object(std::mem::take(&mut self.policy_values));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.tick_once()));
+        if let Value::Object(map) = std::mem::replace(&mut self.tick_policy, Value::Null) {
+            self.policy_values = map;
+        }
         self.usage_checks_left(&before);
         match result {
             Ok(result) => result,
@@ -391,8 +399,8 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.store.settings()?;
-        if !py::truthy(py::get(&settings, "enabled")) || self.managed.disable_auto_resume {
+        let settings = self.store.session()?;
+        if !settings.enabled || self.managed.disable_auto_resume {
             if !self.off_told {
                 self.off_told = true;
                 self.log(None, RECOVERY_OFF, Value::Null);

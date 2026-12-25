@@ -169,7 +169,7 @@ impl Engine {
         let taken = (|| -> Py<Option<String>> {
             continuation::validate_custom(&words).map_err(|_| "PromptError")?;
             let values = Value::Object(with(
-                &self.policy_values,
+                self.policy_map(),
                 vec![
                     ("continuation_style", Value::from("custom")),
                     ("custom_message_by_thread", Value::Null),
@@ -225,7 +225,7 @@ impl Engine {
             variable: &|name: &str| (self.environ)(name),
             windows: &|| (self.windows_languages)(),
         };
-        let values = self.values();
+        let values = self.policy();
         let at = Settings {
             values: &values,
             row: &Value::Object(row.clone()),

@@ -64,8 +64,50 @@ pub struct Register {
 /// (claimed, refusing gate, reason).
 pub type Claimed = (bool, Option<String>, Option<String>);
 
+/// One record and its conversation's consent at a single admission check.
+#[derive(Debug, PartialEq)]
+pub struct RecordFacts {
+    pub record: Option<Row>,
+    pub thread_enabled: bool,
+}
+
+/// The store settings for one decision. Later checks read them again.
+#[derive(Debug, PartialEq)]
+pub struct Session {
+    pub enabled: bool,
+    pub observe_only: bool,
+    pub armed_at: Value,
+    pub poll_seconds: Value,
+}
+
 /// The engine's store: the reference's `Store` methods the engine calls, beyond the watch's.
 pub trait Store: car_scheduler::Store {
+    /// No snapshot or a failed snapshot means the caller asks for consent
+    /// first and reads the record only if it still needs it.
+    fn record_facts(&self, _interruption_id: &str, _thread_id: &str) -> Option<Py<RecordFacts>> {
+        None
+    }
+
+    /// One request as it stands now, including a zero time for an unreadable request.
+    fn usage_check_asked(&self, interruption_id: &str, now: f64) -> Py<Value> {
+        let requests = self.usage_checks_asked(now)?;
+        Ok(requests
+            .get(interruption_id)
+            .cloned()
+            .unwrap_or(Value::Null))
+    }
+
+    fn session(&self) -> Py<Session> {
+        use crate::py::{get, truthy};
+        let settings = self.settings()?;
+        Ok(Session {
+            enabled: truthy(get(&settings, "enabled")),
+            observe_only: truthy(get(&settings, "observe_only")),
+            armed_at: get(&settings, "armed_at").clone(),
+            poll_seconds: get(&settings, "poll_seconds").clone(),
+        })
+    }
+
     fn record_gates(&self, interruption_id: &str, gates: &Vector, now: f64) -> Py<()>;
     fn record_would_send(
         &self,
@@ -175,8 +217,17 @@ pub trait Store: car_scheduler::Store {
     }
 }
 
+/// The first look borrows the source and its list until the readings are dropped.
+pub type Projections<'a> = Box<dyn Iterator<Item = Py<Map>> + 'a>;
+
 /// The engine's reader of Codex: `LocalSource`'s methods the engine calls, beyond the watch's.
 pub trait Source: car_scheduler::Source {
+    /// One reading per conversation, in order, for the tick's first look.
+    /// A final check before a send always uses a new scalar reading.
+    fn projections<'a>(&'a self, thread_ids: &'a [String]) -> Projections<'a> {
+        Box::new(thread_ids.iter().map(move |id| self.projection(id)))
+    }
+
     fn latest(&self, thread_id: &str) -> Py<Option<Map>>;
     fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map>;
     /// `latest_failures(since, needs_you=..., admissible=..., shapes=...)`.

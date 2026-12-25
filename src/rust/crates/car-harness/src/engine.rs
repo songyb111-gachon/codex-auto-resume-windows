@@ -5,7 +5,8 @@
 //!   connectivity}: car-store's `Store` on `state` (its clock the session's), car-codex's `LocalSource` on `codex`, and
 //!   an `Engine` with the NULL plug (the standard edition), no words for this time, quiet hours read in UTC.
 //! * `engine.step` {session, op, ...}: `clock` {value}, `tick`, `watch`, `policy` {values}, `store` {method, args,
-//!   kwargs} (a person's action, through `store::call`), `after_sleep` {since, slept}, `retiring` {value}, `facts`.
+//!   kwargs} (a person's action, through `store::call`), `after_sleep` {since, slept}, `retiring` {value}, `facts`,
+//!   `projections` {threads} (ordered readings through the engine seam).
 //!   The reply is {result, log, notify}: the step's value (or `{"raised": class}`), and the engine's log lines and
 //!   notifications since the last step.
 //! * `engine.close` {session}.
@@ -338,6 +339,16 @@ fn open(request: &Map) -> Result<Session, String> {
     })
 }
 
+fn threads(request: &Map) -> Vec<String> {
+    match request.get("threads") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| car_policy::classify::value::text(item).map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 fn step(session: &mut Session, request: &Map) -> Value {
     let engine = &mut session.engine;
     match text(request, "op") {
@@ -368,6 +379,19 @@ fn step(session: &mut Session, request: &Map) -> Value {
             engine.retiring = matches!(request.get("value"), Some(Value::Bool(true)));
             Value::Null
         }
+        "projections" => {
+            let ids = threads(request);
+            Value::Array(
+                engine
+                    .source
+                    .projections(&ids)
+                    .map(|reading| match reading {
+                        Ok(row) => Value::Object(row),
+                        Err(class) => raised(class),
+                    })
+                    .collect(),
+            )
+        }
         "facts" => {
             let mut facts = match object([
                 (
@@ -382,15 +406,7 @@ fn step(session: &mut Session, request: &Map) -> Value {
                     },
                 ),
                 ("activity", {
-                    let threads: Vec<String> = match request.get("threads") {
-                        Some(Value::Array(items)) => items
-                            .iter()
-                            .filter_map(|item| {
-                                car_policy::classify::value::text(item).map(str::to_owned)
-                            })
-                            .collect(),
-                        _ => Vec::new(),
-                    };
+                    let threads = threads(request);
                     Value::Object(engine.activity(&threads))
                 }),
                 (

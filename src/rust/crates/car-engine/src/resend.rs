@@ -148,7 +148,7 @@ impl Engine {
         // Fresh throughout, from before the send: a watcher started since cannot say so.
         let sent_at = py::num(&sent)?;
         if !(self.watching_since < sent_at
-            && self.stale_cleared_at < sent_at
+            && self.lags.cleared_at() < sent_at
             && self.fresh_throughout(&thread, sent_at))
         {
             return Ok(());
