@@ -515,7 +515,7 @@ impl car_engine::Store for AskStore {
                 Value::Object(detection.clone()),
                 f(now),
                 kwargs(vec![
-                    ("state", s(&options.state)),
+                    ("state", s(options.state.as_str())),
                     ("next_retry_at", f(options.next_retry_at)),
                     ("owner_id", opt_s(options.owner_id.as_deref())),
                     ("failed_turn_progress", options.failed_turn_progress.clone()),

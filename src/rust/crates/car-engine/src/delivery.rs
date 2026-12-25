@@ -6,10 +6,10 @@
 //! is made for from then on; `presend_problem` is the last look, after the claim. The standard edition's plug always
 //! defers, so every record it sends carries its marker.
 
+use crate::RecordState;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
-use car_machine::vocab_gen::domain_states::{CLAIMED, WAITING};
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::plug::{Alternative, Answer};
@@ -43,11 +43,12 @@ impl Engine {
     /// `Some(None)` for the marker, or (a resend) `None` where it would not carry the proof its first send did.
     pub(crate) fn delivery(
         &mut self,
-        row: &Row,
+        rec: &crate::Rec,
         channel: bool,
         resend: bool,
     ) -> Py<Option<Option<String>>> {
-        let answer = self.plug.delivery(&Value::Object(row.clone()));
+        let row = rec.row();
+        let answer = self.plug.delivery(rec.whole());
         let key = s(row, "interruption_id");
         let derived = ids::continuation_client_id(&key);
         let client =
@@ -108,7 +109,7 @@ impl Engine {
         let Some(claim) = claim else {
             return back("waiting_retry", "released_before_send", poll);
         };
-        if text_of(claim, "state") != Some("submitting")
+        if crate::rec::state_of(claim) != Some(RecordState::Submitting)
             || !matches!(get(claim, "queue_id"), Value::Null)
         {
             return back("waiting_retry", "released_before_send", poll);
@@ -155,13 +156,15 @@ impl Engine {
     /// `_plugged_text(row, message, limits)`: P4 - (the plug's words, True), or (core's own `message`, False).
     pub(crate) fn plugged_text(
         &self,
-        row: &Row,
+        rec: &crate::Rec,
         message: String,
         limits: &LimitsMap,
     ) -> (String, bool) {
-        let said = self
-            .plug
-            .text(&Value::Object(row.clone()), &message.as_str().into());
+        let row = rec.row();
+        if self.plug.is_null() {
+            return (message, false);
+        }
+        let said = self.plug.text(rec.whole(), &message.as_str().into());
         let Answer::Is(words) = said else {
             return (message, false);
         };
@@ -183,7 +186,7 @@ impl Engine {
             };
             let at = Settings {
                 values: &values,
-                row: &Value::Object(row.clone()),
+                row: rec.whole(),
                 limits: &Value::Object(limits.clone()),
                 environ: &environ,
                 clock: self.local.as_ref(),
@@ -204,13 +207,14 @@ impl Engine {
     /// the words), or (`message`, None).
     pub(crate) fn once_words_for(
         &mut self,
-        row: &Row,
+        rec: &crate::Rec,
         message: String,
         limits: &LimitsMap,
     ) -> (String, Option<Value>) {
+        let row = rec.row();
         let key = s(row, "interruption_id");
         self.once_seen.remove(&key);
-        let waiting = text_of(row, "state").is_some_and(|state| WAITING.contains(&state));
+        let waiting = rec.state().is_some_and(RecordState::is_waiting);
         if !waiting {
             return (message, None);
         }
@@ -228,7 +232,7 @@ impl Engine {
         let values = self.policy();
         let at = Settings {
             values: &values,
-            row: &Value::Object(row.clone()),
+            row: rec.whole(),
             limits: &Value::Object(limits.clone()),
             environ: &environ,
             clock: self.local.as_ref(),
@@ -320,12 +324,11 @@ impl Engine {
         }
         let store = self.store.as_ref();
         let mut keep = |key: &str| -> Py<bool> {
-            let state = store
+            Ok(store
                 .get(key)?
-                .map(|row| get(&row, "state").clone())
-                .unwrap_or(Value::Null);
-            Ok(text(&state)
-                .is_some_and(|state| WAITING.contains(&state) || CLAIMED.contains(&state)))
+                .as_ref()
+                .and_then(crate::rec::state_of)
+                .is_some_and(|state| state.is_waiting() || state.is_claimed()))
         };
         let pruned = self
             .once_words
@@ -454,8 +457,11 @@ impl Engine {
 
     // --------------------------------------------------------------- receipts on workers (P12, v0.6.15-beta)
     /// `_workers(due)`: P12's answer, and 1 for another Codex home, a retiring one, or no store for a worker.
-    pub(crate) fn workers(&self, due: &[Row]) -> i64 {
-        let records: Vec<Value> = due.iter().map(|row| Value::Object(row.clone())).collect();
+    pub(crate) fn workers(&self, due: &[crate::Rec]) -> i64 {
+        if self.plug.is_null() {
+            return 1;
+        }
+        let records: Vec<Value> = due.iter().map(|rec| rec.whole().clone()).collect();
         let workers = self.plug.partition(&records);
         if !self.home_key.is_empty() || self.retiring || !self.open_store || self.opener.is_none() {
             1
@@ -489,7 +495,7 @@ impl Engine {
             return;
         };
         let slot =
-            pool.take(&mut |current, response| self.settle_launch(&current, &response, false));
+            pool.take(&mut |current, response| self.settle_launch(current.row(), &response, false));
         self.pool = Some(pool);
         self.held_slot = Some(slot);
     }

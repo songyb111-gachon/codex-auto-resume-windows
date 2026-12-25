@@ -5,35 +5,28 @@
 //! follows a recovery turn (P6), and told of every move the engine writes (P14). The waits a dispatch ends in are here
 //! too: a claim the store refused, a record parked in quiet hours, and the objection window.
 
+use crate::RecordState;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_machine::vocab_gen::domain_states::{OBSERVING, OUTCOMES, TERMINAL};
 use car_policy::classify::gates::{HELD, POSTPONED, Vector, WAIT, gate};
 
 use crate::py::{self, get, opt, s, text, text_of, truthy, with};
 use crate::{Engine, Row};
 
 /// States worth telling a person about, and which notification setting governs each.
-pub const NOTIFY_ON_STATE: &[(&str, &str)] = &[
-    ("turn_started", "result"),
-    ("failed", "result"),
-    ("submission_unknown", "result"),
-    ("retry_budget_exhausted", "stopped"),
-    ("no_progress_exhausted", "stopped"),
-    ("terminal_failure", "stopped"),
-];
+fn notify_on(state: RecordState) -> Option<&'static str> {
+    use RecordState::*;
+    match state {
+        TurnStarted | Failed | SubmissionUnknown => Some("result"),
+        RetryBudgetExhausted | NoProgressExhausted | TerminalFailure => Some("stopped"),
+        _ => None,
+    }
+}
 
 /// The two refusals of a claim that read the conversation's day and spacing again (v0.6.15-beta).
 pub const CAP_WAITS: &[&str] = &["daily_submission_cap", "thread_submission_cooldown"];
 
 const BUDGETS: &[&str] = &["chain_budget", "attempt_budget", "no_progress_budget"];
-
-fn notify_on(state: &str) -> Option<&'static str> {
-    NOTIFY_ON_STATE
-        .iter()
-        .find(|(each, _)| *each == state)
-        .map(|(_, event)| *event)
-}
 
 impl Engine {
     // ----------------------------------------------------------------- helpers
@@ -58,9 +51,9 @@ impl Engine {
         if let Some(delay) = delay {
             values.insert(Str::from("next_retry_at"), Value::Float(self.now() + delay));
         }
-        let before = get(row, "state").clone();
-        let changed = text(&before) != Some(state);
-        if TERMINAL.contains(&state) && changed && !outcome_given {
+        let changed = text_of(row, "state") != Some(state);
+        let target = RecordState::parse(state);
+        if target.is_some_and(RecordState::is_terminal) && changed && !outcome_given {
             values.insert(Str::from("outcome_at"), Value::Float(self.now()));
         }
         let at = self.now();
@@ -73,7 +66,7 @@ impl Engine {
             self.log(thread.as_deref(), state, py::word(reason));
         }
         // Announced from the transition itself, so the notification and the recorded state never disagree.
-        if changed && let Some(event) = notify_on(state) {
+        if changed && let Some(event) = target.and_then(notify_on) {
             let detail = py::row(vec![
                 ("state", Value::from(state)),
                 ("reason", py::word(reason)),
@@ -83,8 +76,8 @@ impl Engine {
         // P6: a record that was following its recovery turn has an outcome. NULL is never asked.
         if changed
             && !self.plug.is_null()
-            && text(&before).is_some_and(|before| OBSERVING.contains(&before))
-            && OUTCOMES.contains(&state)
+            && crate::rec::state_of(row).is_some_and(RecordState::is_observing)
+            && target.is_some_and(RecordState::is_outcome)
             && self.allowed(row)?
         {
             let told = with(
@@ -178,10 +171,9 @@ impl Engine {
             vector.set("schedule", gate(WAIT, POSTPONED));
             let (state, last) = (s(row, "state"), opt(row, "last_error"));
             self.wait(row, &state, last.as_deref(), until - now, vector)?;
-            let told = with(row, vec![("not_before", Value::Float(until))]);
             self.announce(
                 "objection",
-                &told,
+                row,
                 py::row(vec![("until", Value::Float(until))]),
             );
         }
@@ -317,7 +309,9 @@ impl Engine {
         let now = self.now();
         self.store
             .record_gates(&s(row, "interruption_id"), vector, now)?;
-        let extra = if truthy(get(row, "usage_probe_at")) && state != "waiting_for_usage" {
+        let extra = if truthy(get(row, "usage_probe_at"))
+            && RecordState::parse(state) != Some(RecordState::WaitingForUsage)
+        {
             py::row(vec![("usage_probe_at", Value::Null)])
         } else {
             Row::new()

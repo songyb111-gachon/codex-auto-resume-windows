@@ -23,7 +23,7 @@ use crate::launches::SubmissionGuard;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, field, get, s, text_of, truthy};
 use crate::seam::Claim;
-use crate::{Engine, Row, UNSENT};
+use crate::{Engine, Rec, RecordState, Row};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
 const WAITS: &[(&str, &str)] = &[
@@ -88,90 +88,92 @@ fn reason_of(vector: &Vector, name: &str) -> String {
 impl Engine {
     /// `attempt(row)`: look at one record - every gate, and the send if all pass.
     pub fn attempt(&mut self, row: &Row) -> Py<()> {
+        self.look(&Rec::from_row(row.clone()))
+    }
+
+    pub(crate) fn look(&mut self, rec: &Rec) -> Py<()> {
         self.early_look = None;
         self.schedule_said = None;
-        let result = self.attempt_once(row.clone());
+        let result = self.attempt_once(rec);
         self.early_look = None;
         self.schedule_said = None;
         self.free_slot(); // a worker taken for a send that did not go to it
         result
     }
 
-    fn attempt_once(&mut self, row: Row) -> Py<()> {
+    fn attempt_once(&mut self, rec: &Rec) -> Py<()> {
+        let row = rec.row();
         let now = self.now();
         let poll = self.options.state_poll_seconds;
-        let key = s(&row, "interruption_id");
-        let thread = s(&row, "thread_id");
+        let key = rec.key();
+        let thread = rec.thread();
         let settings = self.store.session()?;
         let consent = gate_consent(
             settings.enabled,
-            self.store.thread_enabled(&thread)?,
-            truthy(get(&row, "cancel_requested")),
+            self.store.thread_enabled(thread)?,
+            truthy(get(row, "cancel_requested")),
             self.observing_of(&settings),
-            get(&row, "hold"),
+            get(row, "hold"),
         );
         let mut vector = Vector::default();
-        vector.set("consent", consent.clone());
+        let permitted = consent.0 == PASS;
         // Observe only goes on through every other gate, asking no plug, to where a send would begin.
-        if consent.0 != PASS && !Engine::observes(&row, &consent) {
+        if !permitted && !Engine::observes(row, &consent) {
             // No transition - the overlays already say why it waits - but a due record still records the refusing
             // gate, once, so every interface can show it.
-            let recorded = decode_gates(get(&row, "gate_eval")).get("consent").cloned();
-            if py::or_zero(get(&row, "next_retry_at")) <= now && recorded.as_ref() != Some(&consent)
+            let recorded = decode_gates(get(row, "gate_eval"));
+            if py::or_zero(get(row, "next_retry_at")) <= now
+                && recorded.get("consent") != Some(&consent)
             {
-                self.store.record_gates(&key, &vector, now)?;
+                vector.set("consent", consent);
+                self.store.record_gates(key, &vector, now)?;
             }
             return Ok(());
         }
+        vector.set("consent", consent);
         let quiet_until = self.quiet_until(now)?; // v0.6.11; None with no quiet hours, the default
         // v0.6.19 (#50): Retry now's read.
-        let (schedule, row) = self.schedule_gate(row, &vector, now, quiet_until)?;
+        let (schedule, replacement) = self.schedule_gate(rec, &vector, now, quiet_until)?;
+        let rec = replacement.as_ref().unwrap_or(rec);
+        let row = rec.row();
         vector.set("schedule", schedule);
         let early =
-            !is_pass(&vector, "schedule") && self.early(&row, &mut vector, now, quiet_until)?;
+            !is_pass(&vector, "schedule") && self.early(rec, &mut vector, now, quiet_until)?;
         // SEND_NOW (v0.6.14): a person's request passes the retry's wait and a postponement only.
         let mut forced =
-            !is_pass(&vector, "schedule") && self.send_now(&row, &mut vector, now, quiet_until);
+            !is_pass(&vector, "schedule") && self.send_now(rec, &mut vector, now, quiet_until);
         if !is_pass(&vector, "schedule") {
-            let due = py::or_zero(get(&row, "next_retry_at")) <= now;
-            let said = reason_of(&vector, "schedule");
-            if said == "waiting_reset" && due {
+            let due = py::or_zero(get(row, "next_retry_at")) <= now;
+            let said = vector.get("schedule").map_or("", |gate| gate.1.as_str());
+            const RESET: &str = "waiting_reset";
+            if said == RESET && due {
                 // A usage reset still ahead is a wait with a reason, never a record that is due every poll.
-                let wait = py::num(get(&row, "reset_at"))? + self.options.reset_grace_seconds - now;
-                self.wait(
-                    &row,
-                    "waiting_reset",
-                    Some("waiting_reset"),
-                    wait,
-                    &mut vector,
-                )?;
+                let wait = py::num(get(row, "reset_at"))? + self.options.reset_grace_seconds - now;
+                self.wait(row, RESET, Some(RESET), wait, &mut vector)?;
             } else if said == POSTPONED && due {
-                let wait = py::num(get(&row, "not_before"))? - now;
-                let (state, last) = (s(&row, "state"), py::opt(&row, "last_error"));
-                self.wait(&row, &state, last.as_deref(), wait, &mut vector)?;
+                let wait = py::num(get(row, "not_before"))? - now;
+                let last = text_of(row, "last_error");
+                self.wait(row, rec.state_text(), last, wait, &mut vector)?;
             } else if said == QUIET_HOURS {
                 let wait = quiet_until.ok_or("TypeError")? - now;
-                self.quiet(&row, &mut vector, wait)?;
+                self.quiet(row, &mut vector, wait)?;
             }
             return Ok(());
         }
         // P7: due by core's schedule, and the plug may say not yet; SEND_NOW here passes the spacing and the attempt
         // budget.
-        if !(early || forced) && consent.0 == PASS {
-            let said = self.plug.schedule(
-                &Value::Object(row.clone()),
-                &eligible_at(&Value::Object(row.clone()))?,
-            );
+        if !(early || forced) && permitted {
+            let said = self.plug.schedule(rec.whole(), &eligible_at(rec.whole())?);
             forced = said == Answer::Is(Alternative::SendNow);
-            if self.held("schedule", &row, &mut vector, &said)? {
+            if self.held("schedule", row, &mut vector, &said)? {
                 return Ok(());
             }
         }
         if matches!(
-            text_of(&row, "state"),
-            Some("waiting_reset" | "waiting_poll")
+            rec.state(),
+            Some(RecordState::WaitingReset | RecordState::WaitingPoll)
         ) {
-            self.log(Some(&thread), "checking_eligibility", Value::Null);
+            self.log(Some(thread), "checking_eligibility", Value::Null);
         }
         let compatibility = (self.engine_state)()?;
         let compatibility = py::text(&compatibility).unwrap_or_default();
@@ -196,15 +198,15 @@ impl Engine {
                 gate(BLOCK, "home_lock_unavailable")
             },
         );
-        let others = self.store.others_in_flight(&thread, &key)?;
-        vector.set("submission_safe", gate_submission_safe(&row, others));
+        let others = self.store.others_in_flight(thread, key)?;
+        vector.set("submission_safe", gate_submission_safe(row, others));
         if !is_pass(&vector, "engine_compatible") {
             let reason = reason_of(&vector, "engine_compatible");
-            return self.wait(&row, "waiting_for_app", Some(&reason), poll, &mut vector);
+            return self.wait(row, "waiting_for_app", Some(&reason), poll, &mut vector);
         }
         if !is_pass(&vector, "single_owner") {
             return self.wait(
-                &row,
+                row,
                 "waiting_for_app",
                 Some("home_lock_unavailable"),
                 poll,
@@ -213,35 +215,35 @@ impl Engine {
         }
         if !is_pass(&vector, "submission_safe") {
             return self.wait(
-                &row,
+                row,
                 "waiting_retry",
                 Some("other_recovery_in_flight"),
                 poll,
                 &mut vector,
             );
         }
-        if self.plugged("submission_safe", &row, &mut vector)? {
+        if self.plugged("submission_safe", rec, &mut vector)? {
             return Ok(());
         }
-        if !self.valid_interruption(&row)? {
-            let (state, reason) = self.supersede_reason(&row);
-            return self.transition(&row, &state, Some(&reason), None, None, Row::new());
+        if !self.valid_interruption(row)? {
+            let (state, reason) = self.supersede_reason(row);
+            return self.transition(row, &state, Some(&reason), None, None, Row::new());
         }
         // Even a brief lag can hide a newer user turn. The grace period never authorizes a new send.
-        let Some(fresh) = self.projection_now(&thread) else {
+        let Some(fresh) = self.projection_now(thread) else {
             vector.set("engine_compatible", gate(BLOCK, "projection_table_missing"));
             return self.wait(
-                &row,
+                row,
                 "waiting_for_app",
                 Some("projection_table_missing"),
                 poll,
                 &mut vector,
             );
         };
-        if self.identity_waits(&row, &mut vector, fresh, poll)? {
+        if self.identity_waits(row, &mut vector, fresh, poll)? {
             return Ok(());
         }
-        let Known::Go(relaxed) = self.known_failure(&row, &mut vector, now)? else {
+        let Known::Go(relaxed) = self.known_failure(rec, &mut vector, now)? else {
             return Ok(());
         };
         // CAPACITY counts against core's capacity bounds: budgets, its day and its spacing (ladder.py).
@@ -250,35 +252,35 @@ impl Engine {
         } else {
             self.limits()
         };
-        let usage_category = text_of(&row, "category") == Some(USAGE_LIMIT);
-        for (name, found) in gate_budgets(&row, &limits_of(&limits), usage_category) {
+        let usage_category = text_of(row, "category") == Some(USAGE_LIMIT);
+        for (name, found) in gate_budgets(row, &limits_of(&limits), usage_category) {
             vector.set(name, found);
         }
         if forced {
-            self.own_budget(&row, &mut vector);
+            self.own_budget(row, &mut vector);
         }
         for name in ["chain_budget", "attempt_budget", "no_progress_budget"] {
             if !is_pass(&vector, name) {
-                self.store.record_gates(&key, &vector, now)?;
+                self.store.record_gates(key, &vector, now)?;
                 let reason = reason_of(&vector, name);
-                return self.stop_for_budget(&row, name, &reason);
+                return self.stop_for_budget(row, name, &reason);
             }
         }
         // The attempt budget is put to the plug with the pacing below, so the plug hears each gate once.
         for name in ["chain_budget", "no_progress_budget"] {
-            if self.plugged(name, &row, &mut vector)? {
+            if self.plugged(name, rec, &mut vector)? {
                 return Ok(());
             }
         }
         let app = self.backend.app_identity()?;
         // P16: a conversation the app does not hold waits for it to be opened (A11) - and, with no app, for the app -
         // unless the plug names a route that continues it otherwise, which core carries out (engine/routes.rs).
-        let (route, loaded) = self.route(&row, &app, &mut vector)?;
+        let (route, loaded) = self.route(row, &app, &mut vector)?;
         if !truthy(&app) && route.is_none() {
             let reason = self.no_app_reason();
             vector.set("thread_available", gate(WAIT, &reason));
             let reason = reason_of(&vector, "thread_available");
-            return self.wait(&row, "waiting_for_app", Some(&reason), poll, &mut vector);
+            return self.wait(row, "waiting_for_app", Some(&reason), poll, &mut vector);
         }
         if route.is_none() && !pyval::is(&loaded, "loaded") {
             // v0.6.16-beta.4: one another Codex session holds waits with a reason of its own.
@@ -290,7 +292,7 @@ impl Engine {
                 gate(if waits.is_some() { WAIT } else { UNKNOWN }, reason),
             );
             return self.wait(
-                &row,
+                row,
                 "waiting_for_loaded_thread",
                 Some(reason),
                 poll,
@@ -299,18 +301,18 @@ impl Engine {
         }
         if route.is_none() {
             vector.set("thread_available", gate(PASS, "ok"));
-            if self.plugged("thread_available", &row, &mut vector)? {
+            if self.plugged("thread_available", rec, &mut vector)? {
                 return Ok(());
             }
-            if text_of(&row, "state") != Some("waiting_for_usage") {
-                self.log(Some(&thread), "loaded", Value::Null);
+            if rec.state() != Some(RecordState::WaitingForUsage) {
+                self.log(Some(thread), "loaded", Value::Null);
             }
         }
-        if self.source.foreign_queued(&thread, &s(&row, "marker"))? != 0 {
+        if self.source.foreign_queued(thread, &s(row, "marker"))? != 0 {
             // Somebody already queued something for this conversation. It goes first.
             vector.set("no_newer_user_work", gate(WAIT, "user_input_queued"));
             return self.wait(
-                &row,
+                row,
                 "waiting_retry",
                 Some("user_input_queued"),
                 poll,
@@ -318,27 +320,27 @@ impl Engine {
             );
         }
         vector.set("no_newer_user_work", gate(PASS, "ok"));
-        let recent = self.store.recent_claims(&thread, now - 86400.0)?;
+        let recent = self.store.recent_claims(thread, now - 86400.0)?;
         let (per_day, cooldown) = self.caps(relaxed);
-        if (self.store.recent_claim_count(&thread, now - 86400.0)? as f64) >= per_day {
+        if (self.store.recent_claim_count(thread, now - 86400.0)? as f64) >= per_day {
             // Defer until the oldest claim rolls out of the 24h window. Bounded to N/day per thread.
             let word = "daily_submission_cap";
-            let claimed = self.store.claimed_on_thread(&thread)?;
+            let claimed = self.store.claimed_on_thread(thread)?;
             let said = paced(&claimed, now - 86400.0, per_day, word);
             vector.set("attempt_budget", gate(WAIT, said));
             let oldest = extreme(&recent, false)?;
             let wait = 60.0_f64.max(oldest + 86400.0 - now + 5.0);
-            return self.wait(&row, "waiting_retry", Some(word), wait, &mut vector);
+            return self.wait(row, "waiting_retry", Some(word), wait, &mut vector);
         }
         if !recent.is_empty() && now - extreme(&recent, true)? < cooldown && !forced {
             let word = "thread_submission_cooldown";
-            let claimed = self.store.claimed_on_thread(&thread)?;
+            let claimed = self.store.claimed_on_thread(thread)?;
             let said = paced(&claimed, now - cooldown, 1.0, word);
             vector.set("attempt_budget", gate(WAIT, said));
-            return self.wait(&row, "waiting_retry", Some(word), cooldown, &mut vector);
+            return self.wait(row, "waiting_retry", Some(word), cooldown, &mut vector);
         }
-        if self.plugged("attempt_budget", &row, &mut vector)?
-            || self.offline_wait(&row, &mut vector, now)?
+        if self.plugged("attempt_budget", rec, &mut vector)?
+            || self.offline_wait(row, &mut vector, now)?
         {
             return Ok(());
         }
@@ -357,29 +359,29 @@ impl Engine {
                     },
                 ),
             );
-            self.store.record_gates(&key, &vector, now)?;
+            self.store.record_gates(key, &vector, now)?;
             if !early {
                 // a look early that finds none changes nothing
-                self.usage_wait(&row, &usage, now)?;
+                self.usage_wait(row, &usage, now)?;
             }
             return Ok(());
         }
         vector.set("usage", gate(PASS, "ok"));
-        if self.plugged("usage", &row, &mut vector)? {
+        if self.plugged("usage", rec, &mut vector)? {
             return Ok(());
         }
-        if consent.0 != PASS {
-            return self.would_send(&row, &vector, now); // observe only: every other gate passed
+        if !permitted {
+            return self.would_send(row, &vector, now); // observe only: every other gate passed
         }
         // v0.6.11: the task-changed guard, which reads nothing at the defaults (engine/guard.rs).
-        if self.guarded(&row, &mut vector, now)?
-            || (!forced && self.objection(&row, &mut vector, now)?)
+        if self.guarded(row, &mut vector, now)?
+            || (!forced && self.objection(row, &mut vector, now)?)
         {
             return Ok(());
         }
         let relaxed = relaxed.or(if early { Some("early") } else { None });
         self.dispatch(
-            &row,
+            row,
             &app,
             &mut vector,
             &limits,
@@ -391,14 +393,12 @@ impl Engine {
     }
 
     /// `_plugged(name, row, vector)`: P3 - gate `name`, which core has just passed, put to the plug. True if it held.
-    pub(crate) fn plugged(&mut self, name: &str, row: &Row, vector: &mut Vector) -> Py<bool> {
-        if vector.or_unknown("consent").0 != PASS {
+    pub(crate) fn plugged(&mut self, name: &str, rec: &Rec, vector: &mut Vector) -> Py<bool> {
+        if self.plug.is_null() || !is_pass(vector, "consent") {
             return Ok(false);
         }
-        let said = self
-            .plug
-            .gate(name, &Value::Object(row.clone()), &vector_value(vector));
-        self.held(name, row, vector, &said)
+        let said = self.plug.gate(name, rec.whole(), &vector_value(vector));
+        self.held(name, rec.row(), vector, &said)
     }
 
     /// `dispatch(row, app, vector, limits, route, relaxed, resend, forced)`: claim, re-check, send. The only method
@@ -423,35 +423,37 @@ impl Engine {
         let Some(current) = self.store.get(&key)? else {
             return Ok(());
         };
-        if !self.allowed(&current)? {
+        let rec = Rec::from_row(current);
+        let current = rec.row();
+        if !self.allowed(current)? {
             return Ok(());
         }
         let sendable = if resend {
-            self.resendable(&current, self.now())
+            self.resendable(current, self.now())
         } else {
-            text_of(&current, "state").is_some_and(|state| UNSENT.contains(&state))
+            rec.state().is_some_and(RecordState::is_waiting)
         };
         if !sendable {
             return Ok(());
         }
-        if !self.valid_interruption(&current)? {
+        if !self.valid_interruption(current)? {
             if !resend {
-                let (state, reason) = self.supersede_reason(&current);
-                self.transition(&current, &state, Some(&reason), None, None, Row::new())?;
+                let (state, reason) = self.supersede_reason(current);
+                self.transition(current, &state, Some(&reason), None, None, Row::new())?;
             }
             return Ok(());
         }
-        let thread = s(&current, "thread_id");
+        let thread = s(current, "thread_id");
         // P7 cannot turn an uncertain handoff to another window into a Desktop send.
-        if resend && Self::to_session(&current) {
+        if resend && Self::to_session(current) {
             return Ok(());
         }
         // A fresh process identity prevents a prior app's status authorizing a new app; a route only while the
         // conversation is still not held (engine/routes.rs).
         if !self.still_where(&thread, app, route)? {
-            if !resend && !self.parked(&current, vector)? {
+            if !resend && !self.parked(current, vector)? {
                 self.transition(
-                    &current,
+                    current,
                     "waiting_for_loaded_thread",
                     Some("loaded_recheck_failed"),
                     Some(60.0),
@@ -463,10 +465,10 @@ impl Engine {
         }
         let usage = self.usage()?;
         if !matches!(field(&usage, "available")?, Value::Bool(true)) {
-            if !resend && !self.parked(&current, vector)? {
-                let later = self.later_reset(&current, &usage)?;
+            if !resend && !self.parked(current, vector)? {
+                let later = self.later_reset(current, &usage)?;
                 self.transition(
-                    &current,
+                    current,
                     "waiting_for_usage",
                     Some("usage_recheck_failed"),
                     Some(900.0),
@@ -478,16 +480,16 @@ impl Engine {
         }
         if let Some(Route::Plugged { words: false, .. }) = route {
             return self
-                .resume_unloaded(&current, vector, limits, route, app, relaxed, forced, None);
+                .resume_unloaded(current, vector, limits, route, app, relaxed, forced, None);
         }
         // The text is decided before the claim, not after it: a failure building it has to happen while the record is
         // still merely waiting. Nothing about the text can change what is allowed.
-        let message = match self.continuation_for(&current, &self.policy(), limits) {
+        let message = match self.continuation_for(&rec, &self.policy(), limits) {
             Ok(message) => message,
             Err(_) => {
                 self.log(Some(&thread), "continuation_text_fallback", Value::Null);
                 continuation::build(
-                    get(&current, "category"),
+                    get(current, "category"),
                     car_words::l10n::DEFAULT,
                     &Value::from(continuation::DEFAULT_STYLE),
                     &Value::Null,
@@ -495,17 +497,17 @@ impl Engine {
                 )?
             }
         };
-        let (message, worded) = self.plugged_text(&current, message, limits);
+        let (message, worded) = self.plugged_text(&rec, message, limits);
         let plain = message.clone(); // v0.6.16-beta.3: the words for this time, after it (engine/delivery.rs)
         let (message, once) = if resend {
             (message, None)
         } else {
-            self.once_words_for(&current, message, limits)
+            self.once_words_for(&rec, message, limits)
         };
         if let Some(Route::Plugged { .. }) = route {
             // A route that takes words (v0.6.16-beta.4) carries these in a send's place (engine/routes.rs).
             return self.resume_unloaded(
-                &current,
+                current,
                 vector,
                 limits,
                 route,
@@ -516,7 +518,7 @@ impl Engine {
             );
         }
         // P5, decided before the claim like the words: core's own backend, unless the plug names a channel.
-        let sender = self.plug.sender(&Value::Object(current.clone()));
+        let sender = self.plug.sender(rec.whole());
         let channel = matches!(sender, Sender::Channel { .. });
         let concurrent = matches!(
             sender,
@@ -531,10 +533,10 @@ impl Engine {
         ))
         .map(static_word);
         // P15, decided like them before the claim, and written into the record before it.
-        let Some(client) = self.delivery(&current, channel, resend)? else {
+        let Some(client) = self.delivery(&rec, channel, resend)? else {
             return Ok(()); // a resend that would not carry the proof its first send did
         };
-        if self.not_for_open(&current, route, channel, client.as_deref(), vector)? {
+        if self.not_for_open(current, route, channel, client.as_deref(), vector)? {
             return Ok(());
         }
         let mut carried: BTreeSet<Point> = BTreeSet::new();
@@ -588,11 +590,11 @@ impl Engine {
         if !claimed {
             if !resend {
                 // a resend refused stays as it was
-                self.refused(&current, refusing.as_deref(), reason.as_deref())?;
+                self.refused(current, refusing.as_deref(), reason.as_deref())?;
             }
             return Ok(());
         }
-        self.moved(&current, "submitting");
+        self.moved(current, "submitting");
         let claim = self.store.get(&key)?;
         let mut problem = self.presend_look(claim.as_ref(), forced)?;
         if problem.is_none()
@@ -663,7 +665,7 @@ impl Engine {
                 }
             };
             if let (Some(slot), Some(pool)) = (slot, self.pool.as_mut()) {
-                pool.launch(slot, call, Some(key.clone()), current.clone());
+                pool.launch(slot, call, Some(key), rec);
             }
             return Ok(());
         }
@@ -690,7 +692,7 @@ impl Engine {
                 _ => py::row(vec![("outcome", Value::from("unknown"))]),
             }
         };
-        if self.after_send(&current, &response, resend).is_err() {
+        if self.after_send(current, &response, resend).is_err() {
             // The send happened or may have; the record stays claimed and the watch resolves it.
             self.log(Some(&thread), "post_send_bookkeeping_failed", Value::Null);
         }
@@ -700,7 +702,7 @@ impl Engine {
     /// `continuation.for_settings(category, values, row=row, limits=limits)`.
     pub(crate) fn continuation_for(
         &self,
-        row: &Row,
+        rec: &Rec,
         values: &Value,
         limits: &LimitsMap,
     ) -> Py<String> {
@@ -710,12 +712,12 @@ impl Engine {
         };
         let at = Settings {
             values,
-            row: &Value::Object(row.clone()),
+            row: rec.whole(),
             limits: &Value::Object(limits.clone()),
             environ: &environ,
             clock: self.local.as_ref(),
         };
-        continuation::for_settings(get(row, "category"), &at)
+        continuation::for_settings(get(rec.row(), "category"), &at)
     }
 
     /// `_stop_for_budget(row, gate, reason)`.

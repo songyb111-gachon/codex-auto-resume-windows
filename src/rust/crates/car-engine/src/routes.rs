@@ -87,7 +87,10 @@ impl Engine {
 
     /// `_unloaded(row, loaded, vector)`: P16 - the route the plug names for a conversation the app does not hold.
     fn unloaded(&mut self, row: &Row, loaded: &Value, vector: &mut Vector) -> Option<Route> {
-        if !pyval::is(loaded, "notLoaded") || vector.or_unknown("consent").0 != PASS {
+        if !pyval::is(loaded, "notLoaded")
+            || self.plug.is_null()
+            || vector.or_unknown("consent").0 != PASS
+        {
             return None;
         }
         let told = with(
@@ -310,6 +313,7 @@ impl Engine {
         let key = s(row, "interruption_id");
         let derived = ids::continuation_client_id(&key);
         let silent = !yields
+            && !self.plug.is_null()
             && self.plug.delivery(&Value::Object(with(
                 row,
                 vec![("route", Value::Bool(true))],
@@ -406,11 +410,12 @@ impl Engine {
                 } else {
                     self.waiting_state(&reserved)?
                 };
-                let reason = if target == "cancelled" {
-                    "user_cancelled"
-                } else {
-                    "released_before_send"
-                };
+                let reason =
+                    if crate::RecordState::parse(&target) == Some(crate::RecordState::Cancelled) {
+                        "user_cancelled"
+                    } else {
+                        "released_before_send"
+                    };
                 self.release(&key, Some(&reserved), &target, reason, poll)?;
                 self.log(Some(&thread), &target, Value::from(reason));
                 Ok(())

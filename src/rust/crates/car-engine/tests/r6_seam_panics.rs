@@ -63,7 +63,7 @@ fn one_panic_at_each_boundary() {
         caps: (0.0, 0.0),
     };
     let options = Register {
-        state: "waiting_retry".into(),
+        state: RecordState::WaitingRetry,
         next_retry_at: 0.0,
         owner_id: None,
         failed_turn_progress: Value::Null,

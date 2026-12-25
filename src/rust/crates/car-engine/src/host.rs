@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
+use car_machine::domain::{newtypes::HomeKey, record::Record, states::RecordState};
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_scheduler::Host;
 
@@ -33,6 +35,17 @@ impl Host for Engine {
     }
     fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
         Engine::records(self, states)
+    }
+    fn records_with(&self, states: &[RecordState]) -> Result<Vec<Record>, Fault> {
+        // The scenario proxy may change homes after constructing the engine.
+        let changed;
+        let home = if self.home.as_text().as_str() == Some(self.home_key.as_str()) {
+            &self.home
+        } else {
+            changed = HomeKey::new(self.home_key.as_str().into());
+            &changed
+        };
+        self.store.records_with(states, Some(home))
     }
     fn proof(&self, row: &Row) -> String {
         Engine::proof(self, row)

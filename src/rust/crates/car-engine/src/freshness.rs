@@ -7,11 +7,11 @@
 
 use std::collections::HashMap;
 
+use crate::{RecordState, UNSENT};
 use car_machine::domain::usage::windows_of;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_public::REASONS;
-use car_machine::vocab_gen::domain_states::{WAITING, WATCHED};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::classify::gates::{
     PASS, UNKNOWN, Vector, WAIT, gate, gate_schedule, usage_read_stopped,
@@ -19,7 +19,7 @@ use car_policy::classify::gates::{
 use car_policy::classify::power;
 
 use crate::py::{self, field, get, row, s, text, text_of, truthy};
-use crate::{Engine, Row};
+use crate::{Engine, Rec, Row};
 
 /// v0.6.19: a person's request to read usage is served at the watcher's next look, or not at all: one older than
 /// this at that look is not read, and the row says so.
@@ -34,6 +34,11 @@ fn same_time(one: &Value, other: &Value) -> bool {
 /// A time of `row`, 0 where it has none.
 fn time_in(row: &Row, name: &str) -> f64 {
     py::arithmetic(get(row, name)).unwrap_or(0.0)
+}
+
+enum Asked {
+    Same,
+    Read(Option<Rec>),
 }
 
 impl Engine {
@@ -98,49 +103,54 @@ impl Engine {
     /// `_schedule_gate(row, vector, now, quiet_until)`: the schedule gate for `row`, and the record it is for.
     pub(crate) fn schedule_gate(
         &mut self,
-        row: Row,
+        rec: &Rec,
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<((String, String), Row)> {
-        let found = gate_schedule(&row, now, quiet_until, false, false);
-        let ahead = py::or_number(get(&row, "reset_at"), 0.0).unwrap_or(0.0) > now;
+    ) -> Py<((String, String), Option<Rec>)> {
+        let row = rec.row();
+        let found = gate_schedule(row, now, quiet_until, false, false);
+        let ahead = py::or_number(get(row, "reset_at"), 0.0).unwrap_or(0.0) > now;
         if !(found.1 == "waiting_reset" || (found.1 == "not_due" && ahead)) {
-            return Ok((found, row));
+            return Ok((found, None));
         }
-        match self.asked_usage(row.clone(), vector, now, quiet_until)? {
-            None => Ok((gate(WAIT, "not_due"), row)),
-            Some(found) => Ok((gate_schedule(&found, now, quiet_until, false, false), found)),
+        match self.asked_usage(rec, vector, now, quiet_until)? {
+            Asked::Same => Ok((found, None)),
+            Asked::Read(None) => Ok((gate(WAIT, "not_due"), None)),
+            Asked::Read(Some(next)) => Ok((
+                gate_schedule(next.row(), now, quiet_until, false, false),
+                Some(next),
+            )),
         }
     }
 
     /// `_asked_usage(row, vector, now, quiet_until)`: a person's Retry now asked for usage to be read for `row`.
     fn asked_usage(
         &mut self,
-        row: Row,
+        rec: &Rec,
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<Option<Row>> {
-        let key = s(&row, "interruption_id");
+    ) -> Py<Asked> {
+        let key = rec.key();
         // A request can arrive after the tick's initial listing.
         let asked = self
             .store
-            .usage_check_asked(&key, now)
+            .usage_check_asked(key, now)
             .unwrap_or(Value::Null);
         if matches!(asked, Value::Null) {
-            return Ok(Some(row));
+            return Ok(Asked::Same);
         }
         let asked_at = py::arithmetic(&asked).unwrap_or(0.0);
-        if self.store.usage_check_done(&key, asked_at, now) {
-            return Ok(Some(row));
+        if self.store.usage_check_done(key, asked_at, now) {
+            return Ok(Asked::Same);
         }
-        if let Some(why) = self.not_served(&row, now, quiet_until, Some(vector), &asked)? {
-            let said = self.store.usage_not_checked(&key, now, &why);
+        if let Some(why) = self.not_served(rec.row(), now, quiet_until, Some(vector), &asked)? {
+            let said = self.store.usage_not_checked(key, now, &why);
             if said.is_err() {
-                self.usage_unwritten.insert(key);
+                self.usage_unwritten.insert(key.to_owned());
             }
-            return said.map(|()| Some(row));
+            return said.map(|()| Asked::Same);
         }
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
         let available = match self.usage() {
@@ -152,11 +162,11 @@ impl Engine {
             Value::Bool(false) => "usage_unavailable",
             _ => "usage_unknown",
         };
-        let answered = self.store.usage_answered(&key, asked_at, now, read);
+        let answered = self.store.usage_answered(key, asked_at, now, read);
         if answered.is_err() {
-            self.usage_unwritten.insert(key);
+            self.usage_unwritten.insert(key.to_owned());
         }
-        answered
+        answered.map(|row| Asked::Read(row.map(Rec::from_row)))
     }
 
     /// `_not_served(row, now, quiet_until, vector, asked)`: why a person's request to read usage cannot be served.
@@ -365,12 +375,17 @@ impl Engine {
 
     /// `observe_projections()`: look at the history of every thread with something pending.
     pub fn observe_projections(&mut self) -> Py<()> {
-        let mut states: Vec<&str> = WAITING.to_vec();
-        states.extend_from_slice(WATCHED);
-        let rows = self.records(&states)?;
+        let mut states = UNSENT.to_vec();
+        states.extend([
+            RecordState::Queued,
+            RecordState::SubmissionUnknown,
+            RecordState::Submitting,
+            RecordState::WithdrawnUnconfirmed,
+        ]);
+        let rows = self.records_of(&states)?;
         self.for_open_kept(&rows);
         let threads: std::collections::BTreeSet<String> =
-            rows.iter().map(|row| s(row, "thread_id")).collect();
+            rows.iter().map(|rec| rec.thread().to_owned()).collect();
         if threads.len() < 2 {
             if let Some(id) = threads.first() {
                 self.projection_now(id);
@@ -436,25 +451,31 @@ impl Engine {
         }
         let now = self.now();
         let mut due = Vec::new();
-        for row in self.store.records_where(WAITING, None, &mut |_| true)? {
-            let whole = Value::Object(row.clone());
-            let asleep = if power::fell_due(&whole, &Value::Float(since), &Value::Float(woke))? {
+        for record in self
+            .store
+            .records_with(UNSENT, None)
+            .map_err(|err| err.class())?
+        {
+            let rec = Rec::of(record);
+            let row = rec.row();
+            let whole = rec.whole();
+            let asleep = if power::fell_due(whole, &Value::Float(since), &Value::Float(woke))? {
                 true
             } else {
                 // Retry now, pressed since the wake, wrote its own time over the one the task had, which may have come
                 // while the PC slept - not where its reset or a person's postponement was still to come then.
-                power::fell_due(&whole, &Value::Float(woke), &Value::Float(now))?
-                    && time_in(&row, "not_before") <= woke
-                    && match time_in(&row, "reset_at") {
+                power::fell_due(whole, &Value::Float(woke), &Value::Float(now))?
+                    && time_in(row, "not_before") <= woke
+                    && match time_in(row, "reset_at") {
                         0.0 => true,
                         reset => reset + self.options.reset_grace_seconds <= woke,
                     }
                     && self
                         .store
-                        .retried_at(&s(&row, "interruption_id"), time_in(&row, "next_retry_at"))
+                        .retried_at(rec.key(), time_in(row, "next_retry_at"))
             };
             if asleep {
-                due.push(s(&row, "interruption_id"));
+                due.push(s(row, "interruption_id"));
             }
         }
         let held = if due.is_empty() {

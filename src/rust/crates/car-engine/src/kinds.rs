@@ -7,9 +7,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::UNSENT;
 use car_machine::json::Value;
 use car_machine::pyval::Py;
-use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::plug::{SessionKind, Widening};
 
 use crate::py::s;
@@ -62,27 +62,27 @@ impl Engine {
         if gone {
             let every: BTreeSet<String> = before.union(&kinds).cloned().collect();
             let wide: BTreeSet<String> = wider.union(&widened).cloned().collect();
-            for row in self.records(WAITING)? {
-                let thread = s(&row, "thread_id");
+            for rec in self.records_of(UNSENT)? {
+                let thread = rec.thread();
                 // Taken now first: the app's own conversation, and every one still watched, costs one read.
                 let found = (|| -> Py<bool> {
-                    Ok(!self.source.taken(&thread, &kinds, &widened)?
-                        && self.source.taken(&thread, &every, &wide)?)
+                    Ok(!self.source.taken(thread, &kinds, &widened)?
+                        && self.source.taken(thread, &every, &wide)?)
                 })();
                 if found == Ok(true) {
-                    left.push(row);
+                    left.push(rec);
                 }
             }
         }
-        for row in left {
+        for rec in left {
             // One at a time, each told to the plug as it moves (none moved if it left waiting meanwhile).
             let now = self.now();
             let cancelled = self
                 .store
-                .cancel_waiting(&[s(&row, "interruption_id")], now, OFF)?;
+                .cancel_waiting(&[rec.key().to_owned()], now, OFF)?;
             if !cancelled.is_empty() {
-                self.moved(&row, "cancelled");
-                self.log(Some(&s(&row, "thread_id")), "cancelled", Value::from(OFF));
+                self.moved(rec.row(), "cancelled");
+                self.log(Some(rec.thread()), "cancelled", Value::from(OFF));
             }
         }
         Ok(())

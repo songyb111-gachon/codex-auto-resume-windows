@@ -79,6 +79,7 @@ pub struct World {
     pub calls: Rc<RefCell<Vec<String>>>,
     pub current: Rc<RefCell<Option<Row>>>,
     pub extra_first: Vec<Row>,
+    pub usage_reset: Option<f64>,
     pub explode: bool,
     pub paused: bool,
     pub odd_settings: bool,
@@ -336,6 +337,10 @@ impl Store for World {
     }
     fn usage_checks_asked(&self, _: f64) -> Py<Row> {
         self.note("usage_checks_asked");
+        if self.usage_reset.is_some() {
+            let key = s(&record(), "interruption_id");
+            return Ok(row(vec![(&key, Value::Float(NOW))]));
+        }
         Ok(row(vec![("other", Value::Float(NOW))]))
     }
     fn usage_not_checked(&self, _: &str, _: f64, _: &str) -> Py<()> {
@@ -348,7 +353,13 @@ impl Store for World {
     }
     fn usage_answered(&self, _: &str, _: f64, _: f64, _: &str) -> Py<Option<Row>> {
         self.note("usage_answered");
-        Ok(Default::default())
+        if let Some(reset) = self.usage_reset {
+            let mut current = self.current.borrow_mut();
+            let row = current.as_mut().unwrap();
+            row.insert("reset_at".into(), Value::Float(reset));
+            return Ok(Some(row.clone()));
+        }
+        Ok(None)
     }
     fn usage_check_done(&self, _: &str, _: f64, _: f64) -> bool {
         self.note("usage_check_done");

@@ -6,12 +6,12 @@
 
 use std::collections::BTreeSet;
 
+use crate::RecordState;
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF, NOT_RECOVERED};
-use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
 use car_policy::plug::{Alternative, Answer, Point, paced_as};
@@ -265,7 +265,7 @@ impl Engine {
             .claimed(&thread)?
             .into_iter()
             .filter(|row| {
-                text_of(row, "state") == Some("resumed")
+                crate::rec::state_of(row) == Some(RecordState::Resumed)
                     && !py::eq(
                         get(row, "interruption_id"),
                         get(detection, "interruption_id"),
@@ -326,11 +326,12 @@ impl Engine {
         for raw in found.iter_mut() {
             let shape = raw.shift_remove("shape").unwrap_or(Value::Null);
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));
-            let whole = Value::Object(raw.clone());
-            let mut record = self.keyed(self.source.detect(&whole)?)?;
+            let failure = crate::Rec::from_row(std::mem::take(raw));
+            let mut record = self.keyed(self.source.detect(failure.whole())?)?;
             let mut hint = None;
             if record.is_none()
-                && let Some((found, corroborated)) = self.corroborated(raw, &shape, quiet)?
+                && let Some((found, corroborated)) =
+                    self.corroborated(failure.row(), &shape, quiet)?
             {
                 // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
                 // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
@@ -340,8 +341,9 @@ impl Engine {
             }
             let admissible = record.is_none() && truthy(&admissible);
             if admissible {
-                record = self.keyed(self.source.admissible(&whole)?)?;
+                record = self.keyed(self.source.admissible(failure.whole())?)?;
             }
+            *raw = failure.into_row(); // tell_needs_you still reads the stripped rows
             let Some(record) = record else { continue };
             // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
             // leaves it (looked at, not recovered) and never stops the read for the other conversations.
@@ -544,15 +546,15 @@ impl Engine {
             if truthy(&reset) {
                 let reset_at = py::num(&reset)?;
                 (
-                    "waiting_reset",
+                    RecordState::WaitingReset,
                     (now + 30.0).max(reset_at + self.options.reset_grace_seconds),
                 )
             } else {
-                ("waiting_poll", now + poll)
+                (RecordState::WaitingPoll, now + poll)
             }
         } else if answer == Answer::Is(Alternative::Capacity) {
             (
-                "waiting_backoff",
+                RecordState::WaitingBackoff,
                 now + self.capacity_wait(parent.as_ref())?,
             )
         } else if let Some(paced) = match &answer {
@@ -562,10 +564,10 @@ impl Engine {
             // Taken up as a temporary kind (P17): waited, counted and switched off as that kind.
             let wait =
                 self.detection_wait(paced, &thread, &turn, owner.as_deref(), &Value::Null)?;
-            ("waiting_backoff", now + wait)
+            (RecordState::WaitingBackoff, now + wait)
         } else if admissible {
             let wait = self.admitted_wait(parent.as_ref(), &detection, owner.as_deref())?;
-            ("waiting_backoff", now + wait)
+            (RecordState::WaitingBackoff, now + wait)
         } else {
             // The preset's first wait, as in v0.6.10; from v0.6.11 the Custom ladder's step for this attempt at the
             // task, a Retry-After Codex named, and jitter, each only if set.
@@ -576,7 +578,7 @@ impl Engine {
                 owner.as_deref(),
                 get(record, "retry_after"),
             )?;
-            ("waiting_backoff", now + wait)
+            (RecordState::WaitingBackoff, now + wait)
         };
         // v0.6.11: a conversation that asks first, or only notifies, has what it detects held for a person.
         let mut hold = self.admission(&thread, now)?;
@@ -594,7 +596,7 @@ impl Engine {
             self.limits()
         };
         let options = Register {
-            state: state.into(),
+            state,
             next_retry_at: when,
             owner_id: owner.clone(),
             failed_turn_progress: progress.map_or(Value::Null, Value::Bool),
@@ -625,13 +627,13 @@ impl Engine {
                 Value::from(category.as_str()),
             );
         }
-        let registered_state = s(&registered, "state");
-        if TERMINAL.contains(&registered_state.as_str()) {
+        if let Some(state) = crate::rec::state_of(&registered).filter(|s| s.is_terminal()) {
+            let registered_state = state.as_str();
             // Created already stopped: said once, and never as "will resume".
             let last = get(&registered, "last_error").clone();
-            self.log(Some(&thread), &registered_state, last.clone());
+            self.log(Some(&thread), registered_state, last.clone());
             let detail = row(vec![
-                ("state", Value::from(registered_state.as_str())),
+                ("state", Value::from(registered_state)),
                 ("reason", last),
             ]);
             self.announce("stopped", &registered, detail);

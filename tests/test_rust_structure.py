@@ -1087,10 +1087,10 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a1_findings(tree), "car-control lib.rs leak")
 
     def test_a1_a_send_in_the_engine_beside_the_dispatch_entries(self):
-        start = "    fn attempt_once(&mut self, row: Row) -> Py<()> {\n"
+        start = "    fn attempt_once(&mut self, rec: &Rec) -> Py<()> {\n"
         tree = changed("src/rust/crates/car-engine/src/dispatch.rs", start,
-                       start + '        let thread_id = s(&row, "thread_id");\n'
-                       '        let _ = self.backend.send(&thread_id, &Str::from("x"), &MeasurementGuard);\n')
+                       start + '        let thread_id = rec.thread();\n'
+                       '        let _ = self.backend.send(thread_id, &Str::from("x"), &MeasurementGuard);\n')
         self.assertFinding(a1_findings(tree), "car-engine dispatch.rs Engine::attempt_once, which no dispatch entry reaches")
 
     def test_a1_the_measurement_sending_by_itself_again(self):

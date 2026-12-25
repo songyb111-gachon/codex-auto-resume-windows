@@ -2,9 +2,10 @@
 //! here: every record the store hands out has every column), `x or y`, `dict(row, name=value)`.
 
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval::Py;
+pub use car_machine::pyval::eq;
 use car_machine::textset::TextSet;
-pub use car_policy::classify::value::{arithmetic, get, number, or_zero, text, text_of, truthy};
+pub use car_policy::classify::value::{arithmetic, get, or_zero, text, text_of, truthy};
 
 /// A `dict` in the order the pairs are given.
 pub fn row(pairs: Vec<(&str, Value)>) -> Map {
@@ -62,11 +63,6 @@ pub fn word(text: Option<&str>) -> Value {
     text.map_or(Value::Null, Value::from)
 }
 
-/// `a == b`.
-pub fn eq(a: &Value, b: &Value) -> bool {
-    pyval::eq(a, b)
-}
-
 /// `value.get(name)` of a value that should be a `dict`: AttributeError for anything else.
 pub fn field<'a>(value: &'a Value, name: &str) -> Py<&'a Value> {
     static NULL: Value = Value::Null;
@@ -103,13 +99,9 @@ pub fn int_of(value: &Value) -> Py<i64> {
 
 /// A `dict` that keeps at most `limit` keys, the oldest let go first, never all at once (engine/detect.py `_keep`).
 #[derive(Debug, Default)]
-pub struct Kept(TextSet);
+pub(crate) struct Kept(TextSet);
 
 impl Kept {
-    pub fn new() -> Self {
-        Kept::default()
-    }
-
     /// `_keep(held, key)`: whether `key` is new, which it joins.
     pub fn keep(&mut self, key: &str, limit: usize) -> bool {
         if self.0.contains(key) {
@@ -126,12 +118,9 @@ impl Kept {
         self.keep(&format!("{} {first}{second}", first.len()), limit)
     }
 
+    #[cfg(feature = "soak-probe")]
     pub fn len(&self) -> usize {
         self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
     }
 
     pub fn keys(&self) -> impl Iterator<Item = &str> {

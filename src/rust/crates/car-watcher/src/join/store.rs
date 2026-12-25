@@ -280,7 +280,7 @@ impl car_engine::Store for EngineStore {
     }
     fn register(&self, detection: &Map, now: f64, options: &Register) -> Py<bool> {
         let options = car_store::records::Register {
-            state: options.state.clone(),
+            state: options.state.as_str().into(),
             next_retry_at: Some(options.next_retry_at),
             owner_id: options.owner_id.clone(),
             failed_turn_progress: options.failed_turn_progress.clone(),
