@@ -260,6 +260,7 @@ class ComposeTests(unittest.TestCase):
         first = shots_made.png(width, height, rgb, alpha)
         self.assertEqual(first, shots_made.png(width, height, rgb, alpha))
         path = ROOT / "build" / "__advanced_shots_test.png"
+        path.parent.mkdir(exist_ok=True)                  # a fresh checkout has no build/ until something is built
         try:
             path.write_bytes(first)
             self.assertEqual(shots.read_png(path), (width, height, rgb, alpha))

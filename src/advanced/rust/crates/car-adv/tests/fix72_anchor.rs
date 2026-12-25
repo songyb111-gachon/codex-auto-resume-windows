@@ -154,8 +154,16 @@ fn after_a_claim_the_anchor_still_starts_its_window() {
         "#72: after a claim the start was refused (state) - its stamp waited on advanced.sqlite, which core's errand \
          guard held reserved through the attach; took {took:?}: {log:?}"
     );
+    // A wait on the lock comes every time; a runner whose disk stood still for a while does it once (1.2 s became 13.4 s
+    // on 2026-12-25, the start made): so a slow run is taken again, and the wait is there when both are slow.
+    let limit = Duration::from_secs(8);
+    let took = if took < limit {
+        took
+    } else {
+        run("after-again", &claim_step()).2
+    };
     assert!(
-        took < Duration::from_secs(8),
+        took < limit,
         "the start waited {took:?} (a busy wait on a lock its own thread holds)"
     );
 }
