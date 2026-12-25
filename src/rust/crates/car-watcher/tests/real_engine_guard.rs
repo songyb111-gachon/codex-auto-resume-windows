@@ -67,7 +67,11 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
     unsafe { std::env::set_var(realengine::SWITCH, "1") };
     let local = local_app_data();
     let platform = Platform::new();
-    let home = Home(std::env::temp_dir().join(format!("car-guard-{}", std::process::id())));
+    // Discovery answers with the long names of a path, and GitHub's machines give the temporary folder by a short one.
+    let temporary = fs::canonicalize(std::env::temp_dir()).unwrap();
+    let temporary = temporary.to_string_lossy();
+    let temporary = Path::new(temporary.trim_start_matches(r"\\?\"));
+    let home = Home(temporary.join(format!("car-guard-{}", std::process::id())));
     let build = home.0.join(r"OpenAI\Codex\bin\abcdef");
     fs::create_dir_all(&build).unwrap();
     let exe = build.join("codex.exe");

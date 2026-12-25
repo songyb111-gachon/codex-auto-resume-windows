@@ -51,7 +51,7 @@ LEDGER = {
 
 
 def check() -> int:
-    listed = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "--name-only", "v0.6.26", revision_path(ROOT, "v0.6.26", "advanced/tests")],
+    listed = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "--name-only", "v0.6.26", revision_path(ROOT, "v0.6.26", "advanced/tests") + "/"],
                             capture_output=True, encoding="utf-8", creationflags=NO_WINDOW)
     present = {line.rsplit("/", 1)[-1] for line in listed.stdout.splitlines()}
     missing = sorted(name for name in LEDGER if name not in present)
