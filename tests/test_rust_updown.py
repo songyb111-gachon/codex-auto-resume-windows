@@ -98,9 +98,9 @@ FULL_EMAIL = {"key": "full_email", "choices": [1, 2], "default": 2, "value": 2}
 
 
 def beta_revisions() -> dict:
-    """car-adv registry.rs BETA_REVISIONS: the statement revisions a v0.6.27 beta raised in the product's registry alone
+    """car-adv-policy registry.rs BETA_REVISIONS: the statement revisions a v0.6.27 beta raised in the product's registry alone
     (its `definitions()` stay the tag's), {capability: revision}."""
-    text = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry.rs").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-policy" / "src" / "registry.rs").read_text(encoding="utf-8")
     found = re.search(r"^pub const BETA_REVISIONS: &\[\(&str, i64\)\] = &\[(.*?)\];$", text, re.M)
     if found is None:
         raise AssertionError("registry.rs has no BETA_REVISIONS")
@@ -489,7 +489,7 @@ class UpAndDown(unittest.TestCase):
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
         intended.held(self, "advanced-list %s: goal_continuation" % when, goal_try(expected), goal_try(found), when)
-        # The statement revisions the beta raised (car-adv registry.rs BETA_REVISIONS, seat rcnow, the maintainer's word of
+        # The statement revisions the beta raised (car-adv-policy registry.rs BETA_REVISIONS, seat rcnow, the maintainer's word of
         # 2026-12-04): the product's registry lists them, v0.6.26 its own. The tag's is what v0.6.26 lists.
         rows = {kind: {each["id"]: each for each in reply["result"]["capabilities"]}
                 for kind, reply in (("found", found), ("expected", expected))}
