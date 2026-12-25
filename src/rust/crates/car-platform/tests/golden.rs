@@ -150,6 +150,10 @@ fn only_the_starter_makes_a_command() {
     let starter = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src")
         .join("spawn.rs");
+    // The Dashboard's one way out of a packaged app's container, as src/gui/HostApp.cs has it: the desktop's own Shell
+    // object is asked to start this very program again, once. No call of Windows' of ours makes that process, so the
+    // starter has nothing to do in it. The file is held below to that one request.
+    let outside = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui/desktop.rs");
     let mut offenders = Vec::new();
     for entry in std::fs::read_dir(crates).unwrap() {
         let crate_dir = entry.unwrap().path();
@@ -163,7 +167,10 @@ fn only_the_starter_makes_a_command() {
                     let path = item.unwrap().path();
                     if path.is_dir() {
                         pending.push(path);
-                    } else if path.extension().is_some_and(|e| e == "rs") && path != starter {
+                    } else if path.extension().is_some_and(|e| e == "rs")
+                        && path != starter
+                        && path != outside
+                    {
                         let text = std::fs::read_to_string(&path).unwrap();
                         let calls = text
                             .lines()
@@ -190,6 +197,28 @@ fn only_the_starter_makes_a_command() {
         offenders.is_empty(),
         "a process is started outside car-platform's spawn.rs: {offenders:?}"
     );
+    let text = std::fs::read_to_string(&outside).unwrap();
+    let code = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(code.matches("ShellExecute").count(), 1);
+    assert_eq!(code.matches(".ShellExecute(").count(), 1);
+    for never in [
+        "Command::new",
+        "CreateProcess",
+        "ShellExecuteW",
+        "ShellExecuteEx",
+    ] {
+        assert!(!code.contains(never), "{never} in ui/desktop.rs");
+    }
+    // It starts nothing but its own program with `--outside`, and nothing at all under a test's guard.
+    let asked =
+        &code[code.find("pub fn outside(").unwrap()..code.find("fn outside_result(").unwrap()];
+    for held in ["current_exe()", "--outside", "launch_refused("] {
+        assert!(asked.contains(held), "{held} in outside()");
+    }
     // spawn.rs itself has no std `Command` (it hands a child every inheritable handle): its CreateProcessW calls are
     // the Dashboard's start and the listed one (seat spawnfix).
     let text = std::fs::read_to_string(&starter).unwrap();
