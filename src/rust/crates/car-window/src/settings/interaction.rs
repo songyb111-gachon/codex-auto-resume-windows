@@ -122,7 +122,7 @@ fn section_keys_pointer_capture_and_fresh_scroll() {
         assert!(matches!(out.last(), Some(Effect::Capture(false))));
         assert_ne!(before, s.model.on("recover_usage_limit"));
         assert!(s.dirty());
-        s.receive(Message::Access(k, Act::Toggle, None), &next, &mut out);
+        s.receive(Message::Access(k, Act::Toggle), &next, &mut out);
         assert!(!s.dirty());
         assert!(v.nodes.stops.iter().all(|&id| v.tree.holds(id)));
     })

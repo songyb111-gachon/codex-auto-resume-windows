@@ -30,6 +30,7 @@ use std::{
     collections::{HashMap, VecDeque},
     time::Duration,
 };
+mod edition;
 mod fact;
 pub use fact::Fact;
 pub(crate) fn choice(part: car_ui::list::providers::Part) -> Option<usize> {
@@ -53,11 +54,8 @@ pub enum ResultOf {
 pub enum Message {
     Press(Key),
     Input(Event, Option<Key>),
-    Access(
-        Key,
-        car_ui::access::Act,
-        Option<car_ui::list::providers::Part>,
-    ),
+    Access(Key, car_ui::access::Act),
+    Virtual(Key, car_ui::access::Act, car_ui::list::providers::Part),
     Reply(Key, Answer),
     Answered(Key, ResultOf),
     Tool(Key, car_machine::json::Value),
@@ -80,7 +78,13 @@ pub enum Finish {
     HandedOver,
     OpenDashboard,
 }
+pub enum VersionFact {
+    Installing,
+    Restore,
+    Installed(String),
+}
 pub enum Effect {
+    Version(VersionFact),
     Finish(Finish),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
@@ -109,6 +113,7 @@ pub struct DialogAction {
     pub part: Option<car_ui::list::providers::Part>,
 }
 pub trait Page {
+    fn version(&mut self, _fact: VersionFact, _data: &Data) {}
     fn installation(&self) -> Installation {
         Installation::Idle
     }
@@ -182,6 +187,7 @@ pub struct Nodes {
     pub tips: HashMap<NodeId, Tip>,
     pub scroll: Option<NodeId>,
     pub extension: Option<NodeId>,
+    pub status_slot: Option<NodeId>,
     pub hover: Option<(NodeId, car_platform::ui::Point)>,
 }
 impl Nodes {
@@ -279,6 +285,7 @@ pub struct Book {
     pub capture: Option<bool>,
     drag: Option<Key>,
     worker_busy: bool,
+    edition: edition::Edition,
 }
 impl Book {
     pub fn page(&mut self, spec: PageSpec) -> &mut dyn Page {
@@ -289,6 +296,8 @@ impl Book {
     }
     pub fn mount(&mut self, spec: PageSpec, v: &mut View<'_>) {
         self.drag = None;
+        let newly_exposed =
+            self.current == Some("overview") && spec.name == "overview" && self.extension.is_none();
         self.current = Some(spec.name);
         self.owners.clear();
         let page = self.page(spec);
@@ -296,7 +305,8 @@ impl Book {
         page.update(v);
         use crate::plug::ListKind;
         let extra = match spec.name {
-            "overview" => v.plug.overview_cards(),
+            "overview" if self.tabs_ready() => v.plug.overview_cards(),
+            "diagnostics" if self.tabs_ready() => v.plug.diagnostics_cards(),
             "pending" => v.plug.list_ext(ListKind::Pending).and_then(|e| e.parts()),
             "history" => v.plug.list_ext(ListKind::History).and_then(|e| e.parts()),
             _ => None,
@@ -308,12 +318,19 @@ impl Book {
             let p = self.page(e);
             p.build(v);
             p.update(v);
+            if spec.name == "overview" {
+                edition::place_facts(v);
+            }
             for &(key, _) in &v.nodes.named[from..] {
                 self.owners.insert(key, e.name);
             }
             v.host = original;
             (e.name, host)
         });
+        if newly_exposed && let Some((name, _)) = self.extension {
+            self.deliver(name, Message::Shown, v.data);
+        }
+        self.warm(v);
         self.focus = self
             .focus
             .filter(|name| v.nodes.id(name).is_some())
@@ -461,7 +478,9 @@ impl Book {
         used
     }
     pub fn perform(&mut self, m: Message, v: &mut View<'_>) {
-        let Message::Access(key, ..) = &m else { return };
+        let (Message::Access(key, _) | Message::Virtual(key, ..)) = &m else {
+            return;
+        };
         let Some(owner) = self.owners.get(key).copied().or(self.current) else {
             return;
         };
@@ -487,7 +506,7 @@ impl Book {
                 .filter_map(|(&k, p)| {
                     (Some(k) != self.current
                         && self.extension.is_none_or(|(e, _)| e != k)
-                        && p.working())
+                        && (p.working() || self.edition.tick(k)))
                     .then_some(k)
                 })
                 .collect();
@@ -496,7 +515,10 @@ impl Book {
                 self.deliver(k, Message::Tick, d)
             }
         }
-        if let Message::Press(key) | Message::Access(key, _, _) | Message::Input(_, Some(key)) = &m
+        if let Message::Press(key)
+        | Message::Access(key, _)
+        | Message::Virtual(key, ..)
+        | Message::Input(_, Some(key)) = &m
             && let Some(owner) = self.owners.get(key)
         {
             self.deliver(owner, m, d);
@@ -520,22 +542,6 @@ impl Book {
             self.effects.extend(out.into_iter().map(|e| (k, e)));
         }
     }
-    pub fn reply(&mut self, id: u64, a: Answer, d: &mut Data) {
-        if let Some(p) = self.pending.remove(&id) {
-            let work = p.work;
-            if work != Work::Read {
-                d.busy.change(work == Work::Card, false)
-            }
-            if p.update
-                && let Ok(car_surface::wire::Reply::Ok(m)) = &a
-                && let Some(car_machine::json::Value::Object(settings)) = m.get("settings")
-            {
-                d.observed = Some(settings.clone());
-                self.look_changed = true;
-            }
-            self.deliver(p.page, Message::Reply(p.tag, a), d)
-        }
-    }
     fn set_capture(&mut self, owner: Key, on: bool) {
         self.drag = on.then_some(owner);
         self.capture = Some(on);
@@ -550,6 +556,11 @@ impl Book {
             let mounted =
                 self.current == Some(k) || self.extension.is_some_and(|(name, _)| name == k);
             match e {
+                Effect::Version(fact) => {
+                    if let Some(diagnostics) = self.pages.get_mut("diagnostics") {
+                        diagnostics.version(fact, d);
+                    }
+                }
                 Effect::Tool(key, payload) => {
                     self.pages
                         .entry("tools")
@@ -557,27 +568,7 @@ impl Book {
                     self.deliver("tools", Message::Tool(key, payload), d);
                 }
                 Effect::Ask(key, q) => self.dialogs.push_back((k, key, q)),
-                Effect::Call(key, c, work) => {
-                    if self.pending.values().any(|p| p.page == k && p.tag == key)
-                        || (work == Work::Action && d.busy.waiting())
-                    {
-                        continue;
-                    }
-                    if work != Work::Read {
-                        d.busy.change(work == Work::Card, true)
-                    }
-                    self.next += 1;
-                    self.pending.insert(
-                        self.next,
-                        PendingCall {
-                            page: k,
-                            tag: key,
-                            work,
-                            update: c.command == "update",
-                        },
-                    );
-                    d.submit(Read::Page(self.next), c)
-                }
+                Effect::Call(key, c, work) => self.submit(k, key, c, work, d),
                 Effect::Status => d.ask(Read::Status),
                 Effect::Settings => d.ask(Read::Settings),
                 Effect::Capture(on) if mounted => self.set_capture(k, on),

@@ -21,6 +21,7 @@ use crate::scroll::{Extents, Scroller};
 use crate::theme::TextSize;
 
 mod label;
+mod move_child;
 pub use label::Label;
 
 /// A node of one tree. One that was taken out stays unknown for ever, whatever stands in its place.

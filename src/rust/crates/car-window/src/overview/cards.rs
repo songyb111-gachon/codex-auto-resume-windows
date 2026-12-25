@@ -158,6 +158,9 @@ impl Parts {
             v.nodes.name(labels[i], field);
             [name, field]
         });
+        if extra {
+            v.nodes.status_slot = Some(container(v, now, column(0.)));
+        }
         lead(v, now);
         let toggle = button(v, now, "overview.toggle", "action.pause", Weight::Plain);
         let start = button(v, now, "start", "action.start", Weight::Primary);

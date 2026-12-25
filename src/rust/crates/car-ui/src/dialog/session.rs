@@ -169,6 +169,10 @@ impl Session {
     fn pair(&self) -> Option<Rc<Modal>> {
         self.windows.borrow().clone()
     }
+    pub fn input_method(&self) -> Option<car_platform::ui::ime::Session<'static>> {
+        self.pair()
+            .map(|p| car_platform::ui::ime::attach_dialog(p.dialog.clone()))
+    }
     pub fn with_window<T>(&self, f: impl FnOnce(&Window) -> T) -> Option<T> {
         self.pair().map(|p| f(&p.dialog))
     }

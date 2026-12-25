@@ -434,7 +434,7 @@ fn virtual_menu_entry_uses_the_opening_row_once() {
         );
         for act in [Act::Choose, Act::Focus] {
             b.perform(
-                Message::Access(LIST, act, Some(Target::Row("1".into()))),
+                Message::Virtual(LIST, act, Target::Row("1".into())),
                 &mut view(&mut s, &d, layout),
             );
         }
@@ -451,7 +451,7 @@ fn virtual_menu_entry_uses_the_opening_row_once() {
             assert_eq!(owner, s.nodes.id("pending.menu").unwrap().key());
             let mut v = view(&mut s, &d, layout);
             b.perform(
-                Message::Access("pending.menu", Act::Press, Some(part.clone())),
+                Message::Virtual("pending.menu", Act::Press, part.clone()),
                 &mut v,
             );
         }

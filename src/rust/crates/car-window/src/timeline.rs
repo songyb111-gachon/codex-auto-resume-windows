@@ -135,10 +135,6 @@ pub(crate) fn result(a: &Answers, command: &str, row: &Map) -> Option<Map> {
 }
 
 fn still(v: &View<'_>, frame: Frame<'_>, mut j: Journal) -> Drawn<Dialog> {
-    use car_ui::{
-        chrome::CaptionButton,
-        controls::{Control, Input},
-    };
     let room = v.room;
     let drawing = Drawing::new()?;
     let skin = Skin::new(&drawing, v.theme.clone());
@@ -151,6 +147,16 @@ fn still(v: &View<'_>, frame: Frame<'_>, mut j: Journal) -> Drawn<Dialog> {
     j.maximise = maximise(v);
     j.extend(v.plug);
     let (mut d, _) = j.build(&setter, crate::page::measure(&setter, room), room, &skin)?;
+    close_face(v, frame, &mut d);
+    Ok(d)
+}
+
+pub(crate) fn close_face(v: &View<'_>, frame: Frame<'_>, d: &mut Dialog) {
+    use car_ui::{
+        chrome::CaptionButton,
+        controls::{Control, Input},
+    };
+    let room = v.room;
     let down = frame.text("pressed") == Some("dialog.close");
     if down || frame.text("hover") == Some("dialog.close") {
         let at = Where {
@@ -167,7 +173,6 @@ fn still(v: &View<'_>, frame: Frame<'_>, mut j: Journal) -> Drawn<Dialog> {
             Some(Change::Look)
         })
     }
-    Ok(d)
 }
 pub(crate) fn render(
     f: Frame<'_>,
@@ -199,20 +204,78 @@ pub(crate) fn render(
             notes.push("No timeline answer for the selected record".into())
         }
     }
+    let [place, close] = overlay(v.tree, id, v.room, dialog, next);
+    target(v, "dialog.window", place);
+    target(v, "dialog.close", close);
+}
+
+// Tools may be opened from any page. Anchor their veil and targets to
+// the client, outside the page layout and scroll clip.
+#[doc(hidden)]
+pub fn tool_frame(shell: &mut crate::header::Shell, f: Frame<'_>, next: Option<Dialog>) {
+    let tree = &mut shell.tree;
+    let room = shell.room;
+    let root = tree.root();
+    let id = match shell.nodes.id("tool.overlay") {
+        Some(id) => id,
+        None if next.is_none() => return,
+        None => {
+            let id = tree
+                .add(
+                    root,
+                    Style::default(),
+                    Some(Box::new(Still {
+                        dialog: Default::default(),
+                        room,
+                        alpha: 255,
+                        by: Point::new(0., 0.),
+                    })),
+                )
+                .unwrap();
+            shell.nodes.name("tool.overlay", id);
+            shell
+                .slots
+                .push((id, Pixels::new(0, 0, room.width, room.height)));
+            id
+        }
+    };
+    let boxes = overlay(tree, id, room, f.map("dialog"), next);
+    for (name, at) in ["tool.window", "tool.close"].into_iter().zip(boxes) {
+        let id = shell.nodes.id(name).unwrap_or_else(|| {
+            let id = tree.add(root, Style::default(), None).unwrap();
+            shell.nodes.name(name, id);
+            shell.slots.push((id, Pixels::new(0, 0, 0, 0)));
+            id
+        });
+        tree.show(id, at.is_some());
+        if let Some(mut at) = at {
+            // Dialog pixels are already physical. Undo the outer slot mirror.
+            if room.flow == Flow::RightToLeft {
+                at.x = room.width - at.x - at.w;
+            }
+            shell.slots.iter_mut().find(|x| x.0 == id).unwrap().1 = at
+        }
+    }
+}
+fn overlay(
+    tree: &mut car_ui::tree::Tree,
+    id: NodeId,
+    room: Room,
+    dialog: &Json,
+    next: Option<Dialog>,
+) -> [Option<Pixels>; 2] {
     let mut by = Point::new(0., 0.);
     let mut place = None;
     let mut close = None;
     if let Some(d) = &next {
-        let x = (v.room.width - d.room.width) / 2;
-        let y = (v.room.height - d.room.height) / 2;
-        by = Point::new(x as f32 / v.room.scale, y as f32 / v.room.scale);
+        let x = (room.width - d.room.width) / 2;
+        let y = (room.height - d.room.height) / 2;
+        by = Point::new(x as f32 / room.scale, y as f32 / room.scale);
         place = Some(Pixels::new(x, y, d.room.width, d.room.height));
         let b = d.tree.pixels(d.close);
         close = Some(Pixels::new(x + b.x, y + b.y, b.w, b.h))
     }
-    target(v, "dialog.window", place);
-    target(v, "dialog.close", close);
-    v.tree.change::<Still>(id, |s| {
+    tree.change::<Still>(id, |s| {
         s.dialog.replace(next);
         s.by = by;
         s.alpha = dialog["appear_ms"]
@@ -225,6 +288,7 @@ pub(crate) fn render(
             });
         Some(Change::Look)
     });
+    [place, close]
 }
 fn maximise(v: &View<'_>) -> String {
     let mut name = String::new();

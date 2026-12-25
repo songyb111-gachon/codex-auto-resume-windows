@@ -308,7 +308,7 @@ impl History {
 impl Page for History {
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
         match m {
-            Message::Access(LIST, a, Some(p)) => {
+            Message::Virtual(LIST, a, p) => {
                 if let Some(Hit::Heading(i)) = self.list.perform(v, a, &p) {
                     self.order.click(i);
                     self.reload = true;
@@ -316,7 +316,7 @@ impl Page for History {
                 }
                 self.dirty = true;
             }
-            Message::Access(k, a, Some(p)) => {
+            Message::Virtual(k, a, p) => {
                 if let Some(i) = FILTERS.iter().position(|&key| key == k) {
                     let event = self
                         .fields
@@ -453,8 +453,8 @@ impl Page for History {
                     out.push(Effect::Focus(FILTERS[3]))
                 }
             }
-            Message::Access(LIST, act, None) => self.list.access.push(act),
-            Message::Access(k, act, None) => {
+            Message::Access(LIST, act) => self.list.access.push(act),
+            Message::Access(k, act) => {
                 if let Some(i) = FILTERS.iter().position(|&key| key == k) {
                     self.access.push((i, act))
                 }

@@ -15,7 +15,6 @@ use car_ui::{
     dialog::{self, Prompt, Sizing},
     edit::{Clicks, Editor},
     layout::{Edges, Kind, Place, Style},
-    scroll::Wheel,
     theme::{Role, Token},
     tree::{Change, Label, NodeId, Paint, Tree, Widget},
 };
@@ -176,6 +175,7 @@ pub(crate) struct Input {
     hot: Option<Id>,
     focus: Option<Id>,
     blink: Duration,
+    pub activated: std::collections::VecDeque<Id>,
 }
 impl Default for Input {
     fn default() -> Self {
@@ -185,6 +185,7 @@ impl Default for Input {
             hot: None,
             focus: None,
             blink: Duration::ZERO,
+            activated: Default::default(),
         }
     }
 }
@@ -230,7 +231,11 @@ impl Input {
                 send(d, id, Signal::Focus(By::Keyboard));
             }
         }
-        let mut click = None;
+        let mut click = if event.is_none() {
+            self.activated.pop_front()
+        } else {
+            None
+        };
         let mut target = d.focus;
         match event {
             Some(Event::Pointer(Pointer::Down {
@@ -306,12 +311,7 @@ impl Input {
             _ => {}
         }
         if let Some(id) = target {
-            let clicks = Clicks {
-                wheel: Wheel::Lines(3),
-                interval: Duration::from_millis(500),
-                width: 4.,
-                height: 4.,
-            };
+            let clicks = Clicks::system(d.room.scale);
             d.tree.change::<Editor>(id, |edit| {
                 if let Some(event) = event {
                     let _ = edit.route(event, clock, &clicks, clip);
@@ -323,4 +323,33 @@ impl Input {
         }
         click
     }
+}
+
+pub(super) fn access(
+    d: &mut Dialog,
+    input: &mut Input,
+    request: &crate::page::DialogAction,
+) -> bool {
+    use car_ui::access::Act;
+    let id = request.id;
+    if d.tree.get::<Editor>(id).is_some() && request.act != Act::Focus {
+        d.tree.change::<Editor>(id, |e| {
+            e.perform(request.act.clone())
+                .unwrap_or(false)
+                .then_some(Change::Look)
+        });
+        return true;
+    }
+    if request.act == Act::Press
+        && Some(id) != d.accept
+        && Some(id) != d.cancel
+        && (d.tree.get::<Face>(id).is_some()
+            || d.tree.get::<Spoken<controls::link::Link>>(id).is_some())
+    {
+        if d.stops().contains(&id) {
+            input.activated.push_back(id);
+        }
+        return true;
+    }
+    false
 }

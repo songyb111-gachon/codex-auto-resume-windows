@@ -411,7 +411,7 @@ impl Page for Settings {
         self.access_editor(key, s, r)
     }
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
-        if let Message::Access(k, a, Some(part)) = m {
+        if let Message::Virtual(k, a, part) = m {
             if let Some(id) = v.nodes.id(k)
                 && v.nodes.stops.contains(&id)
                 && let Some(f) = v.tree.get::<dropdown::Field>(id)
@@ -467,7 +467,7 @@ impl Page for Settings {
         }
         match m {
             Message::Press(k) => self.press(k, d, out),
-            Message::Access(k, a, None) => self.access(k, a, d, out),
+            Message::Access(k, a) => self.access(k, a, d, out),
             Message::Reply(k, a) => self.reply(k, a, d, out),
             Message::Answered(k, r) => {
                 let accept = matches!(r, ResultOf::Dialog(Outcome::Accept, _));

@@ -21,6 +21,13 @@ pub trait ListExt {
     }
 }
 pub trait WindowPlug {
+    /// Tabs not yet visible whose translated widths still count in HoldTabs.
+    fn held_tabs(&self) -> &[PageSpec] {
+        &[]
+    }
+    /// A fresh successful capability listing can settle a held tab, even
+    /// while the Overview extension is the only reader.
+    fn adopt_listing(&self, _result: &car_machine::json::Map) {}
     fn pages(&self) -> &[PageSpec] {
         &[]
     }

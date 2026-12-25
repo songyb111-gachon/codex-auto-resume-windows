@@ -15,6 +15,9 @@ pub fn render_dialog(
 ) -> Option<Dialog> {
     let mut page = Tools::default();
     page.render(frame, v, a, notes);
+    if let Some(d) = &mut page.rendered {
+        crate::timeline::close_face(v, frame, d);
+    }
     page.rendered
 }
 struct Offline;
@@ -73,7 +76,7 @@ pub(super) fn show(j: &Json, view: &View<'_>, answers: &Answers) -> Option<Dialo
     let data = view.data;
     let locale = view.locale;
     let mut tool = pane(j, &Words { locale, data }, answers)?;
-    let drawing = Drawing::new().ok()?;
+    let drawing = Drawing::for_job().ok()?;
     let reading = if view.room.flow == Flow::RightToLeft {
         Reading::RightToLeft
     } else {

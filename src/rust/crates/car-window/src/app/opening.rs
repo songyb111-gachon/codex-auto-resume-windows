@@ -62,3 +62,67 @@ pub(super) fn capture(w: &Window, mail: &RefCell<Mail>, on: bool) {
         }
     }
 }
+
+pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
+    let request = match start::parse_with(args, |a, r| plug.argument(a, r)) {
+        Err(_) => return 2,
+        Ok(Start::Window(request)) => request,
+        Ok(Start::Uninstall { .. } | Start::Progress(_)) => return 1, // car-installer (W4)
+    };
+    let Ok(exe) = std::env::current_exe() else {
+        return 1;
+    };
+    let Some(root) = exe.parent() else { return 1 };
+    let _aware = PerMonitor::enter();
+    desktop::identify("CodexAutoResume.Settings");
+    if let Some(ask) = start::hand_over(args, &request, false)
+        && start::ask_peer(&exe, &ask)
+    {
+        return 0;
+    }
+    let view = start::outside(args, false, start::host, desktop::outside);
+    if view == View::Relaunched {
+        return 0;
+    }
+    if !start::core(root).is_file() {
+        desktop::error(
+            TITLE,
+            &format!(
+                "Codex Auto Resume is not installed in this location.\r\n\r\n{}",
+                root.display()
+            ),
+        );
+        return 1;
+    }
+    match open(root, request, plug, view, None) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
+pub(super) fn initial_data(
+    client: &Client,
+) -> Drawn<(Data, Drawing, String, mpsc::Receiver<Answer>)> {
+    let mut data = Data::new();
+    data.now = seconds();
+    let (tx, rx) = mpsc::channel();
+    if let Some((_, call)) = data.drain().pop() {
+        let _ = client.ask(call, move |result| {
+            let _ = tx.send(result);
+        });
+    }
+    let drawing = Drawing::new()?;
+    if let Ok(answer) = rx.recv_timeout(Duration::from_secs(5)) {
+        data.complete(Read::Strings, answer, 0)
+    }
+    let locale = data
+        .words
+        .as_ref()
+        .and_then(|w| w.language.as_str())
+        .unwrap_or("en")
+        .to_owned();
+    Ok((data, drawing, locale, rx))
+}
