@@ -33,6 +33,7 @@ pub mod frame;
 mod graphics;
 pub mod host_window;
 pub mod ime;
+pub mod installer;
 mod letters;
 pub mod r#loop;
 pub mod painter;

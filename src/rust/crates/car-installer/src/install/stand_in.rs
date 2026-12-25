@@ -1,0 +1,200 @@
+//! Exercise the same orchestration with inert files and a recording launcher.
+use super::*;
+use crate::{folder::Folder, runner::Delivery};
+use std::{cell::RefCell, fs};
+
+fn unpacked() -> Folder {
+    let dir = Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-w4a-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let bin = dir.path.join("payload/app/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("codex-auto-resume-setup.exe"), b"").unwrap();
+    fs::write(dir.path.join("Install.cmd"), b"").unwrap();
+    dir
+}
+#[test]
+fn silent_keeps_both_streams_as_bytes_and_asks_before_cmd() {
+    let dir = unpacked();
+    let streams = RefCell::new([Vec::<u8>::new(), Vec::new()]);
+    let record = |err, data: &[u8]| streams.borrow_mut()[usize::from(err)].extend_from_slice(data);
+    let mut out = Output::silent(&record);
+    let mut calls = vec![];
+    let args = ["-Silent".to_string(), "-SkipStartup".to_string()];
+    let code = install_with(
+        &dir.path,
+        &args,
+        &mut out,
+        &dir.path,
+        &mut |s, mode, send| {
+            calls.push(s.clone());
+            assert_ne!(s.flags() & 0x08000000, 0);
+            let env = s.env().unwrap();
+            assert!(!env.iter().any(|(k, _)| k == VARIABLE || k == ANSWERED));
+            if mode == Wait::Answers {
+                assert_eq!(
+                    Path::new(&s.argv()[0]),
+                    dir.path.join("payload/app/bin/codex-auto-resume-setup.exe")
+                );
+                assert_eq!(s.argv()[1..], ["-Answers"]);
+                send(false, format!("{HEADER}\nhome\ncore\ntoken\n").as_bytes());
+                return Ok(0);
+            }
+            assert!(mode == Wait::Silent);
+            assert_eq!(calls.len(), 2);
+            assert!(
+                s.command_line()
+                    .ends_with("Install.cmd\" -Silent -SkipStartup\"")
+            );
+            for (name, value) in CLAIMS.into_iter().zip(["home", "core", "token"]) {
+                assert!(env.contains(&(name.into(), value.into())));
+            }
+            send(false, b"\xff\r\n");
+            send(true, b"\x80\n");
+            send(false, b"\0");
+            Ok(37)
+        },
+    );
+    assert_eq!(code, 37);
+    assert_eq!(
+        streams.into_inner(),
+        [b"\xff\r\n\0".to_vec(), b"\x80\n".to_vec()]
+    );
+}
+
+#[test]
+fn every_install_exit_and_the_original_switch_order_are_passed_through() {
+    let dir = unpacked();
+    let args = ["-SkipStartup", "-AllowEditionChange", "-Silent"].map(str::to_owned);
+    for code in [0, 1, 7, 14] {
+        let streams = RefCell::new([Vec::<u8>::new(), Vec::new()]);
+        let record =
+            |err, data: &[u8]| streams.borrow_mut()[usize::from(err)].extend_from_slice(data);
+        let mut out = Output::silent(&record);
+        let mut called = false;
+        let result = install_with(
+            &dir.path,
+            &args,
+            &mut out,
+            &dir.path,
+            &mut |s, mode, send| {
+                if mode == Wait::Answers {
+                    return Ok(1);
+                }
+                assert!(!called && mode == Wait::Silent);
+                called = true;
+                assert_eq!(Path::new(&s.argv()[5]), dir.path.join("Install.cmd"));
+                assert_eq!(s.argv()[6..], args);
+                send(false, b"said by Install.cmd\r\n");
+                Ok(code)
+            },
+        );
+        assert!(called);
+        assert_eq!(result, code);
+        assert_eq!(
+            streams.into_inner(),
+            [b"said by Install.cmd\r\n".to_vec(), vec![]]
+        );
+    }
+}
+
+#[test]
+fn a_missing_answer_leaves_no_claim_and_uninstall_asks_nothing() {
+    let dir = unpacked();
+    for uninstall in [true, false] {
+        let mut events = vec![];
+        let mut hear = |d| {
+            if let Delivery::Line(s) = d {
+                events.push(s)
+            }
+        };
+        let mut out = Output::hearing(&mut hear);
+        let args = if uninstall {
+            vec!["-UNINSTALL".to_owned()]
+        } else {
+            vec![]
+        };
+        let mut questions = 0;
+        let code = install_with(
+            &dir.path,
+            &args,
+            &mut out,
+            &dir.path,
+            &mut |s, mode, send| {
+                if mode == Wait::Answers {
+                    questions += 1;
+                    return Err(SpawnError::Timeout);
+                }
+                let env = s.env().unwrap();
+                for key in [VARIABLE, ANSWERED] {
+                    assert!(env.contains(&(key.into(), "1".into())))
+                }
+                assert!(
+                    !env.iter()
+                        .any(|(k, _)| CLAIMS.iter().any(|name| k.eq_ignore_ascii_case(name)))
+                );
+                send(false, b"\xef\xbb\xbfone\r");
+                send(true, b"err\r\n");
+                send(false, b"\n\xed");
+                send(false, b"\x95\x9c");
+                Ok(0)
+            },
+        );
+        assert_eq!(questions, usize::from(!uninstall));
+        assert_eq!(code, 0);
+        assert_eq!(events, ["one", "err", "한"]);
+    }
+}
+
+#[test]
+fn no_script_is_46_without_a_start() {
+    let dir = Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-w4a-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let mut hear = |_| {};
+    let mut out = Output::hearing(&mut hear);
+    assert_eq!(
+        install_with(&dir.path, &[], &mut out, &dir.path, &mut |_, _, _| panic!()),
+        NOT_STARTED
+    );
+}
+
+#[test]
+fn a_launch_refusal_or_blocked_file_is_final() {
+    let dir = unpacked();
+    for error in [true, false] {
+        let mut refusal = vec![];
+        let mut hear = |d| {
+            if let Delivery::Line(s) = d {
+                refusal.push(s)
+            }
+        };
+        let mut out = Output::hearing(&mut hear);
+        let code = install_with(&dir.path, &[], &mut out, &dir.path, &mut |_, mode, send| {
+            assert!(mode == Wait::Answers);
+            if error {
+                return Err(SpawnError::Os(io::Error::from_raw_os_error(225)));
+            }
+            send(
+                false,
+                lines::refusal("setup.exe", 225, false)
+                    .join("\r\n")
+                    .as_bytes(),
+            );
+            Ok(1)
+        });
+        assert_eq!(code, 1);
+        assert_eq!(refusal.len(), 4);
+        assert!(refusal[0].contains("225"));
+    }
+}

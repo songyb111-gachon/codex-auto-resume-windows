@@ -1,0 +1,327 @@
+//! The Dashboard's one-shot agreement to start a downloaded setup.
+use crate::{lines, look::ordinary};
+use car_platform::spawn::{Spawn, SpawnError, SystemStarter};
+use std::{
+    ffi::OsString,
+    fs::OpenOptions,
+    os::windows::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+pub const VARIABLE: &str = "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP";
+pub const LINE: &str = "setup: start ";
+const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
+const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
+const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
+const COMPAT: &str = "__COMPAT_LAYER";
+
+pub struct Start {
+    root: PathBuf,
+    flags: Vec<String>,
+    page: Option<String>,
+    token: String,
+    asked: AtomicBool,
+}
+fn segment(s: &str) -> bool {
+    let simple = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-');
+    !s.is_empty()
+        && simple(s.as_bytes()[0])
+        && simple(s.as_bytes()[s.len() - 1])
+        && s.bytes().all(|c| simple(c) || c == b'.')
+}
+impl Start {
+    pub fn new(
+        root: &Path,
+        flags: Vec<String>,
+        page: Option<String>,
+    ) -> Result<Self, car_platform::random::RandomError> {
+        Ok(Self {
+            root: root.into(),
+            flags,
+            page,
+            token: car_platform::random::token_hex(16)?,
+            asked: false.into(),
+        })
+    }
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+    fn env(
+        &self,
+        inherited: impl IntoIterator<Item = (OsString, OsString)>,
+    ) -> Vec<(OsString, OsString)> {
+        let mut env: Vec<_> = inherited
+            .into_iter()
+            .filter(|(k, _)| {
+                ![
+                    VARIABLE,
+                    crate::progress::VARIABLE,
+                    HOME,
+                    OWNER,
+                    PAGE,
+                    COMPAT,
+                ]
+                .iter()
+                .any(|s| k.eq_ignore_ascii_case(s))
+            })
+            .collect();
+        env.push((HOME.into(), self.root.as_os_str().to_owned()));
+        env.push((COMPAT.into(), "RunAsInvoker".into()));
+        env.push((OWNER.into(), std::process::id().to_string().into()));
+        if let Some(page) = &self.page {
+            env.push((PAGE.into(), page.into()))
+        }
+        env
+    }
+    fn program(
+        &self,
+        line: &str,
+        temp: &Path,
+        inspect: impl Fn(&Path, bool) -> bool,
+    ) -> Option<Spawn> {
+        let (path, words) = line.split_once(" -Handover ")?;
+        let mut parts = words.split(' ').peekable();
+        let kind = parts.next()?;
+        let pick = self.flags.first().is_some_and(|s| s == "-Pick");
+        if kind != if pick { "another" } else { "update" } || parts.next()? != "-Edition" {
+            return None;
+        }
+        let edition = parts.next()?;
+        if !matches!(edition, "standard" | "advanced")
+            || self
+                .flags
+                .windows(2)
+                .any(|p| p[0] == "-Edition" && !p[1].eq_ignore_ascii_case(edition))
+        {
+            return None;
+        }
+        let mut args = vec!["-Handover", kind, "-Edition", edition];
+        let asked = |name: &str| self.flags.iter().any(|s| s == name);
+        for switch in [
+            "-SkipStartup",
+            "-AllowEditionChange",
+            "-DeleteSavedAccounts",
+        ] {
+            if parts.next_if_eq(&switch).is_some() {
+                if switch == "-AllowEditionChange" && !(pick && asked("-Force"))
+                    || switch == "-DeleteSavedAccounts" && !asked(switch)
+                {
+                    return None;
+                }
+                args.push(switch);
+            }
+        }
+        if parts.next().is_some() {
+            return None;
+        }
+        let folder = temp.join(format!("codex-auto-resume-{}", self.token));
+        let mut walked = folder.join("unpacked");
+        let inside = format!("{}\\", walked.to_str()?);
+        if !Path::new(path).is_absolute()
+            || !path.get(..inside.len())?.eq_ignore_ascii_case(&inside)
+            || !path.to_ascii_lowercase().ends_with(".exe")
+            || !inspect(&folder, false)
+            || !inspect(&walked, false)
+        {
+            return None;
+        }
+        let mut parts = path[inside.len()..].split('\\').peekable();
+        while let Some(part) = parts.next() {
+            if !segment(part) {
+                return None;
+            }
+            walked.push(part);
+            if !inspect(&walked, parts.peek().is_none()) {
+                return None;
+            }
+        }
+        Some(
+            Spawn::new(std::iter::once(walked.to_str()?).chain(args))
+                .with_program_quoted()
+                .with_cwd(walked.parent()?)
+                .with_env(self.env(std::env::vars_os())),
+        )
+    }
+    pub fn stop(&self, answer: impl FnOnce(&str)) {
+        if !self.asked.swap(true, Ordering::AcqRel) {
+            answer("no")
+        }
+    }
+    /// Pass the suffix following LINE. The answer callback writes one line to
+    /// the bootstrap, including the later exit, from the waiting worker.
+    pub fn start(
+        &self,
+        line: &str,
+        agreed: bool,
+        answer: impl FnMut(&str) + Send + 'static,
+        mut hear: impl FnMut(&str),
+    ) {
+        self.dispatch(
+            line,
+            agreed,
+            |s| self.program(s, &std::env::temp_dir(), ordinary),
+            |spawn| {
+                let _held = OpenOptions::new()
+                    .read(true)
+                    .share_mode(1)
+                    .custom_flags(0x00200000)
+                    .open(&spawn.argv()[0])
+                    .map_err(|e| e.raw_os_error().unwrap_or(0))?;
+                use std::os::windows::fs::MetadataExt;
+                if !_held
+                    .metadata()
+                    .is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
+                {
+                    return Err(5);
+                }
+                let mut child = SystemStarter.launch(spawn).map_err(|error| match error {
+                    SpawnError::Os(e) => e.raw_os_error().unwrap_or(0),
+                    _ => 0,
+                })?;
+                Ok((child.id(), move || {
+                    child.wait().ok().and_then(|s| s.code()).unwrap_or(1)
+                }))
+            },
+            answer,
+            &mut hear,
+        );
+    }
+    fn dispatch<W: FnOnce() -> i32 + Send + 'static>(
+        &self,
+        line: &str,
+        agreed: bool,
+        plan: impl FnOnce(&str) -> Option<Spawn>,
+        launch: impl FnOnce(&Spawn) -> Result<(u32, W), i32>,
+        mut answer: impl FnMut(&str) + Send + 'static,
+        hear: &mut dyn FnMut(&str),
+    ) {
+        if self.asked.swap(true, Ordering::AcqRel) || !agreed {
+            return answer("no");
+        }
+        let Some(spawn) = plan(line) else {
+            return answer("no");
+        };
+        match launch(&spawn) {
+            Err(code) => {
+                for line in lines::refusal(&spawn.argv()[0], code, self.root.join("app").is_dir()) {
+                    hear(&line)
+                }
+                answer("refused")
+            }
+            Ok((pid, wait)) => {
+                answer(&format!("started {pid}"));
+                let _ = car_machine::stack::try_spawn_deep("setup exit", move || {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        answer(&format!("ended {}", wait()))
+                    }));
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn gate(flags: &str) -> Start {
+        Start::new(
+            Path::new(r"D:\ExampleUser"),
+            flags.split(' ').map(str::to_string).collect(),
+            None,
+        )
+        .unwrap()
+    }
+    fn line(start: &Start, words: &str) -> String {
+        format!(
+            r"C:\temp\codex-auto-resume-{}\unpacked\app\bin\setup.exe -Handover {words}",
+            start.token()
+        )
+    }
+    #[test]
+    fn only_the_named_download_and_the_agreed_switches() {
+        let g = gate("-Pick 1 -Edition standard -Force -DeleteSavedAccounts");
+        let text = line(
+            &g,
+            "another -Edition standard -SkipStartup -AllowEditionChange -DeleteSavedAccounts",
+        );
+        let check = |s: &str| g.program(s, Path::new(r"C:\temp"), |_, _| true);
+        assert!(check(&text).is_some());
+        for bad in [
+            text.replace("standard", "advanced"),
+            text.replace("another", "update"),
+            text.replace(g.token(), "token"),
+            text.replace("app", ".."),
+            text.replace("app", "a/b"),
+            text.replace(".exe", ".cmd"),
+            format!("{text} -Extra"),
+        ] {
+            assert!(check(&bad).is_none());
+        }
+        assert!(
+            g.program(&text, Path::new(r"C:\temp"), |_, file| file)
+                .is_none()
+        );
+        let g = gate("-Update");
+        let plan = |s: &str| g.program(&line(&g, s), Path::new(r"C:\temp"), |_, _| true);
+        assert!(plan("update -Edition advanced").is_some());
+        assert!(plan("update -Edition advanced -AllowEditionChange").is_none());
+        assert!(plan("update -Edition standard -DeleteSavedAccounts").is_none());
+        let env = g.env(
+            [
+                VARIABLE,
+                PAGE,
+                OWNER,
+                HOME,
+                COMPAT,
+                crate::progress::VARIABLE,
+            ]
+            .map(|s| (s.into(), "old".into())),
+        );
+        assert_eq!(env.len(), 3);
+        assert!(!env.iter().any(|(_, v)| v == "old"));
+    }
+    #[test]
+    fn once_only_and_a_refusal_has_no_retry() {
+        use std::sync::mpsc;
+        let (tx, rx) = mpsc::channel();
+        let g = gate("-Update");
+        let answer = move |s: &str| tx.send(s.to_string()).unwrap();
+        let plan = |_: &str| Some(Spawn::new(["setup.exe"]));
+        g.dispatch(
+            "",
+            true,
+            plan,
+            |_| Ok((71, || 19)),
+            answer.clone(),
+            &mut |_| panic!(),
+        );
+        assert_eq!(rx.recv().unwrap(), "started 71");
+        assert_eq!(
+            rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap(),
+            "ended 19"
+        );
+        g.dispatch(
+            "",
+            true,
+            plan,
+            |_| Ok((0, || panic!())),
+            answer.clone(),
+            &mut |_| panic!(),
+        );
+        assert_eq!(rx.recv().unwrap(), "no");
+        let g = gate("-Update");
+        let mut refused = vec![];
+        g.dispatch(
+            "",
+            true,
+            plan,
+            |_| Err::<(u32, fn() -> i32), _>(225),
+            answer,
+            &mut |s| refused.push(s.to_string()),
+        );
+        assert_eq!(rx.recv().unwrap(), "refused");
+        assert!(refused[0].contains("225"));
+        g.stop(|_| panic!());
+    }
+}

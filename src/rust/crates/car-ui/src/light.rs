@@ -2,6 +2,8 @@
 //! of it as the breath rises; while Codex is asked, an arc goes round it. What it says is said in words beside it, so
 //! the light may stand still, and does wherever nothing may go on by itself.
 
+mod installer;
+
 use std::time::Duration;
 
 use car_brand::light::{

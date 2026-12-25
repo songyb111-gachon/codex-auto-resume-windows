@@ -180,13 +180,15 @@ def names_advanced(line: str, strong: tuple[str, ...], rust: "re.Pattern[str]") 
 def allowed_names() -> dict:
     """The lines of the standard workspace that have to spell an advanced name, keyed by the file and the name, as
     `scripts/build/edition_audit.py` ALLOWED keys its own: an allowance for one is no allowance for another, and one nothing uses
-    fails. The one entry is car-policy's edition look (S2.2), which tells an installation's edition by whether the
+    fails. The core entry is car-policy's edition look (S2.2), which tells an installation's edition by whether the
     package's folder is there, as `edition.py` does - the line edition_audit allows `edition.py` itself. A standard
     binary that links it holds the package's name, so the audit's (d) will need the same allowance for the Rust core's
     executables (S8.1)."""
     strong, _rust = advanced_names()
     return {("src/rust/crates/car-policy/src/plug/edition.rs", strong[0]):
-            "the one module of core that looks for the package, by its name (edition.py's allowance)"}
+            "the one module of core that looks for the package, by its name (edition.py's allowance)",
+            ("src/rust/crates/car-installer/src/archive.rs", strong[0]):
+            "SetupWindow checks the package marker in the carried archive and installed source (InstallerFlow.cs)"}
 
 
 def check_standard_never_names_advanced(root: Path = STD) -> None:

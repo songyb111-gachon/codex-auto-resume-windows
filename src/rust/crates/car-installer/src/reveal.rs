@@ -1,11 +1,12 @@
 //! Keep the log's editor (including a selection or a scrolled position)
 //! through step changes. Only the pixels of a leaving log remain, in its
 //! own place. It stops taking input immediately.
+use crate::log::Log as Editor;
 use crate::{view::View, window::Action};
 use car_platform::ui::Rect;
 use car_ui::{
     clock::{Clock, Glide, TRANSITION},
-    edit::{Editor, Field, Kind},
+    edit::{Field, Kind},
     theme::Token,
     tree::{Change, Paint, Widget},
 };

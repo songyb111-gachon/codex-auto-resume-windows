@@ -291,7 +291,7 @@ impl Window {
             styles.1 |= framed.route.style();
         }
         let class = match kind {
-            Kind::Main => Class::Main,
+            Kind::Main | Kind::Installer { owner: None } => Class::Main,
             _ => Class::Beside,
         };
         let inner = Rc::new(Inner {

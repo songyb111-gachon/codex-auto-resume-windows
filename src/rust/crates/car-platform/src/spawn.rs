@@ -67,6 +67,7 @@ impl std::error::Error for SpawnError {}
 /// A process to start: the whole of the request, and nothing started yet.
 #[derive(Debug, Clone)]
 pub struct Spawn {
+    batch_line: Option<String>,
     argv: Vec<String>,
     env: Option<Vec<(OsString, OsString)>>,
     extra_flags: u32,
@@ -78,10 +79,13 @@ pub struct Spawn {
     every_handle: bool,
 }
 
+mod install;
+
 impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
     pub fn new<S: Into<String>>(argv: impl IntoIterator<Item = S>) -> Self {
         Spawn {
+            batch_line: None,
             argv: argv.into_iter().map(Into::into).collect(),
             env: None,
             extra_flags: 0,
@@ -151,29 +155,6 @@ impl Spawn {
     /// The creation flags the process is started with: always including `CREATE_NO_WINDOW`.
     pub fn flags(&self) -> u32 {
         self.extra_flags | CREATE_NO_WINDOW
-    }
-
-    /// The command line the child is started with: `subprocess.list2cmdline(argv)`, or, where the request asks for
-    /// .NET's form ([`Spawn::with_program_quoted`]), `"<program>"` and the `list2cmdline` of the rest.
-    pub fn command_line(&self) -> String {
-        if !self.program_quoted {
-            return list2cmdline(&self.argv);
-        }
-        let Some((program, rest)) = self.argv.split_first() else {
-            return String::new();
-        };
-        // `BuildCommandLine`: `fileName.Trim()`, quoted unless it starts and ends with a quote already.
-        let program = program.trim();
-        let mut line = if program.starts_with('"') && program.ends_with('"') {
-            program.to_owned()
-        } else {
-            format!("\"{program}\"")
-        };
-        if !rest.is_empty() {
-            line.push(' ');
-            line.push_str(&list2cmdline(rest));
-        }
-        line
     }
 }
 

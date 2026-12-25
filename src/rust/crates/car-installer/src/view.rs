@@ -107,7 +107,13 @@ impl Widget for Version {
             let extent = line.extent();
             let baseline = line.lines().first().map_or(extent.height, |l| l.baseline);
             if index == 0 {
-                start = car_ui::measure::padding(extent.height, scale).0;
+                let (before, after) = car_ui::measure::padding(extent.height, scale);
+                // The version is drawn LTR even in the mirrored header.
+                start = if p.flow == Flow::RightToLeft {
+                    after
+                } else {
+                    before
+                };
                 base = baseline;
             }
             setting.room = extent.width;
@@ -131,9 +137,8 @@ impl Widget for Version {
                         .map_or(0., |line| line.extent().width)
                 };
                 let (before, after) = car_ui::measure::padding(extent.height, scale);
-                start = ((before + after) * scale / 2.).floor() / scale
-                    + extent.width
-                    + (width("x x") - width("xx")).max(1. / scale);
+                start =
+                    before + after + extent.width + (width("x x") - width("xx")).max(1. / scale);
             }
         }
     }
@@ -215,7 +220,7 @@ impl View {
             ..
         } = self.room;
         Plan {
-            kind: Kind::Main,
+            kind: Kind::Installer { owner: None },
             title: TITLE,
             at: Pixels::new(
                 work.x + (work.w - width) / 2,

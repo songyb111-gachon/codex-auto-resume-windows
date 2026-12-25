@@ -1,6 +1,7 @@
 //! Top-level host. The setup and Dashboard loops own the receiver, the
 //! supplied icons and the decision to show the prepared first frame.
 //! No window is created by a layout, a render job or a stand-in.
+use crate::log::Log as Editor;
 use crate::{
     input::{Response, Router},
     view::{COMMANDS, Layout, View},
@@ -11,7 +12,7 @@ use car_platform::ui::{
     device::{Canvas, Driver, Shown},
     taskbar,
     text::{Reading, Typesetter},
-    window::{Event, Receiver, Show, Window as Handle},
+    window::{Cursor, Event, Pointer, Receiver, Show, Window as Handle},
 };
 use car_ui::{
     access::{self, Act},
@@ -19,7 +20,7 @@ use car_ui::{
     clock::{Clock, Motion},
     combo::Combo,
     controls::{By, progress::Progress},
-    edit::{Clicks, Editor},
+    edit::Clicks,
     layout::{Flow, Measuring},
     paint::Skin,
     theme::{Appearance, TextSize, Theme, Token},
@@ -105,6 +106,18 @@ impl Native {
         motion: Motion,
         icons: Option<&(taskbar::Icon, taskbar::Icon)>,
     ) -> Drawn<Self> {
+        Self::prepare_for(window, receiver, theme, scale, work, motion, (icons, None))
+    }
+
+    pub(crate) fn prepare_for<R: Receiver + 'static>(
+        window: Window,
+        receiver: &Rc<RefCell<R>>,
+        theme: Theme,
+        scale: f32,
+        work: Pixels,
+        motion: Motion,
+        (icons, owner): (Option<&(taskbar::Icon, taskbar::Icon)>, Option<&Handle>),
+    ) -> Drawn<Self> {
         let drawing = Drawing::new()?;
         let locale = window.words.0;
         let flow = Flow::of(locale);
@@ -121,7 +134,17 @@ impl Native {
             commands: Default::default(),
         }
         .build(&window);
-        let handle = Handle::new(view.plan(&theme, work), receiver)?;
+        let plan = view.plan(&theme, work);
+        let handle = Handle::new(
+            car_platform::ui::window::Plan {
+                kind: car_platform::ui::window::Kind::Installer { owner },
+                title: plan.title,
+                at: plan.at,
+                sizes: plan.sizes,
+                framed: plan.framed,
+            },
+            receiver,
+        )?;
         handle.set_dark(theme.appearance() == Appearance::Dark);
         handle.set_caption(view.caption.clone());
         for id in view.commands {
@@ -251,6 +274,14 @@ impl Native {
         {
             view.tree
                 .change::<CaptionButton>(view.commands[i], |b| b.non_client(clock, look));
+        }
+        if let Event::Pointer(Pointer::Moved(at)) = event {
+            let cursor = match view.hit(*at).filter(|a| window.enabled(*a)) {
+                Some(Action::Log | Action::Notes) => Cursor::Text,
+                Some(_) => Cursor::Hand,
+                None => Cursor::Arrow,
+            };
+            self.handle.set_cursor(cursor);
         }
         let result = router.event(
             view,
