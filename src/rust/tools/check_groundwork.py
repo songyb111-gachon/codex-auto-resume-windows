@@ -99,8 +99,6 @@ ADVANCED = {
 
 SHARED_FILES = ["rust-toolchain.toml", ".cargo/config.toml", "deny.toml", "tools/rustflags.sh"]
 PROFILE = re.compile(r"(?ms)^\[profile\..*\Z")
-# The one table the workspaces may differ by: a crate only the advanced one has, built for size, and nothing else in it.
-OWN_SIZE = re.compile(r'(?m)^\[profile\.release\.package\.(car-adv(?:-[a-z]+)*)\]\n(?:#[^\n]*\n)*opt-level = "[sz]"\n?')
 
 findings: list[str] = []
 
@@ -118,8 +116,7 @@ def check_shared_files() -> None:
         if read(STD / name) != read(ADV / name):
             fail("src/rust/%s and src/advanced/rust/%s differ" % (name, name))
     profiles = [PROFILE.search(read(root / "Cargo.toml")) for root in (STD, ADV)]
-    # Only the advanced manifest's own size tables are left out: one in src/rust/Cargo.toml is a difference as before.
-    if not all(profiles) or profiles[0].group(0).rstrip() != OWN_SIZE.sub("", profiles[1].group(0)).rstrip():
+    if not all(profiles) or profiles[0].group(0).rstrip() != profiles[1].group(0).rstrip():
         fail("the [profile.*] tables of the two workspace manifests differ")
     for root in (STD, ADV):
         text = read(root / "Cargo.toml")

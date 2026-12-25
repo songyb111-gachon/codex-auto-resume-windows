@@ -18,7 +18,7 @@ has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 * in "restored": a file another seat restores to the tag's text (gate2ci's workflow-shape fixes, ui4's make_gui change
   and Integration 15 for test_advanced_page_standard). It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
-* in "retired": D8's six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
+* in "retired": the lifted size limit's file, D8's six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
   courier.pythonorg (seat proxy5b2's ledger), which stay as the tag's or at their recorded move digest and are not counted
   by gate check 2's advanced half.
 
@@ -265,8 +265,13 @@ class ShapeTests(unittest.TestCase):
                          if "recompute" in entry or "pending" in entry)
         self.assertEqual(waiting, [])
 
-    def test_every_retirement_is_d8s(self):
-        for path, entry in self.listing["retired"].items():
+    def test_every_retirement_is_d8s_or_the_size_limits(self):
+        # The size limit's file went whole by the maintainer's own word (2026-12-26, "크기 제한 풀자"); every other is D8's.
+        limit = self.listing["retired"]["tests/data/release_budget.json"]
+        self.assertEqual((limit["decision"], limit["state"]), ("nosizelimit", "deleted"))
+        self.assertRegex(self.listing["decisions"]["nosizelimit"], r"\bmaintainer 2026-12-26\b")
+        d8s = {path: entry for path, entry in self.listing["retired"].items() if path != "tests/data/release_budget.json"}
+        for path, entry in d8s.items():
             with self.subTest(path):
                 self.assertEqual(entry["decision"], "D8")
                 self.assertIn(entry["state"], ("deleted", "kept"))
@@ -275,7 +280,7 @@ class ShapeTests(unittest.TestCase):
                     self.assertEqual(entry["state"], "kept")
                     self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
                     self.assertTrue(entry["moved"].strip())
-        self.assertEqual(sorted(path for path, entry in self.listing["retired"].items() if entry["state"] == "deleted"),
+        self.assertEqual(sorted(path for path, entry in d8s.items() if entry["state"] == "deleted"),
                          ["advanced/tests/test_advanced_python_%s.py" % name for name in
                           ("card_reads", "choice", "deadlines", "retire", "sweep_later", "trickle")])
 

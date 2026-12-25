@@ -46,7 +46,8 @@
     "resetname": "maintainer 2026-12-20, \"공식 명칭대로 해줘\" (seat resetname): Codex's saved usage-limit reset is called by OpenAI's official name - a banked reset (Korean 사용 한도 초기화, each language the Codex app's own word), never a credit - in every catalog, the C# fallbacks and the documents; wording only: ids, keys and behaviour unchanged; a tag test or golden that holds the old words holds the new ones, every assertion kept",
     "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay",
     "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept",
-    "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit"
+    "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit",
+    "nosizelimit": "maintainer 2026-12-26, \"크기 제한 풀자\": the release archives have no size limit; each release run says what they weigh (scripts/build/rust_release.py --weigh), and docs/STANDARDS.md I15 says so"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -56,15 +57,6 @@
     "A": "additive only"
   },
   "amended": {
-    "tests/data/release_budget.json": {
-      "class": "W-i",
-      "decision": "size0629",
-      "commits": [
-        "3479c736a"
-      ],
-      "sha256": "945ebbdb6902d00aaa7420e8cc17b9e4b0e8e0610b44607b9b8b285b514dd3ba",
-      "keeps": "tests/test_release_size.py holds both editions to this file as before; only the standard number moved, 2.5 to 2.6, with what it was measured from; the advanced number is the tag's 2.1"
-    },
     "tests/test_conversation_message.py": {
       "class": "W-i",
       "decision": "words0629",
@@ -2974,14 +2966,19 @@
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
     },
     "tests/test_release_size.py": {
-      "class": "W-i",
-      "decision": "maintainerword",
+      "class": "W-d",
+      "decision": "nosizelimit",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "5865c1521"
       ],
-      "sha256": "eb79778859d08c90b77efdd695e976276ebf0d2a201c0f35f0a67eb34a26f855",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner",
-      "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Keeps the runtime-pin and smoke-check fixtures under the tools' current directory."
+      "sha256": "3d976f099945d12a17a80282966c3cb9a97ad82155d5309d8ea2d64f13c477a0",
+      "keeps": "every test and assertion but BudgetTests' two (the app's packed bytes inside tests/data/release_budget.json) is the tag's; besides, only comments, docstrings and messages name the maintainer where they named the owner",
+      "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Keeps the runtime-pin and smoke-check fixtures under the tools' current directory.",
+      "also": [
+        "maintainerword"
+      ],
+      "twin": "none: there is no size limit any more by the decision 'nosizelimit'; tests/test_release_rust_payload.py WeighCommandTests holds that each release run says the sizes"
     },
     "tests/test_release_titles.py": {
       "class": "W-i",
@@ -3373,6 +3370,11 @@
   "restored": {},
   "dev": {},
   "retired": {
+    "tests/data/release_budget.json": {
+      "decision": "nosizelimit",
+      "state": "deleted",
+      "why": "the app's size limit, lifted by the maintainer on 2026-12-26; nothing reads it"
+    },
     "advanced/tests/test_advanced_python_card_reads.py": {
       "decision": "D8",
       "state": "deleted",
