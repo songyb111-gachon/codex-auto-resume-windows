@@ -901,7 +901,6 @@ fn run_loop(
             break;
         }
         let mut interval = poll_interval(world, &store, poll) as f64;
-        store.rest();
         if let Some(afterwork) = &afterwork {
             interval = afterwork.cap(interval);
         }

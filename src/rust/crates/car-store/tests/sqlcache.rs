@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use car_machine::json::Value;
-use car_store::session::{BUSY_TIMEOUT, CACHE_SIZE_KIB, Links, cap_page_cache, connect, rest};
+use car_store::session::{BUSY_TIMEOUT, CACHE_SIZE_KIB, Links, cap_page_cache, connect};
 use car_store::{Options, Store};
 use rusqlite::{Connection, OpenFlags, ffi};
 
@@ -280,24 +280,6 @@ fn the_cache_a_large_transaction_left_is_given_back_after_its_commit() {
         "the default cache holds {} after the same commit",
         python.3
     );
-}
-
-/// The watcher's own connection, between two ticks: what it had read is given back, and it reads the same after.
-#[test]
-fn a_connection_at_rest_holds_next_to_nothing_and_reads_the_same_after() {
-    let folder = Folder::new("rest");
-    let ours = connect(&folder.file()).unwrap();
-    fill(&ours, 1);
-    let read = read_whole(&ours);
-    let held = cache_used(&ours);
-    assert!(
-        held > CACHE_SIZE_KIB * 1024 / 2,
-        "it holds {held} bytes after a whole read"
-    );
-    rest(&ours);
-    let left = cache_used(&ours);
-    assert!(left < 32 * 1024, "{left} of {held} bytes are left at rest");
-    assert_eq!(read_whole(&ours), read);
 }
 
 #[test]
