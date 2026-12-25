@@ -325,6 +325,7 @@ pub struct Choice<'a> {
     pub when_checked: &'a str,
 }
 pub struct Dialog {
+    ink_cache: measure::Ink,
     pub choice: Option<NodeId>,
     messages: Option<[String; 2]>,
     pub tree: Tree,
@@ -570,6 +571,7 @@ impl Dialog {
         };
         tree.arrange(room, m);
         let mut dialog = Self {
+            ink_cache: Default::default(),
             choice,
             messages,
             tree,

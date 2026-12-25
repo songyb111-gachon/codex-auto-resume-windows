@@ -88,6 +88,8 @@ pub struct Clock {
     /// Where the lights are in their breath, where that is not now: a picture's are said apart.
     light: Cell<Option<Duration>>,
     motion: Cell<Motion>,
+    // Input is shared by the owner's controls and its floating layers.
+    pub(crate) hide_focus: std::rc::Rc<Cell<bool>>,
     /// How often everything was stopped: a glide begun before the last time is over.
     stops: Cell<u32>,
     asked: Cell<Pace>,
@@ -103,11 +105,21 @@ impl Clock {
             now: Cell::new(Duration::ZERO),
             light: Cell::new(None),
             motion: Cell::new(motion),
+            hide_focus: Default::default(),
             stops: Cell::new(0),
             asked: Cell::new(Pace::Still),
             ambient: Cell::new(Duration::ZERO),
             layer: Default::default(),
             source: Source::Running,
+        }
+    }
+
+    /// A nested menu starts its own fade but a press there still hides the
+    /// owner's keyboard ring. Only the cue survives after the menu closes.
+    pub fn for_menu(&self) -> Self {
+        Self {
+            hide_focus: self.hide_focus.clone(),
+            ..Self::new(self.motion())
         }
     }
 

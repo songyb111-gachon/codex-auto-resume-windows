@@ -307,6 +307,23 @@ impl Providers {
         self.old.clear();
         (nodes, focused)
     }
+    /// A menu in its own HWND uses the same item identities and semantics
+    /// as one projected through its owner.
+    pub(crate) fn standalone(
+        &mut self,
+        menu: &Menu,
+        at: Where<'_>,
+    ) -> (Vec<Node<'static>>, Option<Key>) {
+        self.begin(true);
+        let clip = pixels(at.rect, at.scale);
+        let mut root = node(ISOLATED, ISOLATED, menu.said().into_owned(), clip, clip);
+        root.parent = None;
+        let mut nodes = vec![root];
+        let mut focus = None;
+        self.menu_entries(menu, at, ISOLATED, None, clip, &mut nodes, &mut focus);
+        (nodes, focus)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn menu_entries(
         &mut self,

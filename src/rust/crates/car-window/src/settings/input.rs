@@ -173,6 +173,7 @@ pub fn editor(
     let mut route = |edit: &mut Editor| {
         taken = matches!(
             edit.route(e, clock, &clicks, &mut System(owner)),
+            // The window routes WM_CONTEXTMENU separately, including menu keys.
             Ok(EditReply::Taken)
         );
         taken.then_some(Change::Look)
@@ -398,7 +399,11 @@ impl Settings {
             return used;
         }
         if v.tree.get::<Editor>(id).is_some() || v.tree.get::<Number>(id).is_some() {
-            let taken = editor(v.tree, id, v.clock, v.room, e, input, v.nodes.owner);
+            let taken = match v.edit_menu(id, e) {
+                EditReply::Menu => return true,
+                EditReply::Taken => true,
+                EditReply::Pass => editor(v.tree, id, v.clock, v.room, e, input, v.nodes.owner),
+            };
             if let Some(edit) = v.tree.get::<Editor>(id)
                 && let Some(c) = &mut self.continuation
             {

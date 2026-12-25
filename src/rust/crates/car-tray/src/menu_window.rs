@@ -1,5 +1,7 @@
 //! One stack of keyboard and pointer menus. The root owns keyboard
 //! activation and sends it to the deepest open child.
+#[cfg(test)]
+use crate::stage::Layer;
 use crate::{
     access,
     icon::Content,
@@ -10,14 +12,16 @@ use crate::{
     words::{flag, say},
 };
 use car_machine::json::Value;
+#[cfg(not(test))]
+use car_platform::ui::tray::layer::Layer;
 use car_platform::ui::{
-    Drawn, Point,
+    Drawn,
     edge::layer::Picture,
     popup::Entry,
     screen::Monitor,
     tray::{
         Tracking,
-        layer::{self, Input, Kind, Layer},
+        layer::{self, Input, Kind},
     },
 };
 use car_ui::{
@@ -54,6 +58,17 @@ impl Drop for Native {
     }
 }
 impl Native {
+    #[cfg(test)]
+    pub fn open(
+        _: &[Value],
+        _: (i32, i32),
+        _: Option<bool>,
+        _: &crate::pump::Actions,
+    ) -> Option<Self> {
+        crate::stage::NATIVE.set(crate::stage::NATIVE.get() + 1);
+        None
+    }
+    #[cfg(not(test))]
     pub fn open(
         entries: &[Value],
         point: (i32, i32),
@@ -92,19 +107,6 @@ impl Native {
         }
     }
 }
-fn key(n: u32) -> Option<Key> {
-    Some(match n {
-        0x0d => Key::Enter,
-        0x1b => Key::Escape,
-        0x23 => Key::End,
-        0x24 => Key::Home,
-        0x25 => Key::Left,
-        0x26 => Key::Up,
-        0x27 => Key::Right,
-        0x28 => Key::Down,
-        _ => return None,
-    })
-}
 fn control<'a>(plan: &Plan, clock: &'a Clock) -> Where<'a> {
     let scale = plan.scale as f32;
     Where {
@@ -115,17 +117,7 @@ fn control<'a>(plan: &Plan, clock: &'a Clock) -> Where<'a> {
     }
 }
 fn route(menu: &mut Menu, plan: &Plan, clock: &Clock, event: Input) -> Reply {
-    let at = control(plan, clock);
-    let s = at.scale;
-    let pos = |(x, y): (i32, i32)| Point::new((x as f32 + 0.5) / s, (y as f32 + 0.5) / s);
-    match event {
-        Input::Letter(c) => menu.mnemonic(clock, c),
-        Input::Key(n) => key(n).map_or(Reply::Pass, |k| menu.handle(at, Event::KeyDown(k))),
-        Input::Move(p) => menu.handle(at, Event::Move(pos(p))),
-        Input::Leave => menu.handle(at, Event::Leave),
-        Input::Button { point, right, down } => menu.button(at, pos(point), right, down),
-        _ => Reply::Pass,
-    }
+    menu.layer_input(control(plan, clock), event)
 }
 struct Page {
     layer: Layer,

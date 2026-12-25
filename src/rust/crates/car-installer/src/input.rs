@@ -287,7 +287,10 @@ impl Router {
             && let Some(id) = v.node(a)
         {
             if matches!(a, Log | Notes) {
-                if matches!(v.editor(id, event, c, clicks, clipboard)?, Reply::Menu) {
+                // DefWindowProc sends WM_CONTEXTMENU for Apps and Shift+F10.
+                if matches!(v.editor(id, event, c, clicks, clipboard)?, Reply::Menu)
+                    && matches!(event, Event::Menu(_))
+                {
                     response.menu = Some(a)
                 }
             } else if let Some(input) = input

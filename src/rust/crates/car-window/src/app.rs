@@ -289,7 +289,7 @@ fn open(
             &drawing,
             monitor.work,
         )?;
-        dialogs.edit_menu();
+        dialogs.edit_menu(&surface);
         let mut actions = vec![];
         let mut batch = std::mem::take(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();
@@ -381,11 +381,13 @@ fn open(
                                 | ui::window::Pointer::Moved(at)
                                 | ui::window::Pointer::Up { at, .. },
                             ) => s.shell.tree.at(*at),
+                            Event::Menu(Some(at)) => s.shell.tree.at(*at),
                             _ => s.router.focus,
                         };
                         id.and_then(|id| s.shell.nodes.aim(id))
                     };
-                    if surface.route(&mut state.borrow_mut(), &data, &event, target) {
+                    let used = surface.route_with_menu(&state, &window, &data, &event, target);
+                    if used {
                         repaint = true;
                         continue;
                     }

@@ -383,7 +383,7 @@ impl Features {
             .or(self.fields.down)
             .or_else(|| k.and_then(|k| v.nodes.id(k)))
             .or_else(|| {
-                (!matches!(e, Event::Pointer(_)))
+                (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
                     .then_some(v.nodes.focused)
                     .flatten()
             });
@@ -477,7 +477,12 @@ impl Features {
             .get::<Editor>(id)
             .filter(|e| !self.fields.edits.contains_key(slot) && !e.value().is_empty())
             .map(|e| e.value().to_owned());
-        let used = input::editor(v.tree, id, v.clock, v.room, e, input);
+        use car_ui::edit::Reply;
+        let used = match v.edit_menu(id, e) {
+            Reply::Menu => return true,
+            Reply::Taken => true,
+            Reply::Pass => input::editor(v.tree, id, v.clock, v.room, e, input),
+        };
         if let Some(editor) = v.tree.get::<Editor>(id) {
             if self
                 .fields

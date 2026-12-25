@@ -31,6 +31,8 @@ fn decode(data: &[u16]) -> Option<String> {
 }
 impl System {
     fn open(&self) -> Option<Open> {
+        #[cfg(test)]
+        assert!(!PROBE.get(), "menu opened the clipboard");
         // SAFETY: the field's owner handle is checked by Windows.
         unsafe { OpenClipboard(Some(HWND(self.0 as _))).ok().map(|_| Open) }
     }
@@ -87,4 +89,13 @@ fn unicode_transfer_is_terminated_and_bounds_checked() {
     assert_eq!(decode(&encode("한\n😀")).as_deref(), Some("한\r\n😀"));
     assert_eq!(decode(&[65]), None);
     assert_eq!(decode(&[0xd800, 0, 66]).as_deref(), Some("�"));
+}
+
+#[cfg(test)]
+thread_local! {static PROBE:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};}
+#[test]
+fn ledger_availability_never_opens_the_clipboard() {
+    PROBE.set(true);
+    let _ = System(0).available();
+    PROBE.set(false);
 }

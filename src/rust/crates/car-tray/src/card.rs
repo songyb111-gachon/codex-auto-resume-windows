@@ -1,5 +1,7 @@
 //! One nonactivating notification. Rebuilding after a monitor or text
 //! change leaves the notice id, elapsed time and motion in its stack slot.
+#[cfg(test)]
+use crate::stage::Layer;
 use crate::{
     access::{self, ROOT, node},
     cards::Slot,
@@ -15,10 +17,12 @@ use crate::{
     words::flag,
 };
 use car_machine::json::Value;
+#[cfg(not(test))]
+use car_platform::ui::tray::layer::Layer;
 use car_platform::ui::{
     access::{Act, Live, Press, Role},
     tray::{
-        layer::{Input, Kind, Layer},
+        layer::{Input, Kind},
         notice,
     },
 };
@@ -403,3 +407,6 @@ fn only_the_chosen_uri_goes_to_the_core() {
     );
     assert_eq!(click(&vm, Some(2)), None);
 }
+
+#[cfg(test)]
+mod ledger;

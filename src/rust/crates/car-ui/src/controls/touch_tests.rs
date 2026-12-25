@@ -276,3 +276,48 @@ fn one_that_is_switched_off_is_let_go_of() {
     clock.tick(ms(400));
     assert_eq!(touch.looks(&clock).hot, 1.0);
 }
+
+#[test]
+fn ledger_ring_follows_presses_even_outside_the_control() {
+    use car_platform::ui::window::{Event, Key as Virtual, Pointer, Press as Mouse};
+    let clock = Clock::new(Motion::Nothing);
+    let mut tree = crate::tree::Tree::new(Default::default(), None);
+    let mut touch = Touch::new(Keys::Button);
+    feel(&mut touch, &clock, Input::Focus(By::Keyboard));
+    for (i, press) in [
+        Mouse::Left,
+        Mouse::Right,
+        Mouse::Middle,
+        Mouse::Back,
+        Mouse::Forward,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(touch.shows_ring(&clock));
+        cues(
+            &mut tree,
+            &clock,
+            &Event::Pointer(Pointer::Down {
+                at: OFF,
+                press,
+                twice: i > 1,
+                held: Default::default(),
+            }),
+        );
+        cues(&mut tree, &clock, &Event::Pointer(Pointer::Moved(ON)));
+        assert!(!touch.shows_ring(&clock));
+        assert_eq!(touch.press().focus(), Focus::Shown);
+        cues(
+            &mut tree,
+            &clock,
+            &Event::Key(Virtual {
+                code: 9,
+                down: true,
+                again: false,
+                held: Default::default(),
+            }),
+        );
+    }
+    assert!(touch.shows_ring(&clock));
+}

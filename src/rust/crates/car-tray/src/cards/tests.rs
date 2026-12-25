@@ -229,3 +229,19 @@ fn each_notice_in_a_burst_gets_a_frame() {
             .collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn ledger_focus_deadline() {
+    let ms = Duration::from_millis;
+    let mut f = Follow::default();
+    f.shown(Some(1), ms(0));
+    f.shown(Some(2), ms(200));
+    f.shown(None, ms(300));
+    assert_eq!(f.poll(ms(500), || panic!(), |_, _| panic!()), Some(ms(200)));
+    let mut seen = vec![];
+    assert_eq!(f.poll(ms(700), || Some(3), |a, b| seen.push((a, b))), None);
+    assert_eq!(seen, [(1, 3)]);
+    assert_eq!(f.poll(ms(800), || panic!(), |_, _| panic!()), None);
+    f.shown(Some(4), ms(900));
+    assert_eq!(f.poll(ms(1400), || None, |_, _| panic!()), None);
+}

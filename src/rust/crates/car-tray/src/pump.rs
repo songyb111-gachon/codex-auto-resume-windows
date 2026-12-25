@@ -44,6 +44,14 @@ pub struct Actions {
     bell: Waker,
 }
 impl Actions {
+    #[cfg(test)]
+    pub(crate) fn isolated(core: Arc<dyn Core>) -> Self {
+        Self {
+            log: Log::start(core.clone(), |_| {}),
+            core,
+            bell: HostWindow::new().unwrap().waker(),
+        }
+    }
     /// The completion runs on this worker too. Queue its data for tick.
     pub fn ask(&self, action: Action, receive: impl FnOnce(Value) + Send + 'static) {
         self.worker(move |core| receive(core.post(action)))
@@ -128,6 +136,19 @@ fn drain(rx: &mpsc::Receiver<Value>, ui: &mut dyn Surfaces, failed: impl Fn()) -
     }
 }
 
+const MINUTE: Duration = Duration::from_secs(60);
+fn numbers_due(
+    next: &mut Instant,
+    now: Instant,
+    ui: &dyn Surfaces,
+    post: impl FnOnce(Action),
+) -> Duration {
+    if now >= *next {
+        post(Action::Numbers(ui.openings()));
+        *next = now + MINUTE;
+    }
+    next.saturating_duration_since(now)
+}
 fn drive(
     core: Arc<dyn Core>,
     image: &Path,
@@ -175,8 +196,7 @@ fn drive(
     if worker.is_err() {
         return None;
     }
-    let minute = Duration::from_secs(60);
-    let mut numbers = Instant::now() + minute;
+    let mut numbers = Instant::now() + MINUTE;
     loop {
         if let Going::Over(_) = messages::pump() {
             return None;
@@ -190,11 +210,7 @@ fn drive(
             Drain::Lost => return None,
         }
         let now = Instant::now();
-        if now >= numbers {
-            actions.post(Action::Numbers(ui.openings()));
-            numbers = now + minute;
-        }
-        let wait = numbers.saturating_duration_since(now);
+        let wait = numbers_due(&mut numbers, now, &*ui, |a| actions.post(a));
         let pace = match catch(|| ui.tick()) {
             Ok(next) => next.map_or(wait, |d| d.min(wait)),
             Err(_) => {

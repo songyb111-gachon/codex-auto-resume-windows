@@ -76,6 +76,39 @@ pub fn audit(
     measuring: Measuring<'_>,
     flow: Flow,
 ) -> Vec<String> {
+    audit_tree(place, tree, skin, measuring, flow, true)
+}
+
+impl Checks {
+    /// A dialog constrained by the screen is still audited for names. Use the
+    /// same track limit as the dialog geometry check for the editor line.
+    pub fn tree(
+        &mut self,
+        place: &str,
+        tree: &Tree,
+        skin: &Skin,
+        measuring: Measuring<'_>,
+        flow: Flow,
+    ) {
+        self.lines.extend(audit_tree(
+            place,
+            tree,
+            skin,
+            measuring,
+            flow,
+            !self.limited,
+        ))
+    }
+}
+
+fn audit_tree(
+    place: &str,
+    tree: &Tree,
+    skin: &Skin,
+    measuring: Measuring<'_>,
+    flow: Flow,
+    audit_lines: bool,
+) -> Vec<String> {
     measuring.measure.set_scale(measuring.scale);
     let mut things: Vec<Thing<'_>> = Vec::new();
     let mut report = Report {
@@ -95,7 +128,22 @@ pub fn audit(
             said: seen.widget.map(|widget| widget.said()),
             ground: own.unwrap_or(behind),
         };
-        if thing.role() == Some(Role::Edit) {
+        let style = tree.style(seen.id);
+        if matches!(style.kind, Kind::Wrap { .. }) && style.grow == 0 {
+            let at = tree.pixels(seen.id);
+            let mut checks = Checks::new(tree.scale(), flow);
+            let px = |d: f32| (d * tree.scale()).round_ties_even() as i32;
+            let bottom = tree
+                .shown_children(seen.id)
+                .into_iter()
+                .map(|child| tree.pixels(child).bottom() - at.y)
+                .fold(px(style.pad.top), i32::max);
+            checks.flow(at.h, bottom + px(style.pad.bottom));
+            for line in checks.lines {
+                report.say(&thing, line)
+            }
+        }
+        if audit_lines && thing.role() == Some(Role::Edit) {
             let mut shown = tree.pixels(seen.id);
             let mut node = seen.id;
             while let Some(id) = tree.holder(node) {
