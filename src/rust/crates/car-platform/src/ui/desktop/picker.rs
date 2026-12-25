@@ -106,6 +106,7 @@ fn configure(
                 pszName: windows::core::w!("JSON (*.json)"),
                 pszSpec: windows::core::w!("*.json"),
             }])?;
+            dialog.SetFileTypeIndex(1)?;
             dialog.SetDefaultExtension(windows::core::w!("json"))?;
         }
         dialog.SetOptions(opts)?;

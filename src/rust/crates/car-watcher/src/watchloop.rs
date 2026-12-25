@@ -341,14 +341,13 @@ fn with_wake(
 
 /// `_poll_interval(store, poll)`: a transient store read here must NOT end the watcher.
 pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
-    let interval = match poll.filter(|poll| *poll != 0) {
-        Some(poll) => Ok(poll),
-        None => guarded(|| Ok(store.settings_facts()?.poll_seconds)),
-    };
-    let interval = interval.unwrap_or_else(|failed| {
-        world.record_failure("poll interval read", &failed);
-        poll.filter(|poll| *poll != 0).unwrap_or(DEFAULT_POLL)
-    });
+    let interval = poll
+        .filter(|poll| *poll != 0)
+        .map_or_else(|| guarded(|| Ok(store.settings_facts()?.poll_seconds)), Ok)
+        .unwrap_or_else(|failed| {
+            world.record_failure("poll interval read", &failed);
+            DEFAULT_POLL
+        });
     interval.clamp(MIN_POLL, MAX_POLL)
 }
 
@@ -902,6 +901,7 @@ fn run_loop(
             break;
         }
         let mut interval = poll_interval(world, &store, poll) as f64;
+        store.rest();
         if let Some(afterwork) = &afterwork {
             interval = afterwork.cap(interval);
         }
