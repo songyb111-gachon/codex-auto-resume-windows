@@ -407,6 +407,19 @@ impl Tree {
         if !self.is_stale(room) {
             return;
         }
+        self.arrange_slots(room, measuring, &[]);
+    }
+
+    /// Arrange a window whose chrome already supplied exact pixel rectangles.
+    /// A leaf container leaves placement of its children to these slots.
+    /// Give each such child once, in logical coordinates before mirroring.
+    /// Each assigned subtree still goes through the normal layout pass.
+    pub fn arrange_slots(
+        &mut self,
+        room: Room,
+        measuring: Measuring<'_>,
+        slots: &[(NodeId, Pixels)],
+    ) {
         let another = self.room != room;
         self.room = room;
         let mut pass = Pass::new(
@@ -417,6 +430,11 @@ impl Tree {
             },
         );
         pass.place(self.root, Pixels::new(0, 0, room.width, room.height));
+        for &(id, at) in slots {
+            if self.holds(id) {
+                pass.place(id, at);
+            }
+        }
         for (id, placed) in pass.finish(room.flow, room.width) {
             let Some(node) = self.node_mut(id) else {
                 continue;

@@ -1,0 +1,499 @@
+//! Page reads in submission order. The UI drains requests and posts replies
+//! back with the original Read, including the role of each status request.
+use crate::{
+    bridge::{Answer, Call},
+    reopen::{PAGES, SECTIONS},
+};
+use car_machine::{
+    json::{Map, Str, Value},
+    lax::Lax,
+};
+use car_surface::wire::{Dashboard, Part, PendingRow, Reply, StatusSnapshot, Strings};
+use std::collections::{HashMap, HashSet};
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Read {
+    Strings,
+    Describe,
+    Settings,
+    Observe,
+    Dashboard,
+    Statistics,
+    Plugin,
+    Access,
+    Host,
+    Compatibility,
+    Status,
+    Failure,
+    Seen,
+    Power,
+    Homes,
+    Preview(u64),
+}
+impl Read {
+    pub fn command(self) -> &'static str {
+        match self {
+            Self::Strings => "strings",
+            Self::Describe => "describe",
+            Self::Settings | Self::Observe => "settings",
+            Self::Dashboard => "dashboard",
+            Self::Statistics => "statistics",
+            Self::Plugin => "plugin-copy",
+            Self::Access => "state-access",
+            Self::Host => "host-app",
+            Self::Compatibility => "compatibility",
+            Self::Status | Self::Failure => "status",
+            Self::Seen => "failure-seen",
+            Self::Power => "power-action",
+            Self::Homes => "home-suggestion",
+            Self::Preview(_) => "preview-continuation",
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Busy {
+    actions: u32,
+    cards: u32,
+    pub managed: bool,
+    pub starting: bool,
+    pub power_can_switch: bool,
+}
+impl Busy {
+    pub fn change(&mut self, card: bool, on: bool) {
+        let n = if card {
+            &mut self.cards
+        } else {
+            &mut self.actions
+        };
+        *n = if on {
+            n.saturating_add(1)
+        } else {
+            n.saturating_sub(1)
+        };
+    }
+    pub fn waiting(&self) -> bool {
+        self.actions != 0
+    }
+    pub fn reading_card(&self) -> bool {
+        self.cards != 0
+    }
+    pub fn update(&self) -> bool {
+        !self.waiting() && !self.managed
+    }
+    pub fn start(&self) -> bool {
+        !self.waiting() && !self.starting
+    }
+    pub fn power(&self) -> bool {
+        !self.waiting() && self.power_can_switch
+    }
+}
+
+#[derive(Default, Debug, PartialEq)]
+pub struct Counts {
+    pub waiting: usize,
+    pub running: usize,
+    pub next: Option<f64>,
+}
+impl Counts {
+    pub(crate) fn is_waiting(code: Option<&str>) -> bool {
+        matches!(
+            code,
+            Some(
+                "waiting_reset"
+                    | "waiting_usage"
+                    | "waiting_thread"
+                    | "scheduled"
+                    | "failed_retryable"
+            )
+        )
+    }
+    pub fn read(rows: &[PendingRow]) -> Self {
+        let mut counts = Self::default();
+        for row in rows {
+            if Self::is_waiting(row.code().and_then(Str::as_str)) {
+                counts.waiting += 1;
+                use car_machine::lax::Number;
+                let at = match row.eligible_at() {
+                    Lax::Typed(Some(Number::Float(n))) => n,
+                    Lax::Typed(Some(Number::Int(n))) => n.as_i64().unwrap_or_default() as f64,
+                    _ => 0.,
+                };
+                if at > 0. && counts.next.is_none_or(|n| n > at) {
+                    counts.next = Some(at)
+                }
+            } else {
+                counts.running += 1
+            }
+        }
+        counts
+    }
+}
+
+#[derive(Default)]
+pub struct Data {
+    pub stuck: Option<String>,
+    pub row_request: Option<String>,
+    pub page: String,
+    pub section: String,
+    pub busy: Busy,
+    pub words: Option<Strings>,
+    pub schema: Option<Vec<Value>>,
+    pub settings: Option<Map>,
+    pub observed: Option<Map>,
+    pub settings_failed: bool,
+    pub(crate) settings_error: Option<String>,
+    pub(crate) separate_status: bool,
+    pub snapshot: Option<Dashboard>,
+    pub status: Option<StatusSnapshot>,
+    pub enabled: Option<bool>,
+    pub results: HashMap<Read, Map>,
+    pub live_compatibility: Option<(u64, Map)>,
+    pub active: bool,
+    pub unseen: (bool, bool),
+    pub snapshot_wait: bool,
+    pub stats_wait: bool,
+    pub compat_wait: bool,
+    ticks: u64,
+    stamp: u64,
+    editors: bool,
+    visited: HashSet<String>,
+    stats_days: Option<u32>,
+    last_seen: Option<u64>,
+    last_good: u64,
+    refreshing_again: bool,
+    stats_again: bool,
+    preview: Option<(u64, String)>,
+    preview_token: u64,
+    loading: HashSet<Read>,
+    out: Vec<(Read, Call)>,
+}
+
+impl Data {
+    pub fn new() -> Self {
+        let mut data = Self {
+            page: "overview".into(),
+            section: "general".into(),
+            stats_days: Some(7),
+            snapshot_wait: true,
+            ..Self::default()
+        };
+        data.ask(Read::Strings);
+        data
+    }
+    pub fn drain(&mut self) -> Vec<(Read, Call)> {
+        std::mem::take(&mut self.out)
+    }
+    pub fn loading(&self, read: Read) -> bool {
+        self.loading.contains(&read)
+    }
+    fn ask(&mut self, r: Read) {
+        if !self.loading.insert(r)
+            && !matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host)
+        {
+            return;
+        }
+        if matches!(r, Read::Describe | Read::Settings) {
+            self.busy.change(false, true)
+        }
+        if matches!(r, Read::Power | Read::Homes) {
+            self.busy.change(true, true)
+        }
+        let mut call = Call::read(r.command());
+        if r == Read::Statistics {
+            call.argument = self
+                .stats_days
+                .map_or_else(|| "{}".into(), |days| format!("{{\"days\":{days}}}"));
+        }
+        self.out.push((r, call));
+    }
+    pub fn load(&mut self, page: &str, section: &str, stamp: u64, now: u64) {
+        self.stamp = stamp;
+        self.ask(Read::Describe);
+        if SECTIONS.contains(&section) {
+            self.section = section.into()
+        }
+        self.show(page, now)
+    }
+    pub fn show(&mut self, page: &str, now: u64) {
+        self.page = if PAGES.contains(&page) {
+            page
+        } else {
+            "overview"
+        }
+        .into();
+        if self.visited.insert(self.page.clone()) {
+            self.stats_wait |= self.page == "statistics";
+            self.compat_wait |= self.page == "diagnostics";
+        }
+        self.supplement();
+        self.cards();
+        if self.page != "settings"
+            && (self.snapshot.is_none() || now.saturating_sub(self.last_good) >= 2000)
+        {
+            self.ask(Read::Dashboard)
+        }
+    }
+    pub fn select_section(&mut self, section: &str) {
+        self.section = if SECTIONS.contains(&section) {
+            section
+        } else {
+            "general"
+        }
+        .into();
+        self.cards()
+    }
+    fn cards(&mut self) {
+        if self.editors && self.page == "settings" {
+            match self.section.as_str() {
+                "general" => self.ask(Read::Power),
+                "advanced" => self.ask(Read::Homes),
+                _ => {}
+            }
+        }
+    }
+    /// First visible asynchronous editor build (SettingsPage.BuildOnScreen).
+    pub fn building_on_screen(&mut self) {
+        self.ask(Read::Status)
+    }
+    pub fn editors_ready(&mut self) {
+        self.editors = true;
+        self.cards();
+        self.ask(Read::Status);
+    }
+    pub fn schedule_preview(&mut self, now: u64, payload: String) {
+        self.preview = Some((now + 350, payload))
+    }
+    pub fn preview_due(&mut self, now: u64) {
+        if self.preview.as_ref().is_some_and(|(at, _)| now >= *at) {
+            let (_, argument) = self.preview.take().unwrap();
+            self.preview_token += 1;
+            let r = Read::Preview(self.preview_token);
+            self.loading.insert(r);
+            self.out.push((
+                r,
+                Call {
+                    argument,
+                    ..Call::read(r.command())
+                },
+            ));
+        }
+    }
+    fn supplement(&mut self) {
+        match self.page.as_str() {
+            "statistics" => self.ask(Read::Statistics),
+            "diagnostics" if !self.loading(Read::Compatibility) => {
+                for r in [Read::Plugin, Read::Access, Read::Host, Read::Compatibility] {
+                    self.ask(r)
+                }
+            }
+            _ => {}
+        }
+    }
+    pub fn period(&mut self, days: Option<u32>) {
+        self.stats_days = days;
+        if self.loading(Read::Statistics) {
+            self.stats_again = true
+        } else {
+            self.ask(Read::Statistics)
+        }
+    }
+    pub fn after_change(&mut self) {
+        if self.loading(Read::Dashboard) {
+            self.refreshing_again = true
+        } else {
+            self.ask(Read::Dashboard)
+        }
+    }
+    pub fn f5(&mut self) {
+        self.ask(Read::Dashboard);
+        self.supplement()
+    }
+    /// One call per actual one-second tick, even after sleep.
+    pub fn tick(&mut self, now: u64, stamp: u64, reopening: bool) {
+        self.ticks += 1;
+        self.acknowledge(now);
+        if self.ticks.is_multiple_of(5) {
+            if self.page == "settings" {
+                self.ask(Read::Failure)
+            } else {
+                self.f5()
+            }
+        }
+        if self.ticks.is_multiple_of(2)
+            && !reopening
+            && !self.busy.waiting()
+            && self.settings.is_some()
+            && !self.loading(Read::Observe)
+            && self.stamp != stamp
+        {
+            self.stamp = stamp;
+            self.ask(Read::Observe)
+        }
+    }
+    fn acknowledge(&mut self, now: u64) {
+        if self.active
+            && self.unseen != (false, false)
+            && !self.loading(Read::Seen)
+            && self
+                .last_seen
+                .is_none_or(|at| now.saturating_sub(at) >= 10_000)
+        {
+            self.last_seen = Some(now);
+            self.ask(Read::Seen)
+        }
+    }
+    fn flags(&mut self, status: &StatusSnapshot) {
+        self.unseen = (
+            matches!(status.failure_unseen(), Lax::Typed(true)),
+            matches!(status.unconfirmed_unseen(), Lax::Typed(true)),
+        )
+    }
+    fn apply(&mut self, reply: Option<Map>, now: u64) {
+        self.snapshot_wait = false;
+        self.settings_error = None;
+        self.snapshot = reply.and_then(|m| Dashboard::read(Value::Object(m)));
+        let Some(dash) = &self.snapshot else {
+            self.enabled = None;
+            self.status = None;
+            self.unseen = (false, false);
+            self.results.remove(&Read::Statistics);
+            return;
+        };
+        self.last_good = now;
+        if let Part::Got(status) = &dash.status {
+            self.enabled = Some(matches!(status.enabled(), Lax::Typed(true)));
+            self.busy.managed = matches!(status.managed(),Some(Value::Array(keys)) if keys.contains(&Value::from("DisableUpdateCheck")));
+            let status = StatusSnapshot::read(Value::Object(status.as_map().clone())).unwrap();
+            self.flags(&status);
+            self.separate_status = false;
+            self.status = Some(status);
+            self.acknowledge(now)
+        }
+    }
+    pub fn counts(&self) -> Option<Counts> {
+        match &self.snapshot.as_ref()?.pending {
+            Part::Got(rows) => Some(Counts::read(rows)),
+            Part::Failed(_) => None,
+        }
+    }
+    pub fn unreadable(&self) -> &'static str {
+        if let Some(Dashboard {
+            status: Part::Got(s),
+            ..
+        }) = &self.snapshot
+            && matches!(s.upgrade_pending(), Lax::Typed(true))
+        {
+            "diag.upgrade_pending"
+        } else {
+            "pending.unavailable"
+        }
+    }
+    pub fn complete(&mut self, r: Read, answer: Answer, now: u64) {
+        self.loading.remove(&r);
+        let detail = match &answer {
+            Ok(Reply::Refused(r)) => r.error.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        };
+        let mut map = match answer {
+            Ok(Reply::Ok(m)) => Some(m),
+            _ => None,
+        };
+        let mut take = |key: &str| map.as_mut()?.shift_remove(key);
+        match r {
+            Read::Strings => self.words = map.and_then(|m| Strings::read(Value::Object(m))),
+            Read::Describe => {
+                self.busy.change(false, false);
+                self.schema = take("schema").and_then(|v| v.into_array().ok());
+                self.settings_failed = map.is_none();
+                self.settings_error = self.settings_failed.then_some(detail);
+                if !self.settings_failed {
+                    self.ask(Read::Settings)
+                }
+            }
+            Read::Settings => {
+                self.busy.change(false, false);
+                let settings = take("settings").and_then(|v| v.into_object().ok());
+                self.settings_failed = self.schema.is_none() || settings.is_none();
+                self.settings_error = self.settings_failed.then_some(detail);
+                if !self.settings_failed {
+                    self.settings = settings
+                }
+            }
+            Read::Observe => {
+                if let Some(Value::Object(settings)) = take("settings") {
+                    self.observed = Some(settings)
+                }
+            }
+            Read::Dashboard => {
+                if std::mem::take(&mut self.refreshing_again) {
+                    self.ask(r)
+                } else {
+                    self.apply(map, now)
+                }
+            }
+            Read::Status | Read::Failure => {
+                let status = take("status").and_then(StatusSnapshot::read);
+                if let Some(s) = &status {
+                    if r == Read::Failure || self.snapshot.is_none() {
+                        self.flags(s)
+                    }
+                    if self.snapshot.is_none() {
+                        self.acknowledge(now)
+                    }
+                }
+                if r == Read::Status {
+                    self.separate_status = true;
+                    self.settings_error = None;
+                    self.status = status
+                }
+            }
+            Read::Seen => {
+                if self.page == "settings" || self.snapshot.is_none() {
+                    self.ask(Read::Failure)
+                } else {
+                    self.after_change()
+                }
+            }
+            Read::Statistics if std::mem::take(&mut self.stats_again) => self.ask(r),
+            Read::Preview(token) if token != self.preview_token => {}
+            _ => {
+                if matches!(r, Read::Power | Read::Homes) {
+                    self.busy.change(true, false)
+                }
+                let key = if r == Read::Compatibility {
+                    "compatibility"
+                } else {
+                    "result"
+                };
+                if r == Read::Compatibility {
+                    self.compat_wait = false
+                }
+                if r == Read::Statistics {
+                    self.stats_wait = false
+                }
+                let target = if matches!(r, Read::Preview(_)) {
+                    Read::Preview(0)
+                } else {
+                    r
+                };
+                if let Some(Value::Object(result)) = take(key) {
+                    self.results.insert(target, result);
+                } else if !matches!(r, Read::Power | Read::Homes) {
+                    self.results.remove(&target);
+                    if r == Read::Compatibility
+                        && self
+                            .live_compatibility
+                            .as_ref()
+                            .is_some_and(|(at, _)| now.saturating_sub(*at) >= 4_500_000)
+                    {
+                        self.live_compatibility = None
+                    }
+                }
+            }
+        }
+    }
+}

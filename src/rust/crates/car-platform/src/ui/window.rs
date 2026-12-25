@@ -538,6 +538,12 @@ impl Window {
         unsafe { IsWindowEnabled(self.handle()) }.as_bool()
     }
 
+    /// Hold input until the replacement shows its first frame. This shares
+    /// the dialog hold count, so a release cannot enable a modal owner.
+    pub fn hold_input(&self) -> impl Drop + use<> {
+        Hold::new(self)
+    }
+
     /// Does what the caption button does, as Windows does it: its own motion, and [`Event::Close`] for the last. After
     /// what is happening now.
     pub fn act(&self, button: Button) {

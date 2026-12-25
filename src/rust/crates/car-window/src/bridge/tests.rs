@@ -1,0 +1,316 @@
+use super::*;
+use std::path::Path;
+
+#[derive(Default)]
+struct StandIn {
+    starts: usize,
+    writes: Vec<String>,
+    once: Vec<(String, u64)>,
+    notes: Vec<(&'static str, u64)>,
+    fail_open: bool,
+    fail_write: bool,
+    lines: Option<Lines>,
+    echo: bool,
+}
+
+impl Transport for StandIn {
+    fn open(&mut self, lines: Lines) -> Result<(), Error> {
+        self.starts += 1;
+        if self.fail_open {
+            return Err(Error::Start);
+        }
+        self.lines = Some(lines);
+        Ok(())
+    }
+    fn write(&mut self, line: String) -> Result<(), Error> {
+        self.writes.push(line);
+        if self.fail_write {
+            return Err(Error::Lost);
+        }
+        if self.echo {
+            self.lines
+                .as_ref()
+                .unwrap()
+                .post(Ok(ok(self.writes.len() as u32)));
+        }
+        Ok(())
+    }
+    fn close(&mut self, _: bool) {
+        self.lines = None
+    }
+    fn once(&mut self, c: Call, limit: Duration, _: Arc<AtomicBool>, done: Done) {
+        self.once.push((c.command, limit.as_secs()));
+        done(Ok(Reply::Ok(Default::default())))
+    }
+    fn note(&mut self, _: &str, msg: &str, ms: u64) {
+        self.notes.push((
+            match msg {
+                "answered late and was kept" => "answered",
+                "is late and was kept" => "late",
+                "was replaced: timeout" => "timeout",
+                _ => "failure",
+            },
+            ms,
+        ))
+    }
+}
+
+fn ok(id: u32) -> String {
+    format!(r#"{{"id":{id},"reply":{{"ok":true}}}}"#)
+}
+type Pipe = Owner<StandIn>;
+fn pipe() -> Pipe {
+    Owner::new(
+        StandIn::default(),
+        mpsc::channel().0,
+        Arc::new(AtomicBool::new(false)),
+    )
+}
+fn ask(p: &mut Pipe, now: u64, c: Call) -> mpsc::Receiver<Answer> {
+    let (tx, rx) = mpsc::channel();
+    p.step(
+        now,
+        0,
+        Some(Event::Ask(Waiting {
+            call: c,
+            waited: 0,
+            done: Box::new(move |a| {
+                let _ = tx.send(a);
+            }),
+        })),
+    );
+    rx
+}
+fn tick(p: &mut Pipe, from: u64, to: u64) {
+    for sec in from + 1..=to {
+        p.step(sec * 1000, 1000, None)
+    }
+}
+fn reply(p: &mut Pipe, now: u64, id: u32) {
+    p.step(now, 0, Some(Event::Heard(p.epoch, Ok(ok(id)))))
+}
+
+#[test]
+fn late_but_kept_and_only_one_at_a_time() {
+    let mut p = pipe();
+    let mut c = Call::read("status");
+    c.argument = r#"{"key":"한글"}"#.into();
+    let a = ask(&mut p, 0, c);
+    tick(&mut p, 0, 30);
+    let b = ask(&mut p, 30_000, Call::read("dashboard"));
+    tick(&mut p, 30, 89);
+    assert_eq!(
+        p.io.writes,
+        [concat!(
+            r#"{"id":1,"command":"status","argument":{"key":"한글"}}"#,
+            "\n"
+        )]
+    );
+    assert!(a.try_recv().is_err());
+    reply(&mut p, 89000, 1);
+    assert!(a.try_recv().unwrap().is_ok());
+    assert_eq!(p.io.notes, [("answered", 89000)]);
+    assert_eq!(p.io.writes.len(), 2);
+    reply(&mut p, 89100, 2);
+    assert!(b.try_recv().unwrap().is_ok());
+    assert_eq!(p.io.starts, 1)
+}
+
+#[test]
+fn only_the_same_read_can_take_up_the_late_answer() {
+    let mut p = pipe();
+    let a = ask(&mut p, 0, Call::read("status"));
+    tick(&mut p, 0, 90);
+    assert_eq!(a.try_recv().unwrap().unwrap_err(), Error::Timeout);
+    let b = ask(&mut p, 90000, Call::read("history"));
+    let c = ask(&mut p, 90000, Call::read("status"));
+    reply(&mut p, 91000, 1);
+    assert!(c.try_recv().unwrap().is_ok());
+    assert!(b.try_recv().is_err());
+    assert_eq!(p.io.writes.len(), 2);
+    reply(&mut p, 92000, 2);
+    assert!(b.try_recv().unwrap().is_ok());
+    assert!(p.io.once.is_empty())
+}
+
+#[test]
+fn an_intervening_action_invalidates_the_old_read() {
+    let mut p = pipe();
+    let _a = ask(&mut p, 0, Call::read("status"));
+    tick(&mut p, 0, 30);
+    let b = ask(&mut p, 30000, Call::read("cancel-all"));
+    assert!(b.try_recv().unwrap().is_ok());
+    assert_eq!(p.io.once, [("cancel-all".into(), 60)]);
+    tick(&mut p, 30, 90);
+    let c = ask(&mut p, 90000, Call::read("status"));
+    reply(&mut p, 91000, 1);
+    assert!(c.try_recv().is_err());
+    reply(&mut p, 92000, 2);
+    assert!(c.try_recv().unwrap().is_ok());
+}
+
+#[test]
+fn silence_is_not_a_failure_and_sleep_is_not_a_wait() {
+    let mut p = pipe();
+    let a = ask(&mut p, 0, Call::read("status"));
+    p.step(310000, 1000, None);
+    reply(&mut p, 310001, 1);
+    assert!(a.try_recv().unwrap().is_ok());
+    let _b = ask(&mut p, 311000, Call::read("status"));
+    tick(&mut p, 311, 401);
+    let c = ask(&mut p, 581000, Call::read("status"));
+    tick(&mut p, 581, 610);
+    assert!(p.open);
+    tick(&mut p, 610, 611);
+    assert_eq!(c.try_recv().unwrap().unwrap_err(), Error::Timeout);
+    assert!(!p.open);
+    assert_eq!(p.failures, 0);
+    let _d = ask(&mut p, 612000, Call::read("status"));
+    assert_eq!(p.io.starts, 2);
+    assert!(p.io.once.is_empty());
+}
+
+#[test]
+fn every_action_is_sent_at_most_once() {
+    let source = include_str!("../../../../../gui/Dashboard.cs");
+    let actions = source
+        .split_once("string[] Actions =")
+        .unwrap()
+        .1
+        .split_once("};")
+        .unwrap()
+        .0;
+    assert_eq!(
+        actions.split('"').skip(1).step_by(2).collect::<Vec<_>>(),
+        ACTIONS
+    );
+    for action in ACTIONS {
+        for failure in 0..4 {
+            let mut p = pipe();
+            p.io.fail_write = failure == 0;
+            let a = ask(&mut p, 0, Call::read(action));
+            match failure {
+                1 => p.hear(1, Err(Error::Lost)),
+                2 => reply(&mut p, 1, 999),
+                3 => tick(&mut p, 0, 90),
+                _ => {}
+            }
+            assert!(a.try_recv().unwrap().is_err());
+            assert!(p.io.once.is_empty());
+            assert_eq!(p.io.writes.len(), 1)
+        }
+    }
+    let mut p = pipe();
+    p.io.fail_open = true;
+    let _a = ask(&mut p, 0, Call::read("update"));
+    assert_eq!(p.io.once.len(), 1);
+    assert!(p.io.writes.is_empty());
+}
+
+#[test]
+fn three_failures_then_a_single_probe_after_five_minutes() {
+    let mut p = pipe();
+    for i in 0..3 {
+        let a = ask(&mut p, i, Call::read("status"));
+        p.hear(i, Ok("bad".into()));
+        assert!(a.try_recv().unwrap().is_ok());
+    }
+    let _b = ask(&mut p, 300001, Call::read("dashboard"));
+    assert_eq!((p.io.starts, p.io.once.len()), (3, 4));
+    let c = ask(&mut p, 300002, Call::read("dashboard"));
+    assert_eq!(p.io.starts, 4);
+    p.step(300003, 1, Some(Event::Heard(3, Ok(ok(4)))));
+    assert!(c.try_recv().is_err());
+    reply(&mut p, 300004, 4);
+    assert_eq!(p.failures, 0);
+    assert!(c.try_recv().unwrap().is_ok());
+}
+
+#[test]
+fn edition_never_falls_back_and_explicit_once_has_three_minutes() {
+    let mut p = pipe();
+    p.failures = 3;
+    let mut c = Call::read("status");
+    c.mode = Mode::Edition { action: false };
+    let a = ask(&mut p, 0, c.clone());
+    assert!(matches!(a.try_recv(), Ok(Ok(Reply::Refused(_)))));
+    c.mode = Mode::Edition { action: true };
+    let b = ask(&mut p, 1, c.clone());
+    assert_eq!(p.io.starts, 1);
+    p.hear(2, Err(Error::Lost));
+    assert!(matches!(b.try_recv(), Ok(Ok(Reply::Refused(_)))));
+    c.mode = Mode::Once;
+    let _d = ask(&mut p, 3, c);
+    assert_eq!(p.io.once, [("status".into(), 180)]);
+}
+
+#[test]
+fn owner_serves_a_queue_and_stop_does_not_wait_for_the_child() {
+    let client = Client::start(StandIn {
+        echo: true,
+        ..StandIn::default()
+    })
+    .unwrap();
+    let (tx, rx) = mpsc::channel();
+    for i in 0..7 {
+        let tx = tx.clone();
+        client
+            .ask(Call::read("status"), move |a| {
+                tx.send((i, a.is_ok())).unwrap()
+            })
+            .unwrap();
+    }
+    for i in 0..7 {
+        assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), (i, true))
+    }
+    let client = Client::start(StandIn::default()).unwrap();
+    let (tx, rx) = mpsc::channel();
+    client
+        .ask(Call::read("dashboard"), move |a| tx.send(a).unwrap())
+        .unwrap();
+    drop(client);
+    assert!(matches!(
+        rx.recv_timeout(Duration::from_secs(3)),
+        Ok(Err(Error::Closed))
+    ));
+}
+
+#[test]
+fn recorded_envelopes_and_replies() {
+    let mut counts = (0, 0);
+    for item in std::fs::read_dir(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tests/golden/bridge"),
+    )
+    .unwrap()
+    {
+        let path = item.unwrap().path();
+        if path.extension().is_none_or(|e| e != "json") {
+            continue;
+        }
+        let file = json::from_slice(&std::fs::read(path).unwrap())
+            .unwrap()
+            .into_object()
+            .unwrap();
+        let Value::Array(cases) = &file["cases"] else {
+            panic!()
+        };
+        for case in cases {
+            let Value::Object(m) = case else { panic!() };
+            if let Some(Value::Array(replies)) = m.get("replies") {
+                for reply in replies {
+                    assert_eq!(Envelope::read(reply).unwrap().into_value(), *reply);
+                    counts.1 += 1
+                }
+            } else {
+                let value = m["reply"].clone();
+                let line = format!(
+                    r#"{{"id":1,"reply":{}}}"#,
+                    json::to_string(&value, &Options::wire()).unwrap()
+                );
+                assert_eq!(envelope(&line, 1).unwrap().into_value(), value);
+                counts.0 += 1
+            }
+        }
+    }
+    assert!(counts.0 >= 171 && counts.1 >= 10, "{counts:?}");
+}

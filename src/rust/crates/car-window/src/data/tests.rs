@@ -1,0 +1,224 @@
+use super::*;
+use crate::bridge::Error;
+use Read::*;
+use car_machine::json;
+
+fn good(s: &str) -> Answer {
+    Ok(Reply::read(json::from_str(s).unwrap()).unwrap())
+}
+fn commands(d: &mut Data) -> Vec<Read> {
+    d.drain().into_iter().map(|(r, _)| r).collect()
+}
+fn golden(file: &str) -> Answer {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../tests/golden/bridge")
+        .join(format!("{file}.json"));
+    let file = json::from_slice(&std::fs::read(path).unwrap())
+        .unwrap()
+        .into_object()
+        .unwrap();
+    let Value::Array(cases) = &file["cases"] else {
+        panic!()
+    };
+    let Value::Object(m) = &cases[0] else {
+        panic!()
+    };
+    Ok(Reply::read(m["reply"].clone()).unwrap())
+}
+
+#[test]
+fn opening_orders_and_lazy_settings() {
+    for (page, reads) in [
+        ("overview", vec![Dashboard]),
+        ("pending", vec![Dashboard]),
+        ("history", vec![Dashboard]),
+        ("statistics", vec![Statistics, Dashboard]),
+        (
+            "diagnostics",
+            vec![Plugin, Access, Host, Compatibility, Dashboard],
+        ),
+        ("settings", vec![]),
+    ] {
+        let mut d = Data::new();
+        assert_eq!(commands(&mut d), [Strings]);
+        d.complete(Strings, golden("strings"), 0);
+        assert!(d.words.is_some());
+        d.load(page, "general", 1, 0);
+        assert_eq!(commands(&mut d), [vec![Describe], reads].concat());
+        assert!(d.busy.waiting());
+        d.complete(Describe, golden("describe"), 1);
+        assert_eq!(commands(&mut d), [Settings]);
+        d.complete(Settings, golden("settings"), 2);
+        assert!(!d.settings_failed && !d.busy.waiting());
+        if page == "settings" {
+            d.building_on_screen();
+            assert_eq!(commands(&mut d), [Status]);
+        }
+        d.editors_ready();
+        if page == "settings" {
+            assert_eq!(commands(&mut d), [Power, Status]);
+            assert!(d.busy.reading_card() && !d.busy.waiting());
+            d.select_section("advanced");
+            assert_eq!(commands(&mut d), [Homes]);
+        } else {
+            assert_eq!(commands(&mut d), [Status])
+        }
+    }
+}
+
+#[test]
+fn age_tick_f5_and_settings_file() {
+    let mut d = Data::new();
+    d.complete(Dashboard, golden("dashboard"), 10);
+    assert!(d.snapshot.is_some());
+    d.drain();
+    d.show("history", 2009);
+    assert!(d.drain().is_empty());
+    d.show("statistics", 2010);
+    let out = d.drain();
+    assert_eq!(out[0].1.argument, r#"{"days":7}"#);
+    assert_eq!(out[1].0, Dashboard);
+    d.complete(Statistics, golden("statistics"), 2020);
+    d.complete(Dashboard, golden("dashboard"), 2021);
+    for t in 1..=5 {
+        d.tick(t * 1000, 0, false)
+    }
+    assert_eq!(commands(&mut d), [Dashboard, Statistics]);
+    d.complete(Dashboard, golden("dashboard"), 5500);
+    d.show("settings", 6000);
+    d.settings = Some(Map::new());
+    for t in 6..=10 {
+        d.tick(t * 1000, 1, false)
+    }
+    assert_eq!(commands(&mut d), [Observe, Failure]);
+    d.f5();
+    assert_eq!(commands(&mut d), [Dashboard]);
+}
+
+#[test]
+fn one_follow_up_drops_stale_results() {
+    let mut d = Data::new();
+    d.show("statistics", 0);
+    d.drain();
+    d.after_change();
+    d.after_change();
+    d.period(Some(30));
+    d.period(None);
+    d.f5();
+    assert!(d.drain().is_empty());
+    d.complete(Dashboard, golden("dashboard"), 1);
+    d.complete(Statistics, golden("statistics"), 1);
+    assert!(d.snapshot.is_none() && !d.results.contains_key(&Statistics));
+    let out = d.drain();
+    assert_eq!(out.len(), 2);
+    assert_eq!(out[0].0, Dashboard);
+    assert_eq!(out[1].1.argument, "{}");
+}
+
+#[test]
+fn independent_parts_and_a_whole_failure() {
+    let mut d = Data::new();
+    d.complete(Dashboard,good(r#"{"ok":true,"status":{"enabled":true,"upgrade_pending":true,"managed":["DisableUpdateCheck"]},"history_error":"x","week_error":"y","pending":[{"code":"waiting_usage","eligible_at":42.5},{"code":"scheduled","eligible_at":2},{"code":"other"}]}"#),1);
+    assert_eq!(d.unreadable(), "diag.upgrade_pending");
+    assert_eq!(
+        d.counts(),
+        Some(Counts {
+            waiting: 2,
+            running: 1,
+            next: Some(2.)
+        })
+    );
+    assert!(!d.busy.update());
+    d.complete(
+        Dashboard,
+        good(r#"{"ok":true,"status_error":"x","pending_error":"y","history":[],"week":{}}"#),
+        2,
+    );
+    assert_eq!(d.enabled, Some(true));
+    assert_eq!(d.counts(), None);
+    assert!(matches!(d.snapshot.as_ref().unwrap().history, Part::Got(_)));
+    d.complete(Statistics, golden("statistics"), 2);
+    assert!(d.results.contains_key(&Statistics));
+    d.complete(Power, good(r#"{"ok":true,"result":{"x":1}}"#), 2);
+    d.complete(Power, Err(Error::Lost), 3);
+    d.complete(Dashboard, Err(Error::Timeout), 3);
+    assert!(d.enabled.is_none() && d.snapshot.is_none() && !d.snapshot_wait);
+    assert!(!d.results.contains_key(&Statistics));
+    assert!(d.results.contains_key(&Power));
+    d.complete(Describe, Err(Error::Lost), 4);
+    assert!(d.settings_failed && !d.loading(Settings));
+}
+
+#[test]
+fn preview_and_live_compatibility_expire_independently() {
+    let mut d = Data::new();
+    d.drain();
+    d.schedule_preview(0, "a".into());
+    d.schedule_preview(50, "b".into());
+    d.preview_due(399);
+    assert!(d.drain().is_empty());
+    d.preview_due(400);
+    assert_eq!(d.drain()[0].1.argument, "b");
+    d.schedule_preview(410, "c".into());
+    d.preview_due(760);
+    d.complete(Preview(1), good(r#"{"ok":true,"result":{}}"#), 770);
+    assert!(!d.results.contains_key(&Preview(0)));
+    d.live_compatibility = Some((0, Map::new()));
+    d.complete(Compatibility, Err(Error::Lost), 4_499_999);
+    assert!(d.live_compatibility.is_some());
+    d.complete(Compatibility, Err(Error::Lost), 4_500_000);
+    assert!(d.live_compatibility.is_none());
+}
+
+#[test]
+fn busy_is_counted_and_acknowledgment_is_throttled() {
+    let mut d = Data::new();
+    d.drain();
+    d.busy.change(false, true);
+    d.busy.change(false, true);
+    d.busy.change(false, false);
+    assert!(!d.busy.start());
+    d.busy.change(false, false);
+    d.busy.change(false, false);
+    assert!(d.busy.start());
+    d.unseen = (true, false);
+    d.tick(0, 0, false);
+    assert!(d.drain().is_empty());
+    d.active = true;
+    d.tick(1, 0, false);
+    assert_eq!(commands(&mut d), [Seen]);
+    d.complete(Seen, Err(Error::Lost), 1);
+    d.tick(10000, 0, false);
+    assert_eq!(commands(&mut d), [Failure]);
+    d.tick(10001, 0, false);
+    assert_eq!(commands(&mut d), [Seen]);
+}
+
+#[test]
+fn only_the_next_status_releases_the_settings_error() {
+    use crate::hero::{Hero, word};
+    let mut d = Data::new();
+    d.complete(Dashboard, golden("dashboard"), 1);
+    d.complete(
+        Describe,
+        good(r#"{"ok":false,"error":"busy","error_code":"busy"}"#),
+        2,
+    );
+    let h = Hero::read("en", &d, 1.);
+    assert_eq!(h.headline, word("en", "settings.load_failed"));
+    assert_eq!(h.detail, "busy");
+    d.complete(Failure, golden("status"), 3);
+    assert_eq!(Hero::read("en", &d, 1.), h);
+    d.complete(Status, golden("status"), 4);
+    assert_ne!(Hero::read("en", &d, 1.).headline, h.headline);
+    assert!(d.separate_status);
+    d.complete(Dashboard, golden("dashboard"), 5);
+    assert!(!d.separate_status);
+    assert!(d.settings_failed);
+    let mut d = Data::new();
+    d.complete(Status, Err(Error::Lost), 0);
+    assert_eq!(
+        Hero::read("en", &d, 0.).headline,
+        word("en", "status.unavailable")
+    );
+}
