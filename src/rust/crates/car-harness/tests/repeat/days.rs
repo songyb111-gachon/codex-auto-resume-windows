@@ -958,7 +958,8 @@ impl HomesApp for Turned {
             .borrow_mut()
             .entry(format!(
                 "{label} failed ({} {})",
-                failed.class, failed.message
+                failed.class(),
+                failed.message()
             ))
             .or_default() += 1;
         self.app.record_failure(label, failed);

@@ -222,7 +222,7 @@ pub(super) fn complete_untaken<T>(
             crate::fail::quietly(|| {
                 log(&format!(
                     "notification card callback failed ({})",
-                    failed.class
+                    failed.class()
                 ))
             });
         }

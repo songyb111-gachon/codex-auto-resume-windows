@@ -159,7 +159,7 @@ impl Rig {
             r#"{{"thread_id": "{THREAD}", "state": "resumed"}}"#
         ));
         let shown = (self.announce)("result", &detail, &|| Value::Null);
-        assert_eq!(shown.map_err(|failed| failed.class), Ok(true));
+        assert_eq!(shown.map_err(|failed| failed.class().to_owned()), Ok(true));
         self.card()
     }
 }

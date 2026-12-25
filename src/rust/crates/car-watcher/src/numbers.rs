@@ -61,7 +61,7 @@ pub const HOST_FRESH: f64 = 180.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Tick,
-    Failed,
+    Fault,
     Wake,
     Snapshot,
     Strings,
@@ -74,7 +74,7 @@ pub enum Work {
 
 const WORK: [(Work, &str); 10] = [
     (Work::Tick, "tick"),
-    (Work::Failed, "failed"),
+    (Work::Fault, "failed"),
     (Work::Wake, "wake"),
     (Work::Snapshot, "snapshot"),
     (Work::Strings, "strings"),
@@ -127,7 +127,7 @@ impl Counts {
     pub fn tick(&self, ok: bool) {
         self.ran(Work::Tick);
         if !ok {
-            self.ran(Work::Failed);
+            self.ran(Work::Fault);
         }
     }
 
@@ -150,10 +150,20 @@ impl Counts {
     /// One action the host posted: the surfaces' own (their log lines and these numbers are none), and a card shown to
     /// its end.
     pub fn action(&self, action: &str, fields: &Map) {
-        if !matches!(action, "log" | "numbers") {
+        match crate::api::Act::named(action, fields) {
+            Some(known) => self.acted(known),
+            None => self.ran(Work::Action),
+        }
+    }
+
+    pub(crate) fn acted(&self, action: crate::api::Act<'_>) {
+        use crate::api::Act;
+        if !matches!(action, Act::Log(_) | Act::Numbers(_)) {
             self.ran(Work::Action);
         }
-        if action == "notice_complete" && matches!(fields.get("shown"), Some(Value::Bool(true))) {
+        if let Act::NoticeComplete(fields) = action
+            && matches!(fields.get("shown"), Some(Value::Bool(true)))
+        {
             self.ran(Work::Card);
         }
     }

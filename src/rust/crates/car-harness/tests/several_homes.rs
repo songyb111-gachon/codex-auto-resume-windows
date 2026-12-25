@@ -222,7 +222,7 @@ impl HomesApp for App {
     }
     fn info(&self, _: &str) {}
     fn record_failure(&self, label: &str, failed: &Failed) {
-        panic!("{label}: {}", failed.class);
+        panic!("{label}: {}", failed.class());
     }
     fn now(&mut self) -> f64 {
         unreachable!()

@@ -13,7 +13,7 @@
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 
 pub const SECONDS: f64 = 20.0;
 pub const STALE: &str = "projection_stale";
@@ -98,13 +98,13 @@ pub fn persons(
     let key = |name: &str| {
         row.get(name)
             .cloned()
-            .ok_or_else(|| Failed::new("KeyError", name))
+            .ok_or_else(|| Fault::named("KeyError", name))
     };
     let thread = key("thread_id")?;
     let proof = engine.proof(row)?;
     let seen = engine.turn_observation(&thread, &key("turn_id")?, &proof)?;
     let Value::Object(seen) = seen else {
-        return Err(Failed::new("AttributeError", "get"));
+        return Err(Fault::named("AttributeError", "get"));
     };
     let ordinal = key("ordinal")?;
     if !car_machine::pyval::truthy(get(&seen, "found"))
@@ -116,12 +116,12 @@ pub fn persons(
     let (mut found, mut unprojected) = (Vec::new(), false);
     for turn in engine.persons_turns(&thread, &later)? {
         let Value::Object(fields) = &turn else {
-            return Err(Failed::new("TypeError", "turn"));
+            return Err(Fault::named("TypeError", "turn"));
         };
         let turn_id = fields
             .get("turn_id")
             .cloned()
-            .ok_or_else(|| Failed::new("KeyError", "turn_id"))?;
+            .ok_or_else(|| Fault::named("KeyError", "turn_id"))?;
         if matches!(turn_id, Value::Null)
             || !car_machine::pyval::is(get(fields, "reason"), LATER_TURN)
             || !engine.foreign(row, &turn)?
@@ -133,7 +133,7 @@ pub fn persons(
         }
         let observed = engine.turn_observation(&thread, &turn_id, &proof)?;
         let Value::Object(observed) = observed else {
-            return Err(Failed::new("AttributeError", "get"));
+            return Err(Fault::named("AttributeError", "get"));
         };
         // `observed.get("branded_user_messages", 1)`.
         let branded = observed
@@ -177,7 +177,7 @@ fn judged(
     let thread = row
         .get("thread_id")
         .cloned()
-        .ok_or_else(|| Failed::new("KeyError", "thread_id"))?;
+        .ok_or_else(|| Fault::named("KeyError", "thread_id"))?;
     let (ours, free) = proofs(kin);
     let (found, unprojected) = match crate::fail::guarded(|| persons(engine, row, &ours)) {
         Ok(found) => found,
@@ -209,7 +209,7 @@ fn judged(
         return Ok((RETIRED, Some(LATER_TURN.into())));
     }
     if matches!(found, Value::Array(_) | Value::Object(_)) {
-        return Err(Failed::new("TypeError", "unhashable type"));
+        return Err(Fault::named("TypeError", "unhashable type"));
     }
     let word = car_machine::pyval::text(&found).unwrap_or_default();
     let reason = match word {
@@ -229,10 +229,6 @@ use car_codex::source::LocalSource;
 use car_control::Control;
 use car_control::host::Raised;
 
-fn raised(failed: Failed) -> Raised {
-    Raised::new(&failed.class, failed.message)
-}
-
 /// `sources_for(control)`: {home_key: reader} for each Codex home the watcher knows - the default ('') and each one
 /// Settings add, by the key its records carry (`homes.key`), the first reader of a key kept; in the dict's order.
 pub fn sources_for(control: &Control) -> Result<Vec<(String, LocalSource)>, Raised> {
@@ -240,7 +236,7 @@ pub fn sources_for(control: &Control) -> Result<Vec<(String, LocalSource)>, Rais
     let host = &control.host;
     let mut found = vec![(
         String::new(),
-        crate::reading::source(host, &chains, &host.codex_home()).map_err(raised)?,
+        crate::reading::source(host, &chains, &host.codex_home())?,
     )];
     let named = control
         .get_settings()
@@ -315,10 +311,8 @@ impl car_control::host::Judge for Judged {
             return Ok((Value::from(UNRESOLVED), Value::from(HOME_UNKNOWN)));
         };
         if !self.engines.contains_key(&key) {
-            let reader =
-                crate::reading::source(&self.host, &self.chains, &source.home).map_err(raised)?;
-            let evidence =
-                crate::reading::source(&self.host, &self.chains, &source.home).map_err(raised)?;
+            let reader = crate::reading::source(&self.host, &self.chains, &source.home)?;
+            let evidence = crate::reading::source(&self.host, &self.chains, &source.home)?;
             let engine = crate::reading::engine(&self.host, None, reader, self.now, &key);
             self.engines
                 .insert(key.clone(), crate::reading::Reading { engine, evidence });
@@ -332,8 +326,7 @@ impl car_control::host::Judge for Judged {
             kin,
             Some(self.deadline),
             car_codex::rollout::monotonic(),
-        )
-        .map_err(raised)?;
+        )?;
         Ok((
             Value::from(outcome),
             reason.map_or(Value::Null, |reason| Value::from(reason.as_str())),

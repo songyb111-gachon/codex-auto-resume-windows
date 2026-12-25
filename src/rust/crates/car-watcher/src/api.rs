@@ -21,6 +21,8 @@ use crate::app::{App, EngineMaker, NotJoined, Start};
 use crate::events::Events;
 use crate::launcher::{Child, LauncherWorld};
 
+mod act;
+pub use act::Act;
 mod system;
 use system::*;
 
@@ -122,6 +124,7 @@ pub struct Watcher {
     project_root: String,
     plug: Arc<SharedPlug>,
     popup: crate::surface::Popup,
+    acted: crate::surface::Acted,
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
@@ -129,10 +132,7 @@ fn texts(value: &Value) -> Option<Vec<String>> {
     match value {
         Value::Array(items) => items
             .iter()
-            .map(|each| match each {
-                Value::Str(text) => text.as_str().map(str::to_owned),
-                _ => None,
-            })
+            .map(|each| car_machine::pyval::text(each).map(str::to_owned))
             .collect(),
         _ => None,
     }
@@ -187,6 +187,7 @@ impl Watcher {
         let state = Arc::new(Mutex::new(None));
         let plug = Arc::new(SharedPlug::new(factory));
         let popup = crate::surface::new_popup();
+        let acted = crate::surface::held(&popup).acted.clone();
         let mut world = SystemLauncher {
             here,
             image,
@@ -214,6 +215,7 @@ impl Watcher {
             project_root: project_root.to_owned(),
             plug,
             popup,
+            acted,
             thread: Mutex::new(Some(thread)),
         })
     }
@@ -242,191 +244,6 @@ impl Watcher {
     /// `car_next_event(timeout)`.
     pub fn next_event(&self, timeout: Duration) -> Option<Value> {
         self.events.next(timeout)
-    }
-
-    /// The host's answers to the two waits and the card stack's attachment (`tray_started`, `closed`,
-    /// `cards_attached`, `cards_detached`); `toggle`, `stop` and `disarm_power` through the control layer with the
-    /// reference's actors; `popup {call, args}` done as `perform` does it (`surface::Shared::act`) and
-    /// `failure_seen`/`mark_seen` as the icon's `_failure_seen` (`acknowledge_failure()`), each followed at once by a
-    /// snapshot drawn from the outcome; `open_dashboard` and `open_chat` as `ui/tray/dashboard.py` opens the window,
-    /// `notice_action` as `App._notice_action` (`notifier.activate`, actor "toast"); `cards_attached`/`cards_detached`
-    /// attach and detach the card stack's inbox, and `notice_complete {id, shown}` ends a card's notice
-    /// (`notifier.complete`); `numbers` is the host's part of the number line (`numbers`).
-    pub fn post_action(&self, action: &str, fields: &Map) -> Value {
-        let answer = |ok: bool| {
-            let mut map = Map::new();
-            map.insert("ok".into(), Value::Bool(ok));
-            Value::Object(map)
-        };
-        crate::numbers::COUNTS.action(action, fields);
-        match action {
-            "numbers" => {
-                crate::numbers::COUNTS.host(fields, crate::clock::monotonic());
-                answer(true)
-            }
-            "tray_started" => {
-                self.events.tray_started(true);
-                answer(true)
-            }
-            "closed" => {
-                self.events.closed();
-                answer(true)
-            }
-            "cards_attached" => {
-                self.events.attach_cards();
-                answer(true)
-            }
-            "cards_detached" => {
-                // The stack's `stop`: what it never took ends as the toast, off this thread (`_complete(notice, False)`).
-                let waiting = self.events.detach_cards();
-                if !waiting.is_empty() {
-                    let paths = self.paths();
-                    car_machine::stack::spawn_deep(move || {
-                        complete_untaken(
-                            waiting,
-                            |notice| crate::notices::complete(notice, &Value::Bool(false)),
-                            |line| {
-                                if let Some(paths) = &paths {
-                                    log_line(paths, line);
-                                }
-                            },
-                        );
-                    });
-                }
-                answer(true)
-            }
-            "notice_complete" => {
-                // `notifier.complete(notice, shown is True)`; the host posts it on a worker thread (PowerShell runs).
-                let id = fields.get("id").cloned().unwrap_or(Value::Null);
-                match self.events.take_posted(&id) {
-                    Some(notice) => {
-                        let shown =
-                            Value::Bool(matches!(fields.get("shown"), Some(Value::Bool(true))));
-                        answer(crate::notices::complete(&notice, &shown))
-                    }
-                    None => answer(false),
-                }
-            }
-            "stop" => answer(
-                self.stop() != 0
-                    || self
-                        .state
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .is_some(),
-            ),
-            "toggle" | "disarm_power" => match self.control() {
-                Some(control) => {
-                    let done = if action == "toggle" {
-                        let paused = fields.get("paused").is_some_and(car_machine::pyval::truthy);
-                        control.set_enabled(paused).is_ok()
-                    } else {
-                        control.disarm_power_action("tray").is_ok()
-                    };
-                    answer(done)
-                }
-                None => answer(false),
-            },
-            "popup" => match self.control() {
-                Some(control) => {
-                    let call = match fields.get("call") {
-                        Some(Value::Str(call)) => call.as_str().unwrap_or_default().to_owned(),
-                        _ => String::new(),
-                    };
-                    let args = fields.get("args").cloned().unwrap_or(Value::Null);
-                    let source = self.names();
-                    let popup = crate::surface::ControlPopup {
-                        control: &control,
-                        source,
-                    };
-                    let said = crate::surface::held(&self.popup).act(
-                        &popup,
-                        &call,
-                        &args,
-                        crate::clock::wall(),
-                    );
-                    self.snapshot_now(&control);
-                    said
-                }
-                None => answer(false),
-            },
-            "failure_seen" | "mark_seen" => match self.control() {
-                Some(control) => match control.acknowledge_failure(None, false) {
-                    Ok(_) => {
-                        self.snapshot_now(&control);
-                        answer(true)
-                    }
-                    Err(failure) => {
-                        let failed = crate::fail::Failed::from(failure);
-                        self.log(&format!(
-                            "tray failure acknowledgement failed ({})",
-                            failed.class
-                        ));
-                        answer(false)
-                    }
-                },
-                None => answer(false),
-            },
-            "open_dashboard" | "open_chat" => {
-                let Some(paths) = self.paths() else {
-                    return answer(false);
-                };
-                let home = Path::new(&paths.home);
-                let opened = if action == "open_dashboard" {
-                    let page = match fields.get("page") {
-                        Some(Value::Str(page)) => page.as_str(),
-                        _ => None,
-                    };
-                    let row = fields.get("row").filter(|row| !matches!(row, Value::Null));
-                    crate::dashboard::open_dashboard(home, page, row)
-                } else {
-                    crate::dashboard::open_chat(home, fields.get("thread").unwrap_or(&Value::Null))
-                };
-                match opened {
-                    Ok(done) => answer(done),
-                    Err(refused) => {
-                        let mut map = Map::new();
-                        map.insert("ok".into(), Value::Bool(false));
-                        // The exception's class, whatever raised it: a value refused (ValueError) or a start Windows
-                        // refused (the OSError's class) - the reference's perform answers ("failed",
-                        // type(exc).__name__), never the message.
-                        map.insert("error".into(), Value::from(refused.class()));
-                        Value::Object(map)
-                    }
-                }
-            }
-            "log" => {
-                // The surfaces' `log=self.logger.info` (runtime/app.py:644): one line of the watcher's log. A line
-                // the log cannot encode (a lone surrogate) is dropped, as the reference's handler drops a record it
-                // cannot write; with no home yet the host notes the line in launcher.log instead.
-                if self.paths().is_none() {
-                    return answer(false);
-                }
-                if let Some(Value::Str(line)) = fields.get("line")
-                    && let Some(line) = line.as_str()
-                {
-                    self.info(line);
-                }
-                answer(true)
-            }
-            "notice_action" => match (self.control(), self.paths()) {
-                (Some(control), Some(paths)) => {
-                    let uri = fields.get("uri").cloned().unwrap_or(Value::Null);
-                    let word = crate::surface::activate(self, &control, &paths, &uri);
-                    let mut map = Map::new();
-                    map.insert("ok".into(), Value::Bool(true));
-                    map.insert("result".into(), Value::from(word));
-                    Value::Object(map)
-                }
-                _ => answer(false),
-            },
-            _ => {
-                let mut map = Map::new();
-                map.insert("ok".into(), Value::Bool(false));
-                map.insert("error".into(), Value::from("not_ported"));
-                Value::Object(map)
-            }
-        }
     }
 
     /// The event queue and the card stack's inbox.
@@ -675,6 +492,7 @@ mod tests {
             project_root: project_root.clone(),
             plug: Arc::clone(&plug),
             popup: crate::surface::new_popup(),
+            acted: Default::default(),
             thread: Mutex::new(None),
         };
         let made = plug.get(&paths);

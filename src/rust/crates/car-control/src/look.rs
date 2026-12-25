@@ -1,5 +1,5 @@
 //! Owned facts for one tick, and narrower reads for a single bridge call.
-//! No connection is kept. The three fallible popup-only answers cannot spoil a tray snapshot.
+//! No connection is kept. Only consumers that need the disabled set pay for its failure.
 
 use crate::error::Res;
 use crate::layer::{Control, State, from_store};
@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 pub struct Look {
     pub settings: SettingsFacts,
     pub pending: Vec<Record>,
-    pub disabled: BTreeSet<String>,
+    pub disabled: Res<BTreeSet<String>>,
     pub marks: Map,
     pub tiers: Res<Map>,
     pub heartbeat: Res<Option<Map>>,
@@ -49,7 +49,7 @@ impl Control {
             .collect();
         Ok(Look {
             pending,
-            disabled: disabled(store)?,
+            disabled: disabled(store),
             settings: store.settings_facts().map_err(from_store)?,
             marks: store.failure_marks().map_err(from_store)?,
             tiers: store.thread_tiers().map_err(from_store),

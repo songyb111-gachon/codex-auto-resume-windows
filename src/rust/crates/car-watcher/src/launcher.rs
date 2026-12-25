@@ -597,17 +597,9 @@ pub fn guarded(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
     match car_machine::caught::catch(std::panic::AssertUnwindSafe(|| main(world, argv))) {
         Ok(code) => code,
         Err(payload) => {
-            let failed = crate::fail::Failed::of_panic(&payload);
-            note(
-                world,
-                &here,
-                &format!("launcher failed: {}: {}", failed.class, failed.message),
-            );
-            complain(
-                world,
-                &here,
-                &format!("unhandled {}: {}", failed.class, failed.message),
-            );
+            let failed = crate::fail::Fault::of_panic(&payload);
+            note(world, &here, &format!("launcher failed: {failed}"));
+            complain(world, &here, &format!("unhandled {failed}"));
             EXIT_ERROR
         }
     }

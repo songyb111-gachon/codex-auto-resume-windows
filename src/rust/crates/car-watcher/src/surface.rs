@@ -78,101 +78,9 @@ fn raised(failure: Failure) -> Raised {
     }
 }
 
-/// car-control's `Control` as the popup calls it: every write with the reference's default actor, `gui`, and the
-/// popup's own pending source for `list_pending` and `set_project_rule`.
-pub struct ControlPopup<'a> {
-    pub control: &'a Control,
-    pub source: Option<LocalSource>,
-}
-
-impl PopupControl for ControlPopup<'_> {
-    fn list_pending(&self, _source: Option<&Value>) -> Result<Value, Raised> {
-        self.control
-            .list_pending(false, self.source.as_ref())
-            .map(Value::Array)
-            .map_err(raised)
-    }
-    fn get_status(&self) -> Result<Value, Raised> {
-        self.control.get_status().map_err(raised)
-    }
-    fn set_enabled(&self, enabled: bool) -> Result<Value, Raised> {
-        self.control.set_enabled(enabled).map_err(raised)
-    }
-    fn set_interruption_recovery(
-        &self,
-        interruption_id: &Value,
-        thread_id: &Value,
-        enabled: bool,
-    ) -> Result<Value, Raised> {
-        self.control
-            .set_interruption_recovery(interruption_id, thread_id, enabled, "gui")
-            .map_err(raised)
-    }
-    fn postpone(
-        &self,
-        interruption_id: &Value,
-        thread_id: &Value,
-        preset: &Value,
-    ) -> Result<Value, Raised> {
-        self.control
-            .postpone(
-                interruption_id,
-                thread_id,
-                &Value::Null,
-                preset,
-                &Value::Null,
-                "gui",
-            )
-            .map_err(raised)
-    }
-    fn unpostpone(&self, interruption_id: &Value, thread_id: &Value) -> Result<Value, Raised> {
-        self.control
-            .unpostpone(interruption_id, thread_id, "gui")
-            .map_err(raised)
-    }
-    fn release_hold(&self, interruption_id: &Value, thread_id: &Value) -> Result<Value, Raised> {
-        self.control
-            .release_hold(interruption_id, thread_id, "gui")
-            .map_err(raised)
-    }
-    fn set_thread_tier(
-        &self,
-        thread_id: &Value,
-        tier: &Value,
-        interruption_id: &Value,
-    ) -> Result<Value, Raised> {
-        self.control
-            .set_thread_tier(thread_id, tier, interruption_id, "gui")
-            .map_err(raised)
-    }
-    fn set_project_rule(
-        &self,
-        interruption_id: &Value,
-        thread_id: &Value,
-        always: bool,
-        _source: Option<&Value>,
-    ) -> Result<Value, Raised> {
-        self.control
-            .set_project_rule(
-                interruption_id,
-                thread_id,
-                always,
-                self.source.as_ref(),
-                "gui",
-            )
-            .map_err(raised)
-    }
-    fn set_once_words(
-        &self,
-        interruption_id: &Value,
-        thread_id: &Value,
-        words: &Value,
-    ) -> Result<Value, Raised> {
-        self.control
-            .set_once_words(interruption_id, thread_id, words)
-            .map_err(raised)
-    }
-}
+mod read;
+pub use read::ControlPopup;
+pub(crate) use read::{Acted, tick_view};
 
 /// The three answers the icon asked its control layer, written into the snapshot it is sent.
 ///
@@ -233,6 +141,7 @@ pub fn kind_of(call: &str) -> Option<&'static str> {
 /// last tray snapshot sent (so a snapshot can follow a `strings` event or a click at once).
 #[derive(Debug, Default)]
 pub struct Shared {
+    pub(crate) acted: Acted,
     pub model: PopupModel,
     pub read: bool,
     pub language: String,
@@ -260,15 +169,17 @@ pub fn tray_view(
     snapshot: &Map,
     now: f64,
 ) -> Option<Value> {
-    let mut shared = match popup.try_lock() {
-        Ok(shared) => shared,
-        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-        Err(TryLockError::WouldBlock) => return None,
-    };
+    let mut shared = turn(popup)?;
     shared.read(control, now);
-    let field = shared.field(now);
-    shared.snapshot = Some(snapshot.clone());
-    Some(Value::Object(field.map))
+    Some(shared.draw(snapshot, now))
+}
+
+fn turn(popup: &Popup) -> Option<MutexGuard<'_, Shared>> {
+    match popup.try_lock() {
+        Ok(shared) => Some(shared),
+        Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
 }
 
 fn outcome(verdict: &str, payload: Value) -> [Value; 2] {
@@ -282,6 +193,12 @@ pub struct Field {
 }
 
 impl Shared {
+    fn draw(&mut self, snapshot: &Map, now: f64) -> Value {
+        let field = self.field(now);
+        self.snapshot = Some(snapshot.clone());
+        Value::Object(field.map)
+    }
+
     /// A new catalog: the model's words and the language it speaks.
     pub fn adopt(&mut self, catalog: &Catalog) {
         self.model.strings = catalog.strings.clone();
@@ -355,6 +272,18 @@ impl Shared {
     /// it), done as `perform` does it, its outcome applied and the rows read again where the model wants them.
     /// The answer is `{"ok": <verdict is ok>, "outcome": [verdict, payload]}` (`outcome` null where it was not begun).
     pub fn act(&mut self, control: &dyn PopupControl, call: &str, args: &Value, now: f64) -> Value {
+        let result = self.perform_click(control, call, args, now);
+        self.acted.finished();
+        result
+    }
+
+    fn perform_click(
+        &mut self,
+        control: &dyn PopupControl,
+        call: &str,
+        args: &Value,
+        now: f64,
+    ) -> Value {
         let mut answer = Map::new();
         let Some(kind) = kind_of(call) else {
             answer.insert("ok".into(), Value::Bool(false));
@@ -490,7 +419,7 @@ pub fn activate_with(
         let notice = car_surface::notifier::with_open_codex(&notice, on).map_err(Raised::new)?;
         crate::notices::deliver(&notice, Some(press.events.inbox()), &setting)
             .map(|_| ())
-            .map_err(|failed| Raised::new(&failed.class))
+            .map_err(|failed| Raised::new(failed.class()))
     };
     let buttons = CardButtons(control);
     let with = car_surface::notifier::Activation {

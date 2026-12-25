@@ -312,7 +312,7 @@ pub fn look_again<M: Machine + Send + 'static>(
 pub fn sweep_at_start(paths: &Paths, log: Option<&dyn Fn(&str)>) -> crate::fail::Res<()> {
     let swept = sweep(paths, log, &ThisMachine);
     let swept = swept.map(|_| ()).map_err(|class| {
-        crate::fail::Failed::new(class, car_machine::compat::RECURSION_TEXT.to_owned())
+        crate::fail::Fault::named(class, car_machine::compat::RECURSION_TEXT.to_owned())
     });
     if swept.is_ok() {
         let _ = look_again(paths.clone(), ThisMachine, |seconds| {

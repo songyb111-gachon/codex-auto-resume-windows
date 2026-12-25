@@ -419,8 +419,6 @@ pub enum Refusal {
     BadRequest,
     /// An action outside the closed table.
     UnknownAction,
-    /// The core has no watcher to start (the empty core of step 0; no longer answered).
-    NotPorted,
     /// Nothing is started, so there is nothing to ask.
     NotStarted,
     /// A panic was caught at the export's boundary (D15).
@@ -432,7 +430,6 @@ impl Refusal {
         match self {
             Refusal::BadRequest => "bad_request",
             Refusal::UnknownAction => "unknown_action",
-            Refusal::NotPorted => "not_ported",
             Refusal::NotStarted => "not_started",
             Refusal::Panic => "panic",
         }

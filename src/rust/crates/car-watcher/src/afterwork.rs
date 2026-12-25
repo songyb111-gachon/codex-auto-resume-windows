@@ -15,7 +15,7 @@ use car_policy::settings::managed::Managed;
 use car_policy::settings::poweraction as decision;
 use car_store::Store;
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 use crate::waking::Waking;
 
 /// The notices this raises, by their event names (notifier.POWER_EVENTS).
@@ -153,13 +153,13 @@ fn key(armed: &Value, name: &str) -> Res<Value> {
         Value::Object(map) => map
             .get(name)
             .cloned()
-            .ok_or_else(|| Failed::new("KeyError", name)),
-        _ => Err(Failed::new("TypeError", "")),
+            .ok_or_else(|| Fault::named("KeyError", name)),
+        _ => Err(Fault::named("TypeError", "")),
     }
 }
 
 fn number(value: &Value) -> Res<f64> {
-    car_machine::pytext::to_float(value).map_err(|class| Failed::new(class, ""))
+    car_machine::pytext::to_float(value).map_err(|class| Fault::named(class, ""))
 }
 
 fn map<const N: usize>(pairs: [(&str, Value); N]) -> Map {
@@ -178,8 +178,8 @@ fn shown_map(phase: &str, waiting_for: Option<&str>, grace_until: Option<f64>) -
     ])
 }
 
-fn py(class: &'static str) -> Failed {
-    Failed::new(class, "")
+fn py(class: &'static str) -> Fault {
+    Fault::named(class, "")
 }
 
 /// `_for(armed, detail)`: `tasks` True for an arming for tasks a person picked.

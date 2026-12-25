@@ -302,6 +302,7 @@ impl Control {
         look: &Look,
         source: Option<&LocalSource>,
     ) -> Res<Vec<Value>> {
+        let disabled = look.disabled.as_ref().map_err(Clone::clone)?;
         let tiers = look.tiers.as_ref().map_err(Clone::clone)?;
         // The description has always tolerated a missing or unreadable heartbeat.
         let watcher = self.watcher_value(
@@ -313,7 +314,7 @@ impl Control {
             ListingRead {
                 rows: &look.pending,
                 enabled: look.settings.enabled,
-                disabled: &look.disabled,
+                disabled,
                 tiers,
                 watcher,
             },

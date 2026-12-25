@@ -106,7 +106,7 @@ fn plug_notices(args: &[Value]) -> Result<Value, String> {
         };
         notices
             .edition_notices(&added, &mut notice)
-            .map_err(|failed| failed.class)?;
+            .map_err(|failed| failed.class().to_owned())?;
         answers.push(Value::Array(vec![
             Value::Bool(notices.open_codex),
             Value::Bool(notices.chat),
@@ -330,7 +330,7 @@ fn afterwork(args: &[Value]) -> Result<Value, String> {
                 "raised",
                 result
                     .err()
-                    .map_or(Value::Null, |failed| Value::from(failed.class)),
+                    .map_or(Value::Null, |failed| Value::from(failed.class())),
             ),
             ("calls", Value::Array(calls.borrow().clone())),
             ("lines", Value::Array(lines.into_inner())),

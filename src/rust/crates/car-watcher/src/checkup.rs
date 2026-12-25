@@ -639,10 +639,6 @@ fn store_failed(error: car_store::errors::Error) -> Raised {
     Raised::new(error.class(), error.message())
 }
 
-fn reader_failed(failed: crate::fail::Failed) -> Raised {
-    Raised::new(&failed.class, failed.message)
-}
-
 /// `except HistoryNotYet:` (v0.6.26 final): a fresh home whose history Codex has not made yet - read, and holding
 /// nothing - is passed by, not unreadable. car-codex's `Error::is_history_not_yet()` (the final port's HistoryNotYet,
 /// a SourceError that says so; joined by Integration 11).
@@ -657,7 +653,7 @@ pub fn sources_for(control: &Control) -> Result<Vec<(Value, LocalSource)>, Raise
     let host = &control.host;
     let mut found = vec![(
         Value::Null,
-        crate::reading::source(host, &chains, &host.codex_home()).map_err(reader_failed)?,
+        crate::reading::source(host, &chains, &host.codex_home())?,
     )];
     let named = control
         .get_settings()
@@ -789,8 +785,7 @@ fn conversations(
             &control.host,
             &control.paths.split_chains_file,
             &source.home,
-        )
-        .map_err(reader_failed)?;
+        )?;
         let mut engine =
             crate::reading::engine(&control.host, Some(Rc::clone(&store)), reader, now, "");
         engine.apply_policy(values, Some(held.clone()));

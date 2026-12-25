@@ -14,7 +14,7 @@ use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::power;
 use car_store::Store;
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 
 /// A listener for this PC waking: `start` says whether Windows took it.
 pub trait Listener {
@@ -106,8 +106,8 @@ fn asleep_in_all(counts: (f64, f64)) -> f64 {
     counts.0 - counts.1
 }
 
-fn class(error: &'static str) -> Failed {
-    Failed::new(error, "")
+fn class(error: &'static str) -> Fault {
+    Fault::named(error, "")
 }
 
 impl Waking {

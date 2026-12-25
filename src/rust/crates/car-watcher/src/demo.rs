@@ -15,7 +15,7 @@ use std::time::Duration;
 use car_machine::json::{Map, Value};
 
 use crate::events::Events;
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 
 /// How often the look is made (the icon's `TIMER_TICK`, one second).
 const LOOK: Duration = Duration::from_secs(1);
@@ -25,7 +25,7 @@ const STEP: Duration = Duration::from_millis(100);
 /// A log line, as the icon's `log` writes it (the watcher's main log).
 pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
 /// `notice_presence.snapshot(notify.aumid())`'s answers, or what it raised.
-pub type Probe = Arc<dyn Fn() -> Result<Value, Failed> + Send + Sync>;
+pub type Probe = Arc<dyn Fn() -> Result<Value, Fault> + Send + Sync>;
 
 /// `notifier.show_demo(notifier.build_demo(now), inbox=App._inbox, setting=...)`: whether the demo card went to the
 /// host. `values` are the settings in force.
@@ -33,7 +33,7 @@ pub fn show(
     events: &Events,
     values: &Value,
     now: f64,
-    probe: &dyn Fn() -> Result<Value, Failed>,
+    probe: &dyn Fn() -> Result<Value, Fault>,
 ) -> Res<bool> {
     let environ = |name: &str| std::env::var(name).ok();
     let locale =
@@ -41,7 +41,7 @@ pub fn show(
     let clock = car_platform::localclock::Crt;
     let speech = car_surface::speech::Speech::new(locale, &clock);
     let notice = car_surface::notifier::build_demo(&speech, &Value::Float(now))
-        .map_err(|class| Failed::new(class, ""))?;
+        .map_err(|class| Fault::named(class, ""))?;
     if !matches!(crate::notices::card_setting(values), Value::Bool(true))
         || !events.cards_attached()
     {
@@ -155,7 +155,7 @@ fn demo_worker(
     events: &Events,
     settings: &std::sync::Mutex<Map>,
     log: &dyn Fn(&str),
-    probe: &dyn Fn() -> Result<Value, Failed>,
+    probe: &dyn Fn() -> Result<Value, Fault>,
 ) {
     crate::fail::quietly(|| {
         if let Err(failed) = crate::fail::guarded(|| {
@@ -167,7 +167,7 @@ fn demo_worker(
             );
             show(events, &values, crate::clock::wall(), probe)
         }) {
-            log(&format!("demo card not shown ({})", failed.class));
+            log(&format!("demo card not shown ({})", failed.class()));
         }
     });
 }
@@ -176,7 +176,7 @@ fn demo_worker(
 mod tests {
     use super::*;
 
-    fn card_answers() -> Result<Value, Failed> {
+    fn card_answers() -> Result<Value, Fault> {
         let mut found = Map::new();
         for (name, value) in [
             ("notification_state", Value::from(5)),
@@ -216,7 +216,7 @@ mod tests {
         );
         assert!(
             !show(&events, &values(Value::Bool(true)), 1.8e9, &|| Err(
-                Failed::new("OSError", "")
+                Fault::named("OSError", "")
             ))
             .unwrap()
         );
@@ -248,7 +248,7 @@ mod tests {
         events.attach_cards();
         let settings = std::sync::Mutex::new(Map::new());
         let lines = std::sync::Mutex::new(Vec::new());
-        let probe = || -> Result<Value, Failed> { panic!("KeyError: 'notification_state'") };
+        let probe = || -> Result<Value, Fault> { panic!("KeyError: 'notification_state'") };
         demo_worker(
             &events,
             &settings,

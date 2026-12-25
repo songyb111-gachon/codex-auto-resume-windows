@@ -8,12 +8,12 @@ use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 use car_policy::settings::managed::Managed;
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 use crate::watchloop::TickEngine;
 
 /// An exception the engine let out, by its class.
-pub fn raised(class: &'static str) -> Failed {
-    Failed::new(class, "")
+pub fn raised(class: &'static str) -> Fault {
+    Fault::named(class, "")
 }
 
 fn py<T>(found: Py<T>) -> Res<T> {

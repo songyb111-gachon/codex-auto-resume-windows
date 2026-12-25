@@ -19,7 +19,7 @@ use car_policy::plug::Guarded;
 use car_store::open::{OpenState, Opened};
 
 use crate::argparse::Namespace;
-use crate::seam::{Backend, History, Outside, Raised, ShortcutFailure};
+use crate::seam::{Backend, History, Outside, ShortcutFailure};
 
 mod compat;
 use compat::*;
@@ -2017,11 +2017,6 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
     }
     io.say("install the older release now; starting this version's watcher again upgrades the state again");
     Ok(EXIT_OK)
-}
-
-/// What the integration must hand in for `run`: the reference's `App.run` is the watcher host's (P6).
-pub fn not_ported(what: &str) -> Raised {
-    Raised::new("NotImplementedError", format!("{what} is not ported"))
 }
 
 /// `Backend` for a test of the table.

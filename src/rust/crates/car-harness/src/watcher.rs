@@ -19,7 +19,7 @@ use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::Store;
 use car_watcher::afterwork::AfterWork;
-use car_watcher::fail::{Failed, Res};
+use car_watcher::fail::{Fault, Res};
 use car_watcher::health::{Health, OwnProcess};
 use car_watcher::homes::{HeldLock, HomeBackend, HomesApp};
 use car_watcher::waking::{Listener, PowerPort, Waking};
@@ -50,10 +50,12 @@ fn number(value: &Value) -> f64 {
 }
 
 /// A scripted answer: `{"raise": class}` or the value.
-fn raised(value: &Value) -> Option<Failed> {
+fn raised(value: &Value) -> Option<Fault> {
     match value {
         Value::Object(map) => match map.get("raise") {
-            Some(Value::Str(class)) => Some(Failed::new(class.as_str().unwrap_or("Exception"), "")),
+            Some(Value::Str(class)) => {
+                Some(Fault::named(class.as_str().unwrap_or("Exception"), ""))
+            }
             _ => None,
         },
         _ => None,
@@ -273,14 +275,14 @@ impl HomesApp for ScriptWorld {
             .borrow_mut()
             .push(Value::from(line.replace(&self.home, "<HOME>")));
     }
-    fn record_failure(&self, label: &str, failed: &Failed) {
+    fn record_failure(&self, label: &str, failed: &Fault) {
         call(
             &self.calls,
-            vec!["failure".into(), label.into(), failed.class.as_str().into()],
+            vec!["failure".into(), label.into(), failed.class().into()],
         );
         self.info(&format!(
             "{label} failed ({}); no submission was made",
-            failed.class
+            failed.class()
         ));
     }
     fn now(&mut self) -> f64 {
@@ -296,7 +298,7 @@ impl HomesApp for ScriptWorld {
         None
     }
     fn default_app_identity(&mut self) -> Res<Value> {
-        Err(Failed::new("OSError", ""))
+        Err(Fault::named("OSError", ""))
     }
     fn default_lock_identity(&self) -> Option<String> {
         None
@@ -308,7 +310,7 @@ impl HomesApp for ScriptWorld {
         Err(Adapter("home_lock_busy".into()))
     }
     fn home_backend(&mut self, _path: &str, _exe: &str) -> Res<Box<dyn HomeBackend>> {
-        Err(Failed::new("OSError", ""))
+        Err(Fault::named("OSError", ""))
     }
     fn home_engine(
         &mut self,
@@ -318,7 +320,7 @@ impl HomesApp for ScriptWorld {
         _key: &str,
         _held: Rc<RefCell<Box<dyn HeldLock>>>,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Failed::new("OSError", ""))
+        Err(Fault::named("OSError", ""))
     }
 }
 
@@ -523,7 +525,7 @@ impl World for ScriptWorld {
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
-        Err(Failed::new("OSError", ""))
+        Err(Fault::named("OSError", ""))
     }
     fn watcher_notice(&self, event: &str, detail: Map, last: bool) -> Res<()> {
         call(
@@ -591,7 +593,7 @@ impl World for ScriptWorld {
     }
     fn write_self_check(&mut self, written: &Value) -> Res<()> {
         car_codex::compat::files::write_json_atomic(&self.self_check_file, written, "selfcheck.")
-            .map_err(|_| Failed::new("OSError", ""))
+            .map_err(|_| Fault::named("OSError", ""))
     }
 }
 
