@@ -53,6 +53,7 @@ pub(super) fn place(
 }
 
 pub(super) fn outside(tree: &mut Tree, clock: &Clock, event: &Event) -> bool {
+    car_ui::controls::touch::cues(tree, clock, event);
     let Some((id, c)) = combo(tree) else {
         return false;
     };

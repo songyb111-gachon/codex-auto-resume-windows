@@ -3,6 +3,8 @@ use super::*;
 #[derive(Default)]
 pub struct Nodes {
     pub owner: isize,
+    pub(crate) menu_request: Option<(NodeId, car_ui::menu::field::FieldMenu)>,
+    pub(crate) menu_choice: Option<(NodeId, car_ui::edit::Action)>,
     pub origin: Option<(i32, i32)>,
     pub named: Vec<(Key, NodeId)>,
     pub buttons: Vec<NodeId>,

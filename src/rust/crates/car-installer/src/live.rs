@@ -355,8 +355,8 @@ impl<F: FnOnce(Flow, &Updates) -> i32 + Send + 'static> Session<F> {
 }
 
 fn menu(n: &mut Native, action: Action, event: Option<&Event>) -> Drawn<()> {
-    use car_platform::ui::{clipboard, popup};
-    use car_ui::{layout::Flow, tree::Change};
+    use car_platform::ui::clipboard;
+    use car_ui::{menu::field::FieldMenu, tree::Change};
     let s = n.scene.borrow();
     let Some(id) = s.view.node(action) else {
         return Ok(());
@@ -364,55 +364,23 @@ fn menu(n: &mut Native, action: Action, event: Option<&Event>) -> Drawn<()> {
     let Some(edit) = s.view.tree.get::<crate::log::Log>(id) else {
         return Ok(());
     };
-    let choices = edit.menu(false);
     let mouse = if let Some(Event::Menu(at)) = event {
         *at
     } else {
         None
     };
-    let p = edit.menu_at(mouse)?;
-    let room = s.view.room;
-    let place = n.handle.place();
-    let at = (
-        place.x + (p.x * room.scale).round() as i32,
-        place.y + (p.y * room.scale).round() as i32,
-    );
-    let mut items = Vec::new();
-    for (i, m) in choices.iter().enumerate() {
-        if m.rule_before {
-            items.push(popup::Entry {
-                title: String::new(),
-                enabled: false,
-                checked: false,
-                rule: true,
-                command: 0,
-                children: vec![],
-            })
-        }
-        let title = if m.shortcut.is_empty() {
-            m.label.clone()
-        } else {
-            format!("{}\t{}", m.label, m.shortcut)
-        };
-        items.push(popup::Entry {
-            title,
-            enabled: m.enabled,
-            checked: false,
-            rule: false,
-            command: i + 1,
-            children: vec![],
-        });
-    }
+    let menu = FieldMenu::new(edit, mouse, s.view.room, false)?;
+    let theme = s.skin.theme().clone();
+    let locale = s.window.words.0;
+    let menu_clock = s.clock.for_menu();
     drop(s);
-    if let Some(index) = popup::native_menu(&n.handle, &items, at, room.flow == Flow::RightToLeft)
-        && let Some(choice) = choices.get(index - 1).filter(|m| m.enabled)
-    {
+    if let Some(choice) = menu.track(&n.handle, &theme, locale, menu_clock)? {
         n.scene
             .borrow_mut()
             .view
             .tree
             .change::<crate::log::Log>(id, |editor| {
-                editor.run(choice.action, &mut clipboard::System(n.handle.number()));
+                editor.run(choice, &mut clipboard::System(n.handle.number()));
                 Some(Change::Look)
             });
     }

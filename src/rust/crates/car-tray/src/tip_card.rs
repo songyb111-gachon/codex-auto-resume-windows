@@ -1,5 +1,7 @@
 //! A pointer-transparent tip, its own second and the backstop for a missing
 //! shell POPUPCLOSE. Only a changed layout repaints the full picture.
+#[cfg(test)]
+use crate::stage::Layer;
 use crate::{
     access,
     halo::Halo,
@@ -11,11 +13,13 @@ use crate::{
     words::{self, Parts, flag},
 };
 use car_machine::json::Value;
+#[cfg(not(test))]
+use car_platform::ui::tray::layer::Layer;
 use car_platform::ui::{
     Drawn, Rect,
     edge::layer::Picture,
     screen::Monitor,
-    tray::layer::{Input, Kind, Layer},
+    tray::layer::{Input, Kind},
 };
 use car_ui::{
     clock::{BREATH, Clock, Glide, Motion, PRESS, TRANSITION},
@@ -369,4 +373,47 @@ fn pointer_has_to_stay_away_for_a_whole_second() {
     ] {
         assert_eq!(watch.left(Duration::from_millis(t), away), hide)
     }
+}
+
+#[test]
+fn ledger_tip_lifecycle_has_no_action() {
+    let mut icon = crate::stage::icon();
+    let clock = Clock::new(Motion::All);
+    let mut tip = Tip::show(&icon, (900, 670), &clock).unwrap();
+    assert_eq!(tip.last, Some(0));
+    // A tip is a read-only surface, including when a provider asks to press.
+    let nodes = tip.layer.nodes.borrow();
+    assert!(!nodes.is_empty() && nodes.iter().all(|n| !n.said.can_act()));
+    drop(nodes);
+    icon.content.settings = crate::wire::object([("theme", "light".into())]);
+    tip.follow_settings();
+    clock.tick(TRANSITION);
+    tip.tick(&icon, &clock).unwrap();
+    assert_eq!(
+        tip.canvas.skin.theme().appearance(),
+        car_ui::theme::Appearance::Light
+    );
+    assert_eq!(tip.last, Some(255));
+    tip.hide(&clock);
+    assert!(tip.layer.closing.get());
+    clock.tick(TRANSITION + PRESS / 2);
+    tip.tick(&icon, &clock).unwrap();
+    assert!(matches!(tip.last, Some(1..=254)));
+    clock.tick(TRANSITION + PRESS);
+    assert_eq!(tip.tick(&icon, &clock).unwrap(), None);
+    assert!(tip.done());
+}
+
+#[test]
+fn ledger_tip_public_surface() {
+    let source = include_str!("tip_card.rs").split("#[test]").next().unwrap();
+    let methods = source
+        .split("impl Tip {")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("pub fn ")?.split('(').next())
+        .collect::<Vec<_>>();
+    assert_eq!(methods, ["show", "follow_settings", "done", "hide", "tick"]);
+    assert!(!source.contains("Action::") && !source.contains(".post("));
 }

@@ -64,6 +64,8 @@ pub fn editor(
     let mut route = |edit: &mut Editor| {
         taken = matches!(
             edit.route(e, clock, &clicks, &mut System(0)),
+            // Menu keys are followed by WM_CONTEXTMENU. Only a real
+            // edit should schedule an hourly-limit write here.
             Ok(EditReply::Taken)
         );
         taken.then_some(Change::Look)

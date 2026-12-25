@@ -1,0 +1,171 @@
+//! Memory endpoints for host tests. No Explorer calls, tray registration,
+//! real watcher, power queries, or visible HWND.
+use crate::{
+    pump::{Actions, Core},
+    wire::Action,
+};
+use car_machine::json::Value;
+use car_platform::ui::{
+    Drawn, Pixels,
+    tray::{Change, Message},
+};
+use std::{
+    cell::{Cell, RefCell},
+    collections::VecDeque,
+    path::Path,
+    sync::{Arc, mpsc},
+};
+
+pub mod desktop {
+    use super::*;
+    pub fn today() -> (i64, i64, i64) {
+        DAY.get()
+    }
+    pub fn animations() -> bool {
+        true
+    }
+    pub fn pointer() -> Pixels {
+        Pixels::new(900, 670, 1, 1)
+    }
+    pub fn contrast() -> Option<[car_platform::ui::Colour; 7]> {
+        CONTRAST.get().then_some([Colour::rgb(10, 20, 30); 7])
+    }
+}
+pub mod presence {
+    use super::*;
+    thread_local! {pub static SAVER:Cell<Option<bool>>=const{Cell::new(None)};}
+    pub fn battery_saver() -> bool {
+        SAVER.get().unwrap_or(false)
+    }
+}
+#[derive(Default)]
+pub struct Tray {
+    pub messages: RefCell<VecDeque<Message>>,
+}
+impl Tray {
+    pub fn new(_: &Path) -> Drawn<Self> {
+        Ok(Self::default())
+    }
+    pub fn rect(&self) -> Option<Pixels> {
+        Some(Pixels::new(898, 660, 20, 20))
+    }
+    pub fn prefer_dark(&self, _: bool) -> bool {
+        true
+    }
+    pub fn timer(&self, _: usize, _: Option<u32>) {}
+    pub fn frame_size(&self) -> Option<i32> {
+        None
+    }
+    pub fn notify(&self, _: Change, _: &str, _: bool) -> bool {
+        true
+    }
+    pub fn replace(&mut self, _: Option<Image>, _: Change, _: &str, _: bool) {}
+    pub fn take(&self) -> VecDeque<Message> {
+        self.messages.take()
+    }
+}
+struct Sink(mpsc::Sender<Action>);
+impl Core for Sink {
+    fn next(&self, _: u32) -> Option<String> {
+        None
+    }
+    fn stop(&self) -> i32 {
+        0
+    }
+    fn post(&self, action: Action) -> Value {
+        let _ = self.0.send(action);
+        crate::wire::object([("ok", true.into())])
+    }
+}
+pub fn actions() -> (Actions, mpsc::Receiver<Action>) {
+    let (tx, rx) = mpsc::channel();
+    (Actions::isolated(Arc::new(Sink(tx))), rx)
+}
+
+use car_platform::ui::{
+    Colour, DrawError,
+    access::{Key, Node, Request},
+    edge::layer::Picture,
+    tray::layer::{Input, Kind},
+};
+thread_local! {
+    pub static NATIVE:Cell<usize>=const{Cell::new(0)};
+    pub static ERROR:Cell<Option<&'static str>>=const{Cell::new(None)};
+    pub static TEXT:Cell<f64>=const{Cell::new(1.)};
+    pub static DAY:Cell<(i64,i64,i64)>=const{Cell::new((2026,5,9))};
+    pub static CONTRAST:Cell<bool>=const{Cell::new(false)};
+}
+#[derive(Default)]
+pub struct Layer {
+    pub events: RefCell<VecDeque<Input>>,
+    pub requests: RefCell<Vec<Request>>,
+    pub nodes: RefCell<Vec<Node<'static>>>,
+    pub focus: Cell<Option<Key>>,
+    pub closing: Cell<bool>,
+    pub frames: RefCell<Vec<((i32, i32), u8)>>,
+    pub body: Cell<Pixels>,
+}
+impl Layer {
+    pub fn new(_: Kind, _: &str, _: &str, _: bool) -> Drawn<Self> {
+        if let Some(step) = ERROR.take() {
+            return Err(DrawError { step, code: 0 });
+        }
+        Ok(Self::default())
+    }
+    pub fn update(&self, nodes: Vec<Node<'static>>, focus: Option<Key>) {
+        self.nodes.replace(nodes);
+        self.focus.set(focus);
+    }
+    pub fn body(&self, body: Pixels) {
+        self.body.set(body)
+    }
+    pub fn closing(&self, _: bool) {
+        self.closing.set(true)
+    }
+    pub fn show(&self, _: &Picture, at: (i32, i32), alpha: u8) -> Drawn<()> {
+        self.frames.borrow_mut().push((at, alpha));
+        Ok(())
+    }
+    pub fn plain_popup(&self, p: &mut Picture, at: (i32, i32), _: Colour, _: bool) -> Drawn<()> {
+        self.show(p, at, 255)
+    }
+    pub fn requests(&self) -> Vec<Request> {
+        self.requests.take()
+    }
+    pub fn take(&self) -> VecDeque<Input> {
+        self.events.take()
+    }
+}
+pub fn catalog(locale: &str) -> Value {
+    Value::Object(
+        car_words::l10n::catalog(locale)
+            .into_iter()
+            .map(|(key, s)| (car_machine::json::Str::new(&key), s.into()))
+            .collect(),
+    )
+}
+pub fn icon() -> crate::icon::Icon {
+    let (actions, _) = actions();
+    let mut icon = crate::icon::Icon::create(&Value::Null, actions.clone()).unwrap();
+    actions.log.flush(std::time::Duration::from_secs(1));
+    icon.content.catalog = catalog("en");
+    icon.content.settings = crate::wire::object([("theme", "dark".into())]);
+    icon
+}
+
+#[derive(Default)]
+pub struct Placement {
+    pub hidden: bool,
+}
+impl Placement {
+    pub fn hidden(&self) -> bool {
+        self.hidden
+    }
+}
+pub struct Image(pub Vec<u8>);
+impl Image {
+    pub fn new(size: u32, data: &[u8]) -> Option<Self> {
+        assert_eq!(data.len(), (size * size * 4) as usize);
+        Some(Self(data.to_vec()))
+    }
+}

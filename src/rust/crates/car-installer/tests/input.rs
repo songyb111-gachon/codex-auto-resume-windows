@@ -150,6 +150,35 @@ fn cancel_request_cannot_toggle_purge() {
     });
 }
 #[test]
+fn ledger_notes_menu_opens_once_at_the_caret_or_pointer() {
+    with_input(Flow::update(Facts::default(), false), |u| {
+        u.w.shown(&u.clock);
+        u.w.ask(&u.clock, Some("read me".into()));
+        u.w.focus = Some(Action::Notes);
+        u.v = u.layout.build(&u.w);
+        let point = u.v.tree.rect(u.v.node(Action::Notes).unwrap()).centre();
+        for (code, shift) in [(0x5d, false), (0x79, true)] {
+            for down in [true, false] {
+                let key = Key {
+                    code,
+                    down,
+                    again: false,
+                    held: Held {
+                        shift,
+                        ..Default::default()
+                    },
+                };
+                assert_eq!(u.event(Event::Key(key)).menu, None);
+            }
+            assert_eq!(u.event(Event::Menu(None)).menu, Some(Action::Notes));
+        }
+        u.w.focus = Some(Action::Cancel);
+        assert_eq!(u.event(Event::Menu(Some(point))).menu, Some(Action::Notes));
+        assert_eq!(u.w.page, Page::Notes);
+    });
+}
+
+#[test]
 fn notes_enter_never_answers() {
     with_input(Flow::update(Facts::default(), false), |u| {
         u.w.shown(&u.clock);

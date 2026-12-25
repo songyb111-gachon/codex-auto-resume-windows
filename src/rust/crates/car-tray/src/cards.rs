@@ -181,7 +181,38 @@ fn visit<T>(
         !s.motion.gone()
     })
 }
+use car_platform::ui::tray::notice::Focus;
+#[derive(Default)]
+struct Follow<T>(Option<(T, Duration)>);
+impl<T> Follow<T> {
+    fn shown(&mut self, before: Option<T>, now: Duration) {
+        if let Some(before) = before {
+            self.0.get_or_insert((before, now)).1 = now + Duration::from_millis(500);
+        }
+    }
+    fn poll(
+        &mut self,
+        now: Duration,
+        read: impl FnOnce() -> Option<T>,
+        compare: impl FnOnce(T, T),
+    ) -> Option<Duration> {
+        let (_, due) = self.0.as_ref()?;
+        if *due > now {
+            return Some(*due - now);
+        }
+        let (before, _) = self.0.take()?;
+        if let Some(after) = read() {
+            compare(before, after)
+        }
+        None
+    }
+}
+fn sample() -> Option<Focus> {
+    catch(Focus::read).ok()
+}
+
 pub(crate) struct Stack {
+    focus: Follow<Focus>,
     slots: Vec<Slot<Card>>,
     actions: Actions,
     epoch: Instant,
@@ -191,6 +222,7 @@ pub(crate) struct Stack {
 impl Stack {
     pub fn new(actions: Actions) -> Self {
         Self {
+            focus: Follow::default(),
             slots: vec![],
             actions,
             epoch: Instant::now(),
@@ -293,7 +325,10 @@ impl Stack {
 }
 impl Cards for Stack {
     fn show(&mut self, notice: &Value, icon: &Icon) {
-        if !matches!(catch(|| self.add(notice, icon)), Ok(Ok(()))) {
+        let before = sample();
+        if matches!(catch(|| self.add(notice, icon)), Ok(Ok(()))) {
+            self.focus.shown(before, self.epoch.elapsed());
+        } else {
             self.actions
                 .log
                 .write("notification card unavailable (RuntimeError)");
@@ -304,7 +339,14 @@ impl Cards for Stack {
         }
     }
     fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration> {
-        match catch(|| self.step(clock, icon)) {
+        let focus = self
+            .focus
+            .poll(self.epoch.elapsed(), sample, |before, after| {
+                if let Some(line) = before.line(&after) {
+                    self.actions.log.write(line)
+                }
+            });
+        let frame = match catch(|| self.step(clock, icon)) {
             Ok(d) => d,
             Err(_) => {
                 self.actions
@@ -313,7 +355,8 @@ impl Cards for Stack {
                 self.clear();
                 None
             }
-        }
+        };
+        frame.into_iter().chain(focus).min()
     }
 }
 impl Stack {

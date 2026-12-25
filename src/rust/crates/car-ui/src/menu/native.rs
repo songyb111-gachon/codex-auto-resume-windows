@@ -12,7 +12,7 @@ fn entries(items: &[Item], actions: &mut Vec<Action>) -> Vec<Entry> {
                 title.push('\t');
                 title.push_str(&item.shortcut)
             }
-            let command = if let Some(action) = item.action {
+            let command = if let Some(action) = item.action.filter(|_| item.usable()) {
                 actions.push(action);
                 actions.len()
             } else {
@@ -28,6 +28,23 @@ fn entries(items: &[Item], actions: &mut Vec<Action>) -> Vec<Entry> {
             }
         })
         .collect()
+}
+#[test]
+fn separators_and_disabled_edit_commands_cannot_be_selected() {
+    let mut cut = Item::new("Cut", Some(Action::Edit(edit::Action::Cut)));
+    cut.shortcut = "Ctrl+X".into();
+    cut.enabled = false;
+    let all = Action::Edit(edit::Action::All);
+    let mut actions = vec![];
+    let menu = entries(
+        &[cut, Item::rule(), Item::new("All", Some(all))],
+        &mut actions,
+    );
+    assert_eq!(menu[0].title, "Cut\tCtrl+X");
+    assert!(menu[1].rule);
+    assert_eq!(menu[0].command, 0);
+    assert_eq!(actions, [all]);
+    assert_eq!(menu[2].command, 1);
 }
 impl Menu {
     /// High contrast SoftMenu (SoftMenu.cs:220-262). Use instead of a Layer.

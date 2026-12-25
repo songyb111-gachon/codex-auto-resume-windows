@@ -2,7 +2,7 @@ use super::*;
 use crate::page::measure;
 use car_platform::ui::{Colour, Drawing, text::Reading};
 use car_ui::{
-    audit::{self, Checks},
+    audit::Checks,
     dialog::{self, Outcome},
     layout::Flow,
     theme::{Appearance, Design, SystemColours, Theme},
@@ -52,8 +52,7 @@ pub(crate) fn checks(d: &Dialog, setter: &Typesetter, skin: &Skin) -> Vec<String
         }
         c.walk(&d.tree, &order, back);
     }
-    c.lines
-        .extend(audit::audit("tools", &d.tree, skin, m, d.room.flow));
+    c.tree("tools", &d.tree, skin, m, d.room.flow);
     c.lines
 }
 pub(crate) fn matrix(mut test: impl FnMut(&str, &Typesetter, Room, &Skin) -> Vec<String>) {

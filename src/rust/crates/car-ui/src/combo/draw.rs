@@ -51,7 +51,11 @@ impl Combo {
                 glide: Glide::at(self.wanted(t)),
             });
         }
-        stored.as_ref().unwrap().glide.value(clock)
+        let mut colours = stored.as_ref().unwrap().glide.value(clock);
+        if clock.hide_focus.get() {
+            colours[3] = colours[3].at(0.)
+        }
+        colours
     }
     fn chevron(&self, t: &Theme) -> Colour {
         let muted = t.colour(Token::Muted);
@@ -148,7 +152,7 @@ impl Combo {
                     );
                 }
             });
-        if self.keyboard {
+        if self.keyboard && !w.clock.hide_focus.get() {
             w.skin
                 .ring(w.painter, d.item(self.highlight, offset), Corner::Small)
         }

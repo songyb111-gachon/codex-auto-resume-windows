@@ -40,7 +40,7 @@ pub struct Checks {
     pub lines: Vec<String>,
     dpi: Dpi,
     rtl: bool,
-    limited: bool,
+    pub(super) limited: bool,
 }
 fn intersects(a: Pixels, b: Pixels) -> bool {
     let both = a.common(b);

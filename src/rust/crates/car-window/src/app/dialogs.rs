@@ -31,7 +31,7 @@ enum Kind {
     },
 }
 impl Host {
-    pub(super) fn edit_menu(&mut self) {
+    pub(super) fn edit_menu(&mut self, surface: &Surface<'_>) {
         if let Some(Live {
             kind:
                 Kind::Own {
@@ -42,7 +42,7 @@ impl Host {
             ..
         }) = &mut self.live
         {
-            edit.menu(session);
+            edit.menu(session, surface);
         }
     }
     pub fn active(&self) -> bool {
@@ -137,8 +137,7 @@ impl Host {
                             })
                             .unwrap()?;
                         Kind::Own {
-                            editing: (page == "tools")
-                                .then(|| Box::new(editing::Editing::new(&session))),
+                            editing: Some(Box::new(editing::Editing::new(&session))),
                             reader,
                             providers,
                             hover: None,
@@ -197,6 +196,7 @@ impl Host {
                 for event in events {
                     let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
                     if let Some(edit) = editing
+                        && !session.checking()
                         && edit.before(session, &event)
                     {
                         continue;

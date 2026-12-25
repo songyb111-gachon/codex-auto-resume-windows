@@ -445,3 +445,95 @@ fn page_states() {
         assert!(lines.iter().any(|s| s.contains(expected)));
     }
 }
+
+#[test]
+fn ledger_audit_wrap_and_held_line() {
+    use crate::{
+        edit::{Editor, Field, Kind as FieldKind},
+        layout::Style,
+        tree::Room,
+    };
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let (_, m) = build(&setter, &skin, Flow::default(), 1., "en");
+    let mut tree = Tree::new(
+        Style::of(Kind::Wrap {
+            gap: 4.,
+            line_gap: 5.,
+        }),
+        None,
+    );
+    tree.add(tree.root(), Style::default().least(20., 24.), None);
+    let mut room = Room {
+        width: 300,
+        height: 25,
+        scale: 1.,
+        flow: Flow::default(),
+    };
+    for (h, bad) in [(25, false), (26, true)] {
+        room.height = h;
+        tree.arrange(room, m);
+        assert_eq!(
+            audit("wrap", &tree, &skin, m, room.flow)
+                .iter()
+                .any(|s| s.contains("empty flow band")),
+            bad
+        );
+    }
+    let mut tree = Tree::new(
+        Style::default(),
+        Some(Box::new(Editor::new(Field::new(FieldKind::Line, "")))),
+    );
+    room.height = 4;
+    tree.arrange(room, m);
+    for (max, cut) in [((301, 5), true), ((300, 5), false), ((301, 4), false)] {
+        let mut checks = Checks::new(1., room.flow);
+        checks.track_limit(tree.pixels(tree.root()), max);
+        checks.tree("dialog", &tree, &skin, m, room.flow);
+        assert_eq!(
+            checks.lines.iter().any(|s| s.contains("text line cut")),
+            cut,
+            "{:?}",
+            checks.lines
+        );
+        assert!(
+            checks.lines.iter().any(|s| s.contains("name")),
+            "{:?}",
+            checks.lines
+        );
+    }
+}
+
+#[test]
+fn ledger_title_scan_only_when_ink_can_move() {
+    let before = Dialog::title_scans();
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let (mut d, mut m) = build(&setter, &skin, Flow::default(), 1., "en");
+    let mut room = d.room;
+    let title = d.name().to_owned();
+    for _ in 0..5 {
+        room.width += 30;
+        d.arrange(&setter, m, room, &title).unwrap();
+    }
+    assert_eq!(Dialog::title_scans() - before, 1);
+    let long = "Words ".repeat(100);
+    d.arrange(&setter, m, room, &long).unwrap();
+    room.width += 15;
+    d.arrange(&setter, m, room, &long).unwrap();
+    room.flow = Flow::RightToLeft;
+    d.arrange(&setter, m, room, &long).unwrap();
+    m.text = TextSize::new(1.2);
+    d.arrange(&setter, m, room, &long).unwrap();
+    assert_eq!(Dialog::title_scans() - before, 5);
+    // For an ellipsised title even a pixel of rounding in the spacer
+    // changes the key. Check a DPI transition with spare room instead.
+    d.arrange(&setter, m, room, &title).unwrap();
+    room.scale = 1.5;
+    m.scale = 1.5;
+    d.arrange(&setter, m, room, &title).unwrap();
+    d.arrange(&setter, m, room, &title).unwrap();
+    assert_eq!(Dialog::title_scans() - before, 7);
+}

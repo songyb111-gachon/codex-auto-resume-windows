@@ -15,7 +15,33 @@ pub(super) fn message(body: &str, m: Measuring<'_>) -> f32 {
         .width;
     (used + a + b).clamp(exact(300.), top)
 }
+
+// A dialog's theme, font family and caption command are fixed for its lifetime.
+// A fitting heading keeps its leading ink when only spare width changes.
+#[derive(PartialEq)]
+struct InkKey {
+    title: String,
+    text: TextSize,
+    scale: f32,
+    flow: Flow,
+    width: i32,
+    height: i32,
+    close: (i32, i32),
+}
+struct Measurement(InkKey, Option<(i32, i32)>);
+#[derive(Default)]
+pub(crate) struct Ink {
+    saved: RefCell<Option<Measurement>>,
+}
+
+#[cfg(test)]
+thread_local! { static SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 impl Dialog {
+    #[cfg(test)]
+    pub(crate) fn title_scans() -> usize {
+        SCANS.get()
+    }
+
     pub fn name(&self) -> &str {
         self.tree.get::<Root>(self.tree.root()).unwrap().name()
     }
@@ -66,9 +92,33 @@ impl Dialog {
         }))
     }
     pub(crate) fn ink(&self, setter: &Typesetter, text: TextSize) -> Drawn<Option<(i32, i32)>> {
-        let Some(title) = self.tree.widget(self.title) else {
+        let Some(title) = self.tree.get::<Title>(self.title) else {
             return Ok(None);
         };
+        let room = self.tree.pixels(self.title);
+        let close = self.tree.pixels(self.close);
+        let m = Measuring {
+            measure: setter,
+            text,
+            scale: self.room.scale,
+        };
+        let width = m.up(title.0.line(&m, Role::Heading).width) + 8;
+        let key = InkKey {
+            title: title.name().into(),
+            text,
+            scale: self.room.scale,
+            flow: self.room.flow,
+            width: room.w.clamp(1, 4096).min(width),
+            height: room.h,
+            close: (close.w, close.h),
+        };
+        if let Some(Measurement(old, value)) = &*self.ink_cache.saved.borrow()
+            && *old == key
+        {
+            return Ok(*value);
+        }
+        #[cfg(test)]
+        SCANS.set(SCANS.get() + 1);
         let lead = self
             .scan(
                 title,
@@ -86,9 +136,11 @@ impl Dialog {
                 ((a + b) * scale).round() as i32 / 2
             });
         let x = CaptionButton::new(Command::Close, "", self.skin.theme());
-        Ok(self
-            .scan(&x, self.tree.pixels(self.close), setter, text, true)?
-            .map(|end| (lead, end)))
+        let result = self
+            .scan(&x, close, setter, text, true)?
+            .map(|end| (lead, end));
+        self.ink_cache.saved.replace(Some(Measurement(key, result)));
+        Ok(result)
     }
     /// For the first layout and every size or title change (SoftChrome.cs 2220-37).
     pub fn arrange(

@@ -514,3 +514,33 @@ fn a_command_is_named_without_its_letter_and_its_keys() {
     let word = window.word(Button::Close).unwrap();
     assert!(!word.is_empty() && !word.contains(['&', '\t']), "{word:?}");
 }
+
+#[test]
+fn ledger_owned_dialog_has_no_taskbar_button() {
+    let _alone = alone();
+    let (parent, _) = made(Kind::Main, false);
+    for sizable in [true, false] {
+        let dialog = Kind::Dialog {
+            owner: &parent,
+            sizable,
+            holds: true,
+        };
+        assert_eq!(dialog.owner(), Some(parent.handle()));
+        let (_, ex) = dialog.styles();
+        assert!(!ex.contains(WS_EX_APPWINDOW));
+        assert!(ex.contains(WS_EX_CONTROLPARENT));
+        assert_eq!(ex.contains(WS_EX_DLGMODALFRAME), !sizable);
+    }
+}
+#[test]
+fn ledger_busy_cursor_hands_disabled_hit_to_windows() {
+    let _alone = alone();
+    let (w, _) = made(Kind::Main, false);
+    for cursor in [Cursor::Wait, Cursor::Starting] {
+        w.inner.cursor.set(cursor);
+        let l = at(-2, WM_MOUSEMOVE as i32);
+        HANDED.with_borrow_mut(Vec::clear);
+        assert_eq!(send(&w, WM_SETCURSOR, w.number() as usize, l), 1);
+        assert!(HANDED.with_borrow(|v| v.contains(&(WM_SETCURSOR, l))));
+    }
+}

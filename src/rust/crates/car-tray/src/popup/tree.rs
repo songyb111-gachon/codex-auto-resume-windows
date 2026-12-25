@@ -93,6 +93,7 @@ impl Tree {
             serial += 2;
             let mut n = node(Key(serial), role, s, r, at);
             n.said.live = Live::Polite;
+            n.said.quiet_value = true;
             n
         };
         let by_role =
