@@ -49,6 +49,16 @@ impl Counts {
         enabled: Lax<bool>,
         marks: &Map,
     ) -> Result<Self, &'static str> {
+        Self::try_of(rows, Ok(disabled), enabled, marks)
+    }
+
+    /// Only an unheld unmatched row asks for disabled threads. A failed read is harmless otherwise.
+    pub fn try_of(
+        rows: &[Record],
+        disabled: Result<&BTreeSet<String>, &'static str>,
+        enabled: Lax<bool>,
+        marks: &Map,
+    ) -> Result<Self, &'static str> {
         // eligible_at reads a Value. Lend it just the columns used by the scan and its date calculation.
         let values = rows.iter().map(|row| {
             Value::Object(
@@ -69,6 +79,7 @@ impl Counts {
         Self::scan(
             values,
             |thread| {
+                let disabled = disabled?;
                 pyval::hashable(thread)?;
                 Ok(
                     matches!(thread,Value::Str(text) if text.as_str().is_some_and(|id|disabled.contains(id))),

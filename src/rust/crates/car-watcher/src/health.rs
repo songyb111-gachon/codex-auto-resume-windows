@@ -14,7 +14,7 @@ use car_policy::settings::os::Os;
 use car_policy::settings::statusfile;
 use car_store::Store;
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 
 /// `win/ownprocess.py`, or a test's stand-in with the same three names.
 pub trait OwnProcess {
@@ -63,8 +63,8 @@ fn int(value: u64) -> Value {
     Value::Int(Int::from(value))
 }
 
-fn failed(class: &'static str) -> Failed {
-    Failed::new(class, "")
+fn failed(class: &'static str) -> Fault {
+    Fault::named(class, "")
 }
 
 impl Health {
@@ -231,7 +231,7 @@ mod tests {
         let failing = Cell::new(true);
         let notice = |_event: &str, _detail: Map, _final: bool| -> Res<()> {
             if failing.get() {
-                return Err(Failed::new("OSError", "the notifier failed once"));
+                return Err(Fault::named("OSError", "the notifier failed once"));
             }
             sent.set(sent.get() + 1);
             Ok(())

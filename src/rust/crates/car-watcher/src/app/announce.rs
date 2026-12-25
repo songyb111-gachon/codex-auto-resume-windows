@@ -33,7 +33,7 @@ impl App {
         Arc::new(
             move |event: &str, detail: &Map, identity: &dyn Fn() -> Value| {
                 let values = route.values();
-                let fail = |class: &'static str| Failed::new(class, "");
+                let fail = |class: &'static str| Fault::named(class, "");
                 if !car_policy::settings::notification_enabled(&values, event).map_err(fail)? {
                     return Ok(false);
                 }

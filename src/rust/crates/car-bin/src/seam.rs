@@ -133,10 +133,7 @@ pub trait Outside: Send + Sync {
     // ------------------------------------------------------------------ the engine and the watcher (S3.3, P6)
     /// `app.backend()`: the engine, or the ConfigError/AdapterError it raised (`str(exc)`). `app` names the override
     /// (`app.codex_exe_override`) and the Codex home.
-    fn backend(&self, app: &App) -> Result<Backend, Raised> {
-        let _ = app;
-        Err(Raised::new("AdapterError", "engine_discovery_not_ported"))
-    }
+    fn backend(&self, app: &App) -> Result<Backend, Raised>;
     /// The lines the last [`Outside::backend`] logged through `app.logger` (in order), each once: the caller logs
     /// them, so that the console mirrors them as it mirrors every line of the App's.
     fn backend_logged(&self) -> Vec<String> {
@@ -166,10 +163,7 @@ pub trait Outside: Send + Sync {
         None
     }
     /// `windows.resource_users(path)`: None when the Restart Manager answered, else `str(AdapterError)`.
-    fn resource_users(&self, path: &Path) -> Option<String> {
-        let _ = path;
-        Some("restart_manager_not_ported".to_owned())
-    }
+    fn resource_users(&self, path: &Path) -> Option<String>;
     /// `app.source().latest_failures(now - 60)`: `app.source()` is `LocalSource(app.codex_home,
     /// chains=chain_memory(app.paths.split_chains_file))`.
     fn history(&self, app: &App, since: f64) -> History {
@@ -209,13 +203,7 @@ pub trait Outside: Send + Sync {
         None
     }
     /// `compatio.live_view(app.paths, app.codex_home, backend=backend, discovery={}, source=app.source())`.
-    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
-        let _ = (app, backend);
-        Err(Raised::new(
-            "NotImplementedError",
-            "compat_live_view_not_ported",
-        ))
-    }
+    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised>;
 }
 
 /// A held mutex, let go when dropped.
@@ -527,7 +515,7 @@ impl Outside for SystemOutside {
             |notice: car_surface::notifier::Notice| -> Result<(), car_surface::seam::Raised> {
                 car_watcher::notices::deliver(&notice, None, &Value::Bool(false))
                     .map(|_| ())
-                    .map_err(|failed| car_surface::seam::Raised::new(&failed.class))
+                    .map_err(|failed| car_surface::seam::Raised::new(failed.class()))
             };
         let buttons = car_watcher::surface::CardButtons(&app.control);
         let with = car_surface::notifier::Activation {

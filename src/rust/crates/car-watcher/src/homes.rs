@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use car_store::Store;
 
-use crate::fail::{Failed, Res, guarded};
+use crate::fail::{Fault, Res, guarded};
 use crate::waking::Sleeper;
 use crate::watchloop::{Adapter, TickEngine, World};
 
@@ -45,7 +45,7 @@ pub trait HomesApp {
     fn values(&self) -> Value;
     fn info(&self, line: &str);
     /// `_record_failure(label)`.
-    fn record_failure(&self, label: &str, failed: &Failed);
+    fn record_failure(&self, label: &str, failed: &Fault);
     fn now(&mut self) -> f64;
     fn monotonic(&mut self) -> f64;
     /// The settings' questions about paths.
@@ -378,7 +378,7 @@ impl Homes {
             self.requests_left(store, world.now())
         });
         match result {
-            Err(failed) if failed.newer() => Err(failed),
+            Err(failed) if failed.is_newer() => Err(failed),
             Err(failed) => {
                 world.record_failure("other Codex homes", &failed);
                 Ok(())

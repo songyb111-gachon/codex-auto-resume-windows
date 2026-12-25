@@ -19,7 +19,7 @@ use super::codex::{CodexSource, Transport};
 use super::engine::{Driven, Words};
 use super::store::EngineStore;
 use crate::app::EngineMaker;
-use crate::fail::{Failed, Res, guarded};
+use crate::fail::{Fault, Res, guarded};
 use crate::homes::{HeldLock, HomeBackend};
 use crate::watchloop::{RecoveryFacts, TickEngine};
 
@@ -52,8 +52,8 @@ fn stamp_value(stamp: Stamp) -> Value {
     }
 }
 
-fn codex_failed(error: &car_codex::errors::Error) -> Failed {
-    Failed::new(error.class(), error.message())
+fn codex_failed(error: &car_codex::errors::Error) -> Fault {
+    Fault::named(error.class(), error.message())
 }
 
 fn held(transport: &Transport) -> MutexGuard<'_, Codex> {
@@ -130,7 +130,7 @@ impl Joined {
     fn bound(&self) -> Res<&Bound> {
         self.bound
             .as_ref()
-            .ok_or_else(|| Failed::new("EngineNotJoined", "not bound"))
+            .ok_or_else(|| Fault::named("EngineNotJoined", "not bound"))
     }
 
     fn system(&mut self) -> Arc<dyn System> {
@@ -159,7 +159,7 @@ impl Joined {
         let bound = self
             .bound
             .take()
-            .ok_or_else(|| Failed::new("EngineNotJoined", "not bound"))?;
+            .ok_or_else(|| Fault::named("EngineNotJoined", "not bound"))?;
         let found = self.discover(&system, &bound);
         self.bound = Some(bound);
         found
@@ -197,9 +197,9 @@ impl Joined {
             bound.log.info("the ChatGPT app was asked which Codex server it runs; where more than one official Codex engine passes the engine checks, the one it runs is the one driven");
         }
         let exe = chosen.map_err(|error| match error {
-            car_config::codex::DiscoverError::Config(error) => Failed::new("ConfigError", error.0),
+            car_config::codex::DiscoverError::Config(error) => Fault::named("ConfigError", error.0),
             car_config::codex::DiscoverError::Check(message) => {
-                Failed::new("AdapterError", message)
+                Fault::named("AdapterError", message)
             }
         })?;
         let mut backend = Codex::new(Arc::clone(system), &bound.codex_home, &exe, false, &version);

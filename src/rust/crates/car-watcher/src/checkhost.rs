@@ -116,7 +116,7 @@ impl Host for WatcherHost {
             presence: &*presence,
         };
         crate::fail::guarded(|| crate::checkup::run(&control, &asked).map_err(failed))
-            .map_err(|failed| Raised::new(&failed.class, failed.message))
+            .map_err(Into::into)
     }
     fn checkup_for_bundle(&self, home: &Path, key: &[u8]) -> Result<Value, Raised> {
         let control = self.control(home)?;
@@ -125,7 +125,7 @@ impl Host for WatcherHost {
         crate::fail::guarded(|| {
             crate::checkup::for_bundle(&control, key, now, &*presence).map_err(failed)
         })
-        .map_err(|failed| Raised::new(&failed.class, failed.message))
+        .map_err(Into::into)
     }
     fn rescan_judge(&self, home: &Path) -> Result<Box<dyn Judge>, Raised> {
         let control = self.control(home)?;
@@ -321,8 +321,8 @@ impl Host for WatcherHost {
     }
 }
 
-fn failed(raised: Raised) -> crate::fail::Failed {
-    crate::fail::Failed::new(&raised.class, raised.message)
+fn failed(raised: Raised) -> crate::fail::Fault {
+    crate::fail::Fault::named(&raised.class, raised.message)
 }
 
 #[cfg(test)]

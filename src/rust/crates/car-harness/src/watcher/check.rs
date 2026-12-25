@@ -7,7 +7,7 @@
 //!   script's (`{"raise": class}` for one that raises), every call it was asked recorded.
 
 use car_machine::json::{Map, Value};
-use car_watcher::fail::{Failed, Res};
+use car_watcher::fail::{Fault, Res};
 use car_watcher::rescan::RescanEngine;
 
 use super::AsStr;
@@ -68,7 +68,7 @@ impl ScriptEngine {
         if let Value::Object(spec) = &found
             && let Some(Value::Str(class)) = spec.get("raise")
         {
-            return Err(Failed::new(class.as_str().unwrap_or("Exception"), ""));
+            return Err(Fault::named(class.as_str().unwrap_or("Exception"), ""));
         }
         Ok(found)
     }
@@ -200,7 +200,7 @@ pub fn case(name: &str, args: &[Value]) -> Option<Result<Value, String>> {
                 number(args.get(4)),
             ) {
                 Ok(found) => found,
-                Err(failed) => return Some(Err(failed.class)),
+                Err(failed) => return Some(Err(failed.class().to_owned())),
             };
             Value::Array(vec![
                 Value::from(outcome),

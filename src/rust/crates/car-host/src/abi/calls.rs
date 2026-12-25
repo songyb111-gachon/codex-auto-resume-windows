@@ -51,6 +51,12 @@ unsafe fn hand_out(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
     buffer
 }
 
+enum Answer {
+    Bytes(Vec<u8>),
+    Refused(Refusal),
+    Nothing,
+}
+
 /// The body every reply-giving export shares: a null `out_len` does nothing; the work runs inside the panic
 /// boundary; its bytes (or the panic's refusal) are handed out.
 ///
@@ -66,14 +72,18 @@ unsafe fn answer(
     name: &str,
     out_len: *mut usize,
     abi: bool,
-    work: impl FnOnce() -> Option<Vec<u8>>,
+    work: impl FnOnce() -> Answer,
 ) -> *mut u8 {
     if out_len.is_null() {
         return std::ptr::null_mut();
     }
     let bytes = guarded(name, || {
         tripwire(name);
-        work()
+        match work() {
+            Answer::Bytes(bytes) => Some(bytes),
+            Answer::Refused(reason) => Some(refused(reason, abi)),
+            Answer::Nothing => None,
+        }
     })
     .unwrap_or_else(|| Some(refused(Refusal::Panic, abi)));
     match bytes {
@@ -108,14 +118,14 @@ pub unsafe fn start(
                 .and_then(|bytes| json::from_slice(bytes).ok())
                 .filter(start_request_holds);
             if read.is_none() {
-                return Some(refused(Refusal::BadRequest, true));
+                return Answer::Refused(Refusal::BadRequest);
             }
             let Some(request) = read else {
-                return Some(refused(Refusal::BadRequest, true));
+                return Answer::Refused(Refusal::BadRequest);
             };
             let mut held = WATCHER.lock().unwrap_or_else(PoisonError::into_inner);
             if held.is_some() {
-                return Some(refused(Refusal::BadRequest, true));
+                return Answer::Refused(Refusal::BadRequest);
             }
             let root = project_root(&request);
             match Watcher::start_with(&request, factory, &root, Some(joined())) {
@@ -124,9 +134,9 @@ pub unsafe fn start(
                     let mut map = Map::new();
                     map.insert(Str::new("abi"), int(ABI));
                     map.insert(Str::new("ok"), Value::Bool(true));
-                    Some(written(&Value::Object(map)))
+                    Answer::Bytes(written(&Value::Object(map)))
                 }
-                Err(_) => Some(refused(Refusal::BadRequest, true)),
+                Err(_) => Answer::Refused(Refusal::BadRequest),
             }
         })
     }
@@ -187,18 +197,18 @@ pub unsafe fn bridge(line: *const u8, length: usize, out_len: *mut usize) -> *mu
         answer("car_bridge", out_len, false, || {
             // SAFETY: the caller's promise about `line`.
             let Some(bytes) = request(line, length) else {
-                return Some(refused(Refusal::BadRequest, false));
+                return Answer::Refused(Refusal::BadRequest);
             };
             let Some(watcher) = watcher() else {
-                return Some(refused(Refusal::NotStarted, false));
+                return Answer::Refused(Refusal::NotStarted);
             };
             let bytes = bytes.to_vec();
             let reply = car_machine::stack::run_deep(move || watcher.bridge(&bytes));
             // No home to answer from: nothing is started that could answer (an empty reply has no buffer to free).
             if reply.is_empty() {
-                return Some(refused(Refusal::NotStarted, false));
+                return Answer::Refused(Refusal::NotStarted);
             }
-            Some(reply)
+            Answer::Bytes(reply)
         })
     }
 }
@@ -213,21 +223,21 @@ pub unsafe fn next_event(timeout_ms: u32, out_len: *mut usize) -> *mut u8 {
         answer("car_next_event", out_len, false, || {
             if let Some(watcher) = watcher() {
                 if let Some(event) = state().events.pop_front() {
-                    return Some(written(&event.to_json()));
+                    return Answer::Bytes(written(&event.to_json()));
                 }
                 return watcher
                     .next_event(Duration::from_millis(u64::from(timeout_ms)))
-                    .map(|event| written(&event));
+                    .map_or(Answer::Nothing, |event| Answer::Bytes(written(&event)));
             }
             let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms));
             let mut held = state();
             loop {
                 if let Some(event) = held.events.pop_front() {
-                    return Some(written(&event.to_json()));
+                    return Answer::Bytes(written(&event.to_json()));
                 }
                 let left = deadline.saturating_duration_since(Instant::now());
                 if left.is_zero() {
-                    return None;
+                    return Answer::Nothing;
                 }
                 held = QUEUED
                     .wait_timeout(held, left)
@@ -238,9 +248,32 @@ pub unsafe fn next_event(timeout_ms: u32, out_len: *mut usize) -> *mut u8 {
     }
 }
 
+// Keep this match exhaustive. Adding a host action requires a watcher decision too.
+fn act_of(kind: ActionKind, fields: &Map) -> car_watcher::api::Act<'_> {
+    use car_watcher::api::Act;
+    match kind {
+        ActionKind::TrayStarted => Act::TrayStarted(fields),
+        ActionKind::Closed => Act::Closed,
+        ActionKind::CardsAttached => Act::CardsAttached,
+        ActionKind::CardsDetached => Act::CardsDetached,
+        ActionKind::Toggle => Act::Toggle(fields),
+        ActionKind::Stop => Act::Stop,
+        ActionKind::OpenDashboard => Act::OpenDashboard(fields),
+        ActionKind::OpenChat => Act::OpenChat(fields),
+        ActionKind::NoticeAction => Act::NoticeAction(fields),
+        ActionKind::NoticeComplete => Act::NoticeComplete(fields),
+        ActionKind::Popup => Act::Popup(fields),
+        ActionKind::DisarmPower => Act::DisarmPower,
+        ActionKind::MarkSeen => Act::MarkSeen,
+        ActionKind::FailureSeen => Act::FailureSeen,
+        ActionKind::Log => Act::Log(fields),
+        ActionKind::Numbers => Act::Numbers(fields),
+    }
+}
+
 /// `car_post_action`: one action of the closed table -> its answer. `bad_request` and `unknown_action` as
 /// [`Action::parse`] says; before a start every known action is `not_started`; after it, the watcher's answer
-/// (`Watcher::post_action`, its fields by the table's names, a field left out null).
+/// (`Watcher::act`, its fields by the table's names, a field left out null).
 ///
 /// # Safety
 /// As [`start`].
@@ -252,18 +285,18 @@ pub unsafe fn post_action(request_bytes: *const u8, length: usize, out_len: *mut
             let Some(read) =
                 request(request_bytes, length).and_then(|bytes| json::from_slice(bytes).ok())
             else {
-                return Some(refused(Refusal::BadRequest, false));
+                return Answer::Refused(Refusal::BadRequest);
             };
             match Action::parse(&read) {
-                Err(refusal) => Some(refused(refusal, false)),
+                Err(refusal) => Answer::Refused(refusal),
                 Ok(action) => match watcher() {
-                    None => Some(refused(Refusal::NotStarted, false)),
+                    None => Answer::Refused(Refusal::NotStarted),
                     Some(watcher) => {
                         let mut fields = Map::new();
                         for (name, value) in action.kind.fields().iter().zip(action.fields) {
                             fields.insert(Str::new(name), value);
                         }
-                        Some(written(&watcher.post_action(action.kind.name(), &fields)))
+                        Answer::Bytes(written(&watcher.act(act_of(action.kind, &fields))))
                     }
                 },
             }
@@ -319,6 +352,22 @@ pub(super) fn guarded<T>(name: &str, body: impl FnOnce() -> T) -> Option<T> {
                 }
             });
             None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_host_action_matches_the_named_adapter() {
+        let fields = Map::from_iter([("shown".into(), Value::Bool(true))]);
+        for kind in ActionKind::ALL {
+            assert_eq!(
+                Some(act_of(kind, &fields)),
+                car_watcher::api::Act::named(kind.name(), &fields)
+            );
         }
     }
 }

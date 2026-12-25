@@ -19,7 +19,7 @@ use car_config::logbook::Logbook;
 use car_machine::json::{Map, Value};
 
 use crate::clock::LogClock;
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 
 pub use maker::Joined;
 
@@ -96,10 +96,10 @@ pub struct Bound {
 }
 
 /// `App._record_failure(label)`: the log's line and the error log's entry.
-pub fn record_failure(log: &SharedLog, error_log: &str, label: &str, failed: &Failed) {
+pub fn record_failure(log: &SharedLog, error_log: &str, label: &str, failed: &Fault) {
     log.info(&format!(
         "{label} failed ({}); no submission was made",
-        failed.class
+        failed.class()
     ));
     let path = std::path::PathBuf::from(error_log);
     let _ = (|| -> std::io::Result<()> {

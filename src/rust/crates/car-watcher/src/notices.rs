@@ -17,7 +17,7 @@ use car_surface::seam::{PowerShell, Raised};
 
 use crate::app::Probe;
 use crate::events::Events;
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 use crate::toasts::Toasts;
 
 /// A test's stand-ins for this PC's presence probes and its toast's PowerShell (seat ui6: car-harness's `app.announce`
@@ -94,7 +94,7 @@ pub fn card_setting(values: &Value) -> Value {
 /// `notifier.deliver(notice, inbox=..., setting=...)` with this PC's presence and toast: whether it was shown.
 pub fn deliver(notice: &Notice, inbox: Option<&Inbox<Notice>>, setting: &Value) -> Res<bool> {
     let (_, shown) = car_surface::notifier::deliver(notice, inbox, setting, &presence, &show)
-        .map_err(|class| Failed::new(class, ""))?;
+        .map_err(|class| Fault::named(class, ""))?;
     Ok(shown)
 }
 
@@ -165,7 +165,7 @@ impl Route {
     /// whatever the switches say, and a `final` one is the toast (the card's host ends with this watcher).
     pub fn watcher_notice(&self, event: &str, detail: &Map, last: bool) -> Res<bool> {
         let values = self.values();
-        let fail = |class: &'static str| Failed::new(class, "");
+        let fail = |class: &'static str| Fault::named(class, "");
         let power = car_surface::notifier::POWER_STATUS
             .iter()
             .any(|(name, _)| *name == event);

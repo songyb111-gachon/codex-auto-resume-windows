@@ -9,7 +9,7 @@
 //! world answers each call from a script, so no named object, timer or window of the product's is touched.
 //!
 //! D15: the span each `try:` of the reference covers is also where a panic is caught (`fail::guarded`), so a panic
-//! in one tick costs that tick and nothing more; the newer-version errors stay typed (`Failed::newer`).
+//! in one tick costs that tick and nothing more; the newer-version errors stay typed (`Fault::is_newer`).
 
 use std::collections::BTreeMap;
 
@@ -20,7 +20,7 @@ use std::rc::Rc;
 use car_store::Store;
 
 use crate::afterwork::AfterWork;
-use crate::fail::{Failed, Res, guarded};
+use crate::fail::{Fault, Res, guarded};
 use crate::health::Health;
 use crate::homes::{EveryHome, Homes, HomesApp};
 use crate::waking::Waking;
@@ -158,7 +158,7 @@ pub trait World: crate::homes::HomesApp {
     /// (`owns_home`'s RecursionError), which leaves `_loop`.
     fn sweep_set_aside(&mut self) -> Res<()>;
     /// What the process says of an exception that left `_loop` (the traceback, on stderr).
-    fn uncaught(&mut self, _failed: &Failed) {}
+    fn uncaught(&mut self, _failed: &Fault) {}
     /// `_new_health()`, `Waking(...)`, `_new_afterwork()`.
     fn new_health(&mut self) -> Res<Health>;
     fn new_waking(&mut self) -> Option<Waking>;
@@ -355,13 +355,13 @@ pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) ->
 /// Python integer conversion for unvalidated seam inputs. Persisted settings are already checked.
 pub fn poll_seconds(found: Option<&Value>) -> Res<i64> {
     match found {
-        None => Err(Failed::new("KeyError", "poll_seconds")),
+        None => Err(Fault::named("KeyError", "poll_seconds")),
         Some(Value::Bool(flag)) => Ok(i64::from(*flag)),
         Some(Value::Int(number)) => number
             .as_i64()
-            .ok_or_else(|| Failed::new("OverflowError", "")),
+            .ok_or_else(|| Fault::named("OverflowError", "")),
         Some(Value::Float(number)) if number.is_finite() => Ok(number.trunc() as i64),
-        Some(Value::Float(_)) => Err(Failed::new("ValueError", "")),
+        Some(Value::Float(_)) => Err(Fault::named("ValueError", "")),
         Some(Value::Str(text)) => car_machine::pytext::parse_int(&crate::fail::lossy(text), 10)
             .and_then(|parsed| {
                 parsed.magnitude.and_then(|magnitude| {
@@ -370,8 +370,8 @@ pub fn poll_seconds(found: Option<&Value>) -> Res<i64> {
                         .map(|n| if parsed.negative { -n } else { n })
                 })
             })
-            .ok_or_else(|| Failed::new("ValueError", "")),
-        Some(_) => Err(Failed::new("TypeError", "")),
+            .ok_or_else(|| Fault::named("ValueError", "")),
+        Some(_) => Err(Fault::named("TypeError", "")),
     }
 }
 
@@ -390,7 +390,10 @@ fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
                 }
                 return Ok(store);
             }
-            Err(failed) if failed.class == "StateFromNewerVersion" => {
+            Err(Fault::Newer {
+                kind: crate::fail::Newer::State,
+                ..
+            }) => {
                 world.info("schema_newer_than_watcher; exiting so the installed version can start");
                 return Err(EXIT_SCHEMA_NEWER);
             }
@@ -457,7 +460,7 @@ fn predecessor(world: &mut dyn World, store: &Store, health: Option<&Health>) {
                 .and_then(|status| status.get("pid"))
                 .map_or("None".to_owned(), car_machine::pytext::py_str);
             let seen =
-                car_machine::pytext::to_float(&seen).map_err(|class| Failed::new(class, ""))?;
+                car_machine::pytext::to_float(&seen).map_err(|class| Fault::named(class, ""))?;
             world.info(&format!(
                 "the watcher before this one (pid {pid}, last seen {}) ended without stopping, in this start of Windows",
                 world.clock_text(seen)
@@ -696,7 +699,7 @@ fn tick_body(
     if store.schema_version()? > car_store::SCHEMA_VERSION
         && store.readable_from()? > car_store::SCHEMA_VERSION
     {
-        return Err(Failed::new("StateFromNewerVersion", "newer schema"));
+        return Err(Fault::named("StateFromNewerVersion", "newer schema"));
     }
     if engine.is_some() && world.engine_moved() {
         *engine = None;
@@ -831,17 +834,17 @@ fn run_loop(
         crate::numbers::COUNTS.tick(result.is_ok());
         match result {
             Ok(()) => ok = true,
-            Err(failed) if failed.newer() => {
+            Err(failed) if failed.is_newer() => {
                 world.info("schema_newer_than_watcher; exiting so the installed version can start");
                 exit_code = EXIT_SCHEMA_NEWER;
                 break;
             }
-            Err(failed) if failed.class == "Unreadable" => {
+            Err(failed @ Fault::Unreadable { .. }) => {
                 if engine.is_some() {
                     world.record_failure("tick", &failed);
                 }
             }
-            Err(failed) if store_error(&failed) => world.record_failure("tick", &failed),
+            Err(failed) if failed.is_store_refusal() => world.record_failure("tick", &failed),
             Err(failed) => world.record_failure(
                 if engine.is_none() {
                     "initialising Codex adapter"
@@ -943,9 +946,4 @@ fn run_loop(
     }
     world.info("watcher stopped");
     exit_code
-}
-
-/// The store's own refusals (`except StoreError`), which say "tick" whether or not an engine was built.
-fn store_error(failed: &Failed) -> bool {
-    matches!(failed.class.as_str(), "StoreError" | "UpgradePending")
 }

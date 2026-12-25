@@ -25,7 +25,7 @@ use car_store::Store;
 
 use crate::afterwork::AfterWork;
 use crate::events::Events;
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 use crate::health::Health;
 use crate::homes::{HeldLock, HomeBackend, HomesApp};
 use crate::waking::Waking;
@@ -58,7 +58,7 @@ pub trait EngineMaker {
         None
     }
     fn app_identity(&mut self) -> Res<Value> {
-        Err(Failed::new("EngineNotJoined", ""))
+        Err(Fault::named("EngineNotJoined", ""))
     }
     /// `_recovery_facts(store, engine)`.
     fn recovery_facts(
@@ -69,7 +69,7 @@ pub trait EngineMaker {
         Ok((None, BTreeMap::new()))
     }
     fn home_backend(&mut self, _path: &str, _exe: &str) -> Res<Box<dyn HomeBackend>> {
-        Err(Failed::new("EngineNotJoined", ""))
+        Err(Fault::named("EngineNotJoined", ""))
     }
     #[allow(clippy::too_many_arguments)]
     fn home_engine(
@@ -82,7 +82,7 @@ pub trait EngineMaker {
         _values: &Map,
         _managed: &Managed,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Failed::new("EngineNotJoined", ""))
+        Err(Fault::named("EngineNotJoined", ""))
     }
 }
 
@@ -97,7 +97,7 @@ impl EngineMaker for NotJoined {
         _managed: &Managed,
         _plug: Arc<car_policy::plug::Guarded>,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Failed::new(
+        Err(Fault::named(
             "EngineNotJoined",
             "car-engine is joined to the watcher by the integration",
         ))
@@ -202,6 +202,8 @@ pub struct App {
     shared_settings: Arc<std::sync::Mutex<Map>>,
     notices: crate::plugnotices::PlugNotices,
     popup: crate::surface::Popup,
+    acted: crate::surface::Acted,
+    tray_control: car_control::Control,
     /// `_watcher_toasts`, made at the first watcher notice that is not the last one.
     watcher_notices: std::sync::OnceLock<Arc<crate::notices::WatcherNotices>>,
     /// The icon's look at the demo event (`on_demo=self._demo`), while the surfaces are up.
@@ -260,7 +262,14 @@ impl App {
             .filter(|found| !found.is_empty())
             // `Path(os.environ.get("LOCALAPPDATA") or Path.home())`: raises RuntimeError where no home can be told.
             .unwrap_or_else(car_platform::paths::path_home);
+        let acted = crate::surface::held(&start.popup).acted.clone();
         let mut app = App {
+            tray_control: car_control::Control::new(
+                start.paths.clone(),
+                start.host.clone(),
+                start.plug.clone(),
+            ),
+            acted,
             paths: start.paths,
             project_root: start.project_root,
             codex_home: start.codex_home,
@@ -400,7 +409,7 @@ impl HomesApp for App {
     fn info(&self, line: &str) {
         self.log.info(line);
     }
-    fn record_failure(&self, label: &str, failed: &Failed) {
+    fn record_failure(&self, label: &str, failed: &Fault) {
         crate::join::record_failure(&self.log, &self.paths.error_log, label, failed);
     }
     fn now(&mut self) -> f64 {
@@ -607,7 +616,7 @@ impl World for App {
         if !self.settings_good {
             self.refresh_settings(None);
             if !self.settings_good {
-                return Err(Failed::new("Unreadable", "not read yet"));
+                return Err(Fault::named("Unreadable", "not read yet"));
             }
             let named = self
                 .codex_exe_arg
@@ -710,9 +719,12 @@ impl World for App {
         self.settings_good
     }
     fn failure_baseline(&mut self) {
-        if let Err(failure) = self.control().acknowledge_failure(None, true) {
-            let failed = Failed::from(failure);
-            self.info(&format!("failure baseline not written ({})", failed.class));
+        if let Err(failure) = self.tray_control.acknowledge_failure(None, true) {
+            let failed = Fault::from(failure);
+            self.info(&format!(
+                "failure baseline not written ({})",
+                failed.class()
+            ));
         }
     }
     fn sweep_set_aside(&mut self) -> Res<()> {
@@ -724,11 +736,8 @@ impl World for App {
         }
         swept
     }
-    fn uncaught(&mut self, failed: &Failed) {
-        eprintln!(
-            "Traceback (most recent call last):\n{}: {}",
-            failed.class, failed.message
-        );
+    fn uncaught(&mut self, failed: &Fault) {
+        eprintln!("Traceback (most recent call last):\n{failed}");
     }
     fn new_health(&mut self) -> Res<Health> {
         Ok(Health::new(
@@ -814,49 +823,14 @@ impl World for App {
                 Arc::clone(&self.shared_settings),
                 Arc::new(move |line: &str| log.info(line)),
                 Arc::new(|| {
-                    crate::notices::presence().map_err(|raised| Failed::new(&raised.class, ""))
+                    crate::notices::presence().map_err(|raised| Fault::named(&raised.class, ""))
                 }),
             ));
         }
         self.tray
     }
     fn update_tray(&mut self, store: &Store, blocked: bool) {
-        let _ = crate::fail::guarded(|| {
-            let snapshot = StoreTray(store).snapshot()?;
-            let mut snapshot = match snapshot {
-                Value::Object(map) => map,
-                _ => Map::new(),
-            };
-            // P10: what the edition's plug adds to what the icon draws from, under its one key.
-            let added = self.plug.surface(
-                car_policy::plug::Surface::Tray,
-                &Value::Object(snapshot.clone()),
-            );
-            if let car_policy::plug::Answer::Is(found) = &added {
-                snapshot.insert(car_policy::plug::EXTRA.into(), found.clone());
-            }
-            self.edition_notices(&added)?;
-            snapshot.insert("blocked".into(), Value::Bool(blocked));
-            // What the icon asked its control layer, and the popup's read and view (the host computes neither).
-            let control = self.control();
-            crate::surface::icon_answers(&control, &mut snapshot);
-            let now = crate::clock::wall();
-            let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
-            let Some(field) = crate::surface::tray_view(
-                &self.popup,
-                &crate::surface::ControlPopup {
-                    control: &control,
-                    source,
-                },
-                &snapshot,
-                now,
-            ) else {
-                return Ok(());
-            };
-            self.events.queue_snapshot(Value::Object(snapshot), field);
-            Ok(())
-        });
+        self.tick_snapshot(store, blocked);
     }
     fn edition_surface(&mut self, store: &Store) {
         let _ = crate::fail::guarded(|| {
@@ -904,7 +878,7 @@ impl World for App {
             written,
             "selfcheck.",
         )
-        .map_err(|_| Failed::new("OSError", ""))
+        .map_err(|_| Fault::named("OSError", ""))
     }
 }
 

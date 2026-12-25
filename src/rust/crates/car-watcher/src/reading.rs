@@ -18,7 +18,7 @@ use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
 
-use crate::fail::{Failed, Res};
+use crate::fail::{Fault, Res};
 use crate::rescan::RescanEngine;
 
 const NONE: &str = "AttributeError";
@@ -159,7 +159,7 @@ impl car_engine::Backend for NoBackend {
 pub fn source(host: &Arc<dyn Host>, chains_file: &str, home: &str) -> Res<LocalSource> {
     let chains = car_codex::chains::memory(Some(std::path::Path::new(chains_file)), false);
     LocalSource::new(host.os(), home, Some(chains))
-        .map_err(|error| Failed::new(error.class(), error.message()))
+        .map_err(|error| Fault::named(error.class(), error.message()))
 }
 
 /// `Engine(store, source, None, clock=lambda: now, home_key=key)`, every other keyword the reference's default.
@@ -204,8 +204,8 @@ pub fn engine(
     )
 }
 
-fn py(class: &'static str) -> Failed {
-    Failed::new(class, "")
+fn py(class: &'static str) -> Fault {
+    Fault::named(class, "")
 }
 
 fn text(value: &Value) -> Res<&str> {

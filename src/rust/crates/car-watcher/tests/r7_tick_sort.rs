@@ -179,6 +179,6 @@ fn unvalidated_poll_arguments_keep_python_integer_conversion() {
     assert_eq!(poll_seconds(Some(&Value::from("  +57 "))).unwrap(), 57);
     assert_eq!(poll_seconds(Some(&Value::Float(5.8))).unwrap(), 5);
     assert_eq!(poll_seconds(Some(&Value::Bool(true))).unwrap(), 1);
-    assert_eq!(poll_seconds(None).unwrap_err().class, "KeyError");
+    assert_eq!(poll_seconds(None).unwrap_err().class(), "KeyError");
     assert!(poll_seconds(Some(&Value::Null)).is_err());
 }
