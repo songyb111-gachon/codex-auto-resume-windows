@@ -75,6 +75,23 @@ pub struct Facts {
     pub interrupted: Option<String>,
 }
 
+// ReadAllText recognises a byte order mark. Unmarked installer records are UTF-8.
+pub(crate) fn record_text(bytes: &[u8]) -> Option<String> {
+    let decode = match bytes {
+        [0xff, 0xfe, ..] => u16::from_le_bytes,
+        [0xfe, 0xff, ..] => u16::from_be_bytes,
+        _ => {
+            return std::str::from_utf8(bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes))
+                .ok()
+                .map(str::to_owned);
+        }
+    };
+    let (words, rest) = bytes[2..].as_chunks::<2>();
+    if !rest.is_empty() {
+        return None;
+    }
+    String::from_utf16(&words.iter().copied().map(decode).collect::<Vec<_>>()).ok()
+}
 impl Facts {
     pub fn pending(&mut self, record: Option<&str>, app_pending: bool, manifest: bool) {
         self.interrupted = record
@@ -84,16 +101,19 @@ impl Facts {
     /// The reader supplies only regular, non-reparse records. No lookup or
     /// link following happens in the flow.
     pub fn kept(&mut self, sign_in: Option<&[u8]>, edition: Option<&[u8]>, advanced_state: bool) {
-        fn note(bytes: Option<&[u8]>) -> Option<&str> {
-            let text = std::str::from_utf8(bytes.filter(|b| b.len() <= 64)?).ok()?;
-            Some(text.trim_start_matches('\u{feff}').trim())
+        fn note(bytes: Option<&[u8]>) -> Option<String> {
+            Some(
+                record_text(bytes.filter(|b| b.len() <= 64)?)?
+                    .trim()
+                    .to_owned(),
+            )
         }
-        self.sign_in_left = match note(sign_in) {
+        self.sign_in_left = match note(sign_in).as_deref() {
             Some("on") => Some(true),
             Some("off") => Some(false),
             _ => None,
         };
-        self.choices_left = advanced_state && note(edition) == Some("advanced");
+        self.choices_left = advanced_state && note(edition).as_deref() == Some("advanced");
     }
 }
 pub fn home_from(plugin: &str, profile: &str) -> std::path::PathBuf {

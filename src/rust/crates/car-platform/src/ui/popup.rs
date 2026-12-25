@@ -149,7 +149,7 @@ pub(super) fn native_row(
     if rtl {
         flags |= TPM_LAYOUTRTL | TPM_RIGHTALIGN
     }
-    // SAFETY: Layer owns this HWND throughout the synchronous tracking call.
+    // SAFETY: The menu worker owns this HWND throughout the tracking call.
     let id = unsafe {
         let chosen = TrackPopupMenu(menu.0, flags, at.0, at.1, None, owner, None);
         let _ = PostMessageW(Some(owner), WM_NULL, Default::default(), Default::default());

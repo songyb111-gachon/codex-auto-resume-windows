@@ -152,6 +152,7 @@ pub trait Surfaces {
     fn strings(&mut self, event: &Value);
     fn settings(&mut self, settings: &Value);
     fn notice(&mut self, notice: &Value);
+    fn paint_cards(&mut self) {}
     fn demo(&mut self, notice: &Value) {
         self.notice(notice)
     }
@@ -170,8 +171,16 @@ pub fn deliver(event: &Value, ui: &mut dyn Surfaces) -> Option<i32> {
         "snapshot" => ui.snapshot(get(event, "snapshot"), get(event, "popup")),
         "strings" => ui.strings(event),
         "settings" => ui.settings(get(event, "settings")),
-        "notice" => ui.notice(get(event, "notice")),
-        "demo" => ui.demo(get(event, "notice")),
+        kind @ ("notice" | "demo") => {
+            let notice = get(event, "notice");
+            if kind == "demo" {
+                ui.demo(notice)
+            } else {
+                ui.notice(notice)
+            }
+            // A later notice in this drain can immediately displace this one.
+            ui.paint_cards();
+        }
         "close" => ui.close(),
         "ended" => return Some(number(get(event, "exit_code")).map_or(1, |n| n as i32)),
         _ => {}

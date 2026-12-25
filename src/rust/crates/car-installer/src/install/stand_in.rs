@@ -152,6 +152,64 @@ fn a_missing_answer_leaves_no_claim_and_uninstall_asks_nothing() {
 }
 
 #[test]
+fn uninstall_logs_the_launch_refusal() {
+    let mut lines = vec![];
+    let mut hear = |d| {
+        if let Delivery::Line(line) = d {
+            lines.push(line)
+        }
+    };
+    let mut out = Output::hearing(&mut hear);
+    let code = uninstall_with(&Spawn::new(["powershell.exe"]), &mut out, &mut |_, _, _| {
+        Err(SpawnError::Os(io::Error::from_raw_os_error(5)))
+    });
+    assert_eq!(code, crate::NOT_STARTED);
+    assert_eq!(lines.len(), 1);
+    let win32 = io::Error::from_raw_os_error(5).to_string();
+    assert_eq!(
+        lines[0],
+        win32
+            .split(" (os error ")
+            .next()
+            .unwrap()
+            .trim_end_matches('.')
+    );
+}
+#[test]
+fn refused_after_answers_returns_only_this_claim() {
+    let dir = unpacked();
+    let file = dir.path.join(".setup-claim");
+    let token = "0123456789abcdef0123456789abcdef";
+    let other = "fedcba9876543210fedcba9876543210";
+    for (replaced, result, keep) in [
+        (false, None, false),
+        (false, Some(1), false),
+        (true, None, true),
+        (false, Some(STILL_RUNNING), true),
+    ] {
+        let mut out = Output::silent(&|_, _| {});
+        let code = install_with(&dir.path, &[], &mut out, &dir.path, &mut |_, mode, send| {
+            if mode == Wait::Answers {
+                fs::write(&file, token).unwrap();
+                send(
+                    false,
+                    format!("{HEADER}\n{}\ncore\n{token}\n", dir.path.display()).as_bytes(),
+                );
+                return Ok(0);
+            }
+            if replaced {
+                fs::write(&file, other).unwrap();
+            }
+            result.ok_or_else(|| SpawnError::Os(io::Error::from_raw_os_error(5)))
+        });
+        assert_eq!(code, result.unwrap_or(NOT_STARTED));
+        assert_eq!(file.exists(), keep);
+        if replaced {
+            assert_eq!(fs::read_to_string(&file).unwrap(), other)
+        }
+    }
+}
+#[test]
 fn no_script_is_46_without_a_start() {
     let dir = Folder::fresh(
         &std::env::temp_dir(),

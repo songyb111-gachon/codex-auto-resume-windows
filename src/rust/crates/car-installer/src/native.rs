@@ -51,7 +51,7 @@ pub struct Scene {
 }
 impl Scene {
     fn read(&self) -> (Vec<access::Node<'_>>, Option<access::Key>) {
-        self.view.read(&self.window, &self.clock)
+        self.view.published(&self.window, &self.clock)
     }
     fn refresh(&mut self, commands: [String; 3], scale: f32) {
         let mut next = Layout {
@@ -300,7 +300,7 @@ impl Native {
         }
         Ok(result)
     }
-    pub fn request(&mut self, request: access::Request) -> Drawn<Response> {
+    pub fn request(&mut self, mut request: access::Request) -> Drawn<Response> {
         let mut s = self.scene.borrow_mut();
         let Scene {
             window,
@@ -309,6 +309,10 @@ impl Native {
             ..
         } = &mut *s;
         let mut response = Response::default();
+        let Some(key) = view.local_key(window, request.key) else {
+            return Ok(response);
+        };
+        request.key = key;
         if let Some(index) = crate::language::item(request.key) {
             if let Some(id) = view.node(Action::Language) {
                 view.tree.change::<Combo>(id, |picker| {
