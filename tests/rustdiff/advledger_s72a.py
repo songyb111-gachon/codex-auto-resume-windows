@@ -20,8 +20,8 @@ import tarfile
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(_ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(_ROOT / "scripts" / "build"))
+from older_layout import revision_path
 
 PACKAGE = "codex_auto_resume_advanced"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

@@ -14,7 +14,6 @@
     "docs/rust/RELEASE-TESTS.md": "The record of which test file each job of the release run runs (tests/rustdiff/rust_lanes.py --inventory), read by the people who maintain the release workflow, and not shipped. Listed here for the reason docs/rust/GROUNDWORK.md is.",
     "docs/rust/PYWORD-AUDIT.md": "Seat pyword's audit of every word the Rust build shows or prints that names Python (maintainer 2026-12-05), with each hit's class and fix, read by the people building the port, and not shipped. Listed here for the reason docs/rust/GROUNDWORK.md is.",
     "docs/rust/MQR-RUNBOOK.md": "The measurement session's runbook for MQR (the queue route's one proof, v0.6.27 beta.3): working text for the person who measures, not shipped, copied into the measurement runbook by the main session. Listed here for the same reason as rust/GROUNDWORK.md.",
-    "docs/rust/LEDGER-DIFFS-REVIEW.md": "The review of the core ledger's 85 differences, each with its verdict (intended, test-only or a port bug), read by the people building the port, and not shipped. Listed here for the reason docs/rust/GROUNDWORK.md is.",
-    "MOVE-REPORT.md": "A working record of the source layout migration rehearsal, for maintainers only; not shipped."
+    "docs/rust/LEDGER-DIFFS-REVIEW.md": "The review of the core ledger's 85 differences, each with its verdict (intended, test-only or a port bug), read by the people building the port, and not shipped. Listed here for the reason docs/rust/GROUNDWORK.md is."
   }
 }

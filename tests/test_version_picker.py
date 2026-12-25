@@ -572,8 +572,7 @@ def advanced_schema_version(tree, ref=None):
             return None
         text = path.read_text(encoding="utf-8")
     else:
-        sys.path.insert(0, str(ROOT / "scripts"))
-        from move_sources import revision_path
+        from older_layout import revision_path
         name = revision_path(tree, ref, name, missing_ok=True)
         shown = subprocess.run(["git", "-C", str(tree), "show", "%s:%s" % (ref, name)], capture_output=True,
                                text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PROXY = "the advanced proxy (S7.2a3): forwarders for the class and its seams"
 

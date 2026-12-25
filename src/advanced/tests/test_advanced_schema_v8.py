@@ -31,8 +31,8 @@ from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, PromptRea
                                                    WhileRunning)
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 MARKED_7 = schema_module.MARK | 7
 KEY = "%064x" % 41
 DIGEST16 = "0123456789abcdef"
