@@ -293,7 +293,7 @@ fn a_host_plans_from_the_words_a_job_measured_and_no_others() {
 
 /// The words of one language, as the bridge's `strings` reply has them.
 fn catalog(locale: &str) -> Value {
-    let path = format!("../../../src/codex_auto_resume/locales/{locale}.json");
+    let path = format!("../../../codex_auto_resume/locales/{locale}.json");
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }

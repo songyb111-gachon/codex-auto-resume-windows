@@ -121,7 +121,7 @@ RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values(
 GUI_EXECUTABLES = {"build/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE,
                    "build/" + HOST_EXE: HOST,
                    "build/" + make_release.MCP_EXE: MCP_LAUNCHER,
-                   "src/advanced/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE}
+                   "build/advanced/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE}
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"

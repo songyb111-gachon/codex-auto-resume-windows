@@ -142,14 +142,10 @@ fn stand_in_dashboard(home: &Path) -> PathBuf {
 
 /// The real install.ps1's Open-ClosedDashboard, as the update runs it at its end.
 fn open_closed_dashboard() -> String {
-    let installer = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("..")
-        .join("build")
-        .join("rust_install")
-        .join("install.ps1");
-    let text = std::fs::read_to_string(&installer).expect("build/rust_install/install.ps1");
+    let text = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../build/rust_install/install.ps1"
+    ));
     let start = text
         .find("function Open-ClosedDashboard {")
         .expect("install.ps1 has Open-ClosedDashboard");
@@ -158,6 +154,11 @@ fn open_closed_dashboard() -> String {
         .map(|at| start + 1 + at)
         .expect("a function follows it");
     text[start..end].to_owned()
+}
+
+#[test]
+fn installer_source_contains_the_reopen_function() {
+    assert!(open_closed_dashboard().starts_with("function Open-ClosedDashboard {"));
 }
 
 /// A stand-in install.ps1: install.ps1's own helpers as the function needs them, the time this run asked the windows to

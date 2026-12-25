@@ -327,9 +327,13 @@ jobs:
           function Get-Built {
             @(Get-ChildItem build -Filter *.exe) + @(Get-ChildItem build/advanced -Filter *.exe)
           }
+          $root = (Get-Location).ProviderPath
+          function Get-BuiltName($exe) {
+            $exe.FullName.Substring($root.Length + 1).Replace('\', '/')
+          }
           $first = @{}
           foreach ($exe in Get-Built) {
-            $first["$($exe.Directory.Name)/$($exe.Name)"] = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+            $first[(Get-BuiltName $exe)] = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
           }
           $found = @($first.Keys | Sort-Object)
           if (($found -join '|') -cne ($wanted -join '|')) {
@@ -339,7 +343,7 @@ jobs:
           ./build/make_gui.ps1 | Out-Null
           ./build/make_gui.ps1 -Edition advanced | Out-Null
           foreach ($exe in Get-Built) {
-            $name = "$($exe.Directory.Name)/$($exe.Name)"
+            $name = Get-BuiltName $exe
             $second = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
             if ($first[$name] -ne $second) {
               throw "$name differs between two builds of the same source"

@@ -22,26 +22,25 @@ use std::sync::Arc;
 use car_bin::cli::{Io, Machine};
 use car_control::host::Host;
 
-fn project_root(depth: usize) -> String {
+pub fn project_root() -> PathBuf {
     if let Ok(named) = std::env::var("CODEX_AR_PROJECT_ROOT")
         && !named.is_empty()
     {
-        return named;
+        return PathBuf::from(named);
     }
     let exe = std::env::current_exe().unwrap_or_default();
     exe.ancestors()
-        .nth(depth)
+        .find(|folder| {
+            folder.join("src/auto_resume.py").is_file()
+                && folder.join(".codex-plugin/plugin.json").is_file()
+        })
         .map(PathBuf::from)
         .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
 }
 
-/// The stub's `main`: `plugs` makes the edition's plugs (the standard edition's NULL, or the advanced edition's own
-/// factory, as each edition's codex-auto-resume.exe hands car-bin), and the repository is `depth` folders above this
-/// program (`src/rust/target/release/car-core-stub.exe`: 4; the other workspace's example, one folder deeper in a workspace
-/// one folder deeper: 6).
-pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
+/// Run the stub with the edition's plug factory, reading from the project named by the shim
+/// or identified above the executable.
+pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>) {
     // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's
     // installed Codex engine or app. SAFETY: the first statement of main, before any thread exists.
     unsafe { std::env::set_var("CAR_NO_REAL_ENGINE", "1") };
@@ -67,7 +66,7 @@ pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
         std::process::exit(3);
     }
     // A thread with the stack for a deeply nested document (car_machine::stack).
-    car_machine::stack::run_deep(move || run(plugs, depth));
+    car_machine::stack::run_deep(move || run(plugs));
 }
 
 /// The shell reads what its known folders are from HKEY_LOCAL_MACHINE once, the first time it meets a path in one. With
@@ -110,12 +109,12 @@ fn sweep(folder: &std::path::Path) {
     }
 }
 
-fn run(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
+fn run(plugs: fn() -> Arc<car_bin::cli::Plugs>) {
     let arguments: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|each| each.to_string_lossy().into_owned())
         .collect();
-    let root = project_root(depth);
+    let root = project_root().to_string_lossy().into_owned();
     let host: Arc<dyn Host> = Arc::new(car_control::host::SystemHost::new(&root));
     let machine = Machine {
         host,

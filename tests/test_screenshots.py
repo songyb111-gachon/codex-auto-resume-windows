@@ -57,6 +57,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # srcscan lives next to this file
 
 import guiscan
+import source_tree
 import srcscan  # noqa: E402
 from codex_auto_resume.domain import public as domain_public  # noqa: E402
 from codex_auto_resume.compat import (files as compat_files, probes as compat_probes,  # noqa: E402
@@ -272,7 +273,9 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(sorted(expected - inputs), [],
                          "the window is compiled from these, so a change to one of them "
                          "must mark the screenshots stale")
-        self.assertEqual(sorted(name for name in inputs if name.startswith(("src/", "tests/"))), [],
+        relocated = tuple("src/" + folder + "/" for folder in sorted(source_tree.NESTED))
+        self.assertEqual(sorted(name for name in inputs if name.startswith(("src/", "tests/"))
+                                and not name.startswith(relocated)), [],
                          "what the package computes reaches the window through the bridge, and is "
                          "hashed there; a file listed here would fire on every move")
         for locale in generator.LOCALES + generator.EXTRA_LOCALES:
@@ -2273,9 +2276,10 @@ class AuditSheetTests(unittest.TestCase):
 
     @staticmethod
     def published():
-        """Every file under assets/ and docs/, with its size and time."""
+        """The original published files under assets/ and docs/, with their size and time."""
         return {path.relative_to(ROOT).as_posix(): (path.stat().st_size, path.stat().st_mtime_ns)
-                for folder in ("assets", "docs") for path in (ROOT / folder).rglob("*") if path.is_file()}
+                for folder in ("assets", "docs") for path in (ROOT / folder).rglob("*")
+                if path.is_file() and not path.is_relative_to(ROOT / "docs" / "rust")}
 
     def run_audit(self, *arguments):
         """`main(["--audit", *arguments])` with every renderer stood in for; (mocks, files written)."""

@@ -9650,5 +9650,66 @@
         "keeps": "Checks the same core and GUI sources for the removed keys."
       }
     }
+  },
+  "ci_path_followup": {
+    "decision": "maintainer 2026-12-25: \"v0.6.26에서 고정한 테스트들 수정 필요한건 해도돼\"",
+    "baseline": "4b1289e14c294e1288212da19ffbe2b956daa8b7",
+    "entries": {
+      "advanced/tests/test_advanced_autoswitch_security.py": {
+        "before": "99997815f75e669247b109d25c07c530e0d3f1b2cd2cf9a8e50b1ae7e108b394",
+        "after": "aa9ab6e1408c77810df6397697d5a16cd19e0e80ea3a735d01aa27a5c237f784",
+        "keeps": "Reads the same AdvancedAccounts.cs relative to the advanced source root and holds the same source assertions."
+      },
+      "advanced/tests/test_advanced_compact_continue.py": {
+        "before": "04e7c678ecd1b3c3ee96b996dd71a04c463a12059e209855d0542befb4eabd13",
+        "after": "b736144e88ed0d1feabac7543770b327f2629fd938fc760dfefcf4c1f2c2c3b6",
+        "keeps": "Scans the same core and advanced Python files for slash-command strings."
+      },
+      "advanced/tests/test_advanced_page_find.py": {
+        "before": "dcba0fed691d0a91f168612fef04053fd39352bb151e8aae296dcd43711fd7a7",
+        "after": "37db7869b0987dca52fcdbcf99a9a4c8bc181f5e8792cfd33a8c591757485d45",
+        "keeps": "Reads the same AdvancedFind.cs relative to the advanced source root and holds the same layout assertions."
+      },
+      "advanced/tests/test_advanced_rule_copies.py": {
+        "before": "cf0a3e7110a4bc1487f049f0e4676c2d5b41f4fc5c3e7657045ee597df7833e1",
+        "after": "7ca61cfd72ca612bebc5abe78da0ed549c47c3e60f928db71b0daae93ba1f2a7",
+        "keeps": "Reads the same AdvancedAnchor.cs beside the advanced tests and preserves both encoding checks."
+      },
+      "advanced/tests/test_advanced_steer_send.py": {
+        "before": "9c795325c4e9205be7001b8c1cf2365dc8bf957b3eb12e840a3600967e59656b",
+        "after": "7f9ee10dc545ab5c671f6e92fe2f3ffb834f6ded810e045e1a47be17f494938f",
+        "keeps": "Reads the same steer implementation sources through the relocated advanced package root."
+      },
+      "tests/test_privacy_claims.py": {
+        "before": "5ad0cdaf3a35198f89c565fd0f96685fcbf2b4e49b6a8c099c0d195787da0d8d",
+        "after": "b040bc8386e88c254135b319a5d0f65908b9ecd59e7d46b67ec660ed589be7bb",
+        "keeps": "Keeps the same source inventory and prevents the standard roots from granting an exception to the advanced package."
+      },
+      "tests/test_reproducible.py": {
+        "before": "8311f3e2e4000b39e06e86c870ea81f1f3ccc5b26bea58a04ec2e98a2cb3898b",
+        "after": "6877300afa1e2fe86481a9038534db6d70240490779c00db73ee4634b8271a4b",
+        "keeps": "Checks that the same executables are built, listed and compared twice, with their checkout-relative names in both passes."
+      },
+      "tests/test_rtl_values_kept.py": {
+        "before": "fafa8d86caf7a4feafe6acc0625807801a0763a039492ff044deb228ad5a98da",
+        "after": "278b7dd275bf3402e158d6d801b105a990c00c393709943768714523e46bb536",
+        "keeps": "Builds the same planted GUI and empty overlay in the new scanner layout and keeps both expected findings."
+      },
+      "tests/test_screenshots.py": {
+        "before": "d9d01d1523e28d335357f6dbaa1ab744f4651b95387a586e61dcddb4f2477360",
+        "after": "97c3fac13541597b673bbc15a3416f5a7a7876f534c4434bf0d335e7cc4973ba",
+        "keeps": "Keeps the window source and bridge input checks in their original source scopes and stats the same published files around an audit render."
+      },
+      "tests/test_smoke_archive.py": {
+        "before": "c653d299e9db6ed72ca55657ea01cfb31408982570135426ab8580b1b0106bae",
+        "after": "3f27a4f0207dfc5a892b8b60eb3c4646f1123a079e2ba3cf86e2e8c0d595563e",
+        "keeps": "Reads the same core, scripts, GUI and workflow inputs for the private-registry smoke guard."
+      },
+      "tests/test_structural_invariants.py": {
+        "before": "eb498f8008312f929f1fa3851602a3bb44cc28da64a4925389417dd49263b340",
+        "after": "80b695e2c94024deace344c9e1810ab27106579421d9ce123635c9ffdd2cb8a3",
+        "keeps": "Scans the same core and advanced product source files for conversation injection."
+      }
+    }
   }
 }

@@ -81,8 +81,9 @@ LISTENS = frozenset({COURIER + "api.py"})
 
 def network_allowed(relative: str) -> bool:
     """Whether `relative` (a repository path with forward slashes) is one ADVANCED_NETWORK_MODULES allows."""
-    return relative.startswith("src/advanced/src/") and any(
-        relative == allowed or (allowed.endswith("/") and relative.startswith(allowed))
+    advanced = "src/advanced/"
+    return relative.startswith(advanced + "src/") and any(
+        allowed.startswith(advanced) and (relative == allowed or (allowed.endswith("/") and relative.startswith(allowed)))
         for allowed in ADVANCED_NETWORK_MODULES)
 
 

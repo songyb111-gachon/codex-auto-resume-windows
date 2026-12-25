@@ -6,5 +6,5 @@
 mod corestub;
 
 fn main() {
-    corestub::main_with(car_bin::cli::Plugs::null, 4);
+    corestub::main_with(car_bin::cli::Plugs::null);
 }

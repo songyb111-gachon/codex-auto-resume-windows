@@ -26,19 +26,9 @@ mod corestub;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The folder whose `src` holds the advanced package: `CODEX_AR_PROJECT_ROOT`'s `advanced`, else the `advanced` five
-/// folders above this program (`src/advanced/rust/target/release/examples/car-core-stub.exe`).
+/// The source overlay shares the same repository discovery as the standard stub.
 fn advanced_root() -> PathBuf {
-    if let Ok(named) = std::env::var("CODEX_AR_PROJECT_ROOT")
-        && !named.is_empty()
-    {
-        return PathBuf::from(named).join("src").join("advanced");
-    }
-    let exe = std::env::current_exe().unwrap_or_default();
-    exe.ancestors()
-        .nth(5)
-        .map(PathBuf::from)
-        .unwrap_or_default()
+    corestub::project_root().join("src").join("advanced")
 }
 
 /// The cards' world of this stub: the product's (`product::surfaces::world`), with each hand that acts outside this
@@ -110,5 +100,5 @@ fn main() {
         }
     }
     // src/advanced/rust/target/release/examples/car-core-stub.exe: the repository is six folders up.
-    corestub::main_with(advanced_plugs, 6);
+    corestub::main_with(advanced_plugs);
 }

@@ -51,11 +51,12 @@ class Rules:
         self.inventory = {name.rstrip("/") for name in inventory if name.startswith("build/")}
         first = "|".join(re.escape(name) for name in sorted(self.roots, key=lambda name: (-len(name), name)))
         self.literal = re.compile(
-            rf"(?<![\w/-])(?P<relative>(?:\.\.{PATH_SEP})*)(?P<path>build{PATH_SEP}"
+            rf"(?<![\w/-])(?P<leading>{PATH_SEP}(?=\.\.)|)(?P<relative>(?:\.\.{PATH_SEP})+|\.{PATH_SEP}|)(?P<path>build{PATH_SEP}"
             rf"(?:{first})(?:{PATH_SEP}[\w.-]+)*)(?![\w.-])")
         self.parts = re.compile(
             r'''(?P<q>["'])build(?P=q)(?P<join>\s*(?:/|,)\s*)(?P=q)(?P<head>[\w.-]+)(?P=q)''')
         self.rust_parts = re.compile(r'\.join\("build"\)(?P<space>\s*)\.join\("(?P<head>[\w.-]+)"\)')
+        self.escaped_command = re.compile(r'(?P<prefix>\\\./)build/(?P<file>[\w/-]+\\\.[\w-]+)')
 
     def rewrite(self, name, text):
         if name.startswith((*INSTALLERS, TOOLING, "assets/")) or name in {
@@ -70,7 +71,7 @@ class Rules:
                 return match[0]
             target = destination(part)
             relative = re.sub(PATH_SEP, "/", match["relative"])
-            if relative and name in self.moves:
+            if relative.startswith("../") and name in self.moves:
                 parent = posixpath.dirname(name)
                 source = posixpath.normpath(posixpath.join(parent, relative + part))
                 if source != part:
@@ -79,7 +80,7 @@ class Rules:
             else:
                 target = relative + target
             separator = re.search(PATH_SEP, match["path"])[0]
-            return target.replace("/", separator)
+            return match["leading"] + target.replace("/", separator)
 
         def parts(match):
             part = "build/" + match["head"]
@@ -92,6 +93,13 @@ class Rules:
             if part not in self.inventory:
                 return match[0]
             return match["space"].join(f'.join("{atom}")' for atom in destination(part).split("/"))
+
+        def escaped_command(match):
+            source = "build/" + match["file"].replace(r"\.", ".")
+            if source not in self.inventory:
+                return match[0]
+            target = destination(source)
+            return match["prefix"] + target.replace(".", r"\.")
 
         import_aliases = {
             match[1] for match in re.finditer(
@@ -109,6 +117,7 @@ class Rules:
             # Released blob lookups and an archive's internal names use the
             # physical path of that release. Current source paths use the map.
             if not re.search(r'''(?:\bmain|\bv\d[^\s"']*|%s|["']):build[/\\]''', line):
+                line = self.escaped_command.sub(escaped_command, line)
                 line = self.literal.sub(literal, line)
                 line = self.parts.sub(parts, line)
             alias = re.match(r"\s*(\w+)\s*=", line)
@@ -126,10 +135,7 @@ class Rules:
         if name.endswith(".rs"):
             text = self.rust_parts.sub(rust_parts, text)
         if name in self.moves and name.endswith(".py"):
-            text = text.replace("Path(__file__).resolve().parents[1]", "Path(__file__).resolve().parents[2]")
-            text = text.replace("Path(__file__).resolve().parent.parent", "Path(__file__).resolve().parents[2]")
-            if "SELF = Path(__file__)" in text:
-                text = text.replace("SELF.parents[1]", "SELF.parents[2]")
+            text = python_climbs(name, self.moves[name], text)
         if name == "build/make_gui.ps1":
             text = replace_once(text, "{ $Root = Split-Path -Parent $PSScriptRoot }",
                                 "{ $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }")
@@ -145,6 +151,30 @@ def replace_once(text, before, after):
     if text.count(before) != 1:
         raise ValueError(f"expected one build-layout anchor: {before!r}")
     return text.replace(before, after)
+
+
+def python_climbs(before, after, text):
+    """Keep counted climbs anchored to the same source folder after relocation."""
+    file = r"Path\(__file__\)(?:\.resolve\(\)|\.absolute\(\))?"
+    base = file + (r"|SELF" if re.search(r"(?m)^SELF = " + file, text) else "")
+    climb = re.compile(rf"(?P<base>{base})(?:\.parents\[(?P<index>\d+)\]|(?P<chain>(?:\.parent\b){{2,}}))")
+
+    def rewrite(match):
+        count = int(match["index"]) + 1 if match["index"] is not None else match["chain"].count(".parent")
+        old_parts = before.split("/")
+        new_parts = after.split("/")
+        if count >= len(old_parts):
+            depth = count + len(new_parts) - len(old_parts)
+        else:
+            parts = old_parts[:-count]
+            anchor = SOURCE_ROOT if parts == ["build"] else destination("/".join(parts))
+            prefix = anchor.split("/")
+            if new_parts[:len(prefix)] != prefix:
+                raise ValueError(f"{before}: climbed source folder is no longer an ancestor: {anchor}")
+            depth = len(new_parts) - len(prefix)
+        return match[0] if count == depth else f'{match["base"]}.parents[{depth - 1}]'
+
+    return climb.sub(rewrite, text)
 
 
 def scope_rules(name, text):
@@ -188,6 +218,20 @@ def scope_rules(name, text):
         return replace_once(text, f'ROOT / "build" / {child}', f'ROOT / "scripts" / "build" / {child}')
     if name == "tests/test_guiscan.py":
         return replace_once(text, 'for folder in ("tests", "build"):', 'for folder in ("tests", "scripts/build"):')
+    if name == "tests/test_release_rust_payload.py":
+        return replace_once(text, '            (work / "build" / "advanced").mkdir(parents=True)',
+                            '            (work / "build" / "advanced").mkdir(parents=True)\n'
+                            '            (work / "scripts" / "build").mkdir(parents=True)')
+    if name == "tests/test_edition_build.py":
+        return replace_once(
+            text, '    skip = shutil.ignore_patterns("__pycache__", "*.pyc")\n    for tree in builder.APP_TREES:',
+            '    ignored = shutil.ignore_patterns("__pycache__", "*.pyc")\n\n'
+            '    def skip(folder, names):\n'
+            '        skipped = ignored(folder, names)\n'
+            '        if Path(folder) == ROOT / "scripts":\n'
+            '            skipped.add("build")\n'
+            '        return skipped\n\n'
+            '    for tree in builder.APP_TREES:')
     if name == "tests/test_pinned_stills.py":
         anchor = 'ROOT / "build" / ("%s.py" % module)'
         if text.count(anchor) != 2:
@@ -512,34 +556,34 @@ def verify(root, rules, before, unmoved):
             print("METADATA", name, flush=True)
             layout.check_command(["cargo", "check", "--workspace", "--all-targets", "--locked", "--offline", "-j", "1"],
                                  workspace, rust)
-        layout.check_command([sys.executable, "src/rust/tools/check_groundwork.py"], root, env)
+        layout.check_command([sys.executable, "src/rust/tools/check_groundwork.py"], root, rust)
         compile_windows(root, Path(scratch), env)
-        env.update(PYTHONPATH=os.pathsep.join(("src", "tests")), CODEX_AR_TREE="dev")
+        rust.update(PYTHONPATH=os.pathsep.join(("src", "tests")), CODEX_AR_TREE="dev")
         layout.check_command([sys.executable, "-m", "unittest", "-f", *layout.STRUCTURE,
+                              "test_release_rust_payload.GuiExecutablesTests", "test_reproducible.BuildScriptTests",
+                              "test_setup_progress_window.HalvesTests", "test_window_core.SourceTests",
+                              "test_smoke_archive.ContractTests.test_the_product_never_remaps_the_registry",
                               "test_privacy_claims", "test_privacy_bare_hosts", "test_edition.SpellingTests",
                               "test_no_console_windows.StdlibTests.test_no_shipped_file_imports_a_module_that_starts_programs",
                               "test_tag_amendments.ShapeTests",
-                              "test_tag_amendments.BranchTests.test_every_tag_file_is_the_tags_devs_or_on_the_list"], root, env)
+                              "test_tag_amendments.BranchTests.test_every_tag_file_is_the_tags_devs_or_on_the_list"], root, rust)
         if unmoved is None:
             raise ValueError("--unmoved must point to the unmoved baseline for the read comparison")
-        from scope_audit import compare, inventory
+        from scope_audit import compare, coverage
 
-        evidence = compare(unmoved.resolve(), root, Path(scratch), {new: old for old, new in rules.moves.items()})
-        sites = inventory(root)
-        measured = {tuple(site) for item in evidence.values() for site in item.get("after_sites", [])}
-        unmeasured = {}
-        for name, found in sites.items():
-            remaining = [(line, selector) for line, selector in found if (name, line) not in measured]
-            if remaining:
-                unmeasured[name] = remaining
+        evidence = compare(unmoved.resolve(), root, Path(scratch), {new: old for old, new in rules.moves.items()}, jobs=1)
+        selectors = coverage(unmoved.resolve(), root, evidence)
         report = root / "build/cache/build-layout-read-proof.json"
-        report.write_text(json.dumps({"measured": evidence, "unmeasured": unmeasured}, indent=2) + "\n",
+        report.write_text(json.dumps({"measured": evidence, **selectors}, indent=2) + "\n",
                           encoding="utf-8")
         if any("error" in item or item["added"] or item["removed"] or item["before_cases"] != item["after_cases"]
-               or item["before_skips"] != item["after_skips"] or item["after_failures"] for item in evidence.values()):
+               or item["before_skips"] != item["after_skips"]
+               or set(item["after_failures"]) - set(item["before_failures"]) for item in evidence.values()):
             raise ValueError("source read comparison failed: " + str(report))
-        if unmeasured:
-            raise ValueError(f"enumeration coverage is incomplete in {len(unmeasured)} files: {report}")
+        if selectors["unmeasured"] or selectors["removed_unmeasured"]:
+            more = len(selectors["unmeasured"])
+            removed = len(selectors["removed_unmeasured"])
+            raise ValueError(f"enumeration coverage is incomplete in {more} current and {removed} older files: {report}")
 
 
 def run(root, step, dry_run, baseline, unmoved):

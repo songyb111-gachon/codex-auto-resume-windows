@@ -504,7 +504,9 @@ class BuildScriptTests(unittest.TestCase):
         # host and the MCP launcher it places: build/rust_release.py GUI_EXECUTABLES), exactly.
         self.assertIn("$wanted = @(python build/rust_release.py --gui-executables | Sort-Object)", steps)
         self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", steps)
-        self.assertIn('"$($exe.Directory.Name)/$($exe.Name)"', steps)
+        self.assertIn(r"$exe.FullName.Substring($root.Length + 1).Replace('\', '/')", steps)
+        self.assertIn("$first[(Get-BuiltName $exe)]", steps)
+        self.assertIn("$name = Get-BuiltName $exe", steps)
 
 
 @unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(),

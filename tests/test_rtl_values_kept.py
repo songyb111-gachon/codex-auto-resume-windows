@@ -171,15 +171,15 @@ class SourceTests(unittest.TestCase):
         """The scan itself: a cell and a .Replace of a held value, each written bare, are found."""
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
-            gui = Path(folder) / "gui"
-            gui.mkdir()
+            gui = Path(folder) / "src" / "gui"
+            gui.mkdir(parents=True)
             (gui / "Sample.cs").write_text("\n".join([
                 'var line = new ListViewItem(When(at));',
                 'string time = ClockTime(at);',
                 'return Word("k", "{every} at {time}", "every", every).Replace("{time}", time);',
                 'string ok = S("k", "at {time}", "time", ClockTime(at)) + Mirror.Embed(When(at));']),
                 encoding="utf-8")
-            (Path(folder) / "advanced" / "gui").mkdir(parents=True)
+            (Path(folder) / "src" / "advanced" / "gui").mkdir(parents=True)
             found = bare_dates(Path(folder))
         self.assertEqual([entry.split(":")[1] for entry in found], ["1", "3"], found)
 

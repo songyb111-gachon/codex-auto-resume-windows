@@ -736,7 +736,7 @@ class TheCardOffTouchesNothingOfCodex(unittest.TestCase):
         self.assertTrue(left.exists(), "never swept beside a switch")
 
     def test_the_card_off_with_no_store_word_still_offers_delete(self):
-        source = (Path(__file__).resolve().parents[1] / "src" / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
         start = source.index("private void BuildAccounts(")
         depth, at = 0, source.index("{", start)
         for end in range(at, len(source)):

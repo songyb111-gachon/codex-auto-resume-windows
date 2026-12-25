@@ -24,6 +24,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # srcscan lives next to this file
 
+import source_tree  # noqa: E402
 import srcscan  # noqa: E402
 
 ROOT = srcscan.ROOT
@@ -221,8 +222,8 @@ class OneSenderTests(unittest.TestCase):
         neither edition ever calls it: a parent hears of its subagents in its own continuation (the advanced
         engine/subagent.py), and nothing is ever written to a subagent. No source file of either names it."""
         root = Path(__file__).resolve().parents[1]
-        named = sorted(str(path.relative_to(root)) for folder in (root / "src", root / "src" / "advanced" / "src")
-                       for path in folder.rglob("*") if path.suffix in (".py", ".ps1", ".js", ".cs")
+        named = sorted(str(path.relative_to(root)) for folder in ("src", "src/advanced/src")
+                       for path in source_tree.sources(root, folder) if path.suffix in (".py", ".ps1", ".js", ".cs")
                        and "inject_items" in path.read_text(encoding="utf-8", errors="replace"))
         self.assertEqual(named, [])
 

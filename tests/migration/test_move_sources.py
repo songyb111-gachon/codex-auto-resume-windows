@@ -9,8 +9,9 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from build_layout import Rules, destination, output_ignore
+from build_layout import Rules, destination, output_ignore, python_climbs
 import source_layout_move as move_sources
+from selection_roots import Module, SHELL_ROOT, Tree, resolve_inventory
 from source_layout_move import (COMPAT, authenticated, digest, new_path, old_path,
                           path_inventory, path_only, path_rewrite, rewrite_text, revision_path, format_workspaces,
                           read_digest, read_set_matches, same_reads_ast, released_gate_source, repository_enumeration)
@@ -19,7 +20,7 @@ from frozen_gate import judge_baseline
 
 class BuildMoveTests(unittest.TestCase):
     files = {"build/setup/Setup.cs", "build/install/install.ps1", "build/rust_install/install.ps1",
-             "build/make_release.py", "build/l10n/ko.basis.json", "build/community_check.py"}
+             "build/make_release.py", "build/l10n/ko.basis.json", "build/community_check.py", "build/make_gui.ps1"}
 
     def test_tracks_sources_separately_from_outputs_and_published_paths(self):
         rules = Rules(self.files)
@@ -37,6 +38,18 @@ class BuildMoveTests(unittest.TestCase):
         self.assertEqual(rules.rewrite("build/install/install.ps1", text), text)
         text = 'git("show", TAG + ":build/install/install.ps1")\n'
         self.assertEqual(rules.rewrite("tests/example.py", text), text)
+
+    def test_dot_relative_powershell_commands_and_their_guards_follow_the_tool(self):
+        rules = Rules(self.files)
+        source = (r"./build/make_gui.ps1 -Edition advanced" + "\n"
+                  + r".\build\make_gui.ps1" + "\n"
+                  + r're.findall(r"\./build/make_gui\.ps1(?! -Edition)", steps)' + "\n"
+                  + r"./build/dist/payload.zip" + "\n")
+        expected = (r"./scripts/build/make_gui.ps1 -Edition advanced" + "\n"
+                    + r".\scripts\build\make_gui.ps1" + "\n"
+                    + r're.findall(r"\./scripts/build/make_gui\.ps1(?! -Edition)", steps)' + "\n"
+                    + r"./build/dist/payload.zip" + "\n")
+        self.assertEqual(rules.rewrite("tests/example.py", source), expected)
 
     def test_import_directory_alias_moves_without_changing_the_output_directory(self):
         text = ('_BUILD = str(ROOT / "build")\r\n'
@@ -79,6 +92,110 @@ class BuildMoveTests(unittest.TestCase):
         text = 'root\n    .join("build")\n    .join("rust_install")\n    .join("install.ps1")\n'
         expected = 'root\n    .join("src")\n    .join("setup")\n    .join("rust")\n    .join("install.ps1")\n'
         self.assertEqual(rules.rewrite("src/rust/tests/example.rs", text), expected)
+
+    def test_manifest_relative_include_and_python_helper_parts_follow_the_installer(self):
+        rules = Rules(self.files)
+        rust = 'include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../build/rust_install/install.ps1"))'
+        self.assertEqual(rules.rewrite("src/rust/crates/car-bin/tests/fixture.rs", rust),
+                         rust.replace('build/rust_install', 'src/setup/rust'))
+        python = '_text("build", "rust_install", "install.ps1")'
+        self.assertEqual(rules.rewrite("tests/fixture.py", python),
+                         '_text("src", "setup", "rust", "install.ps1")')
+
+    def test_counted_climbs_keep_the_repo_and_the_nearer_tool_folder(self):
+        old = 'ROOT = Path(__file__).resolve().parents[2]\nHERE = Path(__file__).resolve().parent.parent\n'
+        self.assertEqual(python_climbs("build/nested/tool.py", "scripts/build/nested/tool.py", old),
+                         old.replace("parents[2]", "parents[3]"))
+
+
+class SelectionRootTests(unittest.TestCase):
+    def test_bare_workspace_names_are_found_in_shell_parts(self):
+        for sample in ('workspace=rust', 'if [ "$workspace" = rust ]; then',
+                       'tool="$root/build/tool.py"', 'case "$workspace" in rust)',
+                       "Join-Path $Root 'gui'", 'workspace: [rust, advanced/rust]'):
+            with self.subTest(sample=sample):
+                self.assertIsNotNone(SHELL_ROOT.search(sample))
+
+    def test_temp_directory_and_unchanged_repo_roots_are_distinguished(self):
+        module = Module(None, "tests/sample.py", """
+from tempfile import TemporaryDirectory
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+with TemporaryDirectory() as folder:
+    Path(folder).glob("*.txt")
+(ROOT / "docs").glob("*.md")
+""")
+        roots = [next(iter(site[2])) for site in module.selectors().values()]
+        self.assertEqual([(root.kind, root.path) for root in roots],
+                         [("temporary", "."), ("repository", "docs")])
+
+    def test_an_inherited_fixture_uses_the_constructor_argument(self):
+        module = Module(None, "tests/sample.py", """
+import tempfile
+from pathlib import Path
+class Scratch:
+    def __init__(self, root):
+        self.directory = root / "home"
+class Case:
+    def setup(self):
+        self.scratch = Scratch(Path(tempfile.mkdtemp()))
+class Inherited(Case):
+    def probe(self):
+        self.scratch.directory.glob("*.txt")
+""")
+        site, = module.selectors().values()
+        root, = site[2]
+        self.assertEqual((root.kind, root.path), ("temporary", "home"))
+
+    def test_fixture_methods_and_literal_folder_choices_are_resolved(self):
+        module = Module(None, "tests/sample.py", """
+import tempfile
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+class Case:
+    def setup(self):
+        self.root = Path(tempfile.mkdtemp())
+    def home(self):
+        return self.root / "home"
+    @property
+    def state(self):
+        return self.home() / "config"
+    def probe(self):
+        self.state.glob("*.sqlite")
+for edition in ("standard", "advanced"):
+    (ROOT / "fixtures" / edition).glob("*.json")
+""")
+        local, checkout = module.selectors().values()
+        self.assertEqual({(root.kind, root.path) for root in local[2]}, {("temporary", "home/config")})
+        self.assertEqual({root.path for root in checkout[2]}, {"fixtures/standard", "fixtures/advanced"})
+
+    def test_comprehensions_use_their_own_root_bindings(self):
+        module = Module(None, "tests/sample.py", """
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+folder, bare = (ROOT / "outside", ROOT)
+files = [path for folder in (bare / "one", bare / "two") for path in folder.rglob("*.py")]
+""")
+        site, = module.selectors().values()
+        self.assertEqual({root.path for root in site[2]}, {"one", "two"})
+
+    def test_readable_narrowing_and_deleted_selectors_stay_open(self):
+        with tempfile.TemporaryDirectory() as folder:
+            before, after = (Path(folder) / name for name in ("before", "after"))
+            common = {"tests/probe.py", "doc/a.md", "doc/b.md"}
+            for root in (before, after):
+                source = root / "tests/probe.py"
+                source.parent.mkdir(parents=True)
+                body = '(ROOT / "doc").glob("*.md")\n(ROOT / "doc").rglob("*.md")\n'
+                if root == after:
+                    body = '(ROOT / "doc").glob("a.md")\n'
+                source.write_text('from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n' + body,
+                                  encoding="utf-8")
+            with mock.patch.object(move_sources, "names", return_value=sorted(common)):
+                settled, removed, deltas = resolve_inventory(before, after, {"tests/probe.py": [(3, "glob")]})
+            self.assertEqual(settled, {})
+            self.assertEqual(removed, {"tests/probe.py": [(4, "rglob")]})
+            self.assertEqual(deltas["tests/probe.py"][0]["removed"], ["doc/b.md"])
 
 
 class MoveTests(unittest.TestCase):

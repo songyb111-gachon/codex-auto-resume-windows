@@ -216,7 +216,7 @@ class GuiExecutablesTests(unittest.TestCase):
     def test_each_is_one_the_archive_ships(self):
         self.assertEqual(sorted(rust_release.GUI_EXECUTABLES), sorted([
             "build/CodexAutoResumeSettings.exe", "build/CodexAutoResume.exe", "build/codex-auto-resume-mcp.exe",
-            "advanced/CodexAutoResumeSettings.exe"]))
+            "build/advanced/CodexAutoResumeSettings.exe"]))
         shipped = {"payload/" + make_release.GUI_EXE, rust_release.HOST, rust_release.MCP_LAUNCHER}
         self.assertEqual(set(rust_release.GUI_EXECUTABLES.values()), shipped)
         for name in rust_release.GUI_EXECUTABLES:
@@ -247,8 +247,7 @@ class GuiExecutablesTests(unittest.TestCase):
                 "for name in %r:\n    print(name)\n" % (list(rust_release.GUI_EXECUTABLES),), encoding="utf-8")
             (work / "build" / "make_gui.ps1").write_text("Write-Output 'built'\n", encoding="utf-8")
             for name in files:
-                folder = work / "build" / ("advanced" if name.startswith("src/advanced/") else "")
-                (folder / name.split("/")[-1]).write_bytes(b"MZ " + name.encode("ascii"))
+                (work / name).write_bytes(b"MZ " + name.encode("ascii"))
             (work / "step.ps1").write_text("$ErrorActionPreference = 'stop'\n" + "\n".join(lines) + "\n",
                                            encoding="utf-8")
             env = dict(os.environ)

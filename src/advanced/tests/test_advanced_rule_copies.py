@@ -7,7 +7,7 @@ import unittest
 
 from codex_auto_resume_advanced.engine import anchor
 
-ANCHOR_WINDOW = Path(__file__).resolve().parents[1] / "src" / "gui" / "AdvancedAnchor.cs"
+ANCHOR_WINDOW = Path(__file__).resolve().parents[1] / "gui" / "AdvancedAnchor.cs"
 
 
 class AnchorTimeEncoding(unittest.TestCase):

@@ -198,12 +198,23 @@ class SourceTests(unittest.TestCase):
         # From 6fdd5812e (v0.6.29, decision words0629, seat l10n): twenty-four sentences of strings.json are the catalog's
         # reviewed ones, no key added, taken away or moved - words the window looks up by key; every other bridge golden is
         # still 0622dbeb3's.
-        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("6fdd5812e", ["tests/golden/bridge"])):
-            done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
-                                  timeout=60, creationflags=NO_WINDOW)
-            if done.returncode not in (0, 1):
-                self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
-            self.assertEqual(done.returncode, 0, "%s changed since %s" % (" ".join(paths), base))
+        consumer = "tests/test_consumer_fields.py"
+        base = subprocess.run(["git", "show", "5484fb714:" + consumer], cwd=ROOT, capture_output=True,
+                              timeout=60, creationflags=NO_WINDOW)
+        if base.returncode:
+            self.skipTest("git could not compare with the seat's base: " + base.stderr.decode(errors="replace")[-200:])
+        expected = re.sub(rb"(?<![\w/-])(gui|rust)/", rb"src/\1/", base.stdout)
+        expected = expected.replace(b' / "gui"', b' / "src" / "gui"')
+        old_job = b"build" + b"/motion_window.py"
+        render_job = ROOT / "build" / "motion_window.py"
+        expected = expected.replace(old_job, render_job.relative_to(ROOT).as_posix().encode("ascii"))
+        self.assertEqual((ROOT / consumer).read_bytes().replace(b"\r\n", b"\n"), expected, consumer)
+
+        done = subprocess.run(["git", "diff", "--quiet", "6fdd5812e", "--", "tests/golden/bridge"], cwd=ROOT,
+                              capture_output=True, timeout=60, creationflags=NO_WINDOW)
+        if done.returncode not in (0, 1):
+            self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
+        self.assertEqual(done.returncode, 0, "tests/golden/bridge changed since 6fdd5812e")
 
 
 PROBE = r"""

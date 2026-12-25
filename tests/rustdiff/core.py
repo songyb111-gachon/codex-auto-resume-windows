@@ -61,9 +61,9 @@ def build_rest() -> None:
     `codex-auto-resume.exe` (S7.3d), with its measurement program `codex-auto-resume-measure` (seat mwhelper)."""
     environment = dict(os.environ)
     environment.setdefault("CARGO_BUILD_JOBS", "4")
-    subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(CRATE.parents[1] / "Cargo.toml")],
+    subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(ROOT / "src" / "rust" / "Cargo.toml")],
                    env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
-    advanced = CRATE.parents[2] / "advanced" / "rust" / "Cargo.toml"
+    advanced = ROOT / "src" / "advanced" / "rust" / "Cargo.toml"
     if advanced.is_file():
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv", "--example", "advprobe",
                         "--example", "advstore", "--example", "advcodex", "--example", "advfake", "--example", "advreport",

@@ -40,7 +40,7 @@ from codex_auto_resume_advanced.vocabulary import (Actor, ArmingWarning, Measure
                                                    Verdict)
 from test_engine import T1  # noqa: E402
 
-ADVANCED_SRC = Path(ac.ROOT) / "advanced" / "src" / "codex_auto_resume_advanced"
+ADVANCED_SRC = Path(ac.ROOT) / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 WORDS = "Also: end your reply with the single word ok."
 # The pipe's own steer, before any test replaces it.
 REAL_STEER = ipc.steer_turn

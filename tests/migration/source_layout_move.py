@@ -973,6 +973,7 @@ def gate_inputs(root, listing, *, audit=True):
         if path != destination and (root / path).exists():
             problems.append(f"{path}: old frozen path still exists")
     build_edits = prior_layout_text(root, listing.get("build_followup"), locations, current, problems)
+    ci_edits = prior_layout_text(root, listing.get("ci_path_followup"), locations, current, problems)
     source_edits = prior_layout_text(root, listing.get("source_scope_followup"), locations, current, problems)
     found, recovered = judge_layout(listing, tagged, old, current, names(root, baseline))
     inventory = path_inventory(names(root, baseline))
@@ -1066,7 +1067,7 @@ def gate_inputs(root, listing, *, audit=True):
                 actual = older
             if not path_only(originals[path], actual, path, layout["compat"], inventory):
                 found.append(f"{path}: standards text differs beyond paths")
-    return locations, problems + found, build_edits | source_edits | recovered
+    return locations, problems + found, build_edits | ci_edits | source_edits | recovered
 
 
 def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
