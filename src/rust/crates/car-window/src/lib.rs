@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod app;
+mod bootstrap;
 pub mod bridge;
 pub mod compat;
 pub mod data;

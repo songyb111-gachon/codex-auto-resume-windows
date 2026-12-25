@@ -11,9 +11,9 @@ use std::{
 
 pub const VARIABLE: &str = "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP";
 pub const LINE: &str = "setup: start ";
-const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
-const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
-const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
+pub const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
+pub const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
+pub const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 const COMPAT: &str = "__COMPAT_LAYER";
 
 pub struct Start {
@@ -280,6 +280,46 @@ mod tests {
         );
         assert_eq!(env.len(), 3);
         assert!(!env.iter().any(|(_, v)| v == "old"));
+    }
+    /// Every word the Dashboard's own gate refused before this one took its place.
+    #[test]
+    fn each_word_and_each_folder_on_the_way_is_held() {
+        let g = gate("-Pick 0.6.22 -Edition Standard -Force -DeleteSavedAccounts");
+        let temp = Path::new(r"D:\Example Folder");
+        let good = format!(
+            r"{}\codex-auto-resume-{}\unpacked\Release.1\Setup.exe -Handover another -Edition standard -SkipStartup -AllowEditionChange -DeleteSavedAccounts",
+            temp.display(),
+            g.token()
+        );
+        let plan = g.program(&good, temp, |_, _| true).unwrap();
+        assert_eq!(
+            plan.argv()[1..].join(" "),
+            good.split_once(".exe ").unwrap().1
+        );
+        assert_ne!(plan.flags() & car_platform::spawn::CREATE_NO_WINDOW, 0);
+        for (from, to) in [
+            (g.token(), "different"),
+            ("Release.1", ".."),
+            ("Release.1", "x."),
+            (r"Release.1\Setup.exe", r"Release.1\..\Setup.exe"),
+            ("Setup.exe", "Setup.exe."),
+            ("Setup.exe", "other.cmd"),
+            ("Setup.exe", "setup:app.exe"),
+            ("another", "update"),
+            ("standard", "advanced"),
+            ("-SkipStartup", "-Unknown"),
+            ("-AllowEditionChange", "-SkipStartup"),
+        ] {
+            let bad = good.replace(from, to);
+            assert!(g.program(&bad, temp, |_, _| true).is_none(), "{bad}");
+        }
+        let there = |p: &Path, _: bool| !p.ends_with("Release.1");
+        assert!(g.program(&good, temp, there).is_none());
+        let kept = gate("-Pick 0.6.22 -Edition Standard -Force");
+        let good = good.replace(g.token(), kept.token());
+        assert!(kept.program(&good, temp, |_, _| true).is_none());
+        let good = good.replace(" -DeleteSavedAccounts", "");
+        assert!(kept.program(&good, temp, |_, _| true).is_some());
     }
     #[test]
     fn once_only_and_a_refusal_has_no_retry() {

@@ -33,7 +33,7 @@ pub fn run(kind: &str) -> i32 {
         return 1;
     };
     let words = look::Look::read(&home).words(false);
-    live::present(Window::new(flow, words), None, |f, updates| {
+    live::present(Window::new(flow, words), |f, updates| {
         relay(io::stdin().lock(), &f.facts.from, &f.facts.version, |s| {
             updates.line(s)
         })

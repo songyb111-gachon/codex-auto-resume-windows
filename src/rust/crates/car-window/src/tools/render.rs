@@ -108,19 +108,9 @@ pub(super) fn show(j: &Json, view: &View<'_>, answers: &Answers) -> Option<Dialo
             reading: &mut reading,
             saving: &mut saving,
             close: false,
-            progress: None,
             cursor: None,
         };
         tool.turn(&mut t);
-        if let Some(at) = t.progress
-            && let Some(id) = dialog.progress
-        {
-            dialog
-                .tree
-                .change::<car_ui::chrome::Spoken<car_ui::controls::progress::Progress>>(id, |p| {
-                    p.0.set(&input.clock, at)
-                });
-        }
         if j["waiting"] == true {
             break;
         }
@@ -196,10 +186,9 @@ mod tests {
             dialog["row"] = row.parse().unwrap();
             dialog["listing"]="version: 0.6.24 standard offered newer,release,kept\nversions: listed 0.6.23 standard - v0.6.2 v0.6.11-alpha".into();
             dialog["selected"] = 0.into();
-            dialog["lines"]="Downloading v0.6.24\nprogress: download 2/3\npick: offered newer,release,kept\npick: installed 0.6.24 standard".into();
             dialog["code"] = 0.into();
             let mut notes = vec![];
-            for phase in [None, Some("confirm"), Some("progress"), Some("finished")] {
+            for phase in [None, Some("confirm")] {
                 if let Some(s) = phase {
                     if kind != "versions" {
                         break;
@@ -208,7 +197,6 @@ mod tests {
                 }
                 let d = render_dialog(Frame(&frame), &mut view, &answers, &mut notes).unwrap();
                 assert!(!d.name().is_empty() && d.tree.holds(d.close));
-                assert_eq!(d.progress.is_some(), phase == Some("progress"));
             }
             assert!(notes.is_empty(), "{notes:?}");
         }

@@ -169,7 +169,7 @@ fn refuse(home: &Path, where_: &str) -> i32 {
         w.log.push_str(where_)
     }
     w.focus = Some(crate::window::Action::Forward);
-    let _ = live::present(w, None, |_, _| NOT_STARTED);
+    let _ = live::present(w, |_, _| NOT_STARTED);
     1
 }
 
@@ -203,7 +203,7 @@ pub fn run(named: &str, parent: Option<i32>) -> i32 {
     };
     car_platform::setup::wait_parent(parent as u32);
     let w = window(&home);
-    let result = live::present(w, None, move |flow, updates| {
+    let result = live::present(w, move |flow, updates| {
         uninstall(&home, &script, &flow, updates)
     });
     tidy(beside, &temp);
