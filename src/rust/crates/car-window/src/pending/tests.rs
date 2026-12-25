@@ -1,0 +1,350 @@
+use super::*;
+use crate::{
+    actions::tests::*,
+    data::{Read, tests::golden},
+    page::{Ask, Book, ResultOf},
+};
+use car_machine::json::Value;
+use car_surface::wire::{Part, PendingRow};
+use car_ui::{
+    controls::{Control, Input, Key as ButtonKey},
+    dialog::Outcome,
+    list::Context,
+};
+
+#[test]
+fn pending_layout_and_destructive_default() {
+    let d = data("pending");
+    matrix(true, |layout, setter, skin| {
+        let mut book = Book::default();
+        let shell = mount(layout, &d, &mut book);
+        audit(&shell, layout, skin);
+        assert_eq!(
+            shell.tree.pixels(shell.nodes.id("records.card").unwrap()).h,
+            shell
+                .tree
+                .pixels(shell.nodes.id("pending.explain").unwrap())
+                .h
+        );
+        assert_eq!(
+            shell.nodes.key(shell.nodes.stops[6]),
+            Some("pending.rescan")
+        );
+        let mut changed = data("pending");
+        if let Part::Got(rows) = &mut changed.snapshot.as_mut().unwrap().pending {
+            for row in rows {
+                let mut m = row.record().to_row().clone();
+                let mut overlays = crate::display::items(&m, "overlays").to_vec();
+                overlays.push("codex_changed".into());
+                m.insert("overlays".into(), Value::Array(overlays));
+                *row = PendingRow::read(Value::Object(m)).unwrap();
+            }
+        }
+        audit(&mount(layout, &changed, &mut Book::default()), layout, skin);
+        book.send(Message::Press("pending.cancel_recovery"), &d);
+        let mut d = data("pending");
+        book.flush(&mut d, 0);
+        let (_, _, Ask::Dialog(make)) = book.dialogs.pop_front().unwrap() else {
+            panic!()
+        };
+        let q = make(setter, layout.measure, layout.room, skin).unwrap();
+        assert_eq!(q.focus, q.cancel);
+        assert_ne!(q.default, q.accept);
+        check_dialog(&q, setter, skin, layout.measure);
+    })
+}
+#[test]
+fn loading_failure_and_empty_are_distinct_and_bad_ground_fails() {
+    matrix(true, |layout, _, skin| {
+        let mut d = Data::new();
+        d.page = "pending".into();
+        let mut book = Book::default();
+        let mut s = mount(layout, &d, &mut book);
+        let id = s.nodes.id("records.empty").unwrap();
+        for word in ["status.loading", "pending.unavailable", "pending.empty"] {
+            match word {
+                "pending.unavailable" => {
+                    d.complete(Read::Dashboard, Err(crate::bridge::Error::Lost), 1)
+                }
+                "pending.empty" => {
+                    d.complete(Read::Dashboard, golden("dashboard"), 2);
+                    d.snapshot.as_mut().unwrap().pending = Part::Got(vec![])
+                }
+                _ => {}
+            }
+            book.update(&mut view(&mut s, &d, layout));
+            s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+            assert_eq!(list(&s).wait.waiting(), word == "status.loading");
+            assert_eq!(
+                s.tree.get::<car_ui::list::Empty>(id).unwrap().name(),
+                d.word(layout.locale, word)
+            );
+            audit(&s, layout, skin);
+        }
+        let id = s.nodes.id(LIST).unwrap();
+        assert!(
+            seated(&s.tree, id, s.page, layout, skin)
+                .iter()
+                .any(|s| s.contains("wrong list ground"))
+        );
+    })
+}
+fn row(i: usize) -> PendingRow {
+    PendingRow::read(Value::Object(map(&format!(r#"{{"interruption_id":"{i}","thread_id":"t{i}","code":"scheduled","eligible_at":1800000020,"recovery_attempts":19,"attempt_limit":6}}"#)))).unwrap()
+}
+#[test]
+fn selection_focus_top_and_cancel_follow_identity_across_refresh_and_remount() {
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got((0..60).map(row).collect());
+        let mut b = Book::default();
+        let mut s = mount(layout, &d, &mut b);
+        let id = s.nodes.id(LIST).unwrap();
+        s.nodes.focused = Some(id);
+        let mut v = view(&mut s, &d, layout);
+        let at = table::at(&v, id);
+        v.tree.change::<List>(id, |l| {
+            assert_eq!(l.rows()[0].cells[4], "19/6");
+            table::select(l, at, Some("35"));
+            l.modified(at, ButtonKey::Down, true, false);
+            Some(Change::Look)
+        });
+        let top = t_top(&v);
+        b.input(
+            &Event::Key(car_platform::ui::window::Key {
+                code: 38,
+                held: car_platform::ui::window::Held {
+                    control: true,
+                    ..Default::default()
+                },
+                down: true,
+                again: false,
+            }),
+            Some(LIST),
+            &mut v,
+        );
+        b.send(Message::Press("pending.cancel_recovery"), &d);
+        b.flush(&mut d, 0);
+        let (owner, tag, _) = b.dialogs.pop_front().unwrap();
+        d.snapshot.as_mut().unwrap().pending = Part::Got((1..60).map(row).collect());
+        d.snapshot_revision += 1;
+        b.update(&mut view(&mut s, &d, layout));
+        assert_eq!(t_top(&view(&mut s, &d, layout)), top);
+        s = mount(layout, &d, &mut b);
+        assert_eq!(list(&s).selected().unwrap().key, "35");
+        assert_eq!(list(&s).focused().unwrap().key, "35");
+        assert_eq!(t_top(&view(&mut s, &d, layout)), top);
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row(9)]);
+        d.snapshot_revision += 1;
+        b.update(&mut view(&mut s, &d, layout));
+        s = mount(layout, &d, &mut b);
+        assert!(list(&s).selected().is_none());
+        for _ in 0..2 {
+            b.deliver(
+                owner,
+                Message::Answered(tag, ResultOf::Dialog(Outcome::Accept, None)),
+                &d,
+            )
+        }
+        b.flush(&mut d, 0);
+        let calls = d.drain();
+        assert_eq!(calls.len(), 1);
+        let (Read::Page(n), call) = &calls[0] else {
+            panic!()
+        };
+        assert_eq!(call.argument, r#"{"interruption_id":"35"}"#);
+        d.page = "overview".into();
+        let _ = mount(layout, &d, &mut b);
+        b.reply(*n, golden("cancel"), &mut d);
+        b.flush(&mut d, 0);
+        assert_eq!(
+            d.drain().iter().map(|p| p.0).collect::<Vec<_>>(),
+            [Read::Dashboard]
+        );
+    })
+}
+fn t_top(v: &View<'_>) -> String {
+    use car_ui::list::providers::{Part, Providers};
+    let mut p = Providers::default();
+    let (nodes, _) = p.read(v.tree, v.clock, "", None, v.room.flow);
+    nodes
+        .iter()
+        .find_map(|n| match p.target(n.key) {
+            Some((_, Part::Row(k))) if n.shown.h > 0 => Some(k.clone()),
+            _ => None,
+        })
+        .unwrap()
+}
+#[test]
+fn external_request_checks_both_ids_waits_and_is_spent() {
+    let mut d = data("pending");
+    let first = match &d.snapshot.as_ref().unwrap().pending {
+        Part::Got(rows) => rows[0].record().to_row(),
+        _ => panic!(),
+    };
+    let id = text(first, "interruption_id").unwrap().to_owned();
+    d.row_request = Some(format!(
+        "once_words:{id}:{}",
+        text(first, "thread_id").unwrap()
+    ));
+    let mut p = Pending::default();
+    let mut out = vec![];
+    d.busy.change(false, true);
+    p.receive(Message::Tick, &d, &mut out);
+    assert!(out.is_empty());
+    d.busy.change(false, false);
+    for _ in 0..2 {
+        p.receive(Message::Tick, &d, &mut out)
+    }
+    assert!(
+        matches!(&out[..],[Effect::Tool("once_words",Value::Object(r))] if text(r,"interruption_id")==Some(&id))
+    );
+    d.row_request = Some(format!("message:{id}:22222222-2222-7222-8222-222222222222"));
+    d.snapshot_revision += 1;
+    p.receive(Message::Tick, &d, &mut out);
+    assert_eq!(out.len(), 1);
+}
+#[test]
+fn held_gate_reason_once_words_and_menu_ignore_the_switch() {
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending=Part::Got(vec![PendingRow::read(Value::Object(map(r#"{"interruption_id":"r","thread_id":"t","hold":"account_changed","gates":{"consent":["BLOCK","observe_only"],"engine_compatible":["WAIT","held"]},"once_words":true,"code":"scheduled"}"#))).unwrap()]);
+        let mut s = mount(layout, &d, &mut Book::default());
+        let g = s
+            .tree
+            .get::<Gates>(s.nodes.id("pending.gates").unwrap())
+            .unwrap();
+        assert_eq!(g.checks.rows.len(), 13);
+        assert_eq!(
+            g.checks.body,
+            format!(
+                "{}\n{}",
+                d.word("en", "why.account_changed"),
+                d.word("en", "explain.once_words")
+            )
+        );
+        let v = view(&mut s, &d, layout);
+        let id = v.nodes.id(LIST).unwrap();
+        let at = table::at(&v, id);
+        v.tree.change::<List>(id, |l| {
+            let p = car_platform::ui::Point::new(at.rect.x + 20., at.rect.y + l.header + 10.);
+            assert_eq!(
+                l.context(at, Context::Double(p)),
+                Some(Hit::Menu("r".into()))
+            );
+            assert_eq!(
+                l.context(
+                    at,
+                    Context::Double(car_platform::ui::Point::new(at.rect.end_x() - 20., p.y))
+                ),
+                None
+            );
+            assert_eq!(
+                l.handle(at, Input::KeyDown(ButtonKey::Space)).event,
+                Some(Hit::Toggle("r".into()))
+            );
+            assert_eq!(l.handle(at, Input::KeyDown(ButtonKey::Space)).event, None);
+            None
+        });
+    });
+}
+
+fn key(code: u16) -> Event {
+    Event::Key(car_platform::ui::window::Key {
+        code,
+        held: Default::default(),
+        down: true,
+        again: false,
+    })
+}
+#[test]
+fn popup_keyboard_opens_the_right_branch_and_issues_once() {
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row(0), row(1)]);
+        let mut book = Book::default();
+        let mut s = mount(layout, &d, &mut book);
+        s.nodes.focused = s.nodes.id(LIST);
+        for k in [40, 93, 39, 13] {
+            assert!(
+                book.input(&key(k), Some(LIST), &mut view(&mut s, &d, layout)),
+                "{k}"
+            );
+        }
+        book.flush(&mut d, 0);
+        let calls = d.drain();
+        assert_eq!(calls.len(), 1);
+        let (_, call) = &calls[0];
+        assert_eq!(call.command, "postpone");
+        assert_eq!(
+            call.argument,
+            r#"{"interruption_id":"1","thread_id":"t1","preset":"30_minutes"}"#
+        );
+    })
+}
+#[test]
+fn job_targets_the_rows_and_menu_and_uses_the_pinned_answer() {
+    use car_ui::render_job::Misses;
+    matrix(false, |layout, _, _| {
+        let d = data("pending");
+        let mut book = Book::default();
+        let mut s = mount(layout, &d, &mut book);
+        let before = s.tree.pixels(s.nodes.id(LIST).unwrap());
+        let misses = Misses::default();
+        let a = Answers::read(
+            &r#"[{"command":"retry-now","reply":{"ok":true,"result":{"usage_check":"asked"}}}]"#
+                .parse()
+                .unwrap(),
+            &misses,
+        );
+        let mut notes = vec![];
+        for raw in [
+            r#"{"selected":{"pending":0},"hover":"menu.0","menu":{"at":"task.0","appear_ms":80},"explain":{"notches":1}}"#,
+            r#"{"menu":{"close_ms":34},"selected":{"pending":0},"hover":"task.0"}"#,
+        ] {
+            book.render(
+                Frame(&raw.parse().unwrap()),
+                &mut view(&mut s, &d, layout),
+                &a,
+                &mut notes,
+            );
+            s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+            let rect = |name| s.tree.pixels(s.nodes.id(name).unwrap());
+            assert!(rect("task.0").y > before.y);
+            assert!(rect("menu.0").w > 0);
+            assert_eq!(before, rect(LIST));
+        }
+        let raw = r#"{"selected":{"pending":0},"answered":"retry-now"}"#;
+        book.render(
+            Frame(&raw.parse().unwrap()),
+            &mut view(&mut s, &d, layout),
+            &a,
+            &mut notes,
+        );
+        assert!(notes.is_empty() && misses.all().is_empty());
+        assert_eq!(
+            s.tree
+                .get::<Label>(s.nodes.id("pending.note").unwrap())
+                .unwrap()
+                .name(),
+            d.word("en", "retry.checking_usage")
+        );
+    })
+}
+#[test]
+fn tick_rewrites_only_the_countdown_until_a_new_read() {
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row(1)]);
+        let mut b = Book::default();
+        let mut s = mount(layout, &d, &mut b);
+        let mut cells = list(&s).rows()[0].cells.clone();
+        d.now += 21.;
+        b.send(Message::Tick, &d);
+        b.update(&mut view(&mut s, &d, layout));
+        assert_ne!(cells[3], d.word("en", "pending.due"));
+        cells[3] = d.word("en", "pending.due");
+        assert_eq!(cells, list(&s).rows()[0].cells);
+        assert!(d.drain().is_empty());
+    })
+}
