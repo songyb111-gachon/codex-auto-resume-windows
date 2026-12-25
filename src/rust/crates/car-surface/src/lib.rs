@@ -32,4 +32,12 @@ pub mod pyurl;
 pub mod seam;
 pub mod speech;
 pub mod tray;
+pub mod wire;
 pub use car_machine::domain::usage;
+
+// Keep the window views independent of the popup implementation while sharing its key.
+impl wire::StatusSnapshot {
+    pub fn edition_extra(&self) -> Option<&car_machine::json::Value> {
+        self.as_map().get(popup::model::EXTRA)
+    }
+}

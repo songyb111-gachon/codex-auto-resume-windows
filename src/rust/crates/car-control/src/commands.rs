@@ -1,80 +1,69 @@
 //! `controlcli.dispatch`'s commands, each answered as the reference answers it.
 //!
-//! `run` holds the quiet ones (S5.1a): read from the state, the settings, the store, Codex's files and the
-//! vocabulary (or, for the few that write, written to the settings and the files beside the state). `acting` holds
-//! the rest (S5.1b): the ones that change a recovery (`control.actions`), start or stop the watcher, write the
-//! sign-in entry or the power action, signal the icon (`demo`), or ask what the watcher's rules (`rescan`,
-//! `detection-check`), the registry (`compat*`) or this PC's records (`own-report`, `diagnostics`) answer. What acts
-//! on the machine goes through [`Host`](crate::host::Host).
+//! The match is exhaustive. The bridge deals with names supplied by a plug.
+//! Machine actions go through [Host](crate::host::Host).
 
 use car_machine::json::{Map, Str, Value};
 
-use crate::bridge::{GENERIC_ERROR, flag, ok_with, statistics_days};
+use crate::bridge::{Command, GENERIC_ERROR, Given, Reply, flag, given, statistics_days};
 use crate::error::{ControlError, Failure, Res};
 use crate::layer::Control;
-
-fn object(pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::from(key), value);
-    }
-    Value::Object(map)
-}
 
 fn field<'a>(payload: &'a Map, name: &str) -> &'a Value {
     static NULL: Value = Value::Null;
     payload.get(name).unwrap_or(&NULL)
 }
 
-/// One command: its reply, or None for a command this module has none of (the bridge says `unknown command`).
-pub fn run(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>> {
+pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
     let reply = match command {
-        "status" => ok_with("status", control.get_status()?),
-        "settings" => ok_with("settings", Value::Object(control.get_settings()?)),
-        "describe" => ok_with("schema", Value::Array(control.describe_settings())),
-        "defaults" => ok_with("settings", Value::Object(control.restore_defaults()?)),
-        "strings" => ok_with_pairs(strings(control)?),
-        "pending" => {
+        Command::Status => Reply::named("status", control.get_status()?),
+        Command::Settings => Reply::named("settings", Value::Object(control.get_settings()?)),
+        Command::Describe => Reply::named("schema", Value::Array(control.describe_settings())),
+        Command::Defaults => Reply::named("settings", Value::Object(control.restore_defaults()?)),
+        Command::Strings => Reply::Whole(strings(control)?),
+        Command::Pending => {
             let labels = control.labels();
-            ok_with(
+            Reply::named(
                 "pending",
                 Value::Array(control.list_pending(false, labels.as_ref())?),
             )
         }
-        "pending-all" => ok_with("pending", Value::Array(control.list_pending(true, None)?)),
-        "history" => {
-            let labels = control.labels();
-            ok_with("history", Value::Array(control.history(labels.as_ref())?))
+        Command::PendingAll => {
+            Reply::named("pending", Value::Array(control.list_pending(true, None)?))
         }
-        "failure-seen" => ok_with("result", control.acknowledge_failure(None, false)?),
-        "plugin-copy" => ok_with("result", control.plugin_copy()),
-        "state-access" => ok_with("result", control.state_access()),
-        "host-app" => ok_with("result", control.host_app()?),
-        "dashboard" => dashboard(control)?,
-        "update" => ok_with(
+        Command::History => {
+            let labels = control.labels();
+            Reply::named("history", Value::Array(control.history(labels.as_ref())?))
+        }
+        Command::FailureSeen => Reply::named("result", control.acknowledge_failure(None, false)?),
+        Command::PluginCopy => Reply::named("result", control.plugin_copy()),
+        Command::StateAccess => Reply::named("result", control.state_access()),
+        Command::HostApp => Reply::named("result", control.host_app()?),
+        Command::Dashboard => dashboard(control)?,
+        Command::Update => Reply::named(
             "settings",
             Value::Object(control.update_settings(&Value::Object(payload.clone()))?),
         ),
-        "timeline" => ok_with(
+        Command::Timeline => Reply::named(
             "result",
             control.timeline(field(payload, "interruption_id"))?,
         ),
-        "statistics" => {
+        Command::Statistics => {
             let days = statistics_days(payload)?;
-            ok_with("result", control.statistics(days.as_ref())?)
+            Reply::named("result", control.statistics(days.as_ref())?)
         }
-        "check-setting" => ok_with(
+        Command::CheckSetting => Reply::named(
             "result",
             control.check_setting(field(payload, "name"), field(payload, "value"))?,
         ),
-        "conversation-message" => {
+        Command::ConversationMessage => {
             // The text is named even to take it away - null - so a request that forgot it is refused.
-            if !payload.contains_key("text") {
+            if matches!(given(payload, "text"), Given::Absent) {
                 return Err(Failure::Control(ControlError::plain(
                     "a custom message has to be text",
                 )));
             }
-            ok_with(
+            Reply::named(
                 "result",
                 control.set_conversation_message(
                     field(payload, "thread_id"),
@@ -82,7 +71,7 @@ pub fn run(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>
                 )?,
             )
         }
-        "preview-continuation" => ok_with(
+        Command::PreviewContinuation => Reply::named(
             "result",
             control.preview_continuation(
                 field(payload, "category"),
@@ -91,22 +80,23 @@ pub fn run(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>
                 field(payload, "once_words"),
             )?,
         ),
-        "home-suggestion" => ok_with("result", control.home_suggestion()?),
-        "home-dismiss" => ok_with(
+        Command::HomeSuggestion => Reply::named("result", control.home_suggestion()?),
+        Command::HomeDismiss => Reply::named(
             "result",
             control.dismiss_home_suggestion(field(payload, "path"))?,
         ),
-        "logs" => {
-            let limit = payload.get("limit").cloned().unwrap_or(Value::from(500));
-            ok_with(
+        Command::Logs => {
+            let default = Value::from(500);
+            let limit = payload.get("limit").unwrap_or(&default);
+            Reply::named(
                 "result",
-                control.search_logs(field(payload, "query"), &limit)?,
+                control.search_logs(field(payload, "query"), limit)?,
             )
         }
-        "once-words" => {
+        Command::OnceWords => {
             // Without `text`, the words are read; with it, set - or, for null, taken away.
-            if payload.contains_key("text") {
-                ok_with(
+            if !matches!(given(payload, "text"), Given::Absent) {
+                Reply::named(
                     "result",
                     control.set_once_words(
                         field(payload, "interruption_id"),
@@ -115,75 +105,66 @@ pub fn run(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>
                     )?,
                 )
             } else {
-                ok_with(
+                Reply::named(
                     "result",
                     control.once_words(field(payload, "interruption_id"))?,
                 )
             }
         }
-        _ => return acting(control, command, payload),
-    };
-    Ok(Some(reply))
-}
-
-/// The commands that change a recovery, start or stop the watcher, write the sign-in entry or the power action,
-/// signal the icon, or ask what only the watcher's rules and the registry answer (S5.1b).
-fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>> {
-    let reply = match command {
-        "start-watcher" => ok_with("result", control.start_watcher()?),
+        Command::StartWatcher => Reply::named("result", control.start_watcher()?),
         // It asks; it never kills, and it reports what the single-instance mutex said.
-        "stop-watcher" => ok_with("result", control.stop_watcher()?),
-        "clear-history" => ok_with("result", control.clear_history("gui")?),
-        "cancel-all" => ok_with("result", control.cancel_all_pending("gui")?),
-        "rescan" => ok_with("result", control.rescan("gui", true)?),
-        "demo" => ok_with("result", control.show_demo()?),
-        "power-action" => ok_with("result", control.power_options()?),
-        "detection-check" => ok_with("result", control.detection_check()?),
-        "own-report" => ok_with("result", control.own_report()?),
-        "power-arm" => ok_with(
+        Command::StopWatcher => Reply::named("result", control.stop_watcher()?),
+        Command::ClearHistory => Reply::named("result", control.clear_history("gui")?),
+        Command::CancelAll => Reply::named("result", control.cancel_all_pending("gui")?),
+        Command::Rescan => Reply::named("result", control.rescan("gui", true)?),
+        Command::Demo => Reply::named("result", control.show_demo()?),
+        Command::PowerAction => Reply::named("result", control.power_options()?),
+        Command::DetectionCheck => Reply::named("result", control.detection_check()?),
+        Command::OwnReport => Reply::named("result", control.own_report()?),
+        Command::PowerArm => Reply::named(
             "result",
             control.arm_power_action(&Value::Object(payload.clone()), "dashboard", false)?,
         ),
-        "power-disarm" => {
+        Command::PowerDisarm => {
             if !payload.is_empty() {
                 return Err(Failure::Control(ControlError::plain(
                     "power-disarm takes no argument",
                 )));
             }
-            ok_with("result", control.disarm_power_action("dashboard")?)
+            Reply::named("result", control.disarm_power_action("dashboard")?)
         }
-        "enabled" => ok_with("result", control.set_enabled(flag(payload)?)?),
-        "startup" => {
+        Command::Enabled => Reply::named("result", control.set_enabled(flag(payload)?)?),
+        Command::Startup => {
             let on = flag(payload)?;
-            ok_with(
+            Reply::named(
                 "startup_enabled",
                 Value::Bool(control.set_startup_enabled(on)?),
             )
         }
-        "cancel" => ok_with(
+        Command::Cancel => Reply::named(
             "result",
             control.cancel_interruption(field(payload, "interruption_id"), "gui")?,
         ),
-        "reset-budget" => ok_with(
+        Command::ResetBudget => Reply::named(
             "result",
             control.reset_recovery_budget(field(payload, "interruption_id"), "gui")?,
         ),
-        "retry-now" => ok_with(
+        Command::RetryNow => Reply::named(
             "result",
             control.request_retry_now(field(payload, "interruption_id"), "gui")?,
         ),
-        "thread-enabled" => {
+        Command::ThreadEnabled => {
             let thread = field(payload, "thread_id");
             let on = flag(payload)?;
-            ok_with("result", control.set_thread_enabled(thread, on, "gui")?)
+            Reply::named("result", control.set_thread_enabled(thread, on, "gui")?)
         }
-        "cancel-thread" => ok_with(
+        Command::CancelThread => Reply::named(
             "result",
             control.cancel_thread(field(payload, "thread_id"), "gui")?,
         ),
-        "interruption-recovery" => {
+        Command::InterruptionRecovery => {
             let on = flag(payload)?;
-            ok_with(
+            Reply::named(
                 "result",
                 control.set_interruption_recovery(
                     field(payload, "interruption_id"),
@@ -193,7 +174,7 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 )?,
             )
         }
-        "postpone" => ok_with(
+        Command::Postpone => Reply::named(
             "result",
             control.postpone(
                 field(payload, "interruption_id"),
@@ -204,7 +185,7 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 "gui",
             )?,
         ),
-        "unpostpone" => ok_with(
+        Command::Unpostpone => Reply::named(
             "result",
             control.unpostpone(
                 field(payload, "interruption_id"),
@@ -212,7 +193,7 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 "gui",
             )?,
         ),
-        "release-hold" => ok_with(
+        Command::ReleaseHold => Reply::named(
             "result",
             control.release_hold(
                 field(payload, "interruption_id"),
@@ -220,15 +201,15 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 "gui",
             )?,
         ),
-        "thread-tier" => {
+        Command::ThreadTier => {
             // The tier is named even to take it away - null - so a request that forgot it is refused.
-            if !payload.contains_key("tier") {
+            if matches!(given(payload, "tier"), Given::Absent) {
                 return Err(Failure::Control(ControlError::new(
                     "invalid tier",
                     "invalid_tier",
                 )));
             }
-            ok_with(
+            Reply::named(
                 "result",
                 control.set_thread_tier(
                     field(payload, "thread_id"),
@@ -238,15 +219,15 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 )?,
             )
         }
-        "project-rule" => {
-            let Some(Value::Bool(always)) = payload.get("always") else {
+        Command::ProjectRule => {
+            let Given::Is(Value::Bool(always)) = given(payload, "always") else {
                 return Err(Failure::Control(ControlError::new(
                     "always must be true or false",
                     "invalid_enabled",
                 )));
             };
             let labels = control.labels();
-            ok_with(
+            Reply::named(
                 "result",
                 control.set_project_rule(
                     field(payload, "interruption_id"),
@@ -257,24 +238,19 @@ fn acting(control: &Control, command: &str, payload: &Map) -> Res<Option<Value>>
                 )?,
             )
         }
-        "compatibility" => ok_with("compatibility", control.compatibility(payload)?),
-        "compat-import" => ok_with("result", control.compat_import(payload)?),
-        "compat-refresh" => ok_with("result", control.compat_refresh()?),
-        "diagnostics" => ok_with("result", control.diagnostics(field(payload, "path"))?),
-        _ => return Ok(None),
+        Command::Compatibility => Reply::named("compatibility", control.compatibility(payload)?),
+        Command::CompatImport => Reply::named("result", control.compat_import(payload)?),
+        Command::CompatRefresh => Reply::named("result", control.compat_refresh()?),
+        Command::Diagnostics => {
+            Reply::named("result", control.diagnostics(field(payload, "path"))?)
+        }
     };
-    Ok(Some(reply))
-}
-
-fn ok_with_pairs(mut pairs: Vec<(&str, Value)>) -> Value {
-    pairs.insert(0, ("ok", Value::Bool(true)));
-    object(pairs)
+    Ok(reply)
 }
 
 /// `dashboard`: what the Overview needs, in one round trip. Each part fails on its own.
-fn dashboard(control: &Control) -> Res<Value> {
+fn dashboard(control: &Control) -> Res<Reply> {
     let mut reply = Map::new();
-    reply.insert(Str::from("ok"), Value::Bool(true));
     let mut status = control.get_status()?;
     // The Dashboard's Diagnostics page is the one reader of the watcher's memory now (`memory_now`).
     control.add_memory_now(&mut status);
@@ -309,11 +285,11 @@ fn dashboard(control: &Control) -> Res<Value> {
             }
         }
     }
-    Ok(Value::Object(reply))
+    Ok(Reply::Whole(reply))
 }
 
 /// `strings`: the interface vocabulary for the resolved language, handed over whole.
-fn strings(control: &Control) -> Res<Vec<(&'static str, Value)>> {
+fn strings(control: &Control) -> Res<Map> {
     let host = &*control.host;
     let environ = |name: &str| host.environ(name);
     let windows = || host.windows_languages();
@@ -333,7 +309,7 @@ fn strings(control: &Control) -> Res<Vec<(&'static str, Value)>> {
     for (locale, name) in car_words::l10n::offered_endonyms() {
         endonyms.insert(Str::from(locale), Value::from(name));
     }
-    Ok(vec![
+    Ok([
         ("language", Value::from(language)),
         ("strings", Value::Object(strings)),
         ("preference", Value::from(car_words::l10n::preference())),
@@ -342,5 +318,8 @@ fn strings(control: &Control) -> Res<Vec<(&'static str, Value)>> {
             Value::from(car_words::l10n::from_system(&environ, &windows)),
         ),
         ("endonyms", Value::Object(endonyms)),
-    ])
+    ]
+    .into_iter()
+    .map(|(key, value)| (Str::from(key), value))
+    .collect())
 }

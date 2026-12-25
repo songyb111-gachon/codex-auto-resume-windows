@@ -23,10 +23,12 @@ use crate::error::{ControlError, FALLBACK_CODE, Failure};
 use crate::layer::Control;
 
 use super::tools::{
-    PANEL_DISPLAY_MODES, PANEL_PREFERRED_MODE, SETTINGS_UI, object, plugged_tools, resources,
-    settings_schema, tools,
+    PANEL_DISPLAY_MODES, PANEL_PREFERRED_MODE, SETTINGS_UI, object, plugged_tools, settings_schema,
+    tools,
 };
 
+pub mod method;
+use method::{Method, RpcError};
 mod snapshot;
 mod tool;
 
@@ -110,20 +112,6 @@ type Out<T> = Result<T, Raised>;
 
 fn refuse<T>(message: impl Into<Str>) -> Out<T> {
     Err(Raised::Control(ControlError::new(message, FALLBACK_CODE)))
-}
-
-fn error(id: &Value, code: i64, message: impl Into<Str>) -> Value {
-    object([
-        ("jsonrpc", Value::from("2.0")),
-        ("id", id.clone()),
-        (
-            "error",
-            object([
-                ("code", Value::from(code)),
-                ("message", Value::Str(message.into())),
-            ]),
-        ),
-    ])
 }
 
 fn result(id: &Value, result: Value) -> Value {
@@ -337,7 +325,7 @@ impl<'a> Server<'a> {
         let message = match loads(line) {
             Ok(message) => message,
             Err(LoadsError::Recursion) => return false,
-            Err(_) => return write(&error(&Value::Null, PARSE_ERROR, "invalid JSON"), output),
+            Err(_) => return write(&RpcError::Parse.into_value(Value::Null), output),
         };
         self.dispatch(&message, 0, output)
     }
@@ -362,17 +350,14 @@ impl<'a> Server<'a> {
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.handle(map)))
                         .unwrap_or_else(|_| {
                             let id = map.get("id").cloned().unwrap_or(Value::Null);
-                            Some(error(&id, INTERNAL_ERROR, GENERIC_ERROR))
+                            Some(RpcError::Internal.into_value(id))
                         });
                 match response {
                     Some(response) => write(&response, output),
                     None => true,
                 }
             }
-            _ => write(
-                &error(&Value::Null, INVALID_REQUEST, "message must be an object"),
-                output,
-            ),
+            _ => write(&RpcError::NotObject.into_value(Value::Null), output),
         }
     }
 
@@ -393,7 +378,7 @@ impl<'a> Server<'a> {
             } else {
                 Value::Null
             };
-            return Some(error(&id, INVALID_REQUEST, "invalid JSON-RPC request"));
+            return Some(RpcError::InvalidRequest.into_value(id));
         }
         if !message.contains_key("id") {
             return None;
@@ -404,44 +389,22 @@ impl<'a> Server<'a> {
         let empty = Value::Object(Map::new());
         let params = message.get("params").unwrap_or(&empty);
         let Value::Object(params) = params else {
-            return Some(error(
-                &request_id,
-                INVALID_PARAMS,
-                "params must be an object",
-            ));
+            return Some(
+                RpcError::InvalidParams("params must be an object".into()).into_value(request_id),
+            );
         };
-        let answered: Out<Option<Value>> = match method.as_str() {
-            Some("initialize") => Ok(Some(self.initialize(params))),
-            Some("ping") => Ok(Some(Value::Object(Map::new()))),
-            Some("tools/list") => self.plugged().map(|plugged| {
-                let mut listed = tools();
-                listed.extend(plugged);
-                Some(object([("tools", Value::Array(listed))]))
-            }),
-            Some("resources/list") => Ok(Some(object([("resources", Value::Array(resources()))]))),
-            Some("resources/templates/list") => Ok(Some(object([(
-                "resourceTemplates",
-                Value::Array(Vec::new()),
-            )]))),
-            Some("prompts/list") => Ok(Some(object([("prompts", Value::Array(Vec::new()))]))),
-            Some("resources/read") => self.read_resource(params).map(Some),
-            Some("tools/call") => self.call_tool(params).map(Some),
-            _ => Ok(None),
+        let Some(known) = method.as_str().and_then(Method::from_name) else {
+            return Some(RpcError::MethodNotFound(method.clone()).into_value(request_id));
         };
-        Some(match answered {
-            Ok(Some(value)) => result(&request_id, value),
-            Ok(None) => {
-                let mut message = b"unknown method: ".to_vec();
-                message.extend_from_slice(method.as_bytes());
-                let said = Str::from_surrogatepass(message)
-                    .unwrap_or_else(|| Str::from("unknown method: "));
-                error(&request_id, METHOD_NOT_FOUND, said)
-            }
+        Some(match self.invoke(known, params) {
+            Ok(value) => result(&request_id, value),
             Err(Raised::Control(refused)) => {
                 result(&request_id, failure(refused.message, &refused.code))
             }
-            Err(Raised::UnknownName(what)) => error(&request_id, INVALID_PARAMS, what),
-            Err(Raised::Other) => error(&request_id, INTERNAL_ERROR, GENERIC_ERROR),
+            Err(Raised::UnknownName(what)) => {
+                RpcError::InvalidParams(what.into()).into_value(request_id)
+            }
+            Err(Raised::Other) => RpcError::Internal.into_value(request_id),
         })
     }
 
@@ -688,11 +651,11 @@ impl<'a> Server<'a> {
 /// with a null id. False where nothing could be written (the reference's loop dies).
 fn write(payload: &Value, output: &mut dyn Write) -> bool {
     let id = field(payload, "id").cloned().unwrap_or(Value::Null);
-    let failed = error(&id, INTERNAL_ERROR, GENERIC_ERROR);
+    let failed = RpcError::Internal.into_value(id);
     let line = match encode(&[
         payload.clone(),
         failed,
-        error(&Value::Null, INTERNAL_ERROR, GENERIC_ERROR),
+        RpcError::Internal.into_value(Value::Null),
     ]) {
         Ok(line) => line,
         Err(_) => return false,
