@@ -41,7 +41,7 @@ when it counts (`full`, `from`). (With exactly WATCH_LIMIT ever written and none
 too: the file cannot tell the two apart.)
 
 The journal is never read to decide anything (D4): only this module calls `journal()` in this
-package, and only surfaces.py imports it (advanced/tests/test_advanced_watch_log.py).
+package, and only surfaces.py imports it (src/advanced/tests/test_advanced_watch_log.py).
 """
 from __future__ import annotations
 

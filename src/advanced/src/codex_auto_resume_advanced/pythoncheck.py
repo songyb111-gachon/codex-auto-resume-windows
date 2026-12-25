@@ -3,7 +3,7 @@
 module of this edition?
 
 Started as a script, `python.exe -I -B -X disable-remote-debug pythoncheck.py <folder>...`, so it needs nothing of the
-product to start and leaves no bytecode behind. As build/runtime_check.py does for the bundled runtime, it imports every
+product to start and leaves no bytecode behind. As scripts/build/runtime_check.py does for the bundled runtime, it imports every
 module under the folders it is given, and an audit hook holds the imports to doing nothing: a module that starts a program,
 writes to the registry or opens a connection merely by being imported fails the check. Exit 0 only where all of them did
 import; the names of those that did not go to stdout. Out without the interpreter's shutdown, so no exit handler runs.

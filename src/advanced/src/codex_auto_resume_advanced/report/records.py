@@ -3,7 +3,7 @@
 
 The same files codex-compat-reporter 1.5.0 reads, read the same way (its state_rows, paid_claims,
 log_lines, installed_codex and progress_items), so that the two write the same report of the same
-records (advanced/tests/test_advanced_report_records.py holds them to what 1.5.0 wrote):
+records (src/advanced/tests/test_advanced_report_records.py holds them to what 1.5.0 wrote):
 
     config/state.sqlite           the 17 columns the report needs, the count of records hidden
                                   with Clear history, and the recovery switch (a pause)

@@ -782,7 +782,7 @@ def _mp3(_ctx):
                     "set the verdict", session_opened=False)
 
 
-# MP1's lookups: the name the plugin gives this product's server in Codex (build/plugin-mcp.json,
+# MP1's lookups: the name the plugin gives this product's server in Codex (scripts/build/plugin-mcp.json,
 # `mcpServers`), and how much of the home's listing it reads where Codex lists the server under
 # another name - ten servers to a page, at most ten pages.
 _MP1_SERVER = "codex-auto-resume"

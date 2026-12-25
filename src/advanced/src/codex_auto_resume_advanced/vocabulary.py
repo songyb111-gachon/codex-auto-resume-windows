@@ -4,7 +4,7 @@ surfaces answer with.
 
 Held to the rules core's own are (codex_auto_resume/domain/vocabulary.py): one StrEnum per
 list, a member is its value, and its name is its value in capitals with `-` as `_`
-(advanced/tests/test_advanced_state.py). A word no list here holds is never stored: the tables a
+(src/advanced/tests/test_advanced_state.py). A word no list here holds is never stored: the tables a
 decision reads refuse it, and the journal writes "other" in its place.
 
 Pure: nothing here but the enums.
