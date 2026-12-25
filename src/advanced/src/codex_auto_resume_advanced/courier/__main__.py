@@ -18,7 +18,7 @@ exits:
   holds a notice or a pairing back;
 * `--check` (v0.6.22), every module a round can need imported, then 0 - no mutex taken, nothing of the home read or
   written, nothing sent: the build's proof that the start command reaches this code under the bundled runtime
-  (build/make_release.py, check_courier_starts).
+  (scripts/build/make_release.py, check_courier_starts).
 
 Exit codes: 0 done, 3 busy, 4 refused (arguments, a home or a state that cannot be used, a capability not standing on
 or a channel not saved); a test's, per EXIT_TEST; 9 a pairing that found no code. Nothing is printed: pythonw has

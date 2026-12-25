@@ -144,6 +144,9 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         # The tag's script, run as the file it was, in build/: its root is this tree, its imports this tree's tools.
         namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
+        tools = str(ROOT / "scripts" / "build")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
         exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
         current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)

@@ -30,7 +30,7 @@ sends both back as the person's confirmation, and a warning is never what refuse
 MCP is a model's. It can list the capabilities, turn one off and turn all of them off, and that
 is all: turning something off only ever does less, as a Pause does. There is no tool that turns
 anything on, and nothing a client sends reaches `Arming.arm` from here - not an unknown tool, not
-an argument the schema does not name (advanced/tests/test_advanced_surfaces.py). Turning a
+an argument the schema does not name (src/advanced/tests/test_advanced_surfaces.py). Turning a
 capability on follows the Custom message's precedent: written only in the Dashboard, by the
 person it will act for.
 

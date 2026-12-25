@@ -4,7 +4,7 @@
 The maintainer measures on a real machine (measure.py), and each run writes one content-free record
 to the source tree's docs/evidence/live/ (evidence.py). An installed copy has no such directory,
 so what a release knows of the measurements is this table, and
-advanced/tests/test_advanced_measured.py keeps it equal to the records beside it: a record
+src/advanced/tests/test_advanced_measured.py keeps it equal to the records beside it: a record
 re-measured without this table following fails the tests.
 
 A measurement is here only when it settled - a pass or a fail, the person's completion counting

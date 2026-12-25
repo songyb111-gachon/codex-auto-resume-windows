@@ -7,7 +7,7 @@ databases (codex-rs state/goals_migrations: `thread_goals`, one row a conversati
 continuation (engine/goal.py) needs three of its columns - which goal it is, its status, and when
 it last changed - and this reads exactly those and nothing else: never `objective`, the goal's
 own words, which are the person's (the stance core keeps for titles and first messages, B8;
-advanced/tests/test_advanced_goal.py holds the one statement to it).
+src/advanced/tests/test_advanced_goal.py holds the one statement to it).
 
 The file is found as core finds every Codex database (codex/schema.py): the newest generation by
 its name, a symbolic link never followed, the columns this reads required, and opened read-only
