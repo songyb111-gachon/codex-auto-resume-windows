@@ -47,6 +47,53 @@ use windows::{
     core::HSTRING,
 };
 
+/// Windows number punctuation and grouping. None uses the user's regional
+/// settings, independently of the UI language. Named locales omit overrides.
+pub fn number_symbols(locale: Option<&str>) -> (String, String, Vec<usize>) {
+    use windows::Win32::Globalization::{
+        GetLocaleInfoEx, LOCALE_NOUSEROVERRIDE, LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_STHOUSAND,
+    };
+    use windows::core::PCWSTR;
+    let name = locale.map(HSTRING::from);
+    let flags = if name.is_some() {
+        LOCALE_NOUSEROVERRIDE
+    } else {
+        0
+    };
+    let read = |kind: u32, fallback: &str| {
+        let mut buffer = [0u16; 64];
+        let culture = name.as_ref().map_or(PCWSTR::null(), |s| PCWSTR(s.as_ptr()));
+        // SAFETY: the optional terminated name and counted output slice
+        // remain live for the call. The returned length includes the NUL.
+        let n = unsafe { GetLocaleInfoEx(culture, kind | flags, Some(&mut buffer)) };
+        if n <= 0 {
+            fallback.to_owned()
+        } else {
+            String::from_utf16_lossy(&buffer[..n as usize - 1])
+        }
+    };
+    let groups = read(LOCALE_SGROUPING, "3;0")
+        .split(';')
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    (
+        read(LOCALE_SDECIMAL, "."),
+        read(LOCALE_STHOUSAND, ","),
+        groups,
+    )
+}
+#[test]
+fn named_number_symbols_are_independent_of_the_desktop() {
+    assert_eq!(
+        number_symbols(Some("de-DE")),
+        (",".into(), ".".into(), vec![3, 0])
+    );
+    assert_eq!(
+        number_symbols(Some("en-US")),
+        (".".into(), ",".into(), vec![3, 0])
+    );
+}
+
 /// The caller supplies the comparison culture. The empty name is invariant.
 pub fn starts(locale: &str, words: &str, wanted: &str) -> bool {
     if words.is_empty() || wanted.is_empty() {

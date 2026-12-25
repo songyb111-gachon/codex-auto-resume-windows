@@ -14,7 +14,6 @@ use car_window::{
     display::{Words, number, object, text, yes},
     page::{Effect, Key, View},
 };
-static TASKS: [Key; crate::ROW_SLOTS] = slots!("task.pick.");
 fn running(m: &Map) -> impl Iterator<Item = &Map> {
     maps(m, "running").filter(|r| text(r, "thread_id").is_some())
 }
@@ -112,7 +111,8 @@ impl Features {
             line(v, panel, last, Token::Secondary)
         }
         let draft = &self.draft;
-        for (slot, t) in TASKS.iter().copied().zip(running(m)) {
+        for (i, t) in running(m).enumerate() {
+            let slot = c.bind(slot("task.pick.", i), get(t, "thread_id"));
             let check = Check::new(
                 self.task_name(m, t),
                 draft.ticks.contains(get(t, "thread_id")),
@@ -230,11 +230,13 @@ impl Features {
                 );
             }
             _ => {
-                let Some(i) = TASKS.iter().position(|&slot| slot == k) else {
+                let Some(id) = c.target(k).filter(|_| k.starts_with("task.pick.")) else {
                     return;
                 };
-                let Some(t) = running(m).nth(i) else { return };
-                let id = get(t, "thread_id");
+                if !running(m).any(|t| get(t, "thread_id") == id) {
+                    return self.tell(c.w("refused.choice"), out);
+                }
+                let id = id.as_str();
                 if !draft.ticks.remove(id) {
                     draft.ticks.insert(id.into());
                 }
@@ -255,6 +257,10 @@ fn last_offered_task_is_selectable_and_disappearing_rows_cannot_be_armed() {
     f.c.cards
         .insert(key, fields([("running", Value::Array(rows))]));
     let mut out = vec![];
+    f.c.adopt(crate::tests::map(
+        r#"{"done":true,"capabilities":[{"id":"power_after_tasks","state":"armed"}]}"#,
+    ));
+    crate::work_tests::draw(&mut f, &Default::default());
     f.power_action("task.pick.199", &mut out);
     assert!(f.draft.ticks.contains("task-199"));
     f.c.cards.insert(key, Map::new());

@@ -113,6 +113,7 @@ pub trait Page {
         Installation::Idle
     }
     fn dismiss_finish(&mut self) {}
+    fn hidden(&mut self) {}
     fn dialog_access(
         &mut self,
         _key: Key,
@@ -126,6 +127,11 @@ pub trait Page {
         self.receive(m, v.data, out)
     }
     fn build(&mut self, view: &mut View<'_>);
+    /// A list extension can request selection, but only the owning table
+    /// can update its selection, actions and details together.
+    fn take_selection(&mut self, _view: &View<'_>) -> Option<Message> {
+        None
+    }
     fn update(&mut self, _view: &mut View<'_>) {}
     fn receive(&mut self, _message: Message, _data: &Data, _out: &mut Vec<Effect>) {}
     fn input(
@@ -289,7 +295,9 @@ impl Book {
     }
     pub fn mount(&mut self, spec: PageSpec, v: &mut View<'_>) {
         self.drag = None;
-        self.current = Some(spec.name);
+        if let Some(old) = self.current.replace(spec.name).filter(|&k| k != spec.name) {
+            self.pages.get_mut(old).unwrap().hidden();
+        }
         self.owners.clear();
         let page = self.page(spec);
         page.build(v);
@@ -307,7 +315,7 @@ impl Book {
             let from = v.nodes.named.len();
             let p = self.page(e);
             p.build(v);
-            p.update(v);
+            self.update_extension(e.name, v);
             for &(key, _) in &v.nodes.named[from..] {
                 self.owners.insert(key, e.name);
             }
@@ -367,6 +375,13 @@ impl Book {
     pub fn note(&self) -> bool {
         self.deferred_note || self.pages.values().any(|p| p.reopen_note())
     }
+    fn update_extension(&mut self, key: Key, v: &mut View<'_>) {
+        if let Some(selection) = self.pages.get_mut(key).unwrap().take_selection(v) {
+            self.perform(selection, v);
+            self.pages.get_mut(self.current.unwrap()).unwrap().update(v);
+        }
+        self.pages.get_mut(key).unwrap().update(v);
+    }
     pub fn update(&mut self, v: &mut View<'_>) {
         if let Some(p) = self.current.and_then(|name| self.pages.get_mut(name)) {
             p.update(v)
@@ -374,7 +389,7 @@ impl Book {
         if let Some((key, host)) = self.extension {
             let original = v.host;
             v.host = host;
-            self.pages.get_mut(key).unwrap().update(v);
+            self.update_extension(key, v);
             v.host = original;
         }
     }

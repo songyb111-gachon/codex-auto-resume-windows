@@ -258,6 +258,7 @@ impl Features {
         });
     }
     pub fn build_frame(&self, v: &mut View<'_>) {
+        self.c.targets.borrow_mut().clear();
         let c = &self.c;
         v.tree.set_style(v.host, column(0.));
         let viewport = group(v, v.host, Style::default().grow(1));
@@ -524,6 +525,30 @@ impl Features {
         self.options(v, p);
         self.rules(v, p, m);
         c.watch_card(v, p, m);
+    }
+    pub fn list_access(
+        &mut self,
+        act: Act,
+        part: Option<Part>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) {
+        let Some(id) = v.nodes.id(LIST) else { return };
+        let pos = at(v, id);
+        let mut selected = None;
+        v.tree.change::<List>(id, |l| {
+            let choose = matches!(act, Act::Choose | Act::Press);
+            l.perform(pos, part.as_ref(), if choose { Act::Choose } else { act });
+            if choose {
+                selected = l.selected().map(|r| r.key.clone())
+            }
+            Some(Change::Look)
+        });
+        if let Some(id) = selected
+            && self.c.rows().any(|m| get(m, "id") == id)
+        {
+            self.open(id, out)
+        }
     }
     pub fn list_input(
         &mut self,

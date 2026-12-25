@@ -299,7 +299,7 @@ impl Page for Overview {
                     self.on = enabled;
                     out.push(Effect::Rebuild)
                 }
-                if enabled && !self.reading && d.now >= self.next {
+                if enabled && !self.reading && due(d.now, self.next, 60.) {
                     self.reading = true;
                     self.next = d.now + 60.;
                     if let Effect::Call(_, request, work) =

@@ -83,6 +83,7 @@ impl Features {
                 Token::Secondary,
             );
             let up = kept && state == "running";
+            c.bind("api.host", "127.0.0.1");
             if yes(r, "lan") {
                 line(v, panel, c.w("api.lan"), Token::Accent);
                 for url in ids(r, "lan_urls") {
@@ -96,6 +97,14 @@ impl Features {
                 let mut options = hosts(r);
                 if up && !options.is_empty() {
                     options.push("127.0.0.1".into());
+                    let selected = self
+                        .remote
+                        .host
+                        .as_ref()
+                        .filter(|h| options.contains(h))
+                        .unwrap_or(&options[0])
+                        .clone();
+                    c.bind("api.host", &selected);
                     let title = c.w("api.copy_which");
                     caption(v, panel, title.clone());
                     let id = dropdown::add(
@@ -106,7 +115,7 @@ impl Features {
                         dropdown::Pick {
                             title,
                             options: options.into_iter().map(|h| (h.clone(), h)).collect(),
-                            selected: self.remote.host.as_deref().unwrap_or_default(),
+                            selected: &selected,
                             live: true,
                             width: Some(260.),
                         },
@@ -153,7 +162,7 @@ impl Features {
                 "continue",
                 "lift_pause",
             ] {
-                if k != "continue" || yes(r, "continue") {
+                if !matches!(k, "continue" | "lift_pause") || yes(r, "continue") {
                     line(
                         v,
                         panel,
@@ -164,15 +173,9 @@ impl Features {
             }
         }
     }
-    pub fn remote_pick(&mut self, i: usize) {
-        if let Some(m) = self.c.cards.get("advanced-api") {
-            self.remote.host = Some(
-                hosts(m)
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_else(|| "127.0.0.1".into()),
-            );
-        }
+    pub fn remote_pick(&mut self, host: &str) {
+        self.c.bind("api.host", host);
+        self.remote.host = Some(host.to_owned());
     }
     pub fn remote_action(&mut self, k: Key, out: &mut Vec<Effect>) {
         let c = &self.c;
@@ -217,17 +220,16 @@ impl Features {
                     },
                     true.into(),
                 )]);
-                let options = hosts(m);
-                if k == "api.copy"
-                    && let Some(host) = self
-                        .remote
-                        .host
-                        .as_ref()
-                        .filter(|h| h.as_str() == "127.0.0.1" || options.contains(h))
-                        .or(options.first())
-                    && options.contains(host)
-                {
-                    args.insert("host".into(), Value::from(host.clone()));
+                if k == "api.copy" {
+                    let Some(host) = c.target("api.host") else {
+                        return;
+                    };
+                    if host != "127.0.0.1" {
+                        if !hosts(m).contains(&host) {
+                            return self.tell(c.w("refused.choice"), out);
+                        }
+                        args.insert("host".into(), Value::from(host));
+                    }
                 }
                 self.act("advanced-api", args, out)
             }
@@ -329,6 +331,7 @@ mod copies {
         ));
         f.c.cards.insert("advanced-api", map(r#"{"done":true,"state":"running","token_saved":true,"lan":true,"lan_urls":["http://192.0.2.1:1"]}"#));
         f.remote.private_copy = Some(record);
+        crate::work_tests::draw(&mut f, &Data::default());
         f
     }
     fn send(f: &mut Features, m: Message) -> Vec<Effect> {
@@ -363,6 +366,13 @@ mod copies {
         receive(&mut f, COPY, answer);
         receive(&mut f, COPY, answer);
         assert_eq!(f.note, f.c.w("done.api_token_copied"));
+        // This read removed the LAN host. Before rebuilding the card the
+        // visible button still belongs to it, so it cannot copy loopback.
+        assert!(matches!(
+            send(&mut f, Message::Press("api.copy")).as_slice(),
+            [Effect::Ask("advanced.notice", _)]
+        ));
+        crate::work_tests::draw(&mut f, &Data::default());
         request(&mut f, "api.copy", r#"{"copy":true}"#);
         receive(&mut f, COPY, r#"{"done":false,"copy_url":"refused"}"#);
         COPIES.with_borrow_mut(|v| assert_eq!(std::mem::take(v), ["sample"]));
@@ -374,7 +384,7 @@ mod copies {
         receive(&mut f, COPY, r#"{"done":true,"copy_url":"address"}"#);
         assert_eq!(f.note, f.c.w("done.api_copied"));
         COPIES.with_borrow_mut(|v| assert_eq!(std::mem::take(v), ["address"]));
-        f.remote_pick(1);
+        f.remote_pick("127.0.0.1");
         f.remote.private_copy = Some(|_| false);
         request(&mut f, "api.copy", r#"{"copy":true}"#);
         let effects = receive(&mut f, COPY, r#"{"done":true,"copy_url":"address"}"#);

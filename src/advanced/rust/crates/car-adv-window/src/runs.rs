@@ -1,4 +1,4 @@
-use crate::{frame::*, keep_on::button, model::*, page::Features};
+use crate::{frame::*, keep_on::row_button, model::*, page::Features};
 use car_machine::json::Map;
 use car_surface::wire::Part;
 use car_ui::{theme::Token, tree::NodeId};
@@ -8,7 +8,6 @@ use car_window::{
     page::{Effect, Key, View},
 };
 pub const RUNS: [Key; 3] = ["headless_run", "compact_continue", "model_fallback"];
-static STOP: [Key; crate::ROW_SLOTS] = slots!("run.stop.");
 impl Catalog {
     pub fn decorate(&self, status: &Map, row: &Map, pending: bool, cells: &mut [String]) {
         let Some(id) = text(row, "interruption_id") else {
@@ -124,15 +123,16 @@ impl Catalog {
             );
             if yes(r, "stopping") {
                 line(v, panel, self.w("runs.stopping"), Token::Secondary)
-            } else if let Some(k) = STOP.get(index) {
-                button(v, panel, k, &self.w("runs.stop"), true)
+            } else {
+                let k = self.bind(slot("run.stop.", index), id);
+                row_button(v, panel, k, &self.w("runs.stop"), true, &name)
             }
         }
     }
 }
 impl Features {
     pub fn stop_run(&mut self, k: Key, d: &Data, out: &mut Vec<Effect>) {
-        let Some(index) = STOP.iter().position(|&s| s == k) else {
+        let Some(id) = self.c.target(k).filter(|_| k.starts_with("run.stop.")) else {
             return;
         };
         let c = &self.c;
@@ -142,8 +142,11 @@ impl Features {
         {
             return;
         }
-        let Some(r) = c.runs(d).nth(index).filter(|m| !yes(m, "stopping")) else {
-            return;
+        let Some(r) = c
+            .runs(d)
+            .find(|m| get(m, "interruption_id") == id && !yes(m, "stopping"))
+        else {
+            return self.tell(c.w("refused.other"), out);
         };
         self.ask(
             "advanced-headless-stop",

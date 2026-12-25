@@ -34,12 +34,16 @@ pub struct Pick<'a> {
 type Shared = Rc<RefCell<Combo>>;
 pub struct Field {
     pub combo: Shared,
+    values: Vec<String>,
     title: String,
     widest: f32,
     line: f32,
     anchor: std::cell::Cell<Option<(Room, Pixels)>>,
 }
 impl Field {
+    pub fn value_at(&self, index: usize) -> Option<&str> {
+        self.values.get(index).map(String::as_str)
+    }
     pub fn ready(&self) -> bool {
         self.combo.borrow().touch().is_ready()
     }
@@ -112,6 +116,7 @@ pub fn add(
     }
     let width = width.unwrap_or_else(|| (combo.widths(&m).ideal + 4.).clamp(150., 300.));
     let field = Field {
+        values: values.clone(),
         title,
         combo: Rc::new(RefCell::new(combo)),
         widest,

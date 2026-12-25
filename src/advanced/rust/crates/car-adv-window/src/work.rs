@@ -18,7 +18,6 @@ use std::{
     collections::{HashMap, HashSet},
 };
 pub type Choices = Vec<(String, String)>;
-static STOP: [Key; crate::ROW_SLOTS] = slots!("keep.stop.");
 #[derive(Default)]
 pub struct Draft {
     values: RefCell<HashMap<Key, (String, String)>>,
@@ -29,6 +28,10 @@ pub struct Draft {
     pub find: Option<crate::find::Sheet>,
 }
 impl Draft {
+    pub fn reset_power(&mut self) {
+        self.failed = false;
+        self.interrupted = false;
+    }
     pub fn select(&mut self, k: Key, value: (String, String)) {
         self.values.get_mut().insert(k, value);
     }
@@ -144,9 +147,10 @@ impl Features {
                 .fill("keep.line", "conversation", self.name_for(r))
                 .replace("{used}", &c.embed(int(r, "used")))
                 .replace("{allowed}", &c.embed(int(r, "allowed")));
-            line(v, panel, s, Token::Ink);
-            if let Some(k) = STOP.get(i) {
-                button(v, panel, k, &c.w("keep.stop"), true)
+            line(v, panel, s.clone(), Token::Ink);
+            {
+                let k = c.bind(slot("keep.stop.", i), get(r, "thread_id"));
+                crate::keep_on::row_button(v, panel, k, &c.w("keep.stop"), true, &s)
             }
         }
         self.draft.combo(
@@ -226,12 +230,12 @@ impl Features {
                         c.w("keep.button"),
                         out,
                     )
-                } else if let Some(i) = STOP.iter().position(|&slot| slot == k) {
+                } else if let Some(id) = c.target(k).filter(|_| k.starts_with("keep.stop.")) {
                     let Some(r) = maps(&c.cards["advanced-keep-going"], "rows")
                         .filter(|m| get(m, "state") == "on")
-                        .nth(i)
+                        .find(|m| get(m, "thread_id") == id)
                     else {
-                        return;
+                        return self.tell(c.w("refused.choice"), out);
                     };
                     if get(r, "thread_id").is_empty() {
                         return;
@@ -263,6 +267,10 @@ impl Features {
         };
         if yes(r, "done") {
             self.note = self.c.w(key);
+            if cmd == "advanced-power-tasks-arm" {
+                self.draft.reset_power();
+                self.draft.ticks.clear();
+            }
             if cmd == "advanced-reset-add" {
                 self.fields.edits.remove("message.words");
             }
@@ -314,12 +322,17 @@ impl Catalog {
 impl Features {
     pub fn work_press(&mut self, k: Key, d: &car_window::data::Data, out: &mut Vec<Effect>) {
         if k == "queue.add"
+            && self.editor.is_none()
+            && !self.shared.as_ref().is_some_and(|s| s.borrow().composing())
             && self.c.open == "prompt_queue"
             && self.c.row().is_some_and(standing)
             && let Some(m) = self.c.cards.get("advanced-prompts")
         {
             self.editor =
                 crate::editor::Editor::open(&self.c, m, self.conversation_choices(), None, out);
+            if let Some(s) = &self.shared {
+                s.borrow().track(&self.editor);
+            }
         }
         if k == "examples"
             && self.c.statement().is_some()

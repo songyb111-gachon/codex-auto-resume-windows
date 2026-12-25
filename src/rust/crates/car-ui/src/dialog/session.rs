@@ -93,6 +93,7 @@ pub struct Session {
     saved: Cell<Option<NodeId>>,
     clock: Rc<Clock>,
     queued: Cell<bool>,
+    handled_return: Cell<bool>,
     review: Cell<Review>,
     fade: RefCell<Fade>,
     fading: Cell<bool>,
@@ -133,6 +134,7 @@ impl Session {
             saved: Cell::new(saved),
             clock,
             queued: Cell::default(),
+            handled_return: Cell::default(),
             review: Cell::new(Review::Direct),
             fade: RefCell::default(),
             fading: Cell::new(fading),
@@ -441,26 +443,23 @@ impl Session {
     }
     pub fn dispatch(&self, event: &car_platform::ui::window::Event) -> bool {
         use car_platform::ui::window::Event;
+        // A hosted button handles the key itself. Its translated character
+        // must not activate it a second time (including after focus moves).
+        if let Event::Key(k) = event {
+            self.handled_return.set(
+                k.down
+                    && k.code == 13
+                    && !k.held.alt
+                    && !k.held.control
+                    && self.question.try_borrow().is_ok_and(|d| d.own_button()),
+            );
+        }
         match event {
+            Event::Text('\r') if self.handled_return.replace(false) => true,
             Event::Key(k)
                 if !k.held.alt && !k.held.control && matches!(k.code, 9 | 13 | 27 | 32) =>
             {
-                if k.code == 13
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus
-                            .and_then(|id| d.tree.get::<Editor>(id))
-                            .is_some_and(|e| e.field().multiline() && e.field().writable())
-                    })
-                {
-                    return false;
-                }
-                if k.code == 32
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus.is_none_or(|id| {
-                            Some(id) != d.choice && d.tree.get::<AnswerButton>(id).is_none()
-                        })
-                    })
-                {
+                if self.question.try_borrow().is_ok_and(|d| d.page_key(*k)) {
                     return false;
                 }
                 self.key(*k);
