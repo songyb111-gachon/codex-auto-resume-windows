@@ -127,6 +127,37 @@ impl Scene {
         self.router
             .accessible(&mut self.shell, &self.clock, id, act)
     }
+    /// The control an event is meant for: the one under the pointer, or the one with the keyboard.
+    pub(super) fn aimed(&mut self, event: &Event) -> Option<crate::page::Key> {
+        use ui::window::Pointer::{Down, Moved, Up};
+        let id = match event {
+            Event::Pointer(Down { at, .. } | Moved(at) | Up { at, .. }) | Event::Menu(Some(at)) => {
+                self.shell.tree.at(*at)
+            }
+            _ => self.router.focus,
+        };
+        id.and_then(|id| self.shell.nodes.aim(id))
+    }
+    pub(super) fn pointer(&self, busy: bool, day: Option<car_ui::theme::Day>) -> Cursor {
+        let presses =
+            |id| self.shell.tabs.contains(&id) || (Some(id) == self.shell.pill && day.is_some());
+        if busy {
+            Cursor::Wait
+        } else if self.router.hover.is_some_and(presses) {
+            Cursor::Hand
+        } else {
+            Cursor::Arrow
+        }
+    }
+    /// The header while another window is waited for in this one's place: the working light, as for an action.
+    /// And the pointer over it.
+    pub(super) fn at_work(&mut self) -> Cursor {
+        self.update(Hero {
+            light: crate::hero::working(self.hero.light),
+            ..self.hero.clone()
+        });
+        Cursor::Starting
+    }
     pub(super) fn update(&mut self, hero: Hero) {
         if self.hero == hero {
             return;

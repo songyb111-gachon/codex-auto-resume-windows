@@ -619,3 +619,54 @@ fn mend_empty_lists_skip_disabled_buttons_in_both_directions() {
         }
     })
 }
+
+/// WindowReopen.Reopen: no input is taken from here on, and the window says it is at work.
+#[test]
+fn a_window_that_waits_for_the_next_one_says_it_is_at_work() {
+    use car_platform::ui::window::Cursor;
+    use car_ui::{chrome::Spoken, light::Light, theme::Day};
+    with_settings_scene(|_, s, _| {
+        let words = s.hero.headline.clone();
+        for (before, after) in [
+            (State::Monitoring, State::Checking),
+            (State::Waiting, State::Checking),
+            (State::Recovering, State::Checking),
+            (State::Paused, State::Checking),
+            (State::Idle, State::Idle),
+            (State::Attention, State::Attention),
+        ] {
+            let hero = Hero {
+                light: before,
+                ..s.hero.clone()
+            };
+            s.update(hero.clone());
+            s.shell.tree.take_dirty();
+            assert_eq!(s.at_work(), Cursor::Starting);
+            assert_eq!(s.hero.light, after, "{before:?}");
+            assert_eq!(s.hero.headline, words);
+            assert_eq!(
+                s.shell
+                    .tree
+                    .get::<Spoken<Light>>(s.shell.light)
+                    .unwrap()
+                    .0
+                    .state(),
+                after
+            );
+            assert_eq!(s.damage(true), before != after, "it is drawn at once");
+            // It stays after all: the next turn's facts give the light back.
+            s.update(hero);
+            assert_eq!(s.hero.light, before);
+        }
+        let tab = s.shell.tabs[1];
+        assert_eq!(s.pointer(false, None), Cursor::Arrow);
+        s.router.hover = s.shell.pill;
+        assert_eq!(s.pointer(false, None), Cursor::Arrow);
+        if s.shell.pill.is_some() {
+            assert_eq!(s.pointer(false, Some(Day::NewYear)), Cursor::Hand);
+        }
+        s.router.hover = Some(tab);
+        assert_eq!(s.pointer(false, None), Cursor::Hand);
+        assert_eq!(s.pointer(true, None), Cursor::Wait);
+    })
+}

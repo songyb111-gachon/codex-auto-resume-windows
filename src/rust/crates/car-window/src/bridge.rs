@@ -164,7 +164,8 @@ pub trait Transport: Send + 'static {
     fn write(&mut self, line: String) -> Result<(), Error>;
     fn close(&mut self, busy: bool);
     fn once(&mut self, call: Call, limit: Duration, stop: Arc<AtomicBool>, done: Done);
-    fn note(&mut self, _command: &str, _what: &str, _ms: u64) {}
+    /// What became of the helper: `command` is the bridge's own word, None between two requests. Nothing it was given.
+    fn note(&mut self, _command: Option<&str>, _what: &str, _ms: Option<u64>) {}
 }
 
 struct Pending {
@@ -264,7 +265,8 @@ impl<T: Transport> Owner<T> {
                 .map_or(0, |w| w.waited);
             if age >= SILENT && waited >= REPLY {
                 let p = self.pending.take().unwrap();
-                self.io.note(&p.call.command, "was replaced: timeout", age);
+                self.io
+                    .note(Some(&p.call.command), "was replaced: timeout", Some(age));
                 self.replace();
                 if let Some(w) = p.waiting {
                     w.missed(Error::Timeout)
@@ -272,7 +274,8 @@ impl<T: Transport> Owner<T> {
             } else if waited >= WAIT
                 && let Some(w) = p.waiting.take()
             {
-                self.io.note(&p.call.command, "is late and was kept", age);
+                self.io
+                    .note(Some(&p.call.command), "is late and was kept", Some(age));
                 w.missed(Error::Timeout)
             }
         }
@@ -329,7 +332,7 @@ impl<T: Transport> Owner<T> {
                 tx: self.tx.clone(),
             };
             if self.io.open(lines).is_err() {
-                self.io.note(&w.call.command, "did not start", 0);
+                self.io.note(Some(&w.call.command), "did not start", None);
                 self.failed(now);
                 self.fallback(w, Error::Start, false);
                 return;
@@ -354,14 +357,26 @@ impl<T: Transport> Owner<T> {
     }
 
     fn hear(&mut self, now: u64, line: Result<String, Error>) {
+        let replaced = |unreadable| {
+            if unreadable {
+                "was replaced: unreadable"
+            } else {
+                "was replaced: closed"
+            }
+        };
         let Some(p) = self.pending.take() else {
+            // Between two requests, so nobody asked for what it did: told, and not counted as a failure.
+            self.io.note(None, replaced(line.is_ok()), None);
             self.replace();
             return;
         };
         let age = now - p.asked;
         if age >= REPLY && line.is_ok() {
-            self.io
-                .note(&p.call.command, "answered late and was kept", age)
+            self.io.note(
+                Some(&p.call.command),
+                "answered late and was kept",
+                Some(age),
+            )
         }
         if p.waiting.is_none() && line.is_ok() {
             return;
@@ -375,13 +390,9 @@ impl<T: Transport> Owner<T> {
             }
             Err(e) => {
                 self.io.note(
-                    &p.call.command,
-                    if e == Error::Unreadable {
-                        "was replaced: unreadable"
-                    } else {
-                        "was replaced: closed"
-                    },
-                    age,
+                    Some(&p.call.command),
+                    replaced(e == Error::Unreadable),
+                    Some(age),
                 );
                 self.failed(now);
                 self.replace();

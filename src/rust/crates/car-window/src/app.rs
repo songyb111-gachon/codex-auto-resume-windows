@@ -12,6 +12,7 @@ mod update;
 use crate::{
     bridge::{Answer, Client, Process},
     data::{Data, Read},
+    faults,
     header::{COMMANDS, Layout, Shell},
     hero::Hero,
     plug::WindowPlug,
@@ -45,7 +46,7 @@ use car_ui::{
 use input::{Action, Router};
 use preferences::Preferences;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::VecDeque,
     path::Path,
     rc::Rc,
@@ -242,22 +243,25 @@ fn open(
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
+    // Kept across a turn that fails: what follows the event or the answer it failed on is still to come.
+    let (mut line, mut heard, mut actions) = (VecDeque::new(), VecDeque::new(), VecDeque::new());
+    let failed = Cell::new(false);
     data.queued_row = request.row.clone();
     data.stuck = if let View::Stuck(family) = view {
         Some(family)
     } else {
         None
     };
-    loop {
+    let turn = || {
         if let Going::Over(code) = events::pump() {
-            return Ok(code);
+            return Ok(Some(code));
         }
         if handoff.is_some() {
             updates.poll(root, &mut surface.book, true, String::new);
         }
         if let Some(next) = handoff.as_mut() {
             match next.poll() {
-                reopen::Handoff::Close => return Ok(0),
+                reopen::Handoff::Close => return Ok(Some(0)),
                 reopen::Handoff::Resume => {
                     handoff = None;
                     drop(hold.take());
@@ -265,12 +269,25 @@ fn open(
                     tick = start.elapsed() + Duration::from_secs(1);
                 }
                 reopen::Handoff::Hold(ms) => {
-                    events::rest(Until::Time(Duration::from_millis(ms)));
-                    continue;
+                    let mut s = state.borrow_mut();
+                    s.clock.tick(start.elapsed());
+                    let rest = replacement::hold(&window, &surface, &mut canvas, &mut s, &mail)?;
+                    drop(s);
+                    events::rest(Until::Time(rest.min(Duration::from_millis(ms))));
+                    return Ok(None);
                 }
             }
         }
         let now = start.elapsed();
+        // Taken before anything that may fail, so that what fails at every second fails once a second.
+        let due = now >= tick;
+        if due {
+            tick = now + Duration::from_secs(1);
+        }
+        if failed.take() {
+            state.borrow_mut().shell.tree.change_all(Change::Look);
+            repaint = true;
+        }
         let ms = now.as_millis() as u64;
         data.now = seconds();
         state.borrow().clock.tick(now);
@@ -281,7 +298,7 @@ fn open(
                 follow.record(&window, &state.borrow(), &data, plug)
             })
         {
-            return Ok(0);
+            return Ok(Some(0));
         }
         dialogs.step(
             &window,
@@ -296,17 +313,16 @@ fn open(
             let s = state.borrow();
             installs.step(&window, &mut surface, &s.clock, factor, &data);
         }
-        let mut actions = vec![];
-        let mut batch = std::mem::take(&mut mail.borrow_mut().0);
+        line.append(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();
         state.borrow_mut().shell.nodes.origin = Some(ui::popup::origin(&window));
-        batch.extend(floats.events(&window, window.dpi().scale()));
-        for event in batch {
+        line.extend(floats.events(&window, window.dpi().scale()));
+        while let Some(event) = line.pop_front() {
             match event {
                 // Not while its own run is up: the setup window was told, and says that it is still working.
                 Event::Close if installs.active() => {}
-                Event::Close | Event::EndSession => return Ok(0),
-                Event::Fault(_) => return Ok(1),
+                Event::Close | Event::EndSession => return Ok(Some(0)),
+                Event::Fault(_) => faults::heard(&event),
                 Event::Seen(seen) => {
                     quiet.unseen = !seen;
                     state.borrow().clock.set_motion(Motion::of(quiet));
@@ -362,7 +378,7 @@ fn open(
                             continue;
                         }
                         if let Some(a) = state.borrow_mut().invoke(request, &mut surface, &data) {
-                            actions.push(a)
+                            actions.push_back(a)
                         }
                     }
                     repaint = true;
@@ -381,19 +397,7 @@ fn open(
                         repaint = true;
                         continue;
                     }
-                    let target = {
-                        let mut s = state.borrow_mut();
-                        let id = match &event {
-                            Event::Pointer(
-                                ui::window::Pointer::Down { at, .. }
-                                | ui::window::Pointer::Moved(at)
-                                | ui::window::Pointer::Up { at, .. },
-                            ) => s.shell.tree.at(*at),
-                            Event::Menu(Some(at)) => s.shell.tree.at(*at),
-                            _ => s.router.focus,
-                        };
-                        id.and_then(|id| s.shell.nodes.aim(id))
-                    };
+                    let target = state.borrow_mut().aimed(&event);
                     let used = surface.route_with_menu(&state, &window, &data, &event, target);
                     if used {
                         repaint = true;
@@ -404,7 +408,7 @@ fn open(
                         .send(Message::Input(event.clone(), target), &data);
                     let before = state.borrow().router.capture.is_some();
                     if let Some(a) = state.borrow_mut().input(event, &data.page) {
-                        actions.push(a)
+                        actions.push_back(a)
                     }
                     let captured = state.borrow().router.capture.is_some();
                     if before != captured {
@@ -415,7 +419,7 @@ fn open(
             }
         }
         floating::native(&state, &window, &mut surface, &data);
-        for a in actions {
+        while let Some(a) = actions.pop_front() {
             match a {
                 Action::Caption(b) => window.act(b),
                 Action::Page(name) => {
@@ -437,7 +441,8 @@ fn open(
             data.complete(Read::Strings, answer, ms);
             follow.late_words(&data);
         }
-        for (read, answer) in answers.take() {
+        heard.append(&mut answers.take());
+        while let Some((read, answer)) = heard.pop_front() {
             repaint = true;
             if let Read::Recovered(id) = read {
                 arrival.count(&locale, id, answer, now);
@@ -481,7 +486,7 @@ fn open(
             surface.book.deliver(page, Message::Tick, &data);
             repaint = true;
         }
-        if now >= tick {
+        if due {
             surface.book.send(Message::Tick, &data)
         }
         surface.book.edition_turn(plug, &mut data, &locale);
@@ -493,7 +498,7 @@ fn open(
         if updates.poll(root, &mut surface.book, false, || {
             follow.record(&window, &state.borrow(), &data, plug)
         }) {
-            return Ok(0);
+            return Ok(Some(0));
         }
         follow.edits(surface.book.dirty());
         surface.book.deferred_note = follow.deferred_note();
@@ -506,9 +511,11 @@ fn open(
         {
             handoff = Some(next);
             hold = Some(window.hold_input());
-            continue;
+            let pointer = state.borrow_mut().at_work();
+            window.set_cursor(pointer);
+            return Ok(None);
         }
-        if now >= tick {
+        if due {
             repaint = true;
             let (year, month, day) = desktop::today();
             surface.follow_day(
@@ -516,7 +523,6 @@ fn open(
                 car_ui::theme::Day::on(year, month, day),
             );
             data.tick(ms, stamp(root), false);
-            tick = now + Duration::from_secs(1);
         }
         data.preview_due(ms);
         for (read, call) in data.drain() {
@@ -527,7 +533,7 @@ fn open(
                 })
                 .is_err()
             {
-                return Ok(1);
+                return Ok(Some(1));
             }
         }
         let mut hero = heading(&locale, &data, plug);
@@ -586,15 +592,7 @@ fn open(
             let Scene { shell, clock, .. } = &mut *s;
             busy_hold.follow(shell, clock, data.busy.waiting())
         };
-        let cursor = if held == Some(Duration::ZERO) {
-            Cursor::Wait
-        } else if s.router.hover.is_some_and(|id| {
-            s.shell.tabs.contains(&id) || (Some(id) == s.shell.pill && surface.egg_day.is_some())
-        }) {
-            Cursor::Hand
-        } else {
-            Cursor::Arrow
-        };
+        let cursor = s.pointer(held == Some(Duration::ZERO), surface.egg_day);
         if visible {
             floats.update(
                 &window,
@@ -653,7 +651,7 @@ fn open(
             }
         }
         if !mail.borrow().0.is_empty() {
-            continue;
+            return Ok(None);
         }
         let mut wait = data.wait(tick, start.elapsed());
         if let Some(deadline) = arrival_wait {
@@ -688,5 +686,7 @@ fn open(
             }
             Pace::Still => events::rest(Until::Time(wait)),
         }
-    }
+        Ok(None)
+    };
+    Ok(faults::turns(turn, || failed.set(true)))
 }

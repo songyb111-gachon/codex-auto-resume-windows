@@ -64,6 +64,16 @@ pub(super) fn capture(w: &Window, mail: &RefCell<Mail>, on: bool) {
 }
 
 pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
+    faults::watch();
+    faults::guard(|| begin(args, plug)).unwrap_or(1)
+}
+
+fn begin(args: &[String], plug: &dyn WindowPlug) -> i32 {
+    let exe = std::env::current_exe();
+    let root = exe.as_deref().ok().and_then(Path::parent);
+    if let Some(root) = root.filter(|root| start::core(root).is_file()) {
+        faults::follow(root);
+    }
     // Every window of this program, the setup window's too, is one button in the taskbar.
     desktop::identify("CodexAutoResume.Settings");
     let request = match start::first(
@@ -78,13 +88,12 @@ pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
         Ok(request) => request,
         Err(code) => return code,
     };
-    let Ok(exe) = std::env::current_exe() else {
+    let (Ok(exe), Some(root)) = (&exe, root) else {
         return 1;
     };
-    let Some(root) = exe.parent() else { return 1 };
     let _aware = PerMonitor::enter();
     if let Some(ask) = start::hand_over(args, &request, false)
-        && start::ask_peer(&exe, &ask)
+        && start::ask_peer(exe, &ask)
     {
         return 0;
     }
@@ -105,7 +114,7 @@ pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
     match open(root, request, plug, view, None) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("{e}");
+            faults::fault(e);
             1
         }
     }

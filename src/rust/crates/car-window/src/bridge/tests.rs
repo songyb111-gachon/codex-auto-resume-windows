@@ -7,6 +7,8 @@ struct StandIn {
     writes: Vec<String>,
     once: Vec<(String, u64)>,
     notes: Vec<(&'static str, u64)>,
+    record: Option<Process>,
+    slow: Option<mpsc::Sender<Done>>,
     fail_open: bool,
     fail_write: bool,
     lines: Option<Lines>,
@@ -40,9 +42,15 @@ impl Transport for StandIn {
     }
     fn once(&mut self, c: Call, limit: Duration, _: Arc<AtomicBool>, done: Done) {
         self.once.push((c.command, limit.as_secs()));
-        done(Ok(Reply::Ok(Default::default())))
+        match &self.slow {
+            Some(slow) => slow.send(done).unwrap_or_default(),
+            None => done(Ok(Reply::Ok(Default::default()))),
+        }
     }
-    fn note(&mut self, _: &str, msg: &str, ms: u64) {
+    fn note(&mut self, command: Option<&str>, msg: &str, ms: Option<u64>) {
+        if let Some(record) = &mut self.record {
+            record.note(command, msg, ms)
+        }
         self.notes.push((
             match msg {
                 "answered late and was kept" => "answered",
@@ -50,7 +58,7 @@ impl Transport for StandIn {
                 "was replaced: timeout" => "timeout",
                 _ => "failure",
             },
-            ms,
+            ms.unwrap_or_default(),
         ))
     }
 }
@@ -313,4 +321,110 @@ fn recorded_envelopes_and_replies() {
         }
     }
     assert!(counts.0 >= 171 && counts.1 >= 10, "{counts:?}");
+}
+
+/// LateTests.test_a_record_holds_no_argument_and_no_path, and why each helper was replaced: in errors.log, as C# has it.
+#[test]
+fn each_replacement_leaves_its_reason_in_the_log_and_nothing_of_the_call() {
+    let home = crate::faults::tests::Home::new();
+    let mut p = pipe();
+    p.io.record = Some(Process::new(&home.0));
+    let mut call = Call::read("status");
+    call.argument = r#"{"path":"C:\\Users\\ExampleUser\\secret.txt"}"#.into();
+    let at = |second: u64| second * 1000;
+    let _a = ask(&mut p, 0, call.clone());
+    p.hear(1200, Err(Error::Lost));
+    let _b = ask(&mut p, at(2), call.clone());
+    p.hear(2500, Ok(r#"{"secret":"text"}"#.into()));
+    // The third answers late, and says something more that nobody asked for.
+    let _c = ask(&mut p, at(3), call.clone());
+    reply(&mut p, at(34), 3);
+    p.step(at(35), 0, Some(Event::Heard(p.epoch, Ok(ok(3)))));
+    p.failures = 0;
+    let _d = ask(&mut p, at(36), call.clone());
+    tick(&mut p, 36, 336);
+    let _e = ask(&mut p, at(337), call.clone());
+    tick(&mut p, 337, 368);
+    let _f = ask(&mut p, at(369), call.clone());
+    reply(&mut p, at(369), 5);
+    p.step(at(370), 0, Some(Event::Heard(p.epoch, Err(Error::Lost))));
+    p.io.fail_open = true;
+    let _g = ask(&mut p, at(371), call);
+    let written = home.written();
+    assert_eq!(
+        written.lines().collect::<Vec<_>>(),
+        [
+            "was replaced: closed (status, 1.2 s)",
+            "was replaced: unreadable (status, 0.5 s)",
+            "answered late and was kept (status, 31.0 s)",
+            "was replaced: unreadable (between two requests)",
+            "is late and was kept (status, 90.0 s)",
+            "was replaced: timeout (status, 331.0 s)",
+            "was replaced: closed (between two requests)",
+            "did not start (status)",
+        ]
+        .map(|line| format!("the window: the helper (bridge serve) {line}"))
+    );
+    assert!(!written.contains("secret") && !written.contains("Users"));
+}
+
+/// LateTests.test_every_command_of_the_bridge_is_a_read_or_an_action, of the core's own table.
+#[test]
+fn every_command_of_the_bridge_is_a_read_or_an_action() {
+    let source = include_str!("../../../car-control/src/bridge/command.rs");
+    const READS: &[&str] = &[
+        "check-setting",
+        "compatibility",
+        "dashboard",
+        "defaults",
+        "describe",
+        "detection-check",
+        "history",
+        "home-suggestion",
+        "host-app",
+        "logs",
+        "own-report",
+        "pending",
+        "pending-all",
+        "plugin-copy",
+        "power-action",
+        "preview-continuation",
+        "settings",
+        "state-access",
+        "statistics",
+        "status",
+        "strings",
+        "timeline",
+    ];
+    // Never on the helper's line (Mode::Once), so in neither list.
+    const ONE_SHOT: &[&str] = &["compat-refresh"];
+    let table = source.split_once("commands! {").unwrap().1;
+    let table = table.split_once("\n}").unwrap().0;
+    let mut commands: Vec<_> = table
+        .lines()
+        .filter_map(|line| line.split_once("=> \"")?.1.strip_suffix("\","))
+        .collect();
+    assert!(commands.len() > 40, "{commands:?}");
+    let mut listed = [ACTIONS, READS, ONE_SHOT].concat();
+    commands.sort_unstable();
+    listed.sort_unstable();
+    assert_eq!(listed, commands, "each command once, in one list");
+}
+
+/// FallbackPastTheLockTests: the one-shot answer runs past the helper, which goes on answering.
+#[test]
+fn a_slow_one_shot_answer_holds_no_other_read() {
+    let mut p = pipe();
+    let (slow, waits) = mpsc::channel();
+    p.io.slow = Some(slow);
+    let a = ask(&mut p, 0, Call::read("status"));
+    p.hear(1, Err(Error::Lost));
+    let fallback = waits.try_recv().expect("the failed read has its one-shot");
+    let b = ask(&mut p, 2, Call::read("history"));
+    assert_eq!(p.io.writes.len(), 2, "asked of the long-lived bridge first");
+    reply(&mut p, 3, 2);
+    assert!(b.try_recv().unwrap().is_ok());
+    assert!(a.try_recv().is_err(), "still on its way");
+    fallback(Ok(Reply::Ok(Default::default())));
+    assert!(a.try_recv().unwrap().is_ok());
 }
