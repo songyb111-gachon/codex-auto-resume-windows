@@ -1,16 +1,17 @@
-policy arming autocheck engine::goal engine::goaltry engine::localproof jsonx kept vocabulary
+policy arming engine::goaltry engine::localproof jsonx kept vocabulary
 policy arming_localproof engine::localproof_diag
-policy arming_nu9_tests autocheck vocabulary
+policy arming_nu9_tests vocabulary
 policy arming_nur_tests vocabulary
 control asked
-codex autocheck measured state::session vocabulary
+policy assessment vocabulary
+codex autocheck assessment state::session vocabulary
 engine capabilities control registry state::scoped
 engine capabilities::replaced
 engine capabilities::report policy registry report::flow report::seam vocabulary
 engine capabilities::stophook codex::inuse control::hookplugin state::session
 codex codex
 codex codex::account engine::supervise product report::github state::seam state::seam::accounts vocabulary
-codex codex::authfile profiles state::seam state::seam::accounts state::session
+codex codex::authfile profiles state::seam state::seam::accounts state::session win::replace
 codex codex::authfile::toml
 codex codex::conversation
 codex codex::credits vocabulary
@@ -77,7 +78,7 @@ courier courier::page
 courier courier::resident engine::remote state::sql vocabulary
 courier courier::telegram control::remote credentials state state::py state::sql statement vocabulary
 courier courier::telegram::messages
-platform credentials registry state::seam
+platform credentials contracts
 engine engine
 engine engine::account codex::account codex::authfile credentials registry state::errors state::py state::scoped state::seam state::seam::accounts state::session vocabulary
 engine engine::admitted state::scoped state::sql vocabulary
@@ -107,12 +108,12 @@ engine engine::fleet codex::turns vocabulary
 engine engine::fleet::retry_tests
 engine engine::fleet::scan_tests
 engine engine::foropen state::scoped state::sql vocabulary
-engine engine::goal autocheck codex::session measured state::session vocabulary
+engine engine::goal assessment codex::session state::session vocabulary
 engine engine::goaltry state::session vocabulary
 engine engine::headless codex::headless codex::turns state::scoped state::sql vocabulary
 engine engine::hookclaims ledger registry state state::errors state::py state::records state::schema state::seam state::session state::spend state::sql vocabulary
 engine engine::keepgoing codex::turns state::scoped state::sql vocabulary
-engine engine::localproof jsonx measured vocabulary
+engine engine::localproof assessment jsonx measured vocabulary
 engine engine::localproof_diag jsonx measured
 engine engine::localproof_diag_tests vocabulary
 engine engine::localproof_file state::session
@@ -193,7 +194,8 @@ engine product::worlds autocheck codex::goals codex::headless codex::inuse codex
 store profiles
 store profiles::bytes
 machine pytime
-policy registry runtime vocabulary
+policy registry contracts vocabulary
+policy registry_beta_tests
 policy registry_gen vocabulary
 control report
 control report::document
@@ -246,7 +248,7 @@ store state::schema
 store state::schema_gen
 store state::scoped courier::feed courier::outbox vocabulary
 store state::seam contracts
-store state::seam::accounts codex::authfile codex::swap credentials win::dpapi
+store state::seam::accounts codex::authfile codex::swap credentials win::dpapi win::replace
 store state::seam::hooks vocabulary
 store state::session registry runtime
 store state::small runtime::faults vocabulary
@@ -267,5 +269,6 @@ store watchlog runtime::faults vocabulary
 platform win
 platform win::appclose
 platform win::dpapi
+platform win::replace
 platform win::stopflag
 platform win::waketimer

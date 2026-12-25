@@ -84,7 +84,7 @@ fn row(definition: &CapabilityDef, keep_on: bool, acknowledged: Option<&str>) ->
 
 fn record(engine: Value, results: &[(&str, &str)], tried_at: f64, revision: i64) -> Value {
     object(&[
-        ("format", Value::from(crate::autocheck::FORMAT)),
+        ("format", Value::from(crate::assessment::FORMAT)),
         ("revision", Value::from(revision)),
         ("key", Value::Array(vec![Value::from("digest")])),
         ("tries", Value::from(1_i64)),
@@ -106,7 +106,7 @@ fn record(engine: Value, results: &[(&str, &str)], tried_at: f64, revision: i64)
 
 #[test]
 fn the_automatic_checks_record_says_pending_checked_or_off() {
-    let rev = crate::autocheck::REVISION;
+    let rev = crate::assessment::REVISION;
     let at = |seconds: f64| NOW - seconds;
     let cases: Vec<(&str, Option<Value>, Option<&str>, Reacknowledge)> = vec![
         ("no record yet", None, Some(NEW), Reacknowledge::Pending),
@@ -177,7 +177,7 @@ fn the_automatic_checks_record_says_pending_checked_or_off() {
             Some(record(
                 Value::Null,
                 &[],
-                at(crate::autocheck::AT_MOST_EVERY),
+                at(crate::assessment::AT_MOST_EVERY),
                 rev,
             )),
             Some(NEW),

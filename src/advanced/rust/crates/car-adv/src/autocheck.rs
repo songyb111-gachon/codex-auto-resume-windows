@@ -17,27 +17,23 @@
 //! What raises in the reference and is not caught there (an int too large for a float in the record, a nesting past the
 //! interpreter's reach) is an `Err` carrying the class name, as car-machine's `pyval::Py` does.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_codex::system::System;
 use car_codex::transport::Backend;
-use car_machine::compat::model::{parse_version, safe_version};
+use car_machine::compat::model::safe_version;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
-use crate::measured::Table;
-use crate::vocabulary::{AutoResult, CheckGrade, CheckReach, Measurement, Verdict, parse};
+use crate::vocabulary::{AutoResult, CheckReach, Measurement, parse};
 
-pub const FORMAT: &str = "codex-auto-resume-autocheck/1";
 pub const FILE: &str = "autocheck.json";
-pub const REVISION: i64 = 1;
 pub const LOOK_EVERY: f64 = 60.0;
-pub const AT_MOST_EVERY: f64 = 600.0;
 pub const RETRY_AFTER: f64 = 6.0 * 3600.0;
 pub const TRIES: i64 = 3;
 pub const CHILD_SECONDS: f64 = 60.0;
@@ -442,138 +438,7 @@ pub fn judge(document: &Value, features: Option<&str>) -> Py<Answer> {
     Ok(answer)
 }
 
-// ------------------------------------------------------------------------------------------------- the grade (pure)
-
-/// `HERE, FAILED, GONE, STANDS_IN, UNSETTLED`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Settled {
-    Here,
-    Failed,
-    Gone,
-    StandsIn,
-    Unsettled,
-}
-
-impl Settled {
-    pub fn word(self) -> &'static str {
-        match self {
-            Settled::Here => "here",
-            Settled::Failed => "failed",
-            Settled::Gone => "gone",
-            Settled::StandsIn => "stands_in",
-            Settled::Unsettled => "unsettled",
-        }
-    }
-}
-
-/// What `results_for` gives: `{Measurement: AutoResult}`.
-pub type Results = BTreeMap<Measurement, AutoResult>;
-
-/// `settled(measurement, version, table, results)`: how one measurement stands for the Codex `version`.
-pub fn settled(
-    measurement: Measurement,
-    version: Option<&str>,
-    table: &Table,
-    results: &Results,
-) -> Settled {
-    let (verdict, measured_on) = match table.get(&measurement) {
-        Some((verdict, engine)) => (Some(*verdict), Some(engine.as_str())),
-        None => (None, None),
-    };
-    if verdict == Some(Verdict::Fail) {
-        return Settled::Failed;
-    }
-    if verdict == Some(Verdict::Pass) && version.is_some() && measured_on == version {
-        return Settled::Here;
-    }
-    match results.get(&measurement) {
-        Some(AutoResult::Fail) => return Settled::Gone,
-        Some(AutoResult::Pass) => {
-            let reach = reach(measurement);
-            if reach == CheckReach::Whole
-                || (reach == CheckReach::Part && verdict == Some(Verdict::Pass))
-            {
-                return Settled::StandsIn;
-            }
-        }
-        _ => {}
-    }
-    Settled::Unsettled
-}
-
-/// `_order(version)`: `(tuple(parse_version(version) or ()), version)`.
-fn order(version: &str) -> (Vec<i64>, String) {
-    let key = parse_version(&Value::from(version))
-        .map(|parts| parts.to_vec())
-        .unwrap_or_default();
-    (key, version.to_owned())
-}
-
-/// `grade(measurements, version, table, results)`: (CheckGrade, the oldest earlier Codex a person measured it on).
-pub fn grade(
-    measurements: &[Measurement],
-    version: Option<&str>,
-    table: &Table,
-    results: &Results,
-) -> (CheckGrade, Option<String>) {
-    if measurements.is_empty() {
-        return (CheckGrade::None, None);
-    }
-    // `{measurement: word}` keeps the first place of a measurement named twice.
-    let mut each: Vec<(Measurement, Settled)> = Vec::new();
-    for measurement in measurements {
-        let word = settled(*measurement, version, table, results);
-        match each.iter_mut().find(|(seen, _)| seen == measurement) {
-            Some(held) => held.1 = word,
-            None => each.push((*measurement, word)),
-        }
-    }
-    let has = |wanted: Settled| each.iter().any(|(_, word)| *word == wanted);
-    if has(Settled::Failed) {
-        if measurements
-            .iter()
-            .any(|m| results.get(m) == Some(&AutoResult::Fail))
-        {
-            return (CheckGrade::Failed, None);
-        }
-        let offered = each
-            .iter()
-            .any(|(m, word)| *word == Settled::Failed && results.get(m) == Some(&AutoResult::Pass));
-        let grade = if offered {
-            CheckGrade::FailedStillOffered
-        } else {
-            CheckGrade::Failed
-        };
-        return (grade, None);
-    }
-    if has(Settled::Gone) {
-        return (CheckGrade::CheckFailed, None);
-    }
-    if has(Settled::Unsettled) {
-        let offered = each.iter().all(|(m, word)| {
-            *word != Settled::Unsettled || results.get(m) == Some(&AutoResult::Pass)
-        });
-        let grade = if offered {
-            CheckGrade::OfferedOnly
-        } else {
-            CheckGrade::Unmeasured
-        };
-        return (grade, None);
-    }
-    if !has(Settled::StandsIn) {
-        return (CheckGrade::Measured, None);
-    }
-    let earlier: Vec<&str> = each
-        .iter()
-        .filter(|(_, word)| *word == Settled::StandsIn)
-        .filter_map(|(m, _)| table.get(m).map(|(_, engine)| engine.as_str()))
-        .collect();
-    let oldest = earlier
-        .into_iter()
-        .min_by_key(|version| order(version))
-        .map(str::to_owned);
-    (CheckGrade::AutoChecked, oldest)
-}
+pub use crate::assessment::{AT_MOST_EVERY, FORMAT, REVISION, Results, Settled, grade, settled};
 
 // ---------------------------------------------------------------------------------- the record: one writer, read whole
 
@@ -1358,6 +1223,37 @@ pub fn reset() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_whole_and_supported_partial_checks_can_stand_in() {
+        use super::*;
+        use crate::measured::Table;
+        use crate::vocabulary::Verdict;
+        for (id, row) in CHECKS {
+            assert!(Measurement::ALL.contains(id));
+            assert_eq!(reach(*id), row.reach, "{id:?}");
+        }
+        for &measurement in Measurement::ALL {
+            let checked = Results::from([(measurement, AutoResult::Pass)]);
+            let coverage = reach(measurement);
+            for verdict in [None, Some(Verdict::Blocked), Some(Verdict::Pass)] {
+                let mut table = Table::new();
+                if let Some(v) = verdict {
+                    table.insert(measurement, (v, "other".into()));
+                }
+                let expected = match coverage {
+                    CheckReach::Whole => Settled::StandsIn,
+                    CheckReach::Part if verdict == Some(Verdict::Pass) => Settled::StandsIn,
+                    _ => Settled::Unsettled,
+                };
+                assert_eq!(
+                    settled(measurement, Some("here"), &table, &checked),
+                    expected,
+                    "{measurement:?} {coverage:?} {verdict:?}"
+                );
+            }
+        }
+    }
+
     /// Two bytes, then a panic, as a reader's own bug would.
     struct Panicking(bool);
 

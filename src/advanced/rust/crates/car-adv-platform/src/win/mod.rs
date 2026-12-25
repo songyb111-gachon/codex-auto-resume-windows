@@ -6,6 +6,7 @@
 
 pub mod appclose;
 pub mod dpapi;
+pub mod replace;
 pub mod stopflag;
 pub mod waketimer;
 

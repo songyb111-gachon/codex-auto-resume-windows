@@ -61,61 +61,7 @@ pub struct GoalSeen {
 /// `Goals(home).read(thread_id)`, every failure None (`_goal`: a goal that cannot be read is no goal).
 pub type GoalLook = Arc<dyn Fn(&Value) -> Option<GoalSeen> + Send + Sync>;
 
-/// How M2b stands for the Codex in force, as P5 reads it (GOAL-FALLBACK-DESIGN 2.1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum M2bWord {
-    /// A PASS made on this very Codex: v0.6.26's channel.
-    Pass,
-    /// A FAIL made on the Codex in force, or the automatic check's GONE for M2b's calls: DEFER, as v0.6.26.
-    Fail,
-    /// No verdict, a PASS on another Codex (the automatic check never stands in), or - v0.6.27 beta.2, Q-B - a FAIL made
-    /// only on another Codex: a try, where 2.2 holds.
-    Unsettled,
-    /// The Codex in force, the view or the table cannot be told: DEFER.
-    Unknown,
-}
-
-impl M2bWord {
-    /// v0.6.26's `_m2b()` as a word: a pass, or nothing to tell a FAIL from no verdict by (no try is made of it).
-    pub fn of_pass(passed: bool) -> M2bWord {
-        if passed {
-            M2bWord::Pass
-        } else {
-            M2bWord::Unknown
-        }
-    }
-}
-
-/// `settled(M2B, version, table, checked)` as P5's word: the version unknown is Unknown; HERE a pass; FAILED and GONE a
-/// fail; STANDS_IN and UNSETTLED unsettled - a try is never made a PASS by the automatic check.
-///
-/// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities", Q-B "and M2b"): a FAIL made on ANOTHER
-/// Codex no longer narrows the try on the one in force - it reads as unsettled (`localproof::standing`'s
-/// `FailElsewhere`), unless the automatic check found M2b's calls GONE on the one in force. A FAIL made on the Codex in
-/// force stays a fail, as v0.6.26 and GF2 had it.
-pub fn m2b_word(
-    version: Option<&str>,
-    table: &crate::measured::Table,
-    checked: &crate::autocheck::Results,
-) -> M2bWord {
-    use crate::autocheck::Settled;
-    use crate::vocabulary::{AutoResult, Measurement};
-    if version.is_none() {
-        return M2bWord::Unknown;
-    }
-    match crate::autocheck::settled(Measurement::M2b, version, table, checked) {
-        Settled::Here => M2bWord::Pass,
-        Settled::Failed
-            if super::localproof::standing(Measurement::M2b, version, table)
-                == super::localproof::Standing::FailElsewhere
-                && checked.get(&Measurement::M2b) != Some(&AutoResult::Fail) =>
-        {
-            M2bWord::Unsettled
-        }
-        Settled::Failed | Settled::Gone => M2bWord::Fail,
-        Settled::StandsIn | Settled::Unsettled => M2bWord::Unsettled,
-    }
-}
+pub use crate::assessment::{M2bWord, m2b_word};
 
 /// `app_holds(paths, thread)`: whether the running app holds a conversation now; None where that cannot be told.
 pub type HeldLook = Arc<dyn Fn(&Value) -> Option<bool> + Send + Sync>;
