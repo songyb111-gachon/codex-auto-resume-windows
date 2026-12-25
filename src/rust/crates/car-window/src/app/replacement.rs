@@ -39,6 +39,7 @@ pub(super) struct Follow {
     target: Option<Look>,
     first: bool,
     pending: bool,
+    reduced: Option<bool>,
     scale: Option<(f64, f64)>,
 }
 
@@ -58,6 +59,7 @@ impl Follow {
             target: None,
             first: false,
             pending: false,
+            reduced: None,
             scale: None,
         }
     }
@@ -95,10 +97,19 @@ impl Follow {
         self.target = Some(drawn(theme, Some(language)));
         self.next.theme = string(map, "theme").map(str::to_owned);
         self.next.design = string(map, "design").map(str::to_owned);
+        self.reduced = Some(Preferences::reduced(map));
         self.first = first;
         self.pending = true;
     }
 
+    pub fn motion(&mut self, quiet: &mut Quiet, clock: &Clock) {
+        if let Some(reduced) = self.reduced.take()
+            && quiet.reduced != reduced
+        {
+            quiet.reduced = reduced;
+            clock.set_motion(Motion::of(*quiet));
+        }
+    }
     pub fn text_changed(&mut self, from: f32, to: f32) {
         self.scale = Some((from.into(), to.into()));
     }
@@ -264,6 +275,26 @@ impl Replacement {
 mod tests {
     use super::*;
     use car_ui::theme::Design;
+    #[test]
+    fn mend_motion_follows_saved_settings_without_reopening() {
+        let theme = Theme::new(Appearance::Light, Design::Soft, None);
+        let mut f = Follow::new(
+            &Request::default(),
+            &theme,
+            Pixels::new(2, 2, 800, 420),
+            &Data::new(),
+        );
+        let mut map = Map::new();
+        let mut quiet = Quiet::default();
+        let clock = Clock::new(Motion::All);
+        for (on, expected) in [(true, Motion::Nothing), (false, Motion::All)] {
+            map.insert("reduce_motion".into(), Value::Bool(on));
+            f.remember(&map, false, &theme);
+            f.motion(&mut quiet, &clock);
+            assert_eq!(clock.motion(), expected);
+            assert!(!f.needed());
+        }
+    }
     #[test]
     fn only_a_new_look_retries_an_early_exit() {
         let light = Theme::new(Appearance::Light, Design::Soft, None);

@@ -84,12 +84,15 @@ fn numeric(m: &Map, k: &str) -> bool {
 pub(crate) type Record = (PendingRow, Row);
 pub(crate) fn records(v: &View<'_>, pending: bool) -> Option<Vec<Record>> {
     let snapshot = v.data.snapshot.as_ref()?;
-    let Part::Got(source) = (if pending {
+    let demo = v.data.demo.as_ref().and_then(|d| d.row(pending));
+    let source = match if pending {
         &snapshot.pending
     } else {
         &snapshot.history
-    }) else {
-        return None;
+    } {
+        Part::Got(source) => source.as_slice(),
+        _ if demo.is_some() => &[],
+        _ => return None,
     };
     let mut rows: Vec<_> = source
         .iter()
@@ -103,10 +106,29 @@ pub(crate) fn records(v: &View<'_>, pending: bool) -> Option<Vec<Record>> {
     if let Some(ext) = ext {
         ext.join(&mut rows)
     }
+    if let Some(row) = demo.and_then(|r| PendingRow::read(Value::Object(r.clone()))) {
+        if pending {
+            rows.push(row)
+        } else {
+            rows.insert(0, row)
+        }
+    }
     let w = Words {
         locale: v.locale,
         data: v.data,
     };
+    // Keep ordinary keys stable. Disambiguate repeated ids by conversation
+    // and occurrence, in a namespace disjoint from even malformed wire keys.
+    let mut seen = std::collections::HashSet::new();
+    let mut repeated = std::collections::HashSet::new();
+    for row in &rows {
+        if let Some(id) = key(row.record().to_row())
+            && !seen.insert(id.to_owned())
+        {
+            repeated.insert(id.to_owned());
+        }
+    }
+    let mut occurrences = std::collections::HashMap::new();
     Some(
         rows.into_iter()
             .enumerate()
@@ -147,10 +169,23 @@ pub(crate) fn records(v: &View<'_>, pending: bool) -> Option<Vec<Record>> {
                     ext.cells(&row, &mut cells)
                 }
                 cells.resize(if pending { 6 } else { 5 }, String::new());
-                let mut line =
-                    Row::new(key(m).map_or_else(|| format!("#{i}"), str::to_owned), cells);
+                let mut line = Row::new(
+                    match key(m) {
+                        Some(id) if repeated.contains(id) || id.starts_with('\0') => {
+                            let thread = text(m, "thread_id").unwrap_or_default();
+                            let n = occurrences
+                                .entry((id.to_owned(), thread.to_owned()))
+                                .or_insert(0usize);
+                            *n += 1;
+                            format!("\0{}:{id}:{thread}:{n}", id.len())
+                        }
+                        Some(id) => id.to_owned(),
+                        None => format!("\0#{i}"),
+                    },
+                    cells,
+                );
                 line.chip = Some(tone(m));
-                line.switch = (pending && !edition(m)).then(|| on(m));
+                line.switch = (pending && !edition(m) && !yes(m, "demo")).then(|| on(m));
                 (row, line)
             })
             .collect(),
@@ -232,6 +267,7 @@ pub(crate) fn sync_focus(tree: &mut Tree, id: NodeId, at: Where<'_>, focus: bool
 pub(crate) struct Table {
     pub rows: Vec<Record>,
     pub selected: Option<String>,
+    demo_selected: Option<u64>,
     focused: Option<String>,
     top: Option<String>,
     filled: bool,
@@ -341,6 +377,9 @@ impl Table {
         let place = at(v, id);
         let loading = v.word("status.loading");
         let mut next = None;
+        let demo = v.data.demo.as_ref().and_then(|d| d.select);
+        let select_demo = demo.is_some() && demo != self.demo_selected;
+        self.demo_selected = demo;
         let mut moved = false;
         v.tree.change::<List>(id, |l| {
             let ended = l.wait.waiting() && !v.data.snapshot_wait;
@@ -376,6 +415,16 @@ impl Table {
                         l.wheel(place, -120, Wheel::Lines(i as _), false);
                     }
                 }
+            }
+            if select_demo
+                && let Some((_, line)) = self
+                    .rows
+                    .iter()
+                    .find(|(r, _)| yes(r.record().to_row(), "demo"))
+            {
+                select(l, place, Some(&line.key));
+                l.reveal_selection(place);
+                changed = true;
             }
             if reveal {
                 if l.selected().is_some() {

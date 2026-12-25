@@ -419,3 +419,72 @@ fn short_window_scrolls_the_five_full_size_tabs_independently() {
         assert_eq!(v.tree.pixels(v.nodes.id("group.windows").unwrap()).x, x);
     })
 }
+
+#[test]
+fn mend_clear_recovers_after_entering_during_save() {
+    let mut d = data(0);
+    d.section = "continuation".into();
+    d.settings
+        .as_mut()
+        .unwrap()
+        .insert("continuation_style".into(), "custom".into());
+    d.busy.change(false, true);
+    let mut idle = data(0);
+    idle.section = d.section.clone();
+    page(&d, |s, v, _, _| {
+        let mut next = View {
+            tree: &mut *v.tree,
+            nodes: &mut *v.nodes,
+            data: &idle,
+            ..*v
+        };
+        s.update(&mut next);
+        let id = next.nodes.id("clear.global").unwrap();
+        assert_eq!(
+            next.tree
+                .get::<car_ui::chrome::Spoken<car_ui::controls::button::Button>>(id)
+                .unwrap()
+                .said()
+                .ready,
+            car_ui::access::Ready::Yes
+        );
+    })
+}
+#[test]
+fn mend_every_notice_kind_has_a_switch() {
+    let mut d = data(0);
+    let schema = d.schema.as_mut().unwrap();
+    let f = schema
+        .iter_mut()
+        .find(|v| map(v).and_then(|f| text(f, "name")) == Some("notices_stay"))
+        .unwrap();
+    let Value::Object(f) = f else { panic!() };
+    f.insert(
+        "kinds".into(),
+        Value::Array((0..47).map(|i| Value::from(format!("kind{i}"))).collect()),
+    );
+    page(&d, |s, v, _, _| {
+        let mut names = vec![];
+        v.tree.walk(|n| {
+            if let Some(c) = n.widget
+                && c.name().starts_with("kind")
+            {
+                names.push(c.name().to_owned())
+            }
+        });
+        assert_eq!(names.len(), 47);
+        let id = *s
+            .rows
+            .stays
+            .iter()
+            .find(|(_, k)| k.as_str() == "kind46")
+            .unwrap()
+            .0;
+        let k = v.nodes.aim(id).unwrap();
+        s.perform(Message::Access(k, Act::Toggle), v, &mut vec![]);
+        assert!(list(&s.model.values, "notices_stay").contains(&"kind46"));
+        s.route(&key(32, true), Some(k), v, &mut vec![]);
+        s.route(&key(32, false), Some(k), v, &mut vec![]);
+        assert!(!list(&s.model.values, "notices_stay").contains(&"kind46"));
+    });
+}

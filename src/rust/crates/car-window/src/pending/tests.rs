@@ -264,6 +264,7 @@ fn external_request_checks_both_ids_waits_and_is_spent() {
     );
     d.row_request = Some(format!("message:{id}:22222222-2222-7222-8222-222222222222"));
     d.snapshot_revision += 1;
+    d.row_generation += 1;
     p.receive(Message::Tick, &d, &mut out);
     assert_eq!(out.len(), 1);
 }
@@ -464,4 +465,72 @@ fn virtual_menu_entry_uses_the_opening_row_once() {
             r#"{"interruption_id":"1","thread_id":"t1","preset":"30_minutes"}"#
         );
     })
+}
+
+#[test]
+fn mend_second_switch_uses_its_own_thread() {
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(
+            ["a", "b"]
+                .map(|t| {
+                    let mut m = map(r#"{"interruption_id":"repeat","thread_enabled":true}"#);
+                    m.insert("thread_id".into(), t.into());
+                    PendingRow::read(Value::Object(m)).unwrap()
+                })
+                .into(),
+        );
+        let mut book = Book::default();
+        let mut shell = mount(layout, &d, &mut book);
+        shell.nodes.focused = shell.nodes.id(LIST);
+        for code in [40, 32] {
+            book.input(
+                &Event::Key(car_platform::ui::window::Key {
+                    code,
+                    held: Default::default(),
+                    down: true,
+                    again: false,
+                }),
+                Some(LIST),
+                &mut view(&mut shell, &d, layout),
+            );
+        }
+        book.flush(&mut d, 0);
+        assert_eq!(
+            d.drain()[0].1.argument,
+            r#"{"interruption_id":"repeat","thread_id":"b","enabled":false}"#
+        );
+    })
+}
+
+#[test]
+fn mend_coalesced_dashboard_holds_the_request_for_the_fresh_rows() {
+    let mut d = data("pending");
+    d.f5();
+    d.queued_row = Some("once_words:row:thread".into());
+    d.after_change();
+    d.complete(Read::Dashboard, golden("dashboard"), 10);
+    assert!(d.row_request.is_none());
+    d.complete(Read::Dashboard, golden("dashboard"), 1010);
+    assert_eq!(d.row_request.as_deref(), Some("once_words:row:thread"));
+}
+#[test]
+fn mend_late_status_cannot_replay_the_row_dialog() {
+    let mut d = data("pending");
+    let Part::Got(rows) = &d.snapshot.as_ref().unwrap().pending else {
+        panic!()
+    };
+    let row = rows[0].record().to_row();
+    d.row_request = Some(format!(
+        "message:{}:{}",
+        text(row, "interruption_id").unwrap(),
+        text(row, "thread_id").unwrap()
+    ));
+    let mut p = Pending::default();
+    let mut out = vec![];
+    p.receive(Message::Tick, &d, &mut out);
+    assert!(matches!(out.as_slice(), [Effect::Tool("message", _)]));
+    d.complete(Read::Status, golden("status"), 2000);
+    p.receive(Message::Tick, &d, &mut out);
+    assert_eq!(out.len(), 1);
 }

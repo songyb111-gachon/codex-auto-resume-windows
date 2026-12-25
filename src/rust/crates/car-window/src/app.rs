@@ -194,6 +194,7 @@ fn open(
         router: Router::default(),
     };
     let mut focus_later = initial.open_focus(&request, &data);
+    surface.initial_focus(&mut initial, request.focus.as_deref());
     let state = Rc::new(RefCell::new(initial));
     let weak = Rc::downgrade(&state);
     let access = desktop::listen(&window, &locale, move |a, w, l| {
@@ -239,7 +240,7 @@ fn open(
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
-    let mut row = request.row.clone();
+    data.queued_row = request.row.clone();
     data.stuck = if let View::Stuck(family) = view {
         Some(family)
     } else {
@@ -341,7 +342,7 @@ fn open(
                             rebuild = true
                         }
                         if ask.row.is_some() {
-                            row = ask.row;
+                            data.queued_row = ask.row;
                             data.after_change()
                         }
                     }
@@ -373,7 +374,7 @@ fn open(
                         continue;
                     }
                     let target = {
-                        let s = state.borrow();
+                        let mut s = state.borrow_mut();
                         let id = match &event {
                             Event::Pointer(
                                 ui::window::Pointer::Down { at, .. }
@@ -382,7 +383,7 @@ fn open(
                             ) => s.shell.tree.at(*at),
                             _ => s.router.focus,
                         };
-                        id.and_then(|id| s.shell.nodes.key(id))
+                        id.and_then(|id| s.shell.nodes.aim(id))
                     };
                     if surface.route(&mut state.borrow_mut(), &data, &event, target) {
                         repaint = true;
@@ -449,9 +450,6 @@ fn open(
             if read == Read::Dashboard {
                 plug.snapshot(data.snapshot.as_ref());
                 surface.book.snapshot_changed(&data);
-                if data.page == "pending" && data.snapshot.is_some() {
-                    data.row_request = row.take()
-                }
             }
             if read == Read::Observe
                 && let Some(map) = &data.observed
@@ -468,6 +466,7 @@ fn open(
                 data.editors_ready();
             }
         }
+        follow.motion(&mut quiet, &state.borrow().clock);
         for page in completed.take() {
             surface.book.deliver(page, Message::Tick, &data);
             repaint = true;
@@ -566,7 +565,8 @@ fn open(
         }
         let arrival_wait = arrival.update(&mut s, &surface, &data);
         surface.contents(&mut s, &data);
-        repaint |= s.shell.tree.dirty();
+        let visible = first || window.seen();
+        repaint |= s.damage(visible);
         let tip_wait = s.shell.nodes.deadline(&s.clock);
         if tip_wait == Some(Duration::ZERO) {
             s.shell.tree.change_all(Change::Look);
@@ -585,7 +585,6 @@ fn open(
         } else {
             Cursor::Arrow
         };
-        let visible = first || window.seen();
         if visible {
             floats.update(
                 &window,
@@ -646,7 +645,7 @@ fn open(
         if !mail.borrow().0.is_empty() {
             continue;
         }
-        let mut wait = tick.saturating_sub(start.elapsed());
+        let mut wait = data.wait(tick, start.elapsed());
         if let Some(deadline) = arrival_wait {
             wait = wait.min(deadline)
         }

@@ -197,19 +197,24 @@ impl Pending {
                 Some(Change::Look)
             });
         let list = v.tree.get::<List>(v.nodes.id(LIST).unwrap()).unwrap();
-        let note = self
-            .actions
-            .note(&w, self.list.selected.as_deref(), list.rows());
+        let note = if let Some(demo) = &v.data.demo
+            && row.is_some_and(|m| crate::display::yes(m, "demo"))
+        {
+            demo.note.clone()
+        } else {
+            self.actions
+                .note(&w, self.list.selected.as_deref(), list.rows())
+        };
         let id = v.nodes.id("pending.note").unwrap();
         v.tree.show(id, !note.is_empty());
         v.tree.change::<Label>(id, |l| l.set_text(&note));
     }
     fn remember_request(&mut self, d: &Data) {
-        if self.spent != Some(d.snapshot_revision)
+        if self.spent != Some(d.row_generation)
             && let Some(s) = &d.row_request
         {
             self.request = Some(s.clone());
-            self.spent = Some(d.snapshot_revision);
+            self.spent = Some(d.row_generation);
         }
     }
     fn ask_row(&mut self, w: &Words<'_>, out: &mut Vec<Effect>) {
@@ -328,7 +333,13 @@ impl Pending {
         if let Some(a) = action {
             let target = v.tree.get::<List>(id).and_then(List::menu_target);
             if let Some(r) = &pop.target
-                && target.is_some_and(|t| Some(t.key.as_str()) == table::key(r))
+                && target
+                    .and_then(|t| self.list.row(&t.key))
+                    .is_some_and(|current| {
+                        let m = current.record().to_row();
+                        table::key(m) == table::key(r)
+                            && text(m, "thread_id") == text(r, "thread_id")
+                    })
             {
                 self.actions.start(
                     a,
@@ -593,6 +604,11 @@ impl Page for Pending {
                 self.dirty = true
             }
             _ => {}
+        }
+    }
+    fn prepare_dialog(&mut self, key: Key, plug: &dyn crate::plug::WindowPlug) {
+        if key == "timeline" {
+            self.actions.timeline.prepare(plug)
         }
     }
     fn dialog(&mut self, key: Key, s: &Session, e: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {

@@ -463,8 +463,10 @@ impl Timeline {
         if self.maximise.is_empty() {
             self.maximise = maximise(v)
         }
+    }
+    pub fn prepare(&self, plug: &dyn WindowPlug) {
         if let Some(j) = self.journal.borrow_mut().as_mut() {
-            j.extend(v.plug)
+            j.extend(plug)
         }
     }
     pub fn dialog(&mut self, s: &Session, e: Option<&Event>) {

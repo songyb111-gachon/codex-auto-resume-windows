@@ -422,6 +422,7 @@ impl<T: Transport> Owner<T> {
 }
 
 pub struct Client {
+    thread: Option<std::thread::JoinHandle<()>>,
     tx: mpsc::Sender<Event>,
     stop: Arc<AtomicBool>,
 }
@@ -430,10 +431,14 @@ impl Client {
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let owner = Owner::new(io, tx.clone(), stop.clone());
-        car_machine::stack::try_spawn_deep("bridge", move || {
+        let thread = car_machine::stack::try_spawn_deep("bridge", move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| owner.run(rx)));
         })?;
-        Ok(Self { tx, stop })
+        Ok(Self {
+            tx,
+            stop,
+            thread: Some(thread),
+        })
     }
     /// The callback posts a result to the window's Waker, never touches the tree.
     pub fn ask(&self, call: Call, done: impl FnOnce(Answer) + Send + 'static) -> Result<(), Error> {
@@ -450,5 +455,10 @@ impl Drop for Client {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
         let _ = self.tx.send(Event::Stop);
+        if let Some(thread) = self.thread.take()
+            && thread.thread().id() != std::thread::current().id()
+        {
+            let _ = thread.join();
+        }
     }
 }

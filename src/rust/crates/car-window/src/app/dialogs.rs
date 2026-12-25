@@ -60,7 +60,7 @@ impl Host {
         if self.live.is_none()
             && owner.enabled()
             && owner.stance() != Stance::Minimised
-            && let Some((page, key, ask)) = surface.book.dialogs.pop_front()
+            && let Some((page, key, ask)) = surface.book.next_dialog(surface.plug)
         {
             let focus = s.router.focus;
             let open = || -> Drawn<Kind> {

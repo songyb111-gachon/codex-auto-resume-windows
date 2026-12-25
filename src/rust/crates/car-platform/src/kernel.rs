@@ -440,7 +440,7 @@ pub fn host_verdict(
 
 /// (process id, parent id, program file name) of every process, from one Toolhelp snapshot; empty where none can be
 /// made.
-fn toolhelp() -> Vec<(u32, u32, String)> {
+pub(crate) fn toolhelp() -> Vec<(u32, u32, String)> {
     let mut found = Vec::new();
     let mut entry = PROCESSENTRY32W {
         dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,

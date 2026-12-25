@@ -230,7 +230,7 @@ fn defaults_require_acceptance_and_both_fresh_reads() {
             Message::Reply("restore.describe", case("describe", 1))
         )
         .as_slice(),
-        [Effect::Settings]
+        [Effect::Settings(schema)] if !schema.is_empty()
     ));
     d.ask(Read::Settings);
     s.sync(&d);
@@ -633,4 +633,57 @@ fn an_offer_withdrawn_during_the_question_is_not_armed() {
         Message::Reply("power-action", case("power-action", 1)),
     );
     assert!(send(&mut s, &d, yes_to("power.confirm")).is_empty())
+}
+
+#[test]
+fn mend_failed_return_to_general_keeps_the_armed_view() {
+    let mut d = data(0);
+    let mut s = settings(&d);
+    send(
+        &mut s,
+        &d,
+        Message::Reply("power-action", case("power-action", 4)),
+    );
+    d.select_section("appearance");
+    d.select_section("general");
+    s.sync(&d);
+    d.complete(Read::Power, Err(crate::bridge::Error::Lost), 1);
+    assert!(d.results.contains_key(&Read::Power));
+    assert_eq!(
+        sent(
+            &send(&mut s, &d, Message::Press(power::SWITCH)),
+            "power-disarm"
+        ),
+        "{}"
+    );
+}
+#[test]
+fn mend_restore_after_initial_describe_failure() {
+    let mut d = Data::new();
+    d.load("settings", "general", 0, 0);
+    d.complete(Read::Describe, Err(crate::bridge::Error::Lost), 0);
+    d.drain();
+    let mut book = crate::page::Book::default();
+    let page = crate::pages::STANDARD
+        .iter()
+        .find(|p| p.name == "settings")
+        .unwrap();
+    book.page(*page);
+    book.deliver("settings", Message::Press("restore"), &d);
+    book.deliver("settings", yes_to("restore"), &d);
+    book.flush(&mut d, 0);
+    for (command, a) in [
+        ("defaults", golden("defaults")),
+        ("describe", golden("describe")),
+    ] {
+        let (Read::Page(id), call) = d.drain().pop().unwrap() else {
+            panic!()
+        };
+        assert_eq!(call.command, command);
+        book.reply(id, a, &mut d);
+        book.flush(&mut d, 0);
+    }
+    assert_eq!(d.drain()[0].0, Read::Settings);
+    d.complete(Read::Settings, golden("settings"), 0);
+    assert!(!d.settings_failed);
 }

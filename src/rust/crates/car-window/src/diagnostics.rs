@@ -191,6 +191,15 @@ impl Page for Diagnostics {
                         },
                         out,
                     ) => {}
+            Message::Reply("demo", a) => {
+                prompts::report(&self.locale, &a, out);
+                if let Ok(car_surface::wire::Reply::Ok(m)) = a
+                    && let Some(result) = crate::display::object(&m, "result")
+                    && let Some(demo) = crate::data::Demo::new(result, d, &self.locale)
+                {
+                    out.push(Effect::Demo(Box::new(demo)));
+                }
+            }
             Message::Press(
                 key @ ("action.search_logs"
                 | "action.demo"
