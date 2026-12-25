@@ -15,13 +15,7 @@ use crate::capabilities::Said;
 use crate::ledger::Answer;
 use crate::vocabulary::{ArmingState, JournalCode};
 
-/// The claim's connection as the ledger reads it: SQLite's own handle, borrowed for this call (never closed here).
-fn connection_of(ledger: &mut dyn Ledger) -> Option<Connection> {
-    let handle = ledger.sqlite()?;
-    // SAFETY: car-store hands the handle of the connection whose claim is asking, valid for this call and under its
-    // authorizer; `from_handle` never closes it, and the Connection made here is dropped before the call returns.
-    unsafe { Connection::from_handle(handle.cast()).ok() }
-}
+type Claim = Py<Option<Alternative>>;
 
 /// One entry of `_acted` as words: (point, capability, word).
 pub type ActedEntry = (String, String, Option<String>);
@@ -61,10 +55,27 @@ impl Runtime {
         record: &Value,
         now: f64,
         carried: &[Point],
-    ) -> Py<Option<Alternative>> {
-        let connection = connection_of(ledger);
+    ) -> Claim {
+        let mut answer = None;
+        ledger.lend(&mut |lent| {
+            if answer.is_none() {
+                answer =
+                    Some(self.claim_on(lent.downcast_ref::<Connection>(), record, now, carried));
+            }
+        });
+        // A foreign ledger may misreport the loan. Only the first callback counts.
+        answer.unwrap_or_else(|| self.claim_on(None, record, now, carried))
+    }
+
+    fn claim_on(
+        &self,
+        connection: Option<&Connection>,
+        record: &Value,
+        now: f64,
+        carried: &[Point],
+    ) -> Claim {
         if own_record(record) && object(record).is_some_and(|map| map.contains_key("phase")) {
-            let answered = match &connection {
+            let answered = match connection {
                 Some(connection) => self.ledger().record(connection, record, now).ok(),
                 None => None,
             };
@@ -138,7 +149,7 @@ impl Runtime {
         };
         let unvouched = vouched.iter().any(|each| !carrying.contains(each));
         let replaced = REPLACED_CLAIM.with(|held| held.borrow().clone());
-        let answered = match &connection {
+        let answered = match connection {
             Some(connection) => match replaced {
                 Some(replaced) => replaced(
                     connection,

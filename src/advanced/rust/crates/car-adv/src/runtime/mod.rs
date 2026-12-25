@@ -21,11 +21,7 @@
 //!
 //! # How it is held
 //!
-//! Python runs a runtime under the GIL: every caller - the engine's thread, the icon's, a card's - runs one hook at a
-//! time, and a hook may call back into the runtime (a code's `Scoped` reads what the runtime has on). Here the runtime is
-//! [`Shared`]: its fields are cells, and every entry takes its [`Gil`], a lock its own thread may take again. A code is
-//! called with no cell borrowed but its own, so a call back in finds the runtime as Python would.
-
+//! Each runtime has a reentrant turn. A hook holds only its own code cell while calling back in through Scoped.
 pub(crate) mod agent_host;
 pub mod ask;
 pub mod claim;
@@ -33,6 +29,9 @@ pub mod faults;
 pub mod lists;
 pub mod measurement;
 pub mod moved;
+#[cfg(test)]
+#[path = "../../tests/r8/mod.rs"]
+mod r8;
 pub mod records;
 pub mod start;
 pub mod tick;

@@ -2007,6 +2007,7 @@ impl<'a> Arming<'a> {
             ]),
             Err(StateFault::Refused(why)) => refuse(why),
             Err(StateFault::Stale) => refuse(Refusal::StaleGeneration),
+            Err(other @ StateFault::Other { .. }) => other.raise(),
             Err(StateFault::State) => refuse(Refusal::StateUnavailable),
         }
     }
@@ -2070,6 +2071,7 @@ impl<'a> Arming<'a> {
             }
             Err(StateFault::Refused(why)) => failure(why),
             Err(StateFault::Stale) => failure(Refusal::StaleGeneration),
+            Err(other @ StateFault::Other { .. }) => other.raise(),
             Err(StateFault::State) => failure(Refusal::StateUnavailable),
         }
     }
@@ -2390,11 +2392,9 @@ impl<'a> Arming<'a> {
         match self
             .state
             .failure_samples((self.clock)() - (RECENT_DAYS * DAY) as f64)
+            .and_then(|samples| self.state.aggregated(&samples))
         {
-            Ok(samples) => record([
-                ("done", Value::Bool(true)),
-                ("samples", self.state.aggregated(&samples)),
-            ]),
+            Ok(shown) => record([("done", Value::Bool(true)), ("samples", shown)]),
             Err(_) => record([
                 ("done", Value::Bool(false)),
                 ("refusal", refusal_value(Refusal::StateUnavailable)),

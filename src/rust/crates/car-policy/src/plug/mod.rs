@@ -31,6 +31,7 @@ pub mod beta;
 pub mod edition;
 mod fault;
 pub mod hands;
+mod ledger;
 #[rustfmt::skip]
 pub mod vocab_gen;
 
@@ -41,6 +42,7 @@ use car_machine::json::{Str, Value};
 use car_machine::vocab::Node;
 
 pub use beta::{Alternative, Point, Still};
+pub use ledger::Ledger;
 pub use vocab_gen::domain_plughands::{RecordMove, RecordPurpose, SessionKind, Widening};
 pub use vocab_gen::domain_plugwords::{Edition, FailureForm, PlugFailure, Surface};
 
@@ -114,25 +116,6 @@ pub trait View {
     /// `view.last_usage()`: (when, the windows) of the engine's own last usage reading, or None.
     fn last_usage(&self) -> Value {
         Value::Null
-    }
-}
-
-/// The claim's own connection, as P11 hands it (`store/ledger.py`'s `_LedgerConnection`): `execute`, under the claim's
-/// authorizer, savepoint and transaction, and nothing else (car-store implements it). Writes reach the plug's own
-/// database only; core's schemas and the claim's transaction are refused by the authorizer, not by this trait.
-pub trait Ledger {
-    /// `connection.execute(statement, parameters)`, its rows read out whole.
-    fn execute(
-        &mut self,
-        _statement: &str,
-        _parameters: &[Value],
-    ) -> Result<Vec<Vec<Value>>, ReadFailed> {
-        Err(ReadFailed("ProgrammingError"))
-    }
-    /// The same connection as SQLite's own handle (`sqlite3*`), for a plug built over the same SQLite library as core:
-    /// valid during this call only, and under the same authorizer. None where there is none.
-    fn sqlite(&mut self) -> Option<*mut std::ffi::c_void> {
-        None
     }
 }
 

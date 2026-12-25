@@ -1316,7 +1316,7 @@ impl StatePort for FakeState {
         Ok(self.inner.borrow().samples.clone())
     }
 
-    fn aggregated(&self, samples: &[Value]) -> Value {
+    fn aggregated(&self, samples: &[Value]) -> StateResult<Value> {
         push(
             &self.log,
             vec![text("aggregated"), Value::Array(samples.to_vec())],
@@ -1331,10 +1331,10 @@ impl StatePort for FakeState {
                 _ => None,
             })
             .collect();
-        obj(vec![
+        Ok(obj(vec![
             ("count", int(samples.len() as i64)),
             ("tags", texts(&tags.into_iter().collect::<Vec<_>>())),
-        ])
+        ]))
     }
 
     fn tag_is_valid(&self, tag: &str) -> bool {
@@ -1477,6 +1477,7 @@ fn fault_class(fault: &StateFault) -> &'static str {
         StateFault::State => "StateError",
         StateFault::Stale => "StaleGeneration",
         StateFault::Refused(_) => "Refused",
+        StateFault::Other { class, .. } => class,
     }
 }
 

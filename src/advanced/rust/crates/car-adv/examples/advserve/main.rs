@@ -1440,6 +1440,7 @@ impl From<car_adv::seam::StateFault> for Fault {
         match fault {
             car_adv::seam::StateFault::State => Fault::class("StateError"),
             car_adv::seam::StateFault::Stale => Fault::class("StaleGeneration"),
+            car_adv::seam::StateFault::Other { class, message } => Fault::new(class, &message),
             car_adv::seam::StateFault::Refused(why) => Fault {
                 class: "Refused".to_owned(),
                 message: String::new(),
