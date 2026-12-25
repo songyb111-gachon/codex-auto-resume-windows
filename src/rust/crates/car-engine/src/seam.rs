@@ -49,7 +49,7 @@ pub struct Claim {
 /// `store.register(detection, now, ...)`'s keywords.
 #[derive(Clone, Debug)]
 pub struct Register {
-    pub state: String,
+    pub state: crate::RecordState,
     pub next_retry_at: f64,
     pub owner_id: Option<String>,
     pub failed_turn_progress: Value,

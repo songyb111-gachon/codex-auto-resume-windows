@@ -11,7 +11,7 @@ use car_machine::pyval::Py;
 use car_policy::classify::gates::{HELD, Vector, WAIT, gate};
 use car_policy::classify::{guards, ladder};
 
-use crate::py::{self, get, row, s, text_of, with};
+use crate::py::{self, get, row, s, text_of};
 use crate::{Engine, Row};
 
 impl Engine {
@@ -148,12 +148,11 @@ impl Engine {
                 &format!("held_by_guard_{}", guards::TASK_HOLD),
                 Value::Null,
             );
-            let held = with(row, vec![("hold", Value::from(guards::TASK_HOLD))]);
             let detail = py::row(vec![
                 ("hold", Value::from(guards::TASK_HOLD)),
                 ("state", Value::from("held")),
             ]);
-            self.announce("interruption", &held, detail);
+            self.announce("interruption", row, detail);
         }
         // A record that could not be held has moved, and sends nothing on this tick either.
         Ok(true)

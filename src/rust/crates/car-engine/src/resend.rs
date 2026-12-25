@@ -75,10 +75,8 @@ impl Engine {
     }
 
     /// `_holds(name, row, vector)`: P3 at gate `name`, for a resend - nothing is written for it.
-    fn holds(&self, name: &str, row: &Row, vector: &Vector) -> bool {
-        self.plug
-            .gate(name, &Value::Object(row.clone()), &vector_value(vector))
-            == Answer::Is(Alternative::Hold)
+    fn holds(&self, name: &str, rec: &crate::Rec, vector: &Vector) -> bool {
+        self.plug.gate(name, rec.whole(), &vector_value(vector)) == Answer::Is(Alternative::Hold)
     }
 
     /// `resend_uncertain()`: once a tick, after the due records, only for a plug that may ask.
@@ -100,32 +98,33 @@ impl Engine {
         let Some(row) = self.store.get(key)? else {
             return Ok(());
         };
-        if !self.resendable(&row, now) {
+        let rec = crate::Rec::from_row(row);
+        let row = rec.row();
+        if !self.resendable(row, now) {
             return Ok(());
         }
-        let thread = s(&row, "thread_id");
-        let sent = get(&row, "submitted_at").clone();
+        let thread = rec.thread();
+        let sent = get(row, "submitted_at");
         let settings = self.store.settings()?;
         let mut vector = Vector::default();
         vector.set(
             "consent",
             gate_consent(
                 truthy(get(&settings, "enabled")),
-                self.store.thread_enabled(&thread)?,
-                truthy(get(&row, "cancel_requested")),
+                self.store.thread_enabled(thread)?,
+                truthy(get(row, "cancel_requested")),
                 self.observing(&settings),
-                get(&row, "hold"),
+                get(row, "hold"),
             ),
         );
         if vector.or_unknown("consent").0 != PASS {
             return Ok(());
         }
         // P7, before anything of Codex's is read.
-        if self.plug.schedule(&Value::Object(row.clone()), &sent) != Answer::Is(Alternative::Resend)
-        {
+        if self.plug.schedule(rec.whole(), sent) != Answer::Is(Alternative::Resend) {
             return Ok(());
         }
-        let unscheduled = with(&row, vec![("next_retry_at", Value::Null)]);
+        let unscheduled = with(row, vec![("next_retry_at", Value::Null)]);
         let quiet = self.quiet_until(now)?;
         vector.set(
             "schedule",
@@ -135,71 +134,70 @@ impl Engine {
         if vector.or_unknown("schedule").0 != PASS
             || !py::text(&state).is_some_and(|state| COMPATIBLE.contains(&state))
             || !(self.home_lock)()?
-            || self.store.others_in_flight(&thread, key)? != 0
+            || self.store.others_in_flight(thread, key)? != 0
         {
             return Ok(());
         }
         vector.set("engine_compatible", gate(PASS, "ok"));
         vector.set("single_owner", gate(PASS, "ok"));
         vector.set("submission_safe", gate(PASS, RESEND));
-        if self.holds("submission_safe", &row, &vector) || !self.valid_interruption(&row)? {
+        if self.holds("submission_safe", &rec, &vector) || !self.valid_interruption(row)? {
             return Ok(());
         }
         // Fresh throughout, from before the send: a watcher started since cannot say so.
-        let sent_at = py::num(&sent)?;
+        let sent_at = py::num(sent)?;
         if !(self.watching_since < sent_at
             && self.lags.cleared_at() < sent_at
-            && self.fresh_throughout(&thread, sent_at))
+            && self.fresh_throughout(thread, sent_at))
         {
             return Ok(());
         }
-        let proof = self.proof(&row);
-        let marker = s(&row, "marker");
+        let proof = self.proof(row);
+        let marker = s(row, "marker");
         let mut tokens = vec![proof.clone()];
         if marker != proof {
             tokens.push(marker);
         }
         for token in tokens {
-            let presence = self.source.marker_presence(&thread, &token)?;
+            let presence = self.source.marker_presence(thread, &token)?;
             if truthy(get(&presence, "history")) || truthy(get(&presence, "queue")) {
                 return Ok(());
             }
         }
         if !self
             .source
-            .later_turns(&thread, get(&row, "ordinal"), &proof)?
+            .later_turns(thread, get(row, "ordinal"), &proof)?
             .is_empty()
-            || self.source.foreign_queued(&thread, &proof)? != 0
+            || self.source.foreign_queued(thread, &proof)? != 0
         {
             return Ok(());
         }
-        let category = s(&row, "category");
+        let category = s(row, "category");
         if !(failures::is_recoverable(&category) && self.recovers(&category)) {
             return Ok(());
         }
         let limits = self.limits();
         vector.set("identity", gate(PASS, "ok"));
         vector.set("known_failure", gate(PASS, "ok"));
-        for (name, found) in gate_budgets(&row, &limits_of(&limits), category == USAGE_LIMIT) {
+        for (name, found) in gate_budgets(row, &limits_of(&limits), category == USAGE_LIMIT) {
             vector.set(name, found);
         }
         if BUDGETS.iter().any(|name| vector.or_unknown(name).0 != PASS)
-            || self.holds("chain_budget", &row, &vector)
-            || self.holds("no_progress_budget", &row, &vector)
+            || self.holds("chain_budget", &rec, &vector)
+            || self.holds("no_progress_budget", &rec, &vector)
         {
             return Ok(());
         }
         let app = self.backend.app_identity()?;
-        if !truthy(&app) || !car_machine::pyval::is(&self.backend.loaded(&thread, &app)?, "loaded")
-        {
+        if !truthy(&app) || !car_machine::pyval::is(&self.backend.loaded(thread, &app)?, "loaded") {
             return Ok(());
         }
         vector.set("thread_available", gate(PASS, "ok"));
-        if self.holds("thread_available", &row, &vector) {
+        if self.holds("thread_available", &rec, &vector) {
             return Ok(());
         }
         vector.set("no_newer_user_work", gate(PASS, "ok"));
-        let recent = self.store.recent_claims(&thread, now - 86400.0)?;
+        let recent = self.store.recent_claims(thread, now - 86400.0)?;
         let latest = match recent.is_empty() {
             true => None,
             false => {
@@ -207,20 +205,20 @@ impl Engine {
                 Some(py::num(car_machine::pyval::max(&refs)?)?)
             }
         };
-        if self.store.recent_claim_count(&thread, now - 86400.0)? as f64
+        if self.store.recent_claim_count(thread, now - 86400.0)? as f64
             >= self.options.max_submissions_per_thread_per_day
             || latest.is_some_and(|latest| now - latest < self.options.thread_cooldown_seconds)
-            || self.holds("attempt_budget", &row, &vector)
+            || self.holds("attempt_budget", &rec, &vector)
             || self.offline()
             || !matches!(field(&self.usage()?, "available")?, Value::Bool(true))
         {
             return Ok(());
         }
         vector.set("usage", gate(PASS, "ok"));
-        if self.holds("usage", &row, &vector) || self.guarded(&row, &mut vector, now)? {
+        if self.holds("usage", &rec, &vector) || self.guarded(row, &mut vector, now)? {
             return Ok(());
         }
-        self.dispatch(&row, &app, &mut vector, &limits, None, None, true, false)
+        self.dispatch(row, &app, &mut vector, &limits, None, None, true, false)
     }
 
     /// `_after_resend(reserved, outcome)`: what came of a resend's send that was not accepted: an uncertain submission
@@ -281,7 +279,7 @@ impl Engine {
                 {
                     return Ok(());
                 }
-                if text_of(&row, "state").is_some_and(|state| OBSERVING.contains(&state)) {
+                if crate::rec::state_of(&row).is_some_and(crate::RecordState::is_observing) {
                     self.transition(
                         &row,
                         "outcome_unverified",

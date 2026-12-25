@@ -26,6 +26,8 @@
 //! [`Map`]), read and written with Python's operators ([`py`]); an error is the class of the exception the reference
 //! would raise, caught exactly where it catches one.
 
+#![forbid(unsafe_code)]
+
 pub mod announce;
 pub mod caught;
 pub mod compaction;
@@ -46,6 +48,7 @@ pub mod options;
 pub mod outcome;
 pub mod plugrecords;
 pub mod py;
+mod rec;
 pub mod recordchannel;
 pub mod relaxed;
 pub mod resend;
@@ -57,11 +60,12 @@ pub mod tosession;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+use crate::rec::Rec;
+use car_machine::domain::{newtypes::HomeKey, states::RecordState};
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 use car_machine::textset::TextSet;
 use car_machine::vocab_gen::domain_skips::RECOVERY_OFF;
-use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::clock::LocalClock;
 use car_policy::plug::{Alternative, Answer, Guarded, Point};
 use car_policy::settings::managed::Managed;
@@ -76,7 +80,15 @@ pub use seam::{
 };
 
 /// `UNSENT` (engine/reconcile.py): the states a record may be sent from.
-pub const UNSENT: &[&str] = WAITING;
+pub const UNSENT: &[RecordState] = &[
+    RecordState::WaitingBackoff,
+    RecordState::WaitingForApp,
+    RecordState::WaitingForLoadedThread,
+    RecordState::WaitingForUsage,
+    RecordState::WaitingPoll,
+    RecordState::WaitingReset,
+    RecordState::WaitingRetry,
+];
 
 /// `log(thread_id, event, detail)`.
 pub type Log = Box<dyn FnMut(Option<&str>, &str, &Value)>;
@@ -131,6 +143,7 @@ pub struct Engine {
     /// v0.6.15-beta: the Codex home this engine recovers in - '' for the default - and whether that home was taken out
     /// of Settings, after which it only watches what it sent until that settles.
     pub home_key: String,
+    home: HomeKey,
     pub retiring: bool,
     pub open_store: bool,
     pub once_words: Option<Box<dyn OnceWords>>,
@@ -200,7 +213,7 @@ pub struct Engine {
     /// P12: what opens a store for a worker (`open_store`), the pool open for this tick, the worker taken for the send
     /// being dispatched, and whether that send goes to it (`_pool`, `_held_slot`, `_pooling`).
     pub(crate) opener: Option<launches::Opener>,
-    pub(crate) pool: Option<launches::LaunchPool<Row>>,
+    pub(crate) pool: Option<launches::LaunchPool<Rec>>,
     pub(crate) held_slot: Option<launches::Slot>,
     pub(crate) pooling: bool,
 }
@@ -288,6 +301,7 @@ impl Engine {
             connectivity: given
                 .connectivity
                 .unwrap_or_else(|| Box::new(|| Ok(Value::Null))),
+            home: HomeKey::new(given.home_key.as_str().into()),
             home_key: given.home_key,
             retiring: false,
             open_store: given.open_store,
@@ -310,8 +324,8 @@ impl Engine {
             usage_cache: None,
             told: HashSet::new(),
             declined: HashSet::new(),
-            skips_told: py::Kept::new(),
-            passed_known: py::Kept::new(),
+            skips_told: py::Kept::default(),
+            passed_known: py::Kept::default(),
             seen_failed: None,
             off_told: false,
             passed_since: None,
@@ -437,7 +451,7 @@ impl Engine {
             return Ok(());
         }
         self.detection_failed = Some(false);
-        let due = self.records(UNSENT)?;
+        let due = self.records_of(UNSENT)?;
         // P12: how many sends may wait for their receipts at once - 1, one after another in this thread, unless the
         // plug answers 2 to 8. Every claim and look stays here; a worker only waits for a receipt, and every one is
         // joined and settled before the tick goes on (engine/launches.rs).
@@ -453,18 +467,17 @@ impl Engine {
                 Box::new(|seconds| std::thread::sleep(std::time::Duration::from_secs_f64(seconds))),
             ));
         }
-        for row in &due {
-            if car_scheduler::caught(|| self.attempt(row)).is_err() {
-                let thread = py::s(row, "thread_id");
+        for rec in &due {
+            if car_scheduler::caught(|| self.look(rec)).is_err() {
                 self.log(
-                    Some(&thread),
+                    Some(rec.thread()),
                     "eligibility_check_failed_no_submission",
                     Value::Null,
                 );
             }
         }
         if let Some(pool) = self.pool.take() {
-            pool.close(&mut |current, response| self.settle_launch(&current, &response, true));
+            pool.close(&mut |current, response| self.settle_launch(current.row(), &response, true));
         }
         // v0.6.14: what the watch found no trace of, put to the plug for one more send (P7).
         if !self.plug.is_null() {
@@ -520,9 +533,16 @@ impl Engine {
     }
 
     /// `_records(states)`: this engine's own home's records in `states` (v0.6.15-beta): never another home's.
+    /// The scheduler's word interface also accepts unknown stored states.
     pub fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
         self.store
             .records_where(states, Some(&self.home_key), &mut |_| true)
+    }
+
+    fn records_of(&self, states: &[RecordState]) -> Py<Vec<Rec>> {
+        car_scheduler::Host::records_with(self, states)
+            .map(|records| records.into_iter().map(Rec::of).collect())
+            .map_err(|fault| fault.class())
     }
 
     /// `_claimed(thread_id)`: this home's records that may have put a continuation into `thread_id`.

@@ -17,10 +17,10 @@ use car_policy::classify::gates::{HELD, OBSERVE_ONLY, QUIET_HOURS};
 use car_policy::classify::power;
 use car_policy::plug::{RecordMove, RecordPurpose, Sender};
 
-use crate::Engine;
 use crate::py::{get, text_of, with};
 use crate::recordchannel::Carrier;
 use crate::seam::LaunchGuard;
+use crate::{Engine, Rec};
 
 /// How many records a would-send line, a refusal or a wrap-up is remembered for, in a process, before all are
 /// forgotten (`NOTED_LIMIT`).
@@ -143,7 +143,9 @@ impl Engine {
     fn plug_record(&mut self, record: Map) -> Py<()> {
         if pyval::text(field(&record, "state")?) == Some(IN_FLIGHT_RECORD) {
             let record = self.record_queued(record)?;
-            let record = self.record_carried(record, Carrier::InFlight)?;
+            let record = self
+                .record_carried(Rec::from_row(record), Carrier::InFlight)?
+                .into_row();
             let id = text_field(&record, "record_id")?.to_owned();
             self.flying()
                 .insert(Str::from(id.as_str()), Value::Object(record.clone()));
@@ -223,11 +225,15 @@ impl Engine {
                 vec![("gate", Value::from(gate)), ("reason", Value::from(reason))],
             ),
         };
+        self.tell_move(&Rec::from_row(told), movement)
+    }
+
+    fn tell_move(&mut self, record: &Rec, movement: RecordMove) -> Py<()> {
         if ended(movement) {
-            let id = text_field(record, "record_id")?.to_owned();
-            self.flying().shift_remove(id.as_str());
+            let id = text_field(record.row(), "record_id")?;
+            self.flying().shift_remove(id);
         }
-        self.plug.moved(&Value::Object(told), movement.as_str());
+        self.plug.moved(record.whole(), movement.as_str());
         Ok(())
     }
 
@@ -400,20 +406,22 @@ impl Engine {
     fn dispatch_record(&mut self, record: Map, app: &Value) -> Py<()> {
         let lock = self.dispatch_lock.clone();
         let _held = lock.as_ref().map(|lock| lock.lock());
-        let sender = self.plug.sender(&Value::Object(record.clone()));
+        let record = Rec::from_row(record);
+        let sender = self.plug.sender(record.whole());
         let carrier = match sender {
             Sender::Backend => Carrier::Backend,
             Sender::Channel { .. } => Carrier::Channel,
         };
-        let current = self.record_carried(record, carrier)?;
-        let Some((thread, words, now)) = self.record_claim(&current, carrier, app)? else {
+        let carried = self.record_carried(record, carrier)?;
+        let current = carried.row();
+        let Some((thread, words, now)) = self.record_claim(current, carrier, app)? else {
             return Ok(());
         };
-        let client = Engine::record_client(&current)?;
+        let client = Engine::record_client(current)?;
         let response = {
             let guard = RecordGuard {
                 engine: self,
-                record: &current,
+                record: current,
                 now,
             };
             let words = Str::from(words.as_str());
@@ -428,7 +436,7 @@ impl Engine {
                 _ => crate::py::row(vec![("outcome", Value::from("unknown"))]),
             }
         };
-        if self.record_sent(&current, &response).is_err() {
+        if self.record_sent(carried, &response, &thread).is_err() {
             self.log(Some(&thread), "post_send_bookkeeping_failed", Value::Null);
         }
         Ok(())
@@ -564,7 +572,7 @@ impl Engine {
 
     /// `_record_sent(record, response)`: a launch the guard refused hands it back (RELEASED), a process that never
     /// started waits again (NOT_STARTED), anything else is sent (SENT), never sent again.
-    fn record_sent(&mut self, record: &Map, response: &Map) -> Py<()> {
+    fn record_sent(&mut self, mut record: Rec, response: &Map, thread: &str) -> Py<()> {
         let movement = if pyval::text(get(response, "outcome")) == Some("not_started") {
             if pyval::text(get(response, "error_code")) == Some("queue_consent_refused") {
                 RecordMove::Released
@@ -578,31 +586,24 @@ impl Engine {
             (RecordMove::Sent, Value::Str(queue)) => Value::Str(queue.clone()),
             _ => Value::Null,
         };
-        let sent = with(record, vec![("queue_id", queue_id)]);
-        self.record_told(&sent, movement, None)?;
+        record.set("queue_id", queue_id);
+        self.tell_move(&record, movement)?;
         if movement == RecordMove::Sent {
             // Remembered from its send, so a Pause before the next tick that watches it takes it back too (H4).
             let at = self.now();
-            let flying = with(
-                &sent,
-                vec![
-                    ("state", Value::from(IN_FLIGHT_RECORD)),
-                    ("words", Value::Null),
-                    ("sent_at", Value::Float(at)),
-                    ("withdraw", Value::Bool(false)),
-                ],
-            );
-            let id = text_field(record, "record_id")?.to_owned();
-            self.flying()
-                .insert(Str::from(id.as_str()), Value::Object(flying));
+            record.set("state", Value::from(IN_FLIGHT_RECORD));
+            record.set("words", Value::Null);
+            record.set("sent_at", Value::Float(at));
+            record.set("withdraw", Value::Bool(false));
+            let id = Str::from(text_field(record.row(), "record_id")?);
+            self.flying().insert(id, Value::Object(record.into_row()));
         }
         let line = match movement {
             RecordMove::Released => "plug_record_released",
             RecordMove::NotStarted => "plug_record_not_started",
             _ => "plug_record_sent",
         };
-        let thread = text_field(record, "thread_id")?.to_owned();
-        self.log(Some(&thread), line, Value::Null);
+        self.log(Some(thread), line, Value::Null);
         Ok(())
     }
 

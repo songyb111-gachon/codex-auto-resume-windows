@@ -155,7 +155,7 @@ def instrument(parse_spans=False, experimental_cache=False):
         edit("car-machine/src/lib.rs", lambda text: text + probe_module(experimental_cache))
         group("car-engine/src/lib.rs", "engine", "tick tick_once tick_recover")
         group("car-engine/src/freshness.rs", "engine", "observe_projections projection_now schedule_gate")
-        group("car-engine/src/dispatch.rs", "engine", "attempt attempt_once")
+        spans("car-engine/src/dispatch.rs", {"look": '"engine.attempt"', "attempt_once": '"engine.attempt_once"'})
         group("car-engine/src/detect.rs", "engine", "collect collect_one say_passed_over")
         group("car-engine/src/outcome.rs", "engine", "observe_all")
         group("car-scheduler/src/watch.rs", "scheduler", "watch watch_record")

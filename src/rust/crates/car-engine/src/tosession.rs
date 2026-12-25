@@ -86,6 +86,7 @@ impl Engine {
     ) -> Option<Route> {
         let held = self.backend.session_holder();
         if !pyval::is(loaded, "elsewhere")
+            || self.plug.is_null()
             || vector.or_unknown("consent").0 != PASS
             || matches!(held, Value::Null)
         {
@@ -155,7 +156,7 @@ impl Engine {
         } else {
             None
         };
-        let uncertain = py::text_of(row, "state") == Some("submission_unknown");
+        let uncertain = crate::rec::state_of(row) == Some(crate::RecordState::SubmissionUnknown);
         if present == Some(false) && !uncertain {
             return Some("session_ended".into());
         }

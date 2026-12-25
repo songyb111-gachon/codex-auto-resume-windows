@@ -12,8 +12,8 @@ use car_machine::pyval::{self, Py};
 use car_policy::plug::{Alternative, Answer, RecordMove, RecordPurpose};
 
 use crate::Engine;
+use crate::Rec;
 use crate::plugrecords::{NOTED_LIMIT, field, later_of, text_field};
-use crate::py::with;
 
 /// v0.6.26 (review K3): how long after a watcher's start a record of the plug's gone from Codex's queue, which this
 /// watcher never saw there, waits for its marker in Codex's history before it is unproven.
@@ -39,52 +39,54 @@ fn is_message(record: &Map) -> bool {
 impl Engine {
     /// `_marker_free(record, sender)`: whether a person's MESSAGE the plug named a channel for (or handed in flight)
     /// goes marker-free - P15 asked once; a look that raises is no.
-    pub(crate) fn marker_free(&self, record: &Map, carrier: Carrier) -> bool {
-        if !is_message(record) || carrier == Carrier::Backend {
+    pub(crate) fn marker_free(&self, record: &Rec, carrier: Carrier) -> bool {
+        if !is_message(record.row()) || carrier == Carrier::Backend {
             return false;
         }
         matches!(
-            self.plug.delivery(&Value::Object(record.clone())),
+            self.plug.delivery(record.whole()),
             Answer::Is(Alternative::ClientId)
         )
     }
 
     /// `_record_carried(record, sender)`: `record` with the client id core derives from its id where it goes
     /// marker-free, else with none.
-    pub(crate) fn record_carried(&self, record: Map, carrier: Carrier) -> Py<Map> {
+    pub(crate) fn record_carried(&self, mut record: Rec, carrier: Carrier) -> Py<Rec> {
         let client = if self.marker_free(&record, carrier) {
-            Value::from(ids::continuation_client_id(text_field(&record, "record_id")?).as_str())
+            Value::from(
+                ids::continuation_client_id(text_field(record.row(), "record_id")?).as_str(),
+            )
         } else {
             Value::Null
         };
-        Ok(with(&record, vec![("client_id", client)]))
+        record.set("client_id", client);
+        Ok(record)
     }
 
     /// `_record_queued(record)`: a record handed in flight, with the queue item Codex said it took at its send where
     /// the plug kept none, and when it was last seen in Codex's queue (B1, K3).
     pub(crate) fn record_queued(&mut self, record: Map) -> Py<Map> {
-        let id = text_field(&record, "record_id")?.to_owned();
-        let known = match self.flying().get(id.as_str()) {
-            Some(Value::Object(known)) => known.clone(),
-            _ => Map::new(),
-        };
         let mut record = record;
+        let id = text_field(&record, "record_id")?;
+        let grace =
+            self.watching_since + RESTART_GRACE - self.options.unknown_reconcile_window_seconds;
+        let known = self.flying().get(id);
         let absent = |found: Option<&Value>| matches!(found, None | Some(Value::Null));
-        if absent(record.get("queue_id")) && !absent(known.get("queue_id")) {
-            record = with(&record, vec![("queue_id", known["queue_id"].clone())]);
+        let mut seen = None;
+        if let Some(Value::Object(known)) = known {
+            if absent(record.get("queue_id"))
+                && let Some(queue) = known.get("queue_id").filter(|q| !matches!(q, Value::Null))
+            {
+                record.insert("queue_id".into(), queue.clone());
+            }
+            seen = known.get("seen_at").filter(|at| pyval::truthy(at));
         }
-        let seen_known = known.get("seen_at").is_some_and(pyval::truthy);
-        if !absent(record.get("sent_at")) && (!absent(record.get("queue_id")) || seen_known) {
-            let seen = if seen_known {
-                known["seen_at"].clone()
-            } else {
-                Value::Float(
-                    self.watching_since + RESTART_GRACE
-                        - self.options.unknown_reconcile_window_seconds,
-                )
-            };
-            let sent = field(&record, "sent_at")?.clone();
-            record = with(&record, vec![("seen_at", later_of(&sent, &seen)?)]);
+        if !absent(record.get("sent_at")) && (!absent(record.get("queue_id")) || seen.is_some()) {
+            let at = later_of(
+                field(&record, "sent_at")?,
+                seen.unwrap_or(&Value::Float(grace)),
+            )?;
+            record.insert("seen_at".into(), at);
         }
         Ok(record)
     }

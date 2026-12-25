@@ -48,7 +48,7 @@ impl Engine {
     pub fn chain_categories(&self, row: &Row) -> Py<Option<Vec<String>>> {
         let mut found: BTreeSet<String> = BTreeSet::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
-        let mut current = Some(row.clone());
+        let mut current = Some(std::borrow::Cow::Borrowed(row));
         while let Some(row) = current {
             let key = s(&row, "interruption_id");
             if seen.contains(&key) || seen.len() >= CHAIN_WALK {
@@ -60,7 +60,7 @@ impl Engine {
             }
             seen.insert(key);
             current = match text(get(&row, "parent_interruption_id")) {
-                Some(parent) => self.store.get(parent)?,
+                Some(parent) => self.store.get(parent)?.map(std::borrow::Cow::Owned),
                 None => None,
             };
         }
@@ -249,7 +249,13 @@ impl Engine {
     }
 
     /// `_known_failure(row, vector, now)`: the known_failure gate - go on as core, relaxed, or stopped here.
-    pub(crate) fn known_failure(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<Known> {
+    pub(crate) fn known_failure(
+        &mut self,
+        rec: &crate::Rec,
+        vector: &mut Vector,
+        now: f64,
+    ) -> Py<Known> {
+        let row = rec.row();
         let category = s(row, "category");
         let poll = self.options.conservative_poll_seconds;
         let consent = vector.or_unknown("consent").0 == PASS;
@@ -261,13 +267,13 @@ impl Engine {
                 return Ok(Known::Stopped);
             }
             vector.set("known_failure", gate(PASS, "ok"));
-            if !consent {
+            if !consent || self.plug.is_null() {
                 return Ok(Known::Go(None));
             }
             let chained = self.chained(row)?;
             let answer = self.plug.gate(
                 "known_failure",
-                &Value::Object(chained),
+                chained.as_ref().unwrap_or(rec.whole()),
                 &vector_value(vector),
             );
             if self.held("known_failure", row, vector, &answer)? {
@@ -304,7 +310,7 @@ impl Engine {
         let chained = self.chained(row)?;
         let answer = self.plug.gate(
             "known_failure",
-            &Value::Object(chained),
+            chained.as_ref().unwrap_or(rec.whole()),
             &vector_value(vector),
         );
         if self.held("known_failure", row, vector, &answer)? {
@@ -342,14 +348,17 @@ impl Engine {
     /// `_early(row, vector, now, quiet_until)`: P7 asked early (EARLY).
     pub(crate) fn early(
         &mut self,
-        row: &Row,
+        rec: &crate::Rec,
         vector: &mut Vector,
         now: f64,
         quiet_until: Option<f64>,
     ) -> Py<bool> {
+        let row = rec.row();
+        if self.plug.is_null() {
+            return Ok(false);
+        }
         let schedule = vector.or_unknown("schedule");
-        if self.plug.is_null()
-            || vector.or_unknown("consent").0 != PASS
+        if vector.or_unknown("consent").0 != PASS
             || text_of(row, "category") != Some(USAGE_LIMIT)
             || !text_of(row, "state").is_some_and(|state| EARLY_STATES.contains(&state))
             || !matches!(schedule.1.as_str(), "not_due" | "waiting_reset")
@@ -372,8 +381,8 @@ impl Engine {
         if !self.plug.wants(Point::Schedule) {
             return Ok(false);
         }
-        let whole = Value::Object(row.clone());
-        let said = self.plug.schedule(&whole, &eligible_at(&whole)?);
+        let whole = rec.whole();
+        let said = self.plug.schedule(whole, &eligible_at(whole)?);
         self.schedule_said = Some(said.clone());
         if said != Answer::Is(Alternative::Early) {
             return Ok(false);
@@ -392,11 +401,12 @@ impl Engine {
     /// `_send_now(row, vector, now, quiet_until)`: P7 at a schedule core refused (SEND_NOW).
     pub(crate) fn send_now(
         &mut self,
-        row: &Row,
+        rec: &crate::Rec,
         vector: &mut Vector,
         now: f64,
         quiet_until: Option<f64>,
     ) -> bool {
+        let row = rec.row();
         if self.plug.is_null()
             || vector.or_unknown("consent").0 != PASS
             || !FORCEABLE.contains(&vector.or_unknown("schedule").1.as_str())
@@ -408,11 +418,11 @@ impl Engine {
         let said = match &self.schedule_said {
             Some(said) => said.clone(),
             None => {
-                let whole = Value::Object(row.clone());
-                let Ok(due) = eligible_at(&whole) else {
+                let whole = rec.whole();
+                let Ok(due) = eligible_at(whole) else {
                     return false;
                 };
-                let said = self.plug.schedule(&whole, &due);
+                let said = self.plug.schedule(whole, &due);
                 self.schedule_said = Some(said.clone());
                 said
             }
@@ -478,14 +488,14 @@ impl Engine {
     }
 
     /// `_chained(row)`: a record as known_failure is put to the plug, read only while the plug wants the gates.
-    fn chained(&self, row: &Row) -> Py<Row> {
+    fn chained(&self, row: &Row) -> Py<Option<Value>> {
         if !self.plug.wants(Point::Gates) {
-            return Ok(row.clone());
+            return Ok(None);
         }
-        Ok(with(
+        Ok(Some(Value::Object(with(
             row,
             vec![("chain_started_at", self.chain_started_at(row)?)],
-        ))
+        ))))
     }
 
     /// `_not_recovered(row, vector, reason)`: end a record P17 took up that nothing takes up any more.

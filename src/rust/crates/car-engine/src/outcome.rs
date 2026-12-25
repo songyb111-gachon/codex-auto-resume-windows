@@ -3,10 +3,10 @@
 //! Progress is the measure: a turn that ran and produced nothing is not a success, and a usage limit met again is a
 //! wait rather than a failure.
 
+use crate::RecordState;
 use car_machine::domain::states::{BOOT_MARGIN, ended_by_boot};
 use car_machine::json::Value;
 use car_machine::pyval::{self, Py};
-use car_machine::vocab_gen::domain_states::OBSERVING;
 use car_policy::classify::failures::USAGE_LIMIT;
 
 use crate::impossible::usage_reason;
@@ -51,10 +51,10 @@ impl Engine {
         let status_word = status_of(&status);
         let foreign = pyval::greater(get(&seen, "foreign_user_messages"), &Value::from(0))?;
         let with_status = |status: &Value| py::row(vec![("recovery_turn_status", status.clone())]);
-        let state = s(row, "state");
+        let state = crate::rec::state_of(row);
         if foreign && matches!(get(&seen, "progress_before_foreign"), Value::Bool(true)) {
             // Our continuation worked, then a person's message entered the turn: a recovery.
-            if state == "turn_started" {
+            if state == Some(RecordState::TurnStarted) {
                 self.transition(
                     row,
                     "turn_completed",
@@ -107,7 +107,7 @@ impl Engine {
                         None,
                         Row::new(),
                     )?;
-                } else if state == "turn_started" {
+                } else if state == Some(RecordState::TurnStarted) {
                     self.transition(
                         row,
                         "turn_completed",
@@ -144,7 +144,7 @@ impl Engine {
                     0,
                 )?;
             }
-        } else if state == "turn_started" {
+        } else if state == Some(RecordState::TurnStarted) {
             self.transition(
                 row,
                 "turn_completed",
@@ -232,13 +232,9 @@ impl Engine {
 
     /// `observe_all()`: every record following its recovery turn, each one's failure its own.
     pub fn observe_all(&mut self) -> Py<()> {
-        for row in self.records(OBSERVING)? {
-            if car_scheduler::caught(|| self.observe(&row)).is_err() {
-                self.log(
-                    Some(&s(&row, "thread_id")),
-                    "outcome_check_unavailable",
-                    Value::Null,
-                );
+        for rec in self.records_of(&[RecordState::TurnCompleted, RecordState::TurnStarted])? {
+            if car_scheduler::caught(|| self.observe(rec.row())).is_err() {
+                self.log(Some(rec.thread()), "outcome_check_unavailable", Value::Null);
             }
         }
         Ok(())

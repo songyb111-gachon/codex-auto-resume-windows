@@ -226,3 +226,59 @@ fn only_the_first_look_uses_the_batch_and_it_ends_before_watch() {
     );
     assert_eq!(world.calls.borrow().join(" "), expected);
 }
+
+#[test]
+fn the_wait_after_a_usage_answer_uses_the_replacement_reset() {
+    let reset = NOW + 7200.0;
+    let world = World {
+        usage_reset: Some(reset),
+        ..World::default()
+    };
+    let mut before = record();
+    before.insert("category".into(), Value::from("usage_limit"));
+    before.insert("state".into(), Value::from("waiting_reset"));
+    before.insert("next_retry_at".into(), Value::Float(NOW));
+    before.insert("reset_at".into(), Value::Float(NOW + 60.0));
+    world.current.replace(Some(before.clone()));
+    let mut engine = world.engine();
+    engine.attempt(&before).unwrap();
+    assert!(
+        world
+            .calls
+            .borrow()
+            .iter()
+            .any(|call| call == "usage_answered")
+    );
+    let after = world.current.take().unwrap();
+    assert_eq!(
+        after.get("next_retry_at"),
+        Some(&Value::Float(reset + engine.options.reset_grace_seconds))
+    );
+    assert!(!world.calls.borrow().iter().any(|call| call == "send"));
+}
+
+#[test]
+fn an_unknown_stored_state_survives_listing_a_look_and_the_write_back() {
+    let word = "Future_State-v42 ";
+    let world = World::default();
+    let mut stored = record();
+    stored.insert("state".into(), Value::from(word));
+    stored.insert("next_retry_at".into(), Value::Float(NOW));
+    stored.insert("not_before".into(), Value::Float(NOW + 60.0));
+    world.current.replace(Some(stored));
+    let mut engine = world.engine();
+    let listed = engine.records(&[word]).unwrap();
+    assert_eq!(listed.len(), 1);
+    // A postponed record writes its own state back. Make omission visible too.
+    world
+        .current
+        .borrow_mut()
+        .as_mut()
+        .unwrap()
+        .shift_remove("state");
+    engine.attempt(&listed[0]).unwrap();
+    let after = world.current.take().unwrap();
+    assert_eq!(after.get("state"), Some(&Value::from(word)));
+    assert_eq!(after.get("next_retry_at"), Some(&Value::Float(NOW + 60.0)));
+    assert!(!world.calls.borrow().iter().any(|call| call == "send"));
+}
