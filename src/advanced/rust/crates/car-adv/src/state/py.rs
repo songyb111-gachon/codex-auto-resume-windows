@@ -48,23 +48,7 @@ pub fn is_word<'a, W: Word<'a>>(value: &Value, words: &[W]) -> bool {
     text(value).is_some_and(|found| words.iter().any(|word| word.word() == found))
 }
 
-/// A closed word as the store compares it: a member of one of `crate::vocabulary`'s enums (the one source of the
-/// edition's closed words), or a word a caller lists itself (an `Alternative`'s, a point's).
-pub trait Word<'a> {
-    fn word(&self) -> &'a str;
-}
-
-impl<'a, T: crate::vocabulary::ClosedWord> Word<'a> for T {
-    fn word(&self) -> &'a str {
-        crate::vocabulary::ClosedWord::word(*self)
-    }
-}
-
-impl<'a> Word<'a> for &'a str {
-    fn word(&self) -> &'a str {
-        self
-    }
-}
+pub use car_adv_machine::contracts::Word;
 
 /// An `int`'s value, where it fits 64 bits.
 pub fn small(value: &Value) -> Option<i64> {

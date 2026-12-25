@@ -1586,15 +1586,16 @@ fn no_capability_rests_on_it(c: &mut Checks) {
         "protocol.rs",
     ];
     let mut named = Vec::new();
-    let mut folders = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut folders = roots::libraries();
     while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(&folder).expect("a folder").flatten() {
-            let path = entry.path();
+        for entry in std::fs::read_dir(&folder).expect("a folder") {
+            let path = entry.expect("source entry").path();
             if path.is_dir() {
                 folders.push(path);
             } else if path.extension().is_some_and(|extension| extension == "rs")
-                && let Ok(text) = std::fs::read_to_string(&path)
-                && text.contains("Mqr")
+                && std::fs::read_to_string(&path)
+                    .expect("source")
+                    .contains("Mqr")
             {
                 named.push(
                     path.file_name()
@@ -1610,6 +1611,9 @@ fn no_capability_rests_on_it(c: &mut Checks) {
         !named.is_empty() && named.iter().all(|name| allowed.contains(&name.as_str())),
     );
 }
+
+#[path = "../../../tests/roots.rs"]
+mod roots;
 
 fn the_methods_row(c: &mut Checks) {
     let allowed = car_adv::codex::protocol::methods_for(Measurement::Mqr);

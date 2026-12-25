@@ -16,7 +16,6 @@ Not held here, and why (see docs/rust/GROUNDWORK.md, "Seat ruststruct"): what a 
 """
 from __future__ import annotations
 
-import fnmatch
 import importlib.util
 import json
 from pathlib import Path
@@ -126,7 +125,8 @@ STANDARD_GRAPH = {
                     "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
-    "car-adv": set(LIBS),
+    "car-adv": set(LIBS) | {"car-adv-machine"},
+    "car-adv-machine": {"car-machine"},
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     "car-adv-host": {"car-adv", "car-host", "car-platform", "car-policy"},
@@ -134,7 +134,7 @@ ADVANCED_GRAPH = {
 # A crate may depend only on crates of a lower rank: the layers, bottom first. Pure data and words (0); what reads one kind
 # of outside thing (1: config, the Windows platform); decisions over them (2); the stores, readers and surfaces that use a
 # decision (3); the engine and the control layer (4); the watcher that holds them (5); the programs and the host (6);
-# the advanced crate that plugs into all of them (6) and its programs (7); the dev harness (7).
+# the dev harness (7). Advanced composition (8) sits above its libraries and below its programs (9).
 RANK = {
     "car-machine": 0, "car-brand": 0,
     "car-words": 1, "car-config": 1, "car-platform": 1,
@@ -142,8 +142,8 @@ RANK = {
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
-    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-adv": 6,
-    "car-adv-bin": 7, "car-adv-host": 7, "car-adv-window": 7, "car-harness": 7,
+    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
+    "car-adv-machine": 1, "car-adv": 8, "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 DEV_ONLY = {"car-harness"}
 # What the engine must not reach, by name in its manifest and its source (B17: no sqlite3, ctypes, subprocess).
@@ -185,6 +185,13 @@ def b17_findings(tree: Tree) -> list[str]:
     for crate, deps in sorted(every_kind.items()):
         for dep in sorted(deps & DEV_ONLY):
             found.append("%s depends on the dev-only %s" % (crate, dep))
+    for crate in set(adv) - {"car-adv", "car-adv-bin", "car-adv-host"}:
+        for dep in sorted(every_kind[crate] - ADVANCED_GRAPH.get(crate, set())):
+            found.append(f"{crate} has an unreviewed dependency on {dep} (including dev)")
+    for crate in set(adv) - {"car-adv-bin", "car-adv-host"}:
+        root = tree.crates(ADV)[crate] + "/src/lib.rs"
+        if not re.search(r"(?m)^#!\[forbid\(unsafe_code\)\]$", tree.read(root)):
+            found.append(f"{root} must forbid unsafe code")
     # The engine: no store, no platform, no database, no Windows call, no process, no unsafe code - in the manifest or the source.
     engine_folder = tree.crates(STD)["car-engine"]
     declared = dependencies(tree.manifest(engine_folder))
@@ -331,14 +338,20 @@ CORE_MAY_SPELL = {
     "car-watcher cliengine.rs (item)": {"thread/queue/add"},
 }
 ADVANCED_MAY_SPELL = {
-    # file (under car-adv/src) -> the functions that may spell a writing call; "*" any. The tables of methods and the schema
+    # (package, file under src) -> the functions that may spell a writing call; "" for data. The tables of methods and the schema
     # check, the headless run (a turn it starts itself), the open session's resume, the restore fallback, and every
     # measurement (measure*.rs: a measurement drives a scratch conversation on purpose).
-    "autocheck.rs": {"*"}, "codex/protocol.rs": {"*"}, "measure*.rs": {"*"},
-    "codex/headless.rs": {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
-    "codex/session.rs": {"Session::submit"}, "engine/fallback.rs": {"Restore::run"},
+    ("car-adv", "autocheck.rs"): {""}, ("car-adv", "codex/protocol.rs"): {""},
+    ("car-adv", "measure.rs"): {"m2b", "m3", "m6", "m7"},
+    ("car-adv", "measure_held.rs"): {"add_all", "add_one", "m4", "mc1", "mqg", "mqo", "msteer"},
+    ("car-adv", "measure_history.rs"): {"m3b", "mx"},
+    ("car-adv", "measure_looks.rs"): {"ordinary_continuation"},
+    ("car-adv", "measure_scratch.rs"): {"mb2", "mf", "mimg", "resumed_model"},
+    ("car-adv", "measure_stage4.rs"): {"m6b"},
+    ("car-adv", "codex/headless.rs"): {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
+    ("car-adv", "codex/session.rs"): {"Session::submit"}, ("car-adv", "engine/fallback.rs"): {"Restore::run"},
     # The two channels that queue a message for a conversation through the Codex client's own queue call.
-    "engine/goal.rs": {"*"}, "engine/markerfree.rs": {"*"},
+    ("car-adv", "engine/goal.rs"): {""}, ("car-adv", "engine/markerfree.rs"): {""},
 }
 
 
@@ -500,8 +513,7 @@ def a1_findings(tree: Tree) -> list[str]:
             if not re.search(r"thread/resume|turn/start|turn/steer|thread/queue/add", text):
                 continue
             inside = short(rel)
-            allowed = [fns for pattern, fns in ADVANCED_MAY_SPELL.items() if fnmatch.fnmatch(inside, pattern)]
-            if crate != "car-adv" or not allowed or not any("*" in fns or qualified in fns for fns in allowed):
+            if qualified not in ADVANCED_MAY_SPELL.get((crate, inside), set()):
                 found.append("%s spells a call that writes into a conversation: %r" % (where(crate, rel, qualified), text[:40]))
     return found
 
@@ -907,6 +919,8 @@ def i15_findings(tree: Tree) -> list[str]:
         found.append("check_groundwork.py's STANDARD edges differ from this test's: " + _diff(groundwork.STANDARD, STANDARD_GRAPH))
     if {k: set(v) for k, v in groundwork.ADVANCED.items()} != ADVANCED_GRAPH:
         found.append("check_groundwork.py's ADVANCED edges differ from this test's: " + _diff(groundwork.ADVANCED, ADVANCED_GRAPH))
+    if groundwork.ADVANCED_RANK != {name: RANK[name] for name in ADVANCED_GRAPH}:
+        found.append("check_groundwork.py's advanced ranks differ from RANK")
     ran = [name for name in ("rust.yml", "test.yml") if tree.exists(".github/workflows/" + name) and
            "check_groundwork" in tree.read(".github/workflows/" + name)]
     if not ran:

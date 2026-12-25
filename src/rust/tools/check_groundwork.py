@@ -86,12 +86,13 @@ STANDARD = {
                     "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface", "car-watcher",
                     "car-words"},
 }
-# The advanced workspace: its three crates, and for car-adv every library of the standard one, the superset the
-# alpha's single advanced crate may reach through the plug; the S7 seats trim it to what is used.
+# Exact direct edges. Only the composition crate takes the full set of standard libraries.
 # car-ui is no library of theirs: the advanced programs open no window of their own yet, and it would link Direct2D.
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
+ADVANCED_RANK = {"car-adv-machine": 1, "car-adv": 8, "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9}
 ADVANCED = {
-    "car-adv": set(LIBS),
+    "car-adv": set(LIBS) | {"car-adv-machine"},
+    "car-adv-machine": {"car-machine"},
     # The edition window reads the bridge. No edge into the edition engine.
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.
@@ -250,9 +251,25 @@ def check_graph(root: Path, members: set[str], expected: dict[str, set[str]]) ->
                 root.relative_to(ROOT), name, sorted(got[name]), sorted(deps),
                 sorted(got[name] - deps), sorted(deps - got[name])))
     if root == ADV:
+        if set(ADVANCED_RANK) != members:
+            fail("advanced ranks and workspace members differ")
+        for name in members:
+            for dep in got.get(name, set()) & members:
+                if ADVANCED_RANK.get(dep, 0) >= ADVANCED_RANK.get(name, 0):
+                    fail(f"{name} depends upward or sideways on {dep}")
+        # Cargo's product graph omits dev edges. An extracted library must not gain
+        # an upward dependency even through tests, optional features or target tables.
+        for package in meta["packages"]:
+            name = package["name"]
+            if name in expected and name not in {"car-adv", "car-adv-host", "car-adv-bin"}:
+                deps = {dep["name"] for dep in package["dependencies"]}
+                if deps != expected[name]:
+                    fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(expected[name])}")
         # the standard crates reached by path must have exactly the standard edges
         for name in named - set(expected):
-            if got[name] != STANDARD[name]:
+            if name not in STANDARD:
+                fail("advanced graph: unexpected dependency %s" % name)
+            elif got[name] != STANDARD[name]:
                 fail("advanced graph: %s has edges %s, the standard workspace says %s" % (
                     name, sorted(got[name]), sorted(STANDARD[name])))
 

@@ -11,7 +11,7 @@
 //!
 //! Every hand here reaches this PC (the registry, the Codex home, Credential Manager, the network through the
 //! capabilities' own worlds); none is exercised by a test: the tests build [`options`]' pure parts over a scratch home
-//! with `crate::testguard`'s stand-ins, and every diff runs the capabilities over their own scripted worlds.
+//! with stand-ins, and every diff runs the capabilities over their own scripted worlds.
 
 pub mod courier;
 pub mod edges;

@@ -110,7 +110,7 @@ impl Drop for Again {
 /// lock's acquire and a blocking read or child wait with the GIL released. A thread that holds none just waits, and so
 /// does a wait inside another one (HELD is empty while a wait runs: a helper that waits may call another that does).
 /// `wait` must not enter a runtime.
-pub(crate) fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
+pub fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
     let held: Vec<Arc<Owner>> = HELD.with(|held| std::mem::take(&mut *held.borrow_mut()));
     let mut again = Again(Vec::with_capacity(held.len()));
     for gil in held {
