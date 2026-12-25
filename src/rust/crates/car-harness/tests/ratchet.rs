@@ -67,6 +67,29 @@ fn baseline_of(found: &[(String, Workspace)]) -> car_harness::ratchet::Baseline 
 
 // ---------------------------------------------------------------------------------------------- the real tree
 
+/// Keep the original library ceiling across extractions, even after the individual
+/// crate baselines have been redistributed. The two programs have separate budgets.
+#[test]
+fn splitting_the_library_does_not_grow_the_total() {
+    let found = scan_repository(&rust_root()).expect("scan the shipped sources");
+    let Some((_, crates)) = found.iter().find(|(edition, _)| edition == "advanced") else {
+        return; // Standard-only checkout.
+    };
+    let mut total = [0_u64; 4];
+    for (name, counts) in crates {
+        if name.ends_with("-bin") || name.ends_with("-host") {
+            continue;
+        }
+        println!("{name}: {counts:?}");
+        for (sum, value) in total.iter_mut().zip(counts) {
+            *sum += value;
+        }
+    }
+    for ((word, count), limit) in TOKENS.into_iter().zip(total).zip([81, 879, 64, 1]) {
+        assert!(count <= limit, "{word}: {count} exceeds {limit}");
+    }
+}
+
 #[test]
 fn the_counts_do_not_grow_past_the_baseline() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));

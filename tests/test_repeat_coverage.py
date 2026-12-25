@@ -141,7 +141,7 @@ def bridge(items: Items) -> None:
     listed = re.search(r'(?ms)^commands! \{\s*(.*?)^\}', declared)
     names = dict(re.findall(r'\b(\w+) => "([a-z-]+)"', listed.group(1) if listed else ""))
     core = [names[each] for arm in found for each in re.findall(r'Command::(\w+)', arm)]
-    words = (ROOT / "src/advanced/rust/crates/car-adv/src/vocabulary_gen.rs").read_text(encoding="utf-8")
+    words = (ROOT / "src/advanced/rust/crates/car-adv-machine/src/vocabulary_gen.rs").read_text(encoding="utf-8")
     added = re.findall(r'\bBridgeCommand::\w+ => "([a-z-]+)"', words)
     if len(core) < 40 or len(added) < 30:
         raise ScanError("%d core and %d advanced bridge commands read: the sources changed shape" % (len(core), len(added)))

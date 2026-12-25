@@ -1,4 +1,4 @@
-//! car-adv: the advanced edition's one crate (D19). Mirrors the Python package `codex_auto_resume_advanced`.
+//! car-adv: the advanced edition's composition crate (D19). Mirrors the Python package `codex_auto_resume_advanced`.
 //!
 //! Seat S7.1a: the advanced store - [`state`] (advanced.sqlite), [`ledger`] (P11, inside core's claim), [`profiles`]
 //! (the saved accounts), [`watchlog`] (what a watched capability would have done) and [`images`] (a queued prompt's
@@ -18,11 +18,10 @@
 //! Seat S7.3c: the in-app compatibility report - [`report`] (it reads through car-control's `ownreport`, the one port
 //! of core's reader since Integration 8) - and the Stop hook: [`hook`], `engine::hookclaims`, `control::hookplugin`.
 //!
-//! Seat S7.2a: the skeleton of P7 (P7-DESIGN 2.1) - every module of the plan below, each file named for the seat that
-//! owns it (2.2), so no later seat edits this file, a `mod.rs` or `Cargo.toml` - and the plug's two halves: [`plug`]
+//! Seat S7.2a: the plug and its bindings: [`plug`]
 //! (`AdvancedPlug`, the one thing core reaches), [`runtime`] (the registry's capabilities asked at the plug's points),
 //! [`capabilities`] (a capability's code, `Code`, and the `make` table), [`credentials`] (the saved secrets over
-//! car-platform's Credential Manager), [`seam_p7`] (the edges between the P7 seats) and [`testguard`].
+//! car-platform's Credential Manager).
 
 #![forbid(unsafe_code)]
 
@@ -40,8 +39,6 @@ pub mod engine;
 pub mod evidence;
 pub mod hook;
 pub mod images;
-pub mod jsonx;
-mod kept;
 pub mod ledger;
 pub mod measure;
 pub mod measured;
@@ -53,14 +50,12 @@ pub mod plug;
 pub mod policy;
 pub mod product;
 pub mod profiles;
-pub mod pytime;
 pub mod registry;
 pub mod report;
 pub mod runtime;
 #[rustfmt::skip]
 mod registry_gen;
 pub mod seam;
-pub mod seam_p7;
 pub mod standards;
 #[rustfmt::skip]
 mod standards_gen;
@@ -69,9 +64,10 @@ pub mod statement;
 pub mod surfaces;
 #[rustfmt::skip]
 mod statement_gen;
-pub mod vocabulary;
-#[rustfmt::skip]
-mod vocabulary_gen;
-pub mod testguard;
 pub mod watchlog;
 pub mod win;
+
+use car_adv_machine::kept;
+#[cfg(test)]
+use car_adv_machine::reference as vocabulary_gen;
+pub use car_adv_machine::{jsonx, pytime, vocabulary};

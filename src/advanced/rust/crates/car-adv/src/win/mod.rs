@@ -10,6 +10,10 @@ pub mod stopflag;
 pub mod waketimer;
 
 #[cfg(test)]
+#[path = "../../../../tests/roots.rs"]
+mod roots;
+
+#[cfg(test)]
 mod tests {
     use std::path::Path;
 
@@ -30,14 +34,13 @@ mod tests {
     #[test]
     fn car_adv_names_no_suspend_or_shutdown_call() {
         let mut found = Vec::new();
-        sources(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut found,
-        );
-        sources(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("examples"),
-            &mut found,
-        );
+        for root in super::roots::libraries() {
+            sources(&root, &mut found);
+            let examples = root.with_file_name("examples");
+            if root.ends_with("car-adv/src") || examples.is_dir() {
+                sources(&examples, &mut found);
+            }
+        }
         assert!(found.len() > 20);
         let banned = [
             ["Set", "SuspendState"].concat(),

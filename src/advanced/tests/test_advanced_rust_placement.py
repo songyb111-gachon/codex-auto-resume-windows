@@ -1,10 +1,9 @@
-"""Where every module of car-adv goes when the advanced crate is split (D19; Integration 14, S7.3d2's "Left 8").
+"""Hold the Rust split to its module inventory and to the historical Python responsibilities.
 
-D19 gives the alpha one advanced crate, car-adv, and splits it at the v0.6.27 final's Rust-native step "after a
-placement test for src/advanced/src exists". `test_advanced_stack.py` is that test for the Python package: every module on
-one of eleven items (nine crates, `retired`, `tooling`), the edges among them and the one cycle. The split is of the
-Rust crate, so this places car-adv's own modules on the same items and holds the edges its `crate::` and `super::` paths
-make - the list the final's split starts from:
+rust_placement.txt has one row per source module: item, module, then the sorted modules on
+other items it reaches. Review the exact changes on every cut, even if the group edges
+are unchanged. Include grouped imports in addition to the original literal path census.
+Physical ownership follows extracted libraries independently of the Python stack.
 
   * a module is placed by the Python module of its path (`state::py` by `state`, `engine::usage` by `engine.usage`,
     the longest that exists), else by `PLACED` - the port's own modules, which have no Python twin (the plug's entry
@@ -31,7 +30,8 @@ if _TESTS not in sys.path:
 from rustscan import product_text
 
 ROOT = Path(__file__).resolve().parents[3]
-CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src"
+CRATES = ROOT / "src" / "advanced" / "rust" / "crates"
+INVENTORY = Path(__file__).with_name("rust_placement.txt")
 
 
 def _stack():
@@ -56,8 +56,8 @@ PLACED = {
     "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
     "compat_views": POLICY, "seam": POLICY,
-    # the foundations: Python's JSON and time, the seats' edges (seam_p7), the scratch-root guard
-    "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE, "seam_p7": MACHINE, "testguard": MACHINE,
+    # the foundations: Python's JSON and time, and the shared borrow guard
+    "contracts": MACHINE, "turn": MACHINE, "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE,
     # tables generated from the tag at build time, beside the module each feeds
     "vocabulary_gen": MACHINE, "measured_gen": POLICY, "registry_gen": POLICY, "standards_gen": POLICY,
     "statement_gen": POLICY,
@@ -137,16 +137,35 @@ CRATE_PATH = re.compile(r"\bcrate::((?:[a-z_][a-z0-9_]*::)*[a-z_][a-z0-9_]*)")
 SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::)*[a-z_][a-z0-9_]*)")
 
 
+# Only extracted responsibilities move. Live composition stays with the engine.
+EXTRACTED = {MACHINE: "car-adv-machine"}
+COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
+
+
+def roots():
+    expected = {"car-adv", *EXTRACTED.values()}
+    actual = {f.parent.name for f in CRATES.glob("*/Cargo.toml")} - {"car-adv-bin", "car-adv-host"}
+    if actual != expected:
+        raise AssertionError(f"stale source roots: extra {actual - expected}, missing {expected - actual}")
+    return {name: CRATES / name / "src" for name in sorted(expected)}
+
+
 def modules() -> dict:
-    """{module path: its source file} of car-adv (lib.rs is the crate itself)."""
+    """Unique physical files, including generated and separate test modules."""
     found = {}
-    for path in sorted(CRATE.rglob("*.rs")):
-        parts = list(path.relative_to(CRATE).with_suffix("").parts)
-        if parts[-1] == "mod":
-            parts = parts[:-1]
-        if parts == ["lib"]:
-            continue
-        found["::".join(parts)] = path
+    for name, root in roots().items():
+        if not (root / "lib.rs").is_file():
+            raise AssertionError(f"missing library root: {name}")
+        for path in sorted(root.rglob("*.rs")):
+            parts = list(path.relative_to(root).with_suffix("").parts)
+            if parts == ["lib"]:
+                continue
+            if parts[-1] == "mod":
+                parts.pop()
+            module = "::".join(parts)
+            if module in found:
+                raise AssertionError(f"duplicate owner of {module}: {found[module]} and {path}")
+            found[module] = path
     return found
 
 
@@ -176,13 +195,41 @@ def _resolve(path: str, known: set):
     return path or None
 
 
+def expand(tree, prefix=""):
+    """Expand a Rust use tree, including nested groups, self, and renamed imports."""
+    head, brace, group = tree.strip().partition("{")
+    if not brace:
+        leaf = head.split(" as ", 1)[0].strip()
+        yield prefix.rstrip(":") if leaf == "self" else prefix + leaf
+        return
+    depth = start = 0
+    for i, char in enumerate(group):
+        if depth == 0 and char in ",}":
+            if group[start:i].strip():
+                yield from expand(group[start:i], prefix + head.strip())
+            start = i + 1
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+
+
+def paths(text):
+    for tree in re.findall(r"\buse\s+([^;]+);", text):
+        if "{" in tree:
+            text += "\n" + "\n".join(expand(tree))
+    for crate in EXTRACTED.values():
+        text = text.replace(crate.replace("-", "_") + "::", "crate::")
+    return text
+
+
 def edges() -> dict:
     """{(from item, to item): the module pairs that make it} over every `crate::` and `super::` path."""
     found_modules = modules()
     known = set(found_modules)
     found = defaultdict(set)
     for module, path in found_modules.items():
-        text = code(path)
+        text = paths(code(path))
         targets = {_resolve(each, known) for each in CRATE_PATH.findall(text)}
         own = module.split("::") if path.name == "mod.rs" else module.split("::")[:-1]
         for supers, rest in SUPER_PATH.findall(text):
@@ -198,6 +245,21 @@ def edges() -> dict:
 
 
 class PlacementTests(unittest.TestCase):
+    def test_each_module_has_its_reviewed_owner(self):
+        folders = roots()
+        for module, path in modules().items():
+            owner = "car-adv" if module in COMPOSITION else EXTRACTED.get(item_of(module), "car-adv")
+            self.assertTrue(path.is_relative_to(folders[owner]), f"{module} belongs in {owner}: {path}")
+
+    def test_inventory_and_cross_item_paths(self):
+        current = {m: [] for m in modules()}
+        for pairs in edges().values():
+            for pair in pairs:
+                source, target = pair.split(" -> ")
+                current[source].append(target)
+        rows = [" ".join([item_of(m), m, *sorted(current[m])]) for m in sorted(current)]
+        self.assertEqual(rows, INVENTORY.read_text(encoding="utf-8").splitlines())
+
     def test_every_module_is_on_one_item(self):
         unplaced = sorted(module for module in modules() if item_of(module) not in STACK.ITEMS)
         self.assertEqual(unplaced, [], "place each in PLACED (or give it a Python twin's path)")

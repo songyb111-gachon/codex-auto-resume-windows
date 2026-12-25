@@ -8,7 +8,7 @@ The tag's advanced package is imported in a child (advref.run: PYTHONPATH the ta
 advanced, every home a scratch folder) and dumps, as JSON:
 
 * `vocabulary`: every enum of advanced/vocabulary.py (members in definition order) and its four set/tuple constants
-                                                                           -> car-adv/src/vocabulary_gen.rs
+                                                                           -> car-adv-machine/src/vocabulary_gen.rs
 * `measured`:   measured.MEASURED, the build-time table of what each measurement found
                                                                            -> car-adv/src/measured_gen.rs
 * `registry`:   each capability of registry.DEFINITIONS, WAITING, INSTALLED_ONLY and SHOWN_ORDER as data (every field
@@ -308,7 +308,8 @@ def main(argv=None) -> int:
     files = generate(dump(args.ref))
     status = 0
     for name, text in files.items():
-        path = CRATE / name
+        folder = CRATE.parents[1] / "car-adv-machine" / "src" if name == "vocabulary_gen.rs" else CRATE
+        path = folder / name
         if args.write:
             path.write_bytes(text.encode("utf-8"))
         elif not path.is_file() or path.read_bytes().decode("utf-8") != text:

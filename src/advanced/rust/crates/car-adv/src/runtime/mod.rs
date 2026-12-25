@@ -138,9 +138,8 @@ pub(crate) fn caught<T>(result: Result<T, StateError>) -> Py<Option<T>> {
     }
 }
 
-mod turn;
-pub use turn::Gil;
-pub(crate) use turn::outside_the_gil;
+pub use car_adv_machine::Gil;
+pub(crate) use car_adv_machine::outside_the_gil;
 
 // ------------------------------------------------------------------ the runtime
 

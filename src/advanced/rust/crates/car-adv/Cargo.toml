@@ -14,6 +14,7 @@ workspace = true
 soak-probe = ["car-store/soak-probe", "car-watcher/soak-probe"]
 
 [dependencies]
+car-adv-machine = { path = "../car-adv-machine" }
 car-brand = { path = "../../../../rust/crates/car-brand" }
 car-codex = { path = "../../../../rust/crates/car-codex" }
 car-config = { path = "../../../../rust/crates/car-config" }
