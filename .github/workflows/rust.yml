@@ -153,7 +153,7 @@ jobs:
         # (tests/test_fastcheck_parts.py).
         run: |
           cargo clippy --locked --all-targets -- -D warnings
-          if [ "${{ matrix.workspace }}" = rust ]; then
+          if [ "${{ matrix.workspace }}" = src/rust ]; then
             cargo clippy --locked -p car-harness --test repeat_days -- -D warnings
           else
             cargo clippy --locked -p car-adv --test repeat_days --test repeat_engine -- -D warnings
