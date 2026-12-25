@@ -123,10 +123,10 @@ pub fn cut(picture: &mut Picture, theme: &Theme, corner: Cut, dpi: u32) -> bool 
     true
 }
 
-/// Run on the returned deadline even during Seen(false). The caller dresses
-/// the button on day changes, invalidating its saved key.
+/// Run on the returned deadline even during Seen(false). A date change
+/// replaces both icons and invalidates the saved frame key.
 #[derive(Default)]
-pub struct TaskbarMark(mark::Mark);
+pub struct TaskbarMark(mark::Mark, crate::days::Icons, crate::days::Ambient);
 impl TaskbarMark {
     pub fn follow(&mut self, state: crate::light::State) {
         self.0.follow(state);
@@ -139,7 +139,21 @@ impl TaskbarMark {
         gone: bool,
         day: Option<&str>,
     ) -> Option<Duration> {
+        // The live shell reaches this even when a hold leaves nothing
+        // to paint. Pictures and audits never ask the desktop.
+        let quiet = self.2.follow(clock, quiet, day.is_some(), || {
+            use car_platform::presence;
+            presence::battery_saver() || presence::session_locked() == Some(true)
+        });
         let size = button.size()?;
+        self.1.follow(day, |look| {
+            let make = |side, look| taskbar::Icon::new(side, &mark::day_icon(side, look)?);
+            let icons = match look {
+                Some(name) => Some((make(size, name)?, make(button.small_size()?, name)?)),
+                None => None,
+            };
+            button.dress(icons).then_some(())
+        })?;
         let (frame, next) = self
             .0
             .show(clock, mark::may_move(quiet, gone, Some(size)))?;

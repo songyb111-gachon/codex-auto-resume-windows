@@ -48,6 +48,19 @@ pub struct Stage {
 pub struct Frame<'a>(pub &'a Json);
 
 impl<'a> Frame<'a> {
+    /// Only an explicitly named day changes a picture. Never read the calendar.
+    pub fn day(self) -> Result<Option<crate::theme::Day>, String> {
+        use crate::theme::Day;
+        if self.map("day").is_null() {
+            return Ok(None);
+        }
+        Day::ALL
+            .into_iter()
+            .find(|d| Some(d.name()) == self.text("day"))
+            .map(Some)
+            .ok_or_else(|| "unknown day in frame".into())
+    }
+
     pub fn index(self) -> u64 {
         self.0["index"].as_u64().unwrap_or(0)
     }
@@ -332,23 +345,32 @@ fn draw(
     writer: &mut Writer,
     misses: &Misses,
 ) -> Result<(), String> {
-    let settings = Job::read(job)?;
+    let mut settings = Job::read(job)?;
     writer.scale = settings.scale;
     let drawing = Drawing::new().map_err(|error| because("Windows cannot draw", error))?;
-    let skin = Skin::new(&drawing, settings.theme.clone());
+    let mut skin = Skin::new(&drawing, settings.theme.clone());
     let mut open: Option<Open> = None;
     let mut before: Option<Frame<'_>> = None;
     // The job's own time, on which glides are, and a clock on which every glide is over.
     let (running, arrived) = (Clock::new(Motion::All), Clock::at_moment(Duration::ZERO));
     for frame in frames(job).filter(|frame| frame.is_object()).map(Frame) {
+        let day = frame.day()?;
+        if settings.theme.day() != day {
+            settings.theme = Theme::new(settings.theme.appearance(), settings.theme.design(), day);
+            skin.set_theme(settings.theme.clone());
+        }
         let moment = frame.moment("moment");
         let mut clock = if moment.is_some() { &running } else { &arrived };
-        let same = |open: &Open| open.of == frame.answers_of();
+        let same = |open: &Open| open.of == frame.answers_of() && open.look.theme.day() == day;
         if !open.as_ref().is_some_and(same) {
             // The same window with other news goes on from where it was; a new one stands as it opens.
             let carried = open
                 .take()
-                .filter(|open| open.look.locale == frame.locale() && moment.is_some())
+                .filter(|open| {
+                    open.look.locale == frame.locale()
+                        && moment.is_some()
+                        && open.look.theme.day() == day
+                })
                 .and(before);
             let mut new = Open::new(&drawing, &settings, &job["forms"], frame, window, misses)?;
             match carried {

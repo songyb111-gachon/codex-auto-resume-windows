@@ -71,11 +71,14 @@ fn layout<'a>(look: &'a Look, clock: &'a Clock, setter: &'a Typesetter) -> Layou
         clock,
         theme: &look.theme,
         measure: measure(setter, room),
-        commands: Default::default(),
+        commands: CAPTIONS.map(str::to_owned),
         dirty: false,
         note: false,
     }
 }
+// No HWND to supply the three system names in the job. Reuse its
+// existing targets for the offscreen accessibility tree.
+const CAPTIONS: [&str; 3] = ["minimise", "maximise", "close"];
 fn names(s: &Shell) -> Vec<(String, NodeId)> {
     let mut out = s
         .names
@@ -92,10 +95,7 @@ fn names(s: &Shell) -> Vec<(String, NodeId)> {
         ("header.headline".into(), s.labels[0]),
         ("header.detail".into(), s.labels[1]),
     ]);
-    for (name, id) in ["minimise", "maximise", "close"]
-        .into_iter()
-        .zip(s.captions)
-    {
+    for (name, id) in CAPTIONS.into_iter().zip(s.captions) {
         out.push((name.into(), id))
     }
     if let Some(id) = s.pill {
@@ -275,6 +275,14 @@ impl Form {
             });
         }
         s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+        s.pin_day(
+            &look.theme,
+            layout.measure,
+            f.number("scene_ms")
+                .or_else(|| f.number("moment"))
+                .unwrap_or_default()
+                .max(0.),
+        );
         let scroll = f.map("scroll");
         if let Some(id) = s.nodes.scroll {
             s.tree.scroll(id, |p| {

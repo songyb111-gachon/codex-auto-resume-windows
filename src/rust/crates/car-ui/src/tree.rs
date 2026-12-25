@@ -54,18 +54,8 @@ pub enum Change {
     Size,
 }
 
-/// All a widget draws with.
-#[derive(Clone, Copy)]
-pub struct Paint<'a, 'p> {
-    pub painter: &'a Painter<'p>,
-    pub skin: &'a Skin,
-    pub setter: &'a Typesetter,
-    pub clock: &'a Clock,
-    pub flow: Flow,
-    pub text: TextSize,
-    /// What the thing stands on: the [`Widget::ground`] of the nearest thing that holds it and has one.
-    pub ground: Colour,
-}
+mod backdrop;
+pub use backdrop::{Backdrop, Paint};
 
 /// Something that is seen: a label, a card, a button. What holds others draws under them.
 pub trait Widget: Any {
@@ -166,6 +156,7 @@ pub struct Seen<'a> {
 }
 
 pub struct Tree {
+    pub backdrop: Option<std::rc::Rc<dyn Backdrop>>,
     slots: Vec<Slot>,
     root: NodeId,
     room: Room,
@@ -179,6 +170,7 @@ impl Tree {
     /// A tree of one box, which is the whole surface.
     pub fn new(style: Style, widget: Option<Box<dyn Widget>>) -> Tree {
         Tree {
+            backdrop: None,
             slots: vec![Slot {
                 age: 0,
                 node: Some(Node::new(None, style, widget)),
@@ -407,7 +399,7 @@ impl Tree {
 
     /// Whether [`Tree::arrange`] has something to do for `room`.
     pub fn is_stale(&self, room: Room) -> bool {
-        self.stale || self.room != room
+        self.stale || self.room != room || self.backdrop.as_ref().is_some_and(|b| b.stale(self))
     }
 
     /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was. Where something
@@ -490,6 +482,9 @@ impl Tree {
 
     /// Puts what every page holds where the page is by now. Called before a frame is drawn.
     pub fn settle(&mut self, clock: &Clock) {
+        if let Some(backdrop) = self.backdrop.clone() {
+            backdrop.prepare(self, clock);
+        }
         // A page before what it holds, for one in it moves with it; none that is hidden, for nobody sees it move.
         let mut waiting = vec![self.root];
         while let Some(id) = waiting.pop() {
@@ -579,6 +574,9 @@ impl Tree {
             with.painter.fail(error);
         }
         with.setter.set_scale(with.painter.scale());
+        if let Some(backdrop) = self.backdrop.clone() {
+            backdrop.paint(self, with, area);
+        }
         let mut found = Found::default();
         self.paint_node(self.root, with, area, &mut found);
         let Found { pages, mut moving } = found;

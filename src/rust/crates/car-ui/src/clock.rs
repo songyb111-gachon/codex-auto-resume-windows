@@ -91,6 +91,8 @@ pub struct Clock {
     /// How often everything was stopped: a glide begun before the last time is over.
     stops: Cell<u32>,
     asked: Cell<Pace>,
+    ambient: Cell<Duration>,
+    pub(crate) layer: std::cell::RefCell<Option<Box<crate::days::Layer>>>,
     source: Source,
 }
 
@@ -103,6 +105,8 @@ impl Clock {
             motion: Cell::new(motion),
             stops: Cell::new(0),
             asked: Cell::new(Pace::Still),
+            ambient: Cell::new(Duration::ZERO),
+            layer: Default::default(),
             source: Source::Running,
         }
     }
@@ -112,6 +116,7 @@ impl Clock {
     pub fn at_moment(moment: Duration) -> Clock {
         Clock {
             now: Cell::new(moment),
+            ambient: Cell::new(moment),
             source: Source::Moment,
             ..Clock::new(Motion::All)
         }
@@ -120,6 +125,10 @@ impl Clock {
     /// It is `now`, since the clock began. Time does not go back, and a picture's does not go on.
     pub fn tick(&self, now: Duration) {
         if self.source == Source::Running {
+            if self.motion() == Motion::All {
+                self.ambient
+                    .set(self.ambient.get() + now.saturating_sub(self.now()));
+            }
             self.now.set(self.now.get().max(now));
         }
     }
@@ -133,6 +142,11 @@ impl Clock {
         self.now.get()
     }
 
+    /// Time on the shared clock with battery and lock holds taken out.
+    pub fn ambient(&self) -> Duration {
+        self.ambient.get()
+    }
+
     pub fn motion(&self) -> Motion {
         self.motion.get()
     }
@@ -141,6 +155,8 @@ impl Clock {
     /// may move again. A frame it asked for before is still wanted: it is the one that shows it there.
     pub fn set_motion(&self, motion: Motion) {
         if motion == Motion::Nothing && self.motion.get() != Motion::Nothing {
+            self.ambient.set(Duration::ZERO);
+            crate::days::stop(self);
             self.stops.set(self.stops.get().wrapping_add(1));
         }
         self.motion.set(motion);
@@ -167,7 +183,7 @@ impl Clock {
     }
 
     /// Whether a glide moves at all.
-    fn glides(&self) -> bool {
+    pub(crate) fn glides(&self) -> bool {
         self.source == Source::Running && self.motion.get() != Motion::Nothing
     }
 

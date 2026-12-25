@@ -306,7 +306,7 @@ impl Theme {
         let known = "a theme and a design car-brand has";
         let (theme, name) = (Some(theme), Some(design.name()));
         let palette = tokens::palette(theme, name).expect(known);
-        Theme {
+        let mut made = Theme {
             appearance,
             design,
             day,
@@ -316,9 +316,10 @@ impl Theme {
             }),
             shadows: Recipe::ALL
                 .map(|recipe| elevation::shadows(recipe.name(), theme, name).expect(known)),
-        }
+        };
+        made.colours[Token::Canvas as usize] = crate::days::tinted(&made);
+        made
     }
-
     pub fn appearance(&self) -> Appearance {
         self.appearance
     }
