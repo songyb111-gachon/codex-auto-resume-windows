@@ -610,7 +610,7 @@ pub fn notice_view(runtime: &Runtime) -> Map {
     let open = crate::control::opencodex::CAPABILITY;
     if runtime.registry.get(open).is_some() && armed(runtime, open) {
         let available = runtime.action(open).ok().and_then(|cell| {
-            let mut code = cell.try_borrow_mut().ok()?;
+            let mut code = cell.try_borrow_mut()?;
             let button = code
                 .as_any()?
                 .downcast_mut::<crate::control::opencodex::OpenCodexButton>()?;
@@ -1401,7 +1401,7 @@ fn report(runtime: &Runtime, command: BridgeCommand, argument: &Value) -> Value 
     let answered = (|| -> std::result::Result<Value, ()> {
         let cell = runtime.action(REPORT).map_err(|_| ())?;
         let flow = {
-            let mut code = cell.try_borrow_mut().map_err(|_| ())?;
+            let mut code = cell.try_borrow_mut().ok_or(())?;
             let any = code.as_any().ok_or(())?;
             any.downcast_mut::<crate::capabilities::report::ReportCode>()
                 .ok_or(())?

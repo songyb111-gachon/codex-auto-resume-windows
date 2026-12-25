@@ -13,7 +13,7 @@
 //! refused the way the tag refuses it. Every method makes the same calls of the state and the edges, in the same order, as
 //! the tag's: the diffs hold the whole call log equal.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use car_machine::json::Value;
@@ -21,6 +21,7 @@ use car_policy::plug::Point;
 
 use crate::autocheck::{self, Results, Settled};
 use crate::jsonx::{int, maybe_int, maybe_text, object, text, texts};
+use crate::kept::Kept;
 use crate::measured::Table;
 use crate::policy::{self, Policy};
 use crate::registry::{CapabilityDef, GLOBAL_HOURLY, Registry, shown as shown_in_order};
@@ -771,80 +772,86 @@ pub struct Read {
     pub failed: bool,
 }
 
-pub type ClockFn = Box<dyn Fn() -> f64>;
-pub type ViewFn = Box<dyn Fn() -> Result<Value, Unavailable>>;
-pub type PolicyFn = Box<dyn Fn() -> Result<Policy, Unavailable>>;
-pub type MeasuredFn = Box<dyn Fn() -> Result<Table, Unavailable>>;
-
-/// Everything `Arming.__init__` takes.
-pub struct Setup {
-    /// `view=`: where the Compatibility Registry's view comes from; `None` is `Edges::default_view`.
-    pub view: Option<ViewFn>,
-    /// `policy=`: where the administrator's policy is read from (the host's: `policy::read` over the machine's registry).
-    pub policy: PolicyFn,
-    pub measured: Option<MeasuredFn>,
-    pub clock: ClockFn,
-    /// `live=`: a fresh check of the Codex here; `None` is `Edges::default_live_view` where no view was handed in, else none.
-    pub live: Option<ViewFn>,
+/// A call borrows its sources from the runtime or from the scenario that drives it.
+#[derive(Clone, Copy)]
+pub struct Lent<'a> {
+    /// Without a supplied view, ask `Edges::default_view`.
+    pub view: Option<&'a dyn Fn() -> Result<Value, Unavailable>>,
+    /// Read the administrator's policy through the host.
+    pub policy: &'a dyn Fn() -> Result<Policy, Unavailable>,
+    /// When absent, derive the table from the current compatibility data.
+    pub measured: Option<&'a dyn Fn() -> Result<Table, Unavailable>>,
+    /// Read at each operation so a sequence of changes can observe time passing.
+    pub clock: &'a dyn Fn() -> f64,
+    /// Without a supplied live check, use the default only if the view is also absent.
+    pub live: Option<&'a dyn Fn() -> Result<Value, Unavailable>>,
 }
 
+/// The two collections that survive between calls to Arming.
+#[derive(Default)]
+pub struct Memo {
+    /// A failed read leaves the last successful explanations intact.
+    why: Kept<Vec<(String, String)>>,
+    /// Submission failures still to settle, keyed by interruption id.
+    /// The pair records the time of the move and the record's claim time.
+    pub(crate) owed: Kept<BTreeMap<String, (f64, Option<f64>)>>,
+}
+
+/// A view for one call. Copies see the same pending work and explanations.
+/// A view can be recreated even on a nested entry into the runtime.
+#[derive(Clone, Copy)]
 pub struct Arming<'a> {
     state: &'a dyn StatePort,
     edges: &'a dyn Edges,
     registry: &'a Registry,
     catalogs: &'a Catalogs,
-    policy_fn: PolicyFn,
-    view_fn: Option<ViewFn>,
-    live_fn: Option<ViewFn>,
-    live_default: bool,
-    measured_fn: Option<MeasuredFn>,
-    clock: ClockFn,
-    why: RefCell<Vec<(String, String)>>,
-    pub(crate) owed: RefCell<BTreeMap<String, (f64, Option<f64>)>>,
+    lent: Lent<'a>,
+    memo: &'a Memo,
 }
 
 impl<'a> Arming<'a> {
-    pub fn new(
+    /// Build a view without reading state or evaluating any of its sources.
+    ///
+    /// Keep one memo per runtime. A new scenario starts with an empty memo,
+    /// then shares it across all steps in that scenario.
+    pub fn over(
         state: &'a dyn StatePort,
         edges: &'a dyn Edges,
         registry: &'a Registry,
         catalogs: &'a Catalogs,
-        setup: Setup,
+        lent: Lent<'a>,
+        memo: &'a Memo,
     ) -> Arming<'a> {
-        // `live if live is not None else (None if view else (lambda: _live_view_of(...)))`
-        let live_default = setup.live.is_none() && setup.view.is_none();
         Arming {
             state,
             edges,
             registry,
             catalogs,
-            policy_fn: setup.policy,
-            view_fn: setup.view,
-            live_fn: setup.live,
-            live_default,
-            measured_fn: setup.measured,
-            clock: setup.clock,
-            why: RefCell::new(Vec::new()),
-            owed: RefCell::new(BTreeMap::new()),
+            lent,
+            memo,
         }
     }
 
-    /// `why`: {capability: why it does not stand on now} as the last read that worked found it.
     /// `self.catalogs`: the catalogs the statements are read from (the bridge's advanced-words, S7.3a's surfaces).
-    pub fn catalogs(&self) -> &Catalogs {
+    pub fn catalogs(&self) -> &'a Catalogs {
         self.catalogs
     }
 
+    /// `why`: {capability: why it does not stand on now} as the last read that worked found it.
     pub fn why(&self) -> Vec<(String, String)> {
-        self.why.borrow().clone()
+        self.memo.why.borrow().clone()
+    }
+
+    fn now(&self) -> f64 {
+        (self.lent.clock)()
     }
 
     pub fn policy(&self) -> Policy {
-        (self.policy_fn)().unwrap_or_else(|_| policy::strictest())
+        (self.lent.policy)().unwrap_or_else(|_| policy::strictest())
     }
 
     pub fn view(&self) -> Value {
-        let found = match &self.view_fn {
+        let found = match &self.lent.view {
             Some(read) => read(),
             None => self.edges.default_view(),
         };
@@ -855,7 +862,7 @@ impl<'a> Arming<'a> {
     }
 
     pub fn live_view(&self) -> Value {
-        let found = match (&self.live_fn, self.live_default) {
+        let found = match (&self.lent.live, self.lent.view.is_none()) {
             (Some(read), _) => read(),
             (None, true) => self.edges.default_live_view(),
             (None, false) => return Value::Object(Default::default()),
@@ -869,7 +876,7 @@ impl<'a> Arming<'a> {
     /// `measured(view)`: what the measurements found - this build's table with the advanced compatibility data in force laid
     /// over it for the Codex the view names. A table that cannot be read is no measurement at all.
     pub fn measured(&self, view: Option<&Value>) -> Table {
-        let found = match &self.measured_fn {
+        let found = match &self.lent.measured {
             None => {
                 let held;
                 let shown = match view {
@@ -1033,7 +1040,7 @@ impl<'a> Arming<'a> {
             .collect();
         if since.is_empty() {
             if !failed {
-                self.why.borrow_mut().clear();
+                self.memo.why.borrow_mut().clear();
             }
             let states = States(
                 self.registry
@@ -1113,7 +1120,7 @@ impl<'a> Arming<'a> {
         }
         self.require_met(&mut states, &rows);
         if !failed {
-            *self.why.borrow_mut() = why;
+            *self.memo.why.borrow_mut() = why;
         }
         Read {
             states,
@@ -1176,7 +1183,7 @@ impl<'a> Arming<'a> {
                 None,
                 None,
                 None,
-                (self.clock)(),
+                self.now(),
             )?
             .0;
         self.hook_declaration();
@@ -1223,7 +1230,7 @@ impl<'a> Arming<'a> {
 
     fn keep(&self, capability: &str, reason: OffReason) -> bool {
         self.state
-            .note_kept(capability, reason, (self.clock)())
+            .note_kept(capability, reason, self.now())
             .unwrap_or(false)
     }
 
@@ -1245,7 +1252,7 @@ impl<'a> Arming<'a> {
         // v0.6.22: no Keep on holds BAD_CODES back.
         if row.is_some_and(|row| row.keep_on) && reason != OffReason::BadCodes {
             if rises(row.and_then(|row| row.reason), reason) {
-                self.state.note_kept(capability, reason, (self.clock)())?;
+                self.state.note_kept(capability, reason, self.now())?;
             }
             return Ok(false);
         }
@@ -1290,6 +1297,7 @@ impl<'a> Arming<'a> {
         let (mut tripped, mut failed) = (false, false);
         for (capability, since, spent, row) in &paid {
             let owed = self
+                .memo
                 .owed
                 .borrow()
                 .iter()
@@ -1309,7 +1317,7 @@ impl<'a> Arming<'a> {
             }
         }
         if !failed {
-            self.owed.borrow_mut().clear();
+            self.memo.owed.borrow_mut().clear();
         }
         tripped
     }
@@ -1357,7 +1365,7 @@ impl<'a> Arming<'a> {
                     &rule.rule_id,
                     RuleState::Cancelled,
                     RuleReason::TurnedOff,
-                    (self.clock)(),
+                    self.now(),
                 )?;
             }
             if states.state_of(CREDIT) != ArmingState::Armed && self.state.reading_has_credits()? {
@@ -1365,13 +1373,13 @@ impl<'a> Arming<'a> {
             }
             if states.state_of(PROMPT_QUEUE) == ArmingState::Off {
                 self.state
-                    .end_prompts(PromptReason::TurnedOff, (self.clock)())?;
+                    .end_prompts(PromptReason::TurnedOff, self.now())?;
             }
             if self.registry.get(STEER_SEND).is_some()
                 && states.state_of(STEER_SEND) != ArmingState::Armed
             {
                 self.state
-                    .end_requested_steers(SteerReason::TurnedOff, (self.clock)())?;
+                    .end_requested_steers(SteerReason::TurnedOff, self.now())?;
             }
             for row in self.state.continuations_pending()? {
                 let ContinuationRow {
@@ -1384,7 +1392,7 @@ impl<'a> Arming<'a> {
                     self.state.end_continuations(
                         ContinuationReason::TurnedOff,
                         &capability,
-                        (self.clock)(),
+                        self.now(),
                     )?;
                 }
             }
@@ -1410,7 +1418,7 @@ impl<'a> Arming<'a> {
         let Ok(rows) = self.state.arming() else {
             return;
         };
-        let now = (self.clock)();
+        let now = self.now();
         for item in watched {
             let (key, capability) = (&item.interruption_id, &item.capability);
             let Ok(found) = core_view.get(key) else {
@@ -1448,7 +1456,7 @@ impl<'a> Arming<'a> {
     }
 
     fn close(&self, key: &str, capability: &str) {
-        let _ = self.state.use_override(key, capability, (self.clock)());
+        let _ = self.state.use_override(key, capability, self.now());
     }
 
     /// `resender(record, states)`: (the capability, where it stands) whose Keep on's Send again sends `record` once more, or
@@ -1518,9 +1526,10 @@ impl<'a> Arming<'a> {
         if state != SUBMISSION_UNKNOWN || self.registry.is_empty() {
             return false;
         }
-        self.owed
+        self.memo
+            .owed
             .borrow_mut()
-            .insert(key.to_owned(), ((self.clock)(), claimed_at(record)));
+            .insert(key.to_owned(), (self.now(), claimed_at(record)));
         self.settle(None)
     }
 
@@ -1661,7 +1670,7 @@ impl<'a> Arming<'a> {
                 None,
                 Some(&shown),
                 Some(generation),
-                (self.clock)(),
+                self.now(),
             );
             return match moved {
                 Ok((_moved, after)) => {
@@ -1796,7 +1805,7 @@ impl<'a> Arming<'a> {
         }
         match self
             .state
-            .move_set(&moves, Actor::Dashboard, generation, (self.clock)(), &kept)
+            .move_set(&moves, Actor::Dashboard, generation, self.now(), &kept)
         {
             Ok((_written, after)) => {
                 self.hook_declaration();
@@ -1845,7 +1854,7 @@ impl<'a> Arming<'a> {
                         None,
                         None,
                         None,
-                        (self.clock)(),
+                        self.now(),
                     )?;
                     if turned {
                         also_off.push(dependent);
@@ -1863,7 +1872,7 @@ impl<'a> Arming<'a> {
                     None,
                     None,
                     None,
-                    (self.clock)(),
+                    self.now(),
                 )?
                 .0)
         })();
@@ -1886,7 +1895,7 @@ impl<'a> Arming<'a> {
                 ("count", int(0)),
             ]);
         };
-        match self.state.all_off(actor, OffReason::AllOff, (self.clock)()) {
+        match self.state.all_off(actor, OffReason::AllOff, self.now()) {
             Err(_) => record([
                 ("done", Value::Bool(false)),
                 ("refusal", refusal_value(Refusal::StateUnavailable)),
@@ -1908,11 +1917,7 @@ impl<'a> Arming<'a> {
     pub fn edition_entered(&self) -> StateResult<i64> {
         let count = self
             .state
-            .all_off(
-                Actor::EditionEntry,
-                OffReason::EditionEntered,
-                (self.clock)(),
-            )?
+            .all_off(Actor::EditionEntry, OffReason::EditionEntered, self.now())?
             .0;
         self.hook_declaration();
         Ok(count)
@@ -1998,7 +2003,7 @@ impl<'a> Arming<'a> {
             send_again,
             Actor::Dashboard,
             generation,
-            (self.clock)(),
+            self.now(),
         ) {
             Ok(after) => record([
                 ("done", Value::Bool(true)),
@@ -2033,7 +2038,7 @@ impl<'a> Arming<'a> {
         }
         match self
             .state
-            .set_global_hourly(hourly, generation, Actor::Dashboard, (self.clock)())
+            .set_global_hourly(hourly, generation, Actor::Dashboard, self.now())
         {
             Ok(after) => record([
                 ("done", Value::Bool(true)),
@@ -2137,14 +2142,9 @@ impl<'a> Arming<'a> {
         }
         let id = found.id.clone();
         self.chosen(|| {
-            let after = self.state.set_option(
-                &id,
-                key,
-                value,
-                generation,
-                Actor::Dashboard,
-                (self.clock)(),
-            )?;
+            let after =
+                self.state
+                    .set_option(&id, key, value, generation, Actor::Dashboard, self.now())?;
             let mut gave = warned;
             gave.push(("generation", int(after)));
             Ok(gave)
@@ -2169,7 +2169,7 @@ impl<'a> Arming<'a> {
         };
         // (a): what would be sent for each window, exactly - shown under the wording choice.
         let shown = if definition.id == WRAP_UP {
-            self.edges.usage_previews((self.clock)())
+            self.edges.usage_previews(self.now())
         } else {
             Vec::new()
         };
@@ -2246,7 +2246,7 @@ impl<'a> Arming<'a> {
                 words,
                 generation,
                 Actor::Dashboard,
-                (self.clock)(),
+                self.now(),
             )?;
             Ok(vec![("generation", int(after))])
         })
@@ -2277,7 +2277,7 @@ impl<'a> Arming<'a> {
                 category,
                 generation,
                 Actor::Dashboard,
-                (self.clock)(),
+                self.now(),
             )?;
             Ok(vec![("rule", rule), ("generation", int(after))])
         })
@@ -2292,9 +2292,9 @@ impl<'a> Arming<'a> {
             ]);
         }
         self.chosen(|| {
-            let after =
-                self.state
-                    .remove_rule(rule, generation, Actor::Dashboard, (self.clock)())?;
+            let after = self
+                .state
+                .remove_rule(rule, generation, Actor::Dashboard, self.now())?;
             Ok(vec![("generation", int(after))])
         })
     }
@@ -2333,7 +2333,7 @@ impl<'a> Arming<'a> {
 
     /// `rules_view()`: the rules as the Dashboard's editor shows them, oldest first.
     pub fn rules_view(&self) -> Value {
-        let since = (self.clock)() - (RECENT_DAYS * DAY) as f64;
+        let since = self.now() - (RECENT_DAYS * DAY) as f64;
         let read = (|| -> StateResult<_> {
             let rules = self.state.rules()?;
             let hits = self.state.rule_hits(since)?;
@@ -2391,7 +2391,7 @@ impl<'a> Arming<'a> {
     pub fn samples_view(&self) -> Value {
         match self
             .state
-            .failure_samples((self.clock)() - (RECENT_DAYS * DAY) as f64)
+            .failure_samples(self.now() - (RECENT_DAYS * DAY) as f64)
             .and_then(|samples| self.state.aggregated(&samples))
         {
             Ok(shown) => record([("done", Value::Bool(true)), ("samples", shown)]),

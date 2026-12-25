@@ -59,7 +59,7 @@ impl Errand for Errands {
                     _ => None,
                 };
                 if let Some(reason) = reason.filter(|reason| TRIPWIRES.contains(reason)) {
-                    let _ = runtime.arming.trip(&definition.id, reason);
+                    let _ = runtime.arming().trip(&definition.id, reason);
                     runtime.states(true, &[]);
                 }
             });
@@ -80,7 +80,7 @@ impl Runtime {
             return Ok(None);
         }
         self.auto_check();
-        self.arming.sweep(&Swept(view));
+        self.arming().sweep(&Swept(view));
         let states = self.states(true, &[]);
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Tick) {

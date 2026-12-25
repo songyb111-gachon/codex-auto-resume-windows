@@ -89,19 +89,13 @@ impl Runtime for crate::runtime::Runtime {
 /// A runtime the resident's threads share (the poll's thread and the server's beside the check loop).
 pub type SharedRuntime = std::sync::Arc<dyn Runtime + Send + Sync>;
 
-/// The runtime as the plug holds it (`runtime::Shared`), seen as the courier's [`Runtime`]: every call under its lock.
+/// The runtime as the plug holds it (`runtime::Shared`), seen as the courier's [`Runtime`]: state has its own connection lock.
 pub struct SharedAdapter {
     shared: std::sync::Arc<crate::runtime::Shared>,
     registry: std::sync::Arc<Registry>,
     paths: Paths,
-    state: *const AdvancedState,
+    state: std::sync::Arc<AdvancedState>,
 }
-
-// SAFETY: `state` points into the boxed state the `Shared` this adapter holds keeps for its whole life; the state guards
-// its own connection with a mutex (Python shares it between threads the same way). Every other call takes the lock.
-unsafe impl Send for SharedAdapter {}
-// SAFETY: as above.
-unsafe impl Sync for SharedAdapter {}
 
 impl SharedAdapter {
     pub fn new(shared: std::sync::Arc<crate::runtime::Shared>) -> SharedAdapter {
@@ -109,7 +103,7 @@ impl SharedAdapter {
             (
                 runtime.registry.clone(),
                 runtime.paths.clone(),
-                &*runtime.state as *const AdvancedState,
+                runtime.state.clone(),
             )
         });
         SharedAdapter {
@@ -123,8 +117,7 @@ impl SharedAdapter {
 
 impl Runtime for SharedAdapter {
     fn state(&self) -> &AdvancedState {
-        // SAFETY: see the type's note.
-        unsafe { &*self.state }
+        &self.state
     }
 
     fn registry(&self) -> &Registry {

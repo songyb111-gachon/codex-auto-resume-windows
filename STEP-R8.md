@@ -132,3 +132,73 @@ PowerShell ran the test programs directly, offline with two Cargo jobs, the miss
 Continue at step 6. Step 5 is omitted for this version. Keep the raises in Faulted, the reentrant turn and the existing Plug arguments. R9 owns typed records. The tests in tests/r8 use private turn and code APIs. The later ownership changes will also need to preserve the forwarding test over a scripted StatePort when replacing the borrowed Faulted. Re-run the latency test under comparable load in step 10.
 
 The time budget did not allow the full rediff_advstore.py rebuild and all families. The focused runs are listed above. Integration still owns the instrumented tick comparison in a disposable measurement tree. tick_time.py edits files outside this seat and requests three build jobs. Full lanes, all proxy rows, rebuilds and baseline updates remain with integration.
+
+## Second part on `0387d73f4`
+
+The merge includes steps 1–4 as `2ede6b80c`. Step 5 remains out of scope. No changes to the Plug arguments, first read without slots or SDK-wide miss. All paths below are relative to car-adv unless qualified. The same offline guards and two build jobs apply. This part edits the advanced workspace only.
+
+### 6. A turn owns its suspended entries
+
+`src/runtime/turn.rs` now holds the reentrant Gil, re-exported by `src/runtime/mod.rs`. The thread's list owns each active lock through an Arc. A nested entry increments the count without adding a second list item. A wait moves the list out, so an inner wait sees an empty list. Again restores each count in acquisition order on both return and unwind. Leave removes the entry by Arc identity on the last exit. The two pointer dereferences are gone. Shipped Rust unsafe sites fell from 9 to 7.
+
+- All 15 active R8 tests passed, including the nested binding, unwind and serial replay tests. The latency test ran separately before this change.
+- `advgil_waits` (3), `advgil_codex_reads` (1) and `PortFixAGilDiff` (1, debug advportfix against the bundled v0.6.26 reference) passed.
+- Advanced fmt and all-target car-adv clippy with warnings denied passed. `test_rust_structure` and `test_rust_panic_boundaries` (81 combined), and advanced `test_advanced_rust_placement` (5) passed. The earlier cli.rs failure is gone.
+
+### 7. The runtime owns its sources and lends Arming
+
+- `Runtime` owns the sources and the persistent `Memo`. Each `arming()` call lends the state, edges, registry, catalogs and functions to a short-lived view. The probe lends its own closures. The courier shares the state by Arc and can still read it outside the turn. The two lifetime casts and three courier unsafe sites are gone, leaving 2 unsafe impls for Shared.
+- `Faulted<P>` owns an Arc to the real state in the runtime. A Deref bound lets the scripted test lend its StatePort to the same forwarder. All 33 fallible forwards keep their raises. No change to the literal outcome table. `Kept` is placed with the leaf modules and backs both memo collections. The soak probe reads the same owed count from the memo.
+- R8 (15), including the last-owner worker unwind, and `d15_courier` (4) passed. `rediff_r8.py --no-build -k diffs_advpolicy_arming` used a fresh debug advprobe. All 3 tests passed with 852 EQUAL, 108 INTENDED (F7 and acctmask), 0 DIFFER and 0 STALE. The real-state group ran 3,531 steps in 240 scenarios.
+- Default all-target check, fmt, all-target clippy and the same 81 + 5 Python guards passed. A combined all-target check with soak-probe exposed two global allocators in repeat_host and car_watcher. Checked that feature separately on the library, successfully. No allocator changes.
+
+### 8. The compiler checks the shared runtime
+
+- `Code: Send` and `Arc<Slot>` let the last owner drop a code on any thread. Slot uses a nonblocking mutex acquisition. The two surfaces, probe and proxy borrow through that API. A busy slot with no other caller still reports recursion. This step kept the 1 ms poll.
+- `Kept` replaces the runtime's Cell and RefCell fields. It permits nested readers, panics on a conflicting borrow and recovers the value after a panic. Thread-local test seams stay thread-local. A compile-time Send + Sync check for Shared replaces the final two manual impls. Shipped Rust unsafe sites fell from 2 to 0.
+- All 18 active R8 tests passed. Three new cases cover nested reads and recovery after a panicking writer, a conflicting writer and a conflicting reader. `repeat_threads`, `narrowtry_parallel`, `race_stophook`, `race_wake`, `d15_engine`, `audit_fixb` (21 combined) and the 22 advserve tests passed. The debug advtrace run of `diffs_advplug` matched the reference.
+- Library check with soak-probe, fmt, all-target clippy and the same 81 + 5 guards passed.
+
+### 9. Wait for a release
+
+`Runtime::borrowed` now reads a release generation while it still holds the turn. It waits on a condition variable outside all turns and retries the slot only after reentry. The loop handles an unrelated wakeup and a release between the snapshot and the wait. `Calling::drop` removes its entry, advances the generation and wakes all waiters even on unwind. No 1 ms poll remains. The count of shipped unsafe sites stays at 0.
+
+All 19 active R8 tests passed, including a new test with two waiting callers and a panicking owner. The isolated T-LAT run, `advgil_waits`, `advgil_codex_reads`, `race_stophook`, `race_wake`, fmt, all-target clippy and both sets of Python guards passed.
+
+### 10. Enforce the result
+
+`src/lib.rs` now forbids unsafe Rust in car-adv, including its library tests. Unsafe Rust sites by step are 9 before 6, then 7, 2, 0, 0 and 0. Corresponding ratchet lines are 10, 8, 3, 1, 1 and 1. The last line is the existing CSP string in `src/courier/page.rs`. The final counts for TypeError, Raised, Py< and unsafe are 81, 878, 64 and 1. No I15 or ratchet baseline changed. Final source lengths include 793 lines for runtime/mod.rs, 792 for runtime/ask.rs, 2,903 for arming.rs, 123 for runtime/turn.rs and 40 for kept.rs.
+
+#### T-LAT in ns per call
+
+Three consecutive isolated runs per revision on this PC, before step 6 and after step 10. Same debug command, bundled inputs, warmups, 10,000 calls per thread and missing-connection Hold path as in step 1. Best is the minimum for each row across the three runs. The first column of timings is the earlier single measurement for context.
+
+| Method | Threads | Step 1 | Before 6, three runs | Best | After 10, three runs | Best |
+| --- | ---: | ---: | --- | ---: | --- | ---: |
+| wants | 1 | 20238 | 22875, 19389, 19644 | 19389 | 9481, 8360, 9981 | 8360 |
+| wants | 4 | 32875 | 48663, 42056, 40721 | 40721 | 16371, 17584, 17038 | 16371 |
+| gate | 1 | 17510 | 16815, 23699, 22518 | 16815 | 12190, 11381, 14295 | 11381 |
+| gate | 4 | 38554 | 42118, 52132, 43711 | 42118 | 18933, 21060, 19803 | 18933 |
+| claim_ledger | 1 | 2597 | 3678, 2738, 2391 | 2391 | 1467, 1700, 1840 | 1467 |
+| claim_ledger | 4 | 7121 | 10984, 9045, 9194 | 9045 | 3288, 4187, 4311 | 3288 |
+
+All six minima decreased relative to both baselines. Other builds shared the machine, so the measurements cannot isolate how much of the difference came from the code.
+
+#### Final checks on this branch
+
+- Advanced workspace, `cargo test --locked -p car-adv` split into groups. All 50 permitted integration targets passed (26 a–g, 24 h–z), including repeat_host on the first run. The excluded repeat_days and repeat_engine were never run. Advserve passed 22 tests, doc tests had 0. The library passed 226, with 1 ignored latency test run separately and the same 2 child-process failures as part one. The PING check in `product::measuring::tests::a_child_past_the_limit_answers_none_and_one_in_time_its_output` got an answer. `report::github::tests::what_gh_started_does_not_outlast_its_time_limit` returned OSError instead of Timeout under the guards. The brief identifies these as sandbox limitations. No SMTP failure.
+- Standard workspace, car-policy passed. The only failure in car-store was `r3_review::a_junction_named_in_capitals_is_no_request_though_it_leads_to_the_lower_case_name` (access denied for mklink /J). The existing bughunt_prom test is ignored. No change to either crate in this part.
+- Both workspaces passed fmt. Clippy passed with all targets and warnings denied for car-adv, car-policy and car-store. The library with soak-probe, the three Python guards (81 + 5), `check_groundwork.py` and the read-only car-harness ratchet all passed. Hygiene checks for personal paths and UUIDs passed on the 22 changed or new files. The first part of this file remains intact and its 39 outcome rows still match the test.
+- Additional check on this merge only. `tests/rustdiff/advledger_s72e2.py --check` still passes `advanced/tests` to ls-tree without a trailing slash here. It reports 24 missing files. A direct check against `v0.6.26` using `advanced/tests/` found all 24. The integration line owns that path correction.
+
+#### Final differential coverage and handoff
+
+Built the release harness and legacy programs in the standard workspace, the platform probe in debug and the required advanced examples in release. Release overrides were LTO off and 16 codegen units, with two build jobs. Ran `python -X utf8 tests/rustdiff/rediff_r8.py --no-build` with the default full R8 family list, v0.6.26 and bundled Python 3.14.10. It started with about 48 minutes left. Stopped after about 44 minutes for the 110-minute seat limit. No final aggregate verdict or case totals are available.
+
+The run printed 50 success markers and one failure. Mapping the markers to the sorted runner and unittest order gives the following coverage.
+
+- Reached `diffs_advhook_claim`, `diffs_advplug`, `diffs_advpolicy_arming`, `diffs_advpolicy_pure`, `diffs_advpolicy_words`, `diffs_advreport_records`, all 16 `diffs_advstore` tests, `diffs_advtime_anchor_claim`, `diffs_classify*` and `diffs_config_text`. The first two EngineTraceDiff tests also printed success markers.
+- The failure at position 17 was confirmed by a separate run of `diffs_advreport_records.ReadDiff.test_the_six_scenarios_and_every_refusal`. The v0.6.26 reference aborted at `_winapi.CreateJunction` with WinError 5 before comparing Rust output. The refusal cases in that test still need a host that permits junctions.
+- No completed result for `diffs_engine.EngineTraceDiff.test_generated` or the remaining `diffs_engine_*` modules (including EnginePlugDiff and EngineRecordsDiff), `diffs_leaves*`, `diffs_legacy`, `diffs_policy_hive`, `diffs_settings*`, `diffs_store*`, `diffs_unicode16` or `diffs_watcher*`. The combined driver includes R3 and the advanced store checks. No separate full rediff_r3 or rediff_advstore run in this part. The advledger scripts are standalone inventories outside run.py discovery.
+
+All requested code steps through 10 are complete. Keep the turn, the existing Plug arguments and the raises in Faulted. No new compatibility shim. R9 owns typed records. The two first-read and SDK findings remain for the separate seat. Integration owns any lower pins and the remaining differential checks.

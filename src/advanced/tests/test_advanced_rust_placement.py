@@ -57,7 +57,7 @@ PLACED = {
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
     "compat_views": POLICY, "seam": POLICY,
     # the foundations: Python's JSON and time, the seats' edges (seam_p7), the scratch-root guard
-    "jsonx": MACHINE, "pytime": MACHINE, "seam_p7": MACHINE, "testguard": MACHINE,
+    "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE, "seam_p7": MACHINE, "testguard": MACHINE,
     # tables generated from the tag at build time, beside the module each feeds
     "vocabulary_gen": MACHINE, "measured_gen": POLICY, "registry_gen": POLICY, "standards_gen": POLICY,
     "statement_gen": POLICY,

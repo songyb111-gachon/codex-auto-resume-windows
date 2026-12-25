@@ -24,6 +24,8 @@
 //! [`capabilities`] (a capability's code, `Code`, and the `make` table), [`credentials`] (the saved secrets over
 //! car-platform's Credential Manager), [`seam_p7`] (the edges between the P7 seats) and [`testguard`].
 
+#![forbid(unsafe_code)]
+
 pub mod arming;
 pub mod asked;
 pub mod autocheck;
@@ -39,6 +41,7 @@ pub mod evidence;
 pub mod hook;
 pub mod images;
 pub mod jsonx;
+mod kept;
 pub mod ledger;
 pub mod measure;
 pub mod measured;

@@ -72,7 +72,7 @@ impl Runtime {
         {
             self.host_end(record, false);
         }
-        if self.arming.moved(record, state) {
+        if self.arming().moved(record, state) {
             self.states(true, &[]);
         }
         self.verify_moved(record, state);
@@ -136,7 +136,7 @@ impl Runtime {
             return;
         };
         let Some(here) = self
-            .arming
+            .arming()
             .local_standing(crate::vocabulary::Measurement::Mt)
         else {
             return;
@@ -218,7 +218,7 @@ impl Runtime {
             return Ok(false);
         }
         Ok(self
-            .arming
+            .arming()
             .trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)
             .unwrap_or(false))
     }
@@ -247,7 +247,7 @@ impl Runtime {
         {
             return false;
         }
-        self.arming
+        self.arming()
             .trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)
             .unwrap_or(false)
     }
@@ -261,7 +261,7 @@ impl Runtime {
             return false;
         }
         self.refused_tripped.set(Some(self.now()));
-        self.arming
+        self.arming()
             .trip(SILENT, OffReason::RefusedByCodex)
             .unwrap_or(false)
     }
@@ -356,7 +356,7 @@ impl Runtime {
         if car_machine::pyval::truthy(moved.get("trip").unwrap_or(&Value::Null))
             && let Some(capability) = capability.as_str_value()
         {
-            let _ = self.arming.trip(capability, OffReason::SubmissionUnknown);
+            let _ = self.arming().trip(capability, OffReason::SubmissionUnknown);
             self.states(true, &[]);
         }
         Ok(())

@@ -1,7 +1,7 @@
 //! T-FAULT-1. Replay each public Arming operation with one failing port method at a time.
 //! The real forwarding layer is between the scripted state and Arming throughout.
 use super::*;
-use crate::arming::{ArmRequest, Arming, CoreView, KeepRequest, Setup, States};
+use crate::arming::{ArmRequest, Arming, CoreView, KeepRequest, Lent, Memo, States};
 use crate::runtime::faults::{Faulted, Faults};
 use crate::seam::{
     ArmRow, ContinuationRow, Meta, Move, OverrideRow, ResetRule, StateFault, StatePort, StateResult,
@@ -381,23 +381,25 @@ fn run(
     registry: &registry::Registry,
     catalogs: &Catalogs,
 ) -> char {
-    let faults = Faults::default();
+    let faults = Arc::new(Faults::default());
     let state = Faulted {
         inner: script,
-        faults: &faults,
+        faults,
     };
-    let a = Arming::new(
+    let memo = Memo::default();
+    let a = Arming::over(
         &state,
         &NoEdges,
         registry,
         catalogs,
-        Setup {
+        Lent {
             view: None,
-            policy: Box::new(|| Ok(crate::policy::none())),
+            policy: &|| Ok(crate::policy::none()),
             measured: None,
-            clock: Box::new(|| NOW),
+            clock: &|| NOW,
             live: None,
         },
+        &memo,
     );
     match caught::catch(|| exercise(name, &a, registry.get(ID).unwrap())) {
         Ok(answer) => answer,
@@ -522,10 +524,7 @@ fn the_state_returns_a_bad_sample_and_only_the_forwarder_raises_it() {
                 message: message.into()
             })
         );
-        let outer = Faulted {
-            inner: state,
-            faults: &r.faults,
-        };
+        let outer = &r.faulted;
         // Even an installed fault cannot turn aggregation into a StateError.
         r.faults.set("aggregated", true);
         let payload = caught::catch(|| outer.aggregated(&samples)).expect_err("raised");
@@ -544,11 +543,11 @@ fn a_planted_failure_precedes_the_state_read() {
         column: 4,
         calls: Default::default(),
     };
-    let faults = Faults::default();
+    let faults = Arc::new(Faults::default());
     faults.set("meta", true);
     let state = Faulted {
         inner: &script,
-        faults: &faults,
+        faults,
     };
     assert_eq!(state.meta(), Err(StateFault::State));
     assert!(script.calls.borrow().is_empty());

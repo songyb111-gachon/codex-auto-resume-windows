@@ -46,7 +46,7 @@ fn sizes(runtime: &Runtime) -> Sizes {
         ("adv_texted", runtime.texted.borrow().len()),
         ("adv_noted", runtime.noted.borrow().len()),
         ("adv_skipped", runtime.skipped.borrow().len()),
-        ("adv_owed", runtime.arming.owed.borrow().len()),
+        ("adv_owed", runtime.memo.owed.borrow().len()),
         ("adv_ids_leaked", held(&crate::arming::LEAKED).len()),
         ("adv_codex_kept", crate::codex::kept::probe_kept()),
         (
@@ -57,7 +57,7 @@ fn sizes(runtime: &Runtime) -> Sizes {
         ),
     ];
     for code in runtime.code.borrow().values() {
-        if let Ok(code) = code.try_borrow() {
+        if let Some(code) = code.try_borrow_mut() {
             let code: &dyn Any = &**code;
             found.extend(of_code(code));
         }

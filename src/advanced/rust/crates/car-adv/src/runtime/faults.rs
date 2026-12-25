@@ -121,12 +121,13 @@ pub fn install_replaced(replaced: Box<ReplacedCall>) {
 }
 
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.
-pub struct Faulted<'a> {
-    pub inner: &'a dyn StatePort,
-    pub faults: &'a Faults,
+/// Production owns the state through an Arc. A test may lend its scripted port instead.
+pub struct Faulted<P> {
+    pub inner: P,
+    pub faults: Arc<Faults>,
 }
 
-impl Faulted<'_> {
+impl<P> Faulted<P> {
     fn check(&self, method: &str) -> StateResult<()> {
         if self.faults.raises(method) {
             return Err(StateFault::State);
@@ -135,7 +136,11 @@ impl Faulted<'_> {
     }
 }
 
-impl StatePort for Faulted<'_> {
+impl<P> StatePort for Faulted<P>
+where
+    P: std::ops::Deref,
+    P::Target: StatePort,
+{
     fn arming(&self) -> StateResult<Vec<(String, ArmRow)>> {
         self.check("arming")?;
         StateFault::or_raise(self.inner.arming())

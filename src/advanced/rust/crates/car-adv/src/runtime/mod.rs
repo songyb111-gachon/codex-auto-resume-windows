@@ -36,10 +36,9 @@ pub mod records;
 pub mod start;
 pub mod tick;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::rc::Rc;
-use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError, Weak};
 use std::thread::ThreadId;
 
 use car_config::Paths;
@@ -47,8 +46,9 @@ use car_machine::json::{Map, Value};
 use car_machine::textset::TextSet;
 use car_policy::plug::Point;
 
-use crate::arming::{Arming, CoreView, MeasuredFn, PolicyFn, Setup, States, ViewFn};
+use crate::arming::{Arming, CoreView, Lent, Memo, States};
 use crate::capabilities::{Binding, Code, Maker, Raised, Said};
+use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
 use crate::seam::{Edges, Unavailable};
 use crate::state::scoped::Scoped;
@@ -138,122 +138,9 @@ pub(crate) fn caught<T>(result: Result<T, StateError>) -> Py<Option<T>> {
     }
 }
 
-/// The runtime's GIL: one thread at a time, and that thread again as often as it calls back in.
-///
-/// As CPython's, it is let go while its thread waits for something outside the runtime that another thread of the
-/// runtime may be what it waits for: SQLite's busy wait on the advanced state and the state's own lock
-/// ([`outside_the_gil`]; `sqlite3` lets the GIL go around every statement, and a `threading.RLock` acquire waits
-/// without it). REVIEW-adv F1: held there, a claim of core's waited SQLite's whole busy time behind another thread's
-/// state write, which then failed. Seat advgil (AUDIT-LEFT W2): also while car-adv's own I/O helpers wait on Codex, a
-/// pipe, a child or the network (the app-server session's reads and writes, a courier request, `communicate`, the
-/// local API's close), as CPython's socket and pipe reads and `subprocess` waits let it go - a second capability's
-/// hook no longer waits out the first one's request.
-#[derive(Default)]
-pub struct Gil {
-    owner: Mutex<(Option<ThreadId>, usize)>,
-    free: Condvar,
-}
-
-thread_local! {
-    /// Every Gil this thread holds, in the order it took them (one entry per Gil, however often it re-entered).
-    static HELD: RefCell<Vec<*const Gil>> = const { RefCell::new(Vec::new()) };
-}
-
-struct Leave<'a>(&'a Gil);
-
-impl Drop for Leave<'_> {
-    fn drop(&mut self) {
-        let mut owner = self.0.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        owner.1 -= 1;
-        if owner.1 == 0 {
-            owner.0 = None;
-            let me = self.0 as *const Gil;
-            HELD.with(|held| held.borrow_mut().retain(|each| *each != me));
-            self.0.free.notify_all();
-        }
-    }
-}
-
-impl Gil {
-    pub fn enter<R>(&self, body: impl FnOnce() -> R) -> R {
-        let me = std::thread::current().id();
-        {
-            let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
-            if owner.0 != Some(me) {
-                while owner.0.is_some() {
-                    owner = self
-                        .free
-                        .wait(owner)
-                        .unwrap_or_else(PoisonError::into_inner);
-                }
-                owner.0 = Some(me);
-                let gil = self as *const Gil;
-                HELD.with(|held| held.borrow_mut().push(gil));
-            }
-            owner.1 += 1;
-        }
-        let _leave = Leave(self);
-        body()
-    }
-
-    /// Let go of the lock however often this thread entered it: the count it held.
-    fn suspend(&self) -> usize {
-        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        let count = owner.1;
-        owner.0 = None;
-        owner.1 = 0;
-        self.free.notify_all();
-        count
-    }
-
-    /// Take the lock again with the count `suspend` gave.
-    fn resume(&self, count: usize) {
-        let me = std::thread::current().id();
-        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        while owner.0.is_some() {
-            owner = self
-                .free
-                .wait(owner)
-                .unwrap_or_else(PoisonError::into_inner);
-        }
-        owner.0 = Some(me);
-        owner.1 = count;
-    }
-}
-
-/// Takes every Gil this thread let go of again, in the order it first took them - also when `wait` panics - and
-/// gives HELD its list back.
-struct Again(Vec<(*const Gil, usize)>);
-
-impl Drop for Again {
-    fn drop(&mut self) {
-        let mut taken = Vec::with_capacity(self.0.len());
-        for (gil, count) in self.0.drain(..) {
-            // SAFETY: the pointer was taken from HELD, which holds a Gil only while this thread is inside its
-            // `enter` - still on this thread's stack below this call, so the Gil (in its `Shared`) lives.
-            unsafe { (*gil).resume(count) };
-            taken.push(gil);
-        }
-        HELD.with(|held| *held.borrow_mut() = taken);
-    }
-}
-
-/// `wait()` with every Gil this thread holds let go of, and taken again after - as CPython runs `sqlite3_step`, a
-/// lock's acquire and a blocking read or child wait with the GIL released. A thread that holds none just waits, and so
-/// does a wait inside another one (HELD is empty while a wait runs: a helper that waits may call another that does).
-/// `wait` must not enter a runtime.
-pub(crate) fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
-    let held: Vec<*const Gil> = HELD.with(|held| std::mem::take(&mut *held.borrow_mut()));
-    let mut again = Again(Vec::with_capacity(held.len()));
-    for gil in held {
-        // SAFETY: as in `Again::drop` - a Gil in HELD is one whose `enter` this thread is inside.
-        let count = unsafe { (*gil).suspend() };
-        again.0.push((gil, count));
-    }
-    let answer = wait();
-    drop(again);
-    answer
-}
+mod turn;
+pub use turn::Gil;
+pub(crate) use turn::outside_the_gil;
 
 // ------------------------------------------------------------------ the runtime
 
@@ -284,7 +171,21 @@ pub struct Options {
     pub auto_check: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
-type CodeCell = Rc<RefCell<Box<dyn Code>>>;
+/// One capability's code. Only try to take it under the turn. A busy slot
+/// needs the runtime's calling list to distinguish recursion from contention.
+pub struct Slot(Mutex<Box<dyn Code>>);
+
+pub type CodeCell = Arc<Slot>;
+
+impl Slot {
+    pub fn try_borrow_mut(&self) -> Option<MutexGuard<'_, Box<dyn Code>>> {
+        match self.0.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(TryLockError::Poisoned(error)) => Some(error.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        }
+    }
+}
 
 thread_local! {
     /// What the `make` being asked on this thread raised (see [`make_raised`]).
@@ -303,39 +204,42 @@ pub(crate) type Acted = (Point, String, Option<String>);
 
 /// `Runtime`: every field the reference keeps, held as cells under the [`Gil`].
 pub struct Runtime {
-    // Declared first, so it is dropped first: it borrows the boxes below.
-    pub(crate) arming: Arming<'static>,
-    // Borrowed by `arming` (as the state it reaches), so declared after it and before what it borrows.
-    _faulted: Box<faults::Faulted<'static>>,
-    pub state: Box<AdvancedState>,
-    /// What a test made a state method raise (the advanced proxy's `patch.object`); empty in the product.
-    pub faults: Box<faults::Faults>,
+    faulted: faults::Faulted<Arc<AdvancedState>>,
+    pub state: Arc<AdvancedState>,
+    /// What a test made a state method raise (the advanced proxy's `patch.object`).
+    pub faults: Arc<faults::Faults>,
     pub registry: Arc<Registry>,
-    _catalogs: Box<Catalogs>,
-    _edges: Box<dyn Edges + Send + Sync>,
+    catalogs: Catalogs,
+    edges: Box<dyn Edges + Send + Sync>,
+    view: Option<ViewSource>,
+    policy: PolicySource,
+    measured: Option<MeasuredSource>,
+    live: Option<ViewSource>,
+    pub(crate) memo: Memo,
     pub paths: Paths,
     pub(crate) clock: ClockSource,
     maker: Arc<Maker>,
     log: Option<LogSink>,
     pub(crate) auto_check: Option<Arc<dyn Fn() + Send + Sync>>,
-    pub(crate) states: RefCell<States>,
-    at: Cell<Option<f64>>,
-    pub(crate) since: RefCell<Vec<(String, Option<f64>)>>,
-    pub(crate) unreadable: Cell<bool>,
-    pub(crate) down_at: RefCell<BTreeMap<String, f64>>,
-    pub(crate) code: RefCell<BTreeMap<String, CodeCell>>,
+    pub(crate) states: Kept<States>,
+    at: Kept<Option<f64>>,
+    pub(crate) since: Kept<Vec<(String, Option<f64>)>>,
+    pub(crate) unreadable: Kept<bool>,
+    pub(crate) down_at: Kept<BTreeMap<String, f64>>,
+    pub(crate) code: Kept<BTreeMap<String, CodeCell>>,
     /// Which thread is in which capability's code now (`Runtime::borrowed`).
-    calling: RefCell<Vec<(String, ThreadId)>>,
-    pub(crate) acted: RefCell<BTreeMap<String, BTreeSet<Acted>>>,
-    pub(crate) pooled: RefCell<BTreeMap<String, Vec<String>>>,
-    pub(crate) texted: RefCell<BTreeMap<String, Vec<String>>>,
-    pub(crate) noted: RefCell<TextSet>,
-    pub(crate) skipped: RefCell<HashSet<(String, String)>>,
-    pub(crate) records_turn: Cell<usize>,
-    pub(crate) start_held: RefCell<Value>,
-    pub(crate) supervise_held: RefCell<Value>,
-    pub(crate) refused_tripped: Cell<Option<f64>>,
-    pub(crate) me: RefCell<Weak<Shared>>,
+    calling: Kept<Vec<(String, ThreadId)>>,
+    released: Releases,
+    pub(crate) acted: Kept<BTreeMap<String, BTreeSet<Acted>>>,
+    pub(crate) pooled: Kept<BTreeMap<String, Vec<String>>>,
+    pub(crate) texted: Kept<BTreeMap<String, Vec<String>>>,
+    pub(crate) noted: Kept<TextSet>,
+    pub(crate) skipped: Kept<HashSet<(String, String)>>,
+    pub(crate) records_turn: Kept<usize>,
+    pub(crate) start_held: Kept<Value>,
+    pub(crate) supervise_held: Kept<Value>,
+    pub(crate) refused_tripped: Kept<Option<f64>>,
+    pub(crate) me: Kept<Weak<Shared>>,
 }
 
 /// A runtime as the plug holds it: the runtime and its lock.
@@ -344,95 +248,64 @@ pub struct Shared {
     runtime: Runtime,
 }
 
-// SAFETY: every field of `Runtime` is reached only inside `Shared::enter`, which holds the GIL: one thread at a time, as
-// Python runs its runtime. The closures handed in are `Send + Sync`; the codes and cells are touched only under the lock.
-unsafe impl Send for Shared {}
-// SAFETY: as above - a shared reference reaches the fields only under the GIL.
-unsafe impl Sync for Shared {}
+// Every job, courier and hook may be the last owner on its thread.
+const _: fn() = || {
+    fn both<T: Send + Sync>() {}
+    both::<Shared>();
+};
 
 impl Shared {
     /// `Runtime(paths, **options)`.
     pub fn new(paths: Paths, options: Options) -> Arc<Shared> {
-        let clock = options.clock.clone();
+        let clock = options.clock;
         let state_clock = clock.clone();
-        let state = Box::new(AdvancedState::new(
+        let state = Arc::new(AdvancedState::new(
             paths.clone(),
             options.registry.clone(),
             Box::new(move || state_clock()),
             options.tokens.clone(),
         ));
-        let catalogs = Box::new(options.catalogs);
-        let edges = options.edges;
-        let registry = options.registry.clone();
-        let policy = options.policy.clone();
-        let arming_clock = clock.clone();
-        let setup = Setup {
-            view: options
-                .view
-                .map(|view| -> ViewFn { Box::new(move || view()) }),
-            policy: {
-                let made: PolicyFn = Box::new(move || policy());
-                made
-            },
-            measured: options
-                .measured
-                .map(|measured| -> MeasuredFn { Box::new(move || measured()) }),
-            clock: Box::new(move || arming_clock()),
-            live: options
-                .live
-                .map(|live| -> ViewFn { Box::new(move || live()) }),
-        };
-        let faults = Box::new(faults::Faults::default());
-        // SAFETY: the state and the faults are boxed and outlive `faulted`, declared before them in `Runtime`.
-        let faulted = unsafe {
-            Box::new(faults::Faulted {
-                inner: &*(state.as_ref() as *const AdvancedState),
-                faults: &*(faults.as_ref() as *const faults::Faults),
-            })
-        };
-        // SAFETY: the boxes and the Arc outlive `arming`, which is declared first in `Runtime` and so dropped first, and
-        // nothing replaces or moves their contents while the runtime lives.
-        let arming = unsafe {
-            let state_ref: &'static faults::Faulted<'static> =
-                &*(faulted.as_ref() as *const faults::Faulted<'static>);
-            let edges_ref: &'static (dyn Edges + Send + Sync) =
-                &*(edges.as_ref() as *const (dyn Edges + Send + Sync));
-            let registry_ref: &'static Registry = &*(registry.as_ref() as *const Registry);
-            let catalogs_ref: &'static Catalogs = &*(catalogs.as_ref() as *const Catalogs);
-            Arming::new(state_ref, edges_ref, registry_ref, catalogs_ref, setup)
-        };
+        let faults = Arc::new(faults::Faults::default());
         let shared = Arc::new(Shared {
             gil: Gil::default(),
             runtime: Runtime {
-                arming,
-                _faulted: faulted,
+                faulted: faults::Faulted {
+                    inner: state.clone(),
+                    faults: faults.clone(),
+                },
                 state,
                 faults,
-                registry,
-                _catalogs: catalogs,
-                _edges: edges,
+                registry: options.registry,
+                catalogs: options.catalogs,
+                edges: options.edges,
+                view: options.view,
+                policy: options.policy,
+                measured: options.measured,
+                live: options.live,
+                memo: Memo::default(),
                 paths,
                 clock,
                 maker: options.maker,
                 log: options.log,
                 auto_check: options.auto_check,
-                states: RefCell::new(States::default()),
-                at: Cell::new(None),
-                since: RefCell::new(Vec::new()),
-                unreadable: Cell::new(false),
-                down_at: RefCell::new(BTreeMap::new()),
-                code: RefCell::new(BTreeMap::new()),
-                calling: RefCell::new(Vec::new()),
-                acted: RefCell::new(BTreeMap::new()),
-                pooled: RefCell::new(BTreeMap::new()),
-                texted: RefCell::new(BTreeMap::new()),
-                noted: RefCell::new(TextSet::new()),
-                skipped: RefCell::new(HashSet::new()),
-                records_turn: Cell::new(0),
-                start_held: RefCell::new(Value::Null),
-                supervise_held: RefCell::new(Value::Null),
-                refused_tripped: Cell::new(None),
-                me: RefCell::new(Weak::new()),
+                states: Kept::new(States::default()),
+                at: Kept::new(None),
+                since: Kept::new(Vec::new()),
+                unreadable: Kept::new(false),
+                down_at: Kept::new(BTreeMap::new()),
+                code: Kept::new(BTreeMap::new()),
+                calling: Kept::new(Vec::new()),
+                released: Releases::default(),
+                acted: Kept::new(BTreeMap::new()),
+                pooled: Kept::new(BTreeMap::new()),
+                texted: Kept::new(BTreeMap::new()),
+                noted: Kept::new(TextSet::new()),
+                skipped: Kept::new(HashSet::new()),
+                records_turn: Kept::new(0),
+                start_held: Kept::new(Value::Null),
+                supervise_held: Kept::new(Value::Null),
+                refused_tripped: Kept::new(None),
+                me: Kept::new(Weak::new()),
             },
         });
         *shared.runtime.me.borrow_mut() = Arc::downgrade(&shared);
@@ -454,7 +327,7 @@ pub fn scoped_for<R>(shared: &Shared, capability: &str, f: impl FnOnce(&Scoped<'
         let verdict = |measurement: &Value| -> Value {
             match measurement
                 .as_text()
-                .map(|text| runtime.arming.verdict(text))
+                .map(|text| runtime.arming().verdict(text))
             {
                 Some(Ok(Some(word))) => Value::Str(word.into()),
                 _ => Value::Null,
@@ -513,8 +386,21 @@ impl Runtime {
     }
 
     /// `self.arming`.
-    pub fn arming(&self) -> &Arming<'static> {
-        &self.arming
+    pub fn arming(&self) -> Arming<'_> {
+        Arming::over(
+            &self.faulted,
+            self.edges.as_ref(),
+            &self.registry,
+            &self.catalogs,
+            Lent {
+                view: self.view.as_deref().map(|read| read as &_),
+                policy: self.policy.as_ref(),
+                measured: self.measured.as_deref().map(|read| read as &_),
+                clock: self.clock.as_ref(),
+                live: self.live.as_deref().map(|read| read as &_),
+            },
+            &self.memo,
+        )
     }
 
     /// `self.ledger`.
@@ -530,7 +416,7 @@ impl Runtime {
             Some(at) => !(0.0 <= now - at && now - at < REFRESH_SECONDS),
         };
         if fresh || stale {
-            let read = self.arming.read(None, None, live);
+            let read = self.arming().read(None, None, live);
             *self.states.borrow_mut() = read.states;
             *self.since.borrow_mut() = read.since;
             self.unreadable.set(read.failed);
@@ -600,7 +486,7 @@ impl Runtime {
         if let Some(bound) = code.bind(binding) {
             bound?;
         }
-        let code = Rc::new(RefCell::new(code));
+        let code = Arc::new(Slot(Mutex::new(code)));
         self.code
             .borrow_mut()
             .insert(definition.id.clone(), code.clone());
@@ -670,10 +556,10 @@ impl Runtime {
     ) {
         self.said_raised(definition, raised);
         let turned = self
-            .arming
+            .arming()
             .trip(&definition.id, OffReason::HookException)
             .unwrap_or(false);
-        if turned || !self.arming.kept(&definition.id) {
+        if turned || !self.arming().kept(&definition.id) {
             let mut states = self.states.borrow_mut();
             match states.0.iter_mut().find(|(id, _)| id == &definition.id) {
                 Some(held) => held.1 = ArmingState::Off,
@@ -818,11 +704,12 @@ impl Runtime {
     fn borrowed<'a>(&'a self, capability: &str, code: &'a CodeCell) -> Result<Calling<'a>, Raised> {
         let me = std::thread::current().id();
         loop {
-            if let Ok(found) = code.try_borrow_mut() {
+            if let Some(found) = code.try_borrow_mut() {
                 self.calling.borrow_mut().push((capability.to_owned(), me));
                 return Ok(Calling {
                     code: found,
                     calling: &self.calling,
+                    released: &self.released,
                     capability: capability.to_owned(),
                 });
             }
@@ -836,15 +723,16 @@ impl Runtime {
             if !elsewhere {
                 return Err(Raised::new("RecursionError"));
             }
-            outside_the_gil(|| std::thread::sleep(std::time::Duration::from_millis(1)));
+            self.released.wait();
         }
     }
 }
 
 /// A code's cell borrowed for one call, and which thread is in it (`Runtime::borrowed`).
 struct Calling<'a> {
-    code: std::cell::RefMut<'a, Box<dyn Code>>,
-    calling: &'a RefCell<Vec<(String, ThreadId)>>,
+    code: MutexGuard<'a, Box<dyn Code>>,
+    calling: &'a Kept<Vec<(String, ThreadId)>>,
+    released: &'a Releases,
     capability: String,
 }
 
@@ -858,5 +746,48 @@ impl Drop for Calling<'_> {
         {
             calling.remove(at);
         }
+        drop(calling);
+        self.released.signal();
+    }
+}
+
+/// A single generation for the runtime. A release of a different slot
+/// also wakes waiters, which retry their own slot under the turn.
+#[derive(Default)]
+struct Releases {
+    generation: Mutex<u64>,
+    changed: Condvar,
+}
+
+impl Releases {
+    fn wait(&self) {
+        // Still under the turn, so no call can finish between the failed
+        // try and this snapshot. Never take the slot while outside the turn.
+        let seen = *self
+            .generation
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        outside_the_gil(|| {
+            let mut now = self
+                .generation
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            while *now == seen {
+                now = self
+                    .changed
+                    .wait(now)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+        });
+    }
+
+    fn signal(&self) {
+        let mut generation = self
+            .generation
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *generation = generation.wrapping_add(1);
+        drop(generation);
+        self.changed.notify_all();
     }
 }

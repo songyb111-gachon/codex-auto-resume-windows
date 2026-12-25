@@ -649,7 +649,7 @@ impl Runtime {
 
     /// `_send_again(record, states)`: Keep on's Send again at P7 for an uncertain submission.
     pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
-        let Some((capability, state)) = self.arming.resender(record, states) else {
+        let Some((capability, state)) = self.arming().resender(record, states) else {
             return Ok(None);
         };
         let Some(definition) = self.registry.get(&capability) else {
