@@ -38,8 +38,7 @@ impl Runtime {
             return Ok(());
         }
         if state == "session_withdrawn" {
-            // Only repair the private miss. Never repeat a capability trip,
-            // spend or notification on each watch pass.
+            // A private receipt only after release, without repeating the other move handlers.
             if field(record, "withdraw_reason").as_str_value() == Some(NOT_DELIVERED_ON_OPEN)
                 && field(record, "last_error").as_str_value() == Some("session_expired")
                 && car_machine::pyval::truthy(field(record, "withdraw_deleted"))
@@ -241,8 +240,8 @@ impl Runtime {
             return false;
         }
         if car_machine::pyval::truthy(field(record, "session_delete_unknown"))
-            || (car_engine::tosession::session_owner(field(record, "gate_eval")).is_some()
-                && !car_machine::pyval::truthy(field(record, "withdraw_deleted")))
+            // A bound Agents submission gets its own receipt at settlement.
+            || car_engine::tosession::session_owner(field(record, "gate_eval")).is_some()
             || self.host_end(record, true)
         {
             return false;

@@ -203,8 +203,8 @@ impl UsageStop {
         UsageStop {
             inner: Arc::new(Mutex::new(StopInner {
                 core: PauseCore {
+                    world: world.for_watcher(&paths),
                     paths,
-                    world,
                     bound: None,
                 },
                 home: None,

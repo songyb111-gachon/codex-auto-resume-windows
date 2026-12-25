@@ -1837,10 +1837,10 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
             ("submitted_at", Value::Float(T0)),
             ("withdraw_deleted", Value::Bool(true)),
             ("withdraw_reason", Value::from("not_delivered_on_open")),
+            ("last_error", Value::from("session_expired")),
             ("gate_eval", agent_gates(sdk)),
         ]);
-        core.plug
-            .moved(&Value::Object(row), "withdrawn_unconfirmed");
+        core.plug.moved(&Value::Object(row), "session_withdrawn");
     };
     assert!(ask(&case.core, "first", Some("1.2.3")));
     case.restart();
@@ -1911,13 +1911,45 @@ fn offered(core: &Core, session: bool) -> bool {
 }
 
 #[test]
+fn a_session_turn_found_after_delete_leaves_no_sdk_miss() {
+    for (cut, marker) in [("late-marker", true), ("uncertain-window", false)] {
+        let mut case = Case::with(cut, "off", &["other_sessions", "queue_for_open"]);
+        case.interrupted(SESSION_ID);
+        assert!(offered(&case.core, true));
+        assert_eq!(case.tick(SESSION_ID, 1.0), Sent::Ordinary);
+        let mut row = case.row(SESSION_ID);
+        row.insert("to_session".into(), Value::Bool(true));
+        row.insert("gate_eval".into(), agent_gates("1.2.3"));
+        case.core.update(SESSION_ID, &row, None, None, 0).unwrap();
+        case.set(302.0);
+        let id = get(&row, "queue_id").clone();
+        watch::withdraw(&mut case.core, &row, &[id], "session_expired").unwrap();
+        assert_eq!(case.state(SESSION_ID), "withdrawn_unconfirmed");
+        if marker {
+            case.codex.take(text_of(&row, "marker").unwrap(), true);
+            case.at(303.0);
+            assert_eq!(case.state(SESSION_ID), "turn_started");
+        } else {
+            case.restart();
+            case.at(303.0);
+            *lock(&case.codex.fresh) = false;
+            case.at(603.0);
+            assert_eq!(case.state(SESSION_ID), "submission_unknown");
+        }
+        case.restart();
+        assert!(offered(&case.core, true), "{cut} blocked the SDK");
+        assert!(offered(&case.core, false), "{cut} blocked the conversation");
+    }
+}
+
+#[test]
 fn agent_host_moved_across_each_restart_boundary() {
     car_adv::engine::supervise::install_codex_home(Box::new(|paths| Ok(paths.home.clone())));
     for cut in [
         "before-send",
         "after-send",
-        "before-stamp",
-        "after-stamp",
+        "before-notice",
+        "after-notice",
         "before-settle",
         "after-settle",
     ] {
@@ -1952,7 +1984,7 @@ fn agent_host_moved_across_each_restart_boundary() {
         case.set(302.0);
         let row = case.row(SESSION_ID);
         let id = get(&row, "queue_id").clone();
-        if cut == "before-stamp" {
+        if cut == "before-notice" {
             // Core's delete and UPDATE committed, P14 never ran.
             assert_eq!(
                 case.core
@@ -1978,8 +2010,11 @@ fn agent_host_moved_across_each_restart_boundary() {
             case.restart();
         } else {
             watch::withdraw(&mut case.core, &row, &[id], "session_expired").unwrap();
-            assert!(!offered(&case.core, true), "{cut}");
-            if cut == "after-stamp" {
+            assert!(
+                offered(&case.core, true),
+                "delete alone blocked the SDK: {cut}"
+            );
+            if cut == "after-notice" {
                 case.restart();
             }
             case.at(303.0);
@@ -1987,6 +2022,14 @@ fn agent_host_moved_across_each_restart_boundary() {
                 case.restart();
             }
         }
+        assert!(
+            offered(&case.core, true),
+            "blocked before settlement: {cut}"
+        );
+        assert!(
+            offered(&case.core, false),
+            "blocked before settlement: {cut}"
+        );
         case.at(603.0);
         if cut == "after-settle" {
             case.restart();
