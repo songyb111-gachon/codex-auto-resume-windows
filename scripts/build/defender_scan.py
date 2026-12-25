@@ -1,6 +1,6 @@
 r"""Scan what a release is about to publish with Windows Defender, and fail unless Defender said it found nothing.
 
-    python build/defender_scan.py --dist build/dist [--version 9.9.9]
+    python scripts/build/defender_scan.py --dist build/dist [--version 9.9.9]
 
 Nothing we build is signed, so a heuristic is the likeliest thing to stop an installation (issue #80; PLAN risk 8). This
 runs in the release's build job before the archives are kept for the publish job, and in rust.yml's package job on dev. It
@@ -33,9 +33,9 @@ import sys
 import tempfile
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import make_setup  # noqa: E402
 import rust_release  # noqa: E402

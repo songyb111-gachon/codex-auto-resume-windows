@@ -2,7 +2,7 @@
 
 `test_locale.py` holds the older, surface-level promises (every surface speaks the
 language that was resolved). This file holds the mechanism under them, including the
-translation bookkeeping in `build/l10n.py` - a translation that is missing, stale or has
+translation bookkeeping in `scripts/build/l10n.py` - a translation that is missing, stale or has
 lost a placeholder fails here, not in front of a reader.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _tool():
-    spec = importlib.util.spec_from_file_location("l10n_tool", ROOT / "build" / "l10n.py")
+    spec = importlib.util.spec_from_file_location("l10n_tool", ROOT / "scripts" / "build" / "l10n.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -656,7 +656,7 @@ class NoNetworkTests(unittest.TestCase):
         reached = srcscan.closure("codex_auto_resume.l10n", "codex_auto_resume.continuation",
                                   "codex_auto_resume.reasons")
         files = ["src/" + srcscan.relative(srcscan.modules()[module]) for module in sorted(reached)]
-        for relative in files + ["build/l10n.py"]:
+        for relative in files + ["scripts/build/l10n.py"]:
             source = (ROOT / relative).read_text(encoding="utf-8")
             for word in ("urllib", "http.client", "socket", "requests", "https://"):
                 with self.subTest(file=relative, word=word):

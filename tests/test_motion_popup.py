@@ -1,4 +1,4 @@
-"""The notification-area popup in the README's motion picture (build/motion_popup.py): opened from the icon, used by a pointer.
+"""The notification-area popup in the README's motion picture (scripts/build/motion_popup.py): opened from the icon, used by a pointer.
 
 What the picture shows is only what the product does (ui/popup): the popup opens from a click on the icon (the story
 before it, the hover card, is tests/test_motion_tray_story.py's) and is there until a click elsewhere closes it; its light
@@ -7,7 +7,7 @@ is open; a press on a row's switch fades the switch while the answer is awaited,
 transition time on brand's curve. Drawn with Windows' GDI+, offscreen, in memory: nothing is written and nothing is put on
 the screen.
 
-The pictures themselves are the main session's (build/make_motion.py popup-en popup-ko); nothing here reads them
+The pictures themselves are the main session's (scripts/build/make_motion.py popup-en popup-ko); nothing here reads them
 except for their sizes, which are the stills' - a picture drawn on one machine is not compared with another's fonts.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -290,7 +290,7 @@ class PopupInputTests(unittest.TestCase):
         with mock.patch.object(shots, "popup_drawing", return_value="moved"):
             self.assertNotEqual(make_motion.render_input(plan), before)
         real = shots.input_digest
-        moved = ROOT / "build" / "motion_popup.py"
+        moved = ROOT / "scripts" / "build" / "motion_popup.py"
         with mock.patch.object(shots, "input_digest", side_effect=lambda p: "moved" if Path(p) == moved else real(p)):
             self.assertNotEqual(make_motion.render_input(plan), before)
 

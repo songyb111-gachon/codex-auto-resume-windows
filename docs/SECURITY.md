@@ -529,11 +529,11 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   always `main`'s and a fork cannot rewrite the check it is judged by. It never runs the head: it
   checks out the base commit with no token left on disk, holds `contents: read` and no secret,
   installs nothing, keeps no cache or artifact, runs for at most five minutes, and reads the
-  head's commits with git plumbing only (`build/community_check.py`) - nothing in them is checked
+  head's commits with git plumbing only (`scripts/build/community_check.py`) - nothing in them is checked
   out, merged or run. A contributor's pull request, from a branch whose name starts with
   `compat-report/`, may add one new file, at
   `docs/evidence/community/<their GitHub login>/codex-cli-<its own version>.json`, of at most 1 MB
-  known before it is read, that the report reader (`build/community_report.py`) accepts, and that
+  known before it is read, that the report reader (`scripts/build/community_report.py`) accepts, and that
   is not a copy of a filed report; anything else is refused. The report's own levels and verdict
   are recomputed from what it measured, and only ever lowered. `tests/test_workflow_privilege.py`
   and `tests/test_community_check.py` hold each rule.
@@ -543,7 +543,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   maintainer, in two jobs, so that nothing a stranger sends can reach its write access. The first,
   `plan`, holds no write access at all: a read-only token is given only to the steps that ask
   GitHub's list and read endpoints and run nothing else, and the steps that run Python
-  (`build/community_file.py`) have no token. It fetches each pull request's commits anonymously,
+  (`scripts/build/community_file.py`) have no token. It fetches each pull request's commits anonymously,
   with no file over 1 MB brought over, judges them again with the same check against `main` as it
   is then, builds this project's own regeneration of the report - never the sender's bytes - and
   runs the tests that read what a filing writes on the tree that would become `main`. Its whole
@@ -600,7 +600,7 @@ edition - and the setup window says so first; it offers a box, off unless ticked
 **How the two editions are kept apart.**
 
 - **The standard archive holds none of the advanced code.** It is built from a list of trees that
-  does not name `src/advanced/`, and `build/edition_audit.py` proves the rest from the two archives'
+  does not name `src/advanced/`, and `scripts/build/edition_audit.py` proves the rest from the two archives'
   and the two setup programs' own bytes in every release build, before anything is kept: no
   advanced path, file, name or marker in any entry of the standard ones, the standard archive
   built again from `git archive` with `src/advanced/` deleted is the same file, and every standard
@@ -959,7 +959,7 @@ version resource described below are new in v0.6.0.
   standard archive's digest under `sha256` and the advanced archive's under `advanced`, each version
   in both in the same commit on `main`, and each edition's bootstrap checks its own archive against
   its own pin. A setup program has no pin of its own: it carries its edition's archive byte for
-  byte, and `build/make_setup.py --check` shows that from the published files.
+  byte, and `scripts/build/make_setup.py --check` shows that from the published files.
 - **Reproducible Rust binaries.** From v0.6.27. Both Rust workspaces are built by the toolchain they
   pin (`rust-toolchain.toml`, Rust 1.100.0) with `--locked`, the linker's `/Brepro`, the build folder,
   cargo's and rustup's paths remapped and no PDB (`tools/rustflags.sh release`), so no builder's path
@@ -970,7 +970,7 @@ version resource described below are new in v0.6.0.
   different MSVC linker builds are not expected to give the same bytes: rebuild with the one the
   tag's run used.
 - **Reproducible executables.** From v0.6.0. The in-box C# compiler stamps every build with the
-  time and a random module id (MVID). `build/normalize_pe.py` fixes the PE timestamp and derives
+  time and a random module id (MVID). `scripts/build/normalize_pe.py` fixes the PE timestamp and derives
   the MVID from the module's content, so the C# executables - the settings windows and, from
   v0.6.27, the watcher host - depend only on their source and the
   compiler build (which the build log records), and the release build compiles them twice and

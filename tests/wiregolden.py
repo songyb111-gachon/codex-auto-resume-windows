@@ -17,7 +17,7 @@ as files, from the code as it was before anything moved:
 and `tests/test_consumer_fields.py` holds the window's and the panel's reads to them.
 
 How they are made. Each file is asked of a fresh scratch installation - the one the screenshot
-envelope asks (`build/make_screenshots.py`, `pinned_installation`): the same settings, the same
+envelope asks (`scripts/build/make_screenshots.py`, `pinned_installation`): the same settings, the same
 records written by the product's own store, the same synthetic Codex home, the same clock, pid
 and language, and the same registry stand-in that reads "nothing registered" and refuses every
 write. Only what the envelope never needs is added here, and all of it is golden-only:
@@ -87,7 +87,7 @@ BRIDGE_FRAMING = "_framing"
 MCP_PROTOCOL = "_protocol"
 MCP_TOOL_LIST = "tools-list"
 
-for _entry in (ROOT / "src", ROOT / "build"):
+for _entry in (ROOT / "src", ROOT / "scripts" / "build"):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 

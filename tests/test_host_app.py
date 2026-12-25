@@ -29,7 +29,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -41,7 +41,7 @@ CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framewo
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HOST = ROOT / "src" / "gui" / "HostApp.cs"
-INSTALL = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 SETUP = (ROOT / make_setup.SOURCE).read_text(encoding="utf-8")
 SETUP_WINDOW = (ROOT / make_setup.WINDOW).read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"

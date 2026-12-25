@@ -54,7 +54,7 @@ fn written_names() -> Vec<String> {
     }
     for (source, writer, suffix) in [
         (
-            include_str!("../../../../../build/rust_install/install.ps1"),
+            include_str!("../../../../../src/setup/rust/install.ps1"),
             "$SignInLeftName = '",
             "",
         ),

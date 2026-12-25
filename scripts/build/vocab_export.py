@@ -7,7 +7,7 @@ This reads them out of a tree of a given tag or commit - never out of a working 
 be generated from them and held to them both ways (docs/ROADMAP.md, the v0.6.27 port; the reference is the
 v0.6.26 tag, and only it).
 
-    python build/vocab_export.py --ref v0.6.26-beta.2 [--out vocab.json] [--advanced]
+    python scripts/build/vocab_export.py --ref v0.6.26-beta.2 [--out vocab.json] [--advanced]
 
 * The tree is taken out of git into a scratch folder - `git archive`, read in memory, extracted there -
   and imported from there by a child run as `python -I -B` with a scratch home. Nothing is checked out,
@@ -26,7 +26,7 @@ v0.6.26 tag, and only it).
   standard child never imports the package, and a core constant that spells the advanced edition's package,
   skill or sentinel (`edition.ADVANCED_PACKAGE`) is moved out of the standard file into the advanced one
   (`core_edition`): a Rust standard build generated from this file must not hold what the edition audit
-  (build/edition_audit.py, (c) and (g)) looks for. tests/test_vocab_export.py runs the audit's own name
+  (scripts/build/edition_audit.py, (c) and (g)) looks for. tests/test_vocab_export.py runs the audit's own name
   check over the standard file.
 * Deterministic: modules sorted by name, enum members and constants in source order, sets sorted, JSON
   with two-space indent and LF. It carries no ref, commit, version or time, so the same vocabularies give
@@ -52,7 +52,7 @@ import sys
 import tarfile
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FORMAT = "codex-auto-resume/vocab/1"
 CORE = "codex_auto_resume"
 ADVANCED = "codex_auto_resume_advanced"
@@ -340,7 +340,7 @@ def export(repo: Path, ref: str, advanced: bool) -> tuple[str, dict, dict | None
     try:
         trees = ("src/codex_auto_resume",)
         if advanced:
-            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
             from move_sources import revision_path
             trees += (revision_path(repo, commit, "advanced/src", missing_ok=True),)
         try:

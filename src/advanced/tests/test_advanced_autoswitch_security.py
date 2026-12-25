@@ -176,7 +176,7 @@ class SavedSignInsCanAlwaysGo(SwapCase):
         self.assertEqual(self.paths().owned_account_files(), [])
 
     def test_the_installer_purge_takes_the_folder_never_through_a_link(self):
-        source = (self.ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+        source = (self.ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
         block = source[source.index("if ($Purge) {", source.index("$kept = Join-Path $OwnedHome 'uninstall'")):]
         block = block[:block.index("Write-Host ''")]
         self.assertIn("(Join-Path $OwnedHome 'accounts')", block)
@@ -190,7 +190,7 @@ class SavedSignInsCanAlwaysGo(SwapCase):
         for name in ("SettingsRemove.cs",):
             self.assertIn("InstallerFlow.SavedAccountsAt(home)", (self.ROOT / "src" / "gui" / name).read_text(encoding="utf-8"))
         self.assertIn("InstallerFlow.SavedAccountsAt(home)",
-                      (self.ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8"))
+                      (self.ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8"))
         catalogs = sorted((self.ROOT / "src" / "codex_auto_resume" / "locales").glob("*.json"))
         self.assertEqual(len(catalogs), 22)
         for catalog in catalogs:

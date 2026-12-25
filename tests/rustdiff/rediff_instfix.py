@@ -24,7 +24,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("scripts/plugin_setup.py", "src/codex_auto_resume/control/watcher.py", "src/codex_auto_resume/controlcli.py",
-            "src/codex_auto_resume/startup.py", "build/install/install.ps1")
+            "src/codex_auto_resume/startup.py", "src/setup/python/install.ps1")
 BASE = "v0.6.26"
 RUST_TESTS = (("car-platform", "detached"), ("car-control", "launch_detached"), ("car-control", "rust_watcher"))
 PROOFS = ("test_rust_instfix", "test_rust_install")

@@ -160,8 +160,8 @@ class SourceTests(unittest.TestCase):
             with self.subTest(gone):
                 self.assertFalse((ROOT / "src" / "gui" / gone).exists())
                 self.assertNotIn("src/gui/" + gone, guiscan.manifest())
-                self.assertNotIn(gone, (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
-                self.assertNotIn(gone, (ROOT / "build" / "gui_stamp.py").read_text(encoding="utf-8"))
+                self.assertNotIn(gone, (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+                self.assertNotIn(gone, (ROOT / "scripts" / "build" / "gui_stamp.py").read_text(encoding="utf-8"))
         for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             with self.subTest(path.name):
                 self.assertNotIn("RuntimeChoice", path.read_text(encoding="utf-8"))
@@ -206,7 +206,7 @@ class SourceTests(unittest.TestCase):
         expected = re.sub(rb"(?<![\w/-])(gui|rust)/", rb"src/\1/", base.stdout)
         expected = expected.replace(b' / "gui"', b' / "src" / "gui"')
         old_job = b"build" + b"/motion_window.py"
-        render_job = ROOT / "build" / "motion_window.py"
+        render_job = ROOT / "scripts" / "build" / "motion_window.py"
         expected = expected.replace(old_job, render_job.relative_to(ROOT).as_posix().encode("ascii"))
         self.assertEqual((ROOT / consumer).read_bytes().replace(b"\r\n", b"\n"), expected, consumer)
 

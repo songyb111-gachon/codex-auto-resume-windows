@@ -1,6 +1,6 @@
-"""Derive build/runtime_keep.json for another Python's embeddable zip: the list the build trims the bundled runtime to.
+"""Derive scripts/build/runtime_keep.json for another Python's embeddable zip: the list the build trims the bundled runtime to.
 
-    python build/runtime_keep.py <python-X.Y.Z-embed-amd64.zip> --python X.Y.Z --sha256 <digest> --out <file>
+    python scripts/build/runtime_keep.py <python-X.Y.Z-embed-amd64.zip> --python X.Y.Z --sha256 <digest> --out <file>
 
 Not shipped, and never run by a build: a person runs it on the day the bundled Python moves (docs/DEVELOPMENT.md says what
 else changes that day), reads what it prints and copies its file over build/runtime_keep.json. It writes only --out.
@@ -12,7 +12,7 @@ What it can decide, it decides from the runtime itself:
             adding what is missing until nothing is;
   reviewed  the committed reasons for the imports that still exist, renamed the same way.
 What it cannot decide is why an import of a module that went cannot run: such an import is printed under "to read", nothing
-is invented for it, and the exit code is 3. The build's own check (build/runtime_check.py) stops on it until a reason is
+is invented for it, and the exit code is 3. The build's own check (scripts/build/runtime_check.py) stops on it until a reason is
 written, as it stops on an entry here that no import matches any more.
 """
 from __future__ import annotations
@@ -28,8 +28,8 @@ import sys
 import tempfile
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = ROOT / "scripts" / "build"
 KEEP = BUILD / "runtime_keep.json"
 _TAG = re.compile(r"python3\d+")
 _ABSENT = re.compile(r"No module named '([^']+)'")

@@ -31,7 +31,7 @@
   출처, 보안 권고를 확인합니다.
 - 유닛 테스트 이상을 실행하려면 ChatGPT/Codex 데스크톱 앱.
 - 창, 워처 호스트(`CodexAutoResume.exe`. `src/gui/host.sources`로 컴파일하며 코어의 `car_core.dll`을 불러옵니다), 설치
-  마법사(`build/setup/`, `build/make_setup.py`가 빌드), 이 C# 프로그램 세 개를 빌드하려면 .NET Framework
+  마법사(`src/setup/window/`, `scripts/build/make_setup.py`가 빌드), 이 C# 프로그램 세 개를 빌드하려면 .NET Framework
   4.8(지원되는 모든 Windows에 이미 들어 있습니다). v0.6.27부터 MCP 런처는 Rust 프로그램(car-bin의
   `codex-auto-resume-mcp.exe`)입니다. 창 자체는 `src/gui/SettingsApp.cs`(창과 설정 페이지)와
   `src/gui/Dashboard.cs`(페이지 이동과 개요, 대기 중, 기록, 통계, 진단 페이지)이고, 두 파일이 그리는 데 쓰는
@@ -40,7 +40,7 @@
   `src/gui/SoftCombo.cs`(드롭다운), `src/gui/SoftCallout.cs`(따로 짚어 둔 알림인 콜아웃), `src/gui/SoftList.cs`,
   `src/gui/Marks.cs`(상태 불빛)입니다. `src/gui/Brand.cs`는 생성된 팔레트입니다. 컴파일 목록은
   `src/gui/window.sources` 한 곳에만 있습니다. 창 소스를 새로 만들면 그 파일 하나에만 추가하면 되고,
-  `build/make_gui.ps1`과 모든 테스트가 그 파일을 읽습니다.
+  `scripts/build/make_gui.ps1`과 모든 테스트가 그 파일을 읽습니다.
 
 여기 있는 어느 것도 관리자 권한이 필요하지 않습니다. 다만 MSVC 빌드 도구를 설치할 때는 필요할 수 있습니다.
 
@@ -175,13 +175,13 @@ job을 한 번 다시 돌립니다. 그래서 러너가 잠깐 탈이 나도 REA
 
 ## 창을 재기
 
-빠르기도 다른 주장과 같아서, 믿는 대신 확인하는 방법이 `build/measure_window.py`입니다. `src/gui/*.cs`를 임시
+빠르기도 다른 주장과 같아서, 믿는 대신 확인하는 방법이 `scripts/build/measure_window.py`입니다. `src/gui/*.cs`를 임시
 폴더에 빌드한 뒤 진짜 창을 쪽마다, 구역마다 걷습니다. 화면 밖에서 브리지도 타이머도 없이 도는
 `SettingsForm.LayoutAudit`이며, 두 언어와 두 배율에서 재고 중앙값을 찍습니다.
 
 ```bash
-py build/measure_window.py
-py build/measure_window.py --tree <다른 체크아웃>
+py scripts/build/measure_window.py
+py scripts/build/measure_window.py --tree <다른 체크아웃>
 ```
 
 시간은 기계의 것이므로 테스트 모음은 그 값을 주장하지 않습니다. 테스트 모음이 붙잡는 것은 그 빠르기가 나오는 동작입니다.
@@ -203,11 +203,11 @@ v0.5.7까지의 모든 압축 파일은 action을 움직이는 태그로 참조�
 ```bash
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
 (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
-python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
-python build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
-python build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
+python scripts/build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
+python scripts/build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
+python scripts/build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
 v0.6.27부터의 릴리스 워크플로 순서입니다. 처음 둘은 판마다의 Rust 코어를 빌드합니다. 작업 공간마다
@@ -216,23 +216,23 @@ v0.6.27부터의 릴리스 워크플로 순서입니다. 처음 둘은 판마다
 `codex-auto-resume-mcp.exe`도 나옵니다. `make_gui.ps1`은 `CodexAutoResumeSettings.exe`와 워처 호스트 `CodexAutoResume.exe`를
 빌드하고, 표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓고, C# 프로그램을 재현 가능하게 만들고(아래 참고), 사용한
 컴파일러와 각 실행 파일의 SHA-256을 출력합니다. 그 단계 때문에 `PATH`에 `python`이 있어야 합니다. `make_release.py --rust`는
-나머지 인수를 `build/rust_release.py`에 넘기고, 그것이 페이로드를 조립해 ZIP과 그 SHA-256을 `build/dist/`에 씁니다.
+나머지 인수를 `scripts/build/rust_release.py`에 넘기고, 그것이 페이로드를 조립해 ZIP과 그 SHA-256을 `build/dist/`에 씁니다.
 `--setup`을 주면 판마다의 설치 마법사인 `CodexAutoResume-Setup-v<version>.exe`와 `CodexAutoResume-Advanced-Setup-v<version>.exe`도
 `.sha256` 파일과 함께 나옵니다. `--rust` 없는 `make_release.py`는 지금도 고정된 embeddable Python을 내려받아 v0.6.26의
 Python 압축 파일을 빌드하지만, 릴리스 워크플로는 더는 그것을 실행하지 않습니다.
 
-압축 파일이 `assets/`와 `scripts/`에서 가져가는 것은 `build/make_release.py`에 파일별로 적혀 있습니다
+압축 파일이 `assets/`와 `scripts/`에서 가져가는 것은 `scripts/build/make_release.py`에 파일별로 적혀 있습니다
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`). 그래서 새 그림이나 스크립트는 거기에 적고 `tests/test_release_size.py`에
 무엇이 읽는지 알려 주기 전까지 릴리스에 들어가지 않습니다. 압축 파일의 `docs/CHANGELOG.md`는 그 버전의 항목과,
-전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `build/runtime_keep.json`대로 덜어 내고,
-빌드는 남은 런타임으로 `build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
+전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
+빌드는 남은 런타임으로 `scripts/build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
 라이브러리의 import 문을 모두 읽습니다. 새 Python으로 옮기면 그 목록의 `python`과 `sha256`을 고칠 때까지 빌드가
 멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 앱의 압축 크기는
 `tests/data/release_budget.json`이, Rust 압축 파일의 앱과 바이너리는 `tests/data/rust_release_budget.json`이
-(`build/rust_release.py --check-budget`) 정합니다. 기능이 그만한 값을 하면 거기 숫자를 올리세요.
+(`scripts/build/rust_release.py --check-budget`) 정합니다. 기능이 그만한 값을 하면 거기 숫자를 올리세요.
 
 마지막은 압축 파일의 바이트 그 자체를 돌려 봅니다. ZIP을 풀고, 그 실행에만 존재하는 상태 디렉터리를
-대상으로 안에 든 것을 실행합니다. v0.6.27부터는 Rust 모양의 압축 파일을 `build/rust_smoke_archive.py`에 넘기며, 그것이
+대상으로 안에 든 것을 실행합니다. v0.6.27부터는 Rust 모양의 압축 파일을 `scripts/build/rust_smoke_archive.py`에 넘기며, 그것이
 압축 파일의 코어, 브리지, MCP 런처, 링크 프로그램, 워처 호스트에 물어보고 모든 프로그램의 버전 리소스와 서브시스템을
 읽습니다. 그보다 앞선 압축 파일에서는 안에 든 인터프리터로 엔진을 실행했습니다. 그 디렉터리 밖의 것은 아무것도 건드리지
 않습니다. 이 컴퓨터에 아무것도 등록하지 않고, 실제 설치본의 워처를 띄우지 않으며, `install`, `setup`, `uninstall`은
@@ -285,12 +285,12 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 같은 Rust 도구 모음과 MSVC 링커로 빌드하면 같은
 소스가 바이트 하나까지 같은 압축 파일을 만들고, 그래서 태그를 다시 빌드한 결과를 공개된 다이제스트와
 비교할 수 있도록 설계되어 있습니다. 그것이 어디까지 확인되었는지는 아래에 적어 두었습니다. 이것은
-소스에 `build/normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
+소스에 `scripts/build/normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
 그런 것이 없습니다. 이것이 기대는 것들은 이렇습니다.
 
 - **실행 파일.** Windows에 기본 포함된 C# 컴파일러에는 `/deterministic` 스위치가 없고, 같은 소스를 두
   번 빌드하면, 측정한 바로는 정확히 두 필드가 다릅니다. COFF 헤더의 타임스탬프와, 모듈에 무작위로 찍히는 MVID입니다.
-  `build/normalize_pe.py`가 앞의 것을 상수로, 뒤의 것을 모듈 자신의 내용에서 얻은 GUID로 바꿉니다.
+  `scripts/build/normalize_pe.py`가 앞의 것을 상수로, 뒤의 것을 모듈 자신의 내용에서 얻은 GUID로 바꿉니다.
   MVID에 대해서는 Roslyn의 `/deterministic`이 하는 것과 같은 방식입니다. 두 필드는 PE와 CLI 메타데이터를
   파싱해서 찾고, 구조 검사를 통과하지 못한 파일, 예를 들어 디버그 디렉터리나 PE 체크섬이 있는 파일은
   거부합니다. 나중에 고칠 수 없는, 달라지는 값을 하나 더 만드는 코드가 있습니다. 문자열 `switch`에
@@ -306,7 +306,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
   `src/advanced/rust/tools/check_rebuild.sh`는 표준판 바이너리를 `src/advanced/`가 있을 때와 없을 때 두 폴더에서 두 번 빌드해 모든
   `.exe`와 `.dll`을 바이트 단위로 비교하고 프로필 경로가 들어 있는지 살핍니다. 서로 다른 MSVC 링커 빌드가 같은 바이트를
   낸다고 기대하지는 않습니다.
-- **압축 파일.** `build/make_release.py`가 파일 순서, 항목 타임스탬프, 압축 수준을 고정하고, 빌드한
+- **압축 파일.** `scripts/build/make_release.py`가 파일 순서, 항목 타임스탬프, 압축 수준을 고정하고, 빌드한
   기기의 경로를 하나도 넣지 않습니다. 그래도 압축 파일을 쓰는 `zipfile`과 `zlib` 모듈은 그것을 실행하는
   Python의 것이므로, 비교하려면 그 태그의 릴리스 워크플로가 쓴 Python 계열(v0.6.19-beta.3부터 3.14, 그 앞은 3.13)을 쓰거나, 적어도 같은 zlib
   빌드를 쓰세요. Windows에서 Python 3.14 이상은 zlib-ng를 쓰고, 이것은 같은 파일들을 다른 바이트로
@@ -329,7 +329,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 
 ### 태그를 다시 빌드해 다이제스트 비교하기
 
-소스에 `build/normalize_pe.py`가 들어 있는 태그라면, 오래된 체크아웃이 아니라 `.gitattributes`가 줄
+소스에 `scripts/build/normalize_pe.py`가 들어 있는 태그라면, 오래된 체크아웃이 아니라 `.gitattributes`가 줄
 끝을 정하도록 새로 clone해서 시작하고, 그 태그의 릴리스 워크플로가 쓴 계열의 Python으로 빌드하세요(v0.6.19-beta.3부터
 3.14, 그보다 앞선 태그는 3.13). v0.6.27 이후의 태그라면 위의 *릴리스 빌드*와
 [`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)처럼 두 Rust
@@ -338,8 +338,8 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 ```powershell
 git clone --branch v<version> --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/make_release.py
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+python scripts/build/make_release.py
 Get-Content .\build\dist\CodexAutoResume-v<version>-win-x64.zip.sha256
 ```
 
@@ -349,7 +349,7 @@ Get-Content .\build\dist\CodexAutoResume-v<version>-win-x64.zip.sha256
 GitHub가 그 로그를 아직 보관하고 있는 동안 릴리스 실행 로그의 같은 줄과 비교하고, 두 압축 파일 안의
 파일들을 비교하세요. [docs/VERIFY.ko.md](VERIFY.ko.md)에 둘 다 풀지 않고 비교하는 코드가 있습니다.
 안의 파일이 모두 같은데도 압축 파일의 다이제스트가 다르다면, 압축 파일을 쓴 Python과 zlib를 살펴보세요.
-소스에 `build/normalize_pe.py`가 없는 태그는 이 모든 것보다 앞선 것이라서 - v0.5.0부터 v0.5.7까지의 모든
+소스에 `scripts/build/normalize_pe.py`가 없는 태그는 이 모든 것보다 앞선 것이라서 - v0.5.0부터 v0.5.7까지의 모든
 릴리스가 그렇습니다 - 그 실행 파일은 일치하지 않습니다.
 
 ### 릴리스가 공개된 다음: 그 다이제스트를 고정하기
@@ -451,16 +451,16 @@ v0.6.0에서 새로 생겼습니다. v0.5.0부터 v0.5.7까지의 모든 압축 
 영어(`en.json`)가 원문이고 나머지 카탈로그는 모두 그 번역이며, 실행 중에는 번역이 아직 닿지 않은 키를
 영어가 채웁니다. 사용자가 읽을 새 문장은 `en.json`의 새 키입니다.
 
-번역은 그것을 만든 영어만큼만 최신이므로, `build/l10n.py`는 키마다 그 영어의 다이제스트를
-`build/l10n/<locale>.basis.json`에 기록합니다.
+번역은 그것을 만든 영어만큼만 최신이므로, `scripts/build/l10n.py`는 키마다 그 영어의 다이제스트를
+`scripts/build/l10n/<locale>.basis.json`에 기록합니다.
 
 ```bash
-python build/l10n.py status                 # 언어별로 빠진 키, 낡은 키, 남는 키
-python build/l10n.py export ja > work.json  # 번역자가 봐야 할 키만
-python build/l10n.py import ja work.json    # 병합하고, 검사하고, 기준을 기록
-python build/l10n.py mark ja KEY [KEY ...]  # 검토함: 바뀐 영어에도 여전히 맞음
-python build/l10n.py prune ja               # 영어에 더 이상 없는 키 제거
-python build/l10n.py check                  # 하나라도 불완전하면 종료 코드 1
+python scripts/build/l10n.py status                 # 언어별로 빠진 키, 낡은 키, 남는 키
+python scripts/build/l10n.py export ja > work.json  # 번역자가 봐야 할 키만
+python scripts/build/l10n.py import ja work.json    # 병합하고, 검사하고, 기준을 기록
+python scripts/build/l10n.py mark ja KEY [KEY ...]  # 검토함: 바뀐 영어에도 여전히 맞음
+python scripts/build/l10n.py prune ja               # 영어에 더 이상 없는 키 제거
+python scripts/build/l10n.py check                  # 하나라도 불완전하면 종료 코드 1
 ```
 
 그래서 영어 문장을 추가하거나 바꾸는 일은 모든 카탈로그가 따라올 때까지 끝난 것이 아닙니다. 나머지
@@ -536,17 +536,17 @@ python scripts/ko_sync.py --reviewed README.md
 
 ## 스크린샷
 
-`python build/make_screenshots.py`가 작업 트리에서 전체 모음을 렌더링합니다. 대시보드의 모든 페이지, Codex 패널,
+`python scripts/build/make_screenshots.py`가 작업 트리에서 전체 모음을 렌더링합니다. 대시보드의 모든 페이지, Codex 패널,
 팝업, 알림 카드를 영어와 한국어로, 일부는 일본어와 중국어 간체, 독일어로도 만들어 `assets/`에 넣고 `docs/images/`에 복사본을 둡니다.
-움직이는 그림, 소셜 미리보기, 고급 페이지의 정지 그림은 저마다 생성기가 따로 있습니다. `build/make_motion.py`, `build/make_social.py`,
-`build/advanced_shots.py`입니다. 손으로
+움직이는 그림, 소셜 미리보기, 고급 페이지의 정지 그림은 저마다 생성기가 따로 있습니다. `scripts/build/make_motion.py`, `scripts/build/make_social.py`,
+`scripts/build/advanced_shots.py`입니다. 손으로
 찍는 것도, 찍은 뒤에 손보는 것도 없습니다. 전체를 다시 만드는 일은 두 단계이고, 이 순서로, 둘 다
 PowerShell에서 돌립니다. Git Bash 같은 POSIX 셸에서 띄우면 headless Edge가 곧바로 끝나고 아무것도
 출력하지 않습니다.
 
 ```
-python build/make_screenshots.py
-python build/make_screenshots.py --breathe
+python scripts/build/make_screenshots.py
+python scripts/build/make_screenshots.py --breathe
 ```
 
 **움직이는 불빛의 그림은 움직입니다.** 모든 표면의 상태 불빛은 제품에서 움직이는 그대로 그림에서도
@@ -564,7 +564,7 @@ APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않�
 **바뀐 그림만, 나란히 그립니다.** 두 단계 모두 먼저 매니페스트를 작업 트리와 맞춰 보고, 입력이 바뀐
 그림, 파일이 매니페스트에 기록된 바이트가 아닌 그림, 그리고 창이라면 다른 배율로 그린
 그림만 다시 그립니다. 나머지는 그대로 둡니다. 생성기 자체가 바뀌면 전부 다시 그리고, `--all`도
-그렇습니다(`python build/make_screenshots.py --all`, `python build/make_screenshots.py --breathe --all`).
+그렇습니다(`python scripts/build/make_screenshots.py --all`, `python scripts/build/make_screenshots.py --breathe --all`).
 다시 그리는 것은 나란히 그립니다. 작업 하나(한 언어의 창 페이지들, 패널 하나, 팝업 하나)가 저마다 자기
 프로세스에서 돕니다. 창의 작업은 모두 한꺼번에, 나머지는 프로세서 수의 절반씩, 많아야 여덟 개까지
 한꺼번에 돕니다. `--jobs N`으로 그 수를 정합니다. 실행을 멈추면(Ctrl+C, 또는 실행이 읽지 못하는 결과를
@@ -572,12 +572,12 @@ APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않�
 실행이 밖에서 바로 종료되어도 작업은 실행의 Windows 작업 개체 안에서 돌므로 함께 끝납니다.
 v0.6.20부터 창의 스틸은 화면에 아무것도 띄우지 않고 고정된 150 %로 오프스크린에서 그립니다(BRAND.ko.md, *다시 그리기*). 아래 내용은 실제 창을 찍는 `--capture`에 해당하며, 그때는 주 모니터가 150 %여야 합니다.
 창은 시작하고 정해진 15초 뒤가 아니라, 처음 연 페이지를 브리지의 답으로 다 그리고 멈춰 있다고 창이 알리는
-즉시 찍습니다. `build/capture_window.ps1`이
+즉시 찍습니다. `scripts/build/capture_window.ps1`이
 캡처만 설정하는 변수로 창에 이벤트 이름을 건네고, 그래도 그 15초보다 오래 기다리지는 않습니다. 그때도
 바쁜 창은 예전처럼 응답하는 대로 찍고, 그림은 같습니다. 캡처는 창을 시작하고 30분이 지나야
 포기합니다. 예전에는 5분이었는데, 다른 작업이 프로세서를 모두 차지한 컴퓨터에서는 멈춘 것이 아니라
 느리기만 한 창이 그 5분을 넘겼습니다. 화면에는 창이 한 번에 하나만 뜨고, `--windows N`으로 더 띄울 수
-있습니다(`python build/make_screenshots.py --windows 2`). 창은 시작하는 시간 대부분을 모든 프로세스가
+있습니다(`python scripts/build/make_screenshots.py --windows 2`). 창은 시작하는 시간 대부분을 모든 프로세스가
 함께 쓰는 Windows의 부분을 거쳐 글자를 그리는 데 쓰므로, 열두 개를 한꺼번에 띄우자 저마다 2분씩
 걸렸습니다. 여러 창을 한꺼번에 찍는 동안 세션이 비정상 종료된 적도 있습니다. 창마다 무엇이 가리든 창을 그려 내는 PrintWindow로 찍고, 제목
 표시줄을 비활성으로 칠하는 순간부터 창을 닫는 순간까지는 한 번에 하나씩 찍습니다. 어느 창도 전경 창이
@@ -587,7 +587,7 @@ v0.6.20부터 창의 스틸은 화면에 아무것도 띄우지 않고 고정된
 
 실행하려면 Windows, Microsoft Edge(패널을 렌더링하는 것이 이것입니다), 그리고 이미 빌드된
 `build/CodexAutoResumeSettings.exe`가 필요합니다. 먼저
-`powershell -ExecutionPolicy Bypass -File build/make_gui.ps1`을 실행하세요. 처음 실행할 때는 고정된
+`powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1`을 실행하세요. 처음 실행할 때는 고정된
 embeddable Python을 `build/cache/`로 내려받기도 합니다.
 
 라이트 테마로 고정합니다. 실행 중인 제품은 사용자의 Windows와 Codex 테마를 따르지만 그림은 따르지
@@ -597,7 +597,7 @@ embeddable Python을 `build/cache/`로 내려받기도 합니다.
 
 `assets/screenshots.json`에는 각 이미지가 어떤 입력에서 렌더링되었는지 다이제스트가 기록됩니다.
 창은 두 부분으로 나누어 기록합니다. 하나는 창을 컴파일하는 파일들입니다 — `src/gui/window.sources`가 컴파일하는 모든 소스(`<window sources>` 입력 하나), DPI
-매니페스트, 플러그인 매니페스트, 아이콘, 캡처·빌드 스크립트. 그 목록이 `build/make_screenshots.py`의
+매니페스트, 플러그인 매니페스트, 아이콘, 캡처·빌드 스크립트. 그 목록이 `scripts/build/make_screenshots.py`의
 `WINDOW_INPUTS`입니다. 다른 하나는 브리지가 창에 건네는 내용입니다. 생성기가 임시 설치본을 상대로 창이
 묻는 것과 똑같은 질문을 브리지에 던지고, 시계와 경로와 기계마다 달라지는 답은 고정한 채 그 응답의
 해시를 기록합니다(`<bridge envelope:*>`). 패널은 렌더링된 마크업으로 기록하고, 팝업은 그리는 뷰와
@@ -624,7 +624,7 @@ python -X utf8 -c "import sys; sys.path.insert(0, 'build'); import make_screensh
 아래를 실행하세요. Edge도 창도 필요 없습니다.
 
 ```
-python build/make_screenshots.py --cards
+python scripts/build/make_screenshots.py --cards
 ```
 
 카드가 나타나면 안 되는 곳에서 대신 뜨는 Windows 자체 알림은 그림으로 싣지 않습니다. 셸이 기계의
@@ -648,8 +648,8 @@ python build/make_screenshots.py --cards
 캡처되는 배율로 그린 모음 시트를 만드세요.
 
 ```
-python build/make_screenshots.py --audit <폴더>
-python build/make_screenshots.py --audit <다른 폴더> --before <폴더>
+python scripts/build/make_screenshots.py --audit <폴더>
+python scripts/build/make_screenshots.py --audit <다른 폴더> --before <폴더>
 ```
 
 두 번째 형태는 테마마다 전후 비교 시트를 더합니다. 전체 실행과 같은 것이 필요합니다. Windows, Edge,
@@ -736,11 +736,11 @@ python build/make_screenshots.py --audit <다른 폴더> --before <폴더>
 거부합니다. Windows는 그 둘을 한 폴더로 열기 때문입니다.
 
 풀 리퀘스트는 `.github/workflows/community-report.yml`이 판정합니다. 이 워크플로는
-`pull_request_target`에서 `main` 자신의 확인(`build/community_check.py`)을 실행하므로, 어떤 풀 리퀘스트도
+`pull_request_target`에서 `main` 자신의 확인(`scripts/build/community_check.py`)을 실행하므로, 어떤 풀 리퀘스트도
 자신을 판정할 확인을 바꿀 수 없습니다. 읽기 전용 토큰과 비밀 없이 기준 커밋을 체크아웃하고, 여러분의 커밋은 git
 배관 명령으로 데이터로만 읽습니다. 그 안의 어떤 것도 체크아웃되거나 병합되거나 실행되지 않습니다(전체
 목록은 [SECURITY.ko.md](SECURITY.ko.md)에 있습니다). 파일은 1 MB 이하여야 하고, 보고서 형식의 키만 정확히
-담은 UTF-8 JSON이어야 하며, 보고서의 유일한 판독기인 `build/community_report.py`가 읽습니다. 그 지문은
+담은 UTF-8 JSON이어야 하며, 보고서의 유일한 판독기인 `scripts/build/community_report.py`가 읽습니다. 그 지문은
 그것을 쓸 수 있었던 환경이어야 합니다. 제품이 엔진을 부르는 문법으로 쓴 Codex 버전, 이 저장소의 릴리스
 가운데 하나이면서 보고서를 쓰기 전에 나와 있던 제품 버전, 1.0.0 이상인 보고 도구의 평범한 릴리스, Windows 10
 이상이어야 하고, 시각은 그 컴퓨터가 기록할 수 있었던 것이어야 합니다. 기록이 하나라도 있는 보고서는 같은
@@ -782,7 +782,7 @@ python build/make_screenshots.py --audit <다른 폴더> --before <폴더>
 접수된 보고서는 다음 릴리스부터 대시보드 진단 페이지의 Codex 버전 옆 *다른 사람들의 보고*에 집계됩니다(어떻게
 세는지는 [GUIDE.ko.md](GUIDE.ko.md#요구-사항)에 있습니다). 그것을 접수하는 커밋이
 `docs/evidence/community/index.json`, 폴더의 README, `src/codex_auto_resume/data/reported.json`의 횟수를
-누가 접수하든 같은 코드(`build/community_report.py`)로 다시 쓰고, `tests/test_reported_data.py`가 파일과 색인과
+누가 접수하든 같은 코드(`scripts/build/community_report.py`)로 다시 쓰고, `tests/test_reported_data.py`가 파일과 색인과
 README와 함께 나가는 횟수를 서로 맞춰 붙잡습니다. 그 커밋에는 여러분의 로그인과 계정의 숫자 id가 적히며, 주마다의
 한도는 그것으로 셉니다. 색인에 없는 보고서 파일은 어디에도 집계되지 않으므로, 여러분의 풀 리퀘스트는 일반
 테스트에서 초록으로 남습니다. 틀린 것으로 드러난 보고서는 공개적으로, 파일과 그 색인 항목을 함께 지워서

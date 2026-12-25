@@ -239,7 +239,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 
 /// `body` with car-adv's surfaces reading the language variables the test process has now (`l10n_environ`, said with
 /// every request: advproxy pipe.py), not advserve's own - a test that sets `CODEX_AUTO_RESUME_LANG` after advserve
-/// started (build/advanced_shots.py `read_answers`) has its pages answered in that language, as the reference's
+/// started (scripts/build/advanced_shots.py `read_answers`) has its pages answered in that language, as the reference's
 /// `_locale` reads it in the test's own process. A request that says none reads advserve's own environment.
 pub fn with_environ_of<R>(line: &Value, body: impl FnOnce() -> R) -> R {
     let environ = match field(line, "l10n_environ") {

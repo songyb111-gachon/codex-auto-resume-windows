@@ -2,7 +2,7 @@
 
 A second monitor at 100% beside the 150% primary, with the pointer on it, made the capture windows open there and draw at
 96 DPI: pictures 1006 px wide where the manifest records 1500, and the pass failed. The window opens where the pointer is
-(SettingsForm.OpeningPlace) - right for a person - so while build/capture_window.ps1 takes a picture (Soft.StillReady set)
+(SettingsForm.OpeningPlace) - right for a person - so while scripts/build/capture_window.ps1 takes a picture (Soft.StillReady set)
 the point it opens at is the middle of the primary screen instead, both for the screen it opens on and for the scale it
 adopts before it is built.
 """

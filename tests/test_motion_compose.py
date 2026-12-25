@@ -1,4 +1,4 @@
-"""Laying one frame of the README's motion together (build/motion_compose.py): the window in the frame of its still,
+"""Laying one frame of the README's motion together (scripts/build/motion_compose.py): the window in the frame of its still,
 its shadow, the taskbar strip and icon, and the pointer and its click drawn by us. Pure Python on tiny canvases."""
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

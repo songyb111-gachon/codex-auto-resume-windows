@@ -162,7 +162,7 @@ class CatalogTests(unittest.TestCase):
             if locale == "en":
                 continue
             with self.subTest(locale):
-                basis = json.loads((ROOT / "build" / "l10n" / "advanced" / (locale + ".basis.json")).read_text(encoding="utf-8"))
+                basis = json.loads((ROOT / "scripts" / "build" / "l10n" / "advanced" / (locale + ".basis.json")).read_text(encoding="utf-8"))
                 self.assertEqual(basis[KEY], digest)
 
 

@@ -1,7 +1,7 @@
 """A cut is one frame (v0.6.26, audit-apng M1).
 
 A plan's `set` changes what the product paints in one go: the window reopened in another language, a refresh's
-snapshot, a page of the setup window. build/motion_apng.py used to cut any frame whose changes lay far apart into
+snapshot, a page of the setup window. scripts/build/motion_apng.py used to cut any frame whose changes lay far apart into
 rectangles 15 ms apart, so a viewer saw states the product never shows (Korean words under an English header, "paused"
 beside "on"). These hold that a frame marked whole is written as the one rectangle round its changes, that what moves by
 itself between cuts (a light, the icon, the pointer) is still cut apart, and that the runners mark exactly the cuts.
@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

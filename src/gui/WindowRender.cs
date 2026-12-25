@@ -1,7 +1,7 @@
 // Codex Auto Resume - the render mode: the window drawing frames of itself, offscreen, for the documentation's
-// motion pictures (build/make_motion.py).
+// motion pictures (scripts/build/make_motion.py).
 //
-// Never a window a person opens: it runs only when build/motion_window.py names a render job in
+// Never a window a person opens: it runs only when scripts/build/motion_window.py names a render job in
 // CODEX_AR_RENDER_PLAN beside a capture's event (Soft.StillReady), and then the window is built as LayoutAudit
 // builds it - never shown, not even a top-level window - answered from the job's own canned replies instead of
 // a bridge, so nothing is read from an installation, nothing is written anywhere but the job's folder, and no
@@ -43,7 +43,7 @@ namespace CodexAutoResume
 
         private const int WM_UPDATEUISTATE = 0x0128;
         // UIS_SET with UISF_HIDEFOCUS | UISF_HIDEACCEL: a window as a person using the mouse sees it, as every capture
-        // is taken (build/capture_window.ps1).
+        // is taken (scripts/build/capture_window.ps1).
         private static readonly IntPtr HideCues = (IntPtr)0x00030001;
         // The longest a state may take to hold still, in milliseconds; a frame drawn past it says so.
         private const int RenderSettleLimit = 20000;
@@ -264,7 +264,7 @@ namespace CodexAutoResume
             return carried;
         }
 
-        /// v0.6.20: the scale the job's pictures are drawn at. A job naming `scale` (build/make_screenshots.py PINNED_SCALE,
+        /// v0.6.20: the scale the job's pictures are drawn at. A job naming `scale` (scripts/build/make_screenshots.py PINNED_SCALE,
         /// 1.5) is drawn at that scale and at Windows' plain text size, whatever display this machine has: the window drawn
         /// at another monitor's scale as it is on a monitor of that scale (AdoptDisplayScale, its fonts at FontFactor and
         /// Control.DefaultFont with them), so a picture is the same on a laptop at 200 % and on a monitor at 150 % (the maintainer,
@@ -554,7 +554,7 @@ namespace CodexAutoResume
 
         /// v0.6.26 (audit-apng M7): an action's answer, as the window takes it - `retry-now`: the window's own Retry now
         /// (RetryNow) on the chosen Pending row, its call answered from the job's replies (the pinned installation's own
-        /// answer, build/motion_window.py answers), so the note under the list says what the product says for that answer
+        /// answer, scripts/build/motion_window.py answers), so the note under the list says what the product says for that answer
         /// (ShowPendingNote). Once, when a frame first names it; nothing again while frames go on naming it.
         private void RenderAnswered(string command, RenderWriter writer)
         {
@@ -1200,7 +1200,7 @@ namespace CodexAutoResume
 
         /// v0.6.26: the veil the frame lays over the window - its alpha at the window's own pixels and its ink, [a, r, g, b] -
         /// or null: written with the frame (frames.json `veil`) for the pixels at the window's edge that are only partly the
-        /// window's, which the picture's compositor dims at that share, over whatever lies under them (build/motion_compose.py
+        /// window's, which the picture's compositor dims at that share, over whatever lies under them (scripts/build/motion_compose.py
         /// WindowChrome.frame), as the product's veil dims them (DialogVeil: each pixel at its edge coverage).
         private List<object> renderVeil;
 
@@ -1406,7 +1406,7 @@ namespace CodexAutoResume
         /// (RenderPicture), so its hairline is dimmed with the rest, as the veil dims the companion's hairline on the screen;
         /// a pixel the edge covers only in part is dimmed here as a whole one, and the compositor, which lays it over what is
         /// under it at its coverage, lays it as the product does - the veil at its fullest times that coverage over the
-        /// window's edge and what shows through it alike (the frame's `veil`, build/motion_compose.py WindowChrome.frame).
+        /// window's edge and what shows through it alike (the frame's `veil`, scripts/build/motion_compose.py WindowChrome.frame).
         internal static void PaintVeil(Bitmap picture)
         {
             PaintVeil(picture, DialogVeil.FullNow);
@@ -1567,7 +1567,7 @@ namespace CodexAutoResume
             return pixels;
         }
 
-        /// The window as build/capture_window.ps1 photographs it, from the client area drawn here - v0.6.24: the whole window,
+        /// The window as scripts/build/capture_window.ps1 photographs it, from the client area drawn here - v0.6.24: the whole window,
         /// its caption its own - opaque, with the corners Windows rounds cut, as that script cuts them (the same GDI+ fill of
         /// the same path, `radius` px, so the same pixels), its resolution `dpi`, as a capture's bitmap has the monitor's, so
         /// the PNG it is saved as says the same. Nothing of the screen is read.
@@ -1642,7 +1642,7 @@ namespace CodexAutoResume
             return cut;
         }
 
-        /// `square` with its corners cut round, `radius` px, the corners left clear: build/capture_window.ps1's own steps -
+        /// `square` with its corners cut round, `radius` px, the corners left clear: scripts/build/capture_window.ps1's own steps -
         /// a new 32-bit ARGB bitmap, antialiased, high-quality pixel offsets, the four arcs filled through a texture of the
         /// picture - so a still drawn here and one captured on a monitor of that scale have the same corners.
         internal static Bitmap Rounded(Bitmap square, int radius)

@@ -126,12 +126,12 @@ class WhoAsksTests(unittest.TestCase):
                 self.assertNotIn("RuntimeChoice", text)
                 self.assertNotIn('"runtime", "python.exe"', text)
                 self.assertNotIn('"runtime"), "python.exe"', text)
-        self.assertNotIn("RuntimeChoice", self.read("build/make_gui.ps1"))
+        self.assertNotIn("RuntimeChoice", self.read("scripts/build/make_gui.ps1"))
         self.assertNotIn("UseBundled", self.read("src/gui/Dashboard.cs"))
 
     def test_the_installer_knows_the_folder(self):
         """The watcher under a chosen Python is stopped for an update, uninstall removes the folder, the standard edition drops it."""
-        text = self.read("build/install/install.ps1")
+        text = self.read("src/setup/python/install.ps1")
         self.assertIn("(Test-PathInside $exe $ChosenRuntimes)", text)
         self.assertIn("@((Join-Path (Split-Path -Parent $RunDir) 'runtimes'), $AppDir, $RunDir)", text)
         self.assertIn("$editionChange -and $edition -eq 'standard' -and (Test-Path -LiteralPath $ChosenRuntimes)", text)

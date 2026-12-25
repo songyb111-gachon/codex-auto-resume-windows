@@ -22,8 +22,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import motion_window  # noqa: E402
 

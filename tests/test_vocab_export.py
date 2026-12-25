@@ -1,4 +1,4 @@
-"""build/vocab_export.py: `vocab.json`, the closed vocabularies of one commit, for the Rust port to be held to.
+"""scripts/build/vocab_export.py: `vocab.json`, the closed vocabularies of one commit, for the Rust port to be held to.
 
 The port generates its enums from this file and holds them to it both ways, so the file has to be right in
 the ways a generator cannot check: it is read from a tag and never from a working tree, it is the same bytes
@@ -9,7 +9,7 @@ Most of it is held on a small repository of its own made here (src/ and src/adva
 vocabularies, a tag, a commit after it and a file edited and not committed), because what matters is what
 is read - the tag and not the working tree - and that nothing is written in the repository the tool is run on.
 One run is on this repository's own HEAD: it parses, it holds the words every other test holds the code to,
-it is the same bytes twice, and the edition audit's own name check (build/edition_audit.py, (c)) finds
+it is the same bytes twice, and the edition audit's own name check (scripts/build/edition_audit.py, (c)) finds
 nothing in it.
 """
 from __future__ import annotations
@@ -23,8 +23,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "build" / "vocab_export.py"
-_BUILD = str(ROOT / "build")
+TOOL = ROOT / "scripts" / "build" / "vocab_export.py"
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 

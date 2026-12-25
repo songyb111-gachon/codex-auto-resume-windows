@@ -140,7 +140,7 @@ namespace CodexAutoResume
         internal static int? Deliver(Dictionary<string, object> found, ISurfaces surfaces, IHostActions actions)
         {
             // An if chain, not a string switch: a switch of this many strings makes the compiler name a class at random,
-            // which the reproducible build refuses (build/normalize_pe.py).
+            // which the reproducible build refuses (scripts/build/normalize_pe.py).
             string kind = Text(found, "kind");
             if (kind == HostEvents.Surfaces)
             {

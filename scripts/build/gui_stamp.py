@@ -1,8 +1,8 @@
 """What an executable in build/ was built from, written beside it and checked before it is packed.
 
-build/make_gui.ps1 compiles the settings window (one per edition) into build/ and build/advanced/
+scripts/build/make_gui.ps1 compiles the settings window (one per edition) into build/ and build/advanced/
 (v0.6.27: the MCP launcher it also built is car-bin's Rust one, which cargo builds).
-build/make_release.py packs whatever is there. A local candidate built
+scripts/build/make_release.py packs whatever is there. A local candidate built
 without rebuilding first would ship the previous window inside an archive named for the new
 version (2026-11-12: build/advanced/ held 0.6.22 beside a 0.6.23 tree). So make_gui.ps1 leaves a
 stamp beside each executable - `<name>.exe.stamp`, one JSON object - holding
@@ -17,8 +17,8 @@ and `check` refuses an executable whose stamp is missing, or names another versi
 digest than the tree holds now. It is a check on the tree being packed, not on the compiler:
 CI builds the executables and packs them in one job, so the stamp always matches there.
 
-    python build/gui_stamp.py write --root ROOT --edition standard|advanced --kind window|host EXE
-    python build/gui_stamp.py check --root ROOT --edition standard|advanced --kind window|host EXE
+    python scripts/build/gui_stamp.py write --root ROOT --edition standard|advanced --kind window|host EXE
+    python scripts/build/gui_stamp.py check --root ROOT --edition standard|advanced --kind window|host EXE
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ STAMP_SUFFIX = ".stamp"
 KINDS = ("window", "host")
 # Fixed inputs of every executable: the manifest and icon compiled into the window, and the two
 # scripts that decide the bytes.
-BUILD_SCRIPTS = ("build/make_gui.ps1", "build/normalize_pe.py")
+BUILD_SCRIPTS = ("scripts/build/make_gui.ps1", "scripts/build/normalize_pe.py")
 ICON = "assets/codex-auto-resume.ico"
 MANIFEST = "src/gui/app.manifest"
 HOST_MANIFEST = "src/gui/host.manifest"
@@ -103,8 +103,8 @@ def write(exe: Path, root: Path, edition: str, kind: str) -> dict:
 def rebuild_command(edition: str, kind: str) -> str:
     """What makes the executable again; the host is built by the standard run only."""
     if kind == "host" or edition == "standard":
-        return "powershell -File build/make_gui.ps1"
-    return "powershell -File build/make_gui.ps1 -Edition %s" % edition
+        return "powershell -File scripts/build/make_gui.ps1"
+    return "powershell -File scripts/build/make_gui.ps1 -Edition %s" % edition
 
 
 def check(exe: Path, root: Path, edition: str, kind: str) -> None:

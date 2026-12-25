@@ -1,6 +1,6 @@
 """The tray story's motion picture held to the C# host's timing (S6.4f2, P6-DESIGN 3.4 "drawn").
 
-Twin of tests/test_motion_tray_story.py StoryTests: two of its tests hold the picture's plan (build/motion_plan.py's frames)
+Twin of tests/test_motion_tray_story.py StoryTests: two of its tests hold the picture's plan (scripts/build/motion_plan.py's frames)
 to the popup's one-shot glide frame, `GLIDE_FRAME_MS` of the Python popup - the hover card fades in and the popup opens a
 frame every 16 ms, as the product's own timers tick. On the host that number is src/gui/PopupMotion.cs GlideFrameMs, the
 interval the C# popup's and menu's fade timers are set to. Here the same tests - their own bodies, through `super()` - run
@@ -74,7 +74,7 @@ def host_tip_gap() -> int:
 
 @unittest.skipUnless(os.name == "nt" and planproxy.CSC.is_file(), "the host's surfaces need the in-box C# compiler")
 class DrawnOnHostTests(original.DrawnTests):
-    """Twin of DrawnTests' hover-card placement (S6.4f3): the picture's card (build/motion_tip.py TipFrames.reading) laid
+    """Twin of DrawnTests' hover-card placement (S6.4f3): the picture's card (scripts/build/motion_tip.py TipFrames.reading) laid
     out by the host's own renderer (src/gui/SurfaceDrawn.cs TipLayout, through planproxy.HostTipRenderer), placed by the
     host's TipCard.TipPlace, and held to the host's TipGap - the test's own body, through `super()`, with those three
     standing where the Python's TipRenderer, tip_place and TIP_GAP stood, for the length of the test. Nothing is shown:

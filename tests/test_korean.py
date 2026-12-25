@@ -82,7 +82,7 @@ def skip_unless_korean_sources() -> None:
 def mapping() -> dict:
     """scripts/ko_branch.json, with the advanced tree's own English documents joined to its
     `intentionally_english`. They are listed in src/advanced/ko_branch.json because scripts/ ships
-    in the standard archive, which names no path of the advanced tree (build/edition_audit.py)."""
+    in the standard archive, which names no path of the advanced tree (scripts/build/edition_audit.py)."""
     found = json.loads(MAPPING.read_text(encoding="utf-8"))
     advanced = ROOT / "src" / "advanced" / "ko_branch.json"
     if advanced.is_file():

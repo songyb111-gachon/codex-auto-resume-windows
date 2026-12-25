@@ -8,7 +8,7 @@
 //!   (MutexTests' slow gh) and the test's next command cross as the reference's threads do. The runtime's make answers
 //!   `{"flow": session}` and advserve hands car-adv's runtime a `ReportCode` of that flow ([`code_of`]), which surfaces'
 //!   `report()` reaches. `flow.job` is car-adv's `Flow::job`.
-//! * **The shipped flow** (`report.make(paths)`, `Flow(paths)`: build/advanced_shots.py's seed): compat_report is ASKED
+//! * **The shipped flow** (`report.make(paths)`, `Flow(paths)`: scripts/build/advanced_shots.py's seed): compat_report is ASKED
 //!   (refused.rs), its hands asked of the test's runtime as a world (`p5e_flow`), on the main pipe - the job thread's
 //!   asks queue (wire.rs `beside`, `compat-report`) and are asked as the test's next command begins or ends.
 //!

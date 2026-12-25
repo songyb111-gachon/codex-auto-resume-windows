@@ -5145,7 +5145,7 @@ capability off), and *Install another version...* says so before it installs one
 ### For developers
 
 - The edition audit counts no name Python's standard library gives a module as a sign of the advanced edition.
-- `build/make_motion.py` draws the README's motion pictures from the window itself, offscreen, at the product's own
+- `scripts/build/make_motion.py` draws the README's motion pictures from the window itself, offscreen, at the product's own
   cadence, as lossless APNGs: the same frames always give the same bytes.
 
 ## v0.6.16-beta.4 — A conversation nothing holds is run here, other kinds of session, and the usage capabilities finished
@@ -5705,7 +5705,7 @@ English, at 100 % and 150 %.
 - Core tells the edition's plug when a conversation is switched off (`Plug.conversation_off`, not a
   plug point), so a reset message waiting there ends at once. The panel's `open_settings` declares a
   side-panel entrypoint, and its page names its display modes, inline first.
-- `build/community_report.py` accepts a report the product wrote itself: `reporter.tool`
+- `scripts/build/community_report.py` accepts a report the product wrote itself: `reporter.tool`
   `codex-auto-resume`, its `tool_version` its own product version, v0.6.14 or later.
 - Each capability has a test module of its own under `src/advanced/tests/`, Keep it on one too and the
   report four; core's share is in `tests/test_plug_points.py`, `test_store.py`,
@@ -6247,7 +6247,7 @@ standard edition: it keeps every standard, with A28 amended by the maintainer fo
   window a fixed fifteen seconds after it started, whatever it was doing by then. Now the window
   sets an event once the page it opened on is drawn from every answer it asked for and holds still -
   nothing on its way from the bridge, nothing gliding, and a tick of its clock since - and
-  `build/capture_window.ps1` waits for that, with the fifteen seconds as its limit. None of these
+  `scripts/build/capture_window.ps1` waits for that, with the fifteen seconds as its limit. None of these
   windows takes the foreground, and a picture whose caption still comes out active is taken again.
 - **Only stale pictures are drawn.** A run draws only the pictures whose inputs moved, whose files
   are not the bytes the manifest records, or that were captured at another display scaling, each
@@ -6394,7 +6394,7 @@ or with a plugin at v0.6.9-alpha or later.
   window a fixed fifteen seconds after it started, whatever it was doing by then. Now the window
   sets an event once the page it opened on is drawn from every answer it asked for and holds still -
   nothing on its way from the bridge, nothing gliding, and a tick of its clock since - and
-  `build/capture_window.ps1` waits for that, with the fifteen seconds as its limit. None of these
+  `scripts/build/capture_window.ps1` waits for that, with the fifteen seconds as its limit. None of these
   windows takes the foreground, and a picture whose caption still comes out active is taken again.
 - **Only stale pictures are drawn.** A run draws only the pictures whose inputs moved, whose files
   are not the bytes the manifest records, or that were captured at another display scaling, each
@@ -6465,7 +6465,7 @@ takes one command first (see *The state, and going back*, below).
   file in its archive is the standard archive's, byte for byte, apart from the settings window and
   one display name. Which edition a copy is, is decided by whether that package sits beside the
   product's code, and by nothing written anywhere - there is no edition file to get wrong.
-- **The standard archive provably holds none of the advanced code.** `build/edition_audit.py`
+- **The standard archive provably holds none of the advanced code.** `scripts/build/edition_audit.py`
   checks that no advanced path, file, name or marker is in it - in a text file, a binary or a zip
   inside the zip - that the standard archive rebuilt from `git archive` with `src/advanced/` deleted is
   byte-identical, and that every standard entry is in the advanced archive unchanged. It runs in CI
@@ -6491,7 +6491,7 @@ takes one command first (see *The state, and going back*, below).
   question (no is the default). Settings and pending recoveries are kept, every advanced capability
   starts off, and moving back to standard replaces the app folder whole, so no advanced code stays
   behind.
-- **Every published bootstrap still updates.** `build/legacy_bootstraps.py` takes each tag's own
+- **Every published bootstrap still updates.** `scripts/build/legacy_bootstraps.py` takes each tag's own
   bootstrap, from v0.5.2 on, out of git, and checks with its own code that it accepts the new
   archive.
 - **The edition beside the version is now quiet secondary text**: a space after the version with no
@@ -6889,7 +6889,7 @@ recovery wait longer, stop sooner or wait for you.
   `con`, `com1`...) is refused as a report's folder: one such file on `main` would have stopped
   every Windows checkout of it. And a Codex version has one spelling: `0.1.0`, `00.1.0` and
   `0.01.0` are one engine to the product, and a report now has to write it the product's way.
-- The folder's README is written by `build/community_report.py` from the index, and
+- The folder's README is written by `scripts/build/community_report.py` from the index, and
   `tests/test_reported_data.py` holds it to that; the maintainer's tool imports that code from
   `main` instead of keeping a copy of its own, which had drifted.
 - **The measurements the advanced edition will build on.** Its `measure` was run on the maintainer's
@@ -7058,7 +7058,7 @@ only turn capabilities off. [EDITIONS.md](EDITIONS.md) says what each capability
   whenever the watcher's status says a capability was turned on or off - here, through Codex's tools
   or by a tripwire.
 - **In every language, on every screen.** Its words are in all eighteen languages, kept as the
-  window's own are (`build/l10n.py --advanced`). Where the screen is narrower than the seven tabs at
+  window's own are (`scripts/build/l10n.py --advanced`). Where the screen is narrower than the seven tabs at
   a large Windows text size, the tabs take a second row instead of cutting the last one off. A
   window that reopens itself on this page - for a theme, a language or Windows' colours - comes back
   to it. An advanced installation whose own part could not be loaded runs as the standard edition and
@@ -7233,7 +7233,7 @@ only turn capabilities off. [EDITIONS.md](EDITIONS.md) says what each capability
   whenever the watcher's status says a capability was turned on or off - here, through Codex's tools
   or by a tripwire.
 - **In every language, on every screen.** Its words are in all eighteen languages, kept as the
-  window's own are (`build/l10n.py --advanced`). Where the screen is narrower than the seven tabs at
+  window's own are (`scripts/build/l10n.py --advanced`). Where the screen is narrower than the seven tabs at
   a large Windows text size, the tabs take a second row instead of cutting the last one off. A
   window that reopens itself on this page - for a theme, a language or Windows' colours - comes back
   to it. An advanced installation whose own part could not be loaded runs as the standard edition and
@@ -7871,7 +7871,7 @@ later release's archive.
   file in its archive is the standard archive's, byte for byte, apart from the settings window and
   one display name. Which edition a copy is, is decided by whether that package sits beside the
   product's code, and by nothing written anywhere - there is no edition file to get wrong.
-- **The standard archive provably holds none of the advanced code.** `build/edition_audit.py`
+- **The standard archive provably holds none of the advanced code.** `scripts/build/edition_audit.py`
   checks that no advanced path, file, name or marker is in it - in a text file, a binary or a zip
   inside the zip - that the standard archive rebuilt from `git archive` with `src/advanced/` deleted is
   byte-identical, and that every standard entry is in the advanced archive unchanged. It runs in CI
@@ -7890,7 +7890,7 @@ later release's archive.
   question (no is the default). Settings and pending recoveries are kept, every advanced capability
   starts off, and moving back to standard replaces the app folder whole, so no advanced code stays
   behind.
-- **Every published bootstrap still updates.** `build/legacy_bootstraps.py` takes each tag's own
+- **Every published bootstrap still updates.** `scripts/build/legacy_bootstraps.py` takes each tag's own
   bootstrap, from v0.5.2 on, out of git, and checks with its own code that it accepts the new
   archive.
 
@@ -7943,7 +7943,7 @@ later release's archive.
   `con`, `com1`...) is refused as a report's folder: one such file on `main` would have stopped
   every Windows checkout of it. And a Codex version has one spelling: `0.1.0`, `00.1.0` and
   `0.01.0` are one engine to the product, and a report now has to write it the product's way.
-- The folder's README is written by `build/community_report.py` from the index, and
+- The folder's README is written by `scripts/build/community_report.py` from the index, and
   `tests/test_reported_data.py` holds it to that; the maintainer's tool imports that code from
   `main` instead of keeping a copy of its own, which had drifted.
 
@@ -7995,7 +7995,7 @@ off - and a second pass found 10 more; each is fixed, with a test that failed be
   promotion (`scripts/promote.py`) brings dev to main without the Korean files; the generated `ko`
   branch is built from main's code and the Korean sources of the dev commit it came from.
 - The front page lists sixteen entries: `CHANGELOG`, `PRIVACY` and `CONTRIBUTORS` are in `docs/`,
-  the installer's source in `build/install/`, and the MCP declaration's in `build/plugin-mcp.json`.
+  the installer's source in `src/setup/python/`, and the MCP declaration's in `scripts/build/plugin-mcp.json`.
   In the release archive the installer and the MCP declaration stand where they stood, so no
   published bootstrap sees a difference. The archive carries `CHANGELOG`, `PRIVACY` and
   `CONTRIBUTORS` in `docs/`, where its README links them, and, built on English-only `main`, no
@@ -8105,7 +8105,7 @@ Pending page's check results still read *OK*, *Waiting*, *Blocked* and *Unknown*
   in the panel's pictures not the one that moves in the product.
 - **Each design, pictured.** The Dashboard's Overview, the panel, the popup and the card in Soft,
   without motion, Classic and Plain, in English and the light theme, beside Soft's own pictures.
-- **Before and after, light and dark.** `build/make_screenshots.py --audit` draws, for developers,
+- **Before and after, light and dark.** `scripts/build/make_screenshots.py --audit` draws, for developers,
   light and dark contact sheets of the four surfaces, and a before-and-after sheet of each, without
   touching anything published.
 
@@ -8131,7 +8131,7 @@ Pending page's check results still read *OK*, *Waiting*, *Blocked* and *Unknown*
   next release. Only the view a person reads imports it, and a test grid holds that no counts - a
   thousand reports that worked, a thousand that failed, a broken file - move any state, permit or
   anything the watcher writes. No compatibility claim may cite someone else's report.
-- **A report arrives as a pull request, and is read as data.** `build/community_report.py` is the
+- **A report arrives as a pull request, and is read as data.** `scripts/build/community_report.py` is the
   one reader of a report: capped, exact about its keys, its times and its fingerprint - the setup
   that measured it - and recomputing the levels and verdict it claims, which can only go down.
   `.github/workflows/community-report.yml` judges a report's pull request with `main`'s own check,
@@ -8863,7 +8863,7 @@ the upgrade over v0.6.5, which this release made over the beta instead.
   byte for byte what it had been; the watcher restarted and reported 0.6.6. This release was
   installed over the beta from its own archive's `Install.cmd`, with the same answer; the 154
   files it installed are byte for byte the archive's, and the watcher restarted on them.
-- **The archive.** `build/smoke_archive.py` passed every check on the published archive, including that both
+- **The archive.** `scripts/build/smoke_archive.py` passed every check on the published archive, including that both
   executables report 0.6.6 and that this machine's registrations and state were left as they were.
 - **The light.** Its numbers are held by the suite on the drawn pixels of every surface - the
   window, the popup, the panel and the card - and every picture in the documentation was drawn
@@ -9190,7 +9190,7 @@ product's Theme set to Light).
   the opt-in live checks, the pin check that waits for the tag, and, on one interpreter here, the
   workflow parser that wants PyYAML.
 - **The window, built twice.** Two builds of `CodexAutoResumeSettings.exe` from these sources are
-  byte-identical (`e634e921…`, 382,976 bytes), and `build/normalize_pe.py` accepts both.
+  byte-identical (`e634e921…`, 382,976 bytes), and `scripts/build/normalize_pe.py` accepts both.
 - **Clipping.** The layout audit builds the window hidden in all nine languages at 100, 125, 150,
   175 and 200 per cent, in every watcher state, and reports anything cut off, any pinned button away
   from its corner, any text under one, and an Overview that scrolls. It reports nothing.
@@ -9410,7 +9410,7 @@ Everything below was run on the release candidate built from this tree, on one W
   are the six opt-in live checks, the pin check that waits for the tag, and, on 3.13 here, the
   workflow parser that wants PyYAML.
 - **The window, built twice.** Two builds of `CodexAutoResumeSettings.exe` from the same sources are
-  byte-identical, and `build/normalize_pe.py` accepts both.
+  byte-identical, and `scripts/build/normalize_pe.py` accepts both.
 - **Clipping.** The layout audit builds the window hidden in all nine languages at 100, 125, 150,
   175 and 200 per cent, in every watcher state, and reports anything cut off, any pinned button away
   from its corner, any text under one, and an Overview that scrolls. It reports nothing.
@@ -9547,7 +9547,7 @@ Korean documents where the generated `ko` branch keeps them.
   builds the settings window twice and compares the two, and they differed, so nothing was
   published. The in-box C# compiler names one class with a fresh random GUID when a string
   `switch` has six or more cases, and three written for this release did. They are now plain
-  comparisons. `build/normalize_pe.py` refuses an executable that still holds such a class, so
+  comparisons. `scripts/build/normalize_pe.py` refuses an executable that still holds such a class, so
   the build fails on the machine that made it rather than in a release run, and a test compiles
   a program with one and checks the refusal. The tag was then placed on the fixed commit;
   nothing had been published under it.
@@ -9578,7 +9578,7 @@ Korean documents where the generated `ko` branch keeps them.
   translation export's own output refused by its import. Reviewing the fixes found one
   more: the long-lived bridge refused a valid Save of long Custom messages as too large.
 - **On a real Windows 11 machine** (150% scaling). A release candidate built from this code
-  passed `build/smoke_archive.py` and was installed over an earlier candidate: the installer
+  passed `scripts/build/smoke_archive.py` and was installed over an earlier candidate: the installer
   reported the update and did not rewrite the settings file, the installed files matched the
   archive, the installed MCP server reported 0.6.3 and 17 tools, `preview_recovery_message`
   returned the Standard message in Korean, and `update_settings` refused `custom_message`.
@@ -10264,7 +10264,7 @@ checking now check - and that the Korean branch stops being a second copy of the
 ### Screenshots that cannot go stale quietly
 
 - **Fixed: every screenshot showed v0.5.2**, three releases behind, because there was no
-  script that made them — only a sequence somebody had to remember. `build/make_screenshots.py`
+  script that made them — only a sequence somebody had to remember. `scripts/build/make_screenshots.py`
   now renders both from the working tree: the settings window from a scratch installation
   assembled out of `src/` and the manifest, and the Codex panel from the panel's own
   source with sample data built by the real control surface. There is no version number
@@ -10407,7 +10407,7 @@ mistake, unreported, on the install path, where it was worse.
   had already deleted the proof of ownership the retry needs, so the second run refused the
   half-removed installation and there was no way forward. The proof is now the last thing
   to go, after the step that can still stop the run.
-- **Fixed: `powershell -File build/make_gui.ps1`, the command `CONTRIBUTING.md` gives, did
+- **Fixed: `powershell -File scripts/build/make_gui.ps1`, the command `CONTRIBUTING.md` gives, did
   not work.** `$PSScriptRoot` is empty while parameter defaults are bound, so the two
   defaults derived from it threw. Invoked the other way — which is how CI does it — it
   happened to work, so only the documented route was broken.
@@ -10624,7 +10624,7 @@ real installation, both of them sharing one state directory.
 - **The green is retired.** The identity is a deep-blue to cyan ramp that carries the product's
   own behaviour: deep blue while it waits, cyan the moment it acts.
 - **A new mark.** Four concepts were built and compared at all nine icon sizes on light and
-  dark grounds — `build/icon_concepts.py` still renders the sheet — and the winner is an open
+  dark grounds — `scripts/build/icon_concepts.py` still renders the sheet — and the winner is an open
   ring with a bright head at its leading end: the ring is the wait, the gap is the
   interruption, the head is the resume. There is a vector master at `assets/brand/icon.svg`.
 - **The settings window and the Codex panel were redesigned together.** State leads on both

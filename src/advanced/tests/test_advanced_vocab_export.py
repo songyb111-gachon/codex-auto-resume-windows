@@ -1,4 +1,4 @@
-"""build/vocab_export.py --advanced: the advanced edition's vocabularies, in a file of their own.
+"""scripts/build/vocab_export.py --advanced: the advanced edition's vocabularies, in a file of their own.
 
 The standard `vocab.json` carries no name of the advanced edition (tests/test_vocab_export.py holds that on a small
 repository and on this one); the advanced file carries its own vocabularies, and the few core constants that spell
@@ -16,8 +16,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-TOOL = ROOT / "build" / "vocab_export.py"
-_BUILD = str(ROOT / "build")
+TOOL = ROOT / "scripts" / "build" / "vocab_export.py"
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 

@@ -1,7 +1,7 @@
-"""The install motion's shim (build/motion/InstallerRender.cs), compiled with the setup program's own sources and run.
+"""The install motion's shim (scripts/build/motion/InstallerRender.cs), compiled with the setup program's own sources and run.
 
 The shim is never shipped, so nothing else would notice when a change to the setup window breaks it: this compiles
-it as build/make_install_motion.py does, and drives the window through a first installation in a few frames - each
+it as scripts/build/make_install_motion.py does, and drives the window through a first installation in a few frames - each
 page in turn, the run told some of install.ps1's lines, the Finish page - holding only what does not depend on this
 machine's fonts: that it ran, which frames show the primary button, and that the window kept its width. No picture is
 compared and none is written outside a temporary folder; nothing is shown on the screen.
@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -145,7 +145,7 @@ class ShimTests(unittest.TestCase):
         install_log, update_log = (int(made[flow][-1][3]["area.0"][1]) for flow in ("install", "update"))
         self.assertGreater(update_log, install_log, "the update lists more steps: its log stands lower")
         self.assertNotEqual(made["install"][-1][2], made["update"][-1][2])
-        preview = motion.load(ROOT / "build" / "motion" / "update-preview-ko.json")
+        preview = motion.load(ROOT / "scripts" / "build" / "motion" / "update-preview-ko.json")
         self.assertEqual((preview["flow"], preview["from"], preview["locale"]), ("update", "0.6.23", "ko"))
         self.assertNotIn("docs", preview["output"], "a scratch plan: its picture is never one of the documents'")
         with self.assertRaises(motion.PlanError):

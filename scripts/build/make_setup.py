@@ -1,10 +1,10 @@
 """The one-file installers: CodexAutoResume-Setup-v<version>.exe and CodexAutoResume-Advanced-Setup-v<version>.exe.
 
-    python build/make_setup.py [--edition standard|advanced] [--dist build/dist]
-    python build/make_setup.py --check [--edition ...] [--dist ...]
+    python scripts/build/make_setup.py [--edition standard|advanced] [--dist build/dist]
+    python scripts/build/make_setup.py --check [--edition ...] [--dist ...]
 
-Each is build/setup/Setup.cs compiled around its edition's release archive: the ZIP's bytes, exactly as
-build/make_release.py wrote them, as the program's one managed resource, and their SHA-256 as a constant
+Each is src/setup/window/Setup.cs compiled around its edition's release archive: the ZIP's bytes, exactly as
+scripts/build/make_release.py wrote them, as the program's one managed resource, and their SHA-256 as a constant
 beside it. Double-clicked, it checks those bytes, unpacks them into a new folder of its own in the user's
 temporary folder, runs that archive's own Install.cmd there and removes the folder afterwards - so it installs
 what the ZIP installs, asking what the ZIP's Install.cmd asks, and ends with its exit code. make_release.py
@@ -14,12 +14,12 @@ the archive.
 Double-clicked, it is a window (v0.6.16): the product's installer window, src/gui/InstallerWindow.cs and
 src/gui/InstallerFlow.cs, drawn with the settings window's own controls in its palette - the [installer], [controls] and
 [generated] groups of src/gui/window.sources, and src/gui/WindowJson.cs for the catalogs it reads - beside
-build/setup/SetupWindow.cs, which gives the window what a setup program has. So it is a Windows program, not a
+src/setup/window/SetupWindow.cs, which gives the window what a setup program has. So it is a Windows program, not a
 console one: with -Silent it shows nothing and asks nothing, as before.
 
-It is compiled the way build/make_gui.ps1 compiles the settings window: by the in-box C# compiler of .NET
+It is compiled the way scripts/build/make_gui.ps1 compiles the settings window: by the in-box C# compiler of .NET
 Framework 4.8, which every supported Windows has, for x64, with the product's icon and a version resource made
-from .codex-plugin/plugin.json, and then build/normalize_pe.py fixes the two fields the compiler stamps anew
+from .codex-plugin/plugin.json, and then scripts/build/normalize_pe.py fixes the two fields the compiler stamps anew
 each run - so the same archive always gives the same bytes, and anyone can rebuild a published setup program
 from the published archive and compare. `--check` does that to what is in the dist folder: builds it again,
 compares, and holds the carried archive to the one beside it byte for byte. The manifest is embedded with CRLF
@@ -40,7 +40,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -48,13 +48,13 @@ if _HERE not in sys.path:
 import legacy_bootstraps  # noqa: E402  (the version rule, `order`)
 import normalize_pe  # noqa: E402
 
-SOURCE = "build/setup/Setup.cs"
-WINDOW = "build/setup/SetupWindow.cs"
+SOURCE = "src/setup/window/Setup.cs"
+WINDOW = "src/setup/window/SetupWindow.cs"
 # What the setup program takes of the settings window's sources: the groups of src/gui/window.sources it is drawn with,
 # and the one file of another group whose JSON reader the catalogs need.
 GROUPS = ("installer", "controls", "generated")
 JSON = "src/gui/WindowJson.cs"
-MANIFEST = "build/setup/setup.manifest"
+MANIFEST = "src/setup/window/setup.manifest"
 ICON = "assets/codex-auto-resume.ico"
 # The name of the one managed resource, the carried archive, as Setup.cs asks for it (Embedded.Resource).
 RESOURCE = "archive.zip"
@@ -92,7 +92,7 @@ def setup_name(edition: str, version: str) -> str:
 
 
 def compiler() -> Path:
-    """csc.exe of .NET Framework 4.8, where build/make_gui.ps1 takes it from."""
+    """csc.exe of .NET Framework 4.8, where scripts/build/make_gui.ps1 takes it from."""
     windows = Path(os.environ.get("WINDIR") or os.environ.get("SystemRoot") or "C:\\Windows")
     csc = windows / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
     if not csc.is_file():
@@ -114,7 +114,7 @@ def version_source(edition: str, version: str, root: Path = ROOT) -> str:
     product = str(manifest["interface"]["displayName"])
     description = "%s setup (%s edition)" % (product, WORDS[edition])
     return "\r\n".join([
-        "// Made by build/make_setup.py from .codex-plugin/plugin.json. Do not edit.",
+        "// Made by scripts/build/make_setup.py from .codex-plugin/plugin.json. Do not edit.",
         "using System.Reflection;",
         "using System.Runtime.Versioning;",
         "[assembly: AssemblyTitle(%s)]" % _literal(description),
@@ -134,7 +134,7 @@ def version_source(edition: str, version: str, root: Path = ROOT) -> str:
 def embedded_source(archive_name: str, data: bytes) -> str:
     """What Setup.cs holds the carried bytes to: the resource's name, the archive's, its length and SHA-256."""
     return "\r\n".join([
-        "// Made by build/make_setup.py from the release archive it carries. Do not edit.",
+        "// Made by scripts/build/make_setup.py from the release archive it carries. Do not edit.",
         "namespace CodexAutoResumeSetup",
         "{",
         "    internal static class Embedded",
@@ -150,7 +150,7 @@ def embedded_source(archive_name: str, data: bytes) -> str:
 
 
 def manifest_bytes(root: Path = ROOT) -> bytes:
-    """build/setup/setup.manifest as it is embedded: with CRLF line endings, however it was checked out."""
+    """src/setup/window/setup.manifest as it is embedded: with CRLF line endings, however it was checked out."""
     return (root / MANIFEST).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
 
 
@@ -276,7 +276,7 @@ def main(argv=None) -> int:
         print("%s carries %s byte for byte and is reproducible" % (setup_name(args.edition, version), archive_name))
         return 0
     if not (dist / archive_name).is_file():
-        raise SystemExit("missing %s - run build/make_release.py --edition %s first" % (dist / archive_name,
+        raise SystemExit("missing %s - run scripts/build/make_release.py --edition %s first" % (dist / archive_name,
                                                                                        args.edition))
     exe = build(dist / archive_name, dist, args.edition, version)
     print("%s  %s" % (make_release.write_sidecar(exe), exe))

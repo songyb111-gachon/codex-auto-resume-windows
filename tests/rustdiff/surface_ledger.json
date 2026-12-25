@@ -814,7 +814,7 @@
    ]
   },
   "test_motion_logo.py": {
-   "holds": "The README's logo, moving (build/motion_logo.py): the icon's own watching motion on the logo's own drawing.",
+   "holds": "The README's logo, moving (scripts/build/motion_logo.py): the icon's own watching motion on the logo's own drawing.",
    "tests": 7,
    "ui_tests": 1,
    "unaffected": 6,
@@ -841,7 +841,7 @@
    ]
   },
   "test_motion_popup.py": {
-   "holds": "The notification-area popup in the README's motion picture (build/motion_popup.py): opened from the icon, used by a pointer.",
+   "holds": "The notification-area popup in the README's motion picture (scripts/build/motion_popup.py): opened from the icon, used by a pointer.",
    "tests": 29,
    "ui_tests": 3,
    "unaffected": 26,
@@ -2061,8 +2061,8 @@
    "no_twin": {
     "JournalIsWriteOnlyTests.test_only_the_timeline_and_the_export_read_it": "reads every shipped Python file for `.events(`: which Python modules read the journal; the UI's modules are only part of the sample and nothing of the UI is called or computed",
     "JournalIsWriteOnlyTests.test_the_timeline_is_the_only_control_call_that_reads_it": "walks every Python module's tree (srcscan.package_asts) for the journal's readers; the UI's modules are only part of the sample and nothing of the UI is called or computed",
-    "NoBrowserTests.test_nothing_that_ships_hosts_or_embeds_a_browser": "reads every shipped file under src/gui/*, src/*, scripts/* and build/install/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed",
-    "NoGuiAutomationTests.test_nothing_that_ships_drives_a_keyboard_a_mouse_or_a_screen": "reads every shipped file under src/gui/*, src/*, scripts/*, build/install/* and skills/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed"
+    "NoBrowserTests.test_nothing_that_ships_hosts_or_embeds_a_browser": "reads every shipped file under src/gui/*, src/*, scripts/* and src/setup/python/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed",
+    "NoGuiAutomationTests.test_nothing_that_ships_drives_a_keyboard_a_mouse_or_a_screen": "reads every shipped file under src/gui/*, src/*, scripts/*, src/setup/python/* and skills/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed"
    },
    "port": [
     "tests/rustdiff/surfaceproxy.py",

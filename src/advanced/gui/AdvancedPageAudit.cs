@@ -1682,7 +1682,7 @@ namespace CodexAutoResume
                 {
                     var row = new List<object>();
                     // By index: the cell's type is named nowhere in the standard window's sources, and a name of this
-                    // window's that the standard executable holds - as it holds that type's - is one build/edition_audit.py
+                    // window's that the standard executable holds - as it holds that type's - is one scripts/build/edition_audit.py
                     // finds there (check d).
                     for (int cell = 0; cell < item.SubItems.Count; cell++) row.Add(item.SubItems[cell].Text);
                     row.Add(item.Selected);

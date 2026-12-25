@@ -77,7 +77,7 @@ jobs:
         # tests/test_workflow_privilege.py YamlShapeTests parses every workflow with it; nothing shipped imports it.
         run: python -m pip install PyYAML==6.0.3
 
-      # build/make_gui.ps1's standard run places car-bin's MCP launcher from the standard Rust workspace's release build,
+      # scripts/build/make_gui.ps1's standard run places car-bin's MCP launcher from the standard Rust workspace's release build,
       # as test.yml's lanes made it until beta.3: kept by the cache under the digest of what it is built from.
       - name: Restore the MCP launcher make_gui places
         id: launcher

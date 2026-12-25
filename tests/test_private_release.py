@@ -71,7 +71,7 @@ def _step(workflow: str, name: str) -> str:
 
 class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
     def setUp(self):
-        self.notes = _load("release_notes_private", ROOT / "build" / "release_notes.py")
+        self.notes = _load("release_notes_private", ROOT / "scripts" / "build" / "release_notes.py")
         self.changelog = (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
         self.version = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
@@ -84,7 +84,7 @@ class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
         block = self.notes.download_block("v0.6.27-alpha", PRIVATE)
         self.assertNotIn("songyb111", block)
         self.assertEqual(block.count("https://github.com/%s/" % PRIVATE), 3)
-        setup = _load("make_setup_private", ROOT / "build" / "make_setup.py")
+        setup = _load("make_setup_private", ROOT / "scripts" / "build" / "make_setup.py")
         for edition in ("standard", "advanced"):
             self.assertIn("(https://github.com/%s/releases/download/v0.6.27-alpha/%s)"
                           % (PRIVATE, setup.setup_name(edition, "0.6.27-alpha")), block)
@@ -104,7 +104,7 @@ class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
                     self.notes.notes(self.changelog, self.version, bad)
 
     def _run(self, *extra):
-        return subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), self.version, *extra],
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "release_notes.py"), self.version, *extra],
                               capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
                               env=dict(os.environ, GITHUB_REPOSITORY="not/consulted"))
 
@@ -142,10 +142,10 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         if script.returncode != 0 or log.returncode != 0:
             self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
         # The tag's script, run as the file it was: its imports and its root are this tree's build/ folder.
-        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
+        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "scripts" / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
-        exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
-        current = _load("release_notes_current", ROOT / "build" / "release_notes.py")
+        exec(compile(script.stdout, str(ROOT / "scripts" / "build" / "release_notes.py"), "exec"), namespace)
+        current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
         self.assertGreater(len(versions), 50)
         compared = 0
@@ -405,7 +405,7 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
     def test_the_archives_documents_link_to_the_public_repository_in_any_run(self):
         env = dict(os.environ, GITHUB_REPOSITORY=PRIVATE, GH_REPO=PRIVATE)
         with unittest.mock.patch.dict(os.environ, env):
-            make = _load("make_release_private", ROOT / "build" / "make_release.py")
+            make = _load("make_release_private", ROOT / "scripts" / "build" / "make_release.py")
             self.assertEqual(make.REPOSITORY_URL, PUBLIC_URL)
             self.assertTrue(make.CHANGELOG_PAGE.startswith(PUBLIC_URL + "/blob/main/"))
             made = make.absolute_links("[guide](docs/GUIDE.md) ![card](docs/images/card.png)", "0.6.27-alpha", set())
@@ -416,10 +416,10 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
     def test_nothing_that_makes_the_archives_reads_the_runs_repository(self):
         # What the archive carries must not depend on where it was built: the digest of one commit is the same in the
         # private repository and the public one (the final may copy the private bytes or rebuild them).
-        paths = [ROOT / "build" / name for name in ("make_release.py", "make_setup.py", "make_gui.ps1", "edition_audit.py",
+        paths = [ROOT / "scripts" / "build" / name for name in ("make_release.py", "make_setup.py", "make_gui.ps1", "edition_audit.py",
                                                     "legacy_bootstraps.py", "smoke_archive.py", "rust_release.py",
                                                     "rust_edition_audit.py", "rust_legacy_bootstraps.py")]
-        paths += sorted((ROOT / "build" / "setup").glob("*")) + sorted((ROOT / "build" / "rust_install").glob("*"))
+        paths += sorted((ROOT / "src" / "setup" / "window").glob("*")) + sorted((ROOT / "src" / "setup" / "rust").glob("*"))
         paths += [ROOT / "scripts" / "bootstrap.ps1", ROOT / "scripts" / "release.json"]
         seen = 0
         for path in paths:

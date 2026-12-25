@@ -205,5 +205,5 @@ allowed to send are the ones v0.6.2 had.
 
 This is the standard edition's line, and it keeps it. The advanced edition exists so that a person
 who wants more can have it without the standard edition's code holding any of it: its capabilities
-are left out of the standard archive, and `build/edition_audit.py` proves from the archives' own
+are left out of the standard archive, and `scripts/build/edition_audit.py` proves from the archives' own
 bytes, in every release build, that none of them is there.

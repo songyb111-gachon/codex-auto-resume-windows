@@ -1,6 +1,6 @@
 """Assemble a Rust-shaped release archive: the packaging skeleton (PLAN 6.1, seat S8.1).
 
-The Python release is build/make_release.py, and nothing here changes it or what it builds. This is the shape every
+The Python release is scripts/build/make_release.py, and nothing here changes it or what it builds. This is the shape every
 Rust release keeps, built now on the stub core so the parts that cannot change later - what an installed Python
 version's updater requires of an archive, and what v0.6.26's setup handover reads - are proved before the core lands:
 
@@ -26,18 +26,18 @@ and in the advanced edition, besides: payload/app/src/codex_auto_resume_advanced
 sentinel line, which old Test-Archives and edition readers look for), the package's data files at their paths, and
 payload/app/skills/codex-auto-resume-advanced/.
 
-`install/install.ps1` is build/rust_install/install.ps1 (seat S8.2): v0.6.26's installer on the Rust core, with the
+`install/install.ps1` is src/setup/rust/install.ps1 (seat S8.2): v0.6.26's installer on the Rust core, with the
 migration from a Python installation (PLAN 6.2-6.5). Every route ends in it - an earlier version's updater that accepted
 the archive, the one-file Setup exe's Install.cmd, and v0.6.26's setup handover through codex-auto-resume-setup.exe.
 The window is
-the C# one build/make_gui.ps1 compiles (`--window` takes another); the MCP launcher is car-bin's codex-auto-resume-mcp.exe
+the C# one scripts/build/make_gui.ps1 compiles (`--window` takes another); the MCP launcher is car-bin's codex-auto-resume-mcp.exe
 from the standard workspace's cargo build (D18; `--mcp-launcher` takes another); the watcher host
 (CodexAutoResume.exe, seat S6.2b) is the C# one make_gui.ps1's standard run compiles (`--host` takes another): the same
 bytes in both editions, which the edition audit's (f) holds, since the edition differences are in car_core.dll.
 
-    python build/rust_release.py --edition standard [--version 0.6.27-alpha] [--build] [--setup] [--output DIR]
+    python scripts/build/rust_release.py --edition standard [--version 0.6.27-alpha] [--build] [--setup] [--output DIR]
 
-`--setup` also builds the one-file Setup exe around the archive just written (seat S8.2's choice): build/make_setup.py's,
+`--setup` also builds the one-file Setup exe around the archive just written (seat S8.2's choice): scripts/build/make_setup.py's,
 unchanged - the C# setup window around the archive's bytes, which runs the archive's Install.cmd and so the same
 install\\install.ps1 every other route ends in. The setup program inside the archive (codex-auto-resume-setup.exe) is
 v0.6.26's handover's; the one-file Setup exe is what a person downloads, as for every Python release.
@@ -65,7 +65,7 @@ import tempfile
 import zipfile
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -91,7 +91,7 @@ EDITION_BINARIES = {"codex-auto-resume.exe": "payload/app/bin/codex-auto-resume.
 # What only the advanced workspace builds, in the advanced archive alone (seat mwhelper, Integration 14): MW's
 # windowless helper and heartbeat program, car-adv-bin's codex-auto-resume-measure.exe, which the advanced core's MW
 # looks for beside itself (car-adv product::measuring::role_program) and answers "not started" without. The edition
-# audit refuses it in a standard archive (build/rust_edition_audit.py ADVANCED_ONLY).
+# audit refuses it in a standard archive (scripts/build/rust_edition_audit.py ADVANCED_ONLY).
 ADVANCED_BINARIES = {"codex-auto-resume-measure.exe": "payload/app/bin/codex-auto-resume-measure.exe"}
 # car-legacy, from the standard workspace in both editions: one stand-in for every installation (D9).
 LEGACY_BINARIES = {"python.exe": "payload/runtime/python.exe", "pythonw.exe": "payload/runtime/pythonw.exe"}
@@ -113,7 +113,7 @@ MCP_LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 # Every executable of the payload that cargo builds (the window is the C# one).
 RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
               + (LINK, MCP_LAUNCHER))
-# What build/make_gui.ps1's two runs leave for the release, each by the name release.yml's reproducibility step knows it
+# What scripts/build/make_gui.ps1's two runs leave for the release, each by the name release.yml's reproducibility step knows it
 # by (`<folder>/<file>`: the two windows share a file name), and where the archive ships it: the standard window, the
 # watcher host and car-bin's MCP launcher (placed by the standard run from the standard workspace's build, never
 # compiled: seat ui4) in build/, the advanced window in build/advanced/. The one list of them: the step reads it
@@ -149,13 +149,13 @@ STUBS = {
         "# Such an updater starts runtime\\python.exe with this path and a command; runtime\\python.exe is car-legacy, "
         "which hands the command to app\\bin\\codex-auto-resume.exe.\n"),
 }
-# The sentinel line every shipped advanced file begins with (build/edition_audit.py SENTINEL), then the stub's note.
+# The sentinel line every shipped advanced file begins with (scripts/build/edition_audit.py SENTINEL), then the stub's note.
 ADVANCED_STUB = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PACKAGE,
                  "# ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.\n" + STUB_NOTE)
 
 # The installer (seat S8.2): every route into a Rust archive ends in it, and an earlier version's updater runs it after
 # its Test-Archive accepted the archive. Shipped as the working tree has it (CRLF, as .gitattributes checks *.ps1 out).
-INSTALLER = ROOT / "build" / "rust_install" / "install.ps1"
+INSTALLER = ROOT / "src" / "setup" / "rust" / "install.ps1"
 LAUNCHERS = ("Install.cmd", "Uninstall.cmd", "README.txt")
 
 
@@ -189,7 +189,7 @@ def build(edition: str) -> None:
 
 # The two launchers cargo builds since v0.6.27 (D18: car-bin's MCP launcher, in the standard workspace; P6 Q4: car-adv-bin's
 # hook launcher, in the advanced one), each by its workspace. v0.6.26 refused a launcher make_gui.ps1 had built before its
-# sources changed, by the stamp beside it (build/gui_stamp.py). A cargo build keeps that record itself: the dep-info file
+# sources changed, by the stamp beside it (scripts/build/gui_stamp.py). A cargo build keeps that record itself: the dep-info file
 # beside each binary (`<name>.d`) names every source file the binary was compiled from. So a launcher taken from a
 # workspace's build is refused when that record is missing, is another binary's, names a file outside this tree (a build
 # of another checkout) or one that is gone, or when a file it names - or the workspace's manifest, lock, toolchain pin or
@@ -555,7 +555,7 @@ def refuse_foreign_imports(stage: Path, edition: str) -> None:
 
 def collect_launchers(stage: Path) -> None:
     for name in LAUNCHERS:
-        copy(ROOT / "build" / "install" / name, stage, name)
+        copy(ROOT / "src" / "setup" / "python" / name, stage, name)
     copy(INSTALLER, stage, "install/install.ps1")
 
 
@@ -697,7 +697,7 @@ def main(argv=None) -> int:
     parser.add_argument("--mcp-launcher", default=None, help="an MCP launcher other than make_gui.ps1's")
     parser.add_argument("--host", default=None, help="a watcher host other than make_gui.ps1's")
     parser.add_argument("--setup", action="store_true",
-                        help="also build the one-file Setup exe around the archive (build/make_setup.py's)")
+                        help="also build the one-file Setup exe around the archive (scripts/build/make_setup.py's)")
     parser.add_argument("--check-budget", action="store_true",
                         help="build nothing; hold both archives in --output to tests/data/rust_release_budget.json")
     parser.add_argument("--gui-executables", action="store_true",

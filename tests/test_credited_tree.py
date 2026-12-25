@@ -1,4 +1,4 @@
-"""Every credit in this tree's contributors list stands on a report whose sender chose it (build/community_file.py CREDIT).
+"""Every credit in this tree's contributors list stands on a report whose sender chose it (scripts/build/community_file.py CREDIT).
 
 The filer runs this on the tree that would become main before it writes (community_file.FIXED_MODULES): a line in the
 filer's credit sentence names a login that has a report filed under it for that Codex version saying `"credit": true` -
@@ -13,7 +13,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_file as filer  # noqa: E402
 import community_report as reader  # noqa: E402

@@ -31,7 +31,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import guiscan  # noqa: E402
 

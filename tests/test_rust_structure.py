@@ -918,9 +918,9 @@ def i15_findings(tree: Tree) -> list[str]:
         value = budget.get(key)
         if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 < value < 100:
             found.append("rust_release_budget.json: %s is %r, not a size in MiB" % (key, value))
-    builder = tree.read("build/rust_release.py")
+    builder = tree.read("scripts/build/rust_release.py")
     if "rust_release_budget.json" not in builder or "--check-budget" not in builder:
-        found.append("build/rust_release.py no longer holds the archives to rust_release_budget.json")
+        found.append("scripts/build/rust_release.py no longer holds the archives to rust_release_budget.json")
     if "--check-budget" not in tree.read(".github/workflows/release.yml"):
         found.append("release.yml no longer runs the archive size check (--check-budget)")
     found.extend(long_file_findings(tree)[0])

@@ -46,7 +46,7 @@ class ManifestTests(unittest.TestCase):
         the whole point of there being one: csc takes its sources in the order given and the
         release is reproducible byte for byte, so the order is part of what is shipped - and
         an order written down twice is an order that can differ."""
-        script = (guiscan.ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
+        script = (guiscan.ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         self.assertIn("window.sources", script)
         for name in guiscan.manifest():
             with self.subTest(name):
@@ -57,7 +57,7 @@ class ManifestTests(unittest.TestCase):
     def test_nothing_else_repeats_the_list_either(self):
         """Sixteen Python sites spelled these four names to hand them to csc. One call now."""
         spelled = []
-        for folder in ("tests", "build"):
+        for folder in ("tests", "scripts/build"):
             for path in sorted((guiscan.ROOT / folder).glob("*.py")):
                 if path.name in ("guiscan.py", "test_guiscan.py", "measure_window.py"):
                     continue                     # the scanner, its test, and the one that

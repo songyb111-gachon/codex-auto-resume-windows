@@ -69,7 +69,7 @@ namespace CodexAutoResume
         }
 
         // -------------------------------------------------------------- held still
-        // For build/make_screenshots.py only: the window says when it may be photographed (Soft.StillReady).
+        // For scripts/build/make_screenshots.py only: the window says when it may be photographed (Soft.StillReady).
         private Timer stillCheck;
         private int stillSince = -1;            // the clock's tick when everything was first found settled
         private readonly Stopwatch stillFor = new Stopwatch();
@@ -110,7 +110,7 @@ namespace CodexAutoResume
             stillCheck.Start();
         }
 
-        /// A window build/capture_window.ps1 started is never made the foreground window: not as it opens, and not
+        /// A window scripts/build/capture_window.ps1 started is never made the foreground window: not as it opens, and not
         /// when the window in front of it closes, which Windows otherwise hands the foreground to. The capture tells
         /// the caption it is inactive (WM_NCACTIVATE), but its redraw of the frame paints the caption of a window
         /// that is in fact active as active again - which is what a Japanese Overview came out with when it was
@@ -135,7 +135,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// A window build/capture_window.ps1 started answers no pointer: from before its first control is made, the
+        /// A window scripts/build/capture_window.ps1 started answers no pointer: from before its first control is made, the
         /// thread's message loop drops every move, press, wheel, hover and leave of the mouse in its client area and
         /// every move over its frame, so a pointer that stands or passes over it changes nothing drawn. Windows hands
         /// a window that appears under a pointer standing still a move of its own (SoftDropList.Moved says so
@@ -1196,7 +1196,7 @@ namespace CodexAutoResume
         internal string NotCheckedText(string why)
         {
             // An if for each, not a string switch: the in-box compiler builds a switch of six strings on a class it names at
-            // random, and the window is reproducible (build/normalize_pe.py refuses it).
+            // random, and the window is reproducible (scripts/build/normalize_pe.py refuses it).
             if (why == "paused") return S("retry.not_checked.paused", "Usage was not checked because recovery was paused. It waits for the reset Codex gave.");
             if (why == "conversation_off") return S("retry.not_checked.conversation_off", "Usage was not checked because recovery was off for this conversation. It waits for the reset Codex gave.");
             if (why == "observe_only") return S("retry.not_checked.observe_only", "Usage was not checked because Observe only was on. It waits for the reset Codex gave.");

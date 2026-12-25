@@ -1,43 +1,43 @@
 """Make the README's motion pictures: the product at work, every frame drawn by its own code, offscreen.
 
-    python -X utf8 build/make_motion.py                 # every picture whose inputs moved (the rest are kept)
-    python -X utf8 build/make_motion.py readme-en       # one of them (a plan's name under build/motion/, or a path)
-    python -X utf8 build/make_motion.py --dry-run       # only the frames each plan that would be drawn asks for
-    python -X utf8 build/make_motion.py --fidelity      # only the window held to today's stills, recorded
-    python -X utf8 build/make_motion.py card-en card-ko # the notification card appearing, on its own
-    python -X utf8 build/make_motion.py logo-light logo-dark   # the README's logo, moving (build/motion_logo.py)
-    python -X utf8 build/make_motion.py popup-en popup-ko   # the icon, its hover card and the popup it opens, used by a pointer
-    python -X utf8 build/make_motion.py --all           # all eight, stale or not: the final's picture pass
-    python -X utf8 build/make_motion.py --all --jobs 4  # four plans drawn at once, each in a process of its own
-    python -X utf8 build/make_motion.py --help          # this, and nothing drawn
+    python -X utf8 scripts/build/make_motion.py                 # every picture whose inputs moved (the rest are kept)
+    python -X utf8 scripts/build/make_motion.py readme-en       # one of them (a plan's name under scripts/build/motion/, or a path)
+    python -X utf8 scripts/build/make_motion.py --dry-run       # only the frames each plan that would be drawn asks for
+    python -X utf8 scripts/build/make_motion.py --fidelity      # only the window held to today's stills, recorded
+    python -X utf8 scripts/build/make_motion.py card-en card-ko # the notification card appearing, on its own
+    python -X utf8 scripts/build/make_motion.py logo-light logo-dark   # the README's logo, moving (scripts/build/motion_logo.py)
+    python -X utf8 scripts/build/make_motion.py popup-en popup-ko   # the icon, its hover card and the popup it opens, used by a pointer
+    python -X utf8 scripts/build/make_motion.py --all           # all eight, stale or not: the final's picture pass
+    python -X utf8 scripts/build/make_motion.py --all --jobs 4  # four plans drawn at once, each in a process of its own
+    python -X utf8 scripts/build/make_motion.py --help          # this, and nothing drawn
 
 With no plan named and no --all only the plans whose picture or inputs moved are drawn: a plan whose picture and
 inputs are what assets/motion.json records - the record tests/test_motion_fidelity.py holds a made picture to - is
-kept, with a line saying so. How a pass goes (which plans, how many at once) is build/motion_pass.py's, which no
+kept, with a line saying so. How a pass goes (which plans, how many at once) is scripts/build/motion_pass.py's, which no
 picture is made from. A flag it does not know stops the run: --help once drew the README's two.
 
 The README's two show the Dashboard alone, the window bare, with no shadow (RGBA, its rounded corners clear);
 the card's two the card appearing as the product shows it, on the canvas colour; the popup's two the right end of a
-taskbar with the tray icon: a pointer comes to it, the icon's hover card appears (build/motion_tip.py), a click opens the
-popup above the taskbar as the product places it, and two switches are turned off and on again (build/motion_popup.py), all
+taskbar with the tray icon: a pointer comes to it, the icon's hover card appears (scripts/build/motion_tip.py), a click opens the
+popup above the taskbar as the product places it, and two switches are turned off and on again (scripts/build/motion_popup.py), all
 on a clear ground; the logos the icon's own watching motion.
 
-A plan (build/motion_plan.py, build/motion/*.json) says what a person does, scene by scene, on one clock. Each frame
+A plan (scripts/build/motion_plan.py, scripts/build/motion/*.json) says what a person does, scene by scene, on one clock. Each frame
 is then drawn:
 
-- the window's client area by the window itself, in its render mode (src/gui/WindowRender.cs, build/motion_window.py):
+- the window's client area by the window itself, in its render mode (src/gui/WindowRender.cs, scripts/build/motion_window.py):
   a compiled copy of the working tree's window, never on the screen, answered from the generator's pinned scratch
   installation, put in the frame's page, section, scroll, hover or pressed face, drop-down value or open list, its
   lights at the frame's moment;
 - round it, the caption, frame and corners of one captured still (assets/screenshot-dashboard.png) and a drawn
-  shadow (build/motion_compose.py);
+  shadow (scripts/build/motion_compose.py);
 - under it a plain taskbar strip with the tray icon's own frame at that moment (ui.tray.IconFrames, icon_frame);
-- over it the notification card's own paint at that moment of its life (build/motion_card.py);
+- over it the notification card's own paint at that moment of its life (scripts/build/motion_card.py);
 - over everything a pointer and a click's ring of our own - never the real pointer.
 
 Then identical frames are merged and the frames written as a lossless APNG within the plan's byte budget
-(build/motion_apng.py): over the cap nothing is written and the bytes of each scene are printed. Before any picture,
-every page the window draws at rest is held to today's committed still (build/motion_fidelity.py) and the result is
+(scripts/build/motion_apng.py): over the cap nothing is written and the bytes of each scene are printed. Before any picture,
+every page the window draws at rest is held to today's committed still (scripts/build/motion_fidelity.py) and the result is
 recorded, with the picture's inputs, in assets/motion.json; a page that fails stops the run.
 
 It captures nothing and moves no pointer: nothing is shown on the screen. It needs Windows (the window and the card
@@ -52,8 +52,8 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -63,18 +63,18 @@ PLAN_NAMES = ("readme-en", "readme-ko")
 # The notification card on its own (APNG-storyboard.md section 5): drawn only when named, or with --all - the
 # final's picture pass draws it beside the README's two.
 CARD_PLANS = ("card-en", "card-ko")
-# The README's logo, moving as the icon does while watching (build/motion_logo.py): by name, or with --all.
+# The README's logo, moving as the icon does while watching (scripts/build/motion_logo.py): by name, or with --all.
 LOGO_PLANS = ("logo-light", "logo-dark")
 # What opens when the notification-area icon is clicked, moving (docs/images/tray-popup-motion*.png, beside the card's):
 # by name, or with --all. The still beside them, tray-popup.png, stays make_screenshots' own.
 POPUP_PLANS = ("popup-en", "popup-ko")
 ALL_PLANS = PLAN_NAMES + CARD_PLANS + POPUP_PLANS + LOGO_PLANS
 MANIFEST = ROOT / "assets" / "motion.json"
-# The modules of the icon's hover card, which a picture of it is made from (build/motion_tip.py).
+# The modules of the icon's hover card, which a picture of it is made from (scripts/build/motion_tip.py).
 TIP_CODE = ("ui/tray/tipcard.py", "ui/tray/tipplan.py", "ui/tray/words.py", "ui/words.py")
 # What the picture is made from, beside the window, the card and the icon: these files.
-CODE = ("build/make_motion.py", "build/motion_plan.py", "build/motion_window.py", "build/motion_card.py",
-        "build/motion_compose.py", "build/motion_apng.py", "build/motion_fidelity.py", "build/motion_logo.py")
+CODE = ("scripts/build/make_motion.py", "scripts/build/motion_plan.py", "scripts/build/motion_window.py", "scripts/build/motion_card.py",
+        "scripts/build/motion_compose.py", "scripts/build/motion_apng.py", "scripts/build/motion_fidelity.py", "scripts/build/motion_logo.py")
 
 
 # The face the strip gives the icon under the pointer and under a press, drawn by us (it is not Windows'): its opacity of
@@ -83,7 +83,7 @@ STRIP_FACE = {"hover": 0.06, "pressed": 0.12, "room": 4, "radius": 5}
 
 
 def plan_path(name) -> Path:
-    """A plan named by its file under build/motion/, or a path to one."""
+    """A plan named by its file under scripts/build/motion/, or a path to one."""
     path = Path(name)
     if path.suffix == ".json" and path.is_file():
         return path
@@ -179,13 +179,13 @@ def render_input(plan: dict) -> str:
     if "popup" in plan:
         # The sample rows and what draws the popup (the still's own key), and the file that sequences it.
         parts += [shots.popup_render_input(plan["popup"].get("locale", plan["locale"])),
-                  shots.input_digest(ROOT / "build" / "motion_popup.py")]
+                  shots.input_digest(ROOT / "scripts" / "build" / "motion_popup.py")]
     if "tip" in plan:
         # What draws the icon's hover card and says what it says: ui/tray's tip modules and the words they use.
         package = ROOT / "src" / "codex_auto_resume"
         files = shots.code_files(TIP_CODE, package)
         parts += [shots.code_digest(files, shots.imported_definitions(package, files)),
-                  shots.input_digest(ROOT / "build" / "motion_tip.py")]
+                  shots.input_digest(ROOT / "scripts" / "build" / "motion_tip.py")]
     if "window" in plan:
         parts.append(shots.window_digest())
     if "taskbar" in plan:
@@ -288,7 +288,7 @@ def make(plan: dict, exe: Path | None, work: Path, forms=None) -> object:
     monitor = (0, 0, edge, height)
     popup_plan, popup, tip = plan.get("popup"), None, None
     # P6-DESIGN 3.3 C: with CODEX_AR_SURFACE_RENDER the popup, the hover card and the notification card are drawn by the
-    # host's render mode (build/surface_render.py), the plans and everything around them unchanged.
+    # host's render mode (scripts/build/surface_render.py), the plans and everything around them unchanged.
     render = surface_render.session() if (plan.get("popup") or plan.get("tip") or plan.get("card"))         and surface_render.wanted() else None
     popup_at, seen_bounds_at_start = (0, 0), {}
     if popup_plan:
@@ -314,7 +314,7 @@ def make(plan: dict, exe: Path | None, work: Path, forms=None) -> object:
         if not popup.is_the_still(arrived, bytes(layer_width * layer_height * 4), ROOT / popup_plan["still"]):
             popup.close()
             raise SystemExit("the popup, once it has opened, is not %s as it is committed: make the stills again first "
-                             "(build/make_screenshots.py)" % popup_plan["still"])
+                             "(scripts/build/make_screenshots.py)" % popup_plan["still"])
     tip_plan = plan.get("tip")
     if tip_plan:
         import motion_tip
@@ -445,12 +445,12 @@ def draw_one(plan: dict, exe: Path | None, work: Path) -> dict:
             drawing.unlink()
     said = {"size": "%dx%d" % size, "bytes": report.size, "frames": report.frames, "ms": report.ms,
             "scenes": report.scenes, "over_target": bool(report.over_target)}
-    # As a worker process hands it over (build/motion_pass.py): the same values whichever way it was drawn.
+    # As a worker process hands it over (scripts/build/motion_pass.py): the same values whichever way it was drawn.
     return json.loads(json.dumps(said, ensure_ascii=True))
 
 
 def main(argv=None) -> int:
-    """The pass: which plans (build/motion_pass.py), the window held to its stills, then the pictures."""
+    """The pass: which plans (scripts/build/motion_pass.py), the window held to its stills, then the pictures."""
     import motion_pass
     return motion_pass.main(sys.argv[1:] if argv is None else argv)
 

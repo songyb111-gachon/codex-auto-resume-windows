@@ -1,7 +1,7 @@
 """A release body that names a special day or a hidden press is refused before anything is published (v0.6.26, audit4 F4).
 
 The special days and the hidden presses stay out of every document and every release note (the maintainer, 2026-11-16). The
-only guard was tests/test_gui_v0623_days.py's five strings, in README, CHANGELOG and GUIDE. build/release_notes.py now
+only guard was tests/test_gui_v0623_days.py's five strings, in README, CHANGELOG and GUIDE. scripts/build/release_notes.py now
 refuses a body naming any word it takes from the code - DAY_LOOKS's days and colours, the status.aside keys and their
 sentences in every catalog, and what that test already guards - whole and in any case, exits 1 and writes no file, as it
 does over BODY_MAX. Changelogs for the cases are written in a scratch folder; the repository's is only read.
@@ -18,8 +18,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import release_notes  # noqa: E402
 
@@ -84,7 +84,7 @@ class HiddenWordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             log, out = Path(folder, "CHANGELOG.md"), Path(folder, "release-notes.md")
             log.write_text(changelog("Snow on Christmas."), encoding="utf-8")
-            done = subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), VERSION, "--changelog",
+            done = subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "release_notes.py"), VERSION, "--changelog",
                                    str(log), "--output", str(out)], capture_output=True, text=True, encoding="utf-8",
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             self.assertEqual(done.returncode, 1, done.stderr)

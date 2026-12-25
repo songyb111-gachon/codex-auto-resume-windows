@@ -208,7 +208,7 @@ _LOCAL = {
     "src/gui/InstallerFlow.cs": {"manifest"},
     # v0.6.20: the layout audit's own sample of the power action armed for tasks a person picked, never a reply.
     "src/gui/WindowAudit.cs": {"forTasks"},
-    # v0.6.16: the render mode's job (build/motion_window.py writes it, not the bridge): the job, its forms and
+    # v0.6.16: the render mode's job (scripts/build/motion_window.py writes it, not the bridge): the job, its forms and
     # frames, and a frame's own parts - never a reply's.
     # v0.6.18: and a frame's chosen Pending row and its open row menu.
     # v0.6.20: and what a frame's other states are made of: the answers of a paused installation (`variant`), the

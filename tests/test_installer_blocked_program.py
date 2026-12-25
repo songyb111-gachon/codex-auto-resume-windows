@@ -4,7 +4,7 @@ v0.6.28).
 Avast removed payload\app\bin\codex-auto-resume.exe between the installer's look at it and its start: PowerShell printed its
 raw error, $LASTEXITCODE kept the 0 of the call before and the run ended with a reason that was not the reason. Held here:
 
-* WordsTests - Get-StartRefusal, lifted out of build/rust_install/install.ps1: the sentence for each way a program does not
+* WordsTests - Get-StartRefusal, lifted out of src/setup/rust/install.ps1: the sentence for each way a program does not
   start, sure only where Windows names a virus, and nothing for any other error.
 * InstallerTests - the whole installer on a scratch PC (tests/test_rust_install.py's stages, stand-ins and double): the
   program vanishes between the look and the start (a line added to the staged script removes it there), or its start is
@@ -34,7 +34,7 @@ import test_rust_install as proofs  # noqa: E402
 import test_setup_handover as handover_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
 POWERSHELL, NO_WINDOW = window_tests.POWERSHELL, window_tests.NO_WINDOW
 MAY = "[x]  A security program on this PC may have stopped or removed codex-auto-resume.exe: "
 GONE = MAY + "the file was there and is gone."

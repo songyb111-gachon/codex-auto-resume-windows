@@ -50678,12 +50678,12 @@
   "id": "F9-installer-script-no-bel",
   "source": {
    "file": "AUDIT-v0628.md",
-   "text": "F9 - the Rust installer script's comment reads `app\\app.old-<stamp>` as meant, where v0.6.26's build/install/install.ps1 carries a BEL byte (0x07) there (draft FIX, a defect no user relies on)"
+   "text": "F9 - the Rust installer script's comment reads `app\\app.old-<stamp>` as meant, where v0.6.26's src/setup/python/install.ps1 carries a BEL byte (0x07) there (draft FIX, a defect no user relies on)"
   },
   "family": "diffs_fixa",
   "test": "F9Diff.test_the_installer_script_holds_no_control_byte",
   "cases": {
-   "build/install/install.ps1's control bytes": {
+   "src/setup/python/install.ps1's control bytes": {
     "reference": [
      7
     ],

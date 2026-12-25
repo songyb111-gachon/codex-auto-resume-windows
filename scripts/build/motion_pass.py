@@ -1,7 +1,7 @@
-"""How a pass of build/make_motion.py goes: which plans it draws, and how many at once.
+"""How a pass of scripts/build/make_motion.py goes: which plans it draws, and how many at once.
 
-    python -X utf8 build/make_motion.py                 # the plans whose picture or inputs moved; the rest kept
-    python -X utf8 build/make_motion.py --all --jobs 4  # every plan, four at once, each in a process of its own
+    python -X utf8 scripts/build/make_motion.py                 # the plans whose picture or inputs moved; the rest kept
+    python -X utf8 scripts/build/make_motion.py --all --jobs 4  # every plan, four at once, each in a process of its own
 
 Which plans: those named, in the order named; with --all every one (make_motion.ALL_PLANS); with --fidelity alone the
 README's two (it draws nothing); otherwise every plan whose picture is stale (`stale`). A plan is current when its
@@ -33,8 +33,8 @@ import threading
 import time
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -171,7 +171,7 @@ def chosen(options: Options, manifest: dict | None = None) -> tuple:
 # ---------------------------------------------------------------------------------------------------- how many at once
 def worker_command(source: str, exe, work) -> list:
     """The command line that draws one plan in a process of its own (`worker_main`)."""
-    return [sys.executable, "-X", "utf8", str(ROOT / "build" / "make_motion.py"), WORKER, str(source),
+    return [sys.executable, "-X", "utf8", str(ROOT / "scripts" / "build" / "make_motion.py"), WORKER, str(source),
             "--exe", "-" if exe is None else str(exe), "--work", str(work)]
 
 
@@ -276,7 +276,7 @@ def draw_plans(entries: list, jobs: int, here, there, stop=None) -> dict:
 
 
 def prepare_surfaces(plans) -> None:
-    """With the host's render mode asked for (build/surface_render.py), its program built once before plans run at
+    """With the host's render mode asked for (scripts/build/surface_render.py), its program built once before plans run at
     once: each would otherwise build it into the one folder of its sources' digest, at the same moment."""
     import surface_render
     if surface_render.wanted() and any(plan.get("popup") or plan.get("tip") or plan.get("card") for plan in plans):
@@ -293,7 +293,7 @@ def stills_problem(plans) -> str | None:
     if shots.stills_dpi_problem(recorded):
         return shots.stills_dpi_problem(recorded)
     if recorded["inputs"].get("<window sources>") != shots.window_digest():
-        return "the window's stills are stale: run build/make_screenshots.py first"
+        return "the window's stills are stale: run scripts/build/make_screenshots.py first"
     return None
 
 

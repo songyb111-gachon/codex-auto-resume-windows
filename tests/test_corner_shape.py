@@ -1,6 +1,6 @@
 """brand/shape.py's own shape (v0.6.24): the surface it gives, and that it stays geometry.
 
-The corner is read by the window's generator (build/make_brand.py), the popup's painter and masks, the notification
+The corner is read by the window's generator (scripts/build/make_brand.py), the popup's painter and masks, the notification
 card and the panel's stylesheet, so a name that went missing would silently send one of them back to a circle - or,
 behind an `except`, to nothing. Held here: the names, that the module is pure (no Windows, no I/O, nothing above it
 in brand's order but the scale and the tokens), and its place among brand's files.
@@ -38,7 +38,7 @@ class ShapeModuleTests(unittest.TestCase):
         self.assertEqual(imported, {"__future__", "bisect", "collections", "math", ".scale", ".tokens"})
 
     def test_what_reads_it(self):
-        readers = {"build/make_brand.py": "from codex_auto_resume.brand import shape",
+        readers = {"scripts/build/make_brand.py": "from codex_auto_resume.brand import shape",
                    "src/codex_auto_resume/brand/css.py": "from .shape import",
                    "src/codex_auto_resume/ui/popup/gdiplus.py": "from ...brand import shape",
                    "src/codex_auto_resume/ui/popup/elevation.py": "from ...brand import shape",

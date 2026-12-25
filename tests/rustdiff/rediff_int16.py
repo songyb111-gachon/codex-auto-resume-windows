@@ -29,7 +29,7 @@ BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 STOOD_FOR = ["src/codex_auto_resume/commands/records.py", "src/codex_auto_resume/edition.py",
              "scripts/plugin_setup.py", "src/codex_auto_resume/controlcli.py",
-             "src/codex_auto_resume/engine/options.py", "src/codex_auto_resume/app.py", "build/make_gui.ps1"]
+             "src/codex_auto_resume/engine/options.py", "src/codex_auto_resume/app.py", "scripts/build/make_gui.ps1"]
 CARGO = [("rust", ["-p", "car-bin", "--test", "twin_cancel_told_off"]),
          ("rust", ["-p", "car-control", "--test", "edition_name"]),
          ("rust", ["-p", "car-bin", "--test", "mcp_launcher_image"])]

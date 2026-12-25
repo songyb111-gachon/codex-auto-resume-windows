@@ -10,7 +10,7 @@ v0.6.27 betas kept in car-words' beta.rs until seat catjson moved them into the 
 2026-12-09: one source per language, the JSON catalogs). `--check` fails when a copy is not the checkout's file, and
 when a checkout catalog differs from the tag's anywhere else in a key or in the order of the keys. A value may differ:
 v0.6.29 took a review of every translation and of the English sentences against the code (seat l10n), and what holds a
-value from then on is build/l10n.py's basis (each translation made from the English as it is) and the words diff
+value from then on is scripts/build/l10n.py's basis (each translation made from the English as it is) and the words diff
 (diffs_leaves_words.py): it compares what Rust embeds with the tag's files, and its only differences are these values,
 named in intended.json (NU13-meaning-compatible, catjson-moved-words; l10n-reviewed-words, by a digest per language). One sentence more differs from the checkout's catalogs (NOPY below): the copies drop the
 first-run hint's Python clause, the checkout's src/ keeps the tag's. Every other key and text of a copy is the

@@ -414,7 +414,7 @@ class ProbeTests(unittest.TestCase):
     def test_the_shipped_host_carries_no_host_probe_and_the_probe_host_does(self):
         """HostMain.cs HostSoakProbe is compiled only with /define:SOAK_PROBE: make_gui.ps1 never passes it, and a host
         built as it builds carries neither the probe's variable nor its field names (C# literals are UTF-16)."""
-        self.assertNotIn("SOAK_PROBE", (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+        self.assertNotIn("SOAK_PROBE", (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
         wires = [word.encode("utf-16-le") for word in ("CAR_SOAK_PROBE", "managed_after")]
         with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
             for probe in (False, True):
@@ -429,7 +429,7 @@ class ProbeTests(unittest.TestCase):
     def test_only_the_tray_light_host_keeps_its_icon_hidden(self):
         """TrayIcon.cs KeepHidden is compiled only with /define:SOAK_TRAY_HIDDEN (--tray-light): make_gui.ps1 never passes
         it, so a host built as it builds shows its icon; both defines together build."""
-        self.assertNotIn("SOAK_TRAY_HIDDEN", (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+        self.assertNotIn("SOAK_TRAY_HIDDEN", (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
             for probe, hidden in ((False, False), (False, True), (True, True)):
                 built = Path(folder) / ("%s-%s" % (probe, hidden))

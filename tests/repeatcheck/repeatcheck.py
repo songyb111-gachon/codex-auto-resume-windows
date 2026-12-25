@@ -36,7 +36,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-for _folder in (ROOT / "tests", ROOT / "build", ROOT / "src"):
+for _folder in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 

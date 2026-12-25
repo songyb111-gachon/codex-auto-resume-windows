@@ -75,7 +75,7 @@ def overlay_sources() -> list:
 
 
 def compile_window(folder: Path) -> Path:
-    """The advanced window, as build/make_gui.ps1 -Edition advanced compiles it (less its version resource)."""
+    """The advanced window, as scripts/build/make_gui.ps1 -Edition advanced compiles it (less its version resource)."""
     exe = folder / WINDOW
     subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                     "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",

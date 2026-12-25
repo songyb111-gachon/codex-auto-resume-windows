@@ -121,19 +121,19 @@ Claude Code가 미완성 프로토타입을 인수해 검토하고, 건전한 �
 ## 번들 Python을 옮기는 날
 
 v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 않습니다. 제품은 Rust 코어입니다. 이 점검표는 이제
-`--rust` 없이 `build/make_release.py`가 지금도 빌드하는 Python 압축 파일과, 릴리스 워크플로가 테스트와 빌드 스크립트를
+`--rust` 없이 `scripts/build/make_release.py`가 지금도 빌드하는 Python 압축 파일과, 릴리스 워크플로가 테스트와 빌드 스크립트를
 실행하는 Python(`bundled_runtime`)을 위한 것이며, 2단계와 4단계는 그 압축 파일에만 해당합니다.
 
 이 페이지의 나머지는 기록이고, 이 절은 점검표입니다. 번들 런타임은 일부러 고정되어 있으며 누군가 그렇게 정했을 때만
 옮겨 갑니다. 아래 내용은 런타임을 3.14에 둔 채 3.15.2에 대고 미리 시험했으므로, 3.15로 옮기는 일은 `dev`에서 한 번의
 변경으로 이 목록을 처리하는 것이 전부입니다.
 
-1. **고정값.** `build/make_release.py`의 `PYTHON_VERSION`과 `PYTHON_SHA256`(다이제스트는 python.org 릴리스 파일 목록에서 옮겨
+1. **고정값.** `scripts/build/make_release.py`의 `PYTHON_VERSION`과 `PYTHON_SHA256`(다이제스트는 python.org 릴리스 파일 목록에서 옮겨
    적고 실제로 받은 파일과 비교합니다). `scripts/python_support.json`의 `bundled_runtime`과 `release_build`, 그리고
    `tests/test_python_support.py`가 그것과 맞추어 지키는 `.github/workflows/`의 정확한 버전 세 곳(`release.yml` 둘, `test.yml`
    하나). `tests/test_python315_switch.py`의 고정(커밋된 목록은 아직 3.14의 것)도 함께 바꿉니다.
-2. **런타임에 남길 것.** `python build/runtime_keep.py <embed zip> --python X.Y.Z --sha256 <digest> --out <파일>`을 실행한 뒤
-   그 파일을 `build/runtime_keep.json` 위에 복사합니다. 도구는 버전이 붙은 이름을 바꾸고, zip에 아직 있는 것을 남기고, 배포되는
+2. **런타임에 남길 것.** `python scripts/build/runtime_keep.py <embed zip> --python X.Y.Z --sha256 <digest> --out <파일>`을 실행한 뒤
+   그 파일을 `scripts/build/runtime_keep.json` 위에 복사합니다. 도구는 버전이 붙은 이름을 바꾸고, zip에 아직 있는 것을 남기고, 배포되는
    모듈이 없어서 실패하는 것을 더하고, 아직 맞는 사유를 옮겨 적습니다. "to read" 아래에 찍히는 것(있는 동안 종료 코드는 3)은
    제거된 모듈을 가져오는 import입니다. 읽어 보고 실행될 수 없는 이유를 `reviewed`에 적거나 그 모듈을 남기세요. 읽지 않은 것이
    남아 있으면 빌드 자체 검사가 멈춥니다. 3.15.2에서는 349개를 남기고, 파일 14개가 빠지고, `sre_*`는 zip에서 사라졌으며,
@@ -142,7 +142,7 @@ v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 �
 3. **CI.** 할 일 없음: 3.15 레인은 이미 병합을 막습니다(`test.yml`의 `experimental: false`).
 4. **지연 import.** `src/codex_auto_resume/__init__.py`의 `LAZY_IMPORTS`이며 이날까지 꺼져 있습니다. 제품이 띄우는 인터프리터는
    세 언어, 여덟 곳의 명령줄 어디서 시작하든 이 패키지를 가장 먼저 가져오므로 이 한 곳에 둡니다. 켜면 번들 런타임의 모든 import가
-   이름을 처음 쓸 때까지 미뤄집니다. 소스 실행은 그대로이고, 없는 모듈이 가져온 것처럼 통과하지 않도록 `build/runtime_check.py`는
+   이름을 처음 쓸 때까지 미뤄집니다. 소스 실행은 그대로이고, 없는 모듈이 가져온 것처럼 통과하지 않도록 `scripts/build/runtime_check.py`는
    이를 거부합니다. 콜드 스타트, 일하는 중인 노트북에서 부하가 걸린 채로 20회 중앙값:
 
    | | 3.14.10 | 3.15.2 | 3.15.2, 지연 |
@@ -164,7 +164,7 @@ UTF-8이 됩니다. 제품, 빌드, 테스트의 호출은 모두 인코딩을 �
 읽으며, 이는 3.15에서도 cp949입니다. 그냥 `text=True`로 두면 첫 한국어 단어에서 `UnicodeDecodeError`로 끝납니다.
 
 `tests/test_python315_ready.py`는 3.15가 제거하거나 폐기 예정으로 둔 것을 막습니다. 3.15에서 시간이 어디에 쓰이는지 보려면
-`build/profile_tachyon.py`가 임시 폴더에서 소스로 실행한 브리지나 워처를 샘플링합니다(Tachyon, PEP 799). 배포되지 않습니다.
+`scripts/build/profile_tachyon.py`가 임시 폴더에서 소스로 실행한 브리지나 워처를 샘플링합니다(Tachyon, PEP 799). 배포되지 않습니다.
 
 ## Rust 의존성을 더하거나 올릴 때
 

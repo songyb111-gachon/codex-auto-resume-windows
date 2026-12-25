@@ -705,7 +705,7 @@ Pending's list until it acts (a queued message is scheduled from that page's car
 of yours: the reply shows
 once its turn ends ("in progress" until then), approvals are still answered in Codex, and a message written while
 the usage limit is full waits and goes when it resets. Their code is left
-out of the standard edition's archive, and `build/edition_audit.py` proves from the archive's own
+out of the standard edition's archive, and `scripts/build/edition_audit.py` proves from the archive's own
 bytes, in every release build, that none of it is there. An installation updates within its edition;
 moving to the other is a reinstall. The [roadmap](ROADMAP.md) says what each has, and what is still
 to come. [EDITIONS.md](EDITIONS.md) says what each edition is and what each capability does, and
@@ -1002,8 +1002,8 @@ builds the standard edition:
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/rust_release.py --edition standard --version X.Y.Z --setup
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 
 That writes the archive and its setup program under `build/dist/rust/`; install it as a downloaded one, with

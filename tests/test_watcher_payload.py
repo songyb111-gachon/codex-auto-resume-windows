@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "build" / "rust_install" / "install.ps1"
+INSTALLER = ROOT / "src" / "setup" / "rust" / "install.ps1"
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 
 

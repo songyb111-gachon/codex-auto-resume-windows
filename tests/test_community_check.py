@@ -1,4 +1,4 @@
-"""The check a compatibility report's pull request runs (build/community_check.py).
+"""The check a compatibility report's pull request runs (scripts/build/community_check.py).
 
 Each rule is tried on a scratch repository that plays the base and the pull request's head, because
 the check's whole contract is what it does with git: it reads the head's commits as data, with
@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_check as check  # noqa: E402
 import community_report as reader  # noqa: E402

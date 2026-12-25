@@ -1,4 +1,4 @@
-"""The window the README's motion is drawn from is the window the captured pictures show (build/motion_fidelity.py),
+"""The window the README's motion is drawn from is the window the captured pictures show (scripts/build/motion_fidelity.py),
 and the motion pictures are made from what the working tree holds (assets/motion.json).
 
 `CompareTests` holds the comparison itself to the rule on tiny synthetic pictures. `LiveTests` draws every page at
@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -141,9 +141,9 @@ class MadeTests(unittest.TestCase):
                 recorded = manifest["images"].get(plan["output"])
                 self.assertIsNotNone(recorded, "%s is not in assets/motion.json" % plan["output"])
                 self.assertEqual(recorded["sha256"], hashlib.sha256(output.read_bytes()).hexdigest(),
-                                 "the picture is not the one made: run build/make_motion.py")
+                                 "the picture is not the one made: run scripts/build/make_motion.py")
                 self.assertEqual(manifest["inputs"].get("<motion:%s>" % name), make_motion.render_input(plan),
-                                 "what %s is made from moved: run build/make_motion.py" % plan["output"])
+                                 "what %s is made from moved: run scripts/build/make_motion.py" % plan["output"])
                 self.assertLessEqual(recorded["bytes"], plan["budget"]["cap"])
                 if "window" in plan:
                     self.assertTrue(manifest["fidelity"] and all(result["passed"] for key, result in
@@ -162,7 +162,7 @@ class MadeTests(unittest.TestCase):
             with self.subTest(name), mock.patch.object(shots, name, return_value="moved"):
                 self.assertNotEqual(make_motion.render_input(plan), before)
         real = shots.input_digest
-        for path in ("src/codex_auto_resume/locales/ko.json", "build/motion_compose.py",
+        for path in ("src/codex_auto_resume/locales/ko.json", "scripts/build/motion_compose.py",
                      "assets/screenshot-dashboard.png"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):

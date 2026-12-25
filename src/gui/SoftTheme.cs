@@ -604,7 +604,7 @@ namespace CodexAutoResume
         /// fall on, so the same window photographed twice came out with the dot at two different
         /// brightnesses and every screenshot in the repository changed for a reason that was not
         /// the source. CODEX_AR_STILL_LIGHT=&lt;ms&gt; holds the breath still at that moment;
-        /// build/capture_window.ps1 sets it to 0, where the breath is brightest. Read once, at
+        /// scripts/build/capture_window.ps1 sets it to 0, where the breath is brightest. Read once, at
         /// start, and never set by the product itself - only by the render mode, which draws each
         /// frame of a motion picture at its own moment (WindowRender.cs).
         internal static double StillLightMs = ReadStillLight();
@@ -615,7 +615,7 @@ namespace CodexAutoResume
         /// The window works out a countdown itself, from the times in an answer against now, so a
         /// picture of the same pinned records taken a minute later showed one minute less and the
         /// screenshot changed for a reason that was not the source. CODEX_AR_STILL_NOW=&lt;epoch&gt;
-        /// makes the window read that moment instead; build/make_screenshots.py sets it to the
+        /// makes the window read that moment instead; scripts/build/make_screenshots.py sets it to the
         /// moment its records are seeded at. Read once, at start, and never set by the product.
         internal static readonly double StillNow = ReadStillNow();
 
@@ -628,7 +628,7 @@ namespace CodexAutoResume
         /// CODEX_AR_STILL_CLOCK=&lt;epoch&gt; makes every date and time of day the window prints (When,
         /// ClockTime) read as if StillNow were that moment, in UTC, as the notification card prints its
         /// reset: moved by as much, so they stay as far apart as they were, and the same whichever day,
-        /// and in whichever zone, a picture is taken. build/make_screenshots.py sets it to the panel's and
+        /// and in whichever zone, a picture is taken. scripts/build/make_screenshots.py sets it to the panel's and
         /// the popup's moment. Only with StillNow; read once, at start, and never set by the product.
         internal static readonly double StillClock = StillNow > 0 ? ReadMoment("CODEX_AR_STILL_CLOCK") : -1;
 
@@ -639,7 +639,7 @@ namespace CodexAutoResume
         /// Nothing said when a window was ready to be photographed, so every picture was taken a fixed
         /// fifteen seconds after its window started, whatever the window was doing by then: about
         /// twenty-five pictures, one after another, spent six minutes waiting. CODEX_AR_STILL_READY=&lt;name&gt;
-        /// makes the window say so; build/capture_window.ps1 creates the event, sets this, and waits for
+        /// makes the window say so; scripts/build/capture_window.ps1 creates the event, sets this, and waits for
         /// it with the old wait as its limit. Read once, at start, and never set by the product.
         internal static readonly string StillReady = ReadStillReady();
 
@@ -1650,7 +1650,7 @@ namespace CodexAutoResume
 
         /// v0.6.26 (audit-apng M6): the clock every transition runs on. Live (-1) - what every window a person opens has, and
         /// never set by the product itself - is the wall clock: each glide its own Stopwatch and timer, as ever. Only a
-        /// picture's frames set it (src/gui/WindowRender.cs, build/motion/InstallerRender.cs), as HaloDot.StillSweepMs is set for
+        /// picture's frames set it (src/gui/WindowRender.cs, scripts/build/motion/InstallerRender.cs), as HaloDot.StillSweepMs is set for
         /// the sweep: the frame's moment on the picture's clock, in ms, so a glide begun at one frame's moment is drawn at
         /// each later frame's, from where it was to where it goes on brand's curve - no timer, nothing counted as Moving, the
         /// same picture on any machine. Arrived (-2): a frame being set up as it already stands (a window opened again for

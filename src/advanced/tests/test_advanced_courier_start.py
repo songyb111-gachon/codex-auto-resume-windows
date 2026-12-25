@@ -8,7 +8,7 @@ command line is run here the way that runtime runs it: `-I` after the interprete
 in `--check` mode against a scratch home - it imports what a round needs and exits 0, reading, writing and sending nothing.
 
 python.exe stands in for pythonw.exe beside it, started with CREATE_NO_WINDOW, so the exit code and any traceback are
-seen. build/make_release.py's check_courier_starts runs the same command under the real bundled runtime
+seen. scripts/build/make_release.py's check_courier_starts runs the same command under the real bundled runtime
 (tests/test_courier_start_build.py).
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_courier_start.py

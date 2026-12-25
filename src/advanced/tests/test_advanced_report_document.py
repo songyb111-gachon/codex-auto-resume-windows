@@ -3,7 +3,7 @@ envelope, naming this product as its writer, and the self-check every report pas
 
 The homes are reportfixtures'; golden/report/ holds, beside each body, the envelope 1.5.0's own
 `build` wrote around it (its keys in order, the format, the attribution, the note). The project's own
-reader of an arriving report is build/community_report.py, and every document here passes it.
+reader of an arriving report is scripts/build/community_report.py, and every document here passes it.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ WINDOWS = "10.0.26200"
 
 def receiver():
     spec = importlib.util.spec_from_file_location("community_report_for_document_tests",
-                                                  fixtures.ROOT / "build" / "community_report.py")
+                                                  fixtures.ROOT / "scripts" / "build" / "community_report.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -72,7 +72,7 @@ class AssemblyTests(unittest.TestCase):
                                                        "windows": WINDOWS})
 
     def test_the_project_takes_every_one_as_it_is(self):
-        """build/community_report.py, as the pull request's check runs it: nothing refused, and
+        """scripts/build/community_report.py, as the pull request's check runs it: nothing refused, and
         nothing its recomputation would change."""
         project = receiver()
         for name in fixtures.SCENARIOS:

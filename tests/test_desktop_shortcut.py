@@ -34,7 +34,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -50,7 +50,7 @@ from codex_auto_resume.commands.install import make_desktop_shortcut  # noqa: E4
 WINDOWS = os.name == "nt"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 ENGLISH = json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / "en.json").read_text(encoding="utf-8"))
@@ -979,7 +979,7 @@ class WindowTests(unittest.TestCase):
     def test_the_uninstall_from_settings_apps_knows_as_the_setup_window_does(self):
         remove = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
         self.assertIn("flow.KnowDesktopShortcut(DesktopShortcut.OursAt(home));", remove)
-        setup = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn("flow.KnowDesktopShortcut(DesktopShortcut.OursAt(home));", setup)
 
     def test_what_the_installer_printed_of_it_is_still_said_on_the_finish_page(self):

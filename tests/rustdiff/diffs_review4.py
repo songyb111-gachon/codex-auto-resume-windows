@@ -60,7 +60,7 @@ class LegacySkillLines(unittest.TestCase):
 
     def test_every_skill_command_reaches_the_core(self):
         built = core.target_dir() / "release" / "python.exe"
-        # The stub core (car-bin's car-core-proof.exe, as build/rust_legacy_bootstraps.py's PROOF_CORE): since S6.2b the
+        # The stub core (car-bin's car-core-proof.exe, as scripts/build/rust_legacy_bootstraps.py's PROOF_CORE): since S6.2b the
         # release codex-auto-resume.exe is the real core, whose setup and uninstall would act on this PC.
         core_stub = core.target_dir() / "release" / "car-core-proof.exe"
         for program in (built, core_stub):
@@ -199,7 +199,7 @@ sys.stdout.write(json.dumps(answers))
 
 
 class HomeLockSharing(PlatformBase):
-    r"""The watcher's home lock files are held so that they cannot be deleted while held: build/install/install.ps1's
+    r"""The watcher's home lock files are held so that they cannot be deleted while held: src/setup/python/install.ps1's
     Remove-HomeLocks (uninstall -Purge) deletes every `homes\*.lock` it can and counts on "a lock another installation's
     watcher holds is open and cannot be deleted". The reference opens them with os.open (the C runtime shares read and
     write, never delete); car-platform's `Held::take` opens with std's OpenOptions, which shares delete too, so the file

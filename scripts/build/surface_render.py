@@ -1,6 +1,6 @@
 """The host's render mode as the surfaces' picture maker (v0.6.27, S6.3f; P6-DESIGN 3.2, comparisons B and C).
 
-build/make_screenshots.py's surface functions and build/motion_{popup,tip,card}.py draw the popup, the icon's hover card and
+scripts/build/make_screenshots.py's surface functions and build/motion_{popup,tip,card}.py draw the popup, the icon's hover card and
 the notification card through the reference's own renderers. With the render mode asked for (`CODEX_AR_SURFACE_RENDER=1`,
 or a session handed to them) they make the same calls, with the same arguments, of the stand-ins here, which ask the C#
 surfaces (src/gui/host.sources [surface], src/gui/SurfaceRenderServe.cs) to make them: the plans are the C#'s, and every picture
@@ -23,8 +23,8 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

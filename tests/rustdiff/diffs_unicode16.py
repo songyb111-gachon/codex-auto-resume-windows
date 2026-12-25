@@ -1,7 +1,7 @@
 """The Unicode tables follow the Python the product ships: 3.14.10, Unicode 16.0.0 (REVIEW-surface S1).
 
 The reference interpreter of a run may be this PC's system 3.13.15 (Unicode 15.1.0); the product bundles 3.14.10
-(build/make_release.py PYTHON_VERSION). Every table of the Rust crates that answers a question of Python's own text
+(scripts/build/make_release.py PYTHON_VERSION). Every table of the Rust crates that answers a question of Python's own text
 (`str.isspace`, `int()`'s decimal digits, `unicodedata.bidirectional`, `str.isprintable`, `str.lower`/`casefold`, `\\w`,
 `str.isalnum`) is made by the bundled interpreter (gen_tables.py, gen_codex.py, gen_policy.py: productpy.py), and these
 diffs ask THAT interpreter, whatever runs the reference, so they hold on a 3.13 PC as on a 3.14 one:

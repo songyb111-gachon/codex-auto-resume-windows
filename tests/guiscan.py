@@ -71,9 +71,9 @@ SEPARATE = HOST + SURFACE
 #               `SettingsApp.cs` was
 #   dashboard   the navigation and its five pages - what `Dashboard.cs` was
 #   installer   the installer's window (v0.6.16): the setup programs' wizard, the Dashboard's update and the
-#               uninstall - built into the setup programs as well (build/make_setup.py)
+#               uninstall - built into the setup programs as well (scripts/build/make_setup.py)
 #   controls    the soft controls both halves are drawn with - what `Controls.cs` was
-#   generated   written by `build/make_brand.py` from the Python palette
+#   generated   written by `scripts/build/make_brand.py` from the Python palette
 #
 # `settings` and `dashboard` together are the window's own code, `window()` below. A rule about
 # what a person may write - no colour written out, no browser control, no keyboard automation -

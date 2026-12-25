@@ -18,12 +18,12 @@ signature and it is not checked at runtime - `tests/test_screenshots.py` compare
 recorded input hashes against the working tree and fails when the sources moved and the
 images did not. That is the part that could not be done by remembering.
 
-    python build/make_screenshots.py             # every picture whose inputs moved (--all: every one)
-    python build/make_screenshots.py --breathe   # then: every captured light that moves, moving
-    python build/make_screenshots.py --cards     # only the notification card's pictures
-    python build/make_screenshots.py --icon      # only the icon's motion, as a GIF
-    python build/make_screenshots.py --light     # only the status light's own picture
-    python build/make_screenshots.py --audit OUT # light and dark sheets of all four surfaces, into OUT only
+    python scripts/build/make_screenshots.py             # every picture whose inputs moved (--all: every one)
+    python scripts/build/make_screenshots.py --breathe   # then: every captured light that moves, moving
+    python scripts/build/make_screenshots.py --cards     # only the notification card's pictures
+    python scripts/build/make_screenshots.py --icon      # only the icon's motion, as a GIF
+    python scripts/build/make_screenshots.py --light     # only the status light's own picture
+    python scripts/build/make_screenshots.py --audit OUT # light and dark sheets of all four surfaces, into OUT only
 
 Run it from a checkout, on Windows, from PowerShell: launched from a POSIX shell, headless Edge
 exits at once and prints nothing. A whole regeneration is the first two lines, in that order. It
@@ -34,7 +34,7 @@ stills are drawn by the window itself, offscreen, at a pinned 150 % whatever the
 (v0.6.20, PINNED_DPI: nothing is shown on the screen), the whole window - no window has Windows' title bar
 since v0.6.24, its caption is its own - with its corners cut as a capture's are (still_job); `--capture`
 photographs real windows instead, which
-needs a monitor at 150 % as the primary and the settings window built (build/make_gui.ps1). The panel
+needs a monitor at 150 % as the primary and the settings window built (scripts/build/make_gui.ps1). The panel
 is rendered still by headless Edge, and `--breathe` then draws the window's and the panel's lights
 moving over the still (see "pictures that breathe").
 
@@ -81,9 +81,9 @@ import threading
 import time
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 from codex_auto_resume import brand, config, l10n            # noqa: E402
 from codex_auto_resume.mcp import panel as mcpui
@@ -137,17 +137,17 @@ WINDOW_INPUTS = (
     "<window sources>",
     "src/gui/app.manifest",                   # its DPI awareness, and so its size
     "assets/codex-auto-resume.ico",       # the mark in the title bar, which is captured
-    "build/capture_window.ps1",           # how much of the window is captured (--capture)
+    "scripts/build/capture_window.ps1",           # how much of the window is captured (--capture)
     # v0.6.20: how a still is drawn offscreen - the window's render job and the answers it is given. v0.6.24: with no
     # title bar kept from a capture any more (the window's caption is its own).
-    "build/motion_window.py",
+    "scripts/build/motion_window.py",
     # Whether the icon and the DPI manifest are compiled into the binary at all, and
     # which sources go into it. The two entries above it are only inputs because this
     # file passes them to the compiler.
-    "build/make_gui.ps1",
+    "scripts/build/make_gui.ps1",
     # The sample installation the window is run against, the questions the envelope asks
     # and how its answers are pinned.
-    "build/make_screenshots.py",
+    "scripts/build/make_screenshots.py",
 )
 
 # Rendered at half size and captured at twice the device scale, so the committed image is
@@ -804,7 +804,7 @@ def held_lights() -> str:
     `performance.now()`), so a capture caught each light wherever the renderer happened to be - the
     four pixels that differed between two runs of this generator. Held at 0, the picture is the
     lights' first frame, and `--breathe` draws the rest from there (F15), as it does the window's,
-    which is held at the same moment (CODEX_AR_STILL_LIGHT=0, build/capture_window.ps1).
+    which is held at the same moment (CODEX_AR_STILL_LIGHT=0, scripts/build/capture_window.ps1).
     """
     return ("<style>*,*::before,*::after{animation-play-state:paused!important;"
             "animation-delay:0s!important}</style>")
@@ -843,7 +843,7 @@ _SURFACE_RENDER = []
 
 def surface_session():
     """The host's render mode for the surface pictures (the popup, its still and light, the notification card) when
-    CODEX_AR_SURFACE_RENDER asks for it (build/surface_render.py; P6-DESIGN 3.3 B), else None: one session for the run,
+    CODEX_AR_SURFACE_RENDER asks for it (scripts/build/surface_render.py; P6-DESIGN 3.3 B), else None: one session for the run,
     closed as the run ends. The calls made of it are the ones made of the reference's renderers, with the same
     arguments."""
     import surface_render
@@ -1847,7 +1847,7 @@ def render_cards() -> list:
     and no scratch installation, only Windows' GDI+. Every other entry in the manifest is left
     as it was, so this is no substitute for a whole run when anything else moved.
 
-        python build/make_screenshots.py --cards
+        python scripts/build/make_screenshots.py --cards
     """
     records = {}
     for locale in LOCALES + EXTRA_LOCALES:
@@ -2270,9 +2270,9 @@ def breathe_frames(rgb: bytes, width: int, height: int, record: dict, where: str
 def breathe_pictures(paths=None, everything: bool = False, workers: int | None = None) -> list:
     """Draw every captured light that moves, moving, and say which pictures now move.
 
-    The second step of a whole regeneration, after `python build/make_screenshots.py`:
+    The second step of a whole regeneration, after `python scripts/build/make_screenshots.py`:
 
-        python build/make_screenshots.py --breathe
+        python scripts/build/make_screenshots.py --breathe
 
     It reads each picture's record from the manifest (its "lights"), where the first step wrote it, and draws the
     window's and the panel's pictures (CAPTURED); the popup's and the card's move already. A documentation copy is
@@ -2791,7 +2791,7 @@ def icon_render_input(drawing: str | None = None) -> str:
 def render_light_only() -> Path:
     """Only the status light's GIF: render it and pin it, leaving every other entry of the manifest as it was.
 
-        python build/make_screenshots.py --light
+        python scripts/build/make_screenshots.py --light
     """
     render_light_motion(LIGHT_MOTION_APNG)
     print("  %s  %s" % (LIGHT_MOTION_APNG.relative_to(ROOT), dimensions(LIGHT_MOTION_APNG)))
@@ -2808,7 +2808,7 @@ def render_light_only() -> Path:
 def render_icon_only() -> Path:
     """Only the icon's GIF: render it and pin it, leaving every other entry of the manifest as it was.
 
-        python build/make_screenshots.py --icon
+        python scripts/build/make_screenshots.py --icon
     """
     render_icon_motion(ICON_MOTION_APNG)
     print("  %s  %s" % (ICON_MOTION_APNG.relative_to(ROOT), dimensions(ICON_MOTION_APNG)))
@@ -2834,7 +2834,7 @@ def scratch_installation(workspace: Path, theme: str | None = None, design: str 
     (home / "app").mkdir(parents=True)
     # Only the Python core belongs in the simulated installation.
     shutil.copytree(ROOT / "src", home / "app" / "src",
-                    ignore=lambda folder, names: {"advanced", "gui", "rust"} if Path(folder) == ROOT / "src" else set())
+                    ignore=lambda folder, names: {"advanced", "gui", "rust", "setup"} if Path(folder) == ROOT / "src" else set())
     # Bundling the frozen registry data, so the window's own bridge answers as the envelope does.
     shutil.copyfile(frozen_registry().FROZEN,
                     home / "app" / "src" / "codex_auto_resume" / "data" / "codex_compat.json")
@@ -2849,7 +2849,7 @@ def scratch_installation(workspace: Path, theme: str | None = None, design: str 
         bundle.extractall(home / "runtime")
     exe = ROOT / "build" / "CodexAutoResumeSettings.exe"
     if not exe.is_file():
-        raise SystemExit("build/CodexAutoResumeSettings.exe is missing; run build/make_gui.ps1")
+        raise SystemExit("build/CodexAutoResumeSettings.exe is missing; run scripts/build/make_gui.ps1")
     shutil.copyfile(exe, home / exe.name)
     # The window loads its title-bar icon from beside itself at runtime, so a scratch
     # installation without it is photographed wearing the default Windows icon.
@@ -2967,7 +2967,7 @@ def window_dpi() -> int:
 
 def window_exe() -> Path:
     """The window the stills are drawn with offscreen: the one this run was handed, or compiled from the working tree
-    now (build/motion_window.py compile_window) into a folder of its own, removed when the process ends."""
+    now (scripts/build/motion_window.py compile_window) into a folder of its own, removed when the process ends."""
     global WINDOW_EXE
     if WINDOW_EXE is None:
         import atexit
@@ -2992,9 +2992,9 @@ def render_window_offscreen(targets: dict, theme: str | None = None, design: str
 
     The window draws itself (src/gui/WindowRender.cs, the render mode the motion pictures are drawn with): built, never
     shown and on no screen, at the pinned scale and Windows' plain text size, answered from the bridge's own replies
-    asked of the pinned scratch installation (build/motion_window.py answers - the same records, clock, registry and
+    asked of the pinned scratch installation (scripts/build/motion_window.py answers - the same records, clock, registry and
     engine the envelope is asked of) in the language this job is in, with `theme` and `design` stored; each page at
-    rest, its light at the capture's moment. Each is framed as build/capture_window.ps1 frames a capture - the
+    rest, its light at the capture's moment. Each is framed as scripts/build/capture_window.ps1 frames a capture - the
     corners cut round - and
     written where the capture wrote it. Nothing is shown on the screen, no pointer matters, and nothing of a real
     installation is read. On a 200 % laptop every picture so drawn was the committed 150 % capture, byte for byte.
@@ -3051,7 +3051,7 @@ def render_window(targets: dict, theme: str | None = None, design: str | None = 
     others are captured.
 
     Each page is captured as soon as its window says it holds still, CAPTURE_WAIT seconds at the
-    longest (build/capture_window.ps1), and what the capture said is printed beside the picture.
+    longest (scripts/build/capture_window.ps1), and what the capture said is printed beside the picture.
     """
     with tempfile.TemporaryDirectory() as name:
         workspace = Path(name)
@@ -3110,7 +3110,7 @@ def render_window(targets: dict, theme: str | None = None, design: str | None = 
                 with window_turn():
                     done = run_contained(
                         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                         "Bypass", "-File", str(ROOT / "build" / "capture_window.ps1"),
+                         "Bypass", "-File", str(ROOT / "scripts" / "build" / "capture_window.ps1"),
                          "-Exe", str(home / "CodexAutoResumeSettings.exe"),
                          "-Out", str(target), "-Wait", str(CAPTURE_WAIT), "-Arguments",
                          # The Settings page opens on the section with the most to show.
@@ -3141,7 +3141,7 @@ def render_window(targets: dict, theme: str | None = None, design: str | None = 
     return {page: dimensions(target) for page, target in targets.items()}
 
 
-# The longest a window may take to say it holds still, in seconds (build/capture_window.ps1): what
+# The longest a window may take to say it holds still, in seconds (scripts/build/capture_window.ps1): what
 # every picture waited, whatever its window was doing, until v0.6.11.
 CAPTURE_WAIT = 15
 
@@ -3790,13 +3790,13 @@ PINNED_DPI = 144
 PINNED_SCALE = PINNED_DPI / 96.0
 # The window's opening client height in logical px (src/gui/SettingsApp.cs OpeningHeight): a still's whole height.
 OPENING_HEIGHT = 618
-# The corners Windows rounds a window with at 96 DPI, which build/capture_window.ps1 cuts a capture's round with (8 px at
+# The corners Windows rounds a window with at 96 DPI, which scripts/build/capture_window.ps1 cuts a capture's round with (8 px at
 # the window's DPI): a still drawn offscreen is cut the same.
 STILL_CORNER = 8
 
 
 def still_radius(dpi: int) -> int:
-    """The corners' radius at `dpi`, as build/capture_window.ps1 rounds it."""
+    """The corners' radius at `dpi`, as scripts/build/capture_window.ps1 rounds it."""
     return int(round(STILL_CORNER * dpi / 96.0))
 
 
@@ -3910,7 +3910,7 @@ def window_targets(locale: str) -> dict:
 
 
 # ------------------------------------------------------------------ the audit sheets
-# `python build/make_screenshots.py --audit OUT [--before DIR] [--locale L]`, since v0.6.10. For
+# `python scripts/build/make_screenshots.py --audit OUT [--before DIR] [--locale L]`, since v0.6.10. For
 # developers; nothing it makes is published.
 #
 # Every committed picture is light, by the user's choice ("대부분의 이미지는 화이트모드만 해"), so
@@ -4125,14 +4125,14 @@ def audit_main(argv) -> int:
 # fifteen seconds each, then the panels, the popups, the cards and the motions - which took a
 # quarter of an hour on a busy machine. A job is the pictures one call draws together: one locale's
 # window pages, from their one scratch installation, one panel, one popup, one locale's cards, the
-# icon's motion or the light's. Each runs in a process of its own, `python build/make_screenshots.py
+# icon's motion or the light's. Each runs in a process of its own, `python scripts/build/make_screenshots.py
 # --job ...`, with the language set as the run one after another set it by then and the process
 # aware of the display's scaling, as `window_record` had made that run's before anything was drawn
 # in it. So what one job patches for the length of a call - the clock, the environment, the modules
 # a compatibility report is made with - no other job can see, and each picture is drawn by exactly
 # the code, in exactly the state, it was drawn in before. The windows may be captured side by side too,
 # WINDOWS_AT_ONCE at a time on the whole machine (`--windows N`; one unless it says): each language has its
-# installation, PrintWindow draws a window another one covers, and build/capture_window.ps1 takes the moment
+# installation, PrintWindow draws a window another one covers, and scripts/build/capture_window.ps1 takes the moment
 # of capture one at a time.
 #
 # And only what is stale is drawn (`stale`). A job whose inputs are, in the manifest, what the
@@ -4194,11 +4194,11 @@ def job_inputs(job: dict) -> list:
     """The manifest's inputs a job's pictures are drawn from, the generator among them."""
     kind, locale, design = job["kind"], job.get("locale"), job.get("design")
     if kind in ("icon", "light"):
-        return ["build/make_screenshots.py", "<%s motion>" % kind]
+        return ["scripts/build/make_screenshots.py", "<%s motion>" % kind]
     named = locale if design is None else "%s:%s" % (locale, design)
     if kind == "window":
         return list(WINDOW_INPUTS) + ["<bridge envelope:%s>" % named]
-    return ["build/make_screenshots.py", "<%s render:%s>" % (kind, named)]
+    return ["scripts/build/make_screenshots.py", "<%s render:%s>" % (kind, named)]
 
 
 def manifest_key(path) -> str:
@@ -4530,7 +4530,7 @@ def main(argv=None) -> int:
     MANIFEST.write_text(json.dumps({
         "_comment": [
             "What the committed screenshots were rendered from. Written by",
-            "build/make_screenshots.py and checked by tests/test_screenshots.py, which",
+            "scripts/build/make_screenshots.py and checked by tests/test_screenshots.py, which",
             "fails when these inputs no longer match the working tree - that is, when",
             "the screenshots are stale. Regenerate them rather than editing this file.",
             "\"lights\" is what each picture holds of the status light, which",
@@ -4553,7 +4553,7 @@ def main(argv=None) -> int:
         "lights": {named(path): record for path, record in sorted(lights.items(), key=lambda item: named(item[0]))},
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("manifest       : %s" % shown_path(MANIFEST))
-    print("then           : python build/make_screenshots.py --breathe")
+    print("then           : python scripts/build/make_screenshots.py --breathe")
     return 0
 
 

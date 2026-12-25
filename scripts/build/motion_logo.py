@@ -17,7 +17,7 @@ rim in every frame. One whole loop, so it repeats without a seam.
 
 Drawn at 192 px - shown at width 96, two device pixels to one - as RGBA, its rounded corners clear.
 
-    python -X utf8 build/make_motion.py logo-light logo-dark
+    python -X utf8 scripts/build/make_motion.py logo-light logo-dark
 """
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ import math
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -142,5 +142,5 @@ def render_input(plan: dict) -> str:
     parts = [json.dumps(plan, sort_keys=True), shots.icon_drawing(),
              "\n".join(sorted(shots.reached_definitions(package, (("brand", "icon_render"), ("ui.tray", "icon_turn"),
                                                                   ("brand", "_breath"))))),
-             repr(logo_rim(True)), shots.input_digest(Path(__file__)), shots.input_digest(ROOT / "build" / "make_social.py")]
+             repr(logo_rim(True)), shots.input_digest(Path(__file__)), shots.input_digest(ROOT / "scripts" / "build" / "make_social.py")]
     return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()

@@ -15,10 +15,10 @@ The headline is the README's opening sentence, deliberately: this card is what a
 result and an unfurled link show, and a card whose first sentence differs from the page's
 is two different products to whoever is skimming.
 
-Run: python build/make_social.py
+Run: python scripts/build/make_social.py
 
 It writes the page and then rasterises it with Microsoft Edge headless - the same renderer
-build/make_screenshots.py uses for the Codex panel - so the committed picture cannot drift
+scripts/build/make_screenshots.py uses for the Codex panel - so the committed picture cannot drift
 from the palette, the mark or the sentence without somebody running this. Pass --page-only
 to write the HTML and stop, which is what to do on a machine with no Chromium.
 
@@ -27,7 +27,7 @@ moving exactly as the notification-area icon moves while the product is watching
 of the head, then a sweep out clockwise along the white stroke and back - one whole cycle of it,
 22 s, looping forever. The motion is not drawn here: it is the icon's own curve (ui.tray.icon_turn
 for the sweep, brand._breath over the monitoring breath for the tint), sampled every 25 ms as the
-README's moving logo samples it (build/motion_logo.py: cycle, moment, tint) - the same curve as the
+README's moving logo samples it (scripts/build/motion_logo.py: cycle, moment, tint) - the same curve as the
 tray's, only denser than the tray's timer can afford (the maintainer, 2026-10-18: "그 소셜 프리뷰도
 새로"). Every picture of the head is Edge's, from the card's own page with the head's circle placed
 at that sample's angle and tinted - a sprite sheet of the card clipped round the mark, in a few
@@ -54,9 +54,9 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 from codex_auto_resume import brand      # noqa: E402
 

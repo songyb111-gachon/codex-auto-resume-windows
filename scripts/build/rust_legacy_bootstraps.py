@@ -1,7 +1,7 @@
 """Prove that every published Python updater takes a Rust-shaped archive (D9), by one of its two means.
 
   (a) The compatibility entry: every bootstrap from v0.5.2 names the archive the build wrote and accepts it with its own
-      Test-Archive, exactly as build/legacy_bootstraps.py holds the Python release (that module's `check`, unchanged).
+      Test-Archive, exactly as scripts/build/legacy_bootstraps.py holds the Python release (that module's `check`, unchanged).
       It then runs the archive's install\\install.ps1 - the migration, seat S8.2's.
   (b) The setup handover: a bootstrap that knows setup-handover.json (Read-SetupHandover, the v0.6.26 final's) holds the
       archive to its Test-Archive first, because the archive carries install/install.ps1 and payload/runtime/python.exe
@@ -23,8 +23,8 @@ asked once, under the tag's name - so the check holds both before the tag is fet
 own function definitions run, from git, in Windows PowerShell 5.1 as the settings window starts them, with no network
 and against nothing but the archives and a temporary folder: no installation, no registry, nothing started.
 
-    python build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref v0.6.26
-    python build/rust_legacy_bootstraps.py --entry-from src/rust/target/release      # (c) alone, from a cargo build
+    python scripts/build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref v0.6.26
+    python scripts/build/rust_legacy_bootstraps.py --entry-from src/rust/target/release      # (c) alone, from a cargo build
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ import sys
 import tempfile
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -309,7 +309,7 @@ def run(dist: Path, version: str, refs=(), entry: bool = True, already: list | N
     advanced = dist / rust_release.archive_name("advanced", version)
     for archive in (standard, advanced):
         if not archive.is_file():
-            raise SystemExit("missing %s - build it with build/rust_release.py" % archive)
+            raise SystemExit("missing %s - build it with scripts/build/rust_release.py" % archive)
     tags = legacy.published(ROOT, version)
     if not tags:
         raise SystemExit("no tag from v0.5.2 on is in this checkout; fetch the tags (fetch-depth: 0)")

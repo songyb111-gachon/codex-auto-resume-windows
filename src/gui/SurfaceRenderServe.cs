@@ -3,8 +3,8 @@
 //
 // A job with "serve": true is not a list of cases: the render mode reads one call per line (JSON) from its standard
 // input and answers each on its standard output, one line each, until the input ends. The calls are the ones the
-// reference's picture makers make of its renderers - build/make_screenshots.py's surface functions and
-// build/motion_{popup,tip,card}.py, retargeted through build/surface_render.py - on objects this side keeps:
+// reference's picture makers make of its renderers - scripts/build/make_screenshots.py's surface functions and
+// build/motion_{popup,tip,card}.py, retargeted through scripts/build/surface_render.py - on objects this side keeps:
 //
 //   open_renderer {theme, design, contrast, lone, letters}           -> {"renderer": h}       (popup.Renderer / TipRenderer)
 //   (every call on a renderer may name theme, design, contrast, lone and letters again: the look it is drawn in)

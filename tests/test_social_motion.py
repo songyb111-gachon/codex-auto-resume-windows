@@ -1,8 +1,8 @@
 """The social preview's motion: one cycle of the watching icon's motion on the card, as an APNG, under 1 MB.
 
-build/make_social.py writes docs/images/social-preview-motion.png: an animated PNG whose default image is the
+scripts/build/make_social.py writes docs/images/social-preview-motion.png: an animated PNG whose default image is the
 still card's PNG itself, and whose later frames are only the head's changed rectangle, the icon's own curve
-sampled every 25 ms (ui.tray.icon_turn and the monitoring breath, as build/motion_logo.py samples it). These tests read what it wrote with a reader of their own, written from the PNG
+sampled every 25 ms (ui.tray.icon_turn and the monitoring breath, as scripts/build/motion_logo.py samples it). These tests read what it wrote with a reader of their own, written from the PNG
 and APNG specifications and sharing no code with the writer - chunks, CRCs, sequence numbers, inflate, the five
 row filters, dispose - and hold it to what the maintainer asked: the mark moving as the real icon moves, looping
 forever, every pixel kept (no palette and no dither, which a GIF had needed), frame 1 the card exactly.
@@ -26,7 +26,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import make_social        # noqa: E402
 from codex_auto_resume import brand     # noqa: E402

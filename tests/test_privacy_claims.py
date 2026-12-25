@@ -62,7 +62,7 @@ COURIER_HOSTS = re.compile(r"^https://(?:api\.telegram\.org/bot|status\.openai\.
                            # v0.6.22: the loopback web view's own address, formed where it is served from.
                            r"|^http://%s:%d/$")
 # Read by the URL test since it reads every shipped tree (audit4 D4, E7), and found there on 2026-11-23:
-# - the window's and the setup program's manifests (src/gui/app.manifest, build/setup/setup.manifest) name the XML namespaces
+# - the window's and the setup program's manifests (src/gui/app.manifest, src/setup/window/setup.manifest) name the XML namespaces
 #   of Windows' settings by their http:// names. A namespace is a name Windows compares; nothing fetches it.
 #   The watcher host's manifest (src/gui/host.manifest, seat memfix2 for v0.6.27-beta.8) names the 2020 one for its heapType,
 #   the segment heap that hands back the memory a tick's reads used; it too is a name, compared and never fetched.
@@ -161,7 +161,9 @@ def tracked(pattern: str):
         return [ROOT / name for name in srcscan.tracked() if (ROOT / name).is_file()]
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", pattern],
                              capture_output=True, text=True, encoding="utf-8").stdout
-    return [ROOT / name for name in listing.split() if (ROOT / name).is_file()]
+    return [ROOT / name for name in listing.split()
+            if (pattern not in ("scripts/*", "scripts/*.py") or not name.startswith("scripts/build/"))
+            and (ROOT / name).is_file()]
 
 
 class CodePropertyTests(unittest.TestCase):
@@ -188,7 +190,7 @@ class CodePropertyTests(unittest.TestCase):
         # bootstrap - which is the whole point of the bootstrap - and, in the advanced
         # edition, the courier's files that send (COURIER_REACHING, v0.6.20).
         reaching = set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+        for path in (tracked("scripts/*") + tracked("src/setup/python/*") + tracked("src/*") + tracked("src/gui/*")
                      + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             try:
                 text = path.read_text(encoding="utf-8")
@@ -207,7 +209,7 @@ class CodePropertyTests(unittest.TestCase):
         """B14 for the standard edition - nothing listens - and, in the advanced edition, one file (v0.6.22): the
         loopback API. SECURITY.md says so, and fails here the day a second file opens a listening socket."""
         listening = set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+        for path in (tracked("scripts/*") + tracked("src/setup/python/*") + tracked("src/*") + tracked("src/gui/*")
                      + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             if path.suffix.lower() not in (".py", ".ps1", ".psm1", ".cs", ".cmd", ".bat"):
                 continue
@@ -226,7 +228,7 @@ class CodePropertyTests(unittest.TestCase):
         each --hostname, written out or as its HOST - is github.com. (A statement a person reads may
         name gh.exe; only code can start it.)"""
         naming, hosts = set(), set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+        for path in (tracked("scripts/*") + tracked("src/setup/python/*") + tracked("src/*") + tracked("src/gui/*")
                      + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             if path.suffix.lower() not in (".py", ".ps1", ".psm1", ".cs", ".cmd", ".bat"):
                 continue

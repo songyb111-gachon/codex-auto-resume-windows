@@ -1,6 +1,6 @@
 """The standard window holds nothing of the Dashboard's Advanced features page.
 
-Built as a release builds each (build/make_gui.ps1), the standard executable holds none of the overlay's names or
+Built as a release builds each (scripts/build/make_gui.ps1), the standard executable holds none of the overlay's names or
 literals, which the advanced one holds - the release audit's own check (d), with the repository's real advanced
 tree; and the standard window from a tree without src/advanced/gui at all is the same file, byte for byte.
 
@@ -21,15 +21,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from advancedcase import ROOT  # noqa: E402
 
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import edition_audit  # noqa: E402
 from pagecase import CSC, POWERSHELL, WINDOW  # noqa: E402
 
 
 class StandardWindowTests(unittest.TestCase):
-    """The standard window holds nothing of the page: built as a release builds each (build/make_gui.ps1), the
+    """The standard window holds nothing of the page: built as a release builds each (scripts/build/make_gui.ps1), the
     standard executable holds none of the overlay's names or literals, which the advanced one holds - the release
     audit's own check (d), with the repository's real advanced tree."""
 
@@ -41,12 +41,12 @@ class StandardWindowTests(unittest.TestCase):
         root = cls.work / "root"
         shutil.copytree(ROOT / "src" / "gui", root / "src" / "gui")
         shutil.copytree(ROOT / "src" / "advanced" / "gui", root / "src" / "advanced" / "gui")
-        for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
-                     "build/normalize_pe.py", "build/gui_stamp.py"):
+        for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "scripts/build/make_gui.ps1",
+                     "scripts/build/normalize_pe.py", "scripts/build/gui_stamp.py"):
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, root / name)
         cls.runs = [subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                                    "-File", str(root / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
+                                    "-File", str(root / "scripts" / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
                                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
                     for arguments in ((), ("-Edition", "advanced"))]
         cls.root = root
@@ -58,7 +58,7 @@ class StandardWindowTests(unittest.TestCase):
     def setUp(self):
         for run in self.runs:
             if run.returncode != 0:
-                self.fail("build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
+                self.fail("scripts/build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
         self.standard = (self.root / "build" / WINDOW).read_bytes()
         self.advanced = (self.root / "build" / "advanced" / WINDOW).read_bytes()
         self.launcher = (self.root / "build" / "codex-auto-resume-mcp.exe").read_bytes()
@@ -81,11 +81,11 @@ class StandardWindowTests(unittest.TestCase):
         bare = self.work / "bare"
         shutil.copytree(self.root, bare, ignore=shutil.ignore_patterns("build"))
         shutil.rmtree(bare / "src" / "advanced")
-        (bare / "build").mkdir()
+        (bare / "scripts" / "build").mkdir(parents=True)
         for name in ("make_gui.ps1", "normalize_pe.py", "gui_stamp.py"):
-            shutil.copyfile(self.root / "build" / name, bare / "build" / name)
+            shutil.copyfile(self.root / "scripts" / "build" / name, bare / "scripts" / "build" / name)
         run = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                              "-File", str(bare / "build" / "make_gui.ps1"), "-Root", str(bare)],
+                              "-File", str(bare / "scripts" / "build" / "make_gui.ps1"), "-Root", str(bare)],
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
         self.assertEqual(run.returncode, 0, (run.stderr or run.stdout)[-2000:])
         self.assertEqual((bare / "build" / WINDOW).read_bytes(), self.standard)

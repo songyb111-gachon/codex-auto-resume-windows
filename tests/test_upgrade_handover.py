@@ -28,9 +28,9 @@ import shutil
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "build" / "install" / "install.ps1"
+INSTALL = ROOT / "src" / "setup" / "python" / "install.ps1"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-LAUNCHERS = [ROOT / "build" / "install" / "Install.cmd", ROOT / "build" / "install" / "Uninstall.cmd"]
+LAUNCHERS = [ROOT / "src" / "setup" / "python" / "Install.cmd", ROOT / "src" / "setup" / "python" / "Uninstall.cmd"]
 
 
 class LauncherPathTests(unittest.TestCase):

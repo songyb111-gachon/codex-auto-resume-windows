@@ -1,8 +1,8 @@
-"""The install motion pictures' plans (build/motion/install-*.json) and their generator (build/make_install_motion.py).
+"""The install motion pictures' plans (build/motion/install-*.json) and their generator (scripts/build/make_install_motion.py).
 
 A plan says, on one clock, what a person does in the setup program's window and what the installer prints: these hold
 its shape and pacing to the README motion's rhythm, its pages to a first installation's in the window's order, its
-lines to the ones the Rust installer (build/rust_install/install.ps1, from v0.6.27) prints, in the order it prints
+lines to the ones the Rust installer (src/setup/rust/install.ps1, from v0.6.27) prints, in the order it prints
 them, each moving the window's bar as the window reads it - and the picture-build shim out of everything that is
 shipped. Pure Python: nothing is compiled or drawn here (tests/test_install_motion_window.py compiles and drives
 the window).
@@ -19,7 +19,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -30,8 +30,8 @@ import motion_plan  # noqa: E402
 
 FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 # The installer a release ships from v0.6.27: the Rust one, whose setup and health check are the core's (car-bin).
-INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
-SETUP_CS = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
+SETUP_CS = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
 # The one line the setup program prints itself, before install.ps1 runs (Setup.cs, InstallFrom).
 SETUP_LINE = "Codex Auto Resume setup: unpacking "
 # The setup window's progress lines, `progress: <step> <done>/<total>`: real counts the installer prints inside a step
@@ -396,7 +396,7 @@ class ShippedTests(unittest.TestCase):
         self.assertNotIn("InstallerRender", (ROOT / "src" / "gui" / "window.sources").read_text(encoding="utf-8"))
         self.assertNotIn(motion.SHIM, make_setup.window_sources())
         self.assertNotIn(motion.SHIM, (make_setup.SOURCE, make_setup.WINDOW))
-        for name in ("build/make_setup.py", "build/make_gui.ps1", "build/make_release.py"):
+        for name in ("scripts/build/make_setup.py", "scripts/build/make_gui.ps1", "scripts/build/make_release.py"):
             with self.subTest(name):
                 self.assertNotIn("InstallerRender", (ROOT / name).read_text(encoding="utf-8"))
 
@@ -407,7 +407,7 @@ class ShippedTests(unittest.TestCase):
         def caught(arguments, **_kwargs):
             seen.extend(arguments)
             return subprocess.CompletedProcess(arguments, 1, b"", b"stopped by the test")
-        archive = ROOT / "build" / "motion" / "install-en.json"          # any file: it is only read
+        archive = ROOT / "scripts" / "build" / "motion" / "install-en.json"          # any file: it is only read
         with mock.patch.object(make_setup, "compiler", return_value=Path("csc.exe")), \
                 mock.patch.object(make_setup.subprocess, "run", side_effect=caught), \
                 mock.patch.object(make_setup, "normalize_pe"):
@@ -421,7 +421,7 @@ class ShippedTests(unittest.TestCase):
 
     def test_the_shim_is_not_a_gui_source_and_is_compiled_only_by_the_generator(self):
         self.assertFalse((ROOT / "src" / "gui" / Path(motion.SHIM).name).exists())
-        users = [path.name for path in list((ROOT / "build").glob("*.py")) + list((ROOT / "build").glob("*.ps1"))
+        users = [path.name for path in list((ROOT / "scripts" / "build").glob("*.py")) + list((ROOT / "scripts" / "build").glob("*.ps1"))
                  + list((ROOT / "scripts").glob("*.py")) if "InstallerRender" in path.read_text(encoding="utf-8")]
         self.assertEqual(users, ["make_install_motion.py"])
 
@@ -479,9 +479,9 @@ class MadeTests(unittest.TestCase):
                 recorded = manifest["images"].get(plan["output"])
                 self.assertIsNotNone(recorded, "%s is not in %s" % (plan["output"], motion.MANIFEST.name))
                 self.assertEqual(recorded["sha256"], hashlib.sha256(output.read_bytes()).hexdigest(),
-                                 "the picture is not the one made: run build/make_install_motion.py")
+                                 "the picture is not the one made: run scripts/build/make_install_motion.py")
                 self.assertEqual(manifest["inputs"].get("<install-motion:%s>" % name), motion.render_input(plan),
-                                 "what %s is made from moved: run build/make_install_motion.py" % plan["output"])
+                                 "what %s is made from moved: run scripts/build/make_install_motion.py" % plan["output"])
                 self.assertLessEqual(recorded["bytes"], plan["budget"]["cap"])
                 self.assertTrue(manifest["fidelity"] and all(result["passed"] for result in manifest["fidelity"].values()),
                                 "it was made from a window that is not the captured one")
@@ -495,8 +495,8 @@ class MadeTests(unittest.TestCase):
         moved["scenes"][0]["steps"][0]["hold"] += 100
         self.assertNotEqual(motion.render_input(moved), before)
         real = shots.input_digest
-        for path in ("src/gui/InstallerWindow.cs", "build/setup/SetupWindow.cs", "src/codex_auto_resume/locales/en.json",
-                     motion.SHIM, "build/motion_compose.py"):
+        for path in ("src/gui/InstallerWindow.cs", "src/setup/window/SetupWindow.cs", "src/codex_auto_resume/locales/en.json",
+                     motion.SHIM, "scripts/build/motion_compose.py"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):
                 self.assertNotEqual(motion.render_input(plan), before)

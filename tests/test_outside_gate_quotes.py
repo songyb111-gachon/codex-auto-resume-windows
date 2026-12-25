@@ -23,7 +23,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = {"install.ps1": ROOT / "build" / "install" / "install.ps1", "bootstrap.ps1": ROOT / "scripts" / "bootstrap.ps1"}
+SCRIPTS = {"install.ps1": ROOT / "src" / "setup" / "python" / "install.ps1", "bootstrap.ps1": ROOT / "scripts" / "bootstrap.ps1"}
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CURLY = "\u2019"

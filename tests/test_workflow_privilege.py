@@ -169,7 +169,7 @@ class ReleaseAttestationTests(unittest.TestCase):
     (docs/VERIFY.md). Until v0.6.11 nothing asserted that the step making it exists - only that
     the build job could not make one - and two editions are what made that worth closing: a
     second archive is a second subject, and a step naming only the first would publish the
-    other unattested with every check green. The setup programs (build/make_setup.py) are two more.
+    other unattested with every check green. The setup programs (scripts/build/make_setup.py) are two more.
     """
 
     ARCHIVES = ("STANDARD_ZIP", "ADVANCED_ZIP")
@@ -523,7 +523,7 @@ class CommunityReportPrivilegeTests(unittest.TestCase):
 
     def setUp(self):
         self.source = text("community-report.yml")
-        self.check = (ROOT / "build" / "community_check.py").read_text(encoding="utf-8")
+        self.check = (ROOT / "scripts" / "build" / "community_check.py").read_text(encoding="utf-8")
 
     def test_the_only_trigger_is_pull_request_target_on_main(self):
         on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
@@ -564,7 +564,14 @@ class CommunityReportPrivilegeTests(unittest.TestCase):
     def test_it_runs_no_suite_and_only_the_bases_check(self):
         self.assertNotIn("unittest", self.source)
         runs = re.findall(r"(?m)^\s*run: (?!\|)(.+)$", self.source)
-        self.assertEqual(runs, ["python build/community_check.py"])
+        self.assertEqual(runs, [])
+        judge = self.source[self.source.index("- name: Judge the report"):]
+        command = judge.split("run: |", 1)[1].strip().splitlines()
+        self.assertEqual([line.strip() for line in command], [
+            'tool="scripts/build/community_check.py"',
+            'if [ ! -f "$tool" ]; then tool="build/community_check.py"; fi',
+            'python "$tool"',
+        ])
         self.assertIn("PYTHONPATH: src", self.source)
         self.assertNotIn("git checkout", self.source)
         self.assertNotIn("git switch", self.source)
@@ -697,7 +704,12 @@ class CommunityFilePrivilegeTests(unittest.TestCase):
         for name, block in self.plan_steps.items():
             if "python " in block:
                 with self.subTest(name):
-                    self.assertRegex(block, r"run: python build/community_file\.py (unseen|choose|plan) --queue ")
+                    command = block.split("run: |", 1)[1].strip().splitlines()
+                    self.assertEqual(len(command), 3)
+                    self.assertEqual(command[0].strip(), 'tool="scripts/build/community_file.py"')
+                    self.assertEqual(command[1].strip(),
+                                     'if [ ! -f "$tool" ]; then tool="build/community_file.py"; fi')
+                    self.assertRegex(command[2].strip(), r'^python "\$tool" (unseen|choose|plan) --queue ')
                     self.assertIn("PYTHONPATH: src", block)
         self.assertNotIn("python", self.write)
         self.assertNotIn("setup-python", self.write)

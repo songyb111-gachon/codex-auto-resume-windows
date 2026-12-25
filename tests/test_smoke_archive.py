@@ -1,4 +1,4 @@
-"""build/smoke_archive.py cannot reach this machine's user-wide registrations.
+"""scripts/build/smoke_archive.py cannot reach this machine's user-wide registrations.
 
 Up to v0.6.4 the archive smoke test ran `install` and `uninstall` against the real current
 user: with notifications on, `install` writes the notification identity, the Start Menu
@@ -34,7 +34,7 @@ import source_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-SCRIPT = ROOT / "build" / "smoke_archive.py"
+SCRIPT = ROOT / "scripts" / "build" / "smoke_archive.py"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 

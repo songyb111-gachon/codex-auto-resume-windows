@@ -1,13 +1,13 @@
 """A compatibility report from someone else, read as the untrusted document it is.
 
 Four readers share this file: the pull-request check that judges a report as it arrives
-(build/community_check.py, which .github/workflows/community-report.yml runs from main's own
+(scripts/build/community_check.py, which .github/workflows/community-report.yml runs from main's own
 copy), the filer that files an accepted one with no step by the maintainer
-(build/community_file.py, run by .github/workflows/community-file.yml), the tests that hold the
+(scripts/build/community_file.py, run by .github/workflows/community-file.yml), the tests that hold the
 reports already filed (tests/test_reported_data.py), and the maintainer's tool, which imports this
 file from main rather than keeping a copy, so the index, the README and the counts are written by
 one implementation whoever files. It is not shipped: build/ never enters a release
-(build/make_release.py), so nothing here runs on anyone's machine, and it has no network code.
+(scripts/build/make_release.py), so nothing here runs on anyone's machine, and it has no network code.
 
 The format is `codex-auto-resume-compat-evidence/1`, the maintainer's own evidence format, as
 codex-compat-reporter writes it - and, from v0.6.14, as the product writes it itself in the
@@ -56,7 +56,7 @@ import re
 import sys
 import time
 
-_SRC = str(Path(__file__).resolve().parents[1] / "src")
+_SRC = str(Path(__file__).resolve().parents[2] / "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
@@ -109,7 +109,7 @@ CAPABILITY_KEYS = frozenset({"confirmed", "missed", "last_confirmed", "level"})
 # What a report may carry beside those (codex-compat-reporter 1.5.4 on): `advanced_records`, the records an advanced-edition
 # feature carried by a route of its own, with RECORD_KEYS each, counted apart as the advanced edition's Reported and never
 # read by recompute(); and `credit`, the sender's own choice to be named in the contributors list - a boolean, never a
-# name: the login credited is the pull request's author as GitHub reports it (build/community_file.py credit_files).
+# name: the login credited is the pull request's author as GitHub reports it (scripts/build/community_file.py credit_files).
 OPTIONAL_KEYS = frozenset({"advanced_records", "credit"})
 
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}")
@@ -146,7 +146,7 @@ COUNTS_COMMENT = [
     "Reported: other people's filed compatibility reports, counted per Codex version.",
     "src/codex_auto_resume/compat/reported.py reads this file only to show the counts. Nothing",
     "that decides reads it, and it is not the compatibility data: codex_compat.json carries",
-    "no counts. Written from docs/evidence/community/index.json by build/community_report.py",
+    "no counts. Written from docs/evidence/community/index.json by scripts/build/community_report.py",
     "project(), whether the filer or the maintainer's tool files, and",
     "tests/test_reported_data.py holds it equal to that index. Each report counts as worked,",
     "failed, neither, or both at once, so worked + failed - both + neither = reports: one",
@@ -640,7 +640,7 @@ def build_readme(index) -> str:
         for version, said in advanced:
             lines.append("| `%s` | %d | %d | %d | %d | %d |" % (version, said["reports"], said["worked"],
                                                                said["failed"], said["neither"], said["both"]))
-    lines += ["", "Written by build/community_report.py whenever a report is filed or withdrawn - by"
+    lines += ["", "Written by scripts/build/community_report.py whenever a report is filed or withdrawn - by"
               " .github/workflows/community-file.yml, or by the maintainer's tool - from index.json."
               " Do not edit it by hand: tests/test_reported_data.py holds it equal to what that code"
               " writes.", ""]

@@ -38,7 +38,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -702,7 +702,7 @@ class SourceTests(unittest.TestCase):
             self.assertIn("HeaderTrace.On", source[max(0, at - 400):at], source[at - 200:at + 80])
         self.assertIn('if (write != null) write("the column headers\' paints (%s)", text);' % TRACE, trace)
         # Written through the settings window, which hands the trace its page names and errors.log; the controls (SoftList
-        # among them) are built into the setup program's window without it (build/make_setup.py GROUPS).
+        # among them) are built into the setup program's window without it (scripts/build/make_setup.py GROUPS).
         self.assertIn("SoftList.TraceThrough(SettingsForm.PageOfAny, Trace);", guiscan.member_body("UiFaults", "Follow"))
         code = "\n".join(line for line in source.splitlines() if not line.strip().startswith("//"))
         self.assertNotIn("UiFaults", code)

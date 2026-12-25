@@ -36,8 +36,8 @@ the `src/rust/` workspace: its build goes to `src/rust/target` and its lock is `
 ## The reference's Python (`refpython.py`)
 
 The reference runs on the runtime the product ships, not on whatever `sys.executable` is. v0.6.26 bundles the
-embeddable CPython **3.14.10** (`build/make_release.py` `PYTHON_VERSION`, pinned by `PYTHON_SHA256` and
-`build/runtime_keep.json`); a person may choose python.org's newer one. Python's behaviour moves between versions (json's
+embeddable CPython **3.14.10** (`scripts/build/make_release.py` `PYTHON_VERSION`, pinned by `PYTHON_SHA256` and
+`scripts/build/runtime_keep.json`); a person may choose python.org's newer one. Python's behaviour moves between versions (json's
 nesting depth, `ntpath.realpath` and a junction, Unicode tables, SQLite), and a reference on another Python hides every
 such place.
 
@@ -63,7 +63,7 @@ that starts the reference itself.
 Where the zip comes from (never a fetch of this harness's own): `CODEX_AR_RUNTIME_ZIP`, else this checkout's `build/cache/`,
 else the `build/cache/` of another worktree of the repository (the cache is not tracked); its sha256 is checked against
 `make_release.PYTHON_SHA256` every time. **On CI** a zip found nowhere is fetched by `make_release.fetch_runtime()` itself
-(`python build/make_release.py` downloads and checks it into `build/cache/` the same way; an `actions/cache` step on
+(`python scripts/build/make_release.py` downloads and checks it into `build/cache/` the same way; an `actions/cache` step on
 `build/cache` could keep it between runs); off CI a missing zip is an error that says where it looked, and `run.py` exits 2.
 
 The twin check (`reftwin.py`): a diff stops at its first mismatch, and a mismatch between Rust and one Python says
@@ -174,7 +174,7 @@ Each reply line equals `json.dumps({"id": n, "reply": {"ok": true, "value": <the
 
 `python -X utf8 tests/rustdiff/run.py -k Brand -k CssDiff -k PaletteDiff -k LightDiff -k MarkDiff -k ShapeDiff -k DaysDiff
 -k TrayDiff` (8 tests, about 20 s). src/gui/Brand.cs from car-brand's `make_brand::render()` is the committed file (`git show
-HEAD:src/gui/Brand.cs`, LF) and the tag's own `build/make_brand.py` `render()`, byte for byte (149,471 bytes); every function
+HEAD:src/gui/Brand.cs`, LF) and the tag's own `scripts/build/make_brand.py` `render()`, byte for byte (149,471 bytes); every function
 of brand/css.py, and the brand functions the panel, the popup and the window read, over about 88,000 generated cases,
 floats by their JSON text. The tables are the tag's, written by `gen_brand.py --write` (`--check` says whether
 `car-brand/src/tables_gen.rs` is stale). Two of Python's `math` functions are not Rust's: `math.hypot` is CPython's own

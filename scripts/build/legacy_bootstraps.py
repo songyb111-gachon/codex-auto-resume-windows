@@ -23,7 +23,7 @@ within its edition.
 
 Run in the release build job after the archives are built, with the tags fetched:
 
-    python build/legacy_bootstraps.py [--dist build/dist]
+    python scripts/build/legacy_bootstraps.py [--dist build/dist]
 
 The old code runs in Windows PowerShell 5.1, which is what the settings window starts it with.
 tests/test_legacy_bootstraps.py runs the same checks on archives made for the purpose.
@@ -40,7 +40,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -273,13 +273,13 @@ def readers(bootstraps, version: str) -> dict:
 
 # v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: every published bootstrap
-# held to the Rust-shaped archives, handed the rest of the line as it is (build/rust_legacy_bootstraps.py). Without
+# held to the Rust-shaped archives, handed the rest of the line as it is (scripts/build/rust_legacy_bootstraps.py). Without
 # --rust nothing here changed.
 RUST = "--rust"
 
 
 def rust(argv: list) -> int:
-    """The Rust payload's step: build/rust_legacy_bootstraps.py's main, given `argv` without --rust."""
+    """The Rust payload's step: scripts/build/rust_legacy_bootstraps.py's main, given `argv` without --rust."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)

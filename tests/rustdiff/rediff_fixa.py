@@ -24,7 +24,7 @@ FOLLOWED = ("src/codex_auto_resume/config.py", "src/codex_auto_resume/store/sess
             "src/codex_auto_resume/control/seen.py", "src/codex_auto_resume/control/actions.py",
             "src/codex_auto_resume/codex/history.py", "src/codex_auto_resume/codex/rollout.py",
             "src/codex_auto_resume/codex/appserver.py", "src/codex_auto_resume/checkup.py",
-            "src/codex_auto_resume/runtime/health.py", "scripts/watcher_launcher.py", "build/install/install.ps1")
+            "src/codex_auto_resume/runtime/health.py", "scripts/watcher_launcher.py", "src/setup/python/install.ps1")
 BASE = "v0.6.26"
 DIFFS = ("diffs_fixa", "diffs_watcher_loop", "diffs_watcher_launcher", "diffs_bridge_acting", "diffs_classify_failures",
          "diffs_classify_policy", "diffs_settings_files", "diffs_leaves_config", "diffs_codex_homes",

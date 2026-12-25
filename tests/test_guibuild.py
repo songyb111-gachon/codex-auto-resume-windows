@@ -4,7 +4,7 @@ What it may serve (a compile of the whole window, one /out:, nothing written or 
 csc (the host built twice by test_reproducible, a probe's own program, a compile writing a pdb), that its key follows
 every input and not the /out: folder, that a hit hands back a copy and the CompletedProcess the compile gave, that a
 failed compile is never kept, that the part's next worker finds what the first kept - and, with the real compiler, that
-the exe it serves is the program csc makes from the same sources (equal once normalised, build/normalize_pe.py).
+the exe it serves is the program csc makes from the same sources (equal once normalised, scripts/build/normalize_pe.py).
 
     PYTHONPATH="src;tests" python -m unittest test_guibuild
 """
@@ -21,7 +21,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import guibuild  # noqa: E402
 import guiscan  # noqa: E402

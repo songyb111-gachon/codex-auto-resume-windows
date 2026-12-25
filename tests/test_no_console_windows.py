@@ -10,7 +10,7 @@ the notification button all run under pythonw.exe, so one plain start of git, Po
 python.exe anywhere beneath them is a window on the maintainer's screen, and the maintainer never wants
 one.
 
-So, over everything the release ships (build/make_release.py's APP_TREES, the installer, the
+So, over everything the release ships (scripts/build/make_release.py's APP_TREES, the installer, the
 window's C#):
 
 * PythonStartTests - every subprocess start passes CREATE_NO_WINDOW, or is one of the three
@@ -70,14 +70,14 @@ VOIDING = re.compile(r"DETACHED_PROCESS|CREATE_NEW_CONSOLE")
 
 
 def _app_trees() -> tuple:
-    """build/make_release.py's APP_TREES, read rather than imported: the scan reaches exactly
+    """scripts/build/make_release.py's APP_TREES, read rather than imported: the scan reaches exactly
     what the release copies, and a tree added there is scanned without an edit here."""
-    tree = ast.parse((ROOT / "build" / "make_release.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(target, "id", None) == "APP_TREES"
                                                 for target in node.targets):
             return tuple(ast.literal_eval(node.value))
-    raise AssertionError("build/make_release.py no longer names APP_TREES")
+    raise AssertionError("scripts/build/make_release.py no longer names APP_TREES")
 
 
 def _tracked(*paths) -> tuple:
@@ -85,17 +85,17 @@ def _tracked(*paths) -> tuple:
                              capture_output=True, timeout=120, creationflags=NO_WINDOW)
     if listing.returncode != 0:
         raise AssertionError("git ls-files failed: %s" % listing.stderr.decode("utf-8", "replace"))
-    return tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name))
+    return tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name and not name.startswith("scripts/build/")))
 
 
 def _advanced_trees() -> tuple:
     """What `make_release.py --edition advanced` adds (ADVANCED_TREES): the package and its skill,
     under advanced/. The rule is the same in both editions, so the scan is too; the names are read
     from the build script, which spells each of them as "src/advanced/<kind>/" + a constant."""
-    source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+    source = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
     trees = tuple(sorted(set(re.findall(r'"(src/advanced/(?:src|skills|gui))/"', source))))
     if "src/advanced/src" not in trees:
-        raise AssertionError("build/make_release.py no longer adds src/advanced/src to the advanced edition")
+        raise AssertionError("scripts/build/make_release.py no longer adds src/advanced/src to the advanced edition")
     return trees
 
 
@@ -105,8 +105,8 @@ ADVANCED_TREES = _advanced_trees()
 SHIPPED = _tracked(*APP_TREES) + _tracked(*ADVANCED_TREES)
 SHIPPED_PY = tuple(name for name in SHIPPED if name.endswith(".py"))
 # The installer ships beside the payload (make_release.LAUNCHER_FILES), and bootstrap.ps1 in it.
-POWERSHELL = tuple(name for name in SHIPPED + _tracked("build/install") if name.endswith(".ps1"))
-CMD = tuple(name for name in _tracked("build/install") if name.endswith((".cmd", ".bat")))
+POWERSHELL = tuple(name for name in SHIPPED + _tracked("src/setup/python") if name.endswith(".ps1"))
+CMD = tuple(name for name in _tracked("src/setup/python") if name.endswith((".cmd", ".bat")))
 WINDOW_CS = tuple(name for name in guiscan.tracked() if name.endswith(".cs")) + tuple(
     name for name in _tracked("src/advanced/gui") if name.endswith(".cs"))
 
@@ -462,14 +462,14 @@ class PowerShellTests(unittest.TestCase):
 
     def test_the_scan_reads_the_bootstrap_and_the_installer(self):
         self.assertIn("scripts/bootstrap.ps1", POWERSHELL)
-        self.assertIn("build/install/install.ps1", POWERSHELL)
-        self.assertIn("build/install/Install.cmd", CMD)
+        self.assertIn("src/setup/python/install.ps1", POWERSHELL)
+        self.assertIn("src/setup/python/Install.cmd", CMD)
 
     # Starts of a Windows program, which gets no console from Windows whichever way it is started, so it goes through
     # the shell: -NoNewWindow would hand it the script's own output handles, and whoever reads them would wait for
     # the program to close. (file, -FilePath as written) -> (what it is, the assignment that says so).
     GUI_STARTS = {
-        ("build/install/install.ps1", "$dashboard"):
+        ("src/setup/python/install.ps1", "$dashboard"):
             ("the Dashboard an update closed, opened again: CodexAutoResumeSettings.exe, built /target:winexe",
              "$dashboard = Join-Path $InstallHome 'CodexAutoResumeSettings.exe'"),
         # v0.6.26: the setup program a verified archive hands over to, which Resolve-SetupProgram holds to the Windows
@@ -526,7 +526,7 @@ class WindowStartTests(unittest.TestCase):
     # and Windows makes no console for one: (file, target as written) -> why.
     GUI_TARGETS = {
         ("src/gui/WindowReopen.cs", "typeof(SettingsForm).Assembly.Location"):
-            "the window starting itself again, compiled /target:winexe by build/make_gui.ps1",
+            "the window starting itself again, compiled /target:winexe by scripts/build/make_gui.ps1",
         ("src/gui/DashboardMaintenance.cs", '"explorer.exe"'):
             "File Explorer on the logs folder the person asked to open, through the shell",
         # v0.6.16, the installer window's three.
@@ -621,7 +621,7 @@ class WindowStartTests(unittest.TestCase):
         # and the advanced Stop hook launcher car-adv-bin's, both console programs (no
         # windows_subsystem attribute) whose child, the core, car-platform's starter starts with
         # CREATE_NO_WINDOW.
-        script = _read("build/make_gui.ps1")
+        script = _read("scripts/build/make_gui.ps1")
         self.assertRegex(script, r"Build -Name 'CodexAutoResumeSettings\.exe' -Target 'winexe'")
         # make_gui places the Rust launcher and builds no C# one (Integration 16, tests/tag_amendments.json): the
         # release build of the standard workspace copied into the output, and no console (-Target 'exe') C# build.
@@ -694,19 +694,19 @@ except Exception as exc:
 
 
 class SetupStartTests(unittest.TestCase):
-    """build/setup/Setup.cs, the setup program each release ships beside its archive (build/make_setup.py).
+    """src/setup/window/Setup.cs, the setup program each release ships beside its archive (scripts/build/make_setup.py).
 
     Until v0.6.16 it was a console program, and Install.cmd shared the console Windows gave it. Since then it is a
-    Windows program: double-clicked it is the installer window (build/setup/SetupWindow.cs), and no console window
+    Windows program: double-clicked it is the installer window (src/setup/window/SetupWindow.cs), and no console window
     opens at all - a console program gets one from Windows before its first line runs. Setup.cs starts the archive's
     Install.cmd, through cmd.exe, and before it the archive's setup program with the switch that only asks
     (v0.6.28-beta.2), and neither gets a window: CREATE_NO_WINDOW, their output read through pipes. The window starts one program more once it has finished, the Dashboard, which is a
     Windows program too."""
 
     def setUp(self):
-        self.source = _read("build/setup/Setup.cs")
-        self.window = _read("build/setup/SetupWindow.cs")
-        self.builder = _read("build/make_setup.py")
+        self.source = _read("src/setup/window/Setup.cs")
+        self.window = _read("src/setup/window/SetupWindow.cs")
+        self.builder = _read("scripts/build/make_setup.py")
 
     def test_it_is_a_windows_program_the_person_starts(self):
         self.assertIn('"/target:winexe"', self.builder)

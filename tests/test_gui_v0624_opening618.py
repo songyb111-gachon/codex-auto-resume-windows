@@ -223,12 +223,12 @@ class NamesOfTheHeightTests(unittest.TestCase):
         session's to remake."""
         self.assertEqual(int(re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("src/gui/SettingsApp.cs")).group(1)),
                          OPENING[1])
-        shots = re.search(r"^OPENING_HEIGHT = (\d+)$", (ROOT / "build" / "make_screenshots.py").read_text(encoding="utf-8"),
+        shots = re.search(r"^OPENING_HEIGHT = (\d+)$", (ROOT / "scripts" / "build" / "make_screenshots.py").read_text(encoding="utf-8"),
                           re.M)
         self.assertEqual(int(shots.group(1)), OPENING[1])
         for name in ("readme-en.json", "readme-ko.json"):
             with self.subTest(name):
-                plan = json.loads((ROOT / "build" / "motion" / name).read_text(encoding="utf-8"))
+                plan = json.loads((ROOT / "scripts" / "build" / "motion" / name).read_text(encoding="utf-8"))
                 self.assertEqual(plan["canvas"]["size"], [round(OPENING[0] * 1.5), round(OPENING[1] * 1.5)])
         self.assertEqual(round(OPENING[1] * 1.5), 927)
 

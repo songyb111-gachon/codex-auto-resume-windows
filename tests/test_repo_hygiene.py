@@ -51,9 +51,9 @@ SYNTHETIC_UUID = re.compile(
 GUID_ALLOWLIST = {"src/gui/app.manifest",
                   "src/gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
                   "src/gui/HostApp.cs",
-                  "build/setup/setup.manifest",
+                  "src/setup/window/setup.manifest",
                   "src/codex_auto_resume/shortcut.py",
-                  "build/smoke_archive.py",
+                  "scripts/build/smoke_archive.py",
                   "src/codex_auto_resume/notify.py",
                   "src/advanced/src/codex_auto_resume_advanced/measure.py",
                   # Windows' published power-setting GUIDs (the sleep subgroup and Allow wake timers), read by

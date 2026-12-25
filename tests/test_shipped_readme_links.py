@@ -2,7 +2,7 @@
 
 The shipped README is the repository's, copied. Its relative links and pictures name the guide and the pictures under
 docs/images/, which the archive does not carry (the 2026-11-12 size audit counted them), so on a person's PC they led
-nowhere. build/make_release.py absolute_links now rewrites, in the archive's copy only, each relative link whose target
+nowhere. scripts/build/make_release.py absolute_links now rewrites, in the archive's copy only, each relative link whose target
 the archive does not carry: a document to https://github.com/<repository>/blob/v<version>/<path>, a picture to
 .../raw/v<version>/<path>. What the archive carries stays relative. collect_app does it, and both editions go through
 collect_app (tests/test_edition_build.py holds the order).
@@ -36,7 +36,7 @@ SRCSET = re.compile(r"""\bsrcset\s*=\s*["']([^"']*)["']""")
 
 
 def builder():
-    spec = importlib.util.spec_from_file_location("make_release_readme_links", ROOT / "build" / "make_release.py")
+    spec = importlib.util.spec_from_file_location("make_release_readme_links", ROOT / "scripts" / "build" / "make_release.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)

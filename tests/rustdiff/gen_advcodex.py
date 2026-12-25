@@ -6,7 +6,7 @@
 database (Lm, Lt, Lu, Ll, Lo), which is not Rust's `char::is_alphabetic` (that takes Nl and Other_Alphabetic too).
 The table is the code points it is true of, as inclusive ranges, written to car-machine/src/alpha_gen.rs (one table for
 both editions: car-machine's `pytext::is_alpha`, which car-adv's turns and fleet and car-watcher's launcher read). The
-Python that makes it is the one the product ships (build/make_release.py PYTHON_VERSION, 3.14.10: Unicode 16.0.0): the script
+Python that makes it is the one the product ships (scripts/build/make_release.py PYTHON_VERSION, 3.14.10: Unicode 16.0.0): the script
 runs itself under the bundled runtime (productpy.py), the file says which Python and `unicodedata` made it, and --check
 refuses a file made by any other. diffs_advcodex_readers asks both sides.
 """

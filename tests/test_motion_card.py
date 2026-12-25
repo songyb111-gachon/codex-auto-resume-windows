@@ -1,4 +1,4 @@
-"""The notification card in the README's motion picture (build/motion_card.py): the card's own paint, offscreen.
+"""The notification card in the README's motion picture (scripts/build/motion_card.py): the card's own paint, offscreen.
 
 The settled card on the canvas must be the README card's own picture byte for byte (make_screenshots._SettledCard),
 on a clear ground - RGBA, the card opaque, its float shadow with its own alpha, everything else alpha 0 (the maintainer,
@@ -15,7 +15,7 @@ import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

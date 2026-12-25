@@ -477,7 +477,7 @@ namespace CodexAutoResume
 
 #if SOAK_PROBE
     /// The soak's managed-memory probe (seat soakmem), compiled only with /define:SOAK_PROBE, which tests/rustdiff/soak.py
-    /// passes for `--probe` and build/make_gui.ps1 never does (tests/test_rustdiff_soak.py reads a host built without it for
+    /// passes for `--probe` and scripts/build/make_gui.ps1 never does (tests/test_rustdiff_soak.py reads a host built without it for
     /// the probe's variable). With CAR_SOAK_PROBE naming a file, every 30 s one line is appended to it: the managed heap
     /// as GC.GetTotalMemory(false) counts it, the same after GC.Collect(), WaitForPendingFinalizers() and Collect() again
     /// (GetTotalMemory(true)), and each generation's collection count before the forced ones; and (seat memfix2) every

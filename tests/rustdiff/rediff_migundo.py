@@ -20,7 +20,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ("scripts/bootstrap.ps1", "build/install/install.ps1", "src/codex_auto_resume/store/schema.py",
+FOLLOWED = ("scripts/bootstrap.ps1", "src/setup/python/install.ps1", "src/codex_auto_resume/store/schema.py",
             "src/codex_auto_resume/store/downgrade.py", "src/codex_auto_resume/store/session.py",
             "src/advanced/src/codex_auto_resume_advanced/state/schema.py")
 BASE = "v0.6.26"

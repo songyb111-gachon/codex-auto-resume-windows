@@ -12,7 +12,7 @@ On the first beta's candidate (a8d06fd60) a Rust installation took neither: Upda
 `app\src\codex_auto_resume\controlcli.py`, which a Rust archive never carries (and its runtime\python.exe is car-legacy's
 stand-in, which refuses the compat-import line), so it answered `unavailable` without asking; and the core's host answered
 `compat-refresh` with NotImplementedError, so the button never reached the bootstrap at all. These tests run the BUILT
-Rust core (src/rust/target/release, src/advanced/rust/target/release) in a scratch home staged as build/rust_release.py stages the
+Rust core (src/rust/target/release, src/advanced/rust/target/release) in a scratch home staged as scripts/build/rust_release.py stages the
 archive, with the network stubbed as tests/test_compat_bootstrap.py stubs it: the download is a stand-in that copies a
 document the test wrote (and the copies' addresses point at a port nothing listens on), so no request leaves this PC.
 Every core process gets the Rust lane's real-world guards and a Codex where nothing is.
@@ -34,7 +34,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 

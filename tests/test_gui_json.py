@@ -64,7 +64,7 @@ class ParserRobustnessTests(unittest.TestCase):
         subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                         "/reference:System.dll", "/reference:System.Drawing.dll",
                         "/reference:System.Windows.Forms.dll",
-                        # The settings window's sources, as build/make_gui.ps1 lists them.
+                        # The settings window's sources, as scripts/build/make_gui.ps1 lists them.
                         *[str(path) for path in guiscan.sources()]],
                        check=True, capture_output=True, timeout=180)
         env = dict(os.environ, CAR_EXE=str(exe))

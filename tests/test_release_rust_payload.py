@@ -1,9 +1,9 @@
 """release.yml builds the Rust payload (v0.6.27, S8), and a private repository's run builds and checks only.
 
-The release run's build job used to pack the Python archive with build/make_release.py; since v0.6.27 the product is the Rust
+The release run's build job used to pack the Python archive with scripts/build/make_release.py; since v0.6.27 the product is the Rust
 core, so the job builds both Rust workspaces as rust.yml's package job does (the pinned toolchain, tools/rustflags.sh
-release, --locked), packs both editions with build/rust_release.py and their one-file setup programs with it, holds both to
-tests/data/rust_release_budget.json, and proves them with build/rust_edition_audit.py ((e)'s rebuild and (h) included) and
+release, --locked), packs both editions with scripts/build/rust_release.py and their one-file setup programs with it, holds both to
+tests/data/rust_release_budget.json, and proves them with scripts/build/rust_edition_audit.py ((e)'s rebuild and (h) included) and
 build/rust_legacy_bootstraps.py. The archives keep the names, folder and sidecars the publish job reads.
 
 The commands stay v0.6.26's (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): make_release.py,
@@ -30,7 +30,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -111,7 +111,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
             with self.subTest(step=name):
                 step = _step(self.build, name)
                 self.assertIn("VERSION: ${{ steps.version.outputs.version }}", step)
-                self.assertIn('run: python build/make_release.py --edition %s --rust --version "$env:VERSION" '
+                self.assertIn('run: python scripts/build/make_release.py --edition %s --rust --version "$env:VERSION" '
                               '--output build/dist --setup\n' % edition, step)
 
     def test_the_python_archive_is_neither_built_nor_audited_here(self):
@@ -123,21 +123,21 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
                 for rest in runs:
                     self.assertIn(" --rust ", rest + " ")
         self.assertEqual(re.findall(r"(?m)^\s+run: (python build/rust_[a-z_]+\.py[^\n]*)", self.text),
-                         ['python build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist'])
+                         ['python scripts/build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist'])
 
     def test_the_audit_is_the_rust_payloads_with_its_rebuild_and_the_setup_programs(self):
         step = _step(self.build, "Prove the standard archive holds none of the advanced edition")
-        self.assertIn('run: python build/edition_audit.py --rust --dist build/dist --version "$env:VERSION" '
+        self.assertIn('run: python scripts/build/edition_audit.py --rust --dist build/dist --version "$env:VERSION" '
                       '--rebuild --setups\n', step)
 
     def test_both_archives_are_held_to_their_budget_in_the_build_job(self):
         step = _step(self.build, "Hold both archives to their size budget")
-        self.assertIn('run: python build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist\n',
+        self.assertIn('run: python scripts/build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist\n',
                       step)
 
     def test_every_published_bootstrap_is_held_to_the_rust_archives(self):
         step = _step(self.build, "Check every published bootstrap takes the archive")
-        self.assertIn('run: python build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" '
+        self.assertIn('run: python scripts/build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" '
                       '--ref v0.6.26\n', step)
 
     def test_the_steps_come_in_the_order_each_needs(self):
@@ -176,7 +176,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
 
     def test_the_reproducibility_step_wants_the_one_list_of_what_make_gui_leaves(self):
         step = _step(self.build, "Check the executables are reproducible")
-        self.assertIn("$wanted = @(python build/rust_release.py --gui-executables | Sort-Object)\n"
+        self.assertIn("$wanted = @(python scripts/build/rust_release.py --gui-executables | Sort-Object)\n"
                       "          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n", step)
         self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", step)
         self.assertNotRegex(step, r"\$first\.Count -ne \d")
@@ -187,7 +187,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
         self.assertEqual(make_release.OUT, ROOT / "build" / "dist")
         for edition in ("standard", "advanced"):
             self.assertEqual(rust_release.archive_name(edition, "1.2.3"), make_release.archive_name(edition, "1.2.3"))
-        source = (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "rust_release.py").read_text(encoding="utf-8")
         checked = source[source.index("def write_checked_archive("):source.index("def main(")]
         # The sidecar must describe a ZIP that passed the payload check and was published at the final path.
         publication = [checked.index(marker) for marker in ("candidate = make_release.write_archive(",
@@ -243,9 +243,10 @@ class GuiExecutablesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             work = Path(scratch)
             (work / "build" / "advanced").mkdir(parents=True)
-            (work / "build" / "rust_release.py").write_text(
+            (work / "scripts" / "build").mkdir(parents=True)
+            (work / "scripts" / "build" / "rust_release.py").write_text(
                 "for name in %r:\n    print(name)\n" % (list(rust_release.GUI_EXECUTABLES),), encoding="utf-8")
-            (work / "build" / "make_gui.ps1").write_text("Write-Output 'built'\n", encoding="utf-8")
+            (work / "scripts" / "build" / "make_gui.ps1").write_text("Write-Output 'built'\n", encoding="utf-8")
             for name in files:
                 (work / name).write_bytes(b"MZ " + name.encode("ascii"))
             (work / "step.ps1").write_text("$ErrorActionPreference = 'stop'\n" + "\n".join(lines) + "\n",

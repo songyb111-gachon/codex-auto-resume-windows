@@ -1931,7 +1931,7 @@ namespace CodexAutoResume
         // also compiles the sources src/advanced/gui/window.sources lists, and one of those may give
         // it a body. With no body the compiler removes the declaration and every call to it, so
         // the standard window does not hold a switched-off copy of either: it holds neither
-        // (build/edition_audit.py; tests/test_edition_window.py builds it both ways).
+        // (scripts/build/edition_audit.py; tests/test_edition_window.py builds it both ways).
         //
         // The Dashboard's pages and navigation are built, and the snapshot is shown on those
         // built so far.

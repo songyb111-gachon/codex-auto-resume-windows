@@ -4,7 +4,7 @@
 compatibility data is published, between releases, and a refresh serves it to installations as
 soon as it is merged. What the product does with a given document must not move with it - a
 publication that verified one more Codex version would otherwise turn the suite red and mark every
-picture stale. So those tests and `build/make_screenshots.py` read `fixtures/codex_compat_frozen.json`
+picture stale. So those tests and `scripts/build/make_screenshots.py` read `fixtures/codex_compat_frozen.json`
 instead: v0.6.6's bundled document, byte for byte. The live file is held to its own rules by
 `tests/test_compat.py:BundledBaselineTests`, which still reads it.
 

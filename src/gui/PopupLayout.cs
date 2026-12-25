@@ -41,7 +41,7 @@ namespace CodexAutoResume
         }
 
         // Arrays of three or more constants are filled one element at a time: the in-box compiler turns a constant
-        // initializer into <PrivateImplementationDetails>{GUID}, a class it names at random, and build/normalize_pe.py
+        // initializer into <PrivateImplementationDetails>{GUID}, a class it names at random, and scripts/build/normalize_pe.py
         // refuses an image that has one (tests/test_reproducible.py reads these sources for it).
         internal static int[] Three(int a, int b, int c)
         {

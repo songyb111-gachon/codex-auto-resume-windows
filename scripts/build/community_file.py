@@ -2,17 +2,17 @@
 
 .github/workflows/community-file.yml runs this from main's own copy, in a job that holds no token
 while it does. It is the planner: it reads what the job's read-only steps saved about the open
-report pull requests, judges each again with build/community_check.py against main as it is now,
+report pull requests, judges each again with scripts/build/community_check.py against main as it is now,
 and writes - into its out directory, never to GitHub - the commits that would file the accepted
 ones, the comment each sender is owed, and a git bundle of those commits. A second job, on a fresh
 runner with no Python and no repository code, reads that bundle as data, re-derives every commit
 from git, and is the only thing that writes to GitHub (community-file.yml says how).
 
-    python build/community_file.py unseen --queue DIR
-    python build/community_file.py choose --queue DIR
-    python build/community_file.py plan --queue DIR --out DIR --work DIR
+    python scripts/build/community_file.py unseen --queue DIR
+    python scripts/build/community_file.py choose --queue DIR
+    python scripts/build/community_file.py plan --queue DIR --out DIR --work DIR
 
-What it files is never the sender's bytes. A report is read by build/community_report.py and kept
+What it files is never the sender's bytes. A report is read by scripts/build/community_report.py and kept
 as `encode(filed_copy(report))`; the index, the folder's README and the counts a release carries
 (src/codex_auto_resume/data/reported.json) are written again from the reports on main by that same
 file. One commit per filing, adding exactly one report and rewriting only those three.
@@ -124,7 +124,7 @@ REGENERATED = (r"^(docs/evidence/community/index[.]json|docs/evidence/community/
                r"|src/codex_auto_resume/data/reported[.]json)$")
 RESERVED_LOGIN = r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"
 MAX_LOGIN = 39
-# CREDIT (v0.6.20): a report whose sender chose `credit` (build/community_report.py credited) names its pull request's
+# CREDIT (v0.6.20): a report whose sender chose `credit` (scripts/build/community_report.py credited) names its pull request's
 # author - the login the survey has for the account's numeric id, which community_check holds equal to the report's
 # folder - in the contributors list and the README's thanks line, once per person, in the order they first helped, in
 # a fixed sentence. Nothing from the file is written there. The write job lets a filing set these files only as these

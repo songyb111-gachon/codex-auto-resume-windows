@@ -1,7 +1,7 @@
 """Time the window's own layout, so a claim about how fast it is can be checked rather than believed.
 
-    py build\\measure_window.py                     # this checkout
-    py build\\measure_window.py --tree <path>       # another checkout, to compare with
+    py scripts\\build\\measure_window.py                     # this checkout
+    py scripts\\build\\measure_window.py --tree <path>       # another checkout, to compare with
 
 It builds `src/gui/*.cs` into a scratch folder and calls `SettingsForm.LayoutAudit`, which is the window
 the product ships - built off screen, with no bridge and no timers - walked page by page and section
@@ -29,7 +29,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)     # no console window under a parent with none
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"

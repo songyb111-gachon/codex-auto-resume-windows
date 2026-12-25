@@ -29,7 +29,7 @@ if _HERE not in sys.path:
 
 import make_setup  # noqa: E402  (the one place that names the setup programs)
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CHANGELOG = ROOT / "docs" / "CHANGELOG.md"
 # The folder the changelog's relative links are written from, as the root sees it.
 WRITTEN_FROM = "docs"

@@ -797,7 +797,7 @@ namespace CodexAutoResume
                 {
                     string[] cells = Cells(row, pending);
                     // Built a cell at a time: a constant array here would make the compiler emit a type named at random, and the
-                    // build could not be made reproducible (build/normalize_pe.py).
+                    // build could not be made reproducible (scripts/build/normalize_pe.py).
                     var shown = new List<int>();
                     if (!report) shown.Add(0);
                     shown.Add(1);

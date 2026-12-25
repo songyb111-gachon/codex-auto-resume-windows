@@ -11,9 +11,9 @@ versions, "bundled runtime" - in every catalog value (standard `src/codex_auto_r
 `src/rust/crates/car-words/locales`, the advanced `src/advanced/src/codex_auto_resume_advanced/locales`, which the Rust advanced
 build reads from disk; all 22 languages), every string literal outside test code of the shipped Rust crates
 (`src/rust/crates`, `src/advanced/rust/crates`; car-harness ships in no archive), the shipped C# (`src/gui/`, `src/advanced/gui/`,
-`build/setup/`), what `build/rust_install/install.ps1` and `scripts/bootstrap.ps1` print, the exported diagnostics report,
+`src/setup/window/`), what `src/setup/rust/install.ps1` and `scripts/bootstrap.ps1` print, the exported diagnostics report,
 the MCP tools' descriptions (`car-control mcp/tools.rs`), car-legacy's refusal, and the install motion's scripted run
-(`build/motion`). The user documents were seats docsa/docsb's and are not re-audited here; nothing the product says
+(`scripts/build/motion`). The user documents were seats docsa/docsb's and are not re-audited here; nothing the product says
 contradicts them.
 
 Classes: **A** true as it stands (or a file name / key a program reads, kept byte for byte); **B** unreachable in the Rust
@@ -24,12 +24,12 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 
 | # | file:line | text (before) | why untrue | fix | sha |
 |---|---|---|---|---|---|
-| C1 | build/rust_install/install.ps1:2716 | `Ok 'Bundled Python is not needed any more: runtime\ keeps only the two stand-ins earlier versions start'` | printed on every install and update; a first installation never had a bundled Python, and the maintainer wants the log to name none | `Ok 'The program files are in place'` | b3797d0ca |
+| C1 | src/setup/rust/install.ps1:2716 | `Ok 'Bundled Python is not needed any more: runtime\ keeps only the two stand-ins earlier versions start'` | printed on every install and update; a first installation never had a bundled Python, and the maintainer wants the log to name none | `Ok 'The program files are in place'` | b3797d0ca |
 | C2 | src/gui/InstallerFlow.cs:775, :800 (Installing 0.60, Updating 0.65) | milestones `"[ok] Bundled Python"` only | the setup window's bar would not move on C1's new line | a second milestone `"[ok] The program files are in place"` at the same place and step ("plugin"); the old one stays for an earlier version's own installer (Install another version...) | b3797d0ca |
-| C3 | build/motion/install-scenes.json:68 | `  [ok] Bundled Python ${python} (no system Python needed)` | the README's install animation showed a Python the Rust installer does not print | `  [ok] The program files are in place` | 0f3bc1a35 |
-| C4 | build/motion/install-scenes.json:16-65 | `progress: files N/333` | 333 was the Python payload's count; the standard Rust payload has 56 files (build/rust_release.py's collect_app 48 + app\bin 5 + app\mcp 1 + runtime 2) | the same 50 lines counting to 56 (`round(56*k/50)`), holds unchanged | 0f3bc1a35 |
-| C5 | build/motion/update-preview-scenes.json:56, :44-52 | the Bundled Python line; `files 100/200/333 of 333` | as C3 and C4 | the program files line; `19/37/56 of 56` | 0f3bc1a35 |
-| C6 | build/motion/install-en.json:11, install-ko.json:11, update-preview-ko.json:13 | `"python": "3.14"` | the value fed only C3's line | dropped | 0f3bc1a35 |
+| C3 | scripts/build/motion/install-scenes.json:68 | `  [ok] Bundled Python ${python} (no system Python needed)` | the README's install animation showed a Python the Rust installer does not print | `  [ok] The program files are in place` | 0f3bc1a35 |
+| C4 | scripts/build/motion/install-scenes.json:16-65 | `progress: files N/333` | 333 was the Python payload's count; the standard Rust payload has 56 files (scripts/build/rust_release.py's collect_app 48 + app\bin 5 + app\mcp 1 + runtime 2) | the same 50 lines counting to 56 (`round(56*k/50)`), holds unchanged | 0f3bc1a35 |
+| C5 | scripts/build/motion/update-preview-scenes.json:56, :44-52 | the Bundled Python line; `files 100/200/333 of 333` | as C3 and C4 | the program files line; `19/37/56 of 56` | 0f3bc1a35 |
+| C6 | scripts/build/motion/install-en.json:11, install-ko.json:11, update-preview-ko.json:13 | `"python": "3.14"` | the value fed only C3's line | dropped | 0f3bc1a35 |
 | C7 | advanced locales, `statement.crash_restart.departs` (22 languages) | "...a second pythonw.exe of its own, the launcher kept beside the watcher, is not on it..." | the Rust launcher starts the host's own image as the supervised watcher (car-watcher api.rs `child_program`) | `pythonw.exe` -> `CodexAutoResume.exe`, each language's value line alone; meaning unchanged, so no revision bump | e467bf8a9 |
 | C8 | advanced locales, `statement.local_api_lan.stop` (22 languages) | "...the rule Windows made for this product's pythonw.exe stays..." | the status server listens in the courier, `app\bin\codex-auto-resume.exe` (car-adv courier/launch.rs `program`, courier/api.rs) | `pythonw.exe` -> `codex-auto-resume.exe`; no revision bump | e467bf8a9 |
 | C9 | src/rust/crates/car-watcher/src/launcher.rs:336 (launcher.log) | "no pythonw.exe to run a supervised watcher under; running it here" | the Rust launcher's child is the host's image, not an interpreter | "no watcher program to start a supervised watcher with; running it here" | 77b85bb2b |
@@ -45,11 +45,11 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 | A2 | standard catalogs `msg.not_installed` | "The Windows runtime is not installed yet..." | "runtime" is the installed product, not an interpreter |
 | A3 | src/rust/crates/car-control/src/host.rs:793 | "no pythonw.exe beside {name}: nothing is registered or started with a console interpreter, which would open a window" | `python_launcher`'s refusal, reached only where a Python version's launcher (watcher-launcher.py or auto_resume.py) stands and the host does not; that launcher is what needs pythonw.exe |
 | A4 | src/rust/crates/car-bin/src/cli.rs (`autostart_missing`) | "its interpreter" / "its launcher" | said only for a value that is not the Rust host's - a Python version's, where they are true (diffs_cli holds them to v0.6.26) |
-| A5 | src/rust/crates/car-brand/src/make_brand.rs:32, :1249, :1731, :1893 | comments naming build/make_brand.py, brand/shape.py | comments of the C# source car-brand generates; no person using the product reads them |
+| A5 | src/rust/crates/car-brand/src/make_brand.rs:32, :1249, :1731, :1893 | comments naming scripts/build/make_brand.py, brand/shape.py | comments of the C# source car-brand generates; no person using the product reads them |
 | A6 | src/gui/InstallerFlow.cs:777, :803 | `"[ok] Bundled Python"` milestones | matched against an earlier version's own installer's line (Install another version...), never shown |
-| A7 | build/rust_install/install.ps1:1773-1851, 1967-1968, 2865, 2982 | "...so the Python version was not put back", "The Python version that was installed here was put back as it was", "The Python runtime of the version this replaced was removed", ... (11 lines) | each is about the Python version a migration replaces or puts back; held by test_installer_rust_files_line's allow-list |
-| A8 | build/rust_install/install.ps1:2899-2900 | "Removed the Pythons chosen in the advanced edition, which this version does not use" / "A Python chosen ... is still in use" | printed only over an advanced Python version that had runtimes\ |
-| A9 | build/rust_install/install.ps1:2004, 2056, 2104, 2115, 2185 | "No installed runtime found...", "The installed runtime was kept so this uninstall can be retried." | "runtime" = the installed programs |
+| A7 | src/setup/rust/install.ps1:1773-1851, 1967-1968, 2865, 2982 | "...so the Python version was not put back", "The Python version that was installed here was put back as it was", "The Python runtime of the version this replaced was removed", ... (11 lines) | each is about the Python version a migration replaces or puts back; held by test_installer_rust_files_line's allow-list |
+| A8 | src/setup/rust/install.ps1:2899-2900 | "Removed the Pythons chosen in the advanced edition, which this version does not use" / "A Python chosen ... is still in use" | printed only over an advanced Python version that had runtimes\ |
+| A9 | src/setup/rust/install.ps1:2004, 2056, 2104, 2115, 2185 | "No installed runtime found...", "The installed runtime was kept so this uninstall can be retried." | "runtime" = the installed programs |
 | A10 | src/rust/crates/car-control/src/diagnostics.rs:451-452 | `bundled_runtime` -> `runtime/python.exe`, `windowless_runtime` -> `runtime/pythonw.exe` | machine-read report fields (true/false: car-legacy's stand-ins are there); byte for byte |
 | A11 | src/rust/crates/car-control/src/host.rs:862 | `"python": null` in the report's `system` | machine-read key; null is true (no Python) |
 | A12 | src/rust/crates/car-legacy/src/lib.rs:613 | "this python.exe is the compatibility entry of a Codex Auto Resume installation; it runs only the command lines earlier versions used..." | true of the stand-in (the file name is the program's own) |

@@ -121,7 +121,7 @@ class AutostartTests(DoctorCase):
 
 class InstallerTests(unittest.TestCase):
     def test_the_last_word_repeats_the_health_checks_problem_line(self):
-        script = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("'%s*'" % status.PROBLEM, script)
         self.assertIn("'%s'.Length" % status.PROBLEM, script)
         self.assertIn("The health check found a problem: ' + $doctorProblem", script)

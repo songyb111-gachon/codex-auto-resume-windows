@@ -3,7 +3,7 @@
 //!
 //! A job of `cases` is a plan each: every rectangle, text and target of a surface, laid out from the job's own table of
 //! measured words, so that it is the same on a machine with other fonts. A job that says `serve` is a session: one call a
-//! line, one answer a line, a picture handed over as a file beside its digest (build/surface_render.py `Session`).
+//! line, one answer a line, a picture handed over as a file beside its digest (scripts/build/surface_render.py `Session`).
 //! [`Drawn`] is a session's drawing half for anything this crate lays out.
 
 use std::cell::{Cell, RefCell};

@@ -1,4 +1,4 @@
-"""The README's logo, moving (build/motion_logo.py): the icon's own watching motion on the logo's own drawing.
+"""The README's logo, moving (scripts/build/motion_logo.py): the icon's own watching motion on the logo's own drawing.
 
 Frame 1 must be the static logo exactly (what a viewer without APNG shows), every frame the logo but where the icon's
 own head moves, the dark logo's rim kept, one whole cycle of the icon's own schedule, and the same bytes every time.
@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

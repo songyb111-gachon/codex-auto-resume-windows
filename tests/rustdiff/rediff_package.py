@@ -2,7 +2,7 @@
 
     python -X utf8 tests/rustdiff/rediff_package.py --reference v0.6.26
 
-build/rust_install/install.ps1 is v0.6.26's build/install/install.ps1 with the core's program where that one ran
+src/setup/rust/install.ps1 is v0.6.26's src/setup/python/install.ps1 with the core's program where that one ran
 plugin_setup.py and the migration added (docs/rust/GROUNDWORK.md, S8.2); the bootstrap's PLAN 6.10 step is in
 scripts/bootstrap.ps1. This says, in order: which of the files the installer follows differ between v0.6.26 and the
 tag (`git diff --stat`) - a change there is one to carry into the Rust installer by hand; whether the tag's
@@ -24,11 +24,11 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BASE = "v0.6.26"
-FOLLOWED = ("build/install/install.ps1", "build/install/Install.cmd", "build/install/Uninstall.cmd",
+FOLLOWED = ("src/setup/python/install.ps1", "src/setup/python/Install.cmd", "src/setup/python/Uninstall.cmd",
             "scripts/bootstrap.ps1", "scripts/plugin_setup.py", "scripts/watcher_launcher.py",
             "src/codex_auto_resume/startup.py", "src/codex_auto_resume/config.py",
             "src/codex_auto_resume/addremove.py", "src/codex_auto_resume/win/homelock.py")
-# v0.6.26's build/install/install.ps1 as git stores it (LF): what build/rust_install/install.ps1 was derived from.
+# v0.6.26's src/setup/python/install.ps1 as git stores it (LF): what src/setup/rust/install.ps1 was derived from.
 DERIVED_FROM = "4154bed18c80a91ed481f909a95093ab7541d4fc8826b11acac5b77eadf4e8ae"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     answers = {
         "derivation": 0 if derived else 1,
         "installer proofs": run("-m", "unittest", "test_rust_install", "test_rust_release", env=tests),
-        "entry lines": run(ROOT / "build" / "rust_legacy_bootstraps.py", "--entry-from",
+        "entry lines": run(ROOT / "scripts" / "build" / "rust_legacy_bootstraps.py", "--entry-from",
                            ROOT / "src" / "rust" / "target" / "release", "--version", "0.6.27-alpha"),
     }
     print("rediff against %s: %s" % (tag, ", ".join("%s %s" % (name, "clean" if code == 0 else "DIFFERS")

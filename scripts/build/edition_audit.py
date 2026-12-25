@@ -1,7 +1,7 @@
 """Prove, from the two archives' bytes, that the standard one holds nothing of the advanced edition.
 
 The standard archive is built from a list of trees that does not name `src/advanced/`
-(build/make_release.py), so it cannot hold the advanced code - by construction. This is the
+(scripts/build/make_release.py), so it cannot hold the advanced code - by construction. This is the
 proof that does not take the build script's word for it. It reads the archives that were built,
 the repository they were built from, and nothing else, and fails the build on any of eight findings:
 
@@ -24,14 +24,14 @@ the repository they were built from, and nothing else, and fails the build on an
       UTF-16, or is compiled Python outside the runtime - or is an archive the audit cannot
       open. (a), (b), (c) and (g) read every member of an entry that is itself a ZIP (`expand`)
       as they read an entry, so a zipped copy of the package is found where a copy would be;
-  (h) a setup program (build/make_setup.py) does not carry its edition's archive byte for byte, or
+  (h) a setup program (scripts/build/make_setup.py) does not carry its edition's archive byte for byte, or
       not its SHA-256; the standard one holds, outside the archive it carries, a name or a literal (d)
       looks for, the package's, the skill's or the sentinel's name, or the advanced archive's digest;
       or the standard one built again, around (e)'s rebuilt archive, is not the same file.
 
 Run in the release build job after both archives and both setup programs are built:
 
-    python build/edition_audit.py [--dist build/dist]
+    python scripts/build/edition_audit.py [--dist build/dist]
 
 (e) builds the standard edition again, executables included, so it needs what a release build
 needs: Windows, the in-box C# compiler and Python. The tests (tests/test_edition_audit.py) hold
@@ -57,7 +57,7 @@ import tempfile
 import tokenize
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -85,7 +85,7 @@ LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 EXECUTABLES = (WINDOW, LAUNCHER)
 # v0.6.27 (D18): the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
 # messages carry plain lowercase words ("capacity overflow", "operation interrupted", "address in use"); (d) leaves
-# those literals of the advanced window out of it (`plain_word`), as build/rust_edition_audit.py does for every Rust
+# those literals of the advanced window out of it (`plain_word`), as scripts/build/rust_edition_audit.py does for every Rust
 # binary of the Rust payload. The C# window is read for every literal as before.
 RUST_BUILT_EXECUTABLES = (LAUNCHER,)
 # The edition machinery: the lines of the standard archive that have to spell an advanced name
@@ -341,10 +341,10 @@ def inventory(root: Path = ROOT) -> Inventory:
     python = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/codex_auto_resume", "src/auto_resume.py", "scripts")
               if name.endswith(".py")]
     # The setup program's C# is the core's as much as the window's is: both editions compile it.
-    csharp_sources = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/gui", "build/setup")
+    csharp_sources = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/gui", "src/setup/window")
                       if name.endswith(".cs")]
     scripts = [(root / name).read_text(encoding="utf-8-sig")
-               for name in tracked(root, "scripts", "build/install") if name.endswith(".ps1")]
+               for name in tracked(root, "scripts", "src/setup/python") if name.endswith(".ps1")]
     return Inventory.build(advanced, python, csharp_sources, scripts)
 
 
@@ -655,8 +655,8 @@ def rebuild_standard(root: Path, work: Path) -> Path:
         (tree / "build" / "cache").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(cached, tree / "build" / "cache" / make_release.PYTHON_ZIP)
     steps = (("make_gui.ps1", [_powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                               "Bypass", "-File", str(tree / "build" / "make_gui.ps1"), "-Root", str(tree)]),
-             ("make_release.py", [sys.executable, str(tree / "build" / "make_release.py"),
+                               "Bypass", "-File", str(tree / "scripts" / "build" / "make_gui.ps1"), "-Root", str(tree)]),
+             ("make_release.py", [sys.executable, str(tree / "scripts" / "build" / "make_release.py"),
                                   "--edition", "standard", "--output", str(work / "dist")]))
     for step, command in steps:
         done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
@@ -694,13 +694,13 @@ def audit(standard: Path, advanced: Path, root: Path = ROOT, rebuild=rebuild_sta
 
 # v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the audit (a)-(h) over the
-# Rust-shaped archives and setup programs, handed the rest of the line as it is (build/rust_edition_audit.py). Without
+# Rust-shaped archives and setup programs, handed the rest of the line as it is (scripts/build/rust_edition_audit.py). Without
 # --rust nothing here changed.
 RUST = "--rust"
 
 
 def rust(argv: list) -> int:
-    """The Rust payload's step: build/rust_edition_audit.py's main, given `argv` without --rust."""
+    """The Rust payload's step: scripts/build/rust_edition_audit.py's main, given `argv` without --rust."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
@@ -725,7 +725,7 @@ def main(argv=None) -> int:
     setups = tuple(Path(args.dist) / make_setup.setup_name(edition, release) for edition in make_setup.EDITIONS)
     for setup in setups:
         if not setup.is_file():
-            raise SystemExit("missing %s - build/make_release.py builds it beside its archive" % setup)
+            raise SystemExit("missing %s - scripts/build/make_release.py builds it beside its archive" % setup)
     print("edition audit of %s and %s, and %s and %s" % (standard.name, advanced.name, setups[0].name,
                                                           setups[1].name))
     found = audit(standard, advanced, setups=setups)

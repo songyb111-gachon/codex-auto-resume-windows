@@ -2,7 +2,7 @@
 
 The car-release checklist held release bodies under 100,000 characters by hand (`release_notes.py X.Y.Z | wc -c`); the
 script wrote any length, and release.yml published whatever it wrote, so the first thing to stop a long body was GitHub's
-own refusal at 125,000, at the publish step. build/release_notes.py now refuses a body over BODY_MAX and exits 1, and
+own refusal at 125,000, at the publish step. scripts/build/release_notes.py now refuses a body over BODY_MAX and exits 1, and
 the release workflow's notes step runs it, before the job that publishes. A changelog is written for each case in a
 scratch folder; the repository's own is only read, to show every published entry is under the bound.
 """
@@ -16,8 +16,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import release_notes  # noqa: E402
 
@@ -47,21 +47,21 @@ class BoundTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             log, out = Path(folder, "CHANGELOG.md"), Path(folder, "release-notes.md")
             log.write_text(changelog(100001), encoding="utf-8")
-            done = subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), VERSION, "--changelog",
+            done = subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "release_notes.py"), VERSION, "--changelog",
                                    str(log), "--output", str(out)], capture_output=True, text=True, encoding="utf-8",
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             self.assertEqual(done.returncode, 1, done.stderr)
             self.assertIn("over the 100000", done.stderr)
             self.assertFalse(out.exists(), "no notes file for the workflow to publish")
             log.write_text(changelog(100000), encoding="utf-8")
-            done = subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), VERSION, "--changelog",
+            done = subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "release_notes.py"), VERSION, "--changelog",
                                    str(log), "--output", str(out)], capture_output=True, text=True, encoding="utf-8",
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_the_workflow_makes_the_notes_with_it_before_it_publishes(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        made = workflow.index('python build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md')
+        made = workflow.index('python scripts/build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md')
         self.assertLess(made, workflow.index("gh release create"))
 
     def test_every_published_entry_is_under_the_bound(self):

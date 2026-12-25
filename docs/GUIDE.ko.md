@@ -621,7 +621,7 @@ Codex 앱만 켜 두었는데 이 이유가 보이면 먼저 업데이트를 확
 있는 페이지를 열어, Codex 앱이 열어 둔 대화를 읽고 직접 쓴 메시지를 보냅니다. 답은 그 턴이 끝나면 나오고(그때까지는 "진행 중"),
 승인은 여전히 Codex에서 하며, 사용량 한도에 걸려 있는 동안 쓴 메시지는 기다렸다가 한도가 재설정되면 보내집니다.
 기능은 대시보드에서, 고급판이 더하는 **고급 기능**
-페이지에서만 켭니다. 그 코드는 표준판 압축 파일에서 빠지고, `build/edition_audit.py`가 릴리스를 빌드할 때마다
+페이지에서만 켭니다. 그 코드는 표준판 압축 파일에서 빠지고, `scripts/build/edition_audit.py`가 릴리스를 빌드할 때마다
 압축 파일의 바이트를 직접 읽어 그 어느 것도 없음을 증명합니다. 설치본은 같은 판 안에서만 업데이트되고, 다른
 판으로 옮기는 것은 재설치입니다. 어느 판에 무엇이 있고 앞으로 무엇이 올지는 [로드맵](ROADMAP.ko.md)에
 있습니다. 두 판이 각각 무엇이고 기능 하나하나가 무엇을 하는지는 [EDITIONS.ko.md](EDITIONS.ko.md)에, 모든
@@ -889,8 +889,8 @@ Codex 앱이 패널을 그곳에 제대로 보여 주는지 재는 측정 MP1~MP
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/rust_release.py --edition standard --version X.Y.Z --setup
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 
 그러면 `build/dist/rust/` 아래에 압축 파일과 그 설치 마법사가 만들어집니다. 내려받은 것과 똑같이 그 안의

@@ -31,12 +31,12 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 from codex_auto_resume import addremove, config, startup  # noqa: E402
 import test_installer as installer  # noqa: E402  (its helpers: block, run_probe, ps_literal, VOICE)
 
-INSTALL_DIR = ROOT / "build" / "install"
+INSTALL_DIR = ROOT / "src" / "setup" / "python"
 PS1 = INSTALL_DIR / "install.ps1"
 WINDOWS = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

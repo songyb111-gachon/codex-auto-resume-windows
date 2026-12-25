@@ -1,8 +1,8 @@
 """The picture generators' own readers, on what a Rust program answers to their jobs (tests/render_jobs.rs runs this).
 
-`readers.py <program> <folder>` gives the program the window's job through build/motion_window.py `render`, with replies the
-wire goldens and the catalogs hold, and reads the frames with its `pictures`; the stills with build/make_screenshots.py
-`read_png`; and a session of the host's job with build/surface_render.py `Session`. It draws no picture of the product, opens no
+`readers.py <program> <folder>` gives the program the window's job through scripts/build/motion_window.py `render`, with replies the
+wire goldens and the catalogs hold, and reads the frames with its `pictures`; the stills with scripts/build/make_screenshots.py
+`read_png`; and a session of the host's job with scripts/build/surface_render.py `Session`. It draws no picture of the product, opens no
 window, and reads nothing of an installation. The last line it prints says how much it read.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[5]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     sys.path.insert(0, _path)
 
 from codex_auto_resume import l10n  # noqa: E402

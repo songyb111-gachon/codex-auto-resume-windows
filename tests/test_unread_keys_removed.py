@@ -37,7 +37,7 @@ class UnreadKeysTests(unittest.TestCase):
             for key in GONE:
                 with self.subTest(locale=locale, key=key):
                     self.assertNotIn(key, table)
-        bases = sorted((ROOT / "build" / "l10n").glob("*.basis.json"))
+        bases = sorted((ROOT / "scripts" / "build" / "l10n").glob("*.basis.json"))
         self.assertGreaterEqual(len(bases), 21)
         for path in bases:
             table = json.loads(path.read_text(encoding="utf-8"))
@@ -50,7 +50,8 @@ class UnreadKeysTests(unittest.TestCase):
         files = srcscan.text_files()
         for folder in ("src/gui", "scripts", "src/advanced/src", "src/advanced/gui"):
             files += [path for path in sorted((ROOT / folder).rglob("*"))
-                      if path.suffix in (".py", ".cs", ".js", ".ps1") and "__pycache__" not in path.parts]
+                      if path.suffix in (".py", ".cs", ".js", ".ps1") and "__pycache__" not in path.parts
+                      and not path.is_relative_to(ROOT / "scripts" / "build")]
         for path in files:
             with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertIsNone(quoted.search(path.read_text(encoding="utf-8", errors="replace")))

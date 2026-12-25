@@ -1,9 +1,9 @@
 // Codex Auto Resume - the setup program's window drawing frames of itself, offscreen, for the install motion picture
-// (build/make_install_motion.py). Picture-build only.
+// (scripts/build/make_install_motion.py). Picture-build only.
 //
-// This file is never part of anything shipped: it is not in src/gui/window.sources and not in what build/make_setup.py
+// This file is never part of anything shipped: it is not in src/gui/window.sources and not in what scripts/build/make_setup.py
 // compiles (tests/test_install_motion.py holds both). The picture's generator compiles it TOGETHER with the setup
-// program's own sources - build/setup/Setup.cs, build/setup/SetupWindow.cs and the window's [installer], [controls] and
+// program's own sources - src/setup/window/Setup.cs, src/setup/window/SetupWindow.cs and the window's [installer], [controls] and
 // [generated] groups, exactly as make_setup.py lists them - into a scratch program whose entry point is Main below, so
 // the window drawn is the setup program's window, byte for byte the same code.
 //
@@ -713,7 +713,7 @@ namespace CodexAutoResume
             }
         }
     }
-    /// v0.6.20: the still a capture takes of the setup window, its corners cut as build/capture_window.ps1 cuts them -
+    /// v0.6.20: the still a capture takes of the setup window, its corners cut as scripts/build/capture_window.ps1 cuts them -
     /// v0.6.24: and no title bar, the window's caption its own. The very members of src/gui/WindowRender.cs (SettingsForm),
     /// which this program does not compile: tests/test_pinned_stills.py holds each one to the window's, character for
     /// character.
@@ -733,7 +733,7 @@ namespace CodexAutoResume
             return pixels;
         }
 
-        /// The window as build/capture_window.ps1 photographs it, from the client area drawn here - v0.6.24: the whole window,
+        /// The window as scripts/build/capture_window.ps1 photographs it, from the client area drawn here - v0.6.24: the whole window,
         /// its caption its own - opaque, with the corners Windows rounds cut, as that script cuts them (the same GDI+ fill of
         /// the same path, `radius` px, so the same pixels), its resolution `dpi`, as a capture's bitmap has the monitor's, so
         /// the PNG it is saved as says the same. Nothing of the screen is read.
@@ -809,7 +809,7 @@ namespace CodexAutoResume
             return cut;
         }
 
-        /// `square` with its corners cut round, `radius` px, the corners left clear: build/capture_window.ps1's own steps -
+        /// `square` with its corners cut round, `radius` px, the corners left clear: scripts/build/capture_window.ps1's own steps -
         /// a new 32-bit ARGB bitmap, antialiased, high-quality pixel offsets, the four arcs filled through a texture of the
         /// picture - so a still drawn here and one captured on a monitor of that scale have the same corners.
         internal static Bitmap Rounded(Bitmap square, int radius)

@@ -9,7 +9,7 @@ copy of the rule in PowerShell. The edition may still take the choice back at th
 the line says the Python is in place and that the watcher uses it while that choice is on.
 The standard edition, and an advanced one with nothing chosen, log exactly what they logged.
 
-The installer's own functions and lines are run, cut from build/install/install.ps1, against a scratch folder: no
+The installer's own functions and lines are run, cut from src/setup/python/install.ps1, against a scratch folder: no
 real installation, no real runtimes folder.
 
     PYTHONPATH=src;tests python -m unittest test_installer_chosen_python_line
@@ -27,7 +27,7 @@ import unittest
 from codex_auto_resume import chosen_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 POWERSHELL = SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

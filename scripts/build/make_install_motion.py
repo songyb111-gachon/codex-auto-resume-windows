@@ -1,15 +1,15 @@
 """Make the install motion pictures: the setup program's window installing the product, every frame drawn by the
 window's own code, offscreen.
 
-    python -X utf8 build/make_install_motion.py                  # docs/images/install-motion.png and -ko.png, if stale
-    python -X utf8 build/make_install_motion.py --all            # both, stale or not
-    python -X utf8 build/make_install_motion.py install-ko       # one of them (a plan's name under build/motion/)
-    python -X utf8 build/make_install_motion.py --dry-run        # only the frames each plan asks for, scene by scene
-    python -X utf8 build/make_install_motion.py --fidelity       # only the window held to the captured stills
-    python -X utf8 build/make_install_motion.py --still          # first draw the Welcome still(s) offscreen, then on
-    python -X utf8 build/make_install_motion.py --out DIR        # the pictures into DIR; nothing else is written
-    python -X utf8 build/make_install_motion.py --out DIR --client-only   # a proof with no still: the client area
-    python -X utf8 build/make_install_motion.py build/motion/update-preview-ko.json --out DIR --client-only
+    python -X utf8 scripts/build/make_install_motion.py                  # docs/images/install-motion.png and -ko.png, if stale
+    python -X utf8 scripts/build/make_install_motion.py --all            # both, stale or not
+    python -X utf8 scripts/build/make_install_motion.py install-ko       # one of them (a plan's name under scripts/build/motion/)
+    python -X utf8 scripts/build/make_install_motion.py --dry-run        # only the frames each plan asks for, scene by scene
+    python -X utf8 scripts/build/make_install_motion.py --fidelity       # only the window held to the captured stills
+    python -X utf8 scripts/build/make_install_motion.py --still          # first draw the Welcome still(s) offscreen, then on
+    python -X utf8 scripts/build/make_install_motion.py --out DIR        # the pictures into DIR; nothing else is written
+    python -X utf8 scripts/build/make_install_motion.py --out DIR --client-only   # a proof with no still: the client area
+    python -X utf8 scripts/build/make_install_motion.py scripts/build/motion/update-preview-ko.json --out DIR --client-only
                                                        # a scratch plan (`flow: update`): an update's window, never in docs/images
 
 With no plan named, no --all and no --out, only a picture that is stale is drawn (`stale`): one whose picture and
@@ -17,31 +17,31 @@ inputs are what assets/install-motion.json records - the record tests/test_insta
 picture to - is kept, with a line saying so, and with both kept nothing is compiled. A flag it does not know stops
 the run.
 
-A plan (build/motion/install-en.json, install-ko.json, their scenes and the installer's lines in
+A plan (scripts/build/motion/install-en.json, install-ko.json, their scenes and the installer's lines in
 install-scenes.json) says, on one clock, what a person does and what the installer prints: the Welcome page of a
-first installation, Next, the Options page, Install, the run - each step's line as build/install/install.ps1 prints
+first installation, Next, the Options page, Install, the run - each step's line as src/setup/python/install.ps1 prints
 it, the bar and the step's name moving on as the window reads them - and the Finish page, its light lit. Every
 frame tells the window its moment on the picture's clock (v0.6.26, audit-apng M6): the button's hover and press, the
 light's colour and the bar glide there as on a screen, and at the run's end the bar fills for up to its FinishSeconds
 before the window shows the Finish page, at whichever frame it does.
 
-Each frame is drawn by the setup program's own window. build/motion/InstallerRender.cs is compiled TOGETHER with
-the sources build/make_setup.py compiles the setup program from - nothing added to them, nothing taken away - into a
+Each frame is drawn by the setup program's own window. scripts/build/motion/InstallerRender.cs is compiled TOGETHER with
+the sources scripts/build/make_setup.py compiles the setup program from - nothing added to them, nothing taken away - into a
 scratch program that makes the window as the setup program makes it and drives it through its own doors: its primary
 button clicked, its own run started, told the plan's lines one at a time, ended with the code a run that succeeded
 ends with. Nothing is installed, unpacked or started. Round each frame's client area go the caption, frame and corners
 of one captured still of the real setup window in the plan's language (`window.still`, one of FIDELITY: v0.6.26, audit-apng
 M9 - before, the key named a still that never existed and both pictures were framed by the Korean one), and over it a pointer and a click's ring of our own
-(build/motion_compose.py). The frames are written as a lossless APNG within the plan's byte budget
-(build/motion_apng.py), and recorded with what they were made from in assets/install-motion.json.
+(scripts/build/motion_compose.py). The frames are written as a lossless APNG within the plan's byte budget
+(scripts/build/motion_apng.py), and recorded with what they were made from in assets/install-motion.json.
 
 Before any picture the window is held to the stills (FIDELITY: the Welcome page of a first installation): the client
 area drawn offscreen must be the still's (build/motion_fidelity.compare). A still that fails stops the run; with no
 still at all there is no frame to put the window in, and only `--client-only` draws (a proof, never the documentation's
 picture). Since v0.6.20 the still is drawn too, offscreen (`--still`): the Welcome page at the pinned scale - the whole
-window, its caption its own since v0.6.24 - with its corners cut as build/capture_window.ps1 cuts them - the captured
+window, its caption its own since v0.6.24 - with its corners cut as scripts/build/capture_window.ps1 cuts them - the captured
 still, byte for byte, with no Setup exe built or shown. A still
-captured from a Setup exe (the main session, build/capture_window.ps1) is held the same way.
+captured from a Setup exe (the main session, scripts/build/capture_window.ps1) is held the same way.
 
 It captures nothing and moves no pointer: nothing is shown on the screen. It needs Windows (GDI and GDI+) and the
 in-box C# compiler; the window is drawn at the pinned scale (make_screenshots.PINNED_SCALE, 150 %) whatever the
@@ -58,8 +58,8 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -71,11 +71,11 @@ MANIFEST = ROOT / "assets" / "install-motion.json"
 # The flags the command line takes, beside --out DIR and plan names; any other stops it.
 KNOWN_FLAGS = ("--all", "--dry-run", "--fidelity", "--still", "--client-only")
 # The picture-build shim, compiled with the setup program's own sources only here.
-SHIM = "build/motion/InstallerRender.cs"
+SHIM = "scripts/build/motion/InstallerRender.cs"
 ENTRY = "CodexAutoResume.InstallerRender"
 # What the picture is made from, beside the setup program's sources, the catalogs and the still: these files.
-CODE = ("build/make_install_motion.py", SHIM, "build/motion_plan.py", "build/motion_compose.py", "build/motion_apng.py",
-        "build/motion_fidelity.py")
+CODE = ("scripts/build/make_install_motion.py", SHIM, "scripts/build/motion_plan.py", "scripts/build/motion_compose.py", "scripts/build/motion_apng.py",
+        "scripts/build/motion_fidelity.py")
 # The captured stills of the real setup window the drawing is held to, by language: its Welcome page on a first
 # installation, light, as the main session captures it or `--still` draws it. Whichever exist are held; each plan is
 # framed by its own language's (`window.still`), so both languages are held before their pictures are made.
@@ -275,7 +275,7 @@ def describe(plan: dict) -> str:
 
 # ---------------------------------------------------------------------------------------------------- the window
 def compile_shim(folder: Path, edition: str = "standard", root: Path = ROOT) -> Path:
-    """The setup program's sources, as build/make_setup.py lists them, compiled with the shim into a scratch program
+    """The setup program's sources, as scripts/build/make_setup.py lists them, compiled with the shim into a scratch program
     in `folder` whose entry point is the shim's: the setup program's window, never the setup program."""
     import make_setup
     folder = Path(folder)
@@ -458,7 +458,7 @@ def check_fidelity(exe: Path, work: Path, root: Path = ROOT, theme: str = "light
 
 def draw_still(exe: Path, work: Path, locale: str, target: Path, root: Path = ROOT, theme: str = "light",
                edition: str = "standard") -> str:
-    """Draws the Welcome page of a first installation in `locale` offscreen, as build/capture_window.ps1 captures the
+    """Draws the Welcome page of a first installation in `locale` offscreen, as scripts/build/capture_window.ps1 captures the
     setup window on a monitor at the pinned scale (v0.6.20): the client area at that scale - the whole window, its caption
     its own since v0.6.24 - with the corners cut (make_screenshots.still_job) - into `target`; its size."""
     import make_screenshots

@@ -1,6 +1,6 @@
 """Updates to the Rust core from versions older than v0.6.26 (seat oldup, maintainer 2026-12-07).
 
-tests/test_rust_install.py proves v0.6.26 -> Rust and back; build/rust_legacy_bootstraps.py proves that every published
+tests/test_rust_install.py proves v0.6.26 -> Rust and back; scripts/build/rust_legacy_bootstraps.py proves that every published
 bootstrap from v0.5.2 finds the Rust archive under the name it builds, accepts its layout, and reaches the core through
 car-legacy. This module runs what an earlier version's own update runs, whole, against the Rust archive:
 
@@ -35,7 +35,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _folder in (ROOT / "build", ROOT / "tests"):
+for _folder in (ROOT / "scripts" / "build", ROOT / "tests"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 

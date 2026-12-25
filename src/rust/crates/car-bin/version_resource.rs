@@ -1,5 +1,5 @@
 // The version resource every Rust program of ours carries (Integration 16, seat relsmoke's alpha blocker): made from
-// .codex-plugin/plugin.json as v0.6.26's C# programs' were (build/make_gui.ps1's Get-VersionInfoSource; the tag's
+// .codex-plugin/plugin.json as v0.6.26's C# programs' were (scripts/build/make_gui.ps1's Get-VersionInfoSource; the tag's
 // tests/test_reproducible.py VersionResourceTests) - file version MAJOR.MINOR.PATCH.0, product version the manifest's
 // version as written, product the display name, company the publisher, `Copyright (c) <publisher>. MIT License.` and
 // the program's own description - written as a .res file (std only: the RES format and VS_VERSIONINFO are fixed

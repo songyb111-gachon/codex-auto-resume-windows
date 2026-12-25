@@ -655,7 +655,7 @@ class PickerFloorTests(unittest.TestCase):
         return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
 
     def installer(self, tag):
-        for path in ("build/install/install.ps1", "install/install.ps1"):
+        for path in ("src/setup/python/install.ps1", "install/install.ps1"):
             text = self.shown(tag, path)
             if text is not None:
                 return text

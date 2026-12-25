@@ -22,8 +22,8 @@ import re
 import sys
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -202,7 +202,7 @@ _STRAIGHT: dict = {}
 
 def clear_rgba(bgra: bytes, width: int) -> bytes:
     """make_screenshots `clear_rgba` - premultiplied BGRA as RGBA with straight alpha - row by row, each row made once
-    for its bytes: the popup's and the hover card's pictures (build/motion_popup.py, motion_tip.py) change only where
+    for its bytes: the popup's and the hover card's pictures (scripts/build/motion_popup.py, motion_tip.py) change only where
     their light or a face moved, and their shadows' soft rows cost the most to divide."""
     size = width * 4
     rows = []
@@ -259,7 +259,7 @@ class CardFrames:
 
     `work` and `monitor` are the canvas's work area and whole area, (left, top, right, bottom) in its pixels, and
     `anchor` the tray icon's rectangle the card stands beside; `scale` its size (1.5 beside a window pictured at
-    150 %). `render`, a build/surface_render.py session, draws it through the host's render mode instead of the
+    150 %). `render`, a scripts/build/surface_render.py session, draws it through the host's render mode instead of the
     reference's Card, with the same calls. Close it when done: the card holds GDI+ objects."""
 
     def __init__(self, locale: str, *, scale: float, work, monitor, anchor=None, theme: str = "light",

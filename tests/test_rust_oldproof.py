@@ -13,7 +13,7 @@ without installing them). These two run what was left:
 * Rust -> v0.6.15, Install another version... The Dashboard runs the installed bootstrap (<home>\\app\\scripts\\
   bootstrap.ps1, src/gui/DashboardVersions.cs) with `-Versions`, then `-Pick 0.6.15 -Edition Standard -Force`. The
   bootstrap converts the state to schema 4 through the installed core (Convert-StateForOlder), stops the Rust watcher,
-  removes the Apps entry v0.6.15 does not have, and runs v0.6.15's own installer (the tag's build\\install\\install.ps1).
+  removes the Apps entry v0.6.15 does not have, and runs v0.6.15's own installer (the tag's src\\setup\\python\\install.ps1).
   v0.6.15's own store then reads the state as it reads v0.6.26's own conversion of the same home: every record, the
   waiting ones still waiting; the settings file is byte for byte the one the person had.
 
@@ -39,7 +39,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _folder in (ROOT / "build", ROOT / "tests"):
+for _folder in (ROOT / "scripts" / "build", ROOT / "tests"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 

@@ -21,7 +21,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BASE = "v0.6.26"
-FOLLOWED = ("build/install/install.ps1", "scripts/bootstrap.ps1", "scripts/plugin_setup.py",
+FOLLOWED = ("src/setup/python/install.ps1", "scripts/bootstrap.ps1", "scripts/plugin_setup.py",
             "src/codex_auto_resume/store", "src/codex_auto_resume/settings.py", "src/codex_auto_resume/config.py",
             "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/control", "src/codex_auto_resume/commands",
             "src/codex_auto_resume/runtime", "src/codex_auto_resume/win/sync.py",

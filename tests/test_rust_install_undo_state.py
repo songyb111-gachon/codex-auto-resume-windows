@@ -337,7 +337,7 @@ class CopiedTablesTests(unittest.TestCase):
         if shown.returncode != 0:
             raise unittest.SkipTest("%s is not in this checkout" % proofs.REFERENCE)
         cls.tag = shown.stdout.decode("utf-8").replace("\r\n", "\n")
-        cls.ours = (ROOT / "build" / "rust_install" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        cls.ours = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
 
     @staticmethod
     def statement(text: str, start: str) -> str:
@@ -369,7 +369,7 @@ class ConvertStateForPutBackTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.text = (ROOT / "build" / "rust_install" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        cls.text = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
         cls.tables = "\n".join(CopiedTablesTests.statement(cls.text, start)
                                for start in CopiedTablesTests.LINES + ("$StateSchemaBefore = ",))
         cls.functions = "\n".join(proofs.function_text(cls.text, name) for name in

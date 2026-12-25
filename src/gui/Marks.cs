@@ -452,7 +452,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// build/make_brand.py's mark_frames, read: the ground as runs of equal pixels, then each position's box and
+        /// scripts/build/make_brand.py's mark_frames, read: the ground as runs of equal pixels, then each position's box and
         /// one entry for each of its pixels. Anything that does not add up is refused, never guessed at.
         private static MarkFrames Read(int size, byte[] data)
         {
@@ -830,7 +830,7 @@ namespace CodexAutoResume
 
         /// The frames at the size of the window's own big icon, read once. That is the .ico entry new Icon(path) took for
         /// SM_CXICON, never a scaled one: 48 px at 175%, 64 px from 200% to 300%, and from 350% the 128 px entry, which
-        /// has no frames - the button then keeps the window's own icon (build/make_brand.py, MARK_SIZES).
+        /// has no frames - the button then keeps the window's own icon (scripts/build/make_brand.py, MARK_SIZES).
         private MarkFrames Frames()
         {
             if (!framesRead)

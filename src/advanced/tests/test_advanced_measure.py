@@ -872,7 +872,7 @@ class SidePanelMeasurementTests(unittest.TestCase):
         self.assertIn("New tab", record["note"])
 
     def test_mp1_asks_for_the_name_the_plugin_gives_the_server(self):
-        declared = json.loads((ROOT / "build" / "plugin-mcp.json").read_text(encoding="utf-8"))
+        declared = json.loads((ROOT / "scripts" / "build" / "plugin-mcp.json").read_text(encoding="utf-8"))
         self.assertEqual(list(declared["mcpServers"]), [measure._MP1_SERVER])
 
     def test_mp1_looks_for_the_entrypoint_the_panels_tool_declares(self):

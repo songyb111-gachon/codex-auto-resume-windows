@@ -1,6 +1,6 @@
 r"""v0.6.24: seollal and chuseok from 2026 to 2100 (the maintainer, 2026-11-18: the table went to 2040).
 
-brand.days.LUNAR_DAYS is what build/lunar_days.py computes: the Korean lunar calendar's rule (KASI's, the Korea Astronomy
+brand.days.LUNAR_DAYS is what scripts/build/lunar_days.py computes: the Korean lunar calendar's rule (KASI's, the Korea Astronomy
 and Space Science Institute) in Korea Standard Time, with Meeus' new moons and solar terms. The proof:
 
 - 2026-2040: the dates KASI's calendar converter (astro.kasi.re.kr) gives, read by hand into this file (and into
@@ -21,7 +21,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import lunar_days  # noqa: E402
 from codex_auto_resume import brand  # noqa: E402

@@ -37,7 +37,7 @@ from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
 
 ROOT = core.ROOT
-for entry in (ROOT / "tests", ROOT / "build", ROOT / "src"):
+for entry in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 

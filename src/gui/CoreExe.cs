@@ -11,7 +11,7 @@
 // from one to the other, no interpreter option to put first. Every start passes UseShellExecute = false and
 // CreateNoWindow = true, as before: the core is a console program, and its console is never shown.
 //
-// In [installer] because the setup programs are compiled with that group too (build/make_setup.py) and ask the same
+// In [installer] because the setup programs are compiled with that group too (scripts/build/make_setup.py) and ask the same
 // core for the Desktop shortcut. C# 5 and System.dll only.
 
 namespace CodexAutoResume

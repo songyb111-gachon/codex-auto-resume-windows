@@ -89,7 +89,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(found["contract"], ["src/gui/ISurfaces.cs"])
         window = set(guiscan.manifest())
         # Integration 11: the host's [generated] group is the window's own generated palette (src/gui/Brand.cs, written by
-        # build/make_brand.py), compiled into both; every other file of the host's list is in neither the window's list.
+        # scripts/build/make_brand.py), compiled into both; every other file of the host's list is in neither the window's list.
         shared = found.get("generated", [])
         self.assertEqual(list(shared), list(guiscan.group("generated")))
         for name in sources():
@@ -132,7 +132,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("Application.Run", main + (GUI / "HostPump.cs").read_text(encoding="utf-8"))
 
     def test_make_gui_builds_the_host_from_its_list_with_its_own_manifest(self):
-        script = (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         self.assertIn("Read-SourceList 'src\\gui\\host.sources'", script)
         self.assertIn("-Name 'CodexAutoResume.exe' -Target 'winexe' -Kind 'host'", script)
         self.assertIn("-ManifestPath $hostManifest", script)

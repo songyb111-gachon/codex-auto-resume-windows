@@ -1,5 +1,5 @@
 //! The jobs the picture generators give a program (WINDOW-DESIGN.md 5, step W0c). There are two, and both are kept as they
-//! are, so that build/make_screenshots.py, build/make_motion.py and the surfaces' picture makers read what a Rust program
+//! are, so that scripts/build/make_screenshots.py, scripts/build/make_motion.py and the surfaces' picture makers read what a Rust program
 //! answers as they read the C# ones':
 //!
 //! * **The window's** ([`window`]): a list of frames, each a state of the window, answered from canned replies; the answer

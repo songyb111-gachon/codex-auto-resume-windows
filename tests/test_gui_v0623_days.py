@@ -207,7 +207,7 @@ class TrayGateTests(unittest.TestCase):
             self.assertNotIn("days=True", path.read_text(encoding="utf-8"), path)
 
     def test_the_pictures_clock_is_no_such_day_in_any_time_zone(self):
-        source = (ROOT / "build/make_screenshots.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts/build/make_screenshots.py").read_text(encoding="utf-8")
         moment = float(re.search(r"^POPUP_NOW = ([\d_.]+)", source, re.M).group(1).replace("_", ""))
         for hours in range(-12, 15):
             day = datetime.datetime.fromtimestamp(moment, datetime.timezone.utc) + datetime.timedelta(hours=hours)

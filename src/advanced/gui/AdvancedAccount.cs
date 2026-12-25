@@ -277,7 +277,7 @@ namespace CodexAutoResume
         /// How the last sign-out and sign-in ended, or null where none has in this Dashboard.
         private string AccountOutcome(string state)
         {
-            // If-chains, not a string switch: the compiler names a switch's hash table at random (build/normalize_pe.py).
+            // If-chains, not a string switch: the compiler names a switch's hash table at random (scripts/build/normalize_pe.py).
             if (state == "signed_in") return Word("page.account.result.signed_in", "The sign-in finished.");
             if (state == "cancelled")
                 return Word("page.account.result.cancelled", "Codex is not signed in: the sign-in was cancelled. Sign in in Codex.");

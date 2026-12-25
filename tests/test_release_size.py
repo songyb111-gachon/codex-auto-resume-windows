@@ -2,7 +2,7 @@
 
 The archive had grown from 14.2 MB to 18.5 MB, and most of what grew had no reader on a person's PC: pictures the README
 shows on GitHub, the repository's own scripts, a changelog of which one entry is ever read, and standard-library modules
-nothing imports. build/make_release.py now names what it ships from assets/ and scripts/, cuts the staged changelog to
+nothing imports. scripts/build/make_release.py now names what it ships from assets/ and scripts/, cuts the staged changelog to
 the entry of its own version and trims the bundled runtime to a checked-in list. These hold each of those:
 
   (a) the pictures that ship are what the plugin's manifest names, and the icon;
@@ -41,7 +41,7 @@ MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 # Each script the release ships, and the file that runs or reads it on a person's PC. A new script fails (b) until
 # someone writes down who reads it; the reader has to name it.
 READERS = {"bootstrap.ps1": "src/gui/DashboardMaintenance.cs",
-           "plugin_setup.py": "build/install/install.ps1",
+           "plugin_setup.py": "src/setup/python/install.ps1",
            "release.json": "scripts/bootstrap.ps1",
            "watcher_launcher.py": "src/codex_auto_resume/startup.py"}
 MIB = 1024 * 1024
@@ -56,11 +56,11 @@ def load(name: str, relative: str):
 
 
 def builder():
-    return load("make_release_size", "build/make_release.py")
+    return load("make_release_size", "scripts/build/make_release.py")
 
 
 def checker():
-    return load("runtime_check_size", "build/runtime_check.py")
+    return load("runtime_check_size", "scripts/build/runtime_check.py")
 
 
 def pyc(source: str, name: str = "<x>") -> bytes:
@@ -138,7 +138,7 @@ class StagedChangelogTests(unittest.TestCase):
 
     def test_what_the_notes_page_reads_is_all_there(self):
         """The section InstallerNotes.Section would find in the repository's file is in the staged one, line for line."""
-        release_notes = load("release_notes_size", "build/release_notes.py")
+        release_notes = load("release_notes_size", "scripts/build/release_notes.py")
         whole = (ROOT / "docs" / "CHANGELOG.md").read_bytes().decode("utf-8").replace("\r\n", "\n")
         cut = self.make.newest_changelog(whole, self.make.version())
         self.assertEqual(release_notes.section(cut, self.make.version()),
@@ -163,7 +163,7 @@ class StagedChangelogTests(unittest.TestCase):
 
     def test_the_two_readers_ask_for_the_version_the_archive_holds(self):
         """Why one entry is enough: each reader of an archive's changelog asks for that archive's own version."""
-        window = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn('InstallerNotes.Section(own ?? Text(Docs + "CHANGELOG.md"), Version)', window)
         dashboard = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         self.assertIn("InstallerNotes.Section(ReadText(file), version)", dashboard)
@@ -187,7 +187,7 @@ class TrimTests(unittest.TestCase):
         make.ROOT = self.work / "root"
         make.PYTHON_VERSION, make.PYTHON_SHA256 = "9.9.9", "ab" * 32
         (make.ROOT / "build").mkdir(parents=True, exist_ok=True)
-        (make.ROOT / "build" / "runtime_keep.json").write_text(json.dumps(keep), encoding="utf-8")
+        (make.ROOT / "scripts" / "build" / "runtime_keep.json").write_text(json.dumps(keep), encoding="utf-8")
         return make
 
     def staged(self, stage: Path) -> Path:
@@ -236,7 +236,7 @@ class TrimTests(unittest.TestCase):
 
 class BuildOrderTests(unittest.TestCase):
     def test_the_digest_comes_first_and_the_check_before_the_archive(self):
-        source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         body = source[source.index("def main(argv=None)"):]
         steps = ["fetch_runtime()", "collect_runtime(stage, archive)", "trim_runtime(stage)", "collect_app(stage)",
                  "check_trimmed_runtime(stage, removed)", "check_courier_starts(stage)", "write_archive(stage"]
@@ -273,7 +273,7 @@ class RuntimeKeepListTests(unittest.TestCase):
 
 
 class RuntimeCheckTests(unittest.TestCase):
-    """build/runtime_check.py's readings, one by one."""
+    """scripts/build/runtime_check.py's readings, one by one."""
 
     def setUp(self):
         self.check = checker()
@@ -353,9 +353,9 @@ class TrimmedCheckBuildTests(unittest.TestCase):
         (self.stage / "payload" / "app" / "scripts").mkdir()
         root = self.work / "root"
         (root / "build").mkdir(parents=True)
-        shutil.copyfile(ROOT / "build" / "runtime_check.py", root / "build" / "runtime_check.py")
-        (root / "build" / "smoke_archive.py").write_text("import json\n", encoding="utf-8")
-        (root / "build" / "runtime_keep.json").write_text(json.dumps(
+        shutil.copyfile(ROOT / "scripts" / "build" / "runtime_check.py", root / "scripts" / "build" / "runtime_check.py")
+        (root / "scripts" / "build" / "smoke_archive.py").write_text("import json\n", encoding="utf-8")
+        (root / "scripts" / "build" / "runtime_keep.json").write_text(json.dumps(
             {"library_zip": "library.zip", "reviewed": {"kept -> gone": "the reason"}}), encoding="utf-8")
         self.make = builder()
         self.make.ROOT = root
@@ -376,7 +376,7 @@ class TrimmedCheckBuildTests(unittest.TestCase):
             self.make.check_trimmed_runtime(self.stage, ["gone"])
 
     def test_an_import_of_the_library_nobody_read_stops_the_build(self):
-        (self.make.ROOT / "build" / "runtime_keep.json").write_text(json.dumps(
+        (self.make.ROOT / "scripts" / "build" / "runtime_keep.json").write_text(json.dumps(
             {"library_zip": "library.zip", "reviewed": {}}), encoding="utf-8")
         with self.assertRaisesRegex(SystemExit, "kept can import gone"):
             self.make.check_trimmed_runtime(self.stage, ["gone"])

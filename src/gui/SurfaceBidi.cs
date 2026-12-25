@@ -13,7 +13,7 @@ namespace CodexAutoResume
         // The first code point of each run, as the distance from the one before it (the first from 0): 5 bits to a
         // character, the sixth bit set while more follow, least significant first, the characters of the base 64 alphabet.
         // A constant int[] this size is a <PrivateImplementationDetails>{GUID} class, which the in-box compiler names at
-        // random and build/normalize_pe.py refuses, so the table is built once, when the class is first used.
+        // random and scripts/build/normalize_pe.py refuses, so the table is built once, when the class is first used.
         private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         private const string Packed =
             "AhCaGavBBKBEBFXBfBhOCHOCOFJBhEECCCEBBGBBDBBBUBzCBsEHmFBmBCxB0BBBBCBCBJbEGTBCBBBNwBiBDBlDPCHCKUBCBed5" +

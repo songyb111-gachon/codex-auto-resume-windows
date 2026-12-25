@@ -1,4 +1,4 @@
-//! The closed vocabularies, as data the Rust side holds beside the Python's (`build/vocab_export.py`).
+//! The closed vocabularies, as data the Rust side holds beside the Python's (`scripts/build/vocab_export.py`).
 //!
 //! The generated files (`vocab_gen.rs` in this crate, car-config and car-words) are written by
 //! `tests/rustdiff/gen_vocab.py` from the tag's `vocab.json`; this module is what they are made of and

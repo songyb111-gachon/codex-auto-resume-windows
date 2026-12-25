@@ -46,7 +46,8 @@ def shipped(*globs):
         listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", *other],
                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True)
-        names.extend(listing.stdout.splitlines())
+        names.extend(name for name in listing.stdout.splitlines()
+                     if not name.startswith("scripts/build/"))
     return [ROOT / name for name in names if (ROOT / name).is_file()]
 
 
@@ -331,7 +332,7 @@ class NoBrowserTests(unittest.TestCase):
 
     def test_nothing_that_ships_hosts_or_embeds_a_browser(self):
         offenders = []
-        for path in shipped("src/gui/*", "src/*", "scripts/*", "build/install/*"):
+        for path in shipped("src/gui/*", "src/*", "scripts/*", "src/setup/python/*"):
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -344,7 +345,7 @@ class NoBrowserTests(unittest.TestCase):
     def test_no_second_runtime_is_in_the_release(self):
         """The archive carries one runtime, and it is Python's. A `package.json`, a
         `node_modules` or a second interpreter would be a web stack arriving quietly."""
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         import make_release
         self.assertEqual(make_release.LAUNCHER_FILES,
                          ("Install.cmd", "Uninstall.cmd", "README.txt", "install.ps1"))
@@ -354,7 +355,7 @@ class NoBrowserTests(unittest.TestCase):
 
     def test_the_window_references_only_the_three_framework_assemblies(self):
         """What it is compiled against is what it can possibly do."""
-        script = (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         references = set(re.findall(r"'(System[A-Za-z.]*\.dll)'", script))
         self.assertEqual(references, {"System.dll", "System.Drawing.dll", "System.Windows.Forms.dll"})
 
@@ -378,7 +379,7 @@ class NoGuiAutomationTests(unittest.TestCase):
 
     def test_nothing_that_ships_drives_a_keyboard_a_mouse_or_a_screen(self):
         offenders = []
-        for path in shipped("src/gui/*", "src/*", "scripts/*", "build/install/*", "skills/*"):
+        for path in shipped("src/gui/*", "src/*", "scripts/*", "src/setup/python/*", "skills/*"):
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -389,13 +390,13 @@ class NoGuiAutomationTests(unittest.TestCase):
                          "something that ships can now drive a window it does not own")
 
     def test_the_one_screen_capture_is_a_build_tool_and_does_not_ship(self):
-        """`build/capture_window.ps1` uses PrintWindow to make the README's screenshots. It
+        """`scripts/build/capture_window.ps1` uses PrintWindow to make the README's screenshots. It
         is developer-only, and the release payload excludes `build/` - which is what makes
         the rule above one this product can hold to rather than an exception list."""
-        capture = ROOT / "build" / "capture_window.ps1"
+        capture = ROOT / "scripts" / "build" / "capture_window.ps1"
         self.assertTrue(capture.is_file())
         self.assertIn("PrintWindow", capture.read_text(encoding="utf-8"))
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         import make_release
         self.assertIn("build", make_release.EXCLUDE_DIRS)
         self.assertNotIn("build", make_release.APP_TREES)

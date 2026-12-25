@@ -1,6 +1,6 @@
 """S1.1, car-brand: the panel's CSS, src/gui/Brand.cs and every function of `brand/` the surfaces read, held to the tag.
 
-* BrandCsDiff - src/gui/Brand.cs as car-brand writes it (the port of build/make_brand.py's `render()`) is the committed file
+* BrandCsDiff - src/gui/Brand.cs as car-brand writes it (the port of scripts/build/make_brand.py's `render()`) is the committed file
   (as git stores it, LF) and what the tag's own make_brand.py renders, byte for byte; and `mark_frames` for every size
   the window asks plus others, the icon's frames as the window reads them. The tag's render is read with
   maintainerword's replacements (rustdiff/maintainerword.py: the one comment that names the maintainer).
@@ -58,7 +58,7 @@ root, tag = sys.argv[1], sys.argv[2]
 source = subprocess.run(["git", "-C", root, "show", tag + ":build/make_brand.py"], capture_output=True,
                         creationflags=0x08000000).stdout.decode("utf-8")
 make = types.ModuleType("make_brand")
-make.__file__ = os.path.join(os.getcwd(), "build", "make_brand.py")
+make.__file__ = os.path.join(os.getcwd(), "scripts", "build", "make_brand.py")
 exec(compile(source, "make_brand.py", "exec"), make.__dict__)
 cases = [["make_brand.render"]] + [["make_brand.mark_frames", size] for size in (32, 40, 48, 64, 16, 20, 24, 72, 96)]
 # maintainerword (2026-12-08): the tag's render with exactly the replacements rustdiff/maintainerword.py lists

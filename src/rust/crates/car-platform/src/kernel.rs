@@ -257,7 +257,7 @@ impl PackageRecord {
     }
 
     /// Installed from the Store: `PackageOrigin_Store` - the installer's `SignatureKind -eq 'Store' -and -not
-    /// IsDevelopmentMode` (build/rust_install/install.ps1).
+    /// IsDevelopmentMode` (src/setup/rust/install.ps1).
     pub fn from_store(&self) -> bool {
         self.origin == ORIGIN_STORE
     }

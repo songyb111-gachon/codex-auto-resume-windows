@@ -8,7 +8,7 @@ v0.6.26-beta.2 and the tag (`git diff --stat`); whether car-legacy's published l
 (`legacy_lines.py --check`, the tag included once it exists); whether the str.isprintable table is current
 (`gen_codex.py --check`); then runs the review's diffs and the policy hive with the tag as the reference
 (`run.py --build --reference TAG -k diffs_review4` and `-k diffs_policy_hive`). The bootstrap proof's (c) on the cargo
-build is `python build/rust_legacy_bootstraps.py --entry-from src/rust/target/release --version 0.6.27-alpha`. Exit 0 only
+build is `python scripts/build/rust_legacy_bootstraps.py --entry-from src/rust/target/release --version 0.6.27-alpha`. Exit 0 only
 when all are clean; a file that changed is printed, not failed on - the diffs decide.
 """
 from __future__ import annotations

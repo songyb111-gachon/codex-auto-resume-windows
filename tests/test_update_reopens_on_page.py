@@ -51,7 +51,7 @@ class UpdateReopensOnPageTests(unittest.TestCase):
         once = squeeze(guiscan.member_body("HandOver", "OpenOnce"))
         self.assertIn("OpenOnce(string exe, string directory, string arguments)", guiscan.whole())
         self.assertIn("HostApp.StartInFront(exe, arguments, directory)", once)
-        self.assertIn("HandOver.OpenOnce(exe, home, null);", (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8"))
+        self.assertIn("HandOver.OpenOnce(exe, home, null);", (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8"))
         for member in ("InstallUpdate", "InstallPick"):
             with self.subTest(member=member):
                 self.assertIn("OpenNewDashboard(root, PageArgument())", squeeze(guiscan.member_body(FORM, member)))

@@ -13,7 +13,7 @@ hands car-adv's runtime this flow (runtime.py `_make` answers `{"flow": ...}`), 
 gh never runs here: a runner the test handed is asked; the reference's own `run_process` (which starts gh) answers as a
 gh that cannot be started. A test's replacement of `github.publish` raising (`side_effect=KeyError(...)`) raises where
 car-adv's flow calls publish (car-adv `Config.patched`, a test seam). The shipped make (`report.make`, compat_report's
-own: build/advanced_shots.py's seed) is ASKED in advserve: its hands are this module's defaults, asked of the runtime as
+own: scripts/build/advanced_shots.py's seed) is ASKED in advserve: its hands are this module's defaults, asked of the runtime as
 the world `p5e_flow` (registered in worlds.SEAMS).
 """
 from __future__ import annotations

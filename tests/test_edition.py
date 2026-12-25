@@ -46,8 +46,8 @@ from codex_auto_resume.domain.plug import (DEFER, NULL, Alternative, DamagedPlug
 ROOT = srcscan.ROOT
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Files the standard build copies that may spell the advanced package's name besides
-# src/codex_auto_resume/edition.py, each with why. The installer spells it too, from build/install/,
-# which is no tree of the ones checked here; build/edition_audit.py's ALLOWED holds all three as
+# src/codex_auto_resume/edition.py, each with why. The installer spells it too, from src/setup/python/,
+# which is no tree of the ones checked here; scripts/build/edition_audit.py's ALLOWED holds all three as
 # entries of the standard archive.
 NAMED_BY: dict = {
     "scripts/bootstrap.ps1": "tells which edition a tree is by whether the package is in it, and "
@@ -743,16 +743,17 @@ class SpellingTests(unittest.TestCase):
     def test_no_other_tree_the_standard_build_copies_names_it_or_carries_the_sentinel(self):
         """The rest of what ships: only the files NAMED_BY lists may name the package, and
         none may carry the line every shipped advanced file begins with."""
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_release
         finally:
-            sys.path.remove(str(ROOT / "build"))
+            sys.path.remove(str(ROOT / "scripts" / "build"))
         self.assertNotIn("advanced", make_release.APP_TREES, "the standard build only ever adds")
         listing = [name for tree in make_release.APP_TREES
                    for name in subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", tree],
                                               capture_output=True, text=True,
-                                              encoding="utf-8").stdout.splitlines()]
+                                              encoding="utf-8").stdout.splitlines()
+                   if not name.startswith("scripts/build/")]
         self.assertGreater(len(listing), 100, "the listing itself looks wrong")
         naming, marked = set(), set()
         for name in listing:

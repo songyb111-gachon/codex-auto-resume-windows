@@ -2,7 +2,7 @@
 programs runs, in one window of the product's own design.
 
 src/gui/InstallerFlow.cs decides what it asks and what each answer becomes, src/gui/InstallerWindow.cs shows it,
-build/setup/SetupWindow.cs gives it what a setup program has, src/gui/SettingsRemove.cs what the entry in Add or remove
+src/setup/window/SetupWindow.cs gives it what a setup program has, src/gui/SettingsRemove.cs what the entry in Add or remove
 programs has, and src/gui/DashboardMaintenance.cs runs the Dashboard's update in it. What is held here:
 
 * FlowTests - compiled into a setup program around a TEST archive (never the real installer) and called through
@@ -34,7 +34,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -49,12 +49,12 @@ POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "W
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
-SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+SETUP_WINDOW = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
 REMOVE = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 # The Rust installer (v0.6.27 on), which the window reads as it reads an earlier version's own.
-RUST_INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
+RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
 SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
 TEXT_SIZES = (1.0, 1.5, 2.25)
 # Every scaling at Windows' usual text size, and every text size at 100%: the settings window's audit measures the
@@ -914,14 +914,14 @@ class SourceTests(unittest.TestCase):
         """Every console program the window starts is started with no window: the setup program's cmd.exe
         (Setup.cs, Install), the uninstall's and the tidying PowerShell (SettingsRemove), and the Dashboard's
         bootstrap, as before. The one program it starts with a window is the Dashboard, which has no console."""
-        setup = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
         install = setup[setup.index("static int Install("):setup.index("static Thread Pass(")]
         self.assertIn("start.CreateNoWindow = true;", install)
         self.assertEqual(REMOVE.count("new ProcessStartInfo("), 3)
         self.assertEqual(REMOVE.count("start.CreateNoWindow = true;"), 2, "the uninstall and the tidying")
         self.assertEqual(REMOVE.count("UseShellExecute = false;"), 3)
         self.assertNotIn("UseShellExecute = true", SETUP_WINDOW + REMOVE)
-        self.assertIn('"/target:winexe"', (ROOT / "build" / "make_setup.py").read_text(encoding="utf-8"))
+        self.assertIn('"/target:winexe"', (ROOT / "scripts" / "build" / "make_setup.py").read_text(encoding="utf-8"))
 
     def test_the_window_is_never_closed_while_the_installer_runs(self):
         closing = WINDOW[WINDOW.index("protected override void OnFormClosing("):]
@@ -931,7 +931,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("e.Cancel = true;", closing)
 
     def test_it_asks_for_no_elevation_and_writes_nothing_under_hklm(self):
-        manifest = (ROOT / "build" / "setup" / "setup.manifest").read_text(encoding="utf-8")
+        manifest = (ROOT / "src" / "setup" / "window" / "setup.manifest").read_text(encoding="utf-8")
         self.assertIn('level="asInvoker"', manifest)
         for text in (FLOW, WINDOW, SETUP_WINDOW, REMOVE):
             self.assertNotIn("LocalMachine", text)

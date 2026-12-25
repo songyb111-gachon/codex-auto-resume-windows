@@ -52,7 +52,7 @@ v0.6.10은 그 모습을 매듭짓고, 그것을 여러 가지로 그립니다. 
 반경, 지속 시간도 마찬가지입니다.
 
 v0.6.27부터 배포되는 프로그램은 이 숫자들을 `src/rust/crates/car-brand`에서 가져옵니다. 그 패키지와
-`build/make_brand.py`를 대신하는 Rust 크레이트이며, 값 하나하나가 그것들과 같게 지켜집니다
+`scripts/build/make_brand.py`를 대신하는 Rust 크레이트이며, 값 하나하나가 그것들과 같게 지켜집니다
 (`tests/rustdiff/diffs_leaves_brand.py`). 패널의 CSS는 거기서 나오고, 팝업과 그 메뉴, 아이콘의 프레임,
 알림 카드는 C#으로 된 워처 호스트(`src/gui/`)가 그립니다. 아래 표는 Python 패키지를 가리키며, 저장소는 그
 패키지를 크레이트가 맞춰지는 기준으로 간직합니다.
@@ -60,7 +60,7 @@ v0.6.27부터 배포되는 프로그램은 이 숫자들을 `src/rust/crates/car
 | 표면 | 팔레트를 가져오는 방법 |
 | --- | --- |
 | Codex 패널 | `mcp/panel.py`가 import 시점에 `brand.LIGHT`와 `brand.DARK`, 체크박스의 상태별 색까지 써 주는 `brand.css_scale()`, 그리고 두 테마의 그림자 레시피를 CSS로 써 주는 `brand.css_elevation()`으로 `:root` 블록을 만듭니다. |
-| 대시보드 | `build/make_brand.py`가 `src/gui/Brand.cs`를 생성합니다. 밝은 테마의 모든 토큰은 `Color`로, 테마에 따라 바뀌는 모든 것의 어두운 짝은 중첩 클래스 `Brand.Dark`에 같은 이름으로(v0.6.10부터는 자기 색이 있는 두 디자인을 위한 `Brand.Classic`과 `Brand.Plain`도 각자의 `Dark`와 함께, 디자인의 규칙 `Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`도, 그리고 디자인 하나를 테마 하나에서 이 모두로 한 번에 답하는 `Brand.LookOf(design, dark)`도), 스케일과 레이아웃 크기와 그림자 레시피와 상태 불빛의 숫자는 상수로, 상태 불빛과 그림자와 체크박스의 상태별 규칙은 생성된 작은 메서드로 들어갑니다. `src/gui/SoftTheme.cs`는 첫 컨트롤을 만들기 전에 테마 하나를 정하고, 브랜드 색은 색을 읽는 유일한 곳인 `Tokens` 클래스 하나를 거쳐, `Brand.LookOf`가 답한 것에서 읽습니다. 그래서 창 자신의 코드는 디자인의 색을 그 이름으로 고르지 않고, 그 코드 어디든 디자인 이름을 쓰면 `tests/test_gui_theme.py`가 실패합니다. 고대비 모드를 반영하는 곳은 `Palette` 클래스 한 곳이고, 나머지 부드러운 컨트롤 소스는 모두 그 둘을 거쳐 그립니다. 생성된 파일을 커밋해 두므로, Python이 없는 기여자도 창이 어떤 모습일지 읽어 볼 수 있습니다. |
+| 대시보드 | `scripts/build/make_brand.py`가 `src/gui/Brand.cs`를 생성합니다. 밝은 테마의 모든 토큰은 `Color`로, 테마에 따라 바뀌는 모든 것의 어두운 짝은 중첩 클래스 `Brand.Dark`에 같은 이름으로(v0.6.10부터는 자기 색이 있는 두 디자인을 위한 `Brand.Classic`과 `Brand.Plain`도 각자의 `Dark`와 함께, 디자인의 규칙 `Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`도, 그리고 디자인 하나를 테마 하나에서 이 모두로 한 번에 답하는 `Brand.LookOf(design, dark)`도), 스케일과 레이아웃 크기와 그림자 레시피와 상태 불빛의 숫자는 상수로, 상태 불빛과 그림자와 체크박스의 상태별 규칙은 생성된 작은 메서드로 들어갑니다. `src/gui/SoftTheme.cs`는 첫 컨트롤을 만들기 전에 테마 하나를 정하고, 브랜드 색은 색을 읽는 유일한 곳인 `Tokens` 클래스 하나를 거쳐, `Brand.LookOf`가 답한 것에서 읽습니다. 그래서 창 자신의 코드는 디자인의 색을 그 이름으로 고르지 않고, 그 코드 어디든 디자인 이름을 쓰면 `tests/test_gui_theme.py`가 실패합니다. 고대비 모드를 반영하는 곳은 `Palette` 클래스 한 곳이고, 나머지 부드러운 컨트롤 소스는 모두 그 둘을 거쳐 그립니다. 생성된 파일을 커밋해 두므로, Python이 없는 기여자도 창이 어떤 모습일지 읽어 볼 수 있습니다. |
 | 알림 영역 팝업 | `ui/popup/`가 `brand`를 import해, 열릴 때 정한 테마로 `brand.palette(theme)`, `brand.card_ground(theme)`, `brand.shadows(recipe, theme)`, 스케일, `brand.glow()`, `brand.ease()`를 써서 직접 그립니다. v0.6.10부터는 테마와 함께 읽은 디자인으로도 그리며, 이 함수들은 모두 그것을 `design`으로 받습니다. 알림 카드는 팝업의 카드이고, 팝업 자신의 렌더러가 그립니다. |
 | 아이콘 | `assets/make_icon.py`가 아이콘 색 네 개와 `brand.ICON_SHAPE`를 import하고 `brand.icon_render()`로 래스터화합니다. 알림 영역 아이콘의 움직임 프레임은 워처 안(`ui/tray/`)에서 같은 도형과 같은 래스터화기로 만듭니다. |
 | 플러그인 카드 | `.codex-plugin/plugin.json`이 `brandColor`를 담고 있으며, `brand.BRAND`와 대조해 검사합니다. |
@@ -303,7 +303,7 @@ attention의 느린 숨입니다. v0.6.8부터 마크 위에는 아무것도 덧
 쓰이는지, 머리의 자리 수, 숨의 밝기 단계, 프레임 빠르기 - 는 `ui/tray/motion.py`의 `ICON_MOTION`에 있고, 일부러
 `brand`에 두지 않았습니다. `GLOW`의 키는 모두 창의 상태 불빛으로 생성되고, 창의 작업 표시줄 단추는 아이콘의 숫자를
 `Brand.Mark`에서 읽기 때문입니다. README는 이 움직임을 아이콘 자신의 프레임으로 그린 움직이는 PNG로
-보여 줍니다(`docs/images/icon-motion.png`, `build/make_screenshots.py`가 만듭니다). 움직임
+보여 줍니다(`docs/images/icon-motion.png`, `scripts/build/make_screenshots.py`가 만듭니다). 움직임
 줄이기, Windows의 애니메이션 설정, 고대비, 배터리 절약 모드에서, 세션이 잠겨 있을 때, 그리고 Windows가
 아이콘에 대해 가진 자신의 설정이 넘침 영역에 있다고 말하고 그 플라이아웃이 닫혀 있는 동안에는 멈춰 있습니다(`tray_place.IconPlacement`는
 그 설정을 읽기만 하고 아무것도 쓰지 않으며, 플라이아웃이 열려 있는 동안에는 움직입니다). 아이콘의 사각형으로는 알 수 없습니다. Windows 11 빌드
@@ -579,7 +579,7 @@ Esc는 전 그대로 닫습니다. 포커스는 칸을 떠나지 않고, 화면 
 `make_icon.py`는 그것을 import합니다.
 
 **왜 나머지 셋이 아니라 이 모양인가.** 후보 네 가지를 만들어, 아홉 가지 아이콘 크기 전부에서
-밝은 바탕과 어두운 바탕 양쪽에 렌더링했습니다. `build/icon_concepts.py`가 지금도 그 시트를
+밝은 바탕과 어두운 바탕 양쪽에 렌더링했습니다. `scripts/build/icon_concepts.py`가 지금도 그 시트를
 렌더링하므로, 이 비교는 믿는 대신 다시 해 볼 수 있습니다.
 
 | 후보 | 채택하지 않은 이유 |
@@ -650,11 +650,11 @@ Esc는 전 그대로 닫습니다. 포커스는 칸을 떠나지 않고, 화면 
 
 ```bash
 python assets/make_icon.py     # icon, logos, vector master
-python build/make_brand.py     # src/gui/Brand.cs: the palette and the scale
-python build/icon_concepts.py  # the concept comparison sheet
+python scripts/build/make_brand.py     # src/gui/Brand.cs: the palette and the scale
+python scripts/build/icon_concepts.py  # the concept comparison sheet
 ```
 
-문서의 그림은 Windows의 PowerShell에서 `build/make_screenshots.py`가 두 단계로 만듭니다. 먼저 전체
+문서의 그림은 Windows의 PowerShell에서 `scripts/build/make_screenshots.py`가 두 단계로 만듭니다. 먼저 전체
 모음을, 그다음 `--breathe`를 돌립니다. 움직이는 불빛의 그림은 움직입니다. 표면이 움직이는 불빛은 모두
 APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않는 뷰어에 보이는 그림입니다. v0.6.10부터
 표면마다 자기 불빛을 알립니다. 불빛마다 위치, 반지름, 상태, 그리고 그 아래의 바탕이며,
@@ -670,18 +670,18 @@ APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않�
 창의 정지 그림은 컴퓨터에 어떤 모니터가 연결되어 있든 같습니다. 예전에는 화면에서 찍었기 때문에
 디스플레이의 배율을 그대로 따랐고, 노트북의 200 % 화면만 연결되어 있을 때는 모음이 1500x1041인데도
 모두 2000x1386으로 나왔습니다. 이제는 창이 움직이는 그림에 쓰는 렌더 모드(`src/gui/WindowRender.cs`)로
-화면 밖에서 스스로 그립니다. 배율은 150 %로 고정되어 있고(`build/make_screenshots.py`의 `PINNED_DPI`),
+화면 밖에서 스스로 그립니다. 배율은 150 %로 고정되어 있고(`scripts/build/make_screenshots.py`의 `PINNED_DPI`),
 Windows의 텍스트 크기는 기본값입니다. 글꼴은 그 배율의 크기로, 목록의 머리글도 그 배율로 배치되며,
 창은 어떤 화면에도 놓이지 않습니다. 화면에는 아무것도 나타나지 않습니다. v0.6.24부터 창에는
 Windows의 제목 표시줄이 없습니다. 최소화, 최대화, 닫기 단추는 창 자신의 것으로 첫 카드 안에 그려지므로, 캡처에서 떼어 와
 생성기 옆에 보관하는 것이 없습니다(`build/window_frame.py`와 `build/frame/`은 없어졌습니다). 모서리는
 `still_job`이 요청하는 대로 깎습니다. `WINDOW_SQUIRCLE`이 켜져 있는 동안은 고정 DPI에서의 카드의 스퀴클이고,
 꺼져 있으면 Windows 자신의 둥근 모서리입니다. 200 % 노트북에서 그린 창의 정지 그림과 설치 창의 시작 페이지 정지 그림
-(`build/make_install_motion.py --still`)은 모두 커밋된 150 % 캡처와 바이트 하나까지 같았습니다.
+(`scripts/build/make_install_motion.py --still`)은 모두 커밋된 150 % 캡처와 바이트 하나까지 같았습니다.
 매니페스트에는 디스플레이의 `system_dpi` 대신 `window_dpi`와 `window_drawn`이 남습니다.
 
 `--capture`는 증명을 할 때 쓰며, 150 % 모니터를 주 모니터로 두고 실제
-창을 찍습니다. 캡처는 `build/capture_window.ps1`로 찍으며, 이 스크립트는 측정 전에 자신을 DPI aware로
+창을 찍습니다. 캡처는 `scripts/build/capture_window.ps1`로 찍으며, 이 스크립트는 측정 전에 자신을 DPI aware로
 선언합니다. DPI를 인식하지 못하는 캡처는 축소된 창 사각형을 전달받아 그 크기의 비트맵을
 할당하고, 창의 좌측 상단 귀퉁이만 담긴 그림을 돌려줍니다. 레이아웃이 깨진 창과 정확히 똑같아
 보이고, 한 번은 오후 하루를 잡아먹었습니다.

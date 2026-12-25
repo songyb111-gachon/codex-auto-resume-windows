@@ -35,11 +35,11 @@ from rustdiff.diffs_coreport import CliEngineBase, fake_binary
 
 PUBLISHER = "2p2nqsd0c76g0"
 # The installer the Rust core ships with (scripts/build_rust_archive.py's), whose closing block reads the doctor's answer.
-RUST_INSTALL = core.ROOT / "build" / "rust_install" / "install.ps1"
+RUST_INSTALL = core.ROOT / "src" / "setup" / "rust" / "install.ps1"
 
 
 def setup_last_words(code: int, lines: list) -> str:
-    """build/rust_install/install.ps1's closing block, from the health check to the last word, with its setup answering
+    """src/setup/rust/install.ps1's closing block, from the health check to the last word, with its setup answering
     the doctor's exit code and lines given - test_doctor_engine_elsewhere SetupsLastWordTests.last_words, on the Rust
     core's installer and the Rust core's doctor (seat heldfix)."""
     from test_installer import VOICE, block
@@ -450,7 +450,7 @@ class HistoryDiff(OutsideBase):
 
 
 
-# install.ps1's probe of v0.6.26 (build/install/install.ps1, #58), with the answer it judges printed.
+# install.ps1's probe of v0.6.26 (src/setup/python/install.ps1, #58), with the answer it judges printed.
 TRUSTED = r'''
 import sys
 from codex_auto_resume.codex.pairing import official_engine

@@ -8,7 +8,7 @@
 //
 // The layout is worked out here, not by a table: every page is a column of rows, each as tall as its words need
 // at the card's width (Arrange), and the window as tall as its tallest page needs, so no page scrolls or cuts
-// anything off in any language at any text size (build/setup/SetupWindow.cs audits it; tests/test_installer_window.py
+// anything off in any language at any text size (src/setup/window/SetupWindow.cs audits it; tests/test_installer_window.py
 // runs that audit in every language at every scaling and text size).
 
 using System;
@@ -176,7 +176,7 @@ namespace CodexAutoResume
             ForeColor = Palette.Ink;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            // CenterScreen is the screen under the pointer; a picture (Soft.StillReady, build/capture_window.ps1) opens on the
+            // CenterScreen is the screen under the pointer; a picture (Soft.StillReady, scripts/build/capture_window.ps1) opens on the
             // primary screen instead, whose scale Program.Main took for it (SettingsForm.OpeningPointer, 2026-10-28).
             StartPosition = Soft.StillReady == null ? FormStartPosition.CenterScreen : FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None;
@@ -534,7 +534,7 @@ namespace CodexAutoResume
             stepLabel = null;
             busyNote = null;
             desktopBox = null;
-            // Not a seventh case: a string switch that long is compiled to a class named at random (build/normalize_pe.py).
+            // Not a seventh case: a string switch that long is compiled to a class named at random (scripts/build/normalize_pe.py).
             if (name == InstallerFlow.Maintain) BuildMaintain();
             else switch (name)
             {
@@ -705,7 +705,7 @@ namespace CodexAutoResume
         /// What a first installation puts on this PC, one hairline row each - its name, and what it is beside it - and for the
         /// advanced edition what it adds (its Dashboard page and its skill, every feature off until it is turned on:
         /// installer.options.to_advanced). Then that no administrator rights are needed: the setup program asks for none
-        /// (build/setup/setup.manifest, asInvoker) and install.ps1 needs none - it writes under the person's own profile and
+        /// (src/setup/window/setup.manifest, asInvoker) and install.ps1 needs none - it writes under the person's own profile and
         /// registers nothing outside the current user.
         private void WhatIsInstalled(int gap)
         {
@@ -1699,7 +1699,7 @@ namespace CodexAutoResume
             base.Dispose(disposing);
         }
 
-        /// A window build/capture_window.ps1 started is never made the foreground window, as the Dashboard's is not
+        /// A window scripts/build/capture_window.ps1 started is never made the foreground window, as the Dashboard's is not
         /// (SettingsForm.ShowWithoutActivation): the capture reads the caption back and refuses an active one. A
         /// person's window is never given a capture's event, and opens as always.
         protected override bool ShowWithoutActivation

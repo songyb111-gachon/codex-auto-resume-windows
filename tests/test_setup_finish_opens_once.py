@@ -2,7 +2,7 @@ r"""The setup program's Finish opens no second Dashboard beside one that is open
 
 beta.3's live acceptance, W4 note 10, found two Dashboards after an update in the Dashboard: one opened from the Start menu
 was still starting as the Finish page closed, and the old window started one more. Seat dash2 fixed the Dashboard's own
-OpenNewDashboard; the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) started the Dashboard the same way
+OpenNewDashboard; the setup program's Finish (src/setup/window/SetupWindow.cs OpenDashboard) started the Dashboard the same way
 with no look at all, so the same first-seconds race stood there. The ask-then-look-then-start now lives in src/gui/HostApp.cs
 (HandOver.OpenOnce), which both programs compile, and both open the Dashboard through it.
 
@@ -25,7 +25,7 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "build"))
 
 import guiscan  # noqa: E402
 import make_setup  # noqa: E402

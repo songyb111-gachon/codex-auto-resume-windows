@@ -1,7 +1,7 @@
 //! The parts of `ui/tray/motion.py` that src/gui/Brand.cs is made from: the icon's states and rhythms (ICON_*), the head's
 //! colours, a frame as (position, level), when the next is due, and `IconFrames` - the icon's pixels for one size.
 //!
-//! The notification-area icon itself is the C# host's (PLAN 1.5); build/make_brand.py writes its motion and frames
+//! The notification-area icon itself is the C# host's (PLAN 1.5); scripts/build/make_brand.py writes its motion and frames
 //! into src/gui/Brand.cs (`Brand.Mark`), so the generator's port needs exactly these, and they live here with it.
 //! `icon_state` (which asks the popup) is the host's and is not here.
 

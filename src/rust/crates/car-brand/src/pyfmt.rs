@@ -298,7 +298,7 @@ fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
 // differs by one ulp on about one input in nine (shadow_alpha's (4, 4, 14, shadow_dark, 0.55) at 2 px from the left
 // edge came out 0.10762563303457683 against the tag's ...681). `raw-dylib` makes the program import erfc from the same
 // API set as CPython whatever the CRT linkage, so the bits are ucrtbase's by construction; the API set is one of the
-// imports build/rust_release.py allows (SYSTEM_API_SETS), and every Windows 10 and 11 carries it.
+// imports scripts/build/rust_release.py allows (SYSTEM_API_SETS), and every Windows 10 and 11 carries it.
 #[allow(unsafe_code)]
 #[link(name = "api-ms-win-crt-math-l1-1-0", kind = "raw-dylib")]
 unsafe extern "C" {

@@ -109,7 +109,7 @@ AMENDED = {
 # for call.
 AMENDED_MODULES = {
     "srcscan": ("2026-12-22", "the folder move: reads the same files (maintainer)",
-                "ad933442fc5835fd5f8518dcc27cd06630ad29a204132c8258ca7249d8ab4136"),
+                "cdd20e408b196c2d1011787ebee9b4f615a022e5ffb749b4d845e374e639f6f3"),
     # 2026-12-02, the no-upkeep plan's Q3 (DECISIONS.md "The no-upkeep plan's questions", the main session's routine
     # pick; the maintainer's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
     # documents expire in 2099, not 2027-06-01, and one is published in 2098 (test_dated_fixtures holds it).

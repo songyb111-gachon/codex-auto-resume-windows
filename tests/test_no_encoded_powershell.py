@@ -6,7 +6,7 @@ started and while installing - because every fixed script went to it as base64 a
 the installers had WMI start a hidden PowerShell that way. From v0.6.24 pwsh.run passes the constant script plain after
 -Command (tests/test_pwsh_command_line.py proves it arrives whole) and the installers' Invoke-Outside writes it to a
 file it starts with -File (tests/test_outside_constant_script.py). This holds every tree that ships - src/,
-src/advanced/src/, scripts/, build/install/ and the window's src/gui/ (not build/stage/, which is generated) - to it, three ways:
+src/advanced/src/, scripts/, src/setup/python/ and the window's src/gui/ (not build/stage/, which is generated) - to it, three ways:
 
 * the switch itself, in any spelling PowerShell accepts for it (any prefix from -en up to -EncodedCommand, and -ec);
 * `-e` followed by a run of base64, the shortest spelling;
@@ -22,7 +22,7 @@ import unittest
 import source_tree
 
 ROOT = Path(__file__).resolve().parents[1]
-TREES = ("src", "src/advanced/src", "scripts", "build/install", "src/gui")
+TREES = ("src", "src/advanced/src", "scripts", "src/setup/python", "src/gui")
 SUFFIXES = {".py", ".ps1", ".psm1", ".psd1", ".cmd", ".bat", ".cs", ".js", ".vbs"}
 
 SWITCH = re.compile(r"(?i)(?<![\w-])-(?:en(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?|ec)(?![\w-])")

@@ -44,7 +44,7 @@ KEPT_SCRIPT = "install.ps1"
 # The installation's Dashboard program, which shows the uninstall in the installer window (src/gui/SettingsRemove.cs).
 WINDOW = "CodexAutoResumeSettings.exe"
 WINDOW_SWITCH = "--uninstall"
-# The program's icon, which the installer puts beside the Dashboard program (build/make_release.py): the one Settings >
+# The program's icon, which the installer puts beside the Dashboard program (scripts/build/make_release.py): the one Settings >
 # Apps shows beside the entry (DisplayIcon). The Dashboard program carries the same icon, for a home without the file.
 ICON = "codex-auto-resume.ico"
 EDITIONS = ("standard", "advanced")

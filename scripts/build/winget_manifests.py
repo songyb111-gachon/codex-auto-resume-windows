@@ -1,7 +1,7 @@
 """winget manifests for both editions: the files the maintainer submits to microsoft/winget-pkgs.
 
-    python build/winget_manifests.py --version 0.6.16 --from-dir <folder with the Setup programs' .sha256 files>
-    python build/winget_manifests.py --version 0.6.16 --sha256 standard=<hex> --sha256 advanced=<hex> [--out DIR]
+    python scripts/build/winget_manifests.py --version 0.6.16 --from-dir <folder with the Setup programs' .sha256 files>
+    python scripts/build/winget_manifests.py --version 0.6.16 --sha256 standard=<hex> --sha256 advanced=<hex> [--out DIR]
 
 For each edition this writes the community repository's multi-file manifest - version, installer, the
 en-US default locale and a ko-KR locale - under <out>/manifests/s/<publisher>/<package>/<version>/, the
@@ -10,10 +10,10 @@ files is a public pull request the maintainer makes (docs/WINGET.md).
 
 What goes in comes from scripts/release.json and .codex-plugin/plugin.json: the download address, the
 file names and the names people see. The installer a package points at is the edition's one-file Setup
-program (build/make_setup.py), not the ZIP: winget runs an installer, and the ZIP's Install.cmd is none
+program (scripts/build/make_setup.py), not the ZIP: winget runs an installer, and the ZIP's Install.cmd is none
 of the types it can run from inside an archive. release.json pins the ZIP archives and not the Setup
 programs, so a Setup program's SHA-256 is read from the .sha256 file published beside it - the release
-workflow writes `<sha256>  <name>`, as build/make_release.py does for every file. The archive's pin is
+workflow writes `<sha256>  <name>`, as scripts/build/make_release.py does for every file. The archive's pin is
 still required: a version whose archive has no pin yet has not had its published digest checked
 (docs/CONTRIBUTING.md, "After a release is published"), and no manifests are made for it.
 
@@ -33,7 +33,7 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -149,7 +149,7 @@ def emit(mapping: dict, indent: int = 0) -> list[str]:
 
 def render(mapping: dict, kind: str) -> str:
     """One manifest file's text: the language-server header the repository's tools write, the fields, CRLF."""
-    header = ["# Created using build/winget_manifests.py",
+    header = ["# Created using scripts/build/winget_manifests.py",
               "# yaml-language-server: $schema=https://aka.ms/winget-manifest.%s.%s.schema.json" % (kind, SCHEMA)]
     return "\r\n".join(header + emit(mapping)) + "\r\n"
 

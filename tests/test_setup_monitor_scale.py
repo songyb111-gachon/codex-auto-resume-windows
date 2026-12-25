@@ -1,6 +1,6 @@
 """The setup window is drawn at the scale of the monitor it opens on (decision 15, 2026-12-11; OPEN-ITEMS 2026-10-22).
 
-build/setup/SetupWindow.cs drew the setup program's window at the scale Windows had at sign-in (GetDpiForSystem) on
+src/setup/window/SetupWindow.cs drew the setup program's window at the scale Windows had at sign-in (GetDpiForSystem) on
 every monitor. Its manifest says per-monitor v2, so Windows never stretches its pixels: on a 100% monitor beside a 200%
 laptop it was twice too big, half size the other way, and too small on a screen whose scaling was raised without
 signing out. It now adopts the opening monitor's scale as the uninstall window does (src/gui/SettingsRemove.cs Look): every
@@ -26,7 +26,7 @@ from test_installer_window import CSC, POWERSHELL, _build, _powershell
 import guiscan
 
 ROOT = Path(__file__).resolve().parents[1]
-SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+SETUP_WINDOW = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
 
 PROBE = r"""
 $ErrorActionPreference = 'Stop'

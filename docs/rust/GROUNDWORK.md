@@ -200,7 +200,7 @@ each merge met the groundwork's files; commits of the seats are untouched (`git 
 2. `car-v0627-harness` (S0.4): `src/rust/crates/car-harness`, `tests/rustdiff/`, the shim in `tests/sitecustomize.py` and
    `scripts/test_parts.py`. Conflicts: `car-harness/Cargo.toml` and `src/main.rs`, resolved the same way (the seat's code, the
    workspace's inheritance); the crate-local lock and `.gitignore` are gone.
-3. `car-v0627-vocab` (S0.3): `build/vocab_export.py`, `src/advanced/tests/test_advanced_stack.py`, `test_advanced_vocab_export.py`,
+3. `car-v0627-vocab` (S0.3): `scripts/build/vocab_export.py`, `src/advanced/tests/test_advanced_stack.py`, `test_advanced_vocab_export.py`,
    `tests/test_vocab_export.py`. No conflict.
 
 After the merges (own commits): one workspace and one lock; `car-harness` writes through `car-machine::json` and `src/pyjson.rs`
@@ -330,7 +330,7 @@ reparse point. It uses the first for car-store's "State paths must not be symbol
 Before: it failed on any line of a `.toml`, `.rs`, `.sh` or `.lock` under `src/rust/` holding the word "advanced" in any case: 25 lines, all legitimate (the tier "advanced" of the compatibility
 vocabulary in car-machine and car-config, the logbook's sentences, the comment of `src/gui/Brand.cs` as car-brand generates it).
 
-After: it reads the names the Python edition audit looks for (`build/edition_audit.py`, `check_names`, `check_executables`, `check_binaries`) from that module - `PACKAGE`, `SKILL` and `SENTINEL`, as substrings -
+After: it reads the names the Python edition audit looks for (`scripts/build/edition_audit.py`, `check_names`, `check_executables`, `check_binaries`) from that module - `PACKAGE`, `SKILL` and `SENTINEL`, as substrings -
 and adds the two ways Rust names the advanced edition: a crate `car-adv*` (`car_adv*` in code) and the folder `src/advanced/`. The word alone is not a name. In a scratch copy of `src/rust/` (a `git archive` in the
 scratchpad, never this worktree):
 
@@ -436,14 +436,14 @@ PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests"`, 49 s): `test_advanc
 PLAN 5.3 row P8 / S8.1 on the stub core: the shape every Rust release keeps, so that what cannot change later - what an
 installed Python version's updater requires of an archive (D9 means 1) and what v0.6.26's setup handover reads (D9 means 2,
 `plans/v0627-rust/BRIDGE.md`) - is proved before the core lands. Nothing of the Python release path changes: new files only
-(`build/rust_release.py`, `build/rust_legacy_bootstraps.py`, `build/rust_edition_audit.py`, `src/rust/tools/legacy_lines.py`,
+(`scripts/build/rust_release.py`, `scripts/build/rust_legacy_bootstraps.py`, `scripts/build/rust_edition_audit.py`, `src/rust/tools/legacy_lines.py`,
 `tests/test_rust_release.py`, `tests/data/rust_release_budget.json`), and car-legacy, car-bin and car-adv-bin filled.
 
-### The archive (both editions; `python build/rust_release.py --edition standard|advanced [--version V] [--build]`)
+### The archive (both editions; `python scripts/build/rust_release.py --edition standard|advanced [--version V] [--build]`)
 
 | Entry | What |
 |---|---|
-| `payload/CodexAutoResumeSettings.exe`, `payload/codex-auto-resume.ico` | the C# window (`build/make_gui.ps1`, stamp checked), as today; the payload root holds nothing else |
+| `payload/CodexAutoResumeSettings.exe`, `payload/codex-auto-resume.ico` | the C# window (`scripts/build/make_gui.ps1`, stamp checked), as today; the payload root holds nothing else |
 | `payload/app/bin/codex-auto-resume.exe` (console), `codex-auto-resume-setup.exe` (GUI, `asInvoker` manifest), `car_core.dll` | each edition's own build (D2): car-bin / car-adv-bin and car-host / car-adv-host |
 | `payload/runtime/python.exe` (console), `payload/runtime/pythonw.exe` (GUI) | car-legacy, from the standard workspace in both editions (byte-identical) |
 | `payload/app/src/codex_auto_resume/mcpserver.py`, `payload/app/scripts/plugin_setup.py` | content-free stubs (comment lines only), the same bytes in both editions |
@@ -489,11 +489,11 @@ updater's path runs; a `run` or `activate` that arrives through car-legacy carri
 ### The proofs (archives built here: `--version 0.6.27-alpha`, release binaries, `CARGO_BUILD_JOBS=2`, the C# window from `make_gui.ps1`)
 
 ```
-python build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref dev      rc=0, 69 s
+python scripts/build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref dev      rc=0, 69 s
   (a) the compatibility entry: 64 - v0.5.2 to v0.6.26-beta.2 (name and Test-Archive, both editions where the tag knows advanced)
   (b) the setup handover: 1 - dev@f72e8b908 (the v0.6.26 final's bootstrap: Test-Archive, Read-SetupHandover, Resolve-SetupProgram)
   these cannot read v0.6.27-alpha as an installed version: v0.6.0-v0.6.8 (11 tags; a final 0.6.27 they read)
-python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --rebuild          rc=0
+python scripts/build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --rebuild          rc=0
   allowed: CodexAutoResumeSettings.exe, bootstrap.ps1 (the Python audit's own allowances); (a)-(g) found nothing
 ```
 
@@ -823,7 +823,7 @@ What `outputs/plans/v0627-rust/REVIEW-int4.md` found and REVIEW-int5's S2, each 
   launcher (`-c` lines) are listed as never taken. **For S8.2/P6:** the core must answer `enable`, `disable`, `status`,
   `pending`, `cancel <id>`, `stop`, `doctor`, `logs [-n|--lines N]`, `uninstall [--purge]`, `desktop-shortcut make|remove`
   and `--home <home> status`; the shipped SKILL.md still names `runtime\python.exe ... plugin_setup.py` (car-legacy carries it).
-* **The bootstrap proof (c)** (`build/rust_legacy_bootstraps.py`, `--entry-from src/rust/target/release` alone): every tag's
+* **The bootstrap proof (c)** (`scripts/build/rust_legacy_bootstraps.py`, `--entry-from src/rust/target/release` alone): every tag's
   own runtime\python.exe lines, by its `Invoke-InstalledSetup` (or the repair branch's call operator), against car-legacy and
   the core in a home whose name holds a space, with and without a trailing separator; `test_rust_release.EntryRunTests`.
 * **car-machine** gains `pyfile` (Python's share mode READ|WRITE for every open; std-only `replace`/`rename` defaults that refuse a held
@@ -1613,7 +1613,7 @@ recorded; the presence answers and the card host's wakes the case's).
 | `diffs_surface_notify.py` | ContentDiff, ToastDiff | 15,796 contents and sentences in all 22 languages (1,012 raise, alike); 1,514 XML documents; 340 `show`/`show_content` with 274 PowerShell requests recorded (`-Command` and the script whole, `XML`/`AUMID`/`SILENT`, `CREATE_NO_WINDOW`, NUL streams, 20 s) |
 | `diffs_surface_notifier.py` | BuildDiff, RouteDiff, ActivateDiff | 1,910 builds (every kind, 22 languages, each destination and kept kind), 216 Open Codex, 696 click/page/actions/status; 546 `deliver`, 36 `complete`, 72 `show_demo`, 240 `told`; 198 `activate` (word, log lines, announced notices, calls) |
 | `diffs_surface_card.py` | ViewDiff, MotionDiff, StackDiff, ShadowDiff | 242 views, 242 texts, 3,244 layouts (5 scales, Arabic/Hebrew/Persian mirrored, the five special days, 0-5 buttons); 147 curve cases and 400 `CardMotion` lives (17,538 steps); 1,920 placement/stack cases; 124 shadow/corner/premultiply |
-| `diffs_surface_popup.py` | WordsDiff, HeaderDiff, ViewDiff, ModelDiff, TrayDiff | 332 word cases; 7,048 header cases; 645 `view_model`, 643 `task_item`, 528 `row_menu` in 22 languages over the picture inputs' rows (build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt) and generated ones, 32 `newest`; 523 `PopupModel` scripts (6,909 steps), 850 `perform`, 36 `select_action`, 19 `busy_key`; 509 `snapshot_from`, 400 `StoredMixin` scripts |
+| `diffs_surface_popup.py` | WordsDiff, HeaderDiff, ViewDiff, ModelDiff, TrayDiff | 332 word cases; 7,048 header cases; 645 `view_model`, 643 `task_item`, 528 `row_menu` in 22 languages over the picture inputs' rows (scripts/build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt) and generated ones, 32 `newest`; 523 `PopupModel` scripts (6,909 steps), 850 `perform`, 36 `select_action`, 19 `busy_key`; 509 `snapshot_from`, 400 `StoredMixin` scripts |
 
 `python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 -k diffs_surface -v`: Ran 18, OK. The left/used rule
 (glance surfaces say LEFT) is held by the near-limit toast's share (`notify.near`) and the popup's usage line.
@@ -1671,7 +1671,7 @@ run.py's default reference (beta.2) cannot run these diffs: `newest` and the fin
 
 PLAN 6.1-6.10 on the stub core, with the v0.6.26 final's tag as the reference (D17). What is built:
 
-* **`build/rust_install/install.ps1`** (shipped as the archive's `install/install.ps1`; `rust_release.INSTALLER` replaces S8.1's
+* **`src/setup/rust/install.ps1`** (shipped as the archive's `install/install.ps1`; `rust_release.INSTALLER` replaces S8.1's
   placeholder): v0.6.26's installer, function by function (`test_rust_install.InstallerShapeTests` holds the list), with
   `app\bin\codex-auto-resume.exe` where v0.6.26 ran `runtime\python.exe app\scripts\plugin_setup.py` - `claim-home` and
   `verify-home` from the payload's core, every other command from the installed one (`Invoke-Setup`), the Store engine's
@@ -1716,7 +1716,7 @@ PLAN 6.1-6.10 on the stub core, with the v0.6.26 final's tag as the reference (D
   `verify-home` by the tag's `config.Paths`), stands in for v0.6.26's engine (`--role engine`) and for both watchers
   (`--role watch`), refuses any home outside the scratch, writes a JSON registry, and names its mutex and stop event
   `Local\car-double-<id>-...`.
-* **make_setup and (h), decided:** the one-file Setup exe around a Rust archive is `build/make_setup.py`'s C# program,
+* **make_setup and (h), decided:** the one-file Setup exe around a Rust archive is `scripts/build/make_setup.py`'s C# program,
   unchanged (it carries the archive and runs its Install.cmd, so the same install.ps1): `rust_release.py --setup` builds it;
   `rust_edition_audit.py` reads (h) with `edition_audit.check_setups` where both are in the dist folder (`--setups` makes them
   required; `--rebuild` builds the standard one again around (e)'s archive). `rust_legacy_bootstraps.py --ref v0.6.26`: a ref
@@ -1902,7 +1902,7 @@ whose `int()` reads 80 more digits and whose bidirectional classes and `isprinta
 * **Made by 3.14.10.** `pytext_tables.rs`, `bidi_tables.rs` (`gen_tables.py`), `printable_gen.rs` in car-codex and car-platform
   (`gen_codex.py`), `text_tables.rs` and `unicode_gen.rs` of car-policy (`gen_policy.py`) are remade; each says "Python 3.14.10
   (unicodedata 16.0.0, the product's bundled runtime)" on its first lines. `tests/rustdiff/productpy.py` finds the zip
-  (`build/cache/python-3.14.10-embed-amd64.zip`, this tree's or a sibling worktree's, its SHA-256 against `build/make_release.py`),
+  (`build/cache/python-3.14.10-embed-amd64.zip`, this tree's or a sibling worktree's, its SHA-256 against `scripts/build/make_release.py`),
   unpacks it beside the system temp folder (a `._pth` with `import site` and a `sitecustomize.py` that gives the embeddable runtime
   PYTHONPATH back and then runs the tree's own `tests/sitecustomize.py`), and each generator runs itself under it whatever Python
   started it. `--check` refuses a file stamped by another Python or Unicode (`productpy.stale`), then compares the text.
@@ -2411,7 +2411,7 @@ exactly the tags that failed. `released.package` now rebuilds what was taken; Th
 ### The wiring done (both ends here)
 
 * car-control `mcp::seam::mcp_view` -> car-codex `compat::report::mcp_view` (`453cb0c42`; `diffs_mcp` 12 OK).
-* `build/rust_release.py`: payload/app/mcp/codex-auto-resume-mcp.exe is car-bin's launcher from the standard workspace's
+* `scripts/build/rust_release.py`: payload/app/mcp/codex-auto-resume-mcp.exe is car-bin's launcher from the standard workspace's
   build unless `--mcp-launcher` names another (`453cb0c42`).
 * car-bin `uris` -> car-surface `notice_uris` and `codex_link` (`a4a354d3c`; car-bin names car-surface now, check_groundwork's edge).
 * `codex-auto-resume-setup.exe` is S8.2's `setup_main` (it came in with the merge); `core.build_rest` builds advreport and
@@ -2473,7 +2473,7 @@ happened. Cause confirmed by the rule set for it (the 7 pass in the full run): a
 
 Cut from `car-v0627-rust` `ac3a8d612` (Integration 7). `outputs/plans/v0627-rust/P6-DESIGN.md` 1.2 (the exports), 1.3 (panics), 1.5
 (the closed tables) and 4.1 step 0, under the maintainer's answers Q1-Q10 (section 6). Nothing is ported: these are the shapes S6.1,
-S6.2a, S6.2b and S6.3 build on. No window was shown, no shipped window source changed (`src/gui/window.sources` and `build/make_gui.ps1`
+S6.2a, S6.2b and S6.3 build on. No window was shown, no shipped window source changed (`src/gui/window.sources` and `scripts/build/make_gui.ps1`
 are as they were), nothing was pushed.
 
 ### What is here
@@ -2526,7 +2526,7 @@ Beside them: car-host depends on car-machine (the JSON writer and reader, D5/D12
 
 They are on no compile list the product reads. `tests/test_host_contract.py` `BuildTests` compiles them alone with the in-box csc
 (`-target:library -platform:x64 -warnaserror`, into a temporary folder; nothing is run or loaded) and checks they are neither on
-`src/gui/window.sources` nor named in `build/make_gui.ps1`. When S6.2b writes `src/gui/host.sources` (`[host]`), it takes them there, and in
+`src/gui/window.sources` nor named in `scripts/build/make_gui.ps1`. When S6.2b writes `src/gui/host.sources` (`[host]`), it takes them there, and in
 the same commit turns `BuildTests.test_the_shipped_window_does_not_compile_them` into "on host.sources, not on window.sources"
 and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-DESIGN 1.7).
 
@@ -2546,7 +2546,7 @@ and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-D
   it); `car_next_event(int ...)` in HostCore.cs -> `test_host_contract` 2 fails (the type, and csc); `CallingConvention.StdCall` on
   the imports -> 6 fails; `"disarm_power"` renamed in ISurfaces.cs -> fails; an eleventh popup call -> fails; an
   `unsafe extern "C" { fn GetTickCount() -> u32; }` block in car-host -> check_groundwork's D3 FAIL.
-* **The window unchanged**: `build/make_gui.ps1` run on `git archive` trees of `ac3a8d612` and of this branch's head, both
+* **The window unchanged**: `scripts/build/make_gui.ps1` run on `git archive` trees of `ac3a8d612` and of this branch's head, both
   editions, into scratch folders: every `.exe` byte-identical (standard `CodexAutoResumeSettings.exe` `ec1ae342...`,
   `codex-auto-resume-mcp.exe` `382bbb9c...`; advanced `CodexAutoResumeSettings.exe` `101f257d...`).
 * **The Python guards** (standard lane, `wait_quiet.sh`, one run): `test_host_contract test_guiscan test_consumer_fields
@@ -3883,20 +3883,20 @@ Nothing was shown, captured or drawn on a screen; no picture was made; nothing w
 
 **What comparisons B and C need from the main session** (on the picture machine; agents never run them):
 
-* **B (stills)**: `CODEX_AR_SURFACE_RENDER=1 python build/make_screenshots.py` - `render_popup`, `popup_picture` and
-  `_SettledCard` (so `render_card`/`card_pixels`) then draw through the render mode (`build/surface_render.py`; the
+* **B (stills)**: `CODEX_AR_SURFACE_RENDER=1 python scripts/build/make_screenshots.py` - `render_popup`, `popup_picture` and
+  `_SettledCard` (so `render_card`/`card_pixels`) then draw through the render mode (`scripts/build/surface_render.py`; the
   surfaces compiled once into `%TEMP%\car-surface-render\<digest>`, or `CODEX_AR_SURFACE_EXE` naming a built host). Each
   committed `tray-popup*.png`, `notification-card*.png`, `design-{classic,plain}-{popup,card}.png` must come out byte for
   byte; any frame that differs is a finding for the owner (Q9), never a tolerance. `status-light.png` and `icon.png` are
   drawn from brand's own arithmetic and the icon's frames, not by a renderer: they are unchanged by the switch (the icon's
   frames are held by comparison A's `icon` cases). Then move each picture's staleness digest (`POPUP_CODE`, `CARD_CODE`,
   `popup_drawing`, `card_drawing`) from the `.py` files to the `[surface]` C# sources - not done here (it is the pictures').
-* **C (motion)**: `CODEX_AR_SURFACE_RENDER=1 python build/make_motion.py <plan>` for `popup-*`, `card-*` and `readme-*`:
+* **C (motion)**: `CODEX_AR_SURFACE_RENDER=1 python scripts/build/make_motion.py <plan>` for `popup-*`, `card-*` and `readme-*`:
   `PopupFrames`, `TipFrames` and `CardFrames` get one session (their `render=`), the plans unchanged; the APNG bytes must
   equal the committed ones. A card frame whose motion the render mode answers otherwise than the reference's arithmetic
   stops the run (`surface_render.Card.paint`).
-* **Expected stale until then**: this part edited `build/make_screenshots.py` (an input of every window still) and
-  `build/make_motion.py`, `motion_card.py`, `motion_popup.py`, `motion_tip.py` (inputs of the motion pictures), so
+* **Expected stale until then**: this part edited `scripts/build/make_screenshots.py` (an input of every window still) and
+  `scripts/build/make_motion.py`, `motion_card.py`, `motion_popup.py`, `motion_tip.py` (inputs of the motion pictures), so
   `test_motion_fidelity`'s made-picture digests (readme, card, popup x en/ko) and `test_screenshots`' recorded inputs read
   stale until the main session makes the pictures again; no picture was regenerated here (rule 4).
 * **Left for later seats**: the ledger rows (`tests/rustdiff/surface_ledger.json`) are S6.4's; the host's `Main` (S6.2b)
@@ -3905,7 +3905,7 @@ Nothing was shown, captured or drawn on a screen; no picture was made; nothing w
 Cut from `car-v0627-p6abi` `b1761926b` (Integration 7 + P6 step 0). `outputs/plans/v0627-rust/P6-DESIGN.md` 2.3 (the module map),
 3 (the proofs) and 4.1 row 1c, under the maintainer's Q1 (C# owns layout, motion, stack, shadow and corner), Q8 (the same flat GDI+/GDI
 calls) and Q9 (pictures byte for byte). No Rust changed. No window was shown, nothing was drawn on the screen or captured, no picture
-was made; `src/gui/window.sources`, every file it lists and `build/make_gui.ps1` are byte-identical to `b1761926b`, so the window both
+was made; `src/gui/window.sources`, every file it lists and `scripts/build/make_gui.ps1` are byte-identical to `b1761926b`, so the window both
 editions build is the one the base built. Nothing was pushed.
 
 ### What is here: every pure half of the surfaces, ported call for call and held exact
@@ -4227,7 +4227,7 @@ the shell told the reference's `tooltip` words in each language, `cards_attached
 
 **Step 5, done for this head.** `make_gui.ps1` on `git archive` trees of `b1761926b` and of this head, both editions:
 every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `src/gui/window.sources`, the files it lists and
-`build/make_gui.ps1` have no diff from the base.
+`scripts/build/make_gui.ps1` have no diff from the base.
 
 **Checks:** the GUI set (24 modules, one at a time through `gui_lock.sh`): OK, but `test_gui_v065_controls` - its GUID
 rule found `SurfaceAccess.cs`' interface ids spelled as text (now built from their parts, as access.py builds them) and
@@ -4254,7 +4254,7 @@ carried.
 **Step 4, done (not run).** `src/gui/SurfaceRenderServe.cs`: a render-mode job with `"serve": true` answers one call per line
 on standard input/output (the reference renderers' own calls; see its header) and writes every picture to the job's
 `frames` folder as raw premultiplied BGRA with its digest. `NoticeCard.Born`/`Motion` are settable, as motion_card sets
-a card's. `build/surface_render.py` runs it (a built host named by `CODEX_AR_SURFACE_EXE`, or the `[contract]`,
+a card's. `scripts/build/surface_render.py` runs it (a built host named by `CODEX_AR_SURFACE_EXE`, or the `[contract]`,
 `[surface]` and `[generated]` files compiled once behind `SurfaceRender.Run() ?? 2`) and hands the makers stand-ins:
 `Renderer` (popup and tip: `layout`, `tip_layout`, `draw`, `draw_halo`, `draw_tip`, `draw_tip_light`, `face_colours`,
 `canvas.pixels()`, `card_still`, the look as attributes) and `Card` (`paint`, `body`/`shadow.pixels()`, `redraw`,
@@ -4268,7 +4268,7 @@ hands them one session when `CODEX_AR_SURFACE_RENDER` is set; `make_screenshots.
 
 **Step 5, done for this head**: `make_gui.ps1` on `git archive` trees of `b1761926b` and of this head, both editions:
 every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `src/gui/window.sources`, its files and
-`build/make_gui.ps1` have no diff from the base. `rediff_host_surface.py` now also watches `ui/tray/icon.py`, `menu.py`,
+`scripts/build/make_gui.ps1` have no diff from the base. `rediff_host_surface.py` now also watches `ui/tray/icon.py`, `menu.py`,
 `animation.py`, `clicks.py`, `cards.py`, `win32.py`, `__init__.py` and `ui/popup/access.py`: exact against v0.6.26 (29
 tests; only `ui/popup/model.py` differs from the tag, as before).
 
@@ -4465,7 +4465,7 @@ ConfigError line), the tick's trip moved outside `guarded` (panic_feature: the l
 * **`test_rust_release` fails on both lanes, one test**: `EntryRunTests.test_every_bootstrap_line_reaches_the_core` -
   "does not reach the core: missing the core" (car-legacy's exit 1). It came with the first part's `858f8d875`
   (the entry run now takes `car-core-proof.exe` from src/rust/target/release), which never ran it (both proofs timed out
-  there); this part touched neither car-legacy, car-bin nor `build/rust_legacy_bootstraps.py`, and the stub itself,
+  there); this part touched neither car-legacy, car-bin nor `scripts/build/rust_legacy_bootstraps.py`, and the stub itself,
   run directly in a scratch profile as `<home>\app\bin\codex-auto-resume.exe setup`, answers 3 (NOT_PORTED). Left
   for the main session: why car-legacy's runtime python.exe does not find the stub at `app\bin` in the entry run.
 
@@ -5644,7 +5644,7 @@ whole of this branch's file and then s62b's own sections, since diff3 had split 
 launchers are gone, so `SEPARATE = HOST + SURFACE` with `HOST = [host] + [contract]` (s62b) and `SURFACE` (s63);
 `ScanError` is defined before `host_group`, which runs at import. `src/gui/host.sources`: `[host]` HostCore/HostMain/HostPump,
 `[contract]`, S6.3's `[surface]` and `[generated]`; `gui/HostStandIn.cs` and `[standin]` removed, so Main's
-`SurfaceRender.Run()`/`Probe(args)` are S6.3's. `build/make_gui.ps1` and `build/gui_stamp.py`: kinds `window` and `host`
+`SurfaceRender.Run()`/`Probe(args)` are S6.3's. `scripts/build/make_gui.ps1` and `scripts/build/gui_stamp.py`: kinds `window` and `host`
 (no `launcher`: Rust's since S6.2a). `car-engine` seam: `WorkerSend` (Integration 10) and s62b's `impl Backend for Arc<T>`,
 which now forwards `worker_send` too (otherwise a shared backend's sends would go inline). car-harness `engine.rs`
 re-exports car-watcher's `join::store::EngineStore`, which took Integration 10's claim with the plug's ledger
@@ -5673,13 +5673,13 @@ the popup's pure half through surfaceproxy (S6.4) and the advanced package throu
 
 ### Not done: the host is not reproducible (make_gui.ps1, standard run)
 
-`CodexAutoResume.exe` compiles (555,520 bytes) but `build/normalize_pe.py` refuses it: S6.3's sources make the in-box
+`CodexAutoResume.exe` compiles (555,520 bytes) but `scripts/build/normalize_pe.py` refuses it: S6.3's sources make the in-box
 compiler emit `<PrivateImplementationDetails>{GUID}` - 12 string switches of 6 or more cases (Dictionary fields: PopupWords
 `Code`/`CodePoints`, SurfaceFonts x2, SurfaceTheme x3, SurfaceDays, SurfaceLight x2, PopupLayout, TrayMotion x2,
 SurfaceAccess, SurfaceRender `IntsOrNull`, SurfaceRenderer `PointsOf`/`SceneShape`, GdiTextCalc/TableTextCalc) and
 constant primitive array initializers (SurfaceBidi's 1,820-entry `Starts`, 7,280 bytes, and about ten of 3-6 constants:
 TrayPlace, SurfaceScreen, MenuWindow, PopupWindow `ContextMenu`, SurfaceAccess, SurfaceRender). The repository's way
-(src/gui/DashboardData.cs, src/gui/SoftEdit.cs, build/make_brand.py) is an if chain and arrays filled one by one; that rewrite is
+(src/gui/DashboardData.cs, src/gui/SoftEdit.cs, scripts/build/make_brand.py) is an if chain and arrays filled one by one; that rewrite is
 S6.3's code (one writer per design) and every GUI module must be rerun after it. The advanced run built (the window).
 
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`; reference v0.6.26 on the bundled 3.14.10; rustc 1.100.0)
@@ -6104,7 +6104,7 @@ control/codexstart.py and runs `test_start_for_codex` beside diffs_advsurface).
   session's.
 ## Seat S6.3d: the C# host builds reproducibly (branch `car-v0627-s63d`, from Integration 11 `8cbcd6ac3`, 2026-11-27)
 
-Integration 11 found that `build/make_gui.ps1` compiled `CodexAutoResume.exe` and `build/normalize_pe.py` refused it: the
+Integration 11 found that `scripts/build/make_gui.ps1` compiled `CodexAutoResume.exe` and `scripts/build/normalize_pe.py` refused it: the
 in-box C# 5 compiler names a class `<PrivateImplementationDetails>{GUID}` with a fresh random GUID for (a) a string switch
 of **six or more** labels (it builds a Dictionary) and (b) a constant primitive array initializer of **three or more**
 elements (`RuntimeHelpers.InitializeArray`). Measured on this compiler (14.8.10001.0) with one-file programs: string
@@ -6876,7 +6876,7 @@ unit tests), a plug per Control (car-bin `plugs_tests`), the launcher's P13 aski
    `test_advanced_python_choice.py` and the other `test_advanced_python_*` of D8), with `tests/data/durations.json` and the
    advanced proxy's ledger rows (tests/rustdiff/advproxy/*, which this seat may not edit): the whole GUI set one module at
    a time through gui_lock.sh afterwards (rule 9).
-8. **The edition audit on both built archives** (`build/edition_audit.py` through `build/rust_release.py`): not run here;
+8. **The edition audit on both built archives** (`scripts/build/edition_audit.py` through `scripts/build/rust_release.py`): not run here;
    it needs both archives built, and the standard host build is still refused by normalize_pe (Integration 12, S6.3d).
    The placement test for `src/advanced/src` (P7-DESIGN risk 4) is not written either.
 
@@ -7098,7 +7098,7 @@ no pythonw beside `bin` and MW answered "not started". Advanced only: no standar
 ### Seams left / for later seats
 
 * **Packing (seat pack / Integration)**: the advanced archive must carry `payload/app/bin/codex-auto-resume-measure.exe`
-  (car-adv-bin's, advanced only: build/rust_release.py's EDITION_BINARIES are per edition and both build them, so it
+  (car-adv-bin's, advanced only: scripts/build/rust_release.py's EDITION_BINARIES are per edition and both build them, so it
   needs an advanced-only entry, and the edition audit must refuse it in the standard archive). Until then a Rust
   installation's MW answers "not started" exactly as before.
 * `wmi_escape::{Route, RoleHands, role, helper_main, heartbeat_main, role_helper_argv, role_heartbeat_tokens,
@@ -7352,7 +7352,7 @@ row and a bad conversation on the running watcher: the old code answered the fou
   `downgrade:` line (`converted ...`, `nothing`, `watcher-running` = refused, else `failed` = the watcher started again
   and nothing installed), the target's schema from `$StateSchemaSince` (`@('0.6.16-beta', 5), @('0.6.15', 4),
   @('0.6.15-beta', 5), @('0.6.11-beta', 4), @('0.6.0', 3)`, read by `Get-SinceValue`). What is left, exactly:
-  1. build/rust_install/install.ps1 `Undo-Migration`: after `Wait-WatcherEnded` is true and before the trees change
+  1. src/setup/rust/install.ps1 `Undo-Migration`: after `Wait-WatcherEnded` is true and before the trees change
      places, read the Python version from the tree aside (`Get-AppVersion -Root <the $Moved entry whose .to is $AppDir>.from`),
      its schema from a copy of `$StateSchemaSince` / `Get-SinceValue`; where it is below 5, run the new core (still at
      `$Core`) `downgrade-state --to <schema>` (car-bin cli.rs `cmd_downgrade_state`, `--to {2,3,4}`), read its line as
@@ -8238,7 +8238,7 @@ the minutes it costs). Nothing was pushed, no repository created, no GitHub writ
 ### Done
 
 * **`release.yml` names no repository.** The release is made in `github.repository` (`GH_REPO`, as before); the notes step passes it,
-  `build/release_notes.py --repository OWNER/NAME` (a value that is not OWNER/NAME is refused; no flag = the public repository, so the notes
+  `scripts/build/release_notes.py --repository OWNER/NAME` (a value that is not OWNER/NAME is refused; no flag = the public repository, so the notes
   of every tag's changelog entry equal v0.6.26's byte for byte: `rediff_privrel.py`, 74 entries). The notes' download block and VERIFY.md link
   are that repository's.
 * **The tag-on-main check does not fetch.** It reads the checkout's own `refs/remotes/origin/main` (`fetch-depth: 0` took every branch): a
@@ -8272,7 +8272,7 @@ changelog entry's notes, then runs the workflow-reading modules).
 ### For the next seats
 
 * **release.yml still builds the PYTHON archive** (`make_release.py`), whose `collect_gui` now needs `src/rust/target/release/codex-auto-resume-mcp.exe`
-  and whose build job has no cargo step; the Rust release is `build/rust_release.py` (S8). Before the alpha's tag run, the build job needs
+  and whose build job has no cargo step; the Rust release is `scripts/build/rust_release.py` (S8). Before the alpha's tag run, the build job needs
   the Rust build (`rustup toolchain install`, `. tools/rustflags.sh release && cargo build --release --locked` in `src/rust/`) and the switch to
   `rust_release.py`; this seat did not change what the workflow builds. The repository-free parts above do not depend on it.
 * `test_reproducible.VersionResourceTests` (5) fails on the host's executable (`normalize_pe.locate`), as Integration 11 recorded; not this seat's.
@@ -8306,7 +8306,7 @@ Every one of them is also in v0.6.26's standard Python core or its catalogs (src
 vocabulary.py, status.py, and the catalog key). No literal only the advanced tree declares reached a standard binary, so
 nothing was removed from a crate.
 
-### The rule (build/rust_edition_audit.py `Core`, `check_executables`)
+### The rule (scripts/build/rust_edition_audit.py `Core`, `check_executables`)
 
 edition_audit's own rule for a literal - the core's when the core's own contains it - with the core read where each
 executable is made from, never from a hand list:
@@ -8325,7 +8325,7 @@ executable is made from, never from a hand list:
 `edition_audit._holds` now looks for the bytes before it runs the word search (the same answer; the whole audit with (h)
 on the real archives took about 10 minutes here instead of over 25).
 
-Proof: `python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups` on the archives built
+Proof: `python scripts/build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups` on the archives built
 here: rc=0, "(a)-(h) but (e) found nothing" (allowances: the package name in install.ps1, the window, car_core.dll,
 codex-auto-resume.exe and bootstrap.ps1, as before).
 
@@ -8982,7 +8982,7 @@ ledger.py --markdown                                 green on Rust 98 of 281 (51
 
 ## Seat migundo: a failed migration's Undo puts the Python version's state back (branch `car-v0627-migundo`, 2026-11-29)
 
-Portfixb's b3 :138, the three steps of its bullet. Everything is in build/rust_install/install.ps1 and its proofs; no Rust
+Portfixb's b3 :138, the three steps of its bullet. Everything is in src/setup/rust/install.ps1 and its proofs; no Rust
 code changed (the conversion is the core's `downgrade-state`, car-bin cli.rs `cmd_downgrade_state` + car-store
 downgrade.rs, unchanged).
 
@@ -9040,7 +9040,7 @@ downgrade.rs, unchanged).
   and edition proofs; M6 `--edition-from` forgotten -> the edition proof; M7 always put back -> the form-9 proof. 9 of 9
   caught; the release core rebuilt from the restored source.
 * **Re-diff**: `python -X utf8 tests/rustdiff/rediff_migundo.py --reference v0.6.26` (followed: scripts/bootstrap.ps1,
-  build/install/install.ps1, the store's schema/downgrade/session, the advanced state's schema; reruns DowngradeDiff and
+  src/setup/python/install.ps1, the store's schema/downgrade/session, the advanced state's schema; reruns DowngradeDiff and
   test_rust_install_undo_state, test_review9_install, test_rust_install).
 * **For later seats / the integration**: a migration cut off at its setup (review 9 b3) converts nothing: the next
   run either finds the Rust version (Complete-Migration's sweep) or a Python version Restore-InterruptedCopy put back,
@@ -9307,11 +9307,11 @@ Seven, each caught (the module FAILED), every file restored byte for byte (`git 
 
 | | mutation | where | caught by |
 |---|---|---|---|
-| 1 | the update drops a config file (Complete-Migration removes config\settings.json) | build/rust_install/install.ps1 | the bytes after the update |
+| 1 | the update drops a config file (Complete-Migration removes config\settings.json) | src/setup/rust/install.ps1 | the bytes after the update |
 | 2 | a recovery row lost (the core's setup at the repair deletes a waiting one) | tests/install_double.py (the core's setup) | the Rust reading after the repair (pending-all) |
 | 3 | the arming reset (the core's setup at the repair turns every capability off) | tests/install_double.py | the Rust reading after the repair (advanced-list `on` 0) |
 | 4 | a downgrade that skips the conversion (Convert-StateForOlder answers `nothing`) | scripts/bootstrap.ps1 | further down: `nothing` != `converted 27 5 0 1 0` |
-| 5 | the repair rewrites a setting (theme dark -> light) | build/rust_install/install.ps1 | the bytes after the repair |
+| 5 | the repair rewrites a setting (theme dark -> light) | src/setup/rust/install.ps1 | the bytes after the repair |
 | 6 | the way back drops the log (Stop-WatcherBeforeOlder removes it) | scripts/bootstrap.ps1 | "the way back keeps the log's lines" |
 | 7 | the Rust migration 4 -> 5 loses the waiting_reset rows | src/rust/crates/car-store/src/migrations.rs (release rebuilt, then restored and rebuilt) | the schema-4 test's Rust reading after the update |
 
@@ -11605,7 +11605,7 @@ stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait fo
   `car-headless` thread queues (proxy5a); a flow job thread must queue too, or its asks race the main thread on the pipe
   - that is wire.rs (shared) and needs proxy5a's queue merged first; (4) `Flow.wait(job)` and `flows[-1]` read on the
   Python side; `records.read`/`records.paused` patched with mocks (OffTests) must be asked by car-adv's flow (they are
-  the reference module's names: a patched-name seam as worlds._patched). shots' SeedTests run build/advanced_shots.py's
+  the reference module's names: a patched-name seam as worlds._patched). shots' SeedTests run scripts/build/advanced_shots.py's
   seed over the same flow.
 * `registry.problems` (test_advanced_report imports it): HANDED by table.py's note but not in HANDED_NAMES; the file
   waits for report.flow anyway.
@@ -11678,7 +11678,7 @@ and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (
   child makes car-adv busy and its death is told as abandoned. runtime.py `_make` answers `{"flow": session}` for such a
   code and advserve's maker hands car-adv's runtime a `ReportCode` of that flow (`ops_proxy5e_flow::code_of`), which
   surfaces' `report()` downcast finds. `job` is car-adv's; `wait` is the reference's loop over it, read here.
-* **The shipped make** (compat_report, `report.make(paths)`: build/advanced_shots.py's seed) is ASKED now (refused.rs):
+* **The shipped make** (compat_report, `report.make(paths)`: scripts/build/advanced_shots.py's seed) is ASKED now (refused.rs):
   its hands are the same defaults asked of the test's runtime as the world `p5e_flow` (main pipe, queued from the job
   thread).
 * **gh never runs**: a runner the test handed is asked; the reference's own `run_process` answers as a gh that cannot be
@@ -11895,15 +11895,15 @@ tag's lines, and has no repository condition; rust.yml's every job keeps the gua
   tests/test_setup.py, tests/test_legacy_bootstraps.py.
 * tests/test_convergence.py: the workflow lines are the tag's; its `test_the_mcp_launcher_honours_the_same_home_override` still
   reads car-bin's launcher.rs (gui/McpLauncher.cs is gone, D18) - that hunk is the amendment list's (gate2twin).
-* The release's entry points: release.yml runs `python build/make_release.py --edition E --rust ...`,
-  `python build/edition_audit.py --rust ...` and `python build/legacy_bootstraps.py --rust ...`; `--rust` hands the rest of the
+* The release's entry points: release.yml runs `python scripts/build/make_release.py --edition E --rust ...`,
+  `python scripts/build/edition_audit.py --rust ...` and `python scripts/build/legacy_bootstraps.py --rust ...`; `--rust` hands the rest of the
   line to rust_release / rust_edition_audit / rust_legacy_bootstraps (each file's `rust()`); without it each is v0.6.26's
   (test_release_rust_payload EntryPointTests). The amended test_tooling_round2's `rust_release.py --edition standard|advanced`
   anchors are read from the step's comment, which names the module those lines run.
 
 ### The stale launcher refused by provenance (TEST-EDITS W-d test_tooling_round2)
 
-build/rust_release.py `check_cargo_built(exe, workspace)`: the cargo dep-info record beside the binary (`<name>.d`) must be
+scripts/build/rust_release.py `check_cargo_built(exe, workspace)`: the cargo dep-info record beside the binary (`<name>.d`) must be
 there, be that binary's, name only files of this tree (or of CARGO_HOME's registry), none gone, and none - nor the workspace's
 Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml - newer than the binary. `stage_edition` runs `check_launchers`
 first, before anything is staged, on what it takes from the workspaces' builds: the MCP launcher (both editions, when neither
@@ -11930,7 +11930,7 @@ rebuild (e) runs the scratch tree's own rust_release, so its record is that tree
   a whole-workspace build (the Python lanes read only the launcher) and over a shared build job (it would change the tag's
   job shape). No step `if:` (the tag's test_split_runs lists them). test_private_release: test.yml is the tag's text plus
   exactly these two steps in each job. On a commit that changes src/rust/, every job of the first run misses the cache and builds.
-* release.yml's reproducibility step wants exactly build/rust_release.py `GUI_EXECUTABLES` (`--gui-executables`):
+* release.yml's reproducibility step wants exactly scripts/build/rust_release.py `GUI_EXECUTABLES` (`--gui-executables`):
   build/CodexAutoResumeSettings.exe, build/CodexAutoResume.exe, build/codex-auto-resume-mcp.exe (ui4's placed launcher),
   advanced/CodexAutoResumeSettings.exe. On this branch alone (no ui4) make_gui places no launcher, so the step would refuse
   until Integration 15 merges ui4. tests/test_reproducible.py's count anchor (`-ne 3`; ui4 has `-ne 2`) is now the list's:
@@ -12533,7 +12533,7 @@ now does the same).
 
 ## Seat ui4: the launcher make_gui places, the tip card's making and live window, the sweep's survivors (branch `car-v0627-ui3`, from ui3 `1cbc0415d`, 2026-11-29)
 
-Writes `build/make_gui.ps1`, `build/edition_audit.py`, `build/rust_edition_audit.py`, `tests/` (test_edition_build.py,
+Writes `scripts/build/make_gui.ps1`, `scripts/build/edition_audit.py`, `scripts/build/rust_edition_audit.py`, `tests/` (test_edition_build.py,
 test_edition_window.py, test_reproducible.py, rustdiff/HostProbe.cs, PlanProbe.cs, planproxy.py, hosttipicon.py, the new
 rustdiff/hostlivetip.py, test_host_tray_tip_messages.py, the new test_host_days_scene.py, rustdiff/surface_ledger.json) and this
 section. No src/gui/*.cs file changed (the MakeTipCard seam the ui3 row asked for was already in src/gui/TrayIcon.cs, S6.3e's
@@ -12544,7 +12544,7 @@ Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
 
 ### 0. test_advanced_page_standard green on both lanes, unedited
 
-* **build/make_gui.ps1**: the standard run places car-bin's `codex-auto-resume-mcp.exe` from the standard workspace's release
+* **scripts/build/make_gui.ps1**: the standard run places car-bin's `codex-auto-resume-mcp.exe` from the standard workspace's release
   build (`src\rust\target\release`, the bytes rust_release.py and make_release.py pack) at `$Out\codex-auto-resume-mcp.exe`, where
   v0.6.26's standard run compiled its C# one; the advanced run places none (one launcher for both editions, D18). Missing, it is
   built as `rust_release.build()` builds it (`. tools/rustflags.sh release && cargo build --release --locked`, two jobs unless
@@ -12923,7 +12923,7 @@ advanced edition every capability would have started off after such a reinstall.
   alike); cliworld's `run_reference` / `run_rust` and diffs_cli's `CliBase.run_cli` take an optional `tree`. **On 7013a9d28 it fails
   in 7 of its subtests, every advanced one that writes a note** (`reference b'advanced\r\n', rust b'standard\r\n'`);
   the standard ones and the refusals were equal already. After the fix: equal, with diffs_cli's CommandsDiff and SetupDiff.
-* **Installer proof (`6520e06ff`, tests/test_rust_edition_left.py, 4 tests).** build/rust_install/install.ps1 whole on a scratch
+* **Installer proof (`6520e06ff`, tests/test_rust_edition_left.py, 4 tests).** src/setup/rust/install.ps1 whole on a scratch
   home with test_rust_install's Scratch, stage and stand-ins; the wrapper (as test_rust_install_undo_state's) makes two answers
   of the stub core real: `uninstall` also runs the REAL advanced core's own `uninstall` (the core built with car-platform's
   `proof-registry` into src/advanced/rust/target/proofreg - `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin
@@ -12942,7 +12942,7 @@ advanced edition every capability would have started off after such a reinstall.
   `edition_running` unit test; M5 the warning's last word changed -> the warning's unit test; M6 the ownership check dropped ->
   the unit test of a folder that is not ours. 6 of 6 caught.
 * **Re-diff**: `python -X utf8 tests/rustdiff/rediff_edfix.py --reference v0.6.26` (followed: commands/install.py, edition.py,
-  build/install/install.ps1, scripts/plugin_setup.py; runs diffs_edfix and diffs_cli, the car-bin note tests and the installer
+  src/setup/python/install.ps1, scripts/plugin_setup.py; runs diffs_edfix and diffs_cli, the car-bin note tests and the installer
   proof).
 * **Audit line** (AUDIT-v0628.md, edfix): none new - the port was stricter in no way here; it wrote the wrong word. Kept as the
   reference has it: the note's word is the package's presence, so a damaged advanced installation notes advanced.
@@ -13022,7 +13022,7 @@ different).
   three folders) - its digest is the list's own.
 * rust.yml runs check_rebuild with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (the main session's decision 2026-11-30); the
   workflow line itself is Integration 15's to write.
-* The task's step 4 is NOT done here: build/rust_release.py has other writers on this base (car-v0627-corefix and
+* The task's step 4 is NOT done here: scripts/build/rust_release.py has other writers on this base (car-v0627-corefix and
   car-v0627-gate2ci, `ffa59f109` and `854ad0ed5`, +104 lines). For Integration 15: `collect_binaries`' `wanted` lists neither
   `payload/app/mcp/codex-auto-resume-mcp.exe` (console, subsystem 3; collect_window copies it afterwards) nor
   `payload/app/bin/codex-auto-resume-link.exe` (instfix's, GUI, subsystem 2); add both with a test in test_release_rust_payload.
@@ -13317,7 +13317,7 @@ review of seat spawnfix (REVIEW-spawnfix.md: MINOR 1-3, NOTE 1-6) and REVIEW-int
 | car-platform `Starter::run` (pwsh.rs:135: shortcut writers, notices, car-bin seam, car-adv codexstart / measuring's PowerShell) | pwsh.py:103 S.run | powershell.exe as above | Null x3 | changed | - |
 | car-bin launcher.rs:146 MCP relay | gui/McpLauncher.cs:73 Process.Start | `<home>\app\bin\codex-auto-resume.exe` (home from CODEX_AUTO_RESUME_PLUGIN_HOME / _HOME / USERPROFILE: relative where a variable is) | Piped x3 | - | home |
 | car-adv-bin hook_launcher.rs:124 Stop hook relay | gui/HookLauncher.cs:64 Process.Start | as above | Piped x3 | - | home |
-| car-bin lib.rs:306 `run_logged` (setup) | none (Rust's own: BRIDGE.md 4; build/setup/Setup.cs:287 ran cmd.exe /c Install.cmd) | powershell.exe as above | Null/Piped/Piped | - | archive root |
+| car-bin lib.rs:306 `run_logged` (setup) | none (Rust's own: BRIDGE.md 4; src/setup/window/Setup.cs:287 ran cmd.exe /c Install.cmd) | powershell.exe as above | Null/Piped/Piped | - | archive root |
 | car-bin lib.rs:99 test double | none (release proofs only) | the file CODEX_AR_TEST_CORE names | Own x3 | changed | - |
 | car-legacy lib.rs:561 stand-ins | none: python.exe/pythonw.exe ran the script in its own process | `<home>\app\bin\<program>.exe` | Own x3 (Console) / Null x3 (Windowless) | changed | its folder |
 | car-adv autocheck.rs:1086 | autocheck.py:474 `_child`, :523 `_bare_schema` | the engine | Null/Piped-or-Null/Null | changed | scratch |
@@ -14331,8 +14331,8 @@ finished tip (ce4934bef) and its newest (de361207b: the release clears a take-ba
   the engine in force (another engine's results never shown there). `Arming::goal_tries_view` - Diagnostics'
   `goal_tries` (`surfaces::diagnostics`, beside `auto_check`): `{window_seconds, engines: [...]}` every engine the file
   keeps, only where one try was ever made. Content-free: an engine's version and numbers.
-* **The catalogs** (all 22, each language in its own words, key order kept, `build/l10n/advanced/*.basis.json` record
-  the English; `build/l10n.py --advanced check` clean): `statement.goal_continuation.does` (last sentence: the try, the
+* **The catalogs** (all 22, each language in its own words, key order kept, `scripts/build/l10n/advanced/*.basis.json` record
+  the English; `scripts/build/l10n.py --advanced check` clean): `statement.goal_continuation.does` (last sentence: the try, the
   150 s window, the take-back and the ordinary continuation once confirmed) and `.risks` (where M2b passed / failed; the
   goal stays active after a take-back - pause it in Codex; an unconfirmed take-back sends nothing again, unknown, the
   feature turns itself off; a try that did not work is only counted and the next interruption tries again, each time the
@@ -14355,7 +14355,7 @@ cargo test -p car-adv --test goaltry_surfaces                11 ok (a world that
 run.py --build -k diffs_advpolicy -k diffs_advsurface -k diffs_advplug -k diffs_advturns -k diffs_advstore -k diffs_advmake -k ntended
                 (before the entries) 37 tests: 34 EQUAL, 3 DIFFER = the new GoalTried family's beta cases only
 run.py -k GoalTried -k ntended (after)  OK; 13 cases INTENDED, 0 DIFFER, 0 STALE; every "same" line of the family equal
-build/l10n.py --advanced check          every catalog complete and current
+scripts/build/l10n.py --advanced check          every catalog complete and current
 make_gui.ps1 (standard, advanced)       both build (into the scratchpad)
 GUI set (one module at a time through gui_lock.sh): the 32 tests/ modules that read src/advanced/gui (standard lane) and 41
                 src/advanced/tests modules (advanced lane; test_advanced_shots* left out: pictures are the main session's):
@@ -15354,7 +15354,7 @@ Rust core in them only the two port gaps above (for the main session) and Discov
 
 ### Step 0: corefix merged (`2e5407650`)
 
-`git merge --no-ff car-v0627-corefix` beside Integration 15 part 1. Conflicts: build/rust_release.py (RUST_BUILT keeps
+`git merge --no-ff car-v0627-corefix` beside Integration 15 part 1. Conflicts: scripts/build/rust_release.py (RUST_BUILT keeps
 part 1's LINK, GUI_EXECUTABLES comes from corefix), tests/data/rust_release_budget.json (part 1's values and `about`:
 standard binaries 8.5, advanced extra 6.4), tests/test_release_rust_payload.py (part 1's archive-list test and corefix's
 reproducibility test; part 1's `$first.Count -ne 3` test is gone, as corefix's step no longer has it), this file (both
@@ -15923,9 +15923,9 @@ Seat devmerge's "Open" 1, 3 and 5 (ALPHA-RELEASE-PLAN section 4: 1, 4, 5). Nothi
 
 ### In the repository (commits on car-v0627-devmerge)
 
-* `build/smoke_archive.py` tells a Rust-shaped archive by what it holds (the core `payload/app/bin/codex-auto-resume.exe`
-  and `setup-handover.json`, no `payload/app/src/auto_resume.py`) and hands it to **`build/rust_smoke_archive.py`**; a
-  Python archive runs exactly as before. So the one command a verification runs, `python build/smoke_archive.py <zip>
+* `scripts/build/smoke_archive.py` tells a Rust-shaped archive by what it holds (the core `payload/app/bin/codex-auto-resume.exe`
+  and `setup-handover.json`, no `payload/app/src/auto_resume.py`) and hands it to **`scripts/build/rust_smoke_archive.py`**; a
+  Python archive runs exactly as before. So the one command a verification runs, `python scripts/build/smoke_archive.py <zip>
   <version>` in the tag's tree, smokes either kind.
 * `rust_smoke_archive.py` keeps v0.6.26's checks' meaning, the Rust way, in a workspace under %TEMP% (profile, APPDATA,
   LOCALAPPDATA without engines, CODEX_HOME, TEMP, the Desktop and the home inside it; every CODEX_AUTO_RESUME_* and CAR_*
@@ -15949,22 +15949,22 @@ Seat devmerge's "Open" 1, 3 and 5 (ALPHA-RELEASE-PLAN section 4: 1, 4, 5). Nothi
   through car-platform, a Rust program cannot be remapped from outside (smoke_archive remapped inside the archive's own
   interpreter), and no product entry point calls corefix's CAR_NO_REAL_REGISTRY hive (only the stub does). Those writers
   stay test_rust_install's (stand-in registry) and the live acceptance's.
-* `build/rust_edition_audit.py` (f): the advanced archive's core and car_core.dll must not be the standard bytes (an
+* `scripts/build/rust_edition_audit.py` (f): the advanced archive's core and car_core.dll must not be the standard bytes (an
   advanced archive without car-adv); test_rust_release has the planted case.
 * `tests/test_rust_smoke_archive.py`: the shape rule (both files agree), the hand-over both ways, the environment and
   its refusals, each check's rule on planted inputs, a planted archive refused with the tripwire's verdict and nothing
   left behind, and that the run never names a registration-writing command.
-* Workflows, `build/release_notes.py`, `build/rust_release.py`: the stale "a private repository builds the pre-releases"
+* Workflows, `scripts/build/release_notes.py`, `scripts/build/rust_release.py`: the stale "a private repository builds the pre-releases"
   comments say the public repository (DECISIONS 12-01); the guards stay (test_private_release). On int15b test.yml
   already has no such comment, so the real merge can drop that hunk.
 
 ### Outside the repository (car-release's tooling; each old copy kept as `<name>.pre-relsmoke` beside it)
 
 * `verify_release.sh`: step 2b tells the shape of both ZIPs (rust / python / neither; mixed or neither is refused and
-  the audit and smoke skipped); step 7 runs `build/edition_audit.py` for a Python archive as before and
-  `build/rust_edition_audit.py --dist DIR --version V --rebuild --setups` (the release run's own command) for a Rust one;
-  step 8 runs the tag's `build/smoke_archive.py` (which hands a Rust archive over) and refuses a Rust archive when the
-  tag has no `build/rust_smoke_archive.py`; `--local REV` checks a locally built candidate (the 8 files in --out; no
+  the audit and smoke skipped); step 7 runs `scripts/build/edition_audit.py` for a Python archive as before and
+  `scripts/build/rust_edition_audit.py --dist DIR --version V --rebuild --setups` (the release run's own command) for a Rust one;
+  step 8 runs the tag's `scripts/build/smoke_archive.py` (which hands a Rust archive over) and refuses a Rust archive when the
+  tag has no `scripts/build/rust_smoke_archive.py`; `--local REV` checks a locally built candidate (the 8 files in --out; no
   GitHub steps; the worktree is REV) and ends LOCAL CHECKS PASSED/FAILED, never VERIFIED. The embedded-Python cache is
   copied from every cache (the old loop stopped at the main worktree's, which holds only 3.13's).
 * `plans/proof/three_views.sh`: the module list is `git grep` over the checked commit's own `tests/test_*.py`, not the
@@ -16034,7 +16034,7 @@ harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in b
   `bash ~/.claude/skills/car-release/scripts/verify_release.sh v0.6.27-alpha --out <scratch>/cand --local <dev sha>
   --smoke` (detached; the Rust audit's rebuild compiles the standard workspace in %TEMP%).
 * After publishing: `verify_release.sh v0.6.27-alpha --out <scratchpad>/verify-v0.6.27-alpha --smoke` (detached), as
-  car-release step 8 always ran; the tag's own build/smoke_archive.py hands both ZIPs to its rust_smoke_archive.py.
+  car-release step 8 always ran; the tag's own scripts/build/smoke_archive.py hands both ZIPs to its rust_smoke_archive.py.
 * This branch's commits that the real merge needs: the smoke pair and its test, the (f) rule, and the wording commit
   (drop its test.yml hunk if the tip's test.yml no longer has that comment). Findings 1 and 2 must be fixed on the Rust
   tip (or the maintainer decides the alpha ships with them and the step-8 smoke is read with them) before step 8 can say
@@ -16589,7 +16589,7 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
   every world that keeps no evidence: callers answer `verdict`'s v0.6.26 words) and `LocalStanding::record(route)`;
   `LocalProof::shared(paths)` - THE store of a process (two stores over one file would end each other's attempts as an
   earlier process's at their first read and overwrite each other's records): every NT seat should take its store here.
-* **Words** (22 languages, key order kept, `build/l10n/advanced/*.basis.json` recorded, `l10n.py --advanced check`
+* **Words** (22 languages, key order kept, `scripts/build/l10n/advanced/*.basis.json` recorded, `l10n.py --advanced check`
   clean): `page.queue.local` (new; `BETA_PAGE_KEYS` in test_advanced_registry, amendment list updated), one sentence
   more at the end of `statement.goal_continuation.does`, `statement.prompt_queue.risks` and
   `statement.usage_analytics.does`. Revisions kept (Q-D).
@@ -16713,7 +16713,7 @@ and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/redi
   once per read, only where such a row exists.
 * Words: `page.confirm.version` (under the turn-on question) said a new version turns it off; all 22 catalogs now say
   it stays on and the page tells you unless an automatic check of the new version finds a problem or cannot be made
-  (each language in its own words, key order kept, `build/l10n/advanced/*.basis.json` record the new English,
+  (each language in its own words, key order kept, `scripts/build/l10n/advanced/*.basis.json` record the new English,
   `l10n.py --advanced check` clean); AdvancedPage.cs's fallback is the new English. AdvancedKeepOn.cs `KeptText` shows
   `page.kept.engine_changed` (already in all 22) for a row on and not kept on too.
 * Seam and odd behaviour kept (AUDIT-v0628 line): in a process other than the watcher's, a read in the window between a
@@ -16954,7 +16954,7 @@ and `tests/ntr_account.rs`). One commit each, the ntr test passing after it:
   is unknown and keeps `restarted` (never `not_followed`).
 * **NTR-3 (blocker) + NTR-5, `66abe9cee`**: `statement.reset_credit.does`, `statement.parallel_dispatch.does` and
   `statement.account_switch.does` say in all 22 advanced locales what the code does on an unmeasured Codex (the
-  design's sentences; the earlier revisions kept, Q-D); bases marked with `build/l10n.py --advanced mark`, and
+  design's sentences; the earlier revisions kept, Q-D); bases marked with `scripts/build/l10n.py --advanced mark`, and
   `--advanced check` answers every catalog complete and current. The bullet "Statement words not changed" above is
   superseded by this.
 * Tests after the fixes: ntr_review 6/6, ntr_account 7/7, narrowtry_credit 13, narrowtry_parallel 4, narrowtry_account
@@ -17430,7 +17430,7 @@ window are as v0.6.26 shows them.
 * **The words reach the window the way the Advanced page's words do.** The standard `strings` catalog is the tag's and stays so (a key there
   would show in the standard edition's reply), so the sentence is a page key of the advanced catalogs, `page.timeline.channel_not_taken`
   (advanced-words hands every `page.*` key): the same sentence as car-words' `reason.channel_not_taken` in each of the 22 languages,
-  placed after the tried line's five keys with every other key's order kept, the bases in build/l10n/advanced marked (`l10n.py --advanced
+  placed after the tried line's five keys with every other key's order kept, the bases in scripts/build/l10n/advanced marked (`l10n.py --advanced
   check`: complete and current). car-adv's `goaltry_surfaces::the_timeline_says_core_s_words_for_a_take_back_in_every_language` holds each
   language's page word equal to `car_words::beta::text("reason.channel_not_taken", locale)` and handed by `Catalogs::words`.
 * **The point.** src/gui/Dashboard.cs declares `partial void TimelineLineWritten(Dictionary<string, object> item, ListViewItem line)`; `BuildTimeline`
@@ -17878,7 +17878,7 @@ Codex), and Q-D "다시 확인받기 (추천)": reset_credit's statement revisio
   `statement.reset_credit.does`' MR sentence (from "Where measurement MR ..." to "Where MR passed ...") replaced: until a
   reset credit used from here is measured on that Codex the app tries it itself at the first limit and checks the window reset
   and exactly one credit was taken; then later ones go on their own; if not, or if it cannot be known, each waits for a click
-  again and that spend is not asked of Codex a second time. No new key. `build/l10n.py --advanced mark` then `check`: every
+  again and that spend is not asked of Codex a second time. No new key. `scripts/build/l10n.py --advanced mark` then `check`: every
   catalog complete and current. AdvancedResets.cs's English fallback follows.
 
 ### Tests (each fails with its part reverted)
@@ -18437,7 +18437,7 @@ the config. `src/rust/tools/check_groundwork.py` requires the flag in both. The 
 
 ### The guard
 
-`build/rust_release.py` `refuse_foreign_imports` (in `stage_edition`): every cargo-built program of an archive (RUST_BUILT)
+`scripts/build/rust_release.py` `refuse_foreign_imports` (in `stage_edition`): every cargo-built program of an archive (RUST_BUILT)
 imports Windows' own DLLs alone - VCRUNTIME*/MSVCP*/MSVCR*/ucrtbased/vccorlib/concrt and any unlisted DLL stop the build,
 delay-loaded ones too - and a networking DLL (`NETWORK_DLLS`: ws2_32, wsock32, mswsock, winhttp, wininet, websocket, dnsapi,
 iphlpapi, httpapi, urlmon, webio) stops every program but the advanced edition's own (its core, setup, car_core.dll, MW's
@@ -18463,7 +18463,7 @@ an update check that reached github.com, and the Diagnostics page's refresh butt
 installation took neither - a regression against the reference (port rule), and the standard core has no network code of its
 own, so the bootstrap's fetch is the standard edition's only way to new data.
 
-### The routes, before and after (a Rust installation, build/rust_release.py's layout)
+### The routes, before and after (a Rust installation, scripts/build/rust_release.py's layout)
 
 | route | before (a8d06fd60) | after |
 |---|---|---|
@@ -18564,7 +18564,7 @@ under any name, so they are added here; GF3's keys are left as they are (their s
 * Words: `page.diagnostics.goal_tries.{title,row,last.worked,last.did_not,last.unknown,unreadable}` in all 22 advanced
   catalogs (the `page.` prefix is what `advanced-words` hands the window, as GF3 named the design's `tried.*` `page.tried.*`);
   the `unreadable` line is this seat's (the design has no word for beta1's refused record). Translation basis marked
-  (build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
+  (scripts/build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
   digest and commit 2a7894819).
 * Tests: src/advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
   record goes, unreadable, no planted id or conversation words, every language's words and placeholders); car-adv
@@ -18619,9 +18619,9 @@ first-run hint of `setup` on a home with no installation (car-bin setup.rs `cmd_
   stays); `wiregolden.py --write` does not change it and test_wire_goldens passes as it is. The Rust side's difference is the
   rustdiff entry above.
 * `scripts/plugin_setup.py:351` is the Python reference's `setup`; it reads `src/` catalogs. A v0.6.27 archive ships only a
-  content-free stub at that path (build/rust_release.py STUBS; car-legacy hands the command to codex-auto-resume.exe, whose
+  content-free stub at that path (scripts/build/rust_release.py STUBS; car-legacy hands the command to codex-auto-resume.exe, whose
   setup is car-bin setup.rs and reads the car-words copies), so what an installation says is the Rust sentence.
-* `build/l10n/*.basis.json` record digests of `src/`'s English, which is unchanged: no basis moves.
+* `scripts/build/l10n/*.basis.json` record digests of `src/`'s English, which is unchanged: no basis moves.
 
 ### Gates
 
@@ -19071,7 +19071,7 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
   `entry()` plans before it runs.
 * I15 `SafetyScansAndSizesTests`: golden.rs's one scanner still reads every crate's `src` and `examples` for
   Command::new / CreateProcessW / ShellExecute; check_groundwork.py's two edge tables equal this test's and a workflow runs it; no
-  cycle; tests/data/rust_release_budget.json has its four sizes and build/rust_release.py and release.yml still run
+  cycle; tests/data/rust_release_budget.json has its four sizes and scripts/build/rust_release.py and release.yml still run
   `--check-budget`. The rule says the Rust crates have no module ceiling, so there is none (91 of 584 source files are over the
   Python budget of 700 lines, with their inline tests): the Rust size limit is the archives' budget, and that is what is held.
 
@@ -19277,7 +19277,7 @@ T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
 * notifier (Notice dataclasses, deliver/complete with a process and the inbox), notice_kinds (`register` mutates a registry
   the plug fills in Python: a split registry would differ), continuation (car-policy through classify.rs; its locale and
   once-words read settings and OS languages a test patches in l10n) - next for this area, each needing its own decode.
-* test_installer_ownership tests build/install/install.ps1's PowerShell helpers (config.Paths only): nothing of the core to
+* test_installer_ownership tests src/setup/python/install.ps1's PowerShell helpers (config.Paths only): nothing of the core to
   forward. homes: test_homes is 3a's row; homes' pure reads (policy.rs `homes.*`) wait with config/settings (3c).
 * runtime.* (the watcher's loop, afterwork, waking): the reference's, now calling the forwarded poweraction/power/notify
   steps - which is what moves test_power_action_watcher, test_rescan_usage and the frozen test_ladder_and_guards onto Rust.
@@ -19494,7 +19494,7 @@ and named a RETIRED candidate, never faked.
   of the standard words, `continuation_text_fallback` logged; enginerun tags a NaN option for car-harness's line);
   diffs_engine_plug `test_null_is_never_told` (due -> recovered with NULL and with a plug wanting P14: the plug told the
   moves, no question reaching a plug with NULL); diffs_coreport2 PairingDiff (the Rust doctor's exit 1 and lines fed to
-  build/rust_install/install.ps1's closing block: the "[!]" warning, the problem named in the last word - in
+  src/setup/rust/install.ps1's closing block: the "[!]" warning, the problem named in the last word - in
   `test_the_app_serving_an_unsigned_engine_of_its_package`).
 * tests/held_ledger.json: `by` names the new holders (first paths unchanged, so no Python skip line moved; no
   `reviewed` - a separate reviewer reproduces them).
@@ -19653,7 +19653,7 @@ and deny.toml has no ignore entry.
 * Proof: cargo deny check passes in both (the `ISC` allowance warning is the old unmatched-licence note); fmt, clippy
   `--all-targets -D warnings` and `cargo test --workspace` as before (the standard workspace's 11 known local guard
   refusals only; the advanced one passes whole); check_groundwork; test_rust_release's BudgetTests and ImportTests on the
-  release builds. Packed sizes (build/rust_release.py's deflate, as the budget counts them), 1.0.154 -> 1.0.157: the
+  release builds. Packed sizes (scripts/build/rust_release.py's deflate, as the budget counts them), 1.0.154 -> 1.0.157: the
   standard binaries with car-legacy and the link program 10,090,107 -> 10,089,536 bytes (9.623 MiB of 9.7), the advanced
   ones 6,621,192 -> 6,621,835 over the standard ones (6.315 of 6.4): no budget moved.
 * rustdiff against v0.6.26 on the release build (`-k` nesting, the compatibility files and registry, the MCP and bridge
@@ -19754,8 +19754,8 @@ that exits at once, the wait bucket "call wait" against "none", the same usage a
 fails. The advanced half (AUDIT :175, `Session.receive`) is car-adv's: not touched.
 
 ### F9 (U) - a BEL byte in the installer script
-`build/install/install.ps1` carries 0x07 where a comment was meant to say `app` backslash `app.old-<stamp>`; the Rust installer
-(build/rust_install/install.ps1) now says it. Tests: `tests/test_rust_install_bytes.py` (no control byte but TAB, CR, LF in any
+`src/setup/python/install.ps1` carries 0x07 where a comment was meant to say `app` backslash `app.old-<stamp>`; the Rust installer
+(src/setup/rust/install.ps1) now says it. Tests: `tests/test_rust_install_bytes.py` (no control byte but TAB, CR, LF in any
 script of the Rust payload; the comment as meant). Entry `F9-installer-script-no-bel` (diffs_fixa: the tag's control bytes `[7]`,
 Rust's `[]`). The functions test of test_rust_install compares functions only (the byte is outside every function); rediff_package's
 DERIVED_FROM is the reference's hash: both unaffected. Mutation: the BEL put back: the Python test fails.
@@ -19850,7 +19850,7 @@ A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0'
    `PowerUnavailableLine`, which said the sleep or hibernate sentence (or the privilege one). After: it is said once for all
    three, as `no_privilege` is (nothing offered, rows and switch greyed, the card itself not), with the key
    `power.unavailable.no_power_action`. The key is in all 22 Python catalogs (right after `power.unavailable.privilege`;
-   21 bases in build/l10n) and in car-words `beta::TRANSLATED` (22 languages, each its own words), which
+   21 bases in scripts/build/l10n) and in car-words `beta::TRANSLATED` (22 languages, each its own words), which
    `interface::catalog` - the bridge's `strings`, the Dashboard's words - lays in after the same key (`beta::lay_in`);
    `l10n::catalog` stays the tag's copy (panel, watcher surfaces, popup unchanged). tests/golden/bridge/strings.json
    regenerated for the key (deliberate). Test: tests/test_gui_power_turned_off.py (source, words - Rust's sentences equal the
@@ -19961,7 +19961,7 @@ filled from it; the fixtures stay in `$B/fixtures`), `Q="bash $R/plans/proof/qui
 # 0. untimed: the builds of the commit measured (a release harness, core and host; the windows and the host)
 cd $W/rust          && . tools/rustflags.sh release && cargo build --release --locked
 cd $W/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked
-cd $W && powershell -NoProfile -File build/make_gui.ps1 && powershell -NoProfile -File build/make_gui.ps1 -Edition advanced
+cd $W && powershell -NoProfile -File scripts/build/make_gui.ps1 && powershell -NoProfile -File scripts/build/make_gui.ps1 -Edition advanced
 mkdir -p $B/fixtures $B/v0626 $B/alpha
 
 # 1. v0.6.26 (the reference: the tag on the bundled 3.14.10, behind refguard)
@@ -20360,8 +20360,8 @@ promote.py was never run. The real merge happens at the alpha from a newer Rust 
 * `360cc02b1` and `464349fbd` can be cherry-picked onto car-v0627-rust before Integration 16, so the real merge needs none.
 * rust.yml's `package` job still names `--version 0.6.27-alpha` three times: the first beta's bump changes them (or makes
   the job read plugin.json).
-* verify_release.sh (car-release's script) runs `build/edition_audit.py`, the Python audit, and `--smoke` runs
-  `build/smoke_archive.py`, which drives the archive's own `runtime/python.exe` - car-legacy in a Rust archive. Neither
+* verify_release.sh (car-release's script) runs `scripts/build/edition_audit.py`, the Python audit, and `--smoke` runs
+  `scripts/build/smoke_archive.py`, which drives the archive's own `runtime/python.exe` - car-legacy in a Rust archive. Neither
   knows a Rust archive yet: see ALPHA-RELEASE-PLAN "still open".
 
 ## Integration amerge: the stranded seats into the beta.2 line (branch `car-v0627-amerge`, from the beta.2 line `50816756e`, 2026-12-05/06)
@@ -20446,7 +20446,7 @@ F15-memory-warning-said-again, O4-power-action-line-words.
 | test_rust_release ImportTests x4 (codex-auto-resume.exe, car_core.dll; both editions) and test_rust_compat_refresh x6 (stage refused) | both | line: car-platform's GetStagedPackageOrigin (0380e7485, #58's package trust) imports api-ms-win-appmodel-runtime-l1-1-1.dll, which refuse_foreign_imports (138e3ef00, crtfix) does not count as Windows' own; red on the base, seen once release builds exist |
 | test_rust_release BudgetTests: advanced binaries 6728192 bytes over standard, budget 6.4 MiB | both | merges: 17 KiB over; the merged seats' advanced code (F6/F7/F11, O1) |
 | test_screenshots x5, test_install_motion x3 | standard | stale pictures (expected; not regenerated) |
-| test_advanced_shots MadeTests x16 (and the test itself) | advanced | stale pictures: the Advanced-page stills' inputs moved with the merged seats' catalog words; build/advanced_shots.py remakes them |
+| test_advanced_shots MadeTests x16 (and the test itself) | advanced | stale pictures: the Advanced-page stills' inputs moved with the merged seats' catalog words; scripts/build/advanced_shots.py remakes them |
 | test_gui_power_turned_off x1, test_pyword_scan x23, test_window_core x1 | standard | merges: fixed by `8f310257a`, `dba04b875`, `f83de8fea`; rerun with the five plain fixes (test_dated_fixtures, test_listing_scan, test_neutral_plug, test_python315_encoding, test_tag_amendments): 74 tests, OK |
 
 ### Left for later seats
@@ -20491,7 +20491,7 @@ again from the last commit.
 | `e0c29026b` | merge red | the amendment list names d721fa411's lines in test_notice_card and test_tray_cards (class A, additive) - dev's own list lacked them |
 | `28eeec866` | merge red | car-adv's `arming_nu9_tests` (POLICY) and `compatdata_nu7_tests` (TOOLING, no codex->engine edge) placed |
 | `47e8bd43d` | 6: nufix `c1cf07c67` | REVIEW-nu's findings (NUR-1..NUR-8, N3); intended.json by id (NU6-snapshot-spent, NU6-reading-spent, NU9-reacknowledge theirs, GF3 ours, NUR1-confirmed-warning-trips new); car-bin's official_engine was already wired by the alpha's f3107f5f6 |
-| `5a369045c` | named fix | build/rust_install/install.ps1's comment names both engine-trusted answers (openai_signature, package_signer); tests/test_rust_install_engine_trust_comment.py (2) FAILs before |
+| `5a369045c` | named fix | src/setup/rust/install.ps1's comment names both engine-trusted answers (openai_signature, package_signer); tests/test_rust_install_engine_trust_comment.py (2) FAILs before |
 | `9807c7b3a` | 6: nu-a2 `58b563708` | NU5's unknown labels; intended NU5-unknown-label |
 | `27aac3151` | 6: tl `c9764b736` | the advanced Timeline's Detail cell for a taken-back Goal try; BETA_PAGE_KEYS union + its amendment |
 | `488de2f6d` | merge red | test_consumer_fields' amendment names nu-a2's 5b583edb0 with the new digest |
@@ -20513,7 +20513,7 @@ again from the last commit.
 | `ce470fd7e` | full-check red (superseded) | car-adv's localproof_tests named its planted attempt `attempt`, not `token` (test_listing_scan reads `token = "..."` of 8+ characters as a secret); amerge's `9a63fdcbc` (`said`, with its comment) kept at `57fd2a64b` |
 | `c6534f4ac` | full-check red (same lines as amerge's `42c3c27b0`, merged as one) | covmeasure.py's two rustc calls name `encoding="locale"`, diffs_covadv's git ls-tree and diffs_covcases_engine's git diff `encoding="utf-8"`, each with `errors="replace"` (test_python315_encoding) |
 | `621a3cf36` | full-check red (same line as amerge's `42c3c27b0`) | test_rust_compat_refresh's planted data expires in 2099, not 2027-06-01 (no-upkeep Q3, test_dated_fixtures) |
-| `1b4e24795` | full-check red | build/rust_release.py lets a shipped program import `api-ms-win-appmodel-runtime-*` (the package manager's API set NU8's signer check calls; Windows resolves it in System32); test_rust_release holds that set and refuses `api-ms-win-appmodel-other-*` |
+| `1b4e24795` | full-check red | scripts/build/rust_release.py lets a shipped program import `api-ms-win-appmodel-runtime-*` (the package manager's API set NU8's signer check calls; Windows resolves it in System32); test_rust_release holds that set and refuses `api-ms-win-appmodel-other-*` |
 | `a80c795d2` | full-check red (superseded) | test_window_core's pin moved to nu-a2's `5b583edb0`; amerge's `f83de8fea` (the consumer-field guard against `5b583edb0`, the bridge goldens against O4's `33434e951`) kept at `57fd2a64b` |
 | `fe9d8ef3f`, `e4d747459` | full-check red (taken back) | neutral.NOT_SCENARIOS named test_chain_usage_progress, with an amendment entry; at `57fd2a64b` amerge's narrower `42c3c27b0` stands (the test takes USAGE_ERROR through test_outcomes and no longer names codexsim), tests/neutral.py is the tag's again and its entry is gone |
 | `02757c2d6` | 12: origin/dev at `4be7d1a77` | goaldiag's Diagnostics card, seats nopy, reach and ruststruct, dev's revert of coreproxy 3a kept (`192e56166`: its proxy was on by default; car-harness keeps only nu-c's store.ledger); the 22 catalogs keep tl's `page.timeline.channel_not_taken` beside the six `page.diagnostics.goal_tries.*`; BETA_PAGE_KEYS and the amendment list as unions (nopy's decision and test_locale entry); ko_branch ours then `ko_sync --reviewed`; nopy's both-editions line in the beta.2 entry |
@@ -20721,7 +20721,7 @@ port gaps fixed back to v0.6.26's answers).
   makes whatever the CRT linkage, so the bits are ucrtbase's by construction; the same scan through the API-set import
   matched the reference interpreter's `math.erfc` on all 45145.
 * Option chosen: (b), raw-dylib, against the API set rather than ucrtbase.dll by name: it is what CPython imports, and
-  build/rust_release.py's SYSTEM_API_SETS already allows `api-ms-win-crt-` (ucrtbase.dll is not on SYSTEM_DLLS). No
+  scripts/build/rust_release.py's SYSTEM_API_SETS already allows `api-ms-win-crt-` (ucrtbase.dll is not on SYSTEM_DLLS). No
   run-time loader and no fallback are needed: every Windows 10 and 11 carries the API set, and a call that could fail
   would be a behaviour of its own. check_groundwork's C_MATH already holds this file to `erfc` (D3 unchanged).
 
@@ -20893,7 +20893,7 @@ pictures are stale (window C# changed; test_screenshots' window-sources input) -
 
 The maintainer asked on 2026-12-07 whether versions below v0.6.26 can update too. The inventory below comes from git tags
 and `gh release list/view` metadata only (74 published releases, v0.5.0 to v0.6.27-beta; nothing downloaded). Each group
-was then traced against the Rust archive (build/rust_release.py) and car-legacy, and run whole in scratch
+was then traced against the Rust archive (scripts/build/rust_release.py) and car-legacy, and run whole in scratch
 (tests/test_rust_oldup.py).
 
 | group | releases | how an update starts (at the tag) | what it offers | after unpack |
@@ -20906,7 +20906,7 @@ was then traced against the Rust archive (build/rust_release.py) and car-legacy,
 | G5 | v0.6.12-v0.6.17 | plus Install another version... `-Versions` / `-Pick -Edition` (v0.6.15:194, :1471); `-AskFirst` from v0.6.16 (v0.6.16:200) | the picker's rows | the same; Dashboards before v0.6.16 final do not listen, so they are closed with WM_CLOSE and opened again |
 | G6 | v0.6.18-v0.6.21 | plus the streamed download (v0.6.21:1349) and, from v0.6.19, the outside gate (v0.6.21:560) | the same | the same, through the outside gate where Codex/Claude started it |
 | G7 | v0.6.22-v0.6.26-beta.2 | plus `-DeleteSavedAccounts`; `-Edition` on the offer (v0.6.25:1152) | the same | the same |
-| (v0.6.26) | v0.6.26 | plus the setup handover (Read-SetupHandover, v0.6.26:373) | the same | tests/test_rust_install.py, build/rust_legacy_bootstraps.py (b) |
+| (v0.6.26) | v0.6.26 | plus the setup handover (Read-SetupHandover, v0.6.26:373) | the same | tests/test_rust_install.py, scripts/build/rust_legacy_bootstraps.py (b) |
 
 Every tag from v0.5.0 to v0.6.26 has a `startup.belongs_to` that accepts the Rust Run value and link handler (with
 `--home`). So when an earlier version's setup runs again (a put-back, a downgrade), it rewrites both. State schemas: 2
@@ -21457,7 +21457,7 @@ sentences. The second route stays compiled OFF (`SECOND_ROUTE`); every surface b
 * Eight keys in all 22 locales: `compat.local` ("Worked here"), `.counts` ("recovered {recovered} · failed {failed} · neither {neither}"),
   `.none_yet`, `.meaning`; `compat.route` ("Send route"), `.queue` ("codex queue", the command's name: the same in every language),
   `.app_server` ("Codex's app server (codex queue changed)"), `.meaning` - and one sentence added to `compat.meaning.COMPATIBLE`.
-  22 locales x 9 = 198 values: the Python catalogs (`src/codex_auto_resume/locales`, canonical), their digests (`build/l10n/*.basis.json`, 21)
+  22 locales x 9 = 198 values: the Python catalogs (`src/codex_auto_resume/locales`, canonical), their digests (`scripts/build/l10n/*.basis.json`, 21)
   and the LF copies in `src/rust/crates/car-words/locales`. The text of all 22 came from one script kept out of the tree, which also checks the
   three copies against each other. `tests/golden/bridge/strings.json` was regenerated with `tests/wiregolden.py --write` (the Python catalogs
   changed, so the golden follows) and is on the amendment list (W-i, beta-features).
@@ -21831,7 +21831,7 @@ read `u•••@g•••.com` in the advanced edition. An intended difference
   alone (`advanced-account`, `advanced-accounts`; no MCP tool and no API carries them).
 * The window: `AdvancedPage.cs` `IsSwitchChoice` takes `full_email` (drawn as the Dashboard's switch); `AdvancedAccounts.cs`
   `WithoutAccountsChoice` hides it where no saved account is kept, `BuildFullEmailNote` draws its note under it. The 22 catalogs carry the
-  label and the note (appended, `build/l10n/advanced/*.basis.json` recorded; `l10n.py --advanced check` clean).
+  label and the note (appended, `scripts/build/l10n/advanced/*.basis.json` recorded; `l10n.py --advanced check` clean).
 * Display only: no log line, journal entry, diagnostics bundle or state file gets an address or a mask's extra letters
   (`acctmask_card` test 3 scans every file the scratch home has but the sealed accounts and the diagnostics map, with the switch on).
 * rustdiff: the single-address mask is unchanged, so `ac.mask` (diffs_advaccount_pure) and `fn.mask` (diffs_advstore) stay EQUAL;
@@ -22493,7 +22493,7 @@ keys; beta.rs held four. EN/OWN (English and the Dashboard's own spelling, laid 
 * Every language's catalog, `src/codex_auto_resume/locales` and `src/rust/crates/car-words/locales`, in the same place and
   words: `reason.channel_not_taken` after `reason.usage_limit`; the two `selfcheck.unknown_label*` after
   `selfcheck.unpaired_after_update`; the power line after
-  `power.unavailable.privilege` (as Python had it). `build/l10n/*.basis.json` marks the three in 21 locales.
+  `power.unavailable.privilege` (as Python had it). `scripts/build/l10n/*.basis.json` marks the three in 21 locales.
 * `beta.rs` keeps only `label_text` (the unknown-label line), read through `l10n::text`; its module doc says an
   untranslated key falls back to English. `interface::catalog` is `l10n::catalog` and nothing else; `lay_in` is gone.
 * No key belongs to the advanced catalog: core reads all four (car-words, car-control, car-surface, the advanced
@@ -22723,7 +22723,7 @@ started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
 * Test: tests/test_dashboard_not_opened_twice.py, a stand-in program copied in as a scratch installation's Dashboard
   (an offscreen, never-activated window that takes the open request, or a windowless process), OpenNewDashboard by
   reflection. Two behaviour tests and one source test fail with the fix reverted.
-* Left open: the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) still starts the Dashboard without
+* Left open: the setup program's Finish (src/setup/window/SetupWindow.cs OpenDashboard) still starts the Dashboard without
   this look; its started Dashboard hands over to a shown one, so only the same first-seconds race remains there. It is
   compiled without src/gui/WindowReopen.cs, so the look would have to move into src/gui/HostApp.cs first.
 
@@ -22737,7 +22737,7 @@ Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-
   route's Python branch; `codexstart.rs` `rust_installed()` - host + runtime.json - is the rule in a Rust home), and car-bin's
   uninstall already removes it (`setup.rs` `LAUNCHER_NAME`). Going back works: v0.6.26's `plugin_setup.install_launcher`
   copies the launcher on every install whatever the home held (`git show v0.6.26:scripts/plugin_setup.py`, read only), so
-  v0.6.26's own installer writes it again. `build/rust_install/install.ps1` gains `Remove-LeftLauncher`, called once after
+  v0.6.26's own installer writes it again. `src/setup/rust/install.ps1` gains `Remove-LeftLauncher`, called once after
   `Complete-Migration` (so after the new setup has run; `Undo-Migration` never meets it, a put-back still finds the Python
   version whole), on every update and repair, so a home an earlier beta migrated is tidied too. It prints nothing (a held
   file stays and the next run retries). Proof: `tests/test_installer_left_launcher.py` (the function run in PowerShell on a
@@ -22753,7 +22753,7 @@ Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-
   one sentence, as before. In a window a test drives the question written down is the one for the box as the test leaves it.
   The key's other homes follow the #74 precedent: `tests/rustdiff/gen_advpolicy.py` AMENDED `page_keys` (so
   `statement_gen.rs`'s `PAGE_KEYS` carries it; `--check` holds), the Rust side of intended.json's
-  `acctmask-full-email-page-keys` entry, `build/l10n/advanced/*.basis.json`, and `BETA_PAGE_KEYS` of the amended
+  `acctmask-full-email-page-keys` entry, `scripts/build/l10n/advanced/*.basis.json`, and `BETA_PAGE_KEYS` of the amended
   `src/advanced/tests/test_advanced_registry.py` (digest and keeps text in `tests/tag_amendments.json`). Proof:
   `src/advanced/tests/test_advanced_arming_keep_choice_follows.py`. Not tested: the live switch of the real modal dialog (a test
   never shows a dialog); it is `CheckedChanged` on a plain CheckBox subclass, in the live acceptance's reach.
@@ -23112,7 +23112,7 @@ changed, because the two views do not differ and the choice left is the maintain
 
 ## Seat setupfin (2026-12-10)
 
-* Seat dash2's left-open item: the setup program's Finish (`build/setup/SetupWindow.cs` `OpenDashboard`) started the
+* Seat dash2's left-open item: the setup program's Finish (`src/setup/window/SetupWindow.cs` `OpenDashboard`) started the
   installation's Dashboard with no look, so a Dashboard opened from the Start menu that was still starting as Finish
   closed got a second one beside it (the same first-seconds race as beta.3's W4 note 10). The setup is compiled without
   `src/gui/WindowReopen.cs`, where dash2's look lived.
@@ -23139,7 +23139,7 @@ the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands
   progress-lines switch in the environment. The bootstrap's handover (`bootstrap.ps1` ~2965) starts the archive's setup with
   `-Handover update -Edition <e>` (plus -SkipStartup / -AllowEditionChange / -DeleteSavedAccounts) - no page word.
 * No reopen record either: the installer leaves the starter out of the windows it asks to close
-  (`build/rust_install/install.ps1` Get-OwnedDashboardProcess skips the UPDATING_DASHBOARD pid), and v0.6.26's own
+  (`src/setup/rust/install.ps1` Get-OwnedDashboardProcess skips the UPDATING_DASHBOARD pid), and v0.6.26's own
   `CloseForUpdate` (`src/gui/WindowReopen.cs`) returns early while `updatingHere` - so no `config\reopen-after-update-<pid>.txt`
   and no fallback page (`Get-DashboardPage` reads `--page=` only from a window closed by the fallback; a Start-menu window's
   command line has none anyway). The old window closes itself on `handover`.
@@ -23174,7 +23174,7 @@ v0.6.26 or older (they pass no page: their new Dashboard still opens on the Over
   README and generator usage lines that named the stand-in say the tag. The `BASE = "v0.6.26-beta.2"` lines of the
   `rediff_*.py` scripts stay: they name the tree each seat was PORTED from, not the reference.
 * A guarded docs run printed `downloading https://www.python.org/.../python-3.14.10-embed-amd64.zip`. It is
-  `build/make_release.py` `fetch_runtime`'s own line, printed by `tests/test_build_tooling_audit.py` RuntimeDownloadTests, which
+  `scripts/build/make_release.py` `fetch_runtime`'s own line, printed by `tests/test_build_tooling_audit.py` RuntimeDownloadTests, which
   replace `urlopen`: no network was reached there. Nothing else held the real `urlopen` back, so with CAR_NO_REAL_NETWORK
   set `fetch_runtime` now refuses a real download (`refuse_real_download`, a replaced `urlopen` still serves) and prints
   no download line for one it does not make. `tests/test_make_release_no_network.py` (fails without the change: the
@@ -23292,9 +23292,9 @@ the start, and seat engname's ~4.6-minute gap (the watcher taking the app's engi
 
 The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the beta.3 live check's findings 2, 5 and 6.
 * Decision 7 (finding 6, a reinstall after a keep-data uninstall turned "Run at Windows sign-in" back on):
-  `build/rust_install/install.ps1` `Save-SignInLeft` writes `config\sign-in-left.txt` (`on`/`off`, from the engine's
+  `src/setup/rust/install.ps1` `Save-SignInLeft` writes `config\sign-in-left.txt` (`on`/`off`, from the engine's
   `removed: ... login autostart value` line) when an uninstall keeps the data, and `Remove-SignInLeft` deletes it once a
-  setup succeeded; `src/gui/InstallerFlow.cs` `SignInLeftAt` reads it and `build/setup/SetupWindow.cs` `FlowFor` starts the box
+  setup succeeded; `src/gui/InstallerFlow.cs` `SignInLeftAt` reads it and `src/setup/window/SetupWindow.cs` `FlowFor` starts the box
   off where it says `off`. install.ps1 never overrides a choice: the window still passes -SkipStartup.
   Test: `tests/test_installer_signin_kept.py` (11; 9 red reverted).
 * Decision 6 (finding 5, `codex plugin list --json` took 135.7 s and the step list stood on a finished step): install.ps1
@@ -23366,7 +23366,7 @@ against dev 2b5160de1 first.
    AdvancedChoicesLeftAt reads install.ps1's own rule (config\advanced plus config\edition-left.txt = `advanced`, K2),
    SetupWindow.FlowFor sets it, the Options page says installer.options.advanced_help_kept ("each feature comes back as
    you left it") in all 22 catalogs. Decision key `setupfive` in tests/tag_amendments.json (bridge strings golden).
-3. **No %TEMP%\CodexAutoResume-Setup.log from the Setup window** - the route was the C# Setup window (build/setup/
+3. **No %TEMP%\CodexAutoResume-Setup.log from the Setup window** - the route was the C# Setup window (src/setup/window/
    Setup.cs InstallFrom: install, Repair and uninstall alike); only the Rust handover (car-bin run_handed) wrote it.
    Fixed (e1bb3fc5f): Setup.cs Logged/SetupLog, the same name, a fresh file each run, progress counts left out, the code
    last. The -Silent console route is unchanged on purpose: its caller gets every byte, and the tag's tests/test_setup.py
@@ -23437,7 +23437,7 @@ Python days, re-checked on the Rust port with stand-ins and scratch homes (never
    percentages, but the one live record of that field (MR, docs/evidence/live/measurement-mr.json) read
    `ordinary_usage_allowed: false` right after a consume after which messages ran - so no field is known yet to say
    "credits still allow work". Not changed: the measurement first (the original note said "measure before changing").
-3. **The setup window's sign-in DPI - fixed (3c6ee13b5).** build/setup/SetupWindow.cs drew the window at
+3. **The setup window's sign-in DPI - fixed (3c6ee13b5).** src/setup/window/SetupWindow.cs drew the window at
    GetDpiForSystem's scale on every monitor (per-monitor v2 manifest: Windows never stretches it). It now adopts the
    scale of the monitor under the pointer as src/gui/SettingsRemove.cs `Look` does (`SetupWindow.AdoptScale`, the stand-in
    `SettingsForm.AdoptDisplayScale` / `ScaleOfMonitor` / `AtDisplayScale`, FontFactor = monitor / sign-in); a picture's
@@ -24723,7 +24723,7 @@ long-lived state are not the advanced watcher's. No product code changed.
 
 * **What runs.** `soak.py --edition advanced` (standard is the default, and its world, stand-in, script, timing and verdict are as
   they were). Rust: the same host, the advanced workspace's `car_core.dll` and `codex-auto-resume.exe` (`--core-dir`: its
-  release folder) in an `app` laid out by build/rust_release.py's own `collect_app` and `declare`. Reference: v0.6.26's core and
+  release folder) in an `app` laid out by scripts/build/rust_release.py's own `collect_app` and `declare`. Reference: v0.6.26's core and
   advanced package out of git, side by side as its archive has them, on the bundled Python. `tests/rustdiff/soak_advanced.py`
   holds all of it; the memory rule, windows and thresholds are untouched. The report names the edition and the armed set.
 * **The proof, before t = 0.** The installation's status says `advanced`; every capability of ARMED reads on; and the watcher
@@ -24943,7 +24943,7 @@ the update and the installation, standards unchanged").
 * **The cause.** Avast removed `payload\app\bin\codex-auto-resume.exe` between install.ps1's look and its start. PowerShell raises
   CommandNotFoundException for a program that is gone and ApplicationFailedException (a Win32Exception inside, its NativeErrorCode)
   for one Windows will not start; both leave `$LASTEXITCODE` as the call before left it, so the installer read an old 0 as the answer.
-* **The words.** build/rust_install/install.ps1 sets `$LASTEXITCODE` to a failure before every start of ours and asks
+* **The words.** src/setup/rust/install.ps1 sets `$LASTEXITCODE` to a failure before every start of ours and asks
   `Get-StartRefusal`: 225/226 are sure ("stopped or removed"), 1260/4551 "or a policy set on it", anything else "may have". Every sentence
   begins "A security program on this PC", which the setup window reads (`InstallerFlow.BlockedLine`) for its Finish page's
   `installer.done.blocked`; a change of the one needs the other. claim-home and verify-home print two lines before they end, so a
@@ -24951,7 +24951,7 @@ the update and the installation, standards unchanged").
 * **A failed migration.** Where the new program never ran, the state was never converted: `$SetupNeverRan` makes Undo-Migration skip the
   conversion back, which needs that program, and v0.6.26 is put back whole. A Rust to Rust update has removed the old trees by
   then: it says so and cannot put them back.
-* **The scan.** build/defender_scan.py, in release.yml before the files are kept and in rust.yml's package job. Clean is exit 0 AND "found
+* **The scan.** scripts/build/defender_scan.py, in release.yml before the files are kept and in rust.yml's package job. Clean is exit 0 AND "found
   no threats"; MpCmdRun's exit 2 means a detection or an error alike, so the detections' lines decide which is said. Whether GitHub's
   Windows image lets MpCmdRun scan (its setup turns real-time protection off and excludes C:\ and D:\; -DisableRemediation ignores file
   exclusions) is known only from a run there.

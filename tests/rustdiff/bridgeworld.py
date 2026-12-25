@@ -173,7 +173,7 @@ def installation(workspace: Path, kind: str = "golden") -> Path:
         (home / "config").mkdir(parents=True)
         (home / "logs").mkdir(parents=True)
         return home
-    for entry in (ROOT / "src", ROOT / "build", ROOT / "tests"):
+    for entry in (ROOT / "src", ROOT / "scripts" / "build", ROOT / "tests"):
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
     import make_screenshots as generator

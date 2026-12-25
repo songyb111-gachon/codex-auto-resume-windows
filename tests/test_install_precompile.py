@@ -1,6 +1,6 @@
 """An update compiles the program it copies, once for each Python that will run it (v0.6.24, maintainer 2026-11-14).
 
-The archive carries no compiled files (build/make_release.py), so the first process to import the program after an
+The archive carries no compiled files (scripts/build/make_release.py), so the first process to import the program after an
 update compiled every module it imported before it could answer. The v0.6.23 final's live acceptance saw the reopened
 Dashboard on Loading... for 13.7 s after an update over a stopped watcher; on a scratch copy of the advanced edition the
 Dashboard bridge's first answer took 9 to 10 s from a fresh tree and 2 to 3 s once its Python had compiled it. The

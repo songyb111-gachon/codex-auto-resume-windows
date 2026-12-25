@@ -26,7 +26,7 @@ KEY = "diag.memory_now"
 PEAK = "diag.memory_peak"
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 RUST_LOCALES = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
-BASES = ROOT / "build" / "l10n"
+BASES = ROOT / "scripts" / "build" / "l10n"
 RUST = ROOT / "src" / "rust" / "crates"
 
 

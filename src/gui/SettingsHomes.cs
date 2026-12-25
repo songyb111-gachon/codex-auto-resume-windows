@@ -261,7 +261,7 @@ namespace CodexAutoResume
         }
 
         /// What the watcher found of a home, in words (HomeState). Written as tests, not a switch: a switch of this many
-        /// strings makes the compiler emit a class it names at random (build/normalize_pe.py).
+        /// strings makes the compiler emit a class it names at random (scripts/build/normalize_pe.py).
         private string HomeStateName(string state)
         {
             if (state == "watched") return S("homes.state.watched", "Watched");

@@ -176,7 +176,7 @@ class HostAppPictureTests(ControlTestCase):
 
     def test_the_capture_sets_it_for_its_window_and_only_that_answer_reads_it(self):
         import inspect
-        build = str(Path(__file__).resolve().parents[1] / "build")
+        build = str(Path(__file__).resolve().parents[1] / "scripts" / "build")
         if build not in sys.path:
             sys.path.insert(0, build)
         import make_screenshots

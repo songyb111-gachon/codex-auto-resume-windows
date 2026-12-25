@@ -1,7 +1,7 @@
-"""The edition audit over the Rust-shaped archives (PLAN 1.1, seat S8.1): build/edition_audit.py's checks, unchanged,
+"""The edition audit over the Rust-shaped archives (PLAN 1.1, seat S8.1): scripts/build/edition_audit.py's checks, unchanged,
 with the Rust payload's executables read as (d) reads ours.
 
-build/edition_audit.py proves from the Python release's bytes that the standard archive holds nothing of the advanced
+scripts/build/edition_audit.py proves from the Python release's bytes that the standard archive holds nothing of the advanced
 edition. Its checks (a) to (g) are this module's too, called as they are; what differs is only what the Rust payload
 is made of, and each difference is the same allowance the Python audit already makes, in the Rust payload's own form:
 
@@ -39,12 +39,12 @@ is made of, and each difference is the same allowance the Python audit already m
     window and this archive - in another folder, and needs the same bytes (`--rebuild`; slow). That is also the
     reproducibility proof: two builds, two folders, one archive.
   * (h) reads the one-file Setup exes around the two archives where they are in the dist folder (S8.2's choice:
-    build/make_setup.py's C# program, unchanged, which `rust_release.py --setup` builds): each carries its own
+    scripts/build/make_setup.py's C# program, unchanged, which `rust_release.py --setup` builds): each carries its own
     edition's archive byte for byte with its SHA-256, and the standard one holds nothing of the advanced edition
     outside it - edition_audit.check_setups, as the Python audit reads them; with --rebuild, the standard one is built
     again around (e)'s rebuilt archive and must be the same file. `--setups` makes them required.
 
-    python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha [--rebuild] [--setups]
+    python scripts/build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha [--rebuild] [--setups]
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ import sys
 import tarfile
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -94,7 +94,7 @@ ADVANCED_CORES = (CORE, DLL)
 
 
 # One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard library's own
-# messages ("capacity overflow"). One rule with build/edition_audit.py's (d), which reads the Rust-built MCP launcher
+# messages ("capacity overflow"). One rule with scripts/build/edition_audit.py's (d), which reads the Rust-built MCP launcher
 # by it too (seat ui4).
 plain_word = audit.plain_word
 
@@ -105,7 +105,7 @@ plain_word = audit.plain_word
 # car-host car_core.dll, car-legacy the runtime's two.
 SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy")
 STANDARD_WORKSPACE = "src/rust"
-# The C# executables of ours and the compile list each is made from (build/make_gui.ps1).
+# The C# executables of ours and the compile list each is made from (scripts/build/make_gui.ps1).
 CSHARP_SOURCES = {audit.WINDOW: "src/gui/window.sources", rust_release.HOST: "src/gui/host.sources"}
 _RAW = re.compile(r'[bc]?r(#*)"')
 _CHAR = re.compile(r"b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]{1,8}\}|.)|[^'\\\n])'")
@@ -495,8 +495,8 @@ def rebuild_standard(root: Path, work: Path, release: str, setup: bool = False) 
     steps = (("cargo build", [bash, "-c", ". tools/rustflags.sh release && cargo build --release --locked"],
               tree / "src" / "rust"),
              ("make_gui.ps1", [audit._powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                               "-File", str(tree / "build" / "make_gui.ps1"), "-Root", str(tree)], tree),
-             ("rust_release.py", [sys.executable, str(tree / "build" / "rust_release.py"), "--edition", "standard",
+                               "-File", str(tree / "scripts" / "build" / "make_gui.ps1"), "-Root", str(tree)], tree),
+             ("rust_release.py", [sys.executable, str(tree / "scripts" / "build" / "rust_release.py"), "--edition", "standard",
                                   "--version", release, "--output", str(work / "dist")] + (["--setup"] if setup else []),
               tree))
     for step, command, folder in steps:
@@ -546,11 +546,11 @@ def main(argv=None) -> int:
     advanced = Path(args.dist) / rust_release.archive_name("advanced", release)
     for archive in (standard, advanced):
         if not archive.is_file():
-            raise SystemExit("missing %s - build both editions with build/rust_release.py" % archive)
+            raise SystemExit("missing %s - build both editions with scripts/build/rust_release.py" % archive)
     setups = tuple(Path(args.dist) / make_setup.setup_name(edition, release) for edition in ("standard", "advanced"))
     if not all(setup.is_file() for setup in setups):
         if args.setups:
-            raise SystemExit("missing %s - build them with build/rust_release.py --setup" % " or ".join(map(str, setups)))
+            raise SystemExit("missing %s - build them with scripts/build/rust_release.py --setup" % " or ".join(map(str, setups)))
         setups = None
     print("edition audit of %s and %s%s%s" % (standard.name, advanced.name,
                                             ", and their Setup exes" if setups else "",

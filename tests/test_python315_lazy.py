@@ -119,9 +119,9 @@ class TheSwitchTests(unittest.TestCase):
         self.package._lazy_imports(True, types.SimpleNamespace(executable=r"C:\home\runtime\python.exe"))
 
     def test_the_build_check_imports_for_real_with_the_switch_on(self):
-        """build/runtime_check.py says whether every module imports under the trimmed runtime; a lazy import would pass
+        """scripts/build/runtime_check.py says whether every module imports under the trimmed runtime; a lazy import would pass
         for a module that is not there. Its filter refuses every lazy import, in main, before the first of the product."""
-        tree = ast.parse((ROOT / "build" / "runtime_check.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "scripts" / "build" / "runtime_check.py").read_text(encoding="utf-8"))
         main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
         names = [node.value for node in ast.walk(main) if isinstance(node, ast.Constant)]
         self.assertIn("set_lazy_imports_filter", names)

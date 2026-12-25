@@ -563,7 +563,7 @@ and released at the same time, with the same version:
 
 - **Standard** is the product as it is, plus only what keeps every one of its standards. The new
   capabilities are not in it at all: their code is left out of its archive, and a test proves the
-  archive it builds holds none of it (`build/edition_audit.py`).
+  archive it builds holds none of it (`scripts/build/edition_audit.py`).
 - **Advanced** is everything, each new capability off until its user turns it on. A capability is
   in it, and not in the standard edition, because it departs from at least one standard, and its
   statement names which.

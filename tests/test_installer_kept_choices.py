@@ -4,7 +4,7 @@ were left (v0.6.27-beta.6, seat setupfive; the beta.2 live acceptance's second r
 
 install.ps1 (both installers) keeps the advanced choices of a home with no program in it where config\advanced is there
 and the uninstall's note config\edition-left.txt says `advanced` (K2, amended 2026-10-18); otherwise every advanced
-feature starts off. build/setup/SetupWindow.cs FlowFor reads the same rule (src/gui/InstallerFlow.cs AdvancedChoicesLeftAt),
+feature starts off. src/setup/window/SetupWindow.cs FlowFor reads the same rule (src/gui/InstallerFlow.cs AdvancedChoicesLeftAt),
 and the Options page's "Advanced features" line follows it (InstallerWindow.WhatIsInstalled). Compiled into a setup
 program around a TEST archive and called through reflection, as tests/test_installer_window.py does: the window is built
 and never shown.
@@ -140,7 +140,7 @@ class SameRuleTests(unittest.TestCase):
     """The window's rule is install.ps1's: the same two records, the same word, compared with case."""
 
     def test_both_installers_keep_the_choices_on_the_same_two_records(self):
-        for name in ("build/install/install.ps1", "build/rust_install/install.ps1"):
+        for name in ("src/setup/python/install.ps1", "src/setup/rust/install.ps1"):
             with self.subTest(name):
                 text = (ROOT / name).read_text(encoding="utf-8")
                 self.assertIn("$advancedLeft = Test-Path -LiteralPath (Join-Path (Join-Path $InstallHome 'config') 'advanced')", text)
@@ -151,7 +151,7 @@ class SameRuleTests(unittest.TestCase):
         flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         self.assertIn('internal const string EditionLeftFile = "edition-left.txt";', flow)
         self.assertIn("string.Equals(File.ReadAllText(note.FullName).Trim(), Advanced, StringComparison.Ordinal)", flow)
-        setup = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn("flow.AdvancedChoicesLeft = InstallerFlow.AdvancedChoicesLeftAt(home);", setup)
 
 

@@ -1,9 +1,9 @@
 """Where a source-run watcher or bridge spends its time, by Python 3.15's sampling profiler (Tachyon, PEP 799). For the lag and
 CPU work; a maintainer's tool, not shipped (build/ never is).
 
-    python build/profile_tachyon.py --python <a 3.15 python.exe> --home <scratch folder> bridge
-    python build/profile_tachyon.py --python <a 3.15 python.exe> --home <scratch folder> watcher --flamegraph -o out.html
-    python build/profile_tachyon.py --python <a 3.15 python.exe> --pid 1234 --duration 30
+    python scripts/build/profile_tachyon.py --python <a 3.15 python.exe> --home <scratch folder> bridge
+    python scripts/build/profile_tachyon.py --python <a 3.15 python.exe> --home <scratch folder> watcher --flamegraph -o out.html
+    python scripts/build/profile_tachyon.py --python <a 3.15 python.exe> --pid 1234 --duration 30
 
 Only ever a source run. The profiler reads another process through remote debugging, which every interpreter the product
 starts has off (startup.NO_REMOTE_DEBUG) and has to stay off, so an installed product cannot be attached to and this does not
@@ -19,7 +19,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # Each target's module and arguments after --home: one start of the bridge, or one tick of the watcher.
 TARGETS = {"bridge": ("codex_auto_resume.controlcli", ("status",)), "watcher": ("codex_auto_resume.cli", ("run", "--once"))}

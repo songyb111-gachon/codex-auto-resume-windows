@@ -30,8 +30,8 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -51,7 +51,7 @@ ICON_NAME = "codex-auto-resume.ico"
 
 
 def _said(raw: bytes) -> str:
-    """What csc wrote, as text, as build/make_setup.py reads it: UTF-8 when it is, else the console's code page (csc
+    """What csc wrote, as text, as scripts/build/make_setup.py reads it: UTF-8 when it is, else the console's code page (csc
     writes cp949 on a Korean Windows), never raising - a compile error's message is what this exists to show."""
     try:
         return raw.decode("utf-8")

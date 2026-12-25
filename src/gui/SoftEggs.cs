@@ -310,7 +310,7 @@ namespace CodexAutoResume
 
         // ---------------------------------------------------------------- new year
         // The three rockets' bursts and starts, as comparisons rather than arrays: the in-box compiler keeps a constant
-        // array's values in a class it names with a fresh random GUID, which build/normalize_pe.py refuses (the setup
+        // array's values in a class it names with a fresh random GUID, which scripts/build/normalize_pe.py refuses (the setup
         // program compiles this file too).
         private static double RocketX(int k) { return k == 0 ? 64 : k == 1 ? 138 : 208; }
         private static double RocketY(int k) { return k == 0 ? -62 : k == 1 ? -82 : -54; }

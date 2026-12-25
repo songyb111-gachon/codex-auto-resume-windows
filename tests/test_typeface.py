@@ -130,7 +130,7 @@ class PersianFaceTests(unittest.TestCase):
                 self.assertEqual([path.relative_to(ROOT).as_posix() for path in source_tree.sources(ROOT, tree)
                                   if path.suffix.lower() in fonts], [])
         self.assertFalse((ROOT / "assets" / "fonts").exists())
-        source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         shipped = re.search(r"SHIPPED_ASSETS\s*=\s*\((.*?)\)", source, re.S)
         self.assertIsNotNone(shipped)
         self.assertNotIn("font", shipped.group(1).lower())

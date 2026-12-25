@@ -2,7 +2,7 @@
 bridge (v0.6.24, controlcli.sweep_soon) - beside the package, not in runtime/, so the bridge loads no watcher with it.
 
 An update moves `app`, `runtime` and the Dashboard's files aside as `<name>.old-<stamp>` before it copies the new
-ones (build/install/install.ps1), and deletes them once the copy is in place - unless something still had them open:
+ones (src/setup/python/install.ps1), and deletes them once the copy is in place - unless something still had them open:
 a Dashboard window of the old version, a Codex-started MCP server on the old runtime. Those stayed in the home until
 the next install, about 14 MB each. The watcher now sweeps them as it starts, once it holds its mutex.
 

@@ -3,7 +3,7 @@
 English (`src/codex_auto_resume/locales/en.json`) is canonical. Every other catalog is a
 translation of it, and a translation is only as current as the English it was made from.
 So beside each catalog this records, key by key, a short digest of the English sentence
-the translation was made from, in `build/l10n/<locale>.basis.json`. When the English
+the translation was made from, in `scripts/build/l10n/<locale>.basis.json`. When the English
 changes the digest stops matching and the key is *stale*: it still ships - a slightly
 old sentence in the reader's language beats an English one - but it is reported here and
 the tests fail until somebody has looked at it again.
@@ -12,21 +12,21 @@ That is what makes translation incremental. A new release does not re-translate 
 catalogs; `export` hands a translator exactly the keys that are new or whose English
 moved, and `import` merges them back, checks them, and records what they were made from.
 
-    py build/l10n.py status
-    py build/l10n.py export ja > work.json    # only what needs a translator; fill in "text"
-    py build/l10n.py import ja work.json      # merge, validate, record the basis
-    py build/l10n.py mark ja KEY [KEY ...]    # reviewed: still right for the new English
-    py build/l10n.py prune ja                 # drop keys English no longer has
-    py build/l10n.py check                    # exit 1 if anything is incomplete
+    py scripts/build/l10n.py status
+    py scripts/build/l10n.py export ja > work.json    # only what needs a translator; fill in "text"
+    py scripts/build/l10n.py import ja work.json      # merge, validate, record the basis
+    py scripts/build/l10n.py mark ja KEY [KEY ...]    # reviewed: still right for the new English
+    py scripts/build/l10n.py prune ja                 # drop keys English no longer has
+    py scripts/build/l10n.py check                    # exit 1 if anything is incomplete
 
 `--advanced` before the command does all of it for the advanced edition's own catalogs -
 its capabilities' statements and its Dashboard page's words - with their basis in
-`build/l10n/advanced/`. They are the same languages, held to the same rules, and
+`scripts/build/l10n/advanced/`. They are the same languages, held to the same rules, and
 kept apart only because the standard edition carries none of them:
 
-    py build/l10n.py --advanced export ko > work.json
+    py scripts/build/l10n.py --advanced export ko > work.json
 
-The advanced catalogs keep their `_edition` line first (build/edition_audit.py looks for it
+The advanced catalogs keep their `_edition` line first (scripts/build/edition_audit.py looks for it
 at the top). A file keeps the order its keys already have - families together, and the same as
 the Rust copy's - and a new key goes in after the key it follows in English.
 
@@ -40,13 +40,13 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from codex_auto_resume import l10n  # noqa: E402
 
 CATALOGS = ROOT / "src" / "codex_auto_resume" / "locales"
-BASIS = ROOT / "build" / "l10n"
+BASIS = ROOT / "scripts" / "build" / "l10n"
 # The advanced edition's (`--advanced`). The directory is found rather than named: this file is
 # the standard edition's, and names no module of the other.
 ADVANCED_CATALOGS = next(iter(sorted((ROOT / "src" / "advanced" / "src").glob("*/locales"))),

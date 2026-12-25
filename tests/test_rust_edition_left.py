@@ -8,7 +8,7 @@ advanced edition is entered, and the installer tells setup `--edition-from stand
 off. The Rust core wrote `standard\\r\\n` whatever edition ran, so on the advanced edition every capability would have
 started off after such a reinstall.
 
-Each proof runs build/rust_install/install.ps1 whole on a scratch home, in Windows PowerShell 5.1 under Set-StrictMode
+Each proof runs src/setup/rust/install.ps1 whole on a scratch home, in Windows PowerShell 5.1 under Set-StrictMode
 2.0 as the bootstrap runs an installer, with test_rust_install's Scratch, stage and stand-ins (the stub core hands every
 command to tests/install_double.py). This module's wrapper makes two of the stub core's answers real:
 

@@ -1,4 +1,4 @@
-"""build/edition_audit.py: the proof that the standard archive holds nothing of the advanced edition.
+"""scripts/build/edition_audit.py: the proof that the standard archive holds nothing of the advanced edition.
 
 An audit that has never been seen to fail proves nothing, so each of its six checks is held to
 small archives made here for the purpose: a clean pair it must pass, and beside it the same pair
@@ -25,7 +25,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -440,8 +440,8 @@ class Repository:
         self.write({".codex-plugin/plugin.json": b'{"version": "9.9.9"}',
                     "src/codex_auto_resume/engine.py": b"committed = True\n",
                     "src/advanced/src/%s/plug.py" % PACKAGE: PLUG,
-                    "build/make_gui.ps1": b"param([string]$Root)\r\n",
-                    "build/make_release.py": self.FAKE_RELEASE.encode()})
+                    "scripts/build/make_gui.ps1": b"param([string]$Root)\r\n",
+                    "scripts/build/make_release.py": self.FAKE_RELEASE.encode()})
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "a commit to rebuild")
 
@@ -519,7 +519,7 @@ class AllowanceTests(unittest.TestCase):
 
 @unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
 class SetupProgramTests(unittest.TestCase):
-    """(h), on setup programs built by build/make_setup.py around the small archives above: each carries
+    """(h), on setup programs built by scripts/build/make_setup.py around the small archives above: each carries
     its own edition's archive, and the standard one holds nothing of the advanced edition outside it."""
 
     @classmethod

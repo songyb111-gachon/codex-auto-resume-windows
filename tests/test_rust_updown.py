@@ -14,7 +14,7 @@ tag's own code - never by hand:
   Dashboard asks it (advanced-list, advanced-arm), a saved account and the adopted advanced registry (#70 item 5);
 * schema variants: the same state written down to schema 4 and 3 by the tag's own `downgrade-state`.
 
-Then the Rust installer (build/rust_install/install.ps1 as rust_release.py stages it) updates it as a person's update
+Then the Rust installer (src/setup/rust/install.ps1 as rust_release.py stages it) updates it as a person's update
 runs it, and repairs it; the bootstrap's way back (scripts/bootstrap.ps1's rule for the target's schema, its
 Stop-WatcherBeforeOlder) and v0.6.26's own installer take it back down. At every step:
 

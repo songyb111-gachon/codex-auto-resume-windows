@@ -1,6 +1,6 @@
-"""Asked by build/make_release.py (check_trimmed_runtime) under the trimmed runtime it has just staged.
+"""Asked by scripts/build/make_release.py (check_trimmed_runtime) under the trimmed runtime it has just staged.
 
-The bundled runtime leaves out what the product does not use (build/runtime_keep.json). What is to be feared is a rare
+The bundled runtime leaves out what the product does not use (scripts/build/runtime_keep.json). What is to be feared is a rare
 path that needs a module that went and crashes on a person's PC with no test seeing it, so three things are read here,
 and any finding stops the build:
 
@@ -12,7 +12,7 @@ and any finding stops the build:
   until someone has read it; and an entry that no longer matches any import stops it too, so the list does not rot.
 
 What it is given is one JSON file: {app, library, removed, reviewed, also}. `also` are more Python files to read for
-imports: build/smoke_archive.py runs under this same interpreter when a release is verified.
+imports: scripts/build/smoke_archive.py runs under this same interpreter when a release is verified.
 
 Standard library only, and only modules the list keeps. It imports the product's modules and does nothing with them, and
 an audit hook holds that to be true: a module that starts a program, writes to the registry or opens a connection
@@ -123,9 +123,9 @@ def _covers(key: str, edge) -> bool:
 
 def library_findings(edges, reviewed) -> list:
     """An import of a module that went that nobody has read, and an entry of `reviewed` no import matches."""
-    found = ["%s can import %s, which the trimmed runtime does not have, and build/runtime_keep.json does not say why "
+    found = ["%s can import %s, which the trimmed runtime does not have, and scripts/build/runtime_keep.json does not say why "
              "that cannot run" % edge for edge in sorted(edges) if not any(_covers(key, edge) for key in reviewed)]
-    found += ["build/runtime_keep.json reviews %s, an import no kept module has any more" % key
+    found += ["scripts/build/runtime_keep.json reviews %s, an import no kept module has any more" % key
               for key in sorted(reviewed) if not any(_covers(key, edge) for edge in edges)]
     return found
 

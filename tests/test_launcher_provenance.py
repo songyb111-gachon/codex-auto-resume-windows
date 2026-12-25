@@ -4,7 +4,7 @@ The Rust twin of v0.6.26's tests/test_tooling_round2.py `test_a_launcher_built_b
 (plans/v0627-rust/TEST-EDITS.md, W-d test_tooling_round2; DECISIONS.md "Gate check 2 and the tag's edited tests", Q1: a check
 a W-d edit dropped gets a Rust twin). There a launcher make_gui.ps1 had built was refused by its stamp once a source it was
 compiled from changed. Since D18 the MCP launcher is car-bin's, and since P6 Q4 the hook launcher car-adv-bin's: cargo builds
-both, and its dep-info file beside each binary names every source it was compiled from. build/rust_release.py's
+both, and its dep-info file beside each binary names every source it was compiled from. scripts/build/rust_release.py's
 check_cargo_built reads that record; stage_edition runs it (check_launchers) on the launchers it takes from the workspaces'
 own builds - the release run's case - before anything is staged.
 
@@ -21,7 +21,7 @@ import unittest
 import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 

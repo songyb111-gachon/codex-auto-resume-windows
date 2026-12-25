@@ -1,13 +1,13 @@
 """Make the Advanced features pictures (v0.6.16 final, before-after.md P1, P4, P5, P7 and P8): the real window, drawn
 offscreen.
 
-    python -X utf8 build/advanced_shots.py                    # every picture, in English and Korean, into docs/images
-    python -X utf8 build/advanced_shots.py P1 P5 --locale ko  # some of them (P1 is P1-before and P1-after)
-    python -X utf8 build/advanced_shots.py --out <folder>     # a proof: into <folder>, the manifest left alone
-    python -X utf8 build/advanced_shots.py --list             # each picture, what it needs, what this tree lacks
+    python -X utf8 scripts/build/advanced_shots.py                    # every picture, in English and Korean, into docs/images
+    python -X utf8 scripts/build/advanced_shots.py P1 P5 --locale ko  # some of them (P1 is P1-before and P1-after)
+    python -X utf8 scripts/build/advanced_shots.py --out <folder>     # a proof: into <folder>, the manifest left alone
+    python -X utf8 scripts/build/advanced_shots.py --list             # each picture, what it needs, what this tree lacks
 
 Each picture is the window's client area drawn by the window itself in its render mode (src/gui/WindowRender.cs,
-build/motion_window.py) - compiled from the working tree, the advanced edition's with src/advanced/gui/window.sources
+scripts/build/motion_window.py) - compiled from the working tree, the advanced edition's with src/advanced/gui/window.sources
 after the standard sources - put in its caption, frame and corners from one captured still
 (assets/screenshot-dashboard.png), as the README's motion is. Nothing is shown on the screen and nothing is captured.
 
@@ -60,8 +60,8 @@ import tempfile
 import time
 from typing import NamedTuple
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -74,7 +74,7 @@ LOCALES = ("en", "ko")
 # language, so one serves both.
 STILL = "assets/screenshot-dashboard.png"
 # What the generator is made of, beside the window's sources and the catalogs.
-CODE = ("build/advanced_shots.py", "build/motion_window.py", "build/make_screenshots.py")
+CODE = ("scripts/build/advanced_shots.py", "scripts/build/motion_window.py", "scripts/build/make_screenshots.py")
 # What the report is written for: a login that is plainly made up, and the Windows version it says it ran on.
 LOGIN = "example-user"
 WINDOWS = "10.0.26100"
@@ -474,7 +474,7 @@ def form_answers(read: list) -> dict:
 # ---------------------------------------------------------------------------------------------------- the window
 def compile_window(folder: Path, edition: str) -> Path:
     """The window built from the working tree into `folder`: the standard sources, and for the advanced edition its
-    own after them, with the manifest that makes it DPI-aware - as build/make_gui.ps1 -Edition builds each."""
+    own after them, with the manifest that makes it DPI-aware - as scripts/build/make_gui.ps1 -Edition builds each."""
     import make_screenshots
     import motion_window
     folder = Path(folder)
@@ -672,7 +672,7 @@ def main(argv=None) -> int:
         if shots.stills_dpi_problem(recorded):
             raise SystemExit(shots.stills_dpi_problem(recorded))
         if recorded["inputs"].get("<window sources>") != shots.window_digest():
-            raise SystemExit("the window's stills are stale: run build/make_screenshots.py first")
+            raise SystemExit("the window's stills are stale: run scripts/build/make_screenshots.py first")
     with tempfile.TemporaryDirectory() as name:
         work = Path(name)
         manifest = read_manifest()

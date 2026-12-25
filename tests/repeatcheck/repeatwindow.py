@@ -2,7 +2,7 @@
 
 The settings window's own sources (src/gui/window.sources, and the advanced edition's with them) compiled with the check's, the
 window built as the pictures' render mode builds it - on no screen, never a window of Windows' desktop - and answered from
-what the pinned scratch installation answers (build/motion_window.py, build/advanced_shots.py), so nothing is read from an
+what the pinned scratch installation answers (scripts/build/motion_window.py, scripts/build/advanced_shots.py), so nothing is read from an
 installation and no process is started.
 
     python tests/repeatcheck/repeatwindow.py [--action unchanged ...] [--times 24] [--page overview] [--advanced] [--json]

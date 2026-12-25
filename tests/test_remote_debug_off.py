@@ -46,8 +46,8 @@ WRONG = "disable_remote_debug"
 PRODUCT_PY = ([ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
               ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "src" / "advanced" / "src").rglob("*.py")))
 WINDOW_CS = sorted((ROOT / "src" / "gui").glob("*.cs")) + sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")) + \
-    sorted((ROOT / "build" / "setup").glob("*.cs"))
-PRODUCT_PS = (ROOT / "build" / "install" / "install.ps1", ROOT / "scripts" / "bootstrap.ps1")
+    sorted((ROOT / "src" / "setup" / "window").glob("*.cs"))
+PRODUCT_PS = (ROOT / "src" / "setup" / "python" / "install.ps1", ROOT / "scripts" / "bootstrap.ps1")
 # The first element of an argument list that is an interpreter of the product's.
 INTERPRETER = re.compile(r"\binterpreter\b|pythonw|python_launcher\(|python_for_watcher\(|sys\.executable|\blauncher\b")
 

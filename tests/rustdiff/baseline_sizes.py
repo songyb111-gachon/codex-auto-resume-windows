@@ -179,10 +179,10 @@ def build_tag(tag: str, out: Path, editions=EDITIONS, work: Path | None = None) 
         environment = offline_environment()
         powershell = shutil.which("powershell") or "powershell"
         for edition in editions:
-            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tree / "build" / "make_gui.ps1")]
+            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tree / "scripts" / "build" / "make_gui.ps1")]
             run(arguments + (["-Edition", "advanced"] if edition == "advanced" else []), tree, environment)
         for edition in editions:
-            run([sys.executable, str(tree / "build" / "make_release.py"), "--edition", edition, "--output", str(out)],
+            run([sys.executable, str(tree / "scripts" / "build" / "make_release.py"), "--edition", edition, "--output", str(out)],
                 tree, environment)
     finally:
         shutil.rmtree(tree, ignore_errors=True)
@@ -194,10 +194,10 @@ def build_alpha(out: Path, build: bool = False) -> None:
     environment = dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "2"))
     powershell = shutil.which("powershell") or "powershell"
     for edition in EDITIONS:
-        run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "build" / "make_gui.ps1")]
+        run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts" / "build" / "make_gui.ps1")]
             + (["-Edition", "advanced"] if edition == "advanced" else []), ROOT, environment)
     for edition in EDITIONS:
-        run([sys.executable, str(ROOT / "build" / "rust_release.py"), "--edition", edition, "--output", str(out),
+        run([sys.executable, str(ROOT / "scripts" / "build" / "rust_release.py"), "--edition", edition, "--output", str(out),
              "--setup"] + (["--build"] if build else []), ROOT, environment)
 
 

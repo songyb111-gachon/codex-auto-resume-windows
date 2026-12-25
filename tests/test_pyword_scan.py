@@ -10,8 +10,8 @@ untrue - fixed. This scan holds the fix: a hit that is in no allow-list below, e
   src/rust/crates/car-words/locales) and of the advanced ones, in every language;
 * the shipped Rust crates' sentences: every string literal with a space in it, outside test code, of src/rust/crates and
   src/advanced/rust/crates (car-harness, the differential harness, ships in no archive);
-* the shipped C# sources' sentences: src/gui/, src/advanced/gui/ and build/setup/;
-* what scripts/bootstrap.ps1 prints (build/rust_install/install.ps1's printed lines: test_installer_rust_files_line).
+* the shipped C# sources' sentences: src/gui/, src/advanced/gui/ and src/setup/window/;
+* what scripts/bootstrap.ps1 prints (src/setup/rust/install.ps1's printed lines: test_installer_rust_files_line).
 
 A word, not a file name or an identifier: a literal with no space ("pythonw.exe", "watcher-launcher.py", "python") is
 a path or a key a program reads, which the port keeps byte for byte.
@@ -58,7 +58,7 @@ SENTENCES = {
     ("src/rust/crates/car-control/src/host.rs", "no pythonw.exe beside {name}"):
         "A: python_launcher's refusal, reached only where a Python version's launcher stands and no host does; it is "
         "that launcher which needs pythonw.exe, and the sentence says what was looked for",
-    ("src/rust/crates/car-brand/src/make_brand.rs", "build/make_brand.py"):
+    ("src/rust/crates/car-brand/src/make_brand.rs", "scripts/build/make_brand.py"):
         "A: comments of the C# source car-brand generates (src/gui/Brand.cs), read by no person using the product",
     ("src/rust/crates/car-brand/src/make_brand.rs", "brand/shape.py"):
         "A: a comment of the C# source car-brand generates (src/gui/Brand.cs), read by no person using the product",
@@ -70,7 +70,7 @@ SENTENCES = {
 }
 RUST_ROOTS = ("src/rust/crates", "src/advanced/rust/crates")
 NOT_SHIPPED = ("car-harness",)
-CSHARP_ROOTS = ("src/gui", "src/advanced/gui", "build/setup")
+CSHARP_ROOTS = ("src/gui", "src/advanced/gui", "src/setup/window")
 
 
 def catalogs() -> dict:

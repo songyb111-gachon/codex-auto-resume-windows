@@ -6,9 +6,9 @@ The advanced watcher is another program than the standard one: its core is the a
 its capabilities hold state of their own. So:
 
 * the layout is the archive's. Rust: `app\\bin` holds the host, the advanced core, the advanced console core (the bridge's
-  program) and `app\\src`, `app\\.codex-plugin` what build/rust_release.py's own `collect_app` and `declare` put in an advanced
+  program) and `app\\src`, `app\\.codex-plugin` what scripts/build/rust_release.py's own `collect_app` and `declare` put in an advanced
   archive - the advanced package's catalogs and the stub `__init__.py` by which the core knows its edition. Python: v0.6.26's
-  `codex_auto_resume` and `codex_auto_resume_advanced` side by side in one `app\\src`, as build/make_release.py lays them, taken out
+  `codex_auto_resume` and `codex_auto_resume_advanced` side by side in one `app\\src`, as scripts/build/make_release.py lays them, taken out
   of git (the bundled interpreter, as the standard reference);
 * the capabilities of ARMED are turned on as a person turns them on in the Dashboard: `advanced-list`, then one `advanced-arm`
   each with the revision, the generation, the Codex version and the warnings the list showed, through the bridge of the engine
@@ -166,10 +166,10 @@ def core_files() -> tuple:
 
 
 def install_package(home: Path, core_dir: Path, work: Path) -> None:
-    """The advanced archive's `app` under `home`, but its windows and launchers: build/rust_release.py's own `collect_app` and
+    """The advanced archive's `app` under `home`, but its windows and launchers: scripts/build/rust_release.py's own `collect_app` and
     `declare` (the data, the stub `__init__.py` that says the edition, the manifest), and the advanced workspace's binaries."""
-    if str(ROOT / "build") not in sys.path:
-        sys.path.insert(0, str(ROOT / "build"))
+    if str(ROOT / "scripts" / "build") not in sys.path:
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
     import rust_release
     stage = work / "stage"
     release = rust_release.version()

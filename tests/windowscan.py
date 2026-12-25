@@ -9,7 +9,7 @@ what this finds, both ways.
 
 A module is a window module only if EVERY test it holds needs the window's build. A test needs it when the window is
 compiled - a csc start whose sources include the window's (anything under src/gui/: guiscan's lists, a path into src/gui/), or a
-run of build/make_gui.ps1 - by something the test cannot run without: its module's setUpModule, its class's setUpClass or
+run of scripts/build/make_gui.ps1 - by something the test cannot run without: its module's setUpModule, its class's setUpClass or
 setUp, or the test itself, through every function, method (super()'s too) and helper class those call. Only what is
 called counts: a test that names a build without making it does not need it. A module with one test that needs
 none of it stays on every Python, however slow the rest is (a split candidate). A csc start that compiles something

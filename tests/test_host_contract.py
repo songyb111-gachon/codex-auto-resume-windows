@@ -135,7 +135,7 @@ class ExportTests(unittest.TestCase):
 
     def test_no_other_csharp_file_imports_the_core(self):
         named = []
-        for folder in (ROOT / "src" / "gui", ROOT / "src" / "advanced" / "gui", ROOT / "build" / "setup"):
+        for folder in (ROOT / "src" / "gui", ROOT / "src" / "advanced" / "gui", ROOT / "src" / "setup" / "window"):
             for path in sorted(folder.glob("*.cs")):
                 if path != HOST_CORE and "car_core" in read(path):
                     named.append(path.relative_to(ROOT).as_posix())
@@ -208,7 +208,7 @@ class BuildTests(unittest.TestCase):
                 self.assertIn(name, guiscan.HOST)
                 self.assertIn(name, guiscan.host_group("host") + guiscan.host_group("contract"))
                 self.assertNotIn(name.replace("/", "\\").split("\\")[-1],
-                                 read(ROOT / "build" / "make_gui.ps1"))
+                                 read(ROOT / "scripts" / "build" / "make_gui.ps1"))
 
     @unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
     def test_they_compile_alone_with_no_warning(self):

@@ -1,6 +1,6 @@
-"""A report someone else sends, read as the untrusted document it is (build/community_report.py).
+"""A report someone else sends, read as the untrusted document it is (scripts/build/community_report.py).
 
-The same reader judges a report as its pull request arrives (build/community_check.py) and holds
+The same reader judges a report as its pull request arrives (scripts/build/community_check.py) and holds
 the reports already filed (tests/test_reported_data.py), so what it refuses is tested here once:
 one case for every rule, each refused with fixed text that never repeats a value from the file.
 What it only recomputes - the levels and the verdict a sender claims - is tested as a property:
@@ -8,7 +8,7 @@ recomputing never raises a level and changes nothing the second time.
 
 The counting rule is a truth table in tests/fixtures/reported_cases.json: worked, failed, neither
 (which includes nothing delivered) and both. graded() is the one function that counts; the filer
-(build/community_file.py) and the maintainer's tool, which imports this file from main, both use it.
+(scripts/build/community_file.py) and the maintainer's tool, which imports this file from main, both use it.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_report as reader  # noqa: E402
 from codex_auto_resume import compat  # noqa: E402

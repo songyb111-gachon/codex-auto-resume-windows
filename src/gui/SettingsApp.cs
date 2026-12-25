@@ -981,7 +981,7 @@ namespace CodexAutoResume
         }
 
         /// The point a window with no bounds of its own opens at: the pointer - or, while a picture is taken (Soft.StillReady,
-        /// build/capture_window.ps1), the middle of the primary screen, so a pointer on another monitor at another scaling
+        /// scripts/build/capture_window.ps1), the middle of the primary screen, so a pointer on another monitor at another scaling
         /// never sets a picture's screen or size (2026-10-28: a second monitor at 100% beside the 150% primary drew pictures
         /// 1006 px wide).
         internal static Point OpeningPointer()
@@ -1243,7 +1243,7 @@ namespace CodexAutoResume
                 BuildEditorsLater();
                 // v0.6.23: the pages not yet shown made ready on the turns after, so a tab's first press is as quick as its next.
                 PreparePagesLater();
-                // Only a window build/capture_window.ps1 started, which says when it may be photographed.
+                // Only a window scripts/build/capture_window.ps1 started, which says when it may be photographed.
                 WatchForStill();
                 // v0.6.16: an update from a setup program closes this window and opens it again on the new version.
                 WatchForUpdate();
@@ -2401,13 +2401,13 @@ namespace CodexAutoResume
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += UiFaults.Caught;
-            // Only a window build/capture_window.ps1 started: the mouse changes nothing it draws.
+            // Only a window scripts/build/capture_window.ps1 started: the mouse changes nothing it draws.
             SettingsForm.ShutOutPointer();
             // v0.6.16: the entry in Add or remove programs, in the installer window (SettingsRemove), and nothing else.
             if (SettingsRemove.IsAsked(argv)) return SettingsRemove.Run(argv);
             // v0.6.27-beta.4 (decision 5): the setup program's progress window during a handover, and nothing else.
             if (InstallerHandover.IsAsked(argv)) return SetupHandover.Run(argv);
-            // Only for build/make_motion.py: frames of the window drawn offscreen, and nothing else (WindowRender.cs).
+            // Only for scripts/build/make_motion.py: frames of the window drawn offscreen, and nothing else (WindowRender.cs).
             string renderJob = SettingsForm.RenderJob;
             if (renderJob != null) return SettingsForm.RenderFrames(renderJob);
 

@@ -1,6 +1,6 @@
 """S1.1, car-machine: the domain, the registry's format and Python's text, held to the reference tag's own answers.
 
-* VocabParity - every word of vocab.json (`build/vocab_export.py --ref TAG`) of the modules car-machine, car-config
+* VocabParity - every word of vocab.json (`scripts/build/vocab_export.py --ref TAG`) of the modules car-machine, car-config
   and car-words hold is the same in Rust: the Rust side's `export()` is compared with the tag's, module by module,
   and the three generated files are what the tag's vocabulary generates (`gen_vocab.py --check`).
 * TextTables - Python's `str.isspace` and decimal digits, for each of the 1,114,112 code points.

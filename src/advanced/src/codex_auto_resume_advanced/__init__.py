@@ -26,7 +26,7 @@ edition's does.
     vocabulary   every word the rest of it stores, journals or answers with
 
 In the repository this lives under `src/advanced/`, outside every tree the standard build copies
-(build/make_release.py, APP_TREES), so the standard archive has no way to hold it; only the
+(scripts/build/make_release.py, APP_TREES), so the standard archive has no way to hold it; only the
 advanced build adds it, at payload/app/src. Every shipped file under `src/advanced/` carries the
 line at the top of this one, so an audit of the standard archive can look for it.
 

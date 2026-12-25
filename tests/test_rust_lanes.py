@@ -685,8 +685,8 @@ class ReleaseCallTests(unittest.TestCase):
         call would have built and audited an "alpha" payload. Each packing script takes .codex-plugin/plugin.json's
         version when given none, so rust.yml gives none, and no workflow names a release's version as a literal."""
         package = _jobs()["package"]
-        for command in ("build/rust_release.py --edition standard", "build/rust_release.py --edition advanced",
-                        "build/rust_edition_audit.py", "build/rust_legacy_bootstraps.py"):
+        for command in ("scripts/build/rust_release.py --edition standard", "scripts/build/rust_release.py --edition advanced",
+                        "scripts/build/rust_edition_audit.py", "scripts/build/rust_legacy_bootstraps.py"):
             with self.subTest(command):
                 found = [line for line in package.splitlines() if "python " + command in line]
                 self.assertEqual(len(found), 1, command)
@@ -695,12 +695,12 @@ class ReleaseCallTests(unittest.TestCase):
                                 ("rust_edition_audit.py", "release = args.version or rust_release.version()"),
                                 ("rust_legacy_bootstraps.py", "version = args.version or rust_release.version()")):
             with self.subTest(script):
-                source = (ROOT / "build" / script).read_text(encoding="utf-8")
+                source = (ROOT / "scripts" / "build" / script).read_text(encoding="utf-8")
                 self.assertIn('parser.add_argument("--version", default=None', source)
                 self.assertIn(default, source)
-        make_release = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        make_release = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         self.assertIn('json.loads((ROOT / ".codex-plugin" / "plugin.json")', make_release)
-        self.assertIn("return make_release.version()", (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8"))
+        self.assertIn("return make_release.version()", (ROOT / "scripts" / "build" / "rust_release.py").read_text(encoding="utf-8"))
         literal = re.compile(r"--version\s+[\"']?v?\d+\.\d+\.\d+|\b\d+\.\d+\.\d+-(?:alpha|beta)\b")
         for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
             code = [line for line in workflow.read_text(encoding="utf-8").splitlines()

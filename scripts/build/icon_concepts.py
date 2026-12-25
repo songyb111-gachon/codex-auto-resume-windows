@@ -10,7 +10,7 @@ pixels on the two backgrounds Windows actually draws it on - the light taskbar a
 dark one - because that is where most of them stop being a shape and start being a
 smudge. So the sheet renders every size the .ico carries, twice.
 
-Run: python build/icon_concepts.py
+Run: python scripts/build/icon_concepts.py
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import math
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "assets"))
 

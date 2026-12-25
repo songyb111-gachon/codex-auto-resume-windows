@@ -526,7 +526,7 @@ impl Writer {
 }
 
 /// The pictures of a job's folder, whichever window drew them, each whole and with its index: what
-/// build/motion_window.py's `pictures` gives, for two folders to be compared.
+/// scripts/build/motion_window.py's `pictures` gives, for two folders to be compared.
 pub fn read_frames(folder: &Path) -> Result<Vec<(u64, Picture)>, String> {
     let unread = |error: String| because("the folder's frames.json cannot be read", error);
     let text = fs::read(folder.join("frames.json")).map_err(|error| unread(error.to_string()))?;

@@ -817,8 +817,8 @@ class PrivacyTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
-        sys.path.insert(0, str(ROOT / "build"))
-        self.addCleanup(sys.path.remove, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts" / "build"))
         import make_release
         self.builder = make_release
 
@@ -859,7 +859,7 @@ class ReleaseTests(unittest.TestCase):
                 self.builder.check_app_files(stage)
 
     def test_the_smoke_test_checks_the_shipped_data(self):
-        text = (ROOT / "build" / "smoke_archive.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "build" / "smoke_archive.py").read_text(encoding="utf-8")
         self.assertIn('"codex_compat.json"', text)
         self.assertIn('"compat"', text)
         self.assertIn("LOCALAPPDATA=str(workspace / \"no-engines\")", text,

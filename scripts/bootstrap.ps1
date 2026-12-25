@@ -398,7 +398,7 @@ function Warn { param([string]$m) Write-Host ('  [!]  ' + $m) -ForegroundColor Y
 # apps, the setup runs again outside through WMI instead, with this run's environment and CODEX_AUTO_RESUME_OUTSIDE=1,
 # what it prints passed on as it prints it, and its exit code this run's (Resolve-OutsideRun). Where it cannot get
 # out, it carries on and says once what may stay inside the app.
-# >>> the outside gate: the same text as build/install/install.ps1's, which tests/test_host_app.py holds equal.
+# >>> the outside gate: the same text as src/setup/python/install.ps1's, which tests/test_host_app.py holds equal.
 # Opens a process for limited query: its creation time (FILETIME; 0 where it cannot be opened) and its package
 # family name (null without package identity).
 $script:HostAppSource = @'
@@ -707,7 +707,7 @@ function Get-Sha256 {
         This is the one number that decides whether anything is installed, so it must not
         depend on a cmdlet resolving. `Get-FileHash` has now failed to resolve twice while
         every other cmdlet in the same script still worked: once under the release runner's
-        PSModulePath, where `build/make_gui.ps1` moved off it for the same reason, and once
+        PSModulePath, where `scripts/build/make_gui.ps1` moved off it for the same reason, and once
         in the process the Dashboard's update button starts on a user's machine, where the
         archive downloaded and then could not be verified. The second one is why this
         exists: the update refused to install, which was right, but the feature was
@@ -1879,7 +1879,7 @@ function Update-CompatibilityData {
     if (-not $Python) { $Python = Join-Path $Home_ 'runtime\python.exe' }
     if (-not $Source) { $Source = Join-Path $Home_ 'app\src' }
     if (-not $Core) { $Core = Join-Path $Home_ 'app\bin\codex-auto-resume.exe' }
-    # v0.6.27 (seat compatfix): a Rust installation (build/rust_release.py's layout) has no controlcli.py, and its
+    # v0.6.27 (seat compatfix): a Rust installation (scripts/build/rust_release.py's layout) has no controlcli.py, and its
     # runtime\python.exe is car-legacy's stand-in, which takes only the published command lines. Its validator is the
     # core's own compat-import - the same command, arguments and answer - which the settings window reaches the same
     # way (src/gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
@@ -2153,7 +2153,7 @@ function Get-PendingInstall {
 
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
-    # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
+    # applies before it replaces anything (src/setup/python/install.ps1): an `app` folder there,
     # and the edition of its `src`. So the two always agree about whether a run changes the
     # edition, and the installer's own refusal is never where anyone first hears of it.
     param([string]$Home_)
@@ -2206,7 +2206,7 @@ function Test-DeleteSavedAccounts {
 
 function Get-EditionStatement {
     # What moving from one edition to the other keeps and what it changes, in one line said
-    # before anything is done. The installer says the same line (build/install/install.ps1) as
+    # before anything is done. The installer says the same line (src/setup/python/install.ps1) as
     # it replaces the program files; a test holds the two copies to each other.
     param([string]$From, [string]$To)
     $words = @{ standard = 'Standard edition'; advanced = 'Advanced edition' }

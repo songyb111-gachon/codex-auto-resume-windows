@@ -1,10 +1,10 @@
 r"""Smoke-test a Rust-shaped archive's own bytes (v0.6.27 on), without installing anything on this machine.
 
-build/smoke_archive.py hands an archive here when it is Rust-shaped (`rust_shaped`: the core
+scripts/build/smoke_archive.py hands an archive here when it is Rust-shaped (`rust_shaped`: the core
 payload/app/bin/codex-auto-resume.exe and setup-handover.json at the root, no payload/app/src/auto_resume.py), so the
-one command a release's verification runs - `python build/smoke_archive.py <zip> <version>` - smokes either kind:
+one command a release's verification runs - `python scripts/build/smoke_archive.py <zip> <version>` - smokes either kind:
 
-    python build/smoke_archive.py build\dist\rust\CodexAutoResume-v0.6.27-alpha-win-x64.zip 0.6.27-alpha
+    python scripts/build/smoke_archive.py build\dist\rust\CodexAutoResume-v0.6.27-alpha-win-x64.zip 0.6.27-alpha
 
 What it proves is what v0.6.26's smoke proved for the Python archive, the Rust way, and each check keeps its meaning:
 
@@ -63,7 +63,7 @@ import traceback
 import zipfile
 
 SELF = Path(__file__).resolve()
-ROOT = SELF.parents[1]
+ROOT = SELF.parents[2]
 if str(SELF.parent) not in sys.path:
     sys.path.insert(0, str(SELF.parent))
 

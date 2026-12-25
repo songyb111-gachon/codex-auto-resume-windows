@@ -1,7 +1,7 @@
 r"""The picture renders take no High Contrast and no message font size from the machine (v0.6.26,
 plans/v0626-audit4/audit-tooling.md F2).
 
-The window's render (src/gui/WindowRender.cs RenderFrames) and the setup window's (build/motion/InstallerRender.cs, its
+The window's render (src/gui/WindowRender.cs RenderFrames) and the setup window's (scripts/build/motion/InstallerRender.cs, its
 Driver) pinned the face of the window's font (Segoe UI) and, for clocked jobs, Windows' animation switch; but the theme
 was still Theme.Current, which answers High Contrast first whenever this machine has it on - every picture in the
 contrast palette, and every glide cut (Soft.ReduceMotion) - and the font's size and style were this machine's message
@@ -22,7 +22,7 @@ import guiscan
 from test_gui_v0611_access import CSC, compile_window
 
 ROOT = Path(__file__).resolve().parents[1]
-SHIM = ROOT / "build" / "motion" / "InstallerRender.cs"
+SHIM = ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs"
 PIN = "Theme.HighContrastOn = delegate { return false; };"
 ADOPT = "Palette.Adopt(Theme.Current(theme));"
 
@@ -81,8 +81,8 @@ class BuildsTests(unittest.TestCase):
     def test_both_render_programs_compile_with_the_pins(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertTrue(compile_window(Path(folder)).is_file())
-        if str(ROOT / "build") not in sys.path:
-            sys.path.insert(0, str(ROOT / "build"))
+        if str(ROOT / "scripts" / "build") not in sys.path:
+            sys.path.insert(0, str(ROOT / "scripts" / "build"))
         import make_install_motion
         with tempfile.TemporaryDirectory() as folder:
             self.assertTrue(make_install_motion.compile_shim(Path(folder)).is_file())

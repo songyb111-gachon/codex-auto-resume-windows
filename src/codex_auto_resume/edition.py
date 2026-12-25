@@ -130,7 +130,7 @@ def plug(paths) -> Plug:
 
 
 # The marketplace this product is published under and its plugin's name there (scripts/watcher_launcher.py,
-# build/install/install.ps1): where Codex keeps its copies of this plugin, one directory per version.
+# src/setup/python/install.ps1): where Codex keeps its copies of this plugin, one directory per version.
 MARKETPLACE, PLUGIN = "codex-auto-resume-windows", "codex-auto-resume"
 
 

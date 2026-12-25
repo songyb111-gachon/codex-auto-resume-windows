@@ -31,14 +31,14 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
 from test_installer_window import CSC, INSTALLING, NO_WINDOW, POWERSHELL, REMOVING, UPDATING, _build, _powershell  # noqa: E402
 
 FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 VARIABLE = "CODEX_AUTO_RESUME_PROGRESS_LINES"
 
@@ -558,7 +558,7 @@ class PythonTests(unittest.TestCase):
 
 class RouteTests(unittest.TestCase):
     def test_a_setup_program_asks_only_for_its_window(self):
-        setup = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
         self.assertIn("if (heard != null) start.EnvironmentVariables[CodexAutoResume.InstallerProgress.Variable] = \"1\";",
                       setup)
         self.assertIn("else start.EnvironmentVariables.Remove(CodexAutoResume.InstallerProgress.Variable);", setup)

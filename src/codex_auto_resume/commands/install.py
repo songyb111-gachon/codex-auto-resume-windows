@@ -28,7 +28,7 @@ def cmd_install(args) -> int:
     _print("owned log directory   : %s" % app.paths.logs_dir)
     if getattr(args, "edition_from", None):
         _edition_changed(app, Edition(args.edition_from))
-    # The installer has read it by now (build/install/install.ps1): which edition was uninstalled here says nothing
+    # The installer has read it by now (src/setup/python/install.ps1): which edition was uninstalled here says nothing
     # once a program is installed again, and a later install must not take an old one for the last word.
     _forget_edition_left(app.paths)
     if args.startup:
@@ -124,7 +124,7 @@ def _note_edition_left(paths) -> None:
     """Say, beside the state an uninstall keeps, which edition it took away (v0.6.16).
 
     The program goes and config/ stays, so nothing else says which edition ran here last. The installer reads this
-    (build/install/install.ps1) when it installs the advanced edition over advanced state with no program in the
+    (src/setup/python/install.ps1) when it installs the advanced edition over advanced state with no program in the
     home: the advanced edition here means the same edition is coming back, and its choices stay as an update keeps
     them (K2, as the maintainer amended it on 2026-10-18); the standard edition, or nothing written - an uninstall by an
     older version - means the advanced edition is entered, and every capability starts off. A failed write is said

@@ -1042,10 +1042,10 @@ class ShippedCatalogTests(unittest.TestCase):
                     self.assertNotEqual(own["page.report.write"], words["page.report.write"])
 
     def test_every_translation_is_current_by_the_bookkeeping(self):
-        """build/l10n.py --advanced: each language's words are a translation of the English as it is now - its basis
-        in build/l10n/advanced/ records the English each was made from - with no key missing, stale, extra or with a
+        """scripts/build/l10n.py --advanced: each language's words are a translation of the English as it is now - its basis
+        in scripts/build/l10n/advanced/ records the English each was made from - with no key missing, stale, extra or with a
         placeholder lost, as core's catalogs are held (tests/test_l10n.py)."""
-        spec = importlib.util.spec_from_file_location("l10n_tool", ac.ROOT / "build" / "l10n.py")
+        spec = importlib.util.spec_from_file_location("l10n_tool", ac.ROOT / "scripts" / "build" / "l10n.py")
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
         self.assertEqual(tool.ADVANCED_CATALOGS.resolve(), statement.DIRECTORY.resolve())

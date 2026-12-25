@@ -21,8 +21,8 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -32,7 +32,7 @@ class TipFrames:
 
     `work` and `monitor` are the canvas's work area and whole screen, (left, top, right, bottom) in its pixels, and `box`
     the icon's rectangle the card stands beside; `scale` its size (2.0 beside a popup pictured at 200 %). `render`, a
-    build/surface_render.py session, draws it through the host's render mode instead of the reference's renderer, with
+    scripts/build/surface_render.py session, draws it through the host's render mode instead of the reference's renderer, with
     the same calls. Close it when done: the renderer holds GDI+ objects."""
 
     def __init__(self, locale: str, *, scale: float, work, monitor, box, theme: str = "light",

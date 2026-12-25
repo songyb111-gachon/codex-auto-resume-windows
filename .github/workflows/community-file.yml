@@ -4,11 +4,11 @@ name: community file
 #
 # community-report.yml judges a report's pull request and writes nothing. This files the ones that
 # pass: it judges each again, against main as it is by then, with main's own check
-# (build/community_check.py), and puts on main this project's own regeneration of the report - never
+# (scripts/build/community_check.py), and puts on main this project's own regeneration of the report - never
 # the sender's bytes - with the index, the folder's README and the counts a release carries written
-# again beside it (build/community_report.py). The sender is told in one comment, and the pull
+# again beside it (scripts/build/community_report.py). The sender is told in one comment, and the pull
 # request is closed rather than merged, because what is kept is the regenerated file.
-# build/community_file.py says which limits it applies and why.
+# scripts/build/community_file.py says which limits it applies and why.
 #
 # It is a sweep, not a reaction: every run reads every open report pull request from scratch and
 # nothing from the event that started it, so a run is only a wake-up and any run can do another's
@@ -110,7 +110,10 @@ jobs:
         env:
           PYTHONPATH: src
           PYTHONDONTWRITEBYTECODE: "1"
-        run: python build/community_file.py unseen --queue "$RUNNER_TEMP/queue"
+        run: |
+          tool="scripts/build/community_file.py"
+          if [ ! -f "$tool" ]; then tool="build/community_file.py"; fi
+          python "$tool" unseen --queue "$RUNNER_TEMP/queue"
 
       # Each report pull request whose comment the pages above did not hold, read on its own, thirty
       # at most: nothing is decided about one without what it was told, and nothing is told twice.
@@ -143,7 +146,10 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
           AUTOFILE: ${{ vars.COMMUNITY_AUTOFILE }}
           BLOCKED: ${{ vars.COMMUNITY_BLOCKED }}
-        run: python build/community_file.py choose --queue "$RUNNER_TEMP/queue"
+        run: |
+          tool="scripts/build/community_file.py"
+          if [ ! -f "$tool" ]; then tool="build/community_file.py"; fi
+          python "$tool" choose --queue "$RUNNER_TEMP/queue"
 
       # Three reads for each pull request chosen above, eight at most; what it was told is known
       # already. What was chosen is data: two numbers a line, refused otherwise.
@@ -182,7 +188,10 @@ jobs:
           GIT_NO_LAZY_FETCH: "1"
           AUTOFILE: ${{ vars.COMMUNITY_AUTOFILE }}
           BLOCKED: ${{ vars.COMMUNITY_BLOCKED }}
-        run: python build/community_file.py plan --queue "$RUNNER_TEMP/queue" --out "$RUNNER_TEMP/plan" --work "$RUNNER_TEMP/filer"
+        run: |
+          tool="scripts/build/community_file.py"
+          if [ ! -f "$tool" ]; then tool="build/community_file.py"; fi
+          python "$tool" plan --queue "$RUNNER_TEMP/queue" --out "$RUNNER_TEMP/plan" --work "$RUNNER_TEMP/filer"
 
       - name: Say what was planned
         shell: bash
@@ -238,7 +247,7 @@ jobs:
           report_add='^docs/evidence/community/[A-Za-z0-9](-?[A-Za-z0-9]){0,38}/codex-cli-(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})(-alpha[.](0|[1-9][0-9]{0,8})([.][1-9][0-9]{0,8})?)?[.]json$'
           regenerated='^(docs/evidence/community/index[.]json|docs/evidence/community/README[.]md|src/codex_auto_resume/data/reported[.]json)$'
           reserved='^(con|prn|aux|nul|com[0-9]|lpt[0-9])$'
-          # A credit the sender chose (build/community_file.py CREDIT): main's two English documents and the reviewed
+          # A credit the sender chose (scripts/build/community_file.py CREDIT): main's two English documents and the reviewed
           # digests of their Korean twins in a filing, and dev's two Korean twins in dev's merge - each only in the
           # shape the planner writes, holding the login of the report folder, which is the pull request's author.
           credited='^(README[.]md|docs/CONTRIBUTORS[.]md|scripts[/]ko_branch[.]json)$'

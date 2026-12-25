@@ -1,7 +1,7 @@
 """The archive's README makes a <picture>'s srcset absolute too (v0.6.26).
 
 The README opens with a <picture> whose <source> for a dark theme names assets/logo-motion-dark.png in srcset=, a file the
-archive does not carry. build/make_release.py absolute_links rewrote src= and href= but not srcset=, and a browser that
+archive does not carry. scripts/build/make_release.py absolute_links rewrote src= and href= but not srcset=, and a browser that
 takes a <source> never falls back to its <img>: in a dark viewer the installed README's logo was broken. Every candidate of
 a srcset is now rewritten as a src= is, and what the archive carries, an address and a link inside the page stay.
 

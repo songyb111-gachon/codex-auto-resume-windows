@@ -1,7 +1,7 @@
 // The test-side entry of the C# host's surfaces (S6.4): compiled with src/gui/host.sources' [contract], [surface] and [generated]
 // files by tests/rustdiff/surfacehost.py, never part of the product. Where CODEX_AR_HOST_CALL names a call, it answers the
 // call's one question of the surfaces' own code and writes the answer to CODEX_AR_HOST_OUT; with none it is the render mode
-// (SurfaceRender.Run), as build/surface_render.py's driver is. It makes no window and loads no DLL.
+// (SurfaceRender.Run), as scripts/build/surface_render.py's driver is. It makes no window and loads no DLL.
 using System;
 using System.Collections.Generic;
 using System.IO;

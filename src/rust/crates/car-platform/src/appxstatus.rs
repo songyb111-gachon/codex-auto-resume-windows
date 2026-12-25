@@ -1,5 +1,5 @@
 //! Whether Windows' package manager calls a package of this user fine: `Package.Status().VerifyIsOK()`, the
-//! `$_.Status -eq 'Ok'` of build/rust_install/install.ps1's Get-CodexCli (v0.6.28-beta.2). A package that is modified,
+//! `$_.Status -eq 'Ok'` of src/setup/rust/install.ps1's Get-CodexCli (v0.6.28-beta.2). A package that is modified,
 //! tampered with, offline, being serviced, waiting for a remediation or a licence is not. Read only: nothing is opened,
 //! started or changed.
 

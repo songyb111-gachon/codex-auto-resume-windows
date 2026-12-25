@@ -29,7 +29,7 @@ namespace CodexAutoResume
         internal static readonly string[] PowerRepeats = { "once", "always" };
         /// How long the notice warns first, in minutes (poweraction.GRACE_MINUTES); five when nothing else was chosen.
         /// Written as words: a constant array of numbers makes the compiler emit a class it names at random, and the
-        /// build would no longer be reproducible (build/normalize_pe.py).
+        /// build would no longer be reproducible (scripts/build/normalize_pe.py).
         internal static readonly string[] PowerGraceMinutes = { "2", "5", "10", "15", "30" };
         private const string PowerDefaultGrace = "5";
 

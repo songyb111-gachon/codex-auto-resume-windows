@@ -31,7 +31,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 import gui_stamp  # noqa: E402
 WORKFLOWS = ROOT / ".github" / "workflows"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -177,7 +177,7 @@ def _load(name: str, path: Path):
 
 
 def _load_make_release():
-    spec = importlib.util.spec_from_file_location("make_release_round2", ROOT / "build" / "make_release.py")
+    spec = importlib.util.spec_from_file_location("make_release_round2", ROOT / "scripts" / "build" / "make_release.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -198,7 +198,7 @@ class StampedBuildTests(unittest.TestCase):
             "src/advanced/gui/window.sources": "src/advanced/gui/Overlay.cs\n",
             "src/gui/A.cs": "class A {}", "src/gui/B.cs": "class B {}", "src/advanced/gui/Overlay.cs": "class O {}",
             "src/gui/app.manifest": "<manifest/>", "assets/codex-auto-resume.ico": "icon",
-            "build/make_gui.ps1": "script", "build/normalize_pe.py": "normalize",
+            "scripts/build/make_gui.ps1": "script", "scripts/build/normalize_pe.py": "normalize",
         }
         for name, text in files.items():
             (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
@@ -295,7 +295,7 @@ class StampedBuildTests(unittest.TestCase):
         self.assertIn("cannot be read", str(refused.exception))
 
     def test_make_gui_stamps_each_executable_it_builds_after_normalising_it(self):
-        script = (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         self.assertIn("gui_stamp.py", script)
         # v0.6.27: the window and, in the standard run, the watcher host (src/gui/host.sources).
         self.assertEqual(script.count(" -Kind '"), 2)
@@ -309,13 +309,13 @@ class StampedBuildTests(unittest.TestCase):
         """CI makes the stamps itself: make_gui.ps1 for both editions in the build job, ahead of the
         steps that run make_release, and a stamp is not an executable for the reproducibility step."""
         release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-        built = release.index("./build/make_gui.ps1 -Edition advanced")
+        built = release.index("./scripts/build/make_gui.ps1 -Edition advanced")
         for packing in ("rust_release.py --edition standard", "rust_release.py --edition advanced"):
             self.assertLess(built, release.index(packing))
         self.assertIn("Get-ChildItem build -Filter *.exe", release)
 
     def test_the_stamps_are_not_committed(self):
-        self.assertIn("build/*.stamp", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+        self.assertIn("/build/", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
 
 
 FAKE_GH = r'''
@@ -482,12 +482,12 @@ class MaintainerToolConsoleTests(unittest.TestCase):
 
     SPAWNERS = {"run", "Popen", "call", "check_call", "check_output"}
     # Programs that are windows themselves, not console programs: Edge makes the README's pictures.
-    GUI_CHILDREN = {"build/make_screenshots.py": "starts Microsoft Edge, a GUI program"}
+    GUI_CHILDREN = {"scripts/build/make_screenshots.py": "starts Microsoft Edge, a GUI program"}
     # The community scripts are found by their prefix: naming them here would make test_community_file's
     # list of modules that read the filer's files ask for this one.
-    NAMED = ("build/edition_audit.py", "build/legacy_bootstraps.py", "build/measure_window.py",
-             "build/profile_tachyon.py", "build/make_release.py") + tuple(
-        "build/" + path.name for path in sorted((ROOT / "build").glob("community_*.py")))
+    NAMED = ("scripts/build/edition_audit.py", "scripts/build/legacy_bootstraps.py", "scripts/build/measure_window.py",
+             "scripts/build/profile_tachyon.py", "scripts/build/make_release.py") + tuple(
+        "scripts/build/" + path.name for path in sorted((ROOT / "scripts" / "build").glob("community_*.py")))
 
     def _starts_without_the_flag(self, relative: str) -> list:
         import ast
@@ -510,7 +510,7 @@ class MaintainerToolConsoleTests(unittest.TestCase):
 
     def test_no_build_tool_or_script_starts_a_console_child_plainly(self):
         files = sorted(str(path.relative_to(ROOT)).replace("\\", "/")
-                       for folder in ("build", "scripts") for path in (ROOT / folder).glob("*.py"))
+                       for folder in ("scripts/build", "scripts") for path in (ROOT / folder).glob("*.py"))
         self.assertTrue(set(self.NAMED) <= set(files))
         for relative in files:
             if relative in self.GUI_CHILDREN:
@@ -531,7 +531,7 @@ class MaintainerToolConsoleTests(unittest.TestCase):
 
 
 class ProfileTachyonHomeTests(unittest.TestCase):
-    """build/profile_tachyon.py never starts a target on the person's real installation. A temporary folder
+    """scripts/build/profile_tachyon.py never starts a target on the person's real installation. A temporary folder
     stands in for the profile (USERPROFILE and HOME are overridden for the test), so the real one is never read
     or written, and nothing is started: the only interpreter check is patched, and a start fails the test."""
 
@@ -547,7 +547,7 @@ class ProfileTachyonHomeTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
         os.environ.pop("CODEX_AUTO_RESUME_PLUGIN_HOME", None)
-        self.tachyon = _load("profile_tachyon_round2", ROOT / "build" / "profile_tachyon.py")
+        self.tachyon = _load("profile_tachyon_round2", ROOT / "scripts" / "build" / "profile_tachyon.py")
 
     def _link(self, target: Path, name: str):
         """A junction (no privilege needed) or else a symbolic link to `target`, or a skip."""

@@ -1,7 +1,7 @@
 """The Rust payload's installer (seat S8.2): install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
 
-Each proof runs the installers whole - build/rust_install/install.ps1 as rust_release.py ships it, v0.6.26's own
-build/install/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
+Each proof runs the installers whole - src/setup/rust/install.ps1 as rust_release.py ships it, v0.6.26's own
+src/setup/python/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
 home, in Windows PowerShell 5.1 under Set-StrictMode 2.0 as the bootstrap runs an installer, with the real
 car-legacy, the real stub core and the real setup program from `src/rust/target/release` (and `src/advanced/rust/target/release`
 for the advanced edition). What cannot be real yet, or must never be, is stood in:
@@ -40,7 +40,7 @@ import unittest
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 _TESTS = str(ROOT / "tests")

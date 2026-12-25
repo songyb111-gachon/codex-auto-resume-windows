@@ -1,4 +1,4 @@
-"""The Rust-shaped release archive (build/rust_release.py, seat S8.1), held on archives built here from stand-ins.
+"""The Rust-shaped release archive (scripts/build/rust_release.py, seat S8.1), held on archives built here from stand-ins.
 
 What a Rust release may never lose (D9): every published updater takes it - by the compatibility entry (each tag's
 Test-Archive accepts it: payload/runtime/python.exe and the content-free stubs) or by the setup handover (v0.6.26's
@@ -24,7 +24,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 

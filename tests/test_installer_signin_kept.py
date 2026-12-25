@@ -2,10 +2,10 @@ r"""A reinstall after an uninstall that kept the data keeps the "Run at Windows 
 maintainer's decision 7 of 2026-12-10; the beta's live acceptance, finding 6: the switch defaulted on although the
 installation had not started at sign-in, for the choice lived only in the Run value the uninstall removes).
 
-* build/rust_install/install.ps1 Save-SignInLeft writes config\sign-in-left.txt (`on`/`off`) from the engine's
+* src/setup/rust/install.ps1 Save-SignInLeft writes config\sign-in-left.txt (`on`/`off`) from the engine's
   `removed:` line after an uninstall that keeps the data, and Remove-SignInLeft takes it away once an installation has
   been set up again - lifted out of the script and run against scratch folders (no registry, no engine, no Codex).
-* build/setup/SetupWindow.cs FlowFor starts the switch from it (src/gui/InstallerFlow.cs SignInLeftAt): compiled into a
+* src/setup/window/SetupWindow.cs FlowFor starts the switch from it (src/gui/InstallerFlow.cs SignInLeftAt): compiled into a
   setup program around a TEST archive and called through reflection, as tests/test_installer_window.py does, no window.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ if _HERE not in sys.path:
 import test_installer_window as window_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "build" / "rust_install" / "install.ps1"
+INSTALL = ROOT / "src" / "setup" / "rust" / "install.ps1"
 INSTALL_PS1 = INSTALL.read_text(encoding="utf-8")
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 POWERSHELL = SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"

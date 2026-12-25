@@ -49,7 +49,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

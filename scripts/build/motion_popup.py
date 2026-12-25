@@ -33,8 +33,8 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[2]
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -42,7 +42,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "build")):
 class PopupFrames:
     """One popup, for one picture: `drawn(frame, closed)` is the picture at the frame's moment.
 
-    `render`, a build/surface_render.py session, draws it through the host's render mode (the C# surfaces) instead of
+    `render`, a scripts/build/surface_render.py session, draws it through the host's render mode (the C# surfaces) instead of
     the reference's renderer: the same calls with the same arguments. Close it when done: the renderer holds GDI+
     objects."""
 

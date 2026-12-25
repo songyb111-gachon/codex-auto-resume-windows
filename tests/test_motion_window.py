@@ -1,4 +1,4 @@
-"""The Dashboard's render mode (src/gui/WindowRender.cs) and its driver (build/motion_window.py).
+"""The Dashboard's render mode (src/gui/WindowRender.cs) and its driver (scripts/build/motion_window.py).
 
 The window draws the README's motion picture itself, offscreen: built as the layout audit builds it, a child of
 Windows' parking window that is never on the screen, answered from canned replies, put in each frame's state and
@@ -18,7 +18,7 @@ import unittest
 import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

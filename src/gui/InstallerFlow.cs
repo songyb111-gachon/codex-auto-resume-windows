@@ -1,6 +1,6 @@
 // Codex Auto Resume - the installer window's steps and choices, apart from any window.
 //
-// The setup programs (build/setup/Setup.cs), the Dashboard's update and the entry in Add or remove programs
+// The setup programs (src/setup/window/Setup.cs), the Dashboard's update and the entry in Add or remove programs
 // all show one window (InstallerWindow). What it asks, which switches each answer becomes, how far along the
 // installer is and what its exit code means are decided here, with no control in sight, so each rule can be
 // checked without a window (tests/test_installer_window.py).
@@ -13,7 +13,7 @@
 // Finish page (v0.6.22), and what it asks is done once the installation is made (DesktopShortcut.Change); the command line's
 // own -DesktopShortcut and -NoDesktopShortcut are passed on as they were given.
 //
-// C# 5 only: the setup programs are compiled by the in-box csc (build/make_setup.py), as the window is.
+// C# 5 only: the setup programs are compiled by the in-box csc (scripts/build/make_setup.py), as the window is.
 
 using System;
 using System.Collections.Generic;
@@ -264,8 +264,8 @@ namespace CodexAutoResume
 
         /// Why `program`, one of ours, did not start: Windows' own error `code`, or 0 where there was none. The sentence
         /// install.ps1 says (Get-StartRefusal), said by a program that starts one itself - the one-file Setup
-        /// (build/setup/Setup.cs) and the Dashboard's update - and held to the same table, tests/data/start_refusals.json.
-        /// "A security program" is certain only where Windows says so. Comparisons, not a switch (build/normalize_pe.py).
+        /// (src/setup/window/Setup.cs) and the Dashboard's update - and held to the same table, tests/data/start_refusals.json.
+        /// "A security program" is certain only where Windows says so. Comparisons, not a switch (scripts/build/normalize_pe.py).
         /// Pure.
         internal static string StartRefusal(string program, int code)
         {
@@ -319,7 +319,7 @@ namespace CodexAutoResume
         ///   - an update whose previous watcher is still finishing and the new one waits to be started: a watcher runs
         ///     and wants the person - "attention";
         ///   - an install, update or repair whose watcher was confirmed running - "monitoring".
-        /// Comparisons, not a switch (build/normalize_pe.py).
+        /// Comparisons, not a switch (scripts/build/normalize_pe.py).
         internal static string Light(string mode, string page, int code, bool unconfirmed, bool previousRunning)
         {
             if (page == Progress) return "checking";
@@ -496,7 +496,7 @@ namespace CodexAutoResume
 
         /// The edition an archive installs, from its entries' names: the same rule, read inside the ZIP.
         /// The entry's name is taken apart rather than compared whole: a whole one is a literal of the advanced
-        /// package's path, which the edition audit refuses in a standard setup program (build/edition_audit.py, (h)).
+        /// package's path, which the edition audit refuses in a standard setup program (scripts/build/edition_audit.py, (h)).
         internal static string EditionOfEntries(IEnumerable<string> names)
         {
             foreach (string name in names)
@@ -974,8 +974,8 @@ namespace CodexAutoResume
         /// Where unpacking ends and install.ps1 begins, for a setup program.
         internal const double UnpackedAt = 0.25;
 
-        // install.ps1, in the order it prints them (build/install/install.ps1). The program files' step has two lines, one per
-        // installer: an earlier version's own prints "[ok] Bundled Python 3.x ...", the Rust one (build/rust_install/install.ps1)
+        // install.ps1, in the order it prints them (src/setup/python/install.ps1). The program files' step has two lines, one per
+        // installer: an earlier version's own prints "[ok] Bundled Python 3.x ...", the Rust one (src/setup/rust/install.ps1)
         // "[ok] The program files are in place" - the same place and step, so the bar moves on either.
         private static readonly Milestone[] Installing =
         {
@@ -1286,7 +1286,7 @@ namespace CodexAutoResume
 
         // Each step's key and its English, in no order that matters. A table rather than a switch: the in-box
         // compiler gives a long string switch a class with a random name, and the setup programs are reproducible
-        // (build/normalize_pe.py refuses it).
+        // (scripts/build/normalize_pe.py refuses it).
         private static readonly string[] Steps =
         {
             "verify_setup", "Checking the setup program",

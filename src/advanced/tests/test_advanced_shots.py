@@ -1,4 +1,4 @@
-"""The Advanced features pictures' generator (build/advanced_shots.py), with no window and no Edge.
+"""The Advanced features pictures' generator (scripts/build/advanced_shots.py), with no window and no Edge.
 
 `NeedsTests`: what each picture needs is one table, and a need this tree lacks stops the run before anything is drawn.
 `SeedTests`: the advanced edition's scratch installation, seeded through its own bridge and state - what the window is
@@ -18,7 +18,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build")):
+for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -169,7 +169,7 @@ class SeedTests(unittest.TestCase):
 
     def test_the_seed_writes_through_the_edition_s_own_code_and_no_sql_of_its_own(self):
         """So the seed follows the advanced state's schema as it moves (5, then 6 and 7), with no edit."""
-        text = (ROOT / "build" / "advanced_shots.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "build" / "advanced_shots.py").read_text(encoding="utf-8")
         for word in ("sqlite3", "execute(", "INSERT ", "UPDATE ", "CREATE TABLE"):
             self.assertNotIn(word, text)
 
@@ -282,8 +282,8 @@ class StalenessTests(unittest.TestCase):
         with mock.patch.object(shots, "window_digest", return_value="moved"):
             self.assertNotEqual(shots_made.render_input(each, "envelope"), before)
         real = shots.input_digest
-        for path in ("src/advanced/gui/AdvancedResets.cs", "assets/screenshot-dashboard.png", "build/advanced_shots.py",
-                     "build/motion_window.py"):
+        for path in ("src/advanced/gui/AdvancedResets.cs", "assets/screenshot-dashboard.png", "scripts/build/advanced_shots.py",
+                     "scripts/build/motion_window.py"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):
                 self.assertNotEqual(shots_made.render_input(each, "envelope"), before)
@@ -312,7 +312,7 @@ class MadeTests(unittest.TestCase):
                     recorded = manifest["images"].get(key)
                     self.assertIsNotNone(recorded, "%s is not in assets/advanced-shots.json" % key)
                     self.assertEqual(recorded["sha256"], hashlib.sha256(path.read_bytes()).hexdigest(),
-                                     "the picture is not the one made: run build/advanced_shots.py")
+                                     "the picture is not the one made: run scripts/build/advanced_shots.py")
                     _read, envelope = shots_made.read_answers(each.edition, each.variant, locale,
                                                               shots_made.reads_report(each.edition, each.variant))
                     recorded_parts = manifest.get("parts", {}).get(shots_made.manifest_key(each, locale), {})
@@ -321,7 +321,7 @@ class MadeTests(unittest.TestCase):
                                    if parts.get(name) != recorded_parts.get(name))
                     self.assertEqual(manifest["inputs"].get(shots_made.manifest_key(each, locale)),
                                      shots_made.render_input(each, envelope),
-                                     "what %s is made from moved: run build/advanced_shots.py (reads that moved: %s)"
+                                     "what %s is made from moved: run scripts/build/advanced_shots.py (reads that moved: %s)"
                                      % (key, ", ".join(moved) or "none - a file it is made from"))
                     self.assertTrue(manifest["fidelity"] and all(result["passed"] for name, result in
                                                                  manifest["fidelity"].items() if name != "window"))

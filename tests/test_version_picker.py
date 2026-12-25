@@ -45,7 +45,7 @@ from test_prerelease_offer import LIST, NOWHERE, ScriptRun  # noqa: E402
 from test_version_rule import ACCEPTED, REFUSED  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 import legacy_bootstraps as legacy  # noqa: E402
 from download_standin import BRIDGE  # noqa: E402
 

@@ -6,12 +6,12 @@ window joins, and calls them. C# removes a partial method that has no body, call
 the standard executable is meant to be the very file it would be without the declarations and the
 calls. That is measured here with the in-box compiler rather than taken from the language's
 specification: once on a program small enough to read, and once on the window itself, built by
-build/make_gui.ps1 from a copy of its sources and from the same copy with every point cut out.
+scripts/build/make_gui.ps1 from a copy of its sources and from the same copy with every point cut out.
 
 The advanced window is built from that copy too, with a probe listed on its overlay in place of
 the real one's sources (the Advanced features page, which the src/advanced/tests/test_advanced_page_*.py
 modules build and hold): the probe's names and strings are in the advanced executable, none of them are
-in the standard one, and build/edition_audit.py's check (d) reads the two the same way.
+in the standard one, and scripts/build/edition_audit.py's check (d) reads the two the same way.
 
 GUI test module: compiles real executables, so it runs on its own.
 """
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # guiscan lives next to this file
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -195,10 +195,10 @@ class PointTests(unittest.TestCase):
 
 
 def copy_window(target: Path) -> Path:
-    """What build/make_gui.ps1 reads to build the window, copied as it is."""
+    """What scripts/build/make_gui.ps1 reads to build the window, copied as it is."""
     shutil.copytree(ROOT / "src" / "gui", target / "src" / "gui")
-    for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
-                 "build/normalize_pe.py", "build/gui_stamp.py", "src/advanced/gui/window.sources"):
+    for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "scripts/build/make_gui.ps1",
+                 "scripts/build/normalize_pe.py", "scripts/build/gui_stamp.py", "src/advanced/gui/window.sources"):
         (target / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target / name)
     return target
@@ -223,7 +223,7 @@ def cut_points(root: Path) -> int:
 
 def make_gui(root: Path, *arguments: str) -> subprocess.CompletedProcess:
     return subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                           "-File", str(root / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
+                           "-File", str(root / "scripts" / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
 
 
@@ -238,7 +238,7 @@ foreach ($path in @($env:CAR_STANDARD, $env:CAR_ADVANCED)) {
 
 @unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
 class WindowTests(unittest.TestCase):
-    """The window itself, built three ways by build/make_gui.ps1: standard, standard with every
+    """The window itself, built three ways by scripts/build/make_gui.ps1: standard, standard with every
     point cut out, and advanced with a probe on the overlay."""
 
     @classmethod
@@ -266,7 +266,7 @@ class WindowTests(unittest.TestCase):
     def setUp(self):
         for run in self.runs:
             if run.returncode != 0:
-                self.fail("build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
+                self.fail("scripts/build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
         self.standard = (self.work / "standard" / WINDOW).read_bytes()
         self.advanced = (self.advanced_folder / WINDOW).read_bytes()
 

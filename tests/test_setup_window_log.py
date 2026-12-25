@@ -2,7 +2,7 @@ r"""The setup window keeps its run in %TEMP%\CodexAutoResume-Setup.log (v0.6.27-
 acceptance's second round, note 2: the Setup window's Repair, uninstall and reinstall wrote no such file - only the
 setup program's handover did (src/rust/crates/car-bin SETUP_LOG) - and the log was only on the window's pages).
 
-build/setup/Setup.cs Logged wraps the window's run (InstallFrom) in SetupLog: a fresh file each run, every line the window
+src/setup/window/Setup.cs Logged wraps the window's run (InstallFrom) in SetupLog: a fresh file each run, every line the window
 hears but the installer's progress counts, and the code last. Compiled into a setup program around a TEST archive whose
 Install.cmd prints a few lines and ends with 7, and called through reflection with TEMP pointed at a folder of the test's
 own: no window is built, and nothing outside that folder is written. A console run (-Silent) keeps the temporary folder

@@ -1,4 +1,4 @@
-"""The filer (build/community_file.py) and the step that writes what it plans (community-file.yml).
+"""The filer (scripts/build/community_file.py) and the step that writes what it plans (community-file.yml).
 
 Everything runs on a scratch world: a bare repository standing for GitHub's copy, with main, dev,
 a release tag and each pull request's head under refs/pull/N/head; the plan job's checkout of it;
@@ -30,7 +30,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_check as check  # noqa: E402
 import community_file as filer  # noqa: E402
@@ -1298,10 +1298,10 @@ class WorkflowAgreementTests(unittest.TestCase):
 
 
 class PlannerCodeTests(unittest.TestCase):
-    """build/community_file.py reads git as data and starts nothing else but the fixed tests."""
+    """scripts/build/community_file.py reads git as data and starts nothing else but the fixed tests."""
 
     def setUp(self):
-        self.source = (ROOT / "build" / "community_file.py").read_text(encoding="utf-8")
+        self.source = (ROOT / "scripts" / "build" / "community_file.py").read_text(encoding="utf-8")
         self.tree = ast.parse(self.source)
 
     def test_no_network_no_import_machinery_no_exec(self):

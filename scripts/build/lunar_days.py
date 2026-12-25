@@ -16,7 +16,7 @@ dates rest on a margin and how wide it is.
 The same calculation in China Standard Time (UTC+8) is the Chinese calendar, which the Hong Kong Observatory publishes for
 1901-2100: the second, independent source the tests check later years against.
 
-    python build/lunar_days.py 2026 2100        # the LUNAR_DAYS table, and the close calls
+    python scripts/build/lunar_days.py 2026 2100        # the LUNAR_DAYS table, and the close calls
 """
 from __future__ import annotations
 

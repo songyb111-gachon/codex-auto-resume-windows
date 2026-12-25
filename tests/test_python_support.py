@@ -205,7 +205,7 @@ class BundledRuntimeTests(unittest.TestCase):
     """The runtime a release ships is not derived from the CI matrix."""
 
     def test_the_pinned_runtime_is_the_one_the_build_downloads(self):
-        text = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         found = re.search(r'PYTHON_VERSION\s*=\s*"([0-9.]+)"', text)
         self.assertIsNotNone(found, "make_release.py pins no runtime")
         self.assertEqual(found.group(1), POLICY["bundled_runtime"])
@@ -237,7 +237,7 @@ class ShippedRuntimeLaneTests(unittest.TestCase):
     """The release build tests and builds on the Python a release bundles, to the patch; the CI runs the newest.
 
     The maintainer, 2026-10-31: the CI always on the newest Python, the bundled one pinned until we move it. The bundled
-    runtime moves only when someone moves it (python_support.json, build/make_release.py), and release.yml runs the
+    runtime moves only when someone moves it (python_support.json, scripts/build/make_release.py), and release.yml runs the
     suite on it before it builds; test.yml names no patch at all, so every lane is the newest of its line. (2026-10-17
     the runners' newer 3.13.16 turned one tray-popup test red that passed on 3.13.15: the newest is what the CI is for.)
     """

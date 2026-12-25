@@ -2,7 +2,7 @@
 
 A motion picture of the product (plans/v0616-readme/APNG-storyboard.md) is never filmed: every frame is drawn by the
 product's own code on a pinned clock, from synthetic data, and the pointer is drawn onto it afterwards. What is drawn
-when is written down here, as a plan file under build/motion/, scene by scene, and nothing about the motion is decided
+when is written down here, as a plan file under scripts/build/motion/, scene by scene, and nothing about the motion is decided
 anywhere else - the window's render mode (src/gui/WindowRender.cs) is told a state per frame and draws it, the card is
 told a moment, and the compositor is told where the pointer stands.
 

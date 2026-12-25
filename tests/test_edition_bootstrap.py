@@ -38,7 +38,7 @@ from download_standin import BRIDGE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
-INSTALLER = ROOT / "build" / "install" / "install.ps1"
+INSTALLER = ROOT / "src" / "setup" / "python" / "install.ps1"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")
 PACKAGE = editions.PACKAGE

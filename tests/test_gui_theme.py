@@ -1643,7 +1643,7 @@ class ThemeSourceRuleTests(unittest.TestCase):
 
     def test_no_hand_written_source_names_a_design(self):
         """v0.6.10. Which colours, check box, depth, glow, motion and corners a design has reaches the window from
-        brand/design.py and brand/tokens.py, generated into src/gui/Brand.cs (Brand.LookOf) by build/make_brand.py, so the
+        brand/design.py and brand/tokens.py, generated into src/gui/Brand.cs (Brand.LookOf) by scripts/build/make_brand.py, so the
         designs stay in step in the window as on every other surface. A design's name written as a string in the
         window's own code is a choice made by hand beside the generated one - src/gui/SoftTheme.cs made it in ten branches
         until v0.6.10's final - and fails here, in any case. Comments may name a design; code may not."""

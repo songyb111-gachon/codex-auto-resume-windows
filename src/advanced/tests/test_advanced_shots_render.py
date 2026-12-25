@@ -1,4 +1,4 @@
-"""The Advanced features page drawn offscreen by the window's render mode, for its pictures (build/advanced_shots.py).
+"""The Advanced features page drawn offscreen by the window's render mode, for its pictures (scripts/build/advanced_shots.py).
 
 The window is compiled from the working tree - the advanced edition's with src/advanced/gui/window.sources - and drawn
 never shown, answered from the generator's seeded scratch installation: the page with the capability a frame names
@@ -16,7 +16,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

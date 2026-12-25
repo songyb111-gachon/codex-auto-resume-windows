@@ -1,7 +1,7 @@
 """What the icon does while it is watched: the states it moves in, and every frame of them.
 
 The arithmetic and the pixels both, because the documentation's picture builder treats them
-as one thing - `build/make_screenshots.py` hashes this group by name to decide whether the
+as one thing - `scripts/build/make_screenshots.py` hashes this group by name to decide whether the
 icon's GIF has to be drawn again, and parting the table from the composition would part that
 key from what it is a key for.
 

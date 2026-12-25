@@ -222,7 +222,7 @@ class HalvesTests(unittest.TestCase):
         lines = re.search(r'pub const PROGRESS_LINES: &str = "([^"]+)";', rust)
         self.assertIsNotNone(lines)
         self.assertIn('internal const string Variable = "%s";' % lines.group(1), flow)
-        self.assertIn("$env:" + lines.group(1), _text("build", "rust_install", "install.ps1"))
+        self.assertIn("$env:" + lines.group(1), _text("src", "setup", "rust", "install.ps1"))
 
     def test_the_window_program_answers_the_switch_with_the_progress_window(self):
         main = _text("src", "gui", "SettingsApp.cs")

@@ -1,5 +1,5 @@
 """The setup window's bar in the install motion glides on the picture's clock (v0.6.26, audit-apng M6): the frames tell
-the shim (build/motion/InstallerRender.cs) their moment, the bar takes its own timer's steps up to it - part way between
+the shim (scripts/build/motion/InstallerRender.cs) their moment, the bar takes its own timer's steps up to it - part way between
 two milestones a frame after the line that moved it, at the milestone well after - and when the run ends the bar fills
 before the Finish page comes, as InstallerBar.Finish holds it back for up to FinishSeconds. Nothing is shown on the
 screen and no picture is compared with a committed one: the shim says how far its bar is drawn (`bar.shown`) and which
@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

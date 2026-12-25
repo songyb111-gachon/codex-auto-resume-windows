@@ -12,7 +12,7 @@ and H1.
 
 * H1 (with S1 and S2): the proof core - the real codex-auto-resume.exe built with car-platform's `proof-registry`
   feature into src/rust/target/proofreg, whose registry is the scratch hive CAR_PROOF_REGISTRY_HIVE names and never HKCU
-  or HKLM - runs `setup` under build/rust_install/install.ps1 as the release stages it (test_rust_install's stage and
+  or HKLM - runs `setup` under src/setup/rust/install.ps1 as the release stages it (test_rust_install's stage and
   stand-ins, the stub core replaced by the proof core): the install returns while the watcher runs, the watcher it
   starts has no progress-lines request, and the sign-in value setup writes is the one the bridge's `startup` writes.
 
@@ -33,7 +33,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _folder in (ROOT / "tests", ROOT / "build"):
+for _folder in (ROOT / "tests", ROOT / "scripts" / "build"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
@@ -386,7 +386,7 @@ class UninstallWordsTests(unittest.TestCase):
                  "The installed runtime was kept so this uninstall can be retried.")
 
     def test_each_uninstall_sentence_is_the_tags(self):
-        rust = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8-sig")
+        rust = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8-sig")
         tag = subprocess.run(["git", "-C", str(ROOT), "show", REFERENCE + ":build/install/install.ps1"],
                              capture_output=True, check=True, creationflags=NO_WINDOW).stdout.decode("utf-8-sig")
         for sentence in self.TAG_WORDS:
@@ -405,7 +405,7 @@ class UninstallWordsTests(unittest.TestCase):
             self.skipTest("no Windows PowerShell")
         folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-uninstall-"))
         self.addCleanup(shutil.rmtree, folder, True)
-        rust = uninstall_on_nothing(folder / "rust", (ROOT / "build" / "rust_install" / "install.ps1").read_bytes()
+        rust = uninstall_on_nothing(folder / "rust", (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes()
                                     .decode("utf-8-sig"))
         tag = uninstall_on_nothing(folder / "tag", subprocess.run(
             ["git", "-C", str(ROOT), "show", REFERENCE + ":build/install/install.ps1"], capture_output=True,

@@ -40,7 +40,7 @@ namespace CodexAutoResume
 
         /// The six commands, in the order Windows' menu has them: Undo, Cut, Copy, Paste, Delete, Select all.
         /// Filled one by one: a constant array initializer makes the compiler name a class at random, and the build
-        /// would no longer be reproducible (build/normalize_pe.py refuses it).
+        /// would no longer be reproducible (scripts/build/normalize_pe.py refuses it).
         internal static readonly int[] Commands = Six();
 
         private static int[] Six()

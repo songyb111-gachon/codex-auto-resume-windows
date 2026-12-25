@@ -17,8 +17,8 @@ Two decisions worth stating, both learned the hard way:
 What is fixed here: file order, entry timestamps, compression level, and the absence of
 any build-host path. The two C# executables are made repeatable separately: the in-box
 compiler stamps every assembly with a fresh timestamp and module version GUID, and
-build/normalize_pe.py replaces both with values derived from the rest of the file (see
-build/make_gui.ps1). Two builds from fresh clones of one commit, on one machine with the
+scripts/build/normalize_pe.py replaces both with values derived from the rest of the file (see
+scripts/build/make_gui.ps1). Two builds from fresh clones of one commit, on one machine with the
 same compiler, produced a byte-identical archive. That is all that has been shown: a
 build on another machine, or with another compiler build, has not been compared. Every
 archive published up to v0.5.7 was built before this and is not reproducible.
@@ -28,12 +28,12 @@ and reads nothing of the repository's `src/advanced/` tree: APP_TREES does not n
 is filtered out, so there is no exclusion anyone could forget. `--edition advanced` is that same
 build with ADVANCED_TREES added, its own settings window, and one display name changed in the
 payload manifest. Each edition is staged in a directory of its own under build/stage/, so
-building one never wipes the other. build/edition_audit.py proves from the two archives' bytes
+building one never wipes the other. scripts/build/edition_audit.py proves from the two archives' bytes
 that the standard one holds nothing of the advanced edition, and that the advanced one differs
 from it only there.
 
 Each archive also goes out as a one-file installer: right after writing it, main() compiles that very file
-into CodexAutoResume[-Advanced]-Setup-v<version>.exe beside it (build/make_setup.py), with a .sha256 of its
+into CodexAutoResume[-Advanced]-Setup-v<version>.exe beside it (scripts/build/make_setup.py), with a .sha256 of its
 own. The archive is written first and not touched again, so it is what it was without the setup program.
 """
 from __future__ import annotations
@@ -52,10 +52,10 @@ import tempfile
 import urllib.request
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build" / "cache"
 OUT = ROOT / "build" / "dist"
-# Where build/make_gui.ps1 leaves the executables, and where each edition's payload is staged.
+# Where scripts/build/make_gui.ps1 leaves the executables, and where each edition's payload is staged.
 BUILT = ROOT / "build"
 STAGES = ROOT / "build" / "stage"
 
@@ -119,11 +119,11 @@ APP_FILES = ("src/auto_resume.py", "LICENSE", "README.md", "docs/PRIVACY.md", "d
 # payload/app/.mcp.json - while the repository keeps its source in build/, off the front page
 # and out of sight of tools that read a `.mcp.json` at a project's root and try to start a
 # server this checkout does not have.
-APP_SOURCES = {".mcp.json": "build/plugin-mcp.json"}
+APP_SOURCES = {".mcp.json": "scripts/build/plugin-mcp.json"}
 # The changelog is the one document an archive carries for a program to read: the setup program and the update's notes
 # page show the entry of the version the archive holds (InstallerNotes.Section), and nothing reads another entry. So the
 # copy in the archive is that entry, and CHANGELOG_PAGE says where the rest is. The file in the repository stays whole;
-# build/release_notes.py reads that one.
+# scripts/build/release_notes.py reads that one.
 CHANGELOG = "docs/CHANGELOG.md"
 CHANGELOG_PAGE = "https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/CHANGELOG.md"
 # The README in the archive is a copy: a relative link or picture of the repository's README whose target the archive does
@@ -138,7 +138,7 @@ README_LINK = re.compile(r"""(\]\(\s*<?|\b(?:src|href)\s*=\s*["']|^\[[^\]\n]+\]:
 README_SRCSET = re.compile(r"""(\bsrcset\s*=\s*)(["'])([^"']*)\2""")
 README_CANDIDATE = re.compile(r"""(^|,)(\s*)([^,\s]+)""")
 # What stays of the bundled runtime: see trim_runtime.
-RUNTIME_KEEP = "build/runtime_keep.json"
+RUNTIME_KEEP = "scripts/build/runtime_keep.json"
 LAUNCHER_FILES = ("Install.cmd", "Uninstall.cmd", "README.txt", "install.ps1")
 
 # The editions (src/codex_auto_resume/domain/plug.py, Edition). The advanced one is the standard
@@ -215,7 +215,7 @@ def fetch_runtime() -> Path:
 
 
 def _wanted(path: Path) -> bool:
-    if path.as_posix() in NOT_SHIPPED:
+    if path.parts[:2] == ("scripts", "build") or path.as_posix() in NOT_SHIPPED:
         return False
     if path.name in EXCLUDE_NAMES or path.suffix.lower() in EXCLUDE_SUFFIXES:
         return False
@@ -285,17 +285,17 @@ def collect_runtime(stage: Path, archive: Path) -> int:
 
 
 def runtime_keep() -> dict:
-    """build/runtime_keep.json: what stays of the runtime, and the imports of what went that someone has read."""
+    """scripts/build/runtime_keep.json: what stays of the runtime, and the imports of what went that someone has read."""
     return json.loads((ROOT / RUNTIME_KEEP).read_text(encoding="utf-8"))
 
 
 def trim_runtime(stage: Path) -> list:
-    """Take out of the staged runtime whatever build/runtime_keep.json does not name, and return what went, as modules.
+    """Take out of the staged runtime whatever scripts/build/runtime_keep.json does not name, and return what went, as modules.
 
     After the download's digest is checked (fetch_runtime), so what is cut from is the file python.org published. The
     list is pinned to that digest: another runtime has other modules, and a list made for this one proves nothing of it.
     Nothing is decided here that a checked-in file does not say, and the library's members keep their order, names and
-    dates at a fixed compression, so the same commit gives the same bytes (build/edition_audit.py (e))."""
+    dates at a fixed compression, so the same commit gives the same bytes (scripts/build/edition_audit.py (e))."""
     keep = runtime_keep()
     if keep["python"] != PYTHON_VERSION or keep["sha256"] != PYTHON_SHA256:
         raise SystemExit("%s was made for Python %s (%s), and this build bundles %s (%s): set python and sha256 there; "
@@ -335,7 +335,7 @@ def trim_runtime(stage: Path) -> list:
 
 
 def check_trimmed_runtime(stage: Path, removed: list, timeout: float = 300) -> None:
-    """The staged code still runs under the runtime as trimmed, or the build stops (build/runtime_check.py says how).
+    """The staged code still runs under the runtime as trimmed, or the build stops (scripts/build/runtime_check.py says how).
 
     Under the staged interpreter, in a scratch home, from a scratch directory, with no PYTHONPATH: what a person's PC
     has. -B as in check_courier_starts, so the archive holds only what the build put there."""
@@ -349,12 +349,12 @@ def check_trimmed_runtime(stage: Path, removed: list, timeout: float = 300) -> N
         asked = Path(scratch) / "asked.json"
         asked.write_text(json.dumps({"app": str(payload / "app"), "library": str(runtime / keep["library_zip"]),
                                      "removed": removed, "reviewed": keep["reviewed"],
-                                     "also": [str(ROOT / "build" / "smoke_archive.py")]}), encoding="utf-8")
+                                     "also": [str(ROOT / "scripts" / "build" / "smoke_archive.py")]}), encoding="utf-8")
         environment = {name: value for name, value in os.environ.items() if name.upper() != "PYTHONPATH"}
         environment.update({name: str(home) for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME")})
         try:
             done = subprocess.run([str(runtime / "python.exe"), "-B", "-X", "disable-remote-debug",
-                                   str(ROOT / "build" / "runtime_check.py"), str(asked)], cwd=scratch, env=environment,
+                                   str(ROOT / "scripts" / "build" / "runtime_check.py"), str(asked)], cwd=scratch, env=environment,
                                   stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", timeout=timeout, creationflags=flags)
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -503,8 +503,8 @@ def check_courier_starts(stage: Path, timeout: float = 120) -> None:
 
 
 def check_built_for_this_tree(executable: Path, edition: str, kind: str) -> None:
-    """Stop, naming the executable and the command that rebuilds it, unless build/make_gui.ps1 built it
-    from this tree: its stamp beside it (build/gui_stamp.py) must hold this tree's version and the
+    """Stop, naming the executable and the command that rebuilds it, unless scripts/build/make_gui.ps1 built it
+    from this tree: its stamp beside it (scripts/build/gui_stamp.py) must hold this tree's version and the
     digest of the sources, manifest, icon and build scripts as they are now. A local candidate whose
     window was not rebuilt would otherwise ship the previous window inside an archive named for the
     new version. Imported here, like make_setup, so loading this module by path needs nothing beside it."""
@@ -533,7 +533,7 @@ def collect_gui(stage: Path, edition: str = "standard") -> int:
     built = BUILT / "advanced" if edition == "advanced" else BUILT
     source = built / GUI_EXE
     if not source.is_file():
-        raise SystemExit("missing %s - run build/make_gui.ps1 -Edition %s first"
+        raise SystemExit("missing %s - run scripts/build/make_gui.ps1 -Edition %s first"
                          % (source, edition))
     check_built_for_this_tree(source, edition, "window")
     shutil.copyfile(source, stage / "payload" / GUI_EXE)
@@ -566,7 +566,7 @@ def declare_mcp_server(stage: Path, edition: str = "standard") -> None:
     with a permanently failing server in their list.
 
     So the declaration is added here, to the copy that ships beside the runtime it
-    needs. `.mcp.json` itself stays in the repository (as build/plugin-mcp.json, see
+    needs. `.mcp.json` itself stays in the repository (as scripts/build/plugin-mcp.json, see
     APP_SOURCES), because a security-relevant
     declaration should be reviewable as source rather than assembled out of a string in
     a build script.
@@ -600,7 +600,7 @@ def declare_mcp_server(stage: Path, edition: str = "standard") -> None:
 def collect_launchers(stage: Path) -> int:
     count = 0
     for name in LAUNCHER_FILES:
-        source = ROOT / "build" / "install" / name
+        source = ROOT / "src" / "setup" / "python" / name
         if not source.is_file():
             raise SystemExit("missing installer file: %s" % source)
         destination = stage / name if name != "install.ps1" else stage / "install" / "install.ps1"
@@ -624,7 +624,7 @@ def write_archive(stage: Path, target: Path) -> Path:
 
 def build_setup(archive: Path, edition: str, release: str) -> Path:
     """The edition's setup program, compiled around the archive just written and put beside it
-    (build/make_setup.py). Imported here rather than at the top, so loading this module to read its
+    (scripts/build/make_setup.py). Imported here rather than at the top, so loading this module to read its
     lists - as the tests do, by path - needs nothing beside it."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
@@ -645,13 +645,13 @@ def write_sidecar(target: Path) -> str:
 
 # v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the edition's Rust-shaped
-# archive (and with --setup its one-file setup program), handed the rest of the line as it is (build/rust_release.py).
+# archive (and with --setup its one-file setup program), handed the rest of the line as it is (scripts/build/rust_release.py).
 # Without --rust nothing here changed.
 RUST = "--rust"
 
 
 def rust(argv: list) -> int:
-    """The Rust payload's step: build/rust_release.py's main, given `argv` without --rust."""
+    """The Rust payload's step: scripts/build/rust_release.py's main, given `argv` without --rust."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)

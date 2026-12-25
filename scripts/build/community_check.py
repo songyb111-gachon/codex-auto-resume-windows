@@ -62,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community_report as reader  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)     # no console window under a parent with none
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PREFIX = reader.COMMUNITY + "/"
 SHA = re.compile(r"[0-9a-f]{40}")
 ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR",
@@ -75,7 +75,7 @@ ACCEPTED, REFUSES, CANNOT = 0, 1, 2
 OWNER_FILES = (PREFIX + "index.json", PREFIX + "README.md", PREFIX + "withdrawn.json")
 
 # What each line is, as a word the filer turns into what the sender can do about it
-# (build/community_file.py TEXTS). Every line judge_coded() gives carries one; CODES are refusals.
+# (scripts/build/community_file.py TEXTS). Every line judge_coded() gives carries one; CODES are refusals.
 NOT_A_REPORT, ACCEPTED_LINE, RECOMPUTED, OWNER_LINE = "not-a-report", "accepted", "recomputed", "owner"
 PATHS, CHANGED, MODE, FOLDER, RESERVED_NAME, CASE, FILED, SIZE, READER, NAME, COPY, BRANCH = (
     "paths", "changed", "mode", "folder", "reserved", "case", "filed", "size", "reader", "name", "copy", "branch")

@@ -75,7 +75,7 @@ def main(argv=None) -> int:
     # S6.3d: the host builds reproducibly - none of the sources' string switches of six labels or constant arrays of
     # three elements the in-box compiler turns into a randomly named class (tests/test_reproducible.py), and two builds of
     # the host are the same bytes once normalised. A rewrite of a switch or an array is shown to be the reference's
-    # exactly by the run above; this shows the host still compiles to an image build/normalize_pe.py accepts.
+    # exactly by the run above; this shows the host still compiles to an image scripts/build/normalize_pe.py accepts.
     # This checkout's own tests, on this interpreter, but booted as every harness process is (refguard's boot: no lookup
     # of this PC's processes, no engine) - test_rustdiff_refguard.TheSource holds every harness file to that.
     from rustdiff import refguard

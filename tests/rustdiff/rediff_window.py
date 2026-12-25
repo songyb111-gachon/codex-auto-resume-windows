@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PORTED = ("src/gui/SettingsApp.cs", "src/gui/Dashboard.cs", "src/gui/DashboardMaintenance.cs", "src/gui/InstallerFlow.cs",
           "src/gui/WindowJson.cs", "src/gui/ChildTree.cs", "gui/RuntimeChoice.cs", "gui/McpLauncher.cs", "gui/HookLauncher.cs",
-          "src/gui/window.sources", "build/make_gui.ps1", "src/codex_auto_resume/controlcli.py",
+          "src/gui/window.sources", "scripts/build/make_gui.ps1", "src/codex_auto_resume/controlcli.py",
           "src/codex_auto_resume/interface.py", "src/codex_auto_resume/l10n.py", "scripts/plugin_setup.py",
           "src/advanced/src/codex_auto_resume_advanced/hook/__init__.py",
           "src/advanced/src/codex_auto_resume_advanced/control/hookplugin.py")

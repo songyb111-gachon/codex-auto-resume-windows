@@ -9711,5 +9711,890 @@
         "keeps": "Scans the same core and advanced product source files for conversation injection."
       }
     }
+  },
+  "build_followup": {
+    "decision": "maintainer 2026-12-25: \"v0.6.26에서 고정한 테스트들 수정 필요한건 해도돼\"",
+    "baseline": "7369f94705bd03816de3d46338bf8e27d319c210",
+    "entries": {
+      "advanced/tests/pagecase.py": {
+        "before": "6493801a183ae6ee8c6d03a26eab6f78ea649e59e7061ac3555ca23188abe8eb",
+        "after": "0dd0a08b302b2a365f065fe01d17f3c9cc3240e17e11eb45941ac40a2ba0a8a7",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_autoswitch_security.py": {
+        "before": "aa9ab6e1408c77810df6397697d5a16cd19e0e80ea3a735d01aa27a5c237f784",
+        "after": "9d772cf6f418cecf843610686e5d150796bc06b09d8496cf540719c0abb2c1c9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_courier_start.py": {
+        "before": "d8222e5140b44c955302384bc780b7fc5778df671e62ba8ad2ac9bd9e3143a59",
+        "after": "4ed038574385270941325f1a1c1c724f6f0ef21476e2ccf21432d02da7d7530c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_measure.py": {
+        "before": "781951baa85a7f5152874b5bbae411834d21e02b47fc094b40e9f17ed5551187",
+        "after": "a21cd266a800c304153215b06c769ec961e9e6ee9d48e7ba1c3a795b9cc62973",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_page_standard.py": {
+        "before": "d4e61a5377478836f335abaa166cd583b03de9b7c255209ac03b719aa76028f0",
+        "after": "afea17bfe9d8a48c535fcc3dc607bdb2d16e6ea7e10574816fcc73ecc3c7ce68",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_registry.py": {
+        "before": "c192aab21eee418f714c98cf999f14c0fdc5fa9a769f77b2dc794a9eced95e91",
+        "after": "2f05312c91b6c545cb37fba803bbb192664ac7ae49bbc2391c4853b479301593",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_report.py": {
+        "before": "63897dcfa3cb175fae84aab2d24cd8dec574415f7525cc9b62d84a264bf35eee",
+        "after": "0cac522b5b0cb1343a1eda4fbc0c1f11136a00729021dd17ee945e6a1aeccd19",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_report_document.py": {
+        "before": "9ecf6b829e8d20e5dd1921a0cc079685ebabb3d2c0029696417d1546aacc90c2",
+        "after": "59bc1efa8f861226853eeeb43e133227f72684a78dae8222fae794307429eb48",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_report_records.py": {
+        "before": "f3ae68feccfe507e37689088e7e9e6cd808f700ce186de37b6c83299743ab84e",
+        "after": "099c5137369f3817433c8adb02fa433df82bc619cafe6bd89d8883c8f50ad344",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_shots.py": {
+        "before": "a10aea457e179823b5536688edaac47b2482a985078e0ddc3ef81fcda61a45ba",
+        "after": "9705d5a4041433ae14a518f474d5e58af0d1f7db15eeba9186eac7ebccd3da86",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "advanced/tests/test_advanced_shots_render.py": {
+        "before": "998bf957ef8bdd9ac34dc7c589e81a69fca8fc0ffe0f06b1c6146cd4a06fe79d",
+        "after": "13ded352815cfcef3e857b843979e569b54a6b21ba69c21c05ae9c99909f4ebc",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/fixtures/reported_cases.json": {
+        "before": "1c5c0b6f497bf7621fe5cc9811258155babdcf40e5ddab867807c740b16ea0ea",
+        "after": "5060540194d610621b517339e78b35071b941f445ce112769966c9fe6115b245",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/fixtures/reported_frozen.json": {
+        "before": "b6e5c72bb4314e4dd9a66b991d48b5be06871d131f310f60d69ec4d319bdda57",
+        "after": "b2fd6125b7a731e030e437a60f6751bd3202d2a1b95818eb0c8eadf06f8aa4a0",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/frozen_registry.py": {
+        "before": "ad579a185fd5f877f54ab69409e69d475e9967f2f7a006fe54d6149b32cdd773",
+        "after": "5e6a7dc5e315d2e1da9f10f3d48f2ac4bddbc4e468415714b4fd723dc683ca65",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/guiscan.py": {
+        "before": "8b78fea6f4a4604a3090a5010fb43bff17de9c3bc4c6aba98d9ebc2aa0c3b030",
+        "after": "77604a0a5a23440d811685dd6d5937d91c444733588ce004aa0efa0f1db3dd5b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/srcscan.py": {
+        "before": "ad933442fc5835fd5f8518dcc27cd06630ad29a204132c8258ca7249d8ab4136",
+        "after": "cdd20e408b196c2d1011787ebee9b4f615a022e5ffb749b4d845e374e639f6f3",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_add_remove.py": {
+        "before": "0253e180350d194f086e7b899fcae2bb68693a8eb0e8b130d5d0bc9145de1e3d",
+        "after": "471525b069d02a9140b58e28ead35abeb57e285c98da89003c7eb9cd2b035ef2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_brand.py": {
+        "before": "129f19dcd6c7bb7d4b1422902b440bc8eb720a490bf4d81b542b498e69231b6d",
+        "after": "fbafb59728763830bf0b6f2307ac2cae2857d63b964ae2fe042e6f6c67d70860",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_build_tooling_audit.py": {
+        "before": "02923209ad44c744204aef5f62bfa800cefd545e2b1804d6883bad8cf6fe8aaf",
+        "after": "88bc2ea4dbe8eecf7067353e2adcb6ddcfa98a59f5d475b52887a1f451da78e3",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_capture_primary_screen.py": {
+        "before": "d2dd15967830e45ebdb97f5018018c554450fcb378ff6bed223a52bc0c178fbc",
+        "after": "9163e224304f92243c9ba65cd3f56d9e052927ff866f88d6af94af56b60c471a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_card_shadow_under_body.py": {
+        "before": "3c56af84f6b3581a243afdfdf633a7b5aa859847da1e458c7f3adac5d98d9383",
+        "after": "02426980da1c52c1d2f5a85d031267193af1030e9e3366a340a37693b158651b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_chosen_runtime.py": {
+        "before": "efa9dbc3c848c94adeaec00b9c9ff8791c80b12ce59f595a0cfa796dd14ed40e",
+        "after": "b37dbf03dd65b4cd30ceded7d68d1fd49a3184c6bdd2f3f983a2bfff11b98940",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_advanced_records.py": {
+        "before": "65f3ad45d19dc2f8c6e3f571f046fc1b75fd9ed6200b074c6c1c9d357bd76c22",
+        "after": "30faf2579d6b1f1e940eefb0027941dfa2233d99d9b5e28e8145943c45fb7514",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_check.py": {
+        "before": "5ea51a6f20e168ed6455bdc8e6fd073551150e9cabd824e196a5c222c86d11f9",
+        "after": "ad195fe311e1d6336e722ff06200e5e66f4c9a17894ca347daa0f852df4cf4d6",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_credit.py": {
+        "before": "35ca0e558017cf427d9aa11fac5736f7941411537ab2a3c60f97e761439009be",
+        "after": "01bf2dc2e0e1a771d1dd2cf7cd357e192c794e93802b5cce69d0a994cbb3401e",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_file.py": {
+        "before": "fe68693a38bd1f2f963fe59f9b335c4bbf14f198481475fa6abff38f5a563bf7",
+        "after": "797577422550095cec997dbf3e02dab7f4d6a7639de7806b1d6aa89ec1239d7f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_gate_reason.py": {
+        "before": "c0666e3d8d735e9c01bdfc6faa3e24648e9ca396a374d4b6da41a9236e856199",
+        "after": "f33cb5a42801e69b4caac499a7f2386e8fc30f105cfdc2897d4ced3621ed5fc6",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_community_report.py": {
+        "before": "26a8ea3991da5077188e19d2e70326c495ea1f046ae898a2041ceba73fcea90c",
+        "after": "b38d312b19598812c464fbe4451342c8da62dd757a5560ada86003dfacb051ce",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_compat.py": {
+        "before": "030788ac6fc40aa3073610feda71c9e203d443147f575e4b7b05a4ee55e13107",
+        "after": "43f1435de20fca933035f1d454621d5f386ef4289d931213a009743c81734cac",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_compat_surfaces.py": {
+        "before": "744ea46ee193c19d25f00751158b75419ed169b7c1cec8036bb4b652046fdd9e",
+        "after": "ac7292c82b62844c72c53c055ddbd0532836d5df01215cf2a5d8dd491764e4fa",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_consumer_fields.py": {
+        "before": "5f1208a78991ea9003853b4a472869867ada8ab0f63b82c9af19b531f42d75e6",
+        "after": "01ef5db9d58c22ca346f45d29477c33a3dc9a00ad12c0fce923b0b6e22565031",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_convergence.py": {
+        "before": "3ce734d9753f900340e2e604efe78964a12ebdeece98644ef3a42cc4bd7c079b",
+        "after": "6b0439a93ef673335a633c6bc52c7d6818213c85826deab9e73d780f14089f75",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_corner_shape.py": {
+        "before": "4156b80e01f49d4cab2f576476e82fcf8b151b6713eef0943e4cc4eb5906ff44",
+        "after": "981a9ed00c37a3ba0c5bd7ff45d6f298c4af6889990aea8f99c98b7a516eaa6b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_courier_start_build.py": {
+        "before": "ffa238bf86d2bb27201af6a279470f0a71a967e7ae8cfa499760405d4a367cd5",
+        "after": "d367a9179f636811bfb0b1427ec1af28889f7e06621232c12855a370e4bedf61",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_credited_tree.py": {
+        "before": "95be264457520e3e2e2cc5de1cc4468c7578542e1e9c53497e6792c14bfc9859",
+        "after": "b48fc7e3717d0876d22156f501e4eacd31bbcbad799c0643df475e69e11c3238",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_day_lunar_table.py": {
+        "before": "83c69cb33fc6827b7e5bf561a0ae94eca0c43a61820b6cae2ae4b36d25b38151",
+        "after": "cbc04c6347191fb1073deef9a002ea04121a3d9de73b14c8478d94a920c06f36",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_desktop_shortcut.py": {
+        "before": "c50d913046c771317f25da308afd2da538dff5bd9cfb54df458f9f927cca8164",
+        "after": "3223a4c90bc9cc9797eb7b98d8f4f7841942949aa22259cf3485b9f2ac61820f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_diagnostics_v0617.py": {
+        "before": "16536dbb45abbc93049d83f6092488bf1e3ac6cfd53bfd0e4d84f4c94b8f3a0b",
+        "after": "221b6cd9062c9a31bba85f0a69c2bb15e8364628f903ae98727dfc574c5f4c09",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_doctor_closed_app.py": {
+        "before": "0d98508135a0b60d2ab2abe452f65a88af5e480bc847e63220fe5feec81206b3",
+        "after": "63cf1e865cb56d4fa1279ab4b933d8bd4dce08b9ea6ac3994ffb97c02989a78f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_downgrade.py": {
+        "before": "79322d66b8e3aabab2eafcc832891e4fcc92d3e0b751f46039f78666d0bdbb92",
+        "after": "0f1f803d5eb340db9683de35f1ebf11160fd0195f4dc67ea3e3c771b2b71156a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition.py": {
+        "before": "eaad7bceeb72f926f012961a4c9a41e15633b0c3f59b84a17c522a06bb1bf35d",
+        "after": "d34528696797a8432017bdccdea60ca343852c6676fae0c553e7ee3462c3711f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_audit.py": {
+        "before": "f8587c6363730e251d15d8100b76b85b15f931b947c03623232d607e9d18a629",
+        "after": "c397477ac079886fa16a9a1e5c0f72cd0223d6880a1a7c2f6d44f22136c0ebca",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_bootstrap.py": {
+        "before": "bbd189064c38fc9930b5f75e73111af7ee8c49913dae53acede13a4a31cbf709",
+        "after": "4c56c07f0d2c11a36fc9319d1dde50d5d727a3996a53ecea2aac0428e38719cc",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_build.py": {
+        "before": "baf146ec0fbb7ab77c4c70b25aca3c33a33a60ed3f33ab954e5316f153be0307",
+        "after": "ccadb00d0e0eec31c88c48b4792546391278f3fe6a4a5e26965f1b83f54e643f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_change_accounts.py": {
+        "before": "36818f0a47a9584c9098f6907ffa195b723c95dae45fc38489273f3d99cff4b4",
+        "after": "1f6d7cefef337c2ed2481ba97e8aa7e92656e37e4567c917179aacc9282000d3",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_installer.py": {
+        "before": "42dc221b397f0eeb64a495008c561c31ff9a1fa80e0a90f5e9ee7aaa64f28947",
+        "after": "b0cf68989b4e15ff473ec1ded1650d65b39d9f1b3d78f0cd467029062f57e98f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_edition_window.py": {
+        "before": "90bdf875cacfe8f8043eb15d3ec10d9a483d7c35d4c2df6c9784fb2e738e80ce",
+        "after": "4ceb5bc6bb55e7304988db1218fa0bd4faa8df657c73b62f450c01aa2636ec9a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_dialog_icons.py": {
+        "before": "79766df513b5f3610416a7778ac9dbe360947dcdac4c6d0f419556a9232c246e",
+        "after": "81a1c8d8db24fd1d629615ae812238476290b4c9a4faa7ccfde3f19674d301a0",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_editors_in_steps.py": {
+        "before": "eae846f8e1f5cc2351210ab41610fc5b634bd8b4d5cbfc3a1cef743ae3a81ec7",
+        "after": "ae446a9056507ccff326bd2e2675606de81d1c33405ce2d4c9b1e30ba593e85e",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_first_frame.py": {
+        "before": "dca494cadbcfd3bf4e257f74fd2a53b8b01b9f3bb706672c110965c1ef2f358c",
+        "after": "e48bbca54d0238b4a0dc2a7b6f64f3777eb2dc04fd793d7e6e6ccaa8481e101b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_first_switch_whole.py": {
+        "before": "2480fdc80cc56d3fde1fa28ff75d44304f907873fed533827cbfeddac63aba1a",
+        "after": "100d2ee5831e73b37556f76708ef729f00d2e77a486dbf3fecc6c1ee9a3dcbc8",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_hidden_pages_wait.py": {
+        "before": "1050d3b679cf60faa85d645f623b42fb622a9411b0097d011e2235bff96e44d6",
+        "after": "a5ed722f386a087f92858b97a0b20a307240a1bcdda958662df29c710befd666",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_idle_turns.py": {
+        "before": "653aaabfb5d48252279f3eba708efcd9769df63ed9f3606d574c80e334eab716",
+        "after": "6a0731f1ee786cb6811ea2fe7840dba51b73937ec3e04e9ab9ef09001a554720",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_json.py": {
+        "before": "d1670c4ac5a299873b69dfdf4543f719d68d7b560a1f0d684a120392c169dc50",
+        "after": "de8c2a3e5c2fad16046be59e7cdb660f8c16c90fa52bfdd4ce6d374c1f3eb91e",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_long_steps.py": {
+        "before": "4bf2e3b2d1177be6d041325e2aad2865c7ddbe366b54abbd87fa900ec24417ea",
+        "after": "4e207cd2041f94bf54f1650ee9acce501f86d36b30cd21992c7aac47646c6680",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_pages_ready_ahead.py": {
+        "before": "65f727adbb0decefe1d2d396c9f90efee52d6273427c4235f9902a76ab1d12f2",
+        "after": "b8044a156f20a4e62fd9ef03c74988b6d843dfa48375d22c45b76554b7b2dd6f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_pressed_before_ready.py": {
+        "before": "77aefb238a39935f00785ff47e46d82c129454390761cc531700d4426914ee81",
+        "after": "c1d3631e61db0cd5f387c36c8b51b14575450d572f5521fb9a11fad50bff5163",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_reopen_hand_over.py": {
+        "before": "8c58344e30ab405738cb37908acfa18c26a0755d786eb3d483aeae6662fd0c13",
+        "after": "5f7cf9ccbab63a921d3c191258368eb3c8d805d0986e3860cb87fdc838c2fa16",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_theme.py": {
+        "before": "f46cb545b7c5279734d8b664588cd3c61604e8843e778265e6781019d5a1eee3",
+        "after": "bd5a0e6053a78471661877ef072e49218c2757830276a41603c932d90335287a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v0623_days.py": {
+        "before": "99f05c93594d6a96ed0397324ba062e2c477b40f36ba164870bdc8bdefbddbf9",
+        "after": "9acabf48be4aab9fd4f116f8d21af2f1a7b0e750a0f6995bf8b87aa8149c9be8",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v0623_surfaces.py": {
+        "before": "90cdb68f307b0f27ec81555960fddad2d279cb455f193ede481f677bf9527775",
+        "after": "b128758d4ce0ba97cd210896b3c2cf5aceee4dab27ecf9551e20b01ae6df65ba",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v0624_dialog_corner.py": {
+        "before": "1a0705000d7fb39c2444df077926c6188d7c1145769d37bde1a9c53a75485aa0",
+        "after": "d4a4710f21644c8217a8c6185f2104254b80b04ad3672396ce54e247026a5f75",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v0624_opening618.py": {
+        "before": "84fb0a2974866ea1539030adba6f588c89869b89df08a0cf6391a6a77f1f0470",
+        "after": "f0da38afc76b28924b665238346f3bfa2424b8a595345508628048a3f2f0f4cd",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v0624_setup_corner.py": {
+        "before": "53fd2d35c6439e0e3ca61c0f2c2e153314e4f9ec9cc101732c7b3c82452a4eec",
+        "after": "30e7d33d8575e8ce9d4faee7299e3867721009b902e8586d9a9042daf7fa4a69",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v064.py": {
+        "before": "6e0f6ad2637ae8bd99e9b14e8bf438aaed6f4a10d95aeda5d35817cc27598804",
+        "after": "bc450658e01a34cbb3c699636d96926e9a18481ff1126d818e3258f47ee2da77",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v065_taskbar.py": {
+        "before": "a3393c3234efa355f3335a0be827d9b64de7dc3aff821ede906cb774e7d94053",
+        "after": "6ca60a24298ca264df428955b16a1063b0284b3e55342966c3f854168661fa16",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_v066_dialog.py": {
+        "before": "72a44a3d5e1f954049f4344a17669c736e64a4efcecb5527847ef45a604bb5c1",
+        "after": "9a010c9089d157efd446c7943f6f14d83e6ceeb0f23da1a07a9ee3fc329f407a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_gui_window_corner.py": {
+        "before": "44c301c868a671dead87a2dce40e63aaed1c3da05ac202596c33d0c53eaf2e16",
+        "after": "23b671a99ad00b92cc96b76d16ba16885f79af741c05b2ab9263da0d8b2d5af2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_guiscan.py": {
+        "before": "06ef723deb3a1d5949db2b8d162f0f02b4dbd9d1c74cce92f89c068ffe37bc79",
+        "after": "a857336f644146605ec5d9c48571c7727409057bc8368257372f410b1430d27c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_host_app.py": {
+        "before": "02aa50e5c8c9288b7dd17fdf3dfde6d06b6461e1cbf7ca8b221ed2890ecbd92f",
+        "after": "dde7a08b7d0768e79bf261b407514416b6f46a665f5e4d9a89960941f91c6078",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_install_motion.py": {
+        "before": "9c4d66e113439eaeca089f0e1010988c87556522d70b5957b9f663f88fce615e",
+        "after": "08e503b9a9dc58b6fde13a5074acea695e659ba5cdad48372aa66299551f05b9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_install_motion_clock.py": {
+        "before": "afe05c79dea5a6cbe9f0f170e3dd318a7fff40a24131278551e137592f2ef884",
+        "after": "f6c924a275147390d9a5c4b9822497e72013b2e3d810318b9c67213c92b5c82c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_install_motion_own_still.py": {
+        "before": "90c6a7751d657a96a07fa56c9fd005495b52713e7aafff8447880aedf27d2eba",
+        "after": "a395673ccd9b9c0859ab2dd52fe77b5572365e0b9986e85870ecb1b388f523a8",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_install_motion_window.py": {
+        "before": "099abc3a89b07f6cea8f6fd88eec0f98430574a116eb864398241024a3cf4d98",
+        "after": "2ef25822b80eeb8622c93b7688f2c5fe5cdaf66e19656dbbe57892aff46feb8c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_install_precompile.py": {
+        "before": "057c4aa333390086298e4c1945598f6cd43c0896b75f321ed07b5086ade5a068",
+        "after": "0c7f2f8aa92ef5bc3f1825c589b62ed1c391b180b084c7b1710024c4b1a9e64d",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer.py": {
+        "before": "9b05cf799a0b5f6e398265fe28e977a7fd8c5f9ce20cfb0f6671150ecae94e95",
+        "after": "3ff592129e201c7bef1d111ea069d24bc688a7657b18e5f5f36d908b7506183a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_chosen_python_line.py": {
+        "before": "e67f1b0aebcec570090279995fe345b42aa2a726ccd1a1dabba7d811f8af4d2d",
+        "after": "782ead8c3aabef9f25c2b61069e350476ac48adbcbd3c5ad30596960ffe53d14",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_codex_discovery.py": {
+        "before": "5912291d7f965ccafeb9d0137cde0ff747e82d9075b6bbe5f324a42b929ad113",
+        "after": "6cefcd5053d5317b9f9f87cba6ce9f44b6361979a6b1d2f59cfb5ca612824b0c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_codex_telemetry.py": {
+        "before": "b25417c3e5a47fb62f889f5cb2976ee1a977434494950afd2d5c54fb4d11882c",
+        "after": "aea76f6b4209f36951309bb3729af2b8c39564f11c8001e52b92dd7d6f727961",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_left_stopped.py": {
+        "before": "f44ffd1182851d46d7fdad018a21cd9296e2d51d8c4422df1ce0fd7d150556c8",
+        "after": "a098fd7dfae4ce766eb57496be7004e486001af8bba9ab168e9b2889d7e93b8d",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_native_stderr.py": {
+        "before": "f65ff323f8762a67013d912ebff3fc576c555218c2cde6056d28b518bd58279d",
+        "after": "e7c496fc66f62c3671102834ffa9c3ca801d0f9dc21ceba152d9159370e68af9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_ownership.py": {
+        "before": "53f113ea84bc9934cd35f84c814bca2cfb966e360399ac8fa80b7a20b18aaeee",
+        "after": "951d0d284df54bf52d181820cf6a48e6b3346db51c43ec20374f73830a55df67",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_progress_lines.py": {
+        "before": "9d4ce1fb893908b6323a1bb903cf7426ed2e7132d58995ec1e2b1e3bd974ef09",
+        "after": "5a52c1f8ae2bec5610192e6f660b37f99fb689a8b28368d1c6e37ab87b0fcebb",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_progress_strict.py": {
+        "before": "6458de30a9231566b177fa4199152cc142794c99e0c35c3db0f604775d3e6ca0",
+        "after": "8d19d35affceb5a7f758d2d331cea0416e8d39084e9697ab2e2d68fb3ffe9ab8",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_relocated_home_acl.py": {
+        "before": "ccce885241b428a2f8246c269758132fdf63a20212e63c189f4907e35695a733",
+        "after": "0eb4e7fc4653a2c29e1471ae8bd05c7dc49be6ca6751f8482c272a006bb0a8e2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_setup_stderr.py": {
+        "before": "0bf01477c087dfdfb3b754f2c977151bdb7681199070b15dba2086f85ce613d4",
+        "after": "eaf8809db4812dde2b9936f03291f0d74339ddae1103e6f70a27f47f91b4f4a2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_started_again.py": {
+        "before": "0e80a3d4c463a2ae4e802a8e9294cfaa9e3e99461359f71c5ec255d2e87688f8",
+        "after": "2646c7532ba71181a332c5fff54dac3e1c32fba95ec9109a061e76016a44011c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_uninstall_retry.py": {
+        "before": "095d7be947783e6bc1ff69619566cead44888e5e3efa39dcc434cb1b348f0813",
+        "after": "562e2f1fac62193acf29b88dfa5aeb8e550fbe90c45b7d245f2884635e03e205",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_v0623_audit.py": {
+        "before": "a3575a5646f8555b6fee6aee32292467970618186f604627214ecca72fa6fbfe",
+        "after": "ff95d352c5b5389bb392c06343a2032a0f68d67c67b09c552de8cd4b0af99274",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_watcher_restart.py": {
+        "before": "d92dcd036e1b3ceceed16b130dbe3a6a1cc61cd3ef1223208ab0067c2f1af71f",
+        "after": "897b62e36fa670cc99670f5cb20578dad9130fb130376e6afd1f41ee2197db72",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_installer_window.py": {
+        "before": "b474d108afee9e06380f1f6bd6959bfafdde080dc5ef9107736be6aa4573751b",
+        "after": "c06a8caf028fe4f2ba18b199ffb1c3eb2e6b59a4c76caa6b57a4ea80ffb52cb9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_korean.py": {
+        "before": "3445a913bb96011779fe8ae305140c98dc757784c662e65cf8fc37d88a1606e6",
+        "after": "6e68402e7c300a5735f4b7c8c4827c5cc67c84feb678a4a233997ecb20c0b216",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_l10n.py": {
+        "before": "3109f5c3260f8766f5d0d6fc120219f63a7fe943ed6b435018707e913214685a",
+        "after": "df9bf041f34f6eb61b842831f8cecab15670abc1efd41a88a6cd04b599cdf879",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_legacy_bootstraps.py": {
+        "before": "f3f4ea251e1cc2205b1b055479f9608851cba44ce3572cf6fad1a85cbef8fa68",
+        "after": "760a2b7ffe00a18f645f892f6adc4f71718ecc2239baa922ffdd9c79e68ed1d5",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_apng.py": {
+        "before": "64e350b63444d7eba9d87f0fdc49ad65c1b06006d9ae0d366d6c4b282f739560",
+        "after": "9d9be6c3f0254f13df9edb1e47620606590968d4706fcaed3c550a94306b0e69",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_cadence.py": {
+        "before": "652f4e3824b01204e50c5239a55fcfc09c4fee199e002f4bb9b20e11e0a2ddfd",
+        "after": "db622db65c44de1ec9c611fad4f5ddbae537d90d41ec2a17e1f718eb943e31ca",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_card.py": {
+        "before": "c578f8e88d8cc1d49d11b6f0a61497418c8dd4a55210bf136235562bded3af8b",
+        "after": "208685183ee695a1526034ada5e586f903b316054b8cbc339b58490b0f8e9523",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_card_strip.py": {
+        "before": "2acba041efe1ed4255eed910d39f54b04ecefae712e321335882e5c3eb34e8c0",
+        "after": "4d5d05f5c1fe6db00556f6282dd919512862d98b0ac83bfb89ab3ccf11aa73c2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_compose.py": {
+        "before": "2acad07e5ac28b9af5494488016f7a8a956212d32688c6987c13cb0b1c03a015",
+        "after": "62f8ce30c26b43cf87d45254fc19e9f1f21a2e723d690652af040b2a663321b5",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_cut_whole.py": {
+        "before": "1a15b1f6d9b4d74ae2771811005d9a798a5359e056559ed44913ff3ab85271f6",
+        "after": "566528255e15fcf996610186064e82c7b840d91c546c3f809c8e058300dc3976",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_face_pinned.py": {
+        "before": "e738cf5f3e46a5f1618e6e472124c7f4aaba4c8769c2ed830453eb4cb5565639",
+        "after": "564f98b1629dacec9bf3fc5bc62078de74ea57f310970a717c5e31142a106547",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_fades.py": {
+        "before": "17c47ef3e6d2791283a8b838d2213926d02af3b29cedc8eed7464d30f4c330bd",
+        "after": "6d848cec057649fc973341a9a444a7303725b96c5d950e6fc8a2a50e1597ccbe",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_fades_render.py": {
+        "before": "bcd08dde9619c100b7eeebb854000725c41e08f24c832e1d493494ca8d5615d3",
+        "after": "f9d8951e38b6bffac22b6721c74bd1e0f03df07540e6331e23abce6c56d4f6cb",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_fidelity.py": {
+        "before": "a55388b877b2995b690f76235d9d9e454832df677c3e9662d0e96634d06f349b",
+        "after": "e7ce474212c4b9b53c0186471693c2ed5ae2c69b9e12a3b975bad6083b61d5ff",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_logo.py": {
+        "before": "3f9671704a781891b86d7e6eb812d519d0820688b408de2af29549b96ba16c47",
+        "after": "f751dfb5b2670bec5c2a57a8c459fa04a275afb0b6716c616a173379316aae72",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_menu.py": {
+        "before": "12c71fb5d1890bb9cceae51ec4a28b678431141c35fad258f461efea7846f32a",
+        "after": "13466ec6b990b45caf3486a74baf6cd37deba71b72a2948b6a7c2f4faaec41f3",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_plan.py": {
+        "before": "adfee80dd771f0a0a425ad3daf79560ef303382878712e8fb36bc70fcebd738a",
+        "after": "925abe25c3f82a949c75487356ef2b67117c111d019b16fb31c6f5cdd0065f89",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_popup.py": {
+        "before": "eb6dacb1fadf91c4794c61b260a6019f26ed7e2a4b54aab6483ccd2501b9ea50",
+        "after": "692bde93f5559a3b56989d7b954a9d5b6f6475bf1d2b3dbad2feb0ceb9a9a281",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_popup_hover_rise.py": {
+        "before": "4453ff84920729406c1e51cab3601e37e0d58e1095cc5a4f63c07ee749a3fe65",
+        "after": "4f0f3624d7e90dfbb23f1a3560590e1deb3d46cd72c6ec8e72e8c68a7ba5dd1b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_popup_press_order.py": {
+        "before": "2dd48d6ace7c53b8fb7f9e7767470d2abba391b67377606b7a2b54d290d934c0",
+        "after": "ea241236e9fefda9067d2884d9586c7decdc77df20c9df9b0b04cd808ae9a649",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_press_keeps_hover.py": {
+        "before": "99c10aa9efcd9b5aad39d6b21f1232a5149a42de3816b2fdfd9324027412a402",
+        "after": "2f568206d04d30bd77ba4054c0515a4d6e50ea285f507631bf1ea4df3e79c6d1",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_readme_scenes.py": {
+        "before": "6f4b2326b4c3b3a5334d722f80ba0916fc2b016d545bbdf73196a74a07ffa63a",
+        "after": "7b567500a579d405eaa389c40ce0524a50348dcd99682e0674ea0d313bd3ab42",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_readme_sweep.py": {
+        "before": "c94f62473c13ae4a25fcf4b5b101df7cb505ec9ba81c00055d0808c13cabf083",
+        "after": "6ec68134a6efc32f232629230efe982dd2e094fcd0e9b425ff8602a998f9d77d",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_render_clock.py": {
+        "before": "ab5bd77ffcc2a3d8912e41a2813128ba4eaca9605043c8434a1cfe17e87597e4",
+        "after": "36a2738eeb59ecb1fe9b9735fc064e6d3eca63b6c8ff35389547d29f1426c2e6",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_time_flows.py": {
+        "before": "e17b662113edc6d45e239db6771df3447d6dc5913dc18497073773b941c10103",
+        "after": "0e374f48c0c889e091c3a1b1444511033ea64c09b5abba79e04a1252f3118633",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_tray_story.py": {
+        "before": "fd15f10af22153556ed738b63908b365a66638cb9b53a1314a843ae391b4cfac",
+        "after": "af2a679e8f6efb2efe9d99ba0ba930ebe3e093d4c57fb3054d9155b904671a22",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_veil_edge.py": {
+        "before": "23a9acb3b8c110b5f98d28413053d6c6d0c1ea0c07b0a0da7c391f64b54cf2fa",
+        "after": "47759068873b8d78cf425ad86f4228c4525baedc6f2e5a23c977ef4f9612c758",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_window.py": {
+        "before": "6e7bb7569765ebecebfb4312de10abf09622a182e23eee25488f764a44f77552",
+        "after": "27bf080a401aba483eb63a9da16a9e511628a6511ffc0b893622bc2c45b5f439",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_window_icon.py": {
+        "before": "d6c6f6698db07ab9f7c7f0f92d324719e8963f4d233a9e7de230e518c34aa54f",
+        "after": "c1c075001161f9616bda81d3048c02aa1eef7ca20c680a07e3cd546a3cf2026a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_window_scenes.py": {
+        "before": "3b26e7853ffc227bcf979158603e0b79149ce13a6d02839467fe4a2de6d29b34",
+        "after": "7aa50adaca552f5736ed50e42db840c37fbe754f11dd5da44abb341da98ede25",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_motion_window_sweep.py": {
+        "before": "81fe95263d713b1bb654012ae8f5a66ce478569bf1eda1b33f021ec981229a2a",
+        "after": "10d20e4cc9f064491da89a40830e16e9985743d00698f662b0769431e8fea548",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_no_console_windows.py": {
+        "before": "5dc514097edc85c9faab80862c795d0d999600b2e858526226bcbffe9ebcd276",
+        "after": "738494c6bfd6d418df55d437eefb4346c52efab4e0eba80e4d422f762f93b957",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_no_encoded_powershell.py": {
+        "before": "9f1bab8d78ce136bff292bd41e4ed6376bf96c5219e6fd57b007766bf22073d5",
+        "after": "f661d47fb4301bfe53a2745cb8faa70cc6b0abf2eeb468862e3060180fce73e7",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_outside_constant_script.py": {
+        "before": "7080b8c827a4d8ad81700a817207de05d72adcbf33245f32af100b45afd4d5b9",
+        "after": "145dd12bab9744c85fe61e980b60049833fe0cc4f6776cbaec3de398a53c3b75",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_outside_gate_quotes.py": {
+        "before": "624854e7904a9b6185d761de9aa651ee767d88498b058ad2cf96f8e700d5e8ba",
+        "after": "af7ba629aa6c693c890ba00932bec3a5ce8437546522f5f087cb99f0b1bc497a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_panel_assets.py": {
+        "before": "1752945246ae865b25fcae62e19fdb8ddf5a009f3542ad0cd9e45f6599121fb0",
+        "after": "ba9eb99da185218c67f85b2382afa90a70f9f73afe4cdd385b64f94175c8e8cd",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_pick_saved_accounts.py": {
+        "before": "3c33158610ff1eadc19652a3522086f011a10bff99fd3cab40570aac7a17c07e",
+        "after": "372576bf465e0b491872d264a97057215b5fe7a915354ee2d4d47dffb050c627",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_picture_popup_face_pinned.py": {
+        "before": "e69612de0fdd04b2d859d3fd0577131ed826cdea9364e2b0112c0d9a23393a86",
+        "after": "4ab4122028d7172ab3f763e493a03effc8e2c4728d8a5055540536eb903c0f21",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_pinned_render_size.py": {
+        "before": "32a2e3cf784a70705360f7b9cb66075623841be3f158292ace6cc32275f0030a",
+        "after": "82515412cd9f34e0c93132e74582fa4edea2d370d223d0385fc89dfcc633f798",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_pinned_stills.py": {
+        "before": "0880737eb41b5b119ad555dbbe13ddb19aca4e82264fcbb1d03ec9bab45c482d",
+        "after": "9f325785eee50363f6455b7ca216da46b7483dae9c34b066c3ce68a25851fa70",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_plugin.py": {
+        "before": "6a6c81b8a5217b7c563d1713012b6ef7ab84c9f289ba1802fde236cbd16155cb",
+        "after": "7894d326d8160c6c02205328d549433ebbb83118e345a8aaf438492a629c04ab",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_privacy_bare_hosts.py": {
+        "before": "4658000d136ff03e9b52eb984cf16c1379ed0cd89be0415d5cf0102c4897bede",
+        "after": "bd06f7e67c6dc7fd3db2c19b26be82a99d0226c57f386f42ca52f19253f64f44",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_privacy_claims.py": {
+        "before": "b040bc8386e88c254135b319a5d0f65908b9ecd59e7d46b67ec660ed589be7bb",
+        "after": "64d5dd8dc80f2545ab0bd4efd57f8eda50b4a64f7cabc9af2117f0b52b958443",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_python315_lazy.py": {
+        "before": "a019620cc443b1f21ba5e616ac7aa5287413abb3f827ec7eb6aa1b01b973b990",
+        "after": "d8b07aed50be4a6ec829f78a685d6b37efeb4ed124622a60373f732dda2deafa",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_python315_switch.py": {
+        "before": "a5dfbc4b6e98416f81c76c0ad39bd4de7d9322f98b533b9cf46ef040a014daa8",
+        "after": "790d5ce910ed8ed6412a6e39de0869712e040759cf3e18e81538b4b2350f55db",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_python_support.py": {
+        "before": "9ea6937b1e61048077b850ca21d024f162a51ee1b0abe84ed237bf569ffb8649",
+        "after": "b4768a342db4dabb29f30911a006510dc3529a5e6855d3e1a54f208889082890",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_reexports.py": {
+        "before": "6e3085919dca1bf6da1b99bf192d533ebf7494f52f4d293e6f3fa60277ce4de3",
+        "after": "72a48195e96c2c1d05e0c3a814ac0de748200f51973c8190a18356243a29b528",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_kinds.py": {
+        "before": "f3f05ae27ce4a3020d0f689bd756db77695391889880e6c6cd0c109d0f858162",
+        "after": "41223d43a6784fdad59a77c240247cb2f7f089ee3e8e48a37bd1a8b92e406da8",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_notes_bound.py": {
+        "before": "950b810c535e36f10c3ee691e0a51a3787a4ee661d64fb0c1d345a5309992796",
+        "after": "3ea54e94805e47a3dd11589e45b5070e4f3206b04ebfefb84f1eeb3c41ee113f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_notes_hidden.py": {
+        "before": "957ebdb7a7c0a6c5289378c18f958e52e43e650bb55734249878108ca8157002",
+        "after": "0480dca85300cbc4540a6d819b52b79788a58c77661453975167a57e77c576ff",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_notes_hidden_forms.py": {
+        "before": "da0e731f888c9b0aa72ef5186cc4c25bbe714f54b67f292672a380a1eddfee8b",
+        "after": "eaf845bd4e034bbd0e767448f6c2413131a8057a815aee2c98f2836f6eb5b785",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_size.py": {
+        "before": "459ecfdfdf847ca4cff90b33b49b8a4a17f184ad58b145c5acfa9bbf9311117d",
+        "after": "342c1a58a5c97787563a5c062e30c2dede8f3863f8c68f0f9cee998481107520",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_titles.py": {
+        "before": "9a7e5714e9ff30dafae2577ee7bf04be2545e3d6a46edb2be47591fd9f6a114d",
+        "after": "c46e17613995bbbcbf47c9fadfca9a3210473adb33222bfa0a9e1b3363be700e",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_release_unread_modules.py": {
+        "before": "d65d395aaecb6a73ae1723b79c53766e5e92607c0556808a8e46aae9e98ff7ca",
+        "after": "43b31cef9f77ab728646fe790dc3578281d77791430889ca1fb2b31543b27dfd",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_released_calls.py": {
+        "before": "1813b752ce256501c7d3c4dc8f68f11a891a863735d1620496178e92b666003c",
+        "after": "55c228b746396550a2bada45357d25d38b50e819454703ccbf21997ddc40c4d6",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_remote_debug_off.py": {
+        "before": "4ac119da0a24a703f77e400cc8f8bd6bc4431b44a01f7972352bc814cc37a85c",
+        "after": "6cc915baca58d94a2526b7fd53ba85966add8d98eecd048b0a9ff213eef9c2ac",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_render_machine_pins.py": {
+        "before": "6d2ebbb460e142e31205414139f0dbc611193b98e626e266a384025ce30a601c",
+        "after": "401447dcb9a89204ad1ae7aa4716240dd099faee7a28f4f84ae193f14f4bbe77",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_repo_hygiene.py": {
+        "before": "ea415815a7d50d139f3b376af8f174574c9803fe5637a8c1f3760a32aef7ad2f",
+        "after": "f7c5028ea5963d66fc926d933284aa65d641775df187a6fc706e1b26107e389d",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_reported_data.py": {
+        "before": "01c1b904f9d5b3c516948087a897154e7c5370283581327814cbf3649047c146",
+        "after": "32498bccc4de91823f9ecf9fa627c71d6ee7a189e11ce55e2d7ed084d55b5d0f",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_reproducible.py": {
+        "before": "6877300afa1e2fe86481a9038534db6d70240490779c00db73ee4634b8271a4b",
+        "after": "33be8210de470d7c3cd0e6e63913acc59c891953db1162426a28b9bdc743bd19",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_rule_copies.py": {
+        "before": "cd80ad4ed12608084eced64aaef9dd19cb4996b8b4bdc37211552fda901a826a",
+        "after": "bcab8ec16b2d967e62aa158380380ef8a78e8da163fa6f43aa174c198006fd0b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_screenshots.py": {
+        "before": "97c3fac13541597b673bbc15a3416f5a7a7876f534c4434bf0d335e7cc4973ba",
+        "after": "1f884e65f1d9e8ddac8afabaab9f0b6694af9e0664f42ae202d0c38621359815",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_setup.py": {
+        "before": "fd844added4761f563b15d769dcbb520aae525c193eec25ca274cfeea63428ab",
+        "after": "72998df9edb2b32f3a69d4fcbf4551358a1582e84115a32d5242681952a944ff",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_setup_capture.py": {
+        "before": "e496895fd973b72aa91aa9a6c54084355771011e0fa7094d9c80ab31ff7a8170",
+        "after": "367c184b4b20b54f7bfbcb8e46e7c91e19194947faf80ea1a34984d7b030f13d",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_setup_mirrored.py": {
+        "before": "77bfe2d5b755089e0dbf29251bf4070ad993028e80d1f06b09ad9618cfd51eac",
+        "after": "28eb7423bdcef01cca07720f31539a68dda46f5975e009e2b21ffaced68d27de",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_setup_words.py": {
+        "before": "f0e86c3928aea04f69b4226446b96c87131b34264e9d72c3aeff0d76af6a57d9",
+        "after": "711b380466e9cd58a0c50039b76db2afc56fdefd1c09a7637201da6cefa9970c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_shipped_readme_links.py": {
+        "before": "17b9bc2cb7a74497924448ba524cfe9c0335823fb3b328a9dd96b1f990d93657",
+        "after": "61342cd5735fb4865812890ce35650735ad7d339e206402a019a1b506624ab30",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_shipped_readme_srcset.py": {
+        "before": "6182ba16d063f696e17d5e8c6f764a85351d220b3924a750540914ed2db2aa24",
+        "after": "409c3610ccca792a52c407dbb2969f27cf787ec442cca1971b933bb6710494fe",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_smoke_archive.py": {
+        "before": "3f27a4f0207dfc5a892b8b60eb3c4646f1123a079e2ba3cf86e2e8c0d595563e",
+        "after": "11c4e07965f3968366a6bb4d6dcff665d311f412f1abbc1c015e2e89166968a0",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_social_motion.py": {
+        "before": "361c0de88929cf5da1fd1ac5f354f243a7267b475548083556ca042a8b898e9c",
+        "after": "304ffc3b5ddd46df3bc3e5026ad13eb1646f0f709882e18bb351c2e99be97082",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_start_with_codex.py": {
+        "before": "7749da979a68aa30b4a160b62c62dd165917406bcea6924d06a17e2cd2d80ab6",
+        "after": "ea58a6978a8d86b5f97304bf289e23a23cd1111ce8fad60bc9c29459f52aa5cd",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_still_usage.py": {
+        "before": "51ed31bf0b5e55246b1803656f1f09fe263548fedab82e7627e9dda0bd79d76a",
+        "after": "850b3744f451a5be0bf99307e686704a5f1e36512f201f8bd505a3147ef263e2",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_surface_properties.py": {
+        "before": "b6da3e263bcfff73ec26707ef9762bdc40ae3076cf11f7a69055a603f4d9a417",
+        "after": "16a02455baa0f9e696498a7660f9b3c437a59b0578f8d2cb9befc0235aae42bf",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_tooling_round2.py": {
+        "before": "f3e0319238e56110471cc612206e3a3ca78b6d9fffe2976b76985e3184f8f40d",
+        "after": "16ef28e2a70e6f1563521ab25833a8c7885882ebae199443abbb34dc37298f76",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_typeface.py": {
+        "before": "03ba3c9d66f367d6b8a4f340b0c75a3e131d65665d6e6fd9e8634e413f528a5c",
+        "after": "1ad151461eb74d625495196a856f8f043762d7651951ca2c2eeeefa5e0b13726",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_unread_keys_removed.py": {
+        "before": "c58dc20f62a3a9ff9ec8ec821a99a15c8e8e8fdeade2ff4534f2208f847aaa74",
+        "after": "b0794dcb5e59a9a127b16f54dc95dc06e04569d638065445aa03ae8a4571b646",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_update_check.py": {
+        "before": "8f3d965a834dd94f5d21a70b704e88dd82171764f5e5ca56cb68db016a8318b4",
+        "after": "36427911ea22ad04caa59d12d8caa82d80ba3f6326e34266c84a220f006bafab",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_upgrade_handover.py": {
+        "before": "034c641e27c3011819b39c0c4239c1d9734dbab11f1d8a1ff7d1a1eb2fd454e4",
+        "after": "ea937499d92a347ea8dcb69209836a91d7b0a73bb6b9f0ab64cf677db12d7faa",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_version_picker.py": {
+        "before": "36bee8ea067fe3fbb1b8b475d7dad592cef56f200e28ec786270854be5927974",
+        "after": "a8d605d85c5109bea4eb0629ffd765701f9b3cc5f2e1a921056ecd7aa67c90b4",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_version_rule.py": {
+        "before": "c893595b3e152c0b7242afad2d63673c4c52ae0919e6aa3b2e3efc6ca1f8a2f4",
+        "after": "ea48f41ea3b688fe490a3f8c4e4f346dce9bf070df1c4bf528d13acb35dae0ee",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_watcher_health.py": {
+        "before": "42fe98707cc65c06b9093236199e30e303b2bba1c1eb5923c724d72a9e4aed49",
+        "after": "88395dccdd30e73a9db55fd32061f71f84727130facc1ec2e046b7474c05de2a",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_window_open_findings.py": {
+        "before": "607a4d27df54ae482a734d3da7d0c7a8b9572981b1cefeab5ef15882f269b60b",
+        "after": "1ec3c70a15f23c08d1e3dd84bf9ebbb942b945523ba53d860118a192236b8666",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_winget_manifests.py": {
+        "before": "f8d606e58cf40ce9d6fdfe2ba528ec910173db5918d5823f13b0bfe72df8a0e1",
+        "after": "7dd92876af574fe4441b5e6c402390b3256ef1a4255afa88ccbdc465b72e4372",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/test_workflow_privilege.py": {
+        "before": "7edd3178f33aed75e62a0266fc6f4110fbaf11df1a4bd520ba3495558518b04a",
+        "after": "3b499cd62bc81148883e01698b8f32654471aaec1e8f3ffd49a1c7b25d70842b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      },
+      "tests/wiregolden.py": {
+        "before": "7989da954e1c3006da18d4b2534593f86b9ebc0f92b525bba5813cf468aad471",
+        "after": "42703c432bbbbaf421c9312bbf519c96a618c90cd45ddd1c99b16d88c6c8aaa5",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+      }
+    },
+    "standards": {
+      "docs/STANDARDS.ko.md": "e0072593d0fa86909994c15109bddded376b1416e7b82fb18caba4c6759cd6ec",
+      "docs/STANDARDS.md": "8dc6cda460826cc4117f0fd6d9393a2b887344f6676e0a86f5b2790dac9aca88"
+    }
   }
 }

@@ -4,7 +4,7 @@ Run it on a release candidate before tagging, and on the published archive after
 the second is the one that matters, because "the build works" and "what people download
 works" are different sentences and only the second is a promise to anybody.
 
-    python build/smoke_archive.py build\dist\CodexAutoResume-v0.6.0-win-x64.zip 0.6.0
+    python scripts/build/smoke_archive.py build\dist\CodexAutoResume-v0.6.0-win-x64.zip 0.6.0
 
 It extracts the archive and drives the engine inside it with the interpreter inside it,
 against a state directory and a Codex home that exist only for this run. `install` runs
@@ -335,7 +335,7 @@ def isolated(argv) -> int:
 
 # ------------------------------------------------------------------ the smoke run
 def _rust_shaped(archive) -> bool:
-    """A Rust-shaped archive (build/rust_smoke_archive.py's rule, by what it holds); False for anything that cannot
+    """A Rust-shaped archive (scripts/build/rust_smoke_archive.py's rule, by what it holds); False for anything that cannot
     be read, which this file's own run then reports as it always has."""
     try:
         with zipfile.ZipFile(archive) as bundle:
@@ -386,7 +386,7 @@ def conclude(before, failures, workspace):
 
 def main():
     archive, expected = Path(sys.argv[1]), sys.argv[2]
-    # From v0.6.27 the archive is Rust-shaped: it has no interpreter to drive, and build/rust_smoke_archive.py smokes it
+    # From v0.6.27 the archive is Rust-shaped: it has no interpreter to drive, and scripts/build/rust_smoke_archive.py smokes it
     # (the core, its programs and the tripwire, in scratch homes). Told by what it holds; anything else is smoked here.
     if _rust_shaped(archive):
         import rust_smoke_archive

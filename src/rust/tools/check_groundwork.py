@@ -8,7 +8,7 @@ It checks, and exits 1 with every finding if one fails:
   [profile.*] tables), because a config file and a profile belong to the workspace root they sit in;
 * tools/rustflags.sh repeats every rustflag of the config (RUSTFLAGS replaces the config's list whole);
 * nothing under src/rust/ names the advanced edition (D2: deleting src/advanced/ must change nothing the standard workspace
-  reads): the names the Python product's edition audit looks for (build/edition_audit.py: the advanced package, the skill
+  reads): the names the Python product's edition audit looks for (scripts/build/edition_audit.py: the advanced package, the skill
   and the sentinel), a crate `car-adv*` and the path `src/advanced/`. The word "advanced" alone is not a name: the tier
   "advanced" of the compatibility vocabulary, the logbook's sentences and src/gui/Brand.cs's comment hold it, as the Python
   product's standard files do;
@@ -142,17 +142,17 @@ def check_rustflags() -> None:
         if needle not in script:
             fail("tools/rustflags.sh lacks %s" % needle)
     # Seat crtfix: the C runtime is linked statically, so no shipped program imports VCRUNTIME140.dll (a clean Windows
-    # lacks it); build/rust_release.py refuses one that does.
+    # lacks it); scripts/build/rust_release.py refuses one that does.
     if "target-feature=+crt-static" not in flags:
         fail("src/rust/.cargo/config.toml does not link the C runtime statically (target-feature=+crt-static)")
 
 
 def advanced_names() -> tuple[tuple[str, ...], "re.Pattern[str]"]:
-    """What the standard workspace may not spell: the names `build/edition_audit.py` `check_names` looks for in the
+    """What the standard workspace may not spell: the names `scripts/build/edition_audit.py` `check_names` looks for in the
     standard archive - the advanced package's, the skill's and the sentinel's, as they are (one rule, read from the audit,
     not copied) - and the two ways Rust names the advanced edition: a crate `car-adv*` (`car_adv*` in a path of code) and
     the folder `src/advanced/` (a path dependency or a workspace member that reaches it)."""
-    sys.path.insert(0, str(ROOT / "build"))
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
     try:
         import edition_audit
     finally:
@@ -173,7 +173,7 @@ def names_advanced(line: str, strong: tuple[str, ...], rust: "re.Pattern[str]") 
 
 def allowed_names() -> dict:
     """The lines of the standard workspace that have to spell an advanced name, keyed by the file and the name, as
-    `build/edition_audit.py` ALLOWED keys its own: an allowance for one is no allowance for another, and one nothing uses
+    `scripts/build/edition_audit.py` ALLOWED keys its own: an allowance for one is no allowance for another, and one nothing uses
     fails. The one entry is car-policy's edition look (S2.2), which tells an installation's edition by whether the
     package's folder is there, as `edition.py` does - the line edition_audit allows `edition.py` itself. A standard
     binary that links it holds the package's name, so the audit's (d) will need the same allowance for the Rust core's

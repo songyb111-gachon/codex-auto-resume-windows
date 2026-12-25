@@ -10,7 +10,7 @@
   TypeError, tray/model.rs hashing first: REVIEW-surface N1), and `corner_coverage` of a NaN radius (ValueError in
   the reference, `int(math.ceil(nan))`; an empty corner in car-surface: N2). 7 cases differ.
 * ShippedInterpreterDiff - the same cases with the tag run by the interpreter the product ships (3.14; 3.14.10 is
-  bundled, build/make_release.py PYTHON_VERSION; Unicode 16.0 against 3.13's 15.1): `int()` reads the eight digit
+  bundled, scripts/build/make_release.py PYTHON_VERSION; Unicode 16.0 against 3.13's 15.1): `int()` reads the eight digit
   blocks Unicode 16 added (Garay, Ol Onal, ...), so "\\U0001e5f9\\U0001e5f5" (Ol Onal 8, 4) is a near-limit share
   of 84 used ("16% left") and car-surface, whose digits are car-machine's 3.13 table (pytext_tables.rs), says no
   share at all. 13 cases differ (S1's 6 and EdgeDiff's 7). Found with `py -3.14`; CAR_REVIEW8_PYTHON names another
