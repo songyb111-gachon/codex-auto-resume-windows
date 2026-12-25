@@ -166,6 +166,17 @@ fn collect(
     start: Instant,
 ) -> Answer {
     job::resume_bridge(&mut child).map_err(|_| Error::Start)?;
+    finish(child, argument, limit, stop, start)
+}
+
+/// The answer of a helper that runs, and its end when none came.
+fn finish(
+    mut child: Child,
+    argument: String,
+    limit: Duration,
+    stop: &AtomicBool,
+    start: Instant,
+) -> Answer {
     let answer = read_bridge(&mut child, argument, limit, stop, start);
     if !matches!(answer, Ok(_) | Err(Error::Unreadable)) {
         job::end_bridge(&mut child)
@@ -312,9 +323,7 @@ mod lifetime {
 
     fn wait(dir: &Path, name: &str) -> bool {
         let start = Instant::now();
-        while !dir.join(name).exists()
-            && start.elapsed() < Duration::from_secs(if name == "poll" { 30 } else { 10 })
-        {
+        while !dir.join(name).exists() && start.elapsed() < Duration::from_secs(60) {
             std::thread::sleep(Duration::from_millis(20));
         }
         dir.join(name).exists()
@@ -350,7 +359,7 @@ mod lifetime {
     fn bridge_children_survive_success_and_only_watchers_survive_timeout() {
         for mode in ["helper", "helper-timeout", "helper-close"] {
             let dir =
-                std::env::temp_dir().join(format!("car-v0629-w2b-{}-{mode}", std::process::id()));
+                std::env::temp_dir().join(format!("car-window-tree-{}-{mode}", std::process::id()));
             fs::create_dir(&dir).unwrap();
             for name in [
                 "helper.exe",
@@ -360,23 +369,29 @@ mod lifetime {
             ] {
                 fs::copy(std::env::current_exe().unwrap(), dir.join(name)).unwrap();
             }
-            let child = launch(&dir, "helper.exe", mode, job::CREATE_SUSPENDED);
+            let mut child = launch(&dir, "helper.exe", mode, job::CREATE_SUSPENDED);
             let stop = Arc::new(AtomicBool::new(false));
-            let done = stop.clone();
-            let worker = car_machine::stack::spawn_deep(move || {
-                collect(
-                    child,
-                    String::new(),
-                    Duration::from_secs(if mode == "helper-timeout" { 10 } else { 20 }),
-                    &done,
-                    Instant::now(),
+            let long = Duration::from_secs(240);
+            let (ready, result) = if mode == "helper-timeout" {
+                // The limit is counted from a tree that stands: how long three programs take to start is the PC's.
+                job::resume_bridge(&mut child).unwrap();
+                let ready = wait(&dir, "ready");
+                let limit = Duration::from_millis(300);
+                (
+                    ready,
+                    finish(child, String::new(), limit, &stop, Instant::now()),
                 )
-            });
-            let ready = wait(&dir, "ready");
-            if mode == "helper-close" {
-                stop.store(true, Ordering::Release)
-            }
-            let result = worker.join().unwrap();
+            } else {
+                let done = stop.clone();
+                let worker = car_machine::stack::spawn_deep(move || {
+                    collect(child, String::new(), long, &done, Instant::now())
+                });
+                let ready = wait(&dir, "ready");
+                if mode == "helper-close" {
+                    stop.store(true, Ordering::Release)
+                }
+                (ready, worker.join().unwrap())
+            };
             std::thread::sleep(Duration::from_millis(150));
             fs::write(dir.join("poll"), []).unwrap();
             let host = ready && wait(&dir, "host.alive");

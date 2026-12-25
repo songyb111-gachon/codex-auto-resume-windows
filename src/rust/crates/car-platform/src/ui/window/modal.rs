@@ -200,7 +200,8 @@ impl Modal {
     }
     pub fn fade(&self, alpha: u8) -> Drawn<()> {
         self.dialog.fade(alpha)?;
-        if let Some(v) = self.veil.borrow().clone() {
+        let veil = self.veil.borrow().clone();
+        if let Some(v) = veil {
             let _ = v.draw(alpha);
         }
         Ok(())
@@ -213,7 +214,9 @@ impl Modal {
         } else {
             Show::Normal
         });
-        if let Some(v) = self.veil.borrow().clone() {
+        // Moving a window tells it at once, and what is told may hide the dialog: nothing stays borrowed meanwhile.
+        let veil = self.veil.borrow().clone();
+        if let Some(v) = veil {
             let _ = v.behind(&self.dialog);
         }
         self.dialog.flush_frame(true, false);
