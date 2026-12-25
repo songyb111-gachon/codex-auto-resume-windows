@@ -1,0 +1,535 @@
+//! ShareAdvanced, the two independently moving surfaces and fixed command row.
+use crate::{model::*, page::Features};
+use car_machine::json::{Map, Value};
+use car_platform::ui::window::{Event, Pointer, Press};
+use car_ui::{
+    access::Act,
+    controls::{By, Control, Focus, Input, Key as ButtonKey, Where, button::Weight, chip::Chip},
+    layout::{Edges, Kind, Place, Style},
+    list::{Column, List, Row, providers::Part},
+    scroll::Wheel,
+    theme::{Role, Token},
+    tree::{Change, NodeId as Id, Widget},
+};
+use car_window::{
+    display::{object, text},
+    header::Card,
+    page::{Effect, Key, Label, View},
+};
+// The host lays out the measured command row and gives the rest to a
+// leaf slot. Like the shell's own slots, its children get exactly that
+// rectangle. Their natural heights must never push the commands off screen.
+pub fn fit(
+    tree: &mut car_ui::tree::Tree,
+    nodes: &car_window::page::Nodes,
+    room: car_ui::tree::Room,
+    m: car_ui::layout::Measuring<'_>,
+) {
+    let Some(split) = nodes.id("advanced.split") else {
+        return;
+    };
+    let Some(holder) = tree.holder(split) else {
+        return;
+    };
+    let mut at = tree.pixels(holder);
+    if at.h <= 0 || at.w <= 0 || tree.pixels(split) == at {
+        return;
+    }
+    if room.flow == car_ui::layout::Flow::RightToLeft {
+        at.x = room.width - at.x - at.w
+    }
+    tree.arrange_slots(room, m, &[(split, at)]);
+}
+pub const LIST: Key = "advanced.list";
+const COMMANDS: [Key; 4] = ["turn_on", "watch", "turn_off", "all_off"];
+pub fn column(gap: f32) -> Style {
+    Style::of(Kind::Column {
+        gap,
+        place: Place::Fill,
+    })
+}
+pub fn wrap() -> Style {
+    Style::of(Kind::Wrap {
+        gap: 9.,
+        line_gap: 6.,
+    })
+}
+pub fn group(v: &mut View<'_>, p: Id, s: Style) -> Id {
+    v.tree.add(p, s, None).unwrap()
+}
+pub fn put(v: &mut View<'_>, p: Id, s: Style, w: impl Widget) -> Id {
+    v.tree.add(p, s, Some(Box::new(w))).unwrap()
+}
+pub fn card(v: &mut View<'_>, p: Id, title: String) -> Id {
+    let id = put(v, p, column(0.).pad(Edges::of(16., 18.)), Card);
+    put(
+        v,
+        id,
+        Style::default(),
+        Label::new(title, Role::Title, Token::Ink),
+    );
+    group(v, id, Style::default().least(0., 10.));
+    id
+}
+pub fn line(v: &mut View<'_>, p: Id, s: String, token: Token) {
+    if s.is_empty() {
+        return;
+    }
+    let b = group(
+        v,
+        p,
+        column(0.)
+            .pad(Edges {
+                top: 2.,
+                bottom: 8.,
+                ..Edges::default()
+            })
+            .widest(600.),
+    );
+    put(v, b, Style::default(), crate::wrap::Prose::new(s, token));
+}
+pub fn caption(v: &mut View<'_>, p: Id, s: String) {
+    let b = group(
+        v,
+        p,
+        column(0.).pad(Edges {
+            top: 10.,
+            bottom: 4.,
+            ..Edges::default()
+        }),
+    );
+    put(
+        v,
+        b,
+        Style::default(),
+        Label::new(s, Role::Heading, Token::Ink),
+    );
+}
+pub fn fact(v: &mut View<'_>, p: Id, key: String, value: String) {
+    let row = group(
+        v,
+        p,
+        Style::of(Kind::Row {
+            gap: 12.,
+            place: Place::Centre,
+        })
+        .pad(Edges::of(4., 0.)),
+    );
+    put(
+        v,
+        row,
+        Style::default().grow(1),
+        Label::new(key, Role::Body, Token::Secondary),
+    );
+    put(
+        v,
+        row,
+        Style::default(),
+        Label::new(value, Role::Body, Token::Ink),
+    );
+}
+fn at<'a>(v: &View<'a>, id: Id) -> Where<'a> {
+    Where {
+        clock: v.clock,
+        flow: v.room.flow,
+        scale: v.room.scale,
+        rect: v.tree.rect(id),
+    }
+}
+impl Features {
+    fn list(&self, v: &mut View<'_>, p: Id) {
+        let c = &self.c;
+        let m = v.measure;
+        let rows: Vec<_> = c
+            .rows()
+            .map(|r| {
+                let id = get(r, "id");
+                let mut row = Row::new(id, vec![c.name(id), c.state(r)]);
+                row.chip = Some(match get(r, "state") {
+                    "armed" => Token::Success,
+                    "shadow" => Token::Waiting,
+                    _ => Token::Paused,
+                });
+                row
+            })
+            .collect();
+        let width = |s: &str| {
+            Label::new(s, Role::Body, Token::Ink)
+                .one_line()
+                .widths(&m)
+                .ideal
+                + 14.
+        };
+        let mut needed = 16.;
+        let cols = [("col_feature", 220), ("col_state", 120)]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (key, weight))| {
+                let title = c.w(key);
+                let min = width(&title).max(48.);
+                let widest = rows
+                    .iter()
+                    .map(|row| {
+                        if i == 1 {
+                            Chip::new(&row.cells[i], Token::Ink).widths(&m).ideal + 14.
+                        } else {
+                            width(&row.cells[i])
+                        }
+                    })
+                    .fold(0., f32::max);
+                needed += min.max(widest);
+                Column::new(&title, weight, min, widest)
+            })
+            .collect();
+        let rail = needed
+            .max((v.room.width as f32 / m.scale - 33.) * 0.375)
+            .min(360.);
+        let mut list = List::new(
+            c.w("nav"),
+            cols,
+            List::header_height(&m),
+            m.measure.font_height(Role::Body.style(m.text)),
+        );
+        list.locale = v.locale.into();
+        let box_id = put(
+            v,
+            p,
+            column(0.).pad(Edges::all(8.)).least(rail, 0.).widest(rail),
+            Card,
+        );
+        let id = put(v, box_id, Style::default().grow(1), list);
+        v.nodes.name(LIST, id);
+        v.nodes.stops.push(id);
+        let place = at(v, id);
+        v.tree.change::<List>(id, |l| {
+            l.replace(place, rows);
+            if c.row().is_some() {
+                l.perform(place, Some(&Part::Row(c.open.clone())), Act::Choose);
+            }
+            Some(Change::Size)
+        });
+    }
+    pub fn build_frame(&self, v: &mut View<'_>) {
+        let c = &self.c;
+        v.tree.set_style(v.host, column(0.));
+        let viewport = group(v, v.host, Style::default().grow(1));
+        let detail = group(
+            v,
+            viewport,
+            Style::of(Kind::Row {
+                gap: 0.,
+                place: Place::Fill,
+            }),
+        );
+        v.nodes.name("advanced.split", detail);
+        self.list(v, detail);
+        let scroll = group(
+            v,
+            detail,
+            Style::of(Kind::Page)
+                .pad(Edges {
+                    start: 16.,
+                    top: 6.,
+                    end: 17.,
+                    bottom: 17.,
+                })
+                .grow(1),
+        );
+        v.nodes.name("advanced.scroll", scroll);
+        v.nodes.scroll = Some(scroll);
+        let stack = group(v, scroll, column(14.));
+        if let Some(m) = c.row() {
+            self.cards(v, stack, m)
+        } else {
+            let head = card(v, stack, c.w("nav"));
+            line(
+                v,
+                head,
+                if c.words.is_empty() {
+                    v.word("status.loading")
+                } else if c.list.is_empty() {
+                    c.w("unavailable")
+                } else {
+                    c.w("choose")
+                },
+                Token::Secondary,
+            );
+        }
+        let bar = group(
+            v,
+            v.host,
+            wrap().pad(Edges {
+                top: 10.,
+                ..Edges::default()
+            }),
+        );
+        if !c.words.is_empty() {
+            for k in COMMANDS {
+                v.button(bar, k, &c.w(k), Weight::Plain);
+            }
+        }
+        if !self.note.is_empty() {
+            put(
+                v,
+                bar,
+                Style::default(),
+                Label::new(&self.note, Role::Body, Token::Secondary),
+            );
+        }
+        put(v, v.host, Style::default(), self.fields.layer.clone());
+    }
+    pub fn update_frame(&mut self, v: &mut View<'_>) {
+        fit(v.tree, v.nodes, v.room, v.measure);
+        // Commands with a live predicate are updated below. Other buttons
+        // that were disabled when built stay out of the tab order.
+        for i in 0..v.nodes.buttons.len() {
+            let id = v.nodes.buttons[i];
+            if v.nodes.stops.contains(&id)
+                && v.nodes.key(id).is_some_and(|k| {
+                    !COMMANDS.contains(&k) && !matches!(k, "report.send" | "fleet.save")
+                })
+            {
+                v.enable(id, true);
+            }
+        }
+        if let Some(id) = v.nodes.id("report.send") {
+            v.enable(id, self.send_ready())
+        }
+        if let Some(id) = v.nodes.id("fleet.save")
+            && let Some(m) = self.c.cards.get("advanced-fleet")
+        {
+            v.enable(id, self.fleet_ready(m));
+        }
+        for k in COMMANDS {
+            if let Some(id) = v.nodes.id(k) {
+                v.enable(id, self.c.allowed(k));
+            }
+        }
+        let Some(id) = v.nodes.id(LIST) else { return };
+        let place = at(v, id);
+        let focus = v.nodes.focused == Some(id);
+        if place.rect.h > 0. && self.reveal {
+            self.reveal = false;
+            v.tree.change::<List>(id, |l| {
+                l.reveal_selection(place);
+                Some(Change::Look)
+            });
+            if let Some(scroll) = v.nodes.scroll {
+                // Book restores before our inner viewport has its extents.
+                let y = if self.scroll_top {
+                    0
+                } else {
+                    (self.last_y * v.room.scale).round_ties_even() as i32
+                };
+                v.tree.scroll(scroll, |p| p.jump(y));
+                self.scroll_top = false;
+            }
+        }
+        if place.rect.h > 0.
+            && let Some(scroller) = v.nodes.scroll.and_then(|s| v.tree.page(s))
+        {
+            self.last_y = scroller.target() as f32 / v.room.scale;
+        }
+        v.tree.change::<List>(id, |l| {
+            if (l.touch().press().focus() != Focus::Away) == focus {
+                return None;
+            }
+            l.handle(
+                place,
+                if focus {
+                    Input::Focus(By::Keyboard)
+                } else {
+                    Input::Blur
+                },
+            )
+            .change
+        });
+    }
+    fn cards(&self, v: &mut View<'_>, p: Id, m: &Map) {
+        let c = &self.c;
+        let id = c.open.as_str();
+        let head = card(v, p, c.name(id));
+        fact(v, head, c.w("col_state"), c.state(m));
+        c.anchor(v, head, m);
+        if matches!(get(m, "stored"), "" | "off")
+            && matches!(get(m, "by"), "tripwire" | "engine_change")
+        {
+            let why = c.w(&format!("tripped.{}", get(m, "reason")));
+            line(
+                v,
+                head,
+                if why.is_empty() { c.w("tripped") } else { why },
+                Token::Accent,
+            );
+        }
+        c.keep(v, head, m);
+        if let Some(key) = c.policy() {
+            line(v, head, c.w(key), Token::Accent);
+        }
+        if let Some(s) = c.statement() {
+            line(v, head, c.check(s), Token::Ink);
+            line(v, head, c.tried(s, v.data), Token::Ink);
+            if let Some(w) = object(s, "warnings")
+                && maps(w, "items").next().is_some()
+            {
+                caption(v, head, text(w, "title").unwrap_or("Warnings").into());
+                for row in maps(w, "items") {
+                    line(
+                        v,
+                        head,
+                        text(row, "text")
+                            .unwrap_or_else(|| get(row, "warning"))
+                            .into(),
+                        Token::Ink,
+                    );
+                }
+                line(v, head, get(w, "note").into(), Token::Secondary);
+            }
+            if c.log_query().is_some() {
+                crate::keep_on::button(v, head, "feature.logs", &v.word("logs.view"), true);
+            }
+            let about = card(v, p, c.w("about"));
+            for f in maps(s, "fields").filter(|f| !get(f, "text").is_empty()) {
+                caption(v, about, get(f, "title").into());
+                line(v, about, get(f, "text").into(), Token::Ink);
+            }
+            let names = c.names(&ids(m, "requires"));
+            if !names.is_empty() {
+                line(
+                    v,
+                    about,
+                    c.fill("requires", "names", names),
+                    Token::Secondary,
+                );
+            }
+        } else if c.unread.contains(id) {
+            if c.log_query().is_some() {
+                crate::keep_on::button(v, head, "feature.logs", &v.word("logs.view"), true);
+            }
+            let about = card(v, p, c.w("about"));
+            line(v, about, c.w("statement_unavailable"), Token::Secondary);
+        }
+        self.report_card(v, p, m);
+        let limits = card(v, p, c.w("limits"));
+        let special = match id {
+            "compat_report" => Some(c.w("action_limits")),
+            "long_reset_message" => Some(c.fill("long_limits", "n", 2000)),
+            "window_anchor" => Some(c.w("anchor_limits")),
+            "usage_pause" => Some(c.w("pause_limits")),
+            _ => None,
+        };
+        if let Some(s) = special {
+            line(v, limits, s, Token::Secondary)
+        } else if get(m, "kind") != "action" {
+            for k in ["per_day", "per_conversation"] {
+                let value = object(m, "ceilings")
+                    .filter(|o| matches!(o.get(k), Some(Value::Int(_) | Value::Float(_))))
+                    .map_or_else(|| "-".into(), |o| int(o, k).to_string());
+                fact(v, limits, c.w(k), value);
+            }
+            if m.get("sends") == Some(&Value::Bool(false))
+                && !matches!(id, "usage_wrap_up" | "keep_going" | "empty_response")
+            {
+                line(v, limits, c.w("nominal"), Token::Secondary);
+            }
+        }
+        self.limits(v, limits);
+        c.waiting(v, p, m);
+        self.courier_card(v, p);
+        self.analytics_card(v, p);
+        c.account(v, p);
+        self.saved_accounts(v, p, m);
+        self.fleet_card(v, p, m);
+        self.remote_card(v, p, m);
+        self.options(v, p);
+        self.rules(v, p, m);
+    }
+    pub fn list_input(
+        &mut self,
+        e: &Event,
+        _key: Option<Key>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) -> bool {
+        let Some(id) = v.nodes.id(LIST) else {
+            return false;
+        };
+        let pos = at(v, id);
+        let focus = v.nodes.focused == Some(id);
+        let mut chosen = None;
+        let mut used = true;
+        v.tree.change::<List>(id, |l| {
+            match *e {
+                Event::Pointer(Pointer::Down {
+                    at,
+                    press: Press::Left,
+                    ..
+                }) if pos.rect.contains(at) => {
+                    self.held = true;
+                    out.push(Effect::Focus(LIST));
+                    out.push(Effect::Capture(true));
+                    l.handle(pos, Input::Down(at));
+                }
+                Event::Pointer(Pointer::Moved(at)) if self.held || pos.rect.contains(at) => {
+                    l.handle(pos, Input::Move(at));
+                }
+                Event::Pointer(Pointer::Up {
+                    at,
+                    press: Press::Left,
+                }) if self.held => {
+                    self.held = false;
+                    out.push(Effect::Capture(false));
+                    l.handle(pos, Input::Up(at));
+                }
+                Event::Pointer(Pointer::Wheel {
+                    at,
+                    notches,
+                    across,
+                    ..
+                }) if pos.rect.contains(at) => {
+                    used = l.wheel(
+                        pos,
+                        (120. * notches).round() as i32,
+                        Wheel::Lines(3),
+                        across,
+                    );
+                }
+                Event::Focus(false) | Event::Uncaptured if self.held => {
+                    self.held = false;
+                    l.handle(pos, Input::Lost);
+                    used = false;
+                }
+                Event::Text(ch) if focus && !ch.is_whitespace() => {
+                    l.letter(pos, ch);
+                }
+                Event::Key(k) if focus && k.down && matches!(k.code, 32..=40) => {
+                    if k.code == 33 || k.code == 34 {
+                        l.page_with(pos, k.code == 34, k.held.control);
+                    } else {
+                        use ButtonKey::*;
+                        let key = match k.code {
+                            32 => Space,
+                            35 => End,
+                            36 => Home,
+                            37 => Left,
+                            38 => Up,
+                            39 => Right,
+                            _ => Down,
+                        };
+                        l.modified(pos, key, k.held.control, k.held.shift);
+                    }
+                }
+                _ => {
+                    used = false;
+                    return None;
+                }
+            }
+            chosen = l.selected().map(|r| r.key.clone());
+            Some(Change::Look)
+        });
+        if let Some(s) = chosen {
+            self.open(s, out)
+        }
+        used
+    }
+}

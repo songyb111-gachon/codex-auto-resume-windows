@@ -198,6 +198,17 @@ def edges() -> dict:
 
 
 class PlacementTests(unittest.TestCase):
+    def test_window_is_separate_from_the_engine_and_its_split(self):
+        import tomllib
+        window = CRATE.parents[1] / "car-adv-window"
+        manifest = tomllib.loads((window / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(set(manifest["dependencies"]), {
+            "car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"})
+        for source in (window / "src").rglob("*.rs"):
+            with self.subTest(source=source):
+                self.assertNotRegex(code(source), r"\b(?:car_adv(?!_window::)(?:_\w+)?|windows)::")
+
+
     def test_every_module_is_on_one_item(self):
         unplaced = sorted(module for module in modules() if item_of(module) not in STACK.ITEMS)
         self.assertEqual(unplaced, [], "place each in PLACED (or give it a Python twin's path)")

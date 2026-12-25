@@ -127,6 +127,7 @@ STANDARD_GRAPH = {
 }
 ADVANCED_GRAPH = {
     "car-adv": set(LIBS),
+    "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     "car-adv-host": {"car-adv", "car-host", "car-platform", "car-policy"},
 }
@@ -142,7 +143,7 @@ RANK = {
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-adv": 6,
-    "car-adv-bin": 7, "car-adv-host": 7, "car-harness": 7,
+    "car-adv-bin": 7, "car-adv-host": 7, "car-adv-window": 7, "car-harness": 7,
 }
 DEV_ONLY = {"car-harness"}
 # What the engine must not reach, by name in its manifest and its source (B17: no sqlite3, ctypes, subprocess).

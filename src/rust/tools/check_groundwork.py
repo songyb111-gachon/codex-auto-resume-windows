@@ -92,6 +92,8 @@ STANDARD = {
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED = {
     "car-adv": set(LIBS),
+    # The edition window reads the bridge. No edge into the edition engine.
+    "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     # S6.2b: the advanced factory's plug is a `car_policy::plug::Plug` (plug.py's AdvancedPlug), handed car-host as a Guarded
