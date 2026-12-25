@@ -1,0 +1,240 @@
+use super::*;
+use crate::{
+    bridge::{Error, Mode},
+    data::tests::golden,
+    hero::word,
+    page::{Book, Fact},
+    pages::{
+        STANDARD,
+        statistics::audit::{check, matrix, mount, update},
+    },
+};
+use car_machine::json;
+use car_surface::wire::Reply;
+use car_ui::{controls::Control, tree::Widget};
+
+fn start() -> Data {
+    let mut d = Data::new();
+    d.drain();
+    d.still_shift = Some(0.);
+    d.now = 1800000000.;
+    d.show("diagnostics", 0);
+    d
+}
+fn deliver(d: &mut Data, r: Read, body: &str) {
+    d.complete(
+        r,
+        Ok(Reply::read(json::from_str(body).unwrap()).unwrap()),
+        0,
+    );
+}
+const CHANGED: &str = r#"{"ok":true,"status":{"version":"0.6.29-beta.3","enabled":false,"watcher_running":false,"startup_enabled":true,"upgrade_pending":true,"managed":["DisableAutoResume","DisableUpdateCheck"],"watcher":{"memory_peak":1,"memory_now":1048577,"ended":"memory_guard","ended_at":1799999880,"engine_state":"unknown","self_check":{"blocked":"recovery_blocked:held_elsewhere","unknown_error":{"code":"responseStreamConnectionFailedOnRetry","count":999999},"unknown_label":{"text":"Example label"},"layout_untested":"123456.123456.123456-beta.999","updated_from":"123456.123456.123456-beta.999"}}},"week":{},"history":[],"pending":[]}"#;
+fn full(d: &mut Data) {
+    deliver(d, Read::Dashboard, CHANGED);
+    deliver(
+        d,
+        Read::Access,
+        r#"{"ok":true,"result":{"access":"shared"}}"#,
+    );
+    deliver(
+        d,
+        Read::Plugin,
+        r#"{"ok":true,"result":{"matches":false,"copy":"standard"}}"#,
+    );
+    deliver(
+        d,
+        Read::Host,
+        r#"{"ok":true,"result":{"bridge":{"state":"inside","app":"Example B"},"watcher":{"state":"inside","app":"Example A"}}}"#,
+    );
+}
+#[test]
+fn four_reads_in_order_no_live_check_and_no_pile_up() {
+    let mut d = start();
+    let reads = [
+        Read::Plugin,
+        Read::Access,
+        Read::Host,
+        Read::Compatibility,
+        Read::Dashboard,
+    ];
+    for (r, c) in d.drain() {
+        assert_eq!(c, crate::bridge::Call::read(r.command()))
+    }
+    d.f5();
+    assert!(d.drain().is_empty());
+    for r in reads {
+        d.complete(r, golden(r.command()), 0)
+    }
+    assert!(!d.busy.waiting());
+    d.show("diagnostics", 1);
+    assert_eq!(
+        d.drain().iter().map(|(r, _)| *r).collect::<Vec<_>>(),
+        &reads[..4]
+    );
+    for r in reads {
+        d.complete(r, Err(Error::Lost), 1)
+    }
+    d.f5();
+    assert_eq!(
+        d.drain().iter().map(|(r, _)| *r).collect::<Vec<_>>(),
+        [
+            Read::Dashboard,
+            Read::Plugin,
+            Read::Access,
+            Read::Host,
+            Read::Compatibility
+        ]
+    );
+}
+#[test]
+fn health_words_preserve_only_reported_facts() {
+    let mut d = start();
+    full(&mut d);
+    let mut h = Health::default();
+    let read = |h: &mut Health, d: &Data| {
+        h.read(
+            &Words {
+                locale: "en",
+                data: d,
+            },
+            None,
+            &Default::default(),
+        )
+    };
+    read(&mut h, &d);
+    assert_eq!(h.values[0], "v0.6.29-beta.3");
+    assert_eq!(h.values[7..9], ["2 MB", "2 MB"]);
+    assert!(h.values[1].contains("07:58"));
+    assert!(h.values[4].ends_with("(DisableAutoResume, DisableUpdateCheck)"));
+    assert_eq!(h.values[6], word("en", "diag.update_managed"));
+    assert!(h.notes.iter().all(|s| !s.is_empty()));
+    assert_eq!(h.notes[4].lines().count(), 5);
+    assert!(h.notes[4].contains("Example label"));
+    assert_eq!(h.values[11].lines().count(), 2);
+    assert!(h.notes[3].contains("Example A"));
+    deliver(
+        &mut d,
+        Read::Dashboard,
+        r#"{"ok":true,"status_error":"x","pending":[],"history":[],"week":{}}"#,
+    );
+    let prior = h.clone();
+    read(&mut h, &d);
+    assert_eq!(h, prior);
+    d.complete(Read::Dashboard, Err(Error::Lost), 2);
+    read(&mut h, &d);
+    assert_eq!(h.values[1], word("en", "diag.unknown"));
+    assert_eq!(h.values[10], "-");
+    for r in READS {
+        d.complete(r, golden(r.command()), 3)
+    }
+    d.complete(Read::Dashboard, golden("dashboard"), 3);
+    read(&mut h, &d);
+    assert!(h.values[8].is_empty());
+    assert_eq!(h.values[11], word("en", "diag.no"));
+    assert!(h.notes[1..4].iter().all(String::is_empty));
+}
+#[test]
+fn start_uses_the_header_status_once_and_tools_keep_their_own_questions() {
+    let mut d = start();
+    d.drain();
+    full(&mut d);
+    let mut book = Book::default();
+    book.page(STANDARD[4]);
+    for key in [
+        "action.pick_version",
+        "action.stop_watcher",
+        "action.stop_watcher",
+    ] {
+        book.deliver("diagnostics", Message::Press(key), &d);
+        book.flush(&mut d, 0);
+    }
+    let mut calls = d.drain();
+    assert_eq!(calls.len(), 1);
+    let (Read::Page(id), call) = calls.pop().unwrap() else {
+        panic!()
+    };
+    assert_eq!(call.command, "start-watcher");
+    assert_eq!(call.mode, Mode::Once);
+    book.reply(id, golden("start-watcher"), &mut d);
+    book.flush(&mut d, 1);
+    assert_eq!(d.drain()[0].0, Read::Status);
+    d.complete(Read::Status, golden("status"), 2);
+    assert!(!stopped(&d));
+    let mut out = vec![];
+    for i in [5, 6, 7, 8, 9] {
+        book.page(STANDARD[4])
+            .receive(Message::Press(BUTTONS[i]), &d, &mut out)
+    }
+    assert!(matches!(
+        &out[..],
+        [
+            Effect::Tool("logs", _),
+            Effect::Tool("demo", _),
+            Effect::Tool("detection-check", _),
+            Effect::Tool("own-report", _)
+        ]
+    ));
+}
+#[test]
+fn the_host_and_state_folder_facts_explain_only_a_reported_problem() {
+    let mut d = start();
+    let mut h = Health::default();
+    for (ws, bs, key, note) in [
+        ("outside", "outside", "diag.no", false),
+        ("not_running", "outside", "diag.no", false),
+        ("outside", "unknown", "diag.unknown", false),
+        ("inside", "unknown", "diag.host_app.watcher", true),
+        ("outside", "inside", "diag.host_app.window", true),
+        ("inside", "inside", "diag.host_app.both", true),
+    ] {
+        deliver(
+            &mut d,
+            Read::Host,
+            &format!(
+                r#"{{"ok":true,"result":{{"bridge":{{"state":"{bs}","app":"Example"}},"watcher":{{"state":"{ws}","app":"Example"}}}}}}"#
+            ),
+        );
+        for access in ["codex_sandbox", "owner_only", "shared", "unknown"] {
+            deliver(
+                &mut d,
+                Read::Access,
+                &format!(r#"{{"ok":true,"result":{{"access":"{access}"}}}}"#),
+            );
+            let w = Words {
+                locale: "en",
+                data: &d,
+            };
+            h.read(&w, Some("test"), &Default::default());
+            assert_eq!(h.values[11], w.field(key, "app", "Example"));
+            assert_eq!(!h.notes[3].is_empty(), note);
+            assert_eq!(h.values[9], w.s(&format!("diag.state_access.{access}")));
+            assert_eq!(!h.notes[2].is_empty(), access == "shared");
+            assert_eq!(h.values[6], "test")
+        }
+    }
+}
+#[test]
+fn diagnostics_audit_all_catalogs_lights_designs_scales_and_changes() {
+    matrix(|l, skin, _| {
+        let mut d = start();
+        let (mut s, mut b) = mount(l, &d);
+        let id = s.nodes.id("diag.watcher").unwrap();
+        let wait = s.tree.get::<Fact>(id).unwrap().wait.clone();
+        assert!(wait.borrow().waiting());
+        check(&s, l, skin);
+        full(&mut d);
+        update(&mut s, &mut b, l, &d);
+        check(&s, l, skin);
+        assert!(!wait.borrow().waiting());
+        let button = |key| {
+            s.tree
+                .get::<Spoken<Button>>(s.nodes.id(key).unwrap())
+                .unwrap()
+        };
+        assert_eq!(button(BUTTONS[4]).name(), word(l.locale, "action.start"));
+        assert!(!button(BUTTONS[2]).0.touch().is_ready());
+        assert!(!button(BUTTONS[7]).0.touch().is_ready());
+        assert!(s.tree.page(s.page).unwrap().extents().overflows());
+        assert!(s.tree.pixels(s.nodes.id("diag.memory_now").unwrap()).h > 0);
+    });
+}
