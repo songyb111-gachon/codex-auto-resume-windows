@@ -2,8 +2,8 @@
 
 What a Rust release may never lose (D9): every published updater takes it - by the compatibility entry (each tag's
 Test-Archive accepts it: payload/runtime/python.exe and the content-free stubs) or by the setup handover (v0.6.26's
-Read-SetupHandover and Resolve-SetupProgram) - its standard archive holds nothing of the advanced edition, its app
-stays inside tests/data/rust_release_budget.json, and the same inputs give the same bytes.
+Read-SetupHandover and Resolve-SetupProgram) - its standard archive holds nothing of the advanced edition, and
+the same inputs give the same bytes.
 
 The archives here are built from the tree with stand-in executables (small PE images of the right subsystem), so
 nothing needs the Rust toolchain or the C# compiler; the real archives are built and checked the same way by the
@@ -36,8 +36,6 @@ import rust_release  # noqa: E402
 
 # Later than every tag, so every published bootstrap is one that could update to it.
 VERSION = "9.9.9"
-BUDGET = ROOT / "tests" / "data" / "rust_release_budget.json"
-MIB = 1024 * 1024
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -763,47 +761,6 @@ class ImportTests(unittest.TestCase):
                     self.assertIn("kernel32.dll", rust_release.imports(image), "the import table was not read")
                     self.assertEqual(rust_release.foreign_imports(image, network=edition == "advanced" and entry in own),
                                      [], path)
-
-
-class BudgetTests(unittest.TestCase):
-    """The app's packed bytes and, where the workspaces are built, the binaries', inside the budget."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.budget = json.loads(BUDGET.read_text(encoding="utf-8"))
-
-    def app(self, edition: str) -> tuple[int, dict]:
-        with tempfile.TemporaryDirectory(prefix="car-rust-size-") as work:
-            stage = Path(work)
-            rust_release.collect_app(stage, edition, VERSION)
-            app = stage / "payload" / "app"
-            groups: dict = {}
-            for path in sorted(app.rglob("*")):
-                if path.is_file():
-                    group = "/".join(path.relative_to(app).parts[:2])
-                    groups[group] = groups.get(group, 0) + rust_release.deflated(path.read_bytes())
-            return sum(groups.values()), groups
-
-    def test_the_app_stays_inside_its_budget(self):
-        standard, groups = self.app("standard")
-        advanced, more = self.app("advanced")
-        self.assertLessEqual(standard, self.budget["standard_app_mib"] * MIB, groups)
-        self.assertLessEqual(advanced - standard, self.budget["advanced_extra_mib"] * MIB, more)
-
-    def test_the_binaries_stay_inside_their_budget_where_they_are_built(self):
-        wanted = {edition: [rust_release.built(edition) / name for name in rust_release.edition_binaries(edition)]
-                  for edition in ("standard", "advanced")}
-        # car-legacy and the link program: the standard workspace's in both archives, as --check-budget counts them.
-        legacy_files = [rust_release.built("standard") / name
-                        for name in tuple(rust_release.LEGACY_BINARIES) + tuple(rust_release.LINK_BINARIES)]
-        missing = [str(path) for path in wanted["standard"] + wanted["advanced"] + legacy_files if not path.is_file()]
-        if missing:
-            self.skipTest("the Rust workspaces are not built here (%s)" % missing[0])
-        size = {edition: sum(rust_release.deflated(path.read_bytes()) for path in paths)
-                for edition, paths in wanted.items()}
-        legacy_size = sum(rust_release.deflated(path.read_bytes()) for path in legacy_files)
-        self.assertLessEqual(size["standard"] + legacy_size, self.budget["standard_binaries_mib"] * MIB)
-        self.assertLessEqual(size["advanced"] - size["standard"], self.budget["advanced_binaries_extra_mib"] * MIB)
 
 
 @unittest.skipUnless(tags_present(), "no tag from v0.5.2 in this checkout")

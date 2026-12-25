@@ -256,9 +256,8 @@ is. In the Python archive, the bundled runtime is trimmed to `scripts/build/runt
 `scripts/build/runtime_check.py` under what is left, which imports every staged module and reads every import
 statement of the staged code and of the kept standard library. After moving to a new Python the build
 stops until `python` and `sha256` in that list are changed, and then that check names each import the
-list cuts that nobody has read. The app's packed size is held to `tests/data/release_budget.json`,
-and the Rust archives' app and binaries to `tests/data/rust_release_budget.json`
-(`scripts/build/rust_release.py --check-budget`): raise a number there when a feature earns it.
+list cuts that nobody has read. The archives have no size limit. Each release run says what their app
+and binaries weigh (`scripts/build/rust_release.py --weigh`), so growth is seen.
 
 The last drives the archive's own bytes: it extracts the ZIP and runs what is inside it against
 a state directory that exists only for that run. From v0.6.27 it hands a Rust-shaped archive to

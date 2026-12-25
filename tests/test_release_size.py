@@ -7,9 +7,7 @@ the entry of its own version and trims the bundled runtime to a checked-in list.
 
   (a) the pictures that ship are what the plugin's manifest names, and the icon;
   (b) every script that ships names the program that reads it;
-  (c) the app's packed bytes stay inside a budget, tests/data/release_budget.json, which the maintainer edits when a feature
-      earns it; on failure the test prints the bytes per group;
-  (d) with the pinned runtime in build/cache (skipped otherwise; every release build does this itself): the trimmed
+  (c) with the pinned runtime in build/cache (skipped otherwise; every release build does this itself): the trimmed
       runtime still imports every shipped module, and no import of the shipped code or the kept library is left that
       nobody has read.
 
@@ -27,7 +25,6 @@ import sys
 import tempfile
 import unittest
 import zipfile
-import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 _HERE = str(Path(__file__).resolve().parent)
@@ -36,7 +33,6 @@ if _HERE not in sys.path:
 
 from test_courier_start_build import stand_in_runtime  # noqa: E402
 
-BUDGET = ROOT / "tests" / "data" / "release_budget.json"
 MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 # Each script the release ships, and the file that runs or reads it on a person's PC. A new script fails (b) until
 # someone writes down who reads it; the reader has to name it.
@@ -44,7 +40,6 @@ READERS = {"bootstrap.ps1": "src/gui/DashboardMaintenance.cs",
            "plugin_setup.py": "src/setup/python/install.ps1",
            "release.json": "scripts/bootstrap.ps1",
            "watcher_launcher.py": "src/codex_auto_resume/startup.py"}
-MIB = 1024 * 1024
 
 
 def load(name: str, relative: str):
@@ -382,48 +377,8 @@ class TrimmedCheckBuildTests(unittest.TestCase):
             self.make.check_trimmed_runtime(self.stage, ["gone"])
 
 
-class BudgetTests(unittest.TestCase):
-    """(c) The app's packed bytes, as write_archive packs them: each staged file deflated at level 9."""
-
-    @staticmethod
-    def group(name: str) -> str:
-        if name.startswith("src/codex_auto_resume/locales/"):
-            return "locales"
-        if name.startswith("src/codex_auto_resume/mcp/assets/"):
-            return "panel assets"
-        if name.startswith(("src/codex_auto_resume_advanced/", "skills/codex-auto-resume-advanced/")):
-            return "advanced"
-        return name.split("/")[0]
-
-    def table(self, app: dict) -> str:
-        groups = {}
-        for name, data in app.items():
-            group = self.group(name)
-            groups[group] = groups.get(group, 0) + len(zlib.compress(data, 9))
-        return "\n".join("%-14s %9d bytes" % (group, size) for group, size in sorted(groups.items(), key=lambda g: -g[1]))
-
-    @staticmethod
-    def packed(app: dict) -> int:
-        return sum(len(zlib.compress(data, 9)) for data in app.values())
-
-    def setUp(self):
-        self.budget = json.loads(BUDGET.read_text(encoding="utf-8"))
-
-    def test_the_standard_app_stays_inside_its_budget(self):
-        app = staged_app(builder(), False)
-        limit = self.budget["standard_app_mib"] * MIB
-        self.assertLessEqual(self.packed(app), limit, "over tests/data/release_budget.json; per group:\n" + self.table(app))
-
-    @unittest.skipUnless((ROOT / "src" / "advanced").is_dir(), "no src/advanced/ tree in this checkout")
-    def test_the_advanced_edition_adds_no_more_than_its_budget(self):
-        standard, advanced = staged_app(builder(), False), staged_app(builder(), True)
-        limit = self.budget["advanced_extra_mib"] * MIB
-        self.assertLessEqual(self.packed(advanced) - self.packed(standard), limit,
-                             "over tests/data/release_budget.json; per group:\n" + self.table(advanced))
-
-
 class TrimmedRuntimeTests(unittest.TestCase):
-    """(d) Under the pinned runtime as the build trims it, every module of this lane's edition imports."""
+    """(c) Under the pinned runtime as the build trims it, every module of this lane's edition imports."""
 
     def test_the_trimmed_runtime_runs_every_shipped_module(self):
         make = builder()

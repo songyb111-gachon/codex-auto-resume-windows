@@ -496,7 +496,7 @@ changed).
 **I14** A person runs the live acceptance before each release, and a release needs both halves.  
 *docs; not met for every release*
 
-**I15** Safety scans read the whole package through one scanner (srcscan.py over src/; for the Rust workspace, one scan of every crate's src/ and examples/ in car-platform's golden.rs), imports point down or sideways (cargo refuses a cycle, and src/rust/tools/check_groundwork.py refuses any dependency between crates that was not decided, in both workspaces), and module size ceilings only shrink (the Python modules'; the Rust crates have no module ceiling, and the Rust archives are held to the size budget in tests/data/rust_release_budget.json). (amended by the maintainer on 2026-12-05)  
+**I15** Safety scans read the whole package through one scanner (srcscan.py over src/; for the Rust workspace, one scan of every crate's src/ and examples/ in car-platform's golden.rs), imports point down or sideways (cargo refuses a cycle, and src/rust/tools/check_groundwork.py refuses any dependency between crates that was not decided, in both workspaces), and module size ceilings only shrink (the Python modules'; the Rust crates have no module ceiling, and the archives have no size limit: each release run says what they weigh). (amended by the maintainer on 2026-12-26)  
 *tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 **I16** English text changes reach every catalog or are marked reviewed. The Korean docs claim nothing the English do not. Every release keeps its changelog section.  

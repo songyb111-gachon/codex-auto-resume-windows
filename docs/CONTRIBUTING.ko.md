@@ -227,9 +227,8 @@ Python 압축 파일을 빌드하지만, 릴리스 워크플로는 더는 그것
 전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
 빌드는 남은 런타임으로 `scripts/build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
 라이브러리의 import 문을 모두 읽습니다. 새 Python으로 옮기면 그 목록의 `python`과 `sha256`을 고칠 때까지 빌드가
-멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 앱의 압축 크기는
-`tests/data/release_budget.json`이, Rust 압축 파일의 앱과 바이너리는 `tests/data/rust_release_budget.json`이
-(`scripts/build/rust_release.py --check-budget`) 정합니다. 기능이 그만한 값을 하면 거기 숫자를 올리세요.
+멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 압축 파일에는
+크기 제한이 없습니다. 릴리스 실행마다 앱과 바이너리의 크기를 알려서(`scripts/build/rust_release.py --weigh`) 얼마나 커졌는지 볼 수 있습니다.
 
 마지막은 압축 파일의 바이트 그 자체를 돌려 봅니다. ZIP을 풀고, 그 실행에만 존재하는 상태 디렉터리를
 대상으로 안에 든 것을 실행합니다. v0.6.27부터는 Rust 모양의 압축 파일을 `scripts/build/rust_smoke_archive.py`에 넘기며, 그것이

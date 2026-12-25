@@ -42,9 +42,8 @@ unchanged - the C# setup window around the archive's bytes, which runs the archi
 install\\install.ps1 every other route ends in. The setup program inside the archive (codex-auto-resume-setup.exe) is
 v0.6.26's handover's; the one-file Setup exe is what a person downloads, as for every Python release.
 
-`--check-budget` builds nothing: it holds the two archives already in --output to tests/data/rust_release_budget.json
-(the app and the binaries, each as the archives carry them) and ends with 1 when either is over - the
-release run's size check, which does not wait for the test suite (a private copy's release run has none).
+`--weigh` builds nothing: it prints what the app and the binaries weigh in the two archives already in --output, each as
+the archives carry them, so that every release run says what it grew to. No size stops a release.
 
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
 --locked); otherwise the binaries are taken from each workspace's target/release. The same inputs give the same bytes:
@@ -599,7 +598,7 @@ def deflated(data: bytes) -> int:
 
 def weights(stage: Path) -> dict:
     """The packed bytes by group: the binaries of the edition (app/bin), car-legacy (runtime), the rest of the app (the
-    app payload as release_budget.json counts it, binaries aside), and the archive's root and window."""
+    app payload, binaries aside), and the archive's root and window."""
     groups = {"binaries": 0, "legacy": 0, "app": 0, "other": 0}
     for path in sorted(stage.rglob("*")):
         if not path.is_file():
@@ -617,7 +616,6 @@ def weights(stage: Path) -> dict:
     return groups
 
 
-BUDGET = ROOT / "tests" / "data" / "rust_release_budget.json"
 MIB = 1024 * 1024
 
 
@@ -630,10 +628,9 @@ def archive_app_weight(bundle) -> int:
                and not entry.startswith("payload/app/bin/") and entry not in built_here)
 
 
-def budget_findings(standard: Path, advanced: Path, release: str, budget: Path | None = None) -> list:
-    """What is over tests/data/rust_release_budget.json (or `budget`), as sentences: the app and the binaries (app/bin
-    and car-legacy's runtime), each as the two archives carry them."""
-    limits = json.loads((budget or BUDGET).read_text(encoding="utf-8"))
+def weigh(standard: Path, advanced: Path) -> list:
+    """Prints what the two archives carry, packed: the app and the binaries (app/bin and car-legacy's runtime). Nothing
+    is too heavy (STANDARDS I15, the maintainer's 2026-12-26); an archive or a binary that is missing is a finding."""
     binaries, apps = {}, {}
     for edition, archive in (("standard", standard), ("advanced", advanced)):
         if not archive.is_file():
@@ -651,18 +648,15 @@ def budget_findings(standard: Path, advanced: Path, release: str, budget: Path |
     legacy = sum(binaries["standard"][entry] for entry in tuple(LEGACY_BINARIES.values()) + tuple(LINK_BINARIES.values()))
     edition_bins = {edition: sum(sizes[entry] for entry in edition_binaries(edition).values())
                     for edition, sizes in binaries.items()}
-    measured = (("the standard app", apps["standard"], "standard_app_mib"),
-                ("what the advanced edition adds to the app", apps["advanced"] - apps["standard"], "advanced_extra_mib"),
-                ("the standard binaries with car-legacy", edition_bins["standard"] + legacy, "standard_binaries_mib"),
-                ("what the advanced binaries weigh over the standard ones",
-                 edition_bins["advanced"] - edition_bins["standard"], "advanced_binaries_extra_mib"))
-    found = []
-    for label, size, key in measured:
-        line = "%s: %.3f MiB, budget %s MiB (%s)" % (label, size / MIB, limits[key], key)
-        print("  " + line)
-        if size > limits[key] * MIB:
-            found.append("over the budget: " + line)
-    return found
+    for label, size in (("the standard app", apps["standard"]),
+                        ("what the advanced edition adds to the app", apps["advanced"] - apps["standard"]),
+                        ("the standard binaries with car-legacy", edition_bins["standard"] + legacy),
+                        ("what the advanced binaries weigh over the standard ones",
+                         edition_bins["advanced"] - edition_bins["standard"]),
+                        ("the standard archive", standard.stat().st_size),
+                        ("the advanced archive", advanced.stat().st_size)):
+        print("  %s: %.3f MiB (%d bytes)" % (label, size / MIB, size))
+    return []
 
 
 def write_checked_archive(stage: Path, target: Path, edition: str) -> Path:
@@ -698,8 +692,8 @@ def main(argv=None) -> int:
     parser.add_argument("--host", default=None, help="a watcher host other than make_gui.ps1's")
     parser.add_argument("--setup", action="store_true",
                         help="also build the one-file Setup exe around the archive (scripts/build/make_setup.py's)")
-    parser.add_argument("--check-budget", action="store_true",
-                        help="build nothing; hold both archives in --output to tests/data/rust_release_budget.json")
+    parser.add_argument("--weigh", action="store_true",
+                        help="build nothing; print what both archives in --output weigh")
     parser.add_argument("--gui-executables", action="store_true",
                         help="build nothing; print what make_gui.ps1 leaves for the release (GUI_EXECUTABLES), one a line")
     args = parser.parse_args(argv)
@@ -708,15 +702,12 @@ def main(argv=None) -> int:
             print(name)
         return 0
     release = args.version or version()
-    if args.check_budget:
-        found = budget_findings(Path(args.output) / archive_name("standard", release),
-                                Path(args.output) / archive_name("advanced", release), release)
+    if args.weigh:
+        found = weigh(Path(args.output) / archive_name("standard", release),
+                      Path(args.output) / archive_name("advanced", release))
         for line in found:
             print(line)
-        if found:
-            return 1
-        print("both archives of v%s are inside tests/data/rust_release_budget.json" % release)
-        return 0
+        return 1 if found else 0
     if args.build:
         build(args.edition)
     stage = Path(args.stage) if args.stage else STAGES / ("rust-" + args.edition)

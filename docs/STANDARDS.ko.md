@@ -497,7 +497,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **I14** 릴리스 전마다 사람이 라이브 인수를 하며, 릴리스에는 두 절반이 모두 있어야 한다.  
 *문서; 모든 릴리스에서 지켜지지는 않았음*
 
-**I15** 안전 검사는 스캐너 하나로 패키지 전체를 읽고(src/는 srcscan.py, Rust 작업공간은 car-platform의 golden.rs가 모든 크레이트의 src/와 examples/를 한 번에 읽는다), import는 아래나 옆으로만 향하며(cargo는 순환을 거부하고, src/rust/tools/check_groundwork.py는 두 작업공간에서 정하지 않은 크레이트 간 의존을 거부한다), 모듈 크기 상한은 줄어들기만 한다(Python 모듈의 상한이다. Rust 크레이트에는 모듈 상한이 없고, Rust 아카이브는 tests/data/rust_release_budget.json의 크기 예산으로 묶는다). (2026-12-05 관리자가 고침)  
+**I15** 안전 검사는 스캐너 하나로 패키지 전체를 읽고(src/는 srcscan.py, Rust 작업공간은 car-platform의 golden.rs가 모든 크레이트의 src/와 examples/를 한 번에 읽는다), import는 아래나 옆으로만 향하며(cargo는 순환을 거부하고, src/rust/tools/check_groundwork.py는 두 작업공간에서 정하지 않은 크레이트 간 의존을 거부한다), 모듈 크기 상한은 줄어들기만 한다(Python 모듈의 상한이다. Rust 크레이트에는 모듈 상한이 없고, 아카이브에는 크기 제한이 없다. 릴리스 실행마다 아카이브의 크기를 알린다). (2026-12-26 관리자가 고침)  
 *테스트*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 **I16** 영어 글이 바뀌면 모든 카탈로그에 반영하거나 검토했다고 표시한다. 한국어 문서는 영어 문서가 말하지 않는 것을 주장하지 않는다. 모든 릴리스는 변경 이력의 자기 절을 유지한다.  

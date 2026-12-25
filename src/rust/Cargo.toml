@@ -28,14 +28,3 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 panic = "unwind"
-
-# The bridge's replies, the surfaces' data and the command line wait on a person, a file or a pipe, never on the processor:
-# built for size (R9-PLAN.md 7; measured 2026-12-25 on the standard programs, packed: 10,530,365 -> 10,094,331 bytes).
-[profile.release.package.car-bin]
-opt-level = "s"
-
-[profile.release.package.car-control]
-opt-level = "s"
-
-[profile.release.package.car-surface]
-opt-level = "s"

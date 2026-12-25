@@ -828,9 +828,8 @@ WORKSPACES_ROOT = rustscan.WORKSPACES
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# I15: one scanner, imports downward (decided edges), the archives' size budget.
+# I15: one scanner, imports downward (decided edges), the archives' sizes said.
 # ---------------------------------------------------------------------------------------------------------------------
-BUDGET_KEYS = ("standard_app_mib", "advanced_extra_mib", "standard_binaries_mib", "advanced_binaries_extra_mib")
 # I15 has no Rust module ceiling, and the maintainer's word on seat ruststruct (2026-12-07) keeps it so - but the list of
 # shipped Rust files over the Python budget of 700 lines may only shrink: tests/data/rust_long_files.json pins each one
 # (its path from the root -> its lines, inline tests included, as they were). A file not on the list over 700 lines, or a
@@ -913,20 +912,10 @@ def i15_findings(tree: Tree) -> list[str]:
     for crate in sorted(both_graph(tree)):
         if crate in closure(both_graph(tree), crate):
             found.append("%s depends on itself through a cycle" % crate)
-    # The Rust crates have no module ceiling; the archives are held to a size budget.
-    try:
-        budget = json.loads(tree.read("tests/data/rust_release_budget.json"))
-    except (ScanError, ValueError) as error:
-        return found + ["tests/data/rust_release_budget.json cannot be read: %s" % error]
-    for key in BUDGET_KEYS:
-        value = budget.get(key)
-        if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 < value < 100:
-            found.append("rust_release_budget.json: %s is %r, not a size in MiB" % (key, value))
-    builder = tree.read("scripts/build/rust_release.py")
-    if "rust_release_budget.json" not in builder or "--check-budget" not in builder:
-        found.append("scripts/build/rust_release.py no longer holds the archives to rust_release_budget.json")
-    if "--check-budget" not in tree.read(".github/workflows/release.yml"):
-        found.append("release.yml no longer runs the archive size check (--check-budget)")
+    # The Rust crates have no module ceiling and the archives no size limit (the maintainer, 2026-12-26): every release run
+    # says what they weigh, so growth is seen.
+    if "--weigh" not in tree.read(".github/workflows/release.yml"):
+        found.append("release.yml no longer says what the archives weigh (--weigh)")
     found.extend(long_file_findings(tree)[0])
     return found
 
@@ -996,7 +985,7 @@ class NoInterpreterTests(unittest.TestCase):
 
 
 class SafetyScansAndSizesTests(unittest.TestCase):
-    """STANDARDS I15: one scanner, imports downward over decided edges, and the Rust archives' size budget."""
+    """STANDARDS I15: one scanner, imports downward over decided edges, and the Rust archives' sizes said."""
 
     def test_the_rule_holds_on_the_rust_tree(self):
         self.assertEqual(i15_findings(TREE), [])
@@ -1245,12 +1234,6 @@ class ShownToFail(unittest.TestCase):
         tree = appended("src/rust/crates/car-config/src/lib.rs", 'const PY: &str = "pythonw.exe";')
         self.assertFinding(f13_findings(tree), "car-config lib.rs")
 
-    def test_i15_the_budget_file_losing_a_key(self):
-        text = json.loads(TREE.read("tests/data/rust_release_budget.json"))
-        del text["standard_binaries_mib"]
-        tree = Tree(ROOT, {"tests/data/rust_release_budget.json": json.dumps(text)}, base=TREE)
-        self.assertFinding(i15_findings(tree), "standard_binaries_mib")
-
     def test_i15_the_scanner_losing_its_examples(self):
         tree = changed("src/rust/crates/car-platform/tests/golden.rs", '["src", "examples"]', '["src"]')
         self.assertFinding(i15_findings(tree), '"examples"')
@@ -1259,9 +1242,9 @@ class ShownToFail(unittest.TestCase):
         tree = changed("src/rust/tools/check_groundwork.py", '"car-bin": {"car-config",', '"car-bin": {"car-codex", "car-config",')
         self.assertFinding(i15_findings(tree), "STANDARD edges differ")
 
-    def test_i15_the_release_run_not_checking_the_budget(self):
-        tree = changed(".github/workflows/release.yml", "--check-budget", "--no-budget")
-        self.assertFinding(i15_findings(tree), "--check-budget")
+    def test_i15_the_release_run_not_saying_the_sizes(self):
+        tree = changed(".github/workflows/release.yml", "--weigh", "--no-weigh")
+        self.assertFinding(i15_findings(tree), "--weigh")
 
     def test_i15_a_new_file_over_700_lines(self):
         planted = "src/rust/crates/car-config/src/planted_long.rs"

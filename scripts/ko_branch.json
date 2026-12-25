@@ -61,7 +61,7 @@
   ],
   "reviewed": {
     "docs/CHANGELOG.md": "2fedbbdcad44575c4f323d9cfab4bcf687d6ad6b86b1e1bdec5aa3404a40aabb",
-    "docs/CONTRIBUTING.md": "e32abd4e8c33d32ee5dcfd5fcbd2c34311a7a1d7d956652c1ae1dd7d3f9dd350",
+    "docs/CONTRIBUTING.md": "901b40060a607277f6c8676b880e2e5b7c2194c06438987b9f5c8a65dee63add",
     "docs/CONTRIBUTORS.md": "a00bbeaeab448530ff69019c118543a487bda1bf00802614288e57b97c82cec0",
     "docs/PRIVACY.md": "bb7bbc3651cb1d90f4f1052e4ec9b9de15565debd5e2228c41dc0c3a3e2145ab",
     "README.md": "71f246a9e015d83560097ebb2d3d630ef8b39878637ee4fc9cc41d5b65b2f4ae",
@@ -76,7 +76,7 @@
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
     "docs/ROADMAP.md": "87b3bb393793a0d0bbf6d00fd072a83e127cb5300144b98c9fca3106ce439156",
     "docs/GUIDE.md": "9c09efbae26a70bcbfdc689fa3e45b36fd5b17f3a7b78d8caf064c3bcfa0b7c1",
-    "docs/STANDARDS.md": "8dc6cda460826cc4117f0fd6d9393a2b887344f6676e0a86f5b2790dac9aca88",
+    "docs/STANDARDS.md": "d92f5a2f97a0d5490bebcd74fcbde0a2446b1e1a0144b71e162b2495e1114cdb",
     "docs/EDITIONS.md": "db4d2b6ae0b9383c2307b78d22a368668f1b50d006fdd2933c55b3f0671ca936"
   }
 }

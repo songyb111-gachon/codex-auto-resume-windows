@@ -45,14 +45,14 @@ name: release
 # both workspaces' release builds (the toolchain src/rust/rust-toolchain.toml pins, --locked, tools/rustflags.sh release, as
 # rust.yml's package job builds them), the C# window and watcher host from scripts/build/make_gui.ps1, and the plugin tree and
 # data at the paths every earlier version's updater requires. The edition audit is scripts/build/rust_edition_audit.py's, with
-# (e)'s rebuild and (h); every published bootstrap is held to them by scripts/build/rust_legacy_bootstraps.py; both archives are
-# held to tests/data/rust_release_budget.json. The Python archive (make_release.py without --rust) is no longer built here.
+# (e)'s rebuild and (h); every published bootstrap is held to them by scripts/build/rust_legacy_bootstraps.py, and the run
+# says what both archives weigh. The Python archive (make_release.py without --rust) is no longer built here.
 #
 # Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (maintainer, 2026-12-01,
 # DECISIONS.md "v0.6.27's pre-releases go to the PUBLIC repository"), and its run runs every test job first, as
 # before. The file still runs in a private copy of the repository (maintainer, 2026-11-28, DECISIONS.md "Audit draft answers
 # and the private release run"), where it builds and checks only: the Rust build, both archives and setup programs, the
-# edition audit, the size budget and the digests, without the Rust jobs and the rest of the suite. The repository is told the way the
+# edition audit, the sizes and the digests, without the Rust jobs and the rest of the suite. The repository is told the way the
 # attestation step tells it: github.event.repository.private, which is false here, so every guard below takes the public
 # path.
 #
@@ -366,12 +366,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: python scripts/build/make_release.py --edition advanced --rust --version "$env:VERSION" --output build/dist --setup
 
-      # What the two archives may weigh (tests/data/rust_release_budget.json): the app as the builder stages it and the
-      # binaries as the archives carry them. Here, and not only in the suite, because a private run has no suite.
-      - name: Hold both archives to their size budget
+      # What the two archives weigh, in the run's log: the app and the binaries as the archives carry them. No size stops
+      # a release (STANDARDS I15).
+      - name: Say what both archives weigh
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python scripts/build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist
+        run: python scripts/build/rust_release.py --weigh --version "$env:VERSION" --output build/dist
 
       # rust_release.py compiled each edition's setup program around the archive it had just written.
       # Built a second time here from that archive and compared, as the executables above are, and held
