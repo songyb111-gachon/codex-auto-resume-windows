@@ -336,10 +336,11 @@ impl crate::page::Features {
         if matches!(
             r,
             car_window::page::ResultOf::Dialog(car_ui::dialog::Outcome::Accept, _)
-        ) && let Some(pair) = find.picked()
+        ) && let Some(mut pair) = find.picked()
         {
             if let Some(shared) = &self.shared {
                 shared.borrow_mut().remember(pair.clone());
+                pair.1 = shared.borrow().name(&pair.0);
             }
             self.draft.select("message.conversation", pair);
             out.push(Effect::Rebuild)

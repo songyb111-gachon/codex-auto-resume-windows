@@ -51,6 +51,7 @@ pub struct Bar {
     pending: bool,
     pub shared: Shared,
     revision: Option<u64>,
+    badge: Map,
     selection: String,
     note: Option<(String, String)>,
     reads: VecDeque<Key>,
@@ -125,7 +126,8 @@ impl Bar {
             if s.c.words.is_empty() {
                 self.queue("advanced-words")
             }
-            if s.c.list.is_empty() {
+            if s.c.list.is_empty() || self.badge != s.status {
+                self.badge.clone_from(&s.status);
                 self.queue("advanced-list")
             }
             if s.counts_changed() {
@@ -179,11 +181,11 @@ impl Bar {
             fields([("prompts", Value::Array(ids)), ("generation", generation)]),
             n > 0,
         ));
-        out.push(prompts::say(
+        out.push(prompts::careful(
             &s.c.locale,
             "schedule.clear",
             body,
-            Some(affirm(&d.word(&s.c.locale, "action.clear_history"))),
+            affirm(&d.word(&s.c.locale, "action.clear_history")),
         ))
     }
     fn clear_messages(&mut self, out: &mut Vec<Effect>) {
@@ -192,17 +194,42 @@ impl Bar {
         }
     }
     fn press(&mut self, k: Key, out: &mut Vec<Effect>) {
+        if self.editor.is_some() {
+            return;
+        }
         let s = self.shared.borrow();
+        if BUTTONS.iter().any(|&(key, _)| key == k)
+            && k != "schedule.add"
+            && !self.selection.is_empty()
+            && self.chosen(&s).is_none()
+        {
+            let word = if self.selection.starts_with("prompt ") {
+                "refused.prompt_moved"
+            } else {
+                "refused.choice"
+            };
+            out.push(prompts::say(
+                &s.c.locale,
+                "advanced.notice",
+                s.c.w(word),
+                None,
+            ));
+            return;
+        }
         if self.button(&s, k) != (true, true) || s.c.list.is_empty() {
             return;
         }
         if matches!(k, "schedule.add" | "schedule.edit") {
+            if s.composing() {
+                return;
+            }
             let edit = if k == "schedule.edit" {
                 self.chosen(&s).and_then(|r| object(r, "row_source"))
             } else {
                 None
             };
             self.editor = crate::editor::Editor::open(&s.c, &s.prompts, s.names.clone(), edit, out);
+            s.track(&self.editor);
             return;
         }
         let Some(row) = self.chosen(&s) else { return };
@@ -344,26 +371,24 @@ impl Page for Bar {
             }
         }
     }
-    fn update(&mut self, v: &mut View<'_>) {
-        if self.pending
-            && let Some(key) = self.shared.borrow_mut().saved.take()
-            && let Some(id) = v.nodes.id("records")
-        {
-            let pos = car_ui::controls::Where {
-                clock: v.clock,
-                flow: v.room.flow,
-                scale: v.room.scale,
-                rect: v.tree.rect(id),
-            };
-            v.tree.change::<List>(id, |l| {
-                l.perform(
-                    pos,
-                    Some(&car_ui::list::providers::Part::Row(key)),
-                    car_ui::access::Act::Choose,
-                );
-                Some(car_ui::tree::Change::Look)
-            });
+    fn take_selection(&mut self, v: &View<'_>) -> Option<Message> {
+        if !self.pending {
+            return None;
         }
+        let mut s = self.shared.borrow_mut();
+        let key = s.saved.as_ref()?;
+        let list = v.tree.get::<List>(v.nodes.id("records")?)?;
+        if list.rows().iter().any(|r| r.key == *key) {
+            Some(Message::Virtual(
+                "records",
+                car_ui::access::Act::Choose,
+                car_ui::list::providers::Part::Row(s.saved.take()?),
+            ))
+        } else {
+            None
+        }
+    }
+    fn update(&mut self, v: &mut View<'_>) {
         self.selection = v
             .nodes
             .id("records")
@@ -478,5 +503,29 @@ impl Page for Bar {
             Message::Reply(k, a) => self.reply(k, a, d, out),
             _ => {}
         }
+    }
+}
+
+#[test]
+fn regression_joined_rows_refuse_a_missing_selection() {
+    use car_ui::tree::{Label, Widget};
+    let mut bar = Bar::new(true);
+    bar.shared.borrow_mut().c.words = crate::tests::english();
+    for (row, word) in [
+        ("prompt 2", "refused.prompt_moved"),
+        ("rule 1", "refused.choice"),
+    ] {
+        bar.selection = row.into();
+        let mut out = vec![];
+        bar.press("schedule.cancel", &mut out);
+        assert!(matches!(
+            out.as_slice(),
+            [Effect::Ask("advanced.notice", _)]
+        ));
+        let q = crate::work_tests::build_dialog(out.pop().unwrap());
+        assert_eq!(
+            q.tree.get::<Label>(q.body).unwrap().name(),
+            bar.shared.borrow().c.w(word)
+        );
     }
 }

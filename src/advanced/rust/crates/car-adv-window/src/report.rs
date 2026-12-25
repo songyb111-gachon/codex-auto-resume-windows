@@ -349,7 +349,7 @@ impl Features {
         let r = &mut self.report;
         if let Some((_, job)) = &r.job
             && !r.polling
-            && now >= r.next
+            && due(now, r.next, 1.)
         {
             r.polling = true;
             r.next = now + 1.;

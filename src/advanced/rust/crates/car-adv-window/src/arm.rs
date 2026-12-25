@@ -171,7 +171,7 @@ pub struct Confirmation {
 impl Confirmation {
     pub fn ask(&self, c: &Catalog) -> Effect {
         let Some((enabled, checked)) = self.choice.clone() else {
-            return prompts::say(&c.locale, "arm", self.body.clone(), Some(&self.affirm));
+            return prompts::careful(&c.locale, "arm", self.body.clone(), &self.affirm);
         };
         let (body, affirm, label) = (self.body.clone(), self.affirm.clone(), c.w("keep_on"));
         let close = car_window::hero::word(&c.locale, "action.close");
@@ -187,7 +187,7 @@ impl Confirmation {
                         answer: dialog::Answer::Question {
                             accept: &affirm,
                             cancel: &cancel,
-                            weight: Weight::Primary,
+                            weight: Weight::Plain,
                             start_on_cancel: false,
                         },
                     },

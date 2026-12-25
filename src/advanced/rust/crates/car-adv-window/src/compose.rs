@@ -532,3 +532,58 @@ impl Form {
         }
     }
 }
+
+#[cfg(test)]
+fn enter_form(test: impl FnOnce(&mut Controls, &mut Dialog, &mut Draft, &Clock)) {
+    let mut c = Catalog {
+        words: crate::tests::english(),
+        locale: "en".into(),
+        ..Default::default()
+    };
+    c.adopt(crate::tests::map(
+        r#"{"done":true,"capabilities":[{"id":"steer_send","state":"armed"}],"generation":11}"#,
+    ));
+    let p = crate::tests::map(r#"{"generation":11}"#);
+    let mut b = Draft::new(
+        &c,
+        &p,
+        vec![("a".into(), "A".into()), ("b".into(), "B".into())],
+        None,
+    )
+    .unwrap();
+    b.words = "hello".into();
+    b.trigger = "steer".into();
+    let mut form = Form::default();
+    let mut d = crate::work_tests::build_dialog(form.ask(&c, &p, Rc::new(RefCell::new(b.clone()))));
+    let clock = Clock::new(Motion::Nothing);
+    assert!(d.default.is_some());
+    test(&mut form.controls.borrow_mut(), &mut d, &mut b, &clock)
+}
+#[test]
+fn regression_find_enter_is_not_send() {
+    enter_form(|state, d, b, clock| {
+        d.focus(clock, state.buttons[0].0, By::Keyboard);
+        let k = crate::work_tests::key(13);
+        assert!(d.page_key(k));
+        assert_eq!(d.key(clock, k), None);
+        assert_eq!(state.event(d, b, &Event::Key(k), clock), d.cancel);
+        assert!(matches!(b.next, Some(Step::Find)));
+    })
+}
+#[test]
+fn regression_open_list_gets_escape_and_enter() {
+    enter_form(|state, d, b, clock| {
+        for code in [27, 13] {
+            for k in [115, 40] {
+                state.event(d, b, &Event::Key(crate::work_tests::key(k)), clock);
+            }
+            assert!(state.layer.open().is_some());
+            let k = crate::work_tests::key(code);
+            assert!(d.page_key(k));
+            assert_eq!(d.key(clock, k), None);
+            assert_eq!(state.event(d, b, &Event::Key(k), clock), None);
+            assert!(state.layer.open().is_none());
+            assert_eq!(b.thread, if code == 27 { "a" } else { "b" });
+        }
+    })
+}

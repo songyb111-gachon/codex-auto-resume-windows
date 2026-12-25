@@ -17,10 +17,6 @@ use car_window::{
     display::{Words, number, object, text, yes},
     page::{Effect, Key, Label, View},
 };
-static CANCEL: [Key; crate::ROW_SLOTS] = slots!("rule.cancel.");
-static GO: [Key; crate::ROW_SLOTS] = slots!("rule.go.");
-static NOW: [Key; crate::ROW_SLOTS] = slots!("rule.now.");
-static FULL: [Key; crate::ROW_SLOTS] = slots!("family.now.");
 fn capital(s: String) -> String {
     let mut chars = s.chars();
     chars.next().map_or_else(String::new, |c| {
@@ -29,6 +25,9 @@ fn capital(s: String) -> String {
 }
 fn bucket(f: &Map) -> &str {
     text(f, "bucket").unwrap_or("codex")
+}
+fn family_id(f: &Map) -> String {
+    format!("{} {}", bucket(f), int(f, "minutes"))
 }
 fn limit(m: &Map) -> usize {
     object(m, "limits").map_or(1, |v| int(v, "words").max(1) as usize)
@@ -129,12 +128,8 @@ impl Features {
         }
         for (i, r) in c.rules_for(m).enumerate() {
             let what = c.rule_what(r, &self.name_for(r));
-            line(
-                v,
-                p,
-                format!("{} · {}", what, c.rule_state(r, &w, false)),
-                Token::Ink,
-            );
+            let description = format!("{} · {}", what, c.rule_state(r, &w, false));
+            line(v, p, description.clone(), Token::Ink);
             let words = get(r, "words");
             if !words.is_empty() {
                 let mut s = words.chars().take(160).collect::<String>();
@@ -143,17 +138,36 @@ impl Features {
                 }
                 line(v, p, format!("“{s}”"), Token::Secondary);
             }
-            if i >= GO.len() {
-                continue;
-            }
+            let bind = |prefix| c.bind(slot(prefix, i), int(r, "rule_id"));
             if get(r, "state") == "held" {
-                button(v, p, GO[i], &c.w("resets.go_on"), true)
+                crate::keep_on::row_button(
+                    v,
+                    p,
+                    bind("rule.go."),
+                    &c.w("resets.go_on"),
+                    true,
+                    &description,
+                )
             }
             if credit && get(r, "state") == "ready" && get(r, "reason") == "ask_first" {
-                button(v, p, NOW[i], &c.w("resets.now"), true)
+                crate::keep_on::row_button(
+                    v,
+                    p,
+                    bind("rule.now."),
+                    &c.w("resets.now"),
+                    true,
+                    &description,
+                )
             }
             if !yes(r, "being_sent") {
-                button(v, p, CANCEL[i], &c.w("resets.cancel"), true)
+                crate::keep_on::row_button(
+                    v,
+                    p,
+                    bind("rule.cancel."),
+                    &c.w("resets.cancel"),
+                    true,
+                    &description,
+                )
             }
         }
         if credit {
@@ -163,14 +177,22 @@ impl Features {
             if full.peek().is_none() {
                 line(v, p, c.w("resets.now.none"), Token::Secondary)
             }
-            for (key, f) in FULL.iter().copied().zip(full) {
+            for (i, f) in full.enumerate() {
+                let key = c.bind(slot("family.now.", i), family_id(f));
                 line(
                     v,
                     p,
                     capital(c.fill("resets.now.note", "window", c.window(int(f, "minutes")))),
                     Token::Ink,
                 );
-                button(v, p, key, &c.w("resets.now"), true)
+                crate::keep_on::row_button(
+                    v,
+                    p,
+                    key,
+                    &c.w("resets.now"),
+                    true,
+                    &c.window(int(f, "minutes")),
+                )
             }
         }
     }
@@ -362,11 +384,12 @@ impl Features {
         if k == "reset.find" {
             return self.card_read("advanced-conversations", Map::new(), out);
         }
-        let (mut args, n) = if let Some(i) = FULL.iter().position(|&slot| slot == k)
-            && c.open == "reset_credit"
-        {
-            let Some(f) = maps(m, "families").filter(|f| yes(f, "open_full")).nth(i) else {
-                return;
+        let Some(target) = c.target(k) else { return };
+        let (mut args, n) = if k.starts_with("family.now.") && c.open == "reset_credit" {
+            let Some(f) =
+                maps(m, "families").find(|f| yes(f, "open_full") && family_id(f) == target)
+            else {
+                return self.tell(c.w("refused.occasion_invalid"), out);
             };
             let n = int(f, "minutes");
             (
@@ -374,17 +397,23 @@ impl Features {
                 n,
             )
         } else {
-            let Some(i) = (0..GO.len()).find(|&i| [GO[i], NOW[i], CANCEL[i]].contains(&k)) else {
+            if !["rule.cancel.", "rule.go.", "rule.now."]
+                .iter()
+                .any(|p| k.starts_with(p))
+            {
                 return;
-            };
-            let Some(r) = c.rules_for(m).nth(i) else {
-                return;
+            }
+            let Some(r) = c
+                .rules_for(m)
+                .find(|r| int(r, "rule_id").to_string() == target)
+            else {
+                return self.tell(c.w("refused.choice"), out);
             };
             let id = int(r, "rule_id");
-            if k != NOW[i] {
-                let cmd = if k == GO[i] && get(r, "state") == "held" {
+            if !k.starts_with("rule.now.") {
+                let cmd = if k.starts_with("rule.go.") && get(r, "state") == "held" {
                     "advanced-reset-go-on"
-                } else if k == CANCEL[i] && !yes(r, "being_sent") {
+                } else if k.starts_with("rule.cancel.") && !yes(r, "being_sent") {
                     "advanced-reset-cancel"
                 } else {
                     return;

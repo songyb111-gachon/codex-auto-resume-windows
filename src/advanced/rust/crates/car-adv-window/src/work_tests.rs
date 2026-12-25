@@ -135,6 +135,7 @@ fn goal_lines_and_stop_request_use_the_run_id() {
     f.c.adopt(map(
         r#"{"done":true,"capabilities":[{"id":"headless_run","stored":"armed"}]}"#,
     ));
+    draw(&mut f, &d);
     let lines=f.c.goals(&d,&map(r#"{"unreadable":true,"engines":[{"engine":"A","last":"unknown","worked":3},{"last":"other"}]}"#));
     assert_eq!(lines.len(), 2);
     assert!(lines[1].contains("worked 3"));
@@ -245,6 +246,7 @@ fn keep_and_power_commit_only_the_selection_shown() {
         .select("powertasks.action", ("shut_down".into(), "S".into()));
     f.draft.select("powertasks.grace", ("5".into(), "5".into()));
     assert!(send(&mut f, &Data::default(), Message::Press("tasks.arm")).is_empty());
+    draw(&mut f, &Data::default());
     send(&mut f, &Data::default(), Message::Press("task.pick.1"));
     assert_eq!(confirm(&mut f,"tasks.arm"),[("advanced-power-tasks-arm".into(),r#"{"threads":["y"],"action":"shut_down","grace_minutes":5,"failed":false,"interrupted":false,"generation":8}"#.into())]);
 }
@@ -306,7 +308,7 @@ fn edit_keeps_image_ids_and_removing_the_last_is_explicit() {
     );
     let mut draft = crate::editor::Draft::new(&s.c, &s.prompts, vec![], Some(&row)).unwrap();
     assert_eq!(draft.words, "a\r\nb");
-    let (cmd, args) = draft.command(1.).unwrap();
+    let (cmd, args) = draft.command(1., Value::from(3)).unwrap();
     assert_eq!(cmd, "advanced-prompt-edit");
     assert_eq!(
         args,
@@ -315,9 +317,12 @@ fn edit_keeps_image_ids_and_removing_the_last_is_explicit() {
         )
     );
     draft.images.clear();
-    assert_eq!(draft.command(1.).unwrap().1["images"], Value::Array(vec![]));
+    assert_eq!(
+        draft.command(1., Value::from(3)).unwrap().1["images"],
+        Value::Array(vec![])
+    );
     draft.trigger = "steer".into();
-    assert!(draft.command(1.).is_none());
+    assert!(draft.command(1., Value::from(3)).is_none());
     for head in [
         &b"GIF87a"[..],
         b"GIF89a",
@@ -383,7 +388,7 @@ fn recurring_uses_local_hour_and_preserves_wait() {
     draft.times = 12;
     draft.words = "x".into();
     let now = 1800000000.;
-    let (cmd, args) = draft.command(now).unwrap();
+    let (cmd, args) = draft.command(now, Value::from(3)).unwrap();
     assert_eq!(cmd, "advanced-prompt-add");
     assert_eq!(get(&args, "trigger"), "recurring");
     assert_eq!(get(&args, "every"), "week");
@@ -625,3 +630,49 @@ fn failed_core_actions_report_before_the_next_read() {
         [Effect::Ask("report", _), Effect::AfterChange]
     ));
 }
+
+pub(crate) fn build_dialog(effect: Effect) -> car_ui::dialog::Dialog {
+    use car_platform::ui::{
+        Drawing,
+        text::{Reading, Typesetter},
+    };
+    use car_ui::{
+        layout::Flow,
+        theme::{Appearance, Design, Theme},
+        tree::Room,
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let room = Room {
+        width: 960,
+        height: 720,
+        scale: 1.,
+        flow: Flow::of("en"),
+    };
+    let skin = car_ui::paint::Skin::new(
+        &drawing,
+        Theme::new(Appearance::Light, Design::ALL[0], None),
+    );
+    let Effect::Ask(_, car_window::page::Ask::Dialog(make)) = effect else {
+        panic!()
+    };
+    make(
+        &setter,
+        car_window::page::measure(&setter, room),
+        room,
+        &skin,
+    )
+    .unwrap()
+}
+pub(crate) fn key(code: u16) -> car_platform::ui::window::Key {
+    car_platform::ui::window::Key {
+        code,
+        down: true,
+        again: false,
+        held: Default::default(),
+    }
+}
+
+mod behavior;
+mod controls;
+pub(crate) use behavior::draw;

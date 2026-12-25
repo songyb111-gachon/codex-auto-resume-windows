@@ -9,6 +9,11 @@ use std::collections::{HashMap, HashSet};
 
 // The bridge takes the language preference (including "system").
 // Keep the resolved locale for layout, embedded values and clocks.
+/// The host supplies Unix time. If a deadline is farther ahead than
+/// the interval we just scheduled, the wall clock has moved backwards.
+pub fn due(now: f64, next: f64, period: f64) -> bool {
+    now >= next || now + period < next
+}
 pub fn preference(d: &car_window::data::Data) -> Option<String> {
     d.words
         .as_ref()
@@ -70,8 +75,22 @@ pub fn standing(row: &Map) -> bool {
 pub fn kept(row: &Map) -> bool {
     get(row, "state") == "armed" && yes(row, "keep_on")
 }
+// The shell uses static names. Intern only the ordinal control names, once
+// per high-water mark across windows. No user data goes into this pool.
+pub fn slot(prefix: Key, i: usize) -> Key {
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashMap<Key, Vec<Key>>>> = OnceLock::new();
+    let mut pool = NAMES.get_or_init(Default::default).lock().unwrap();
+    let slots = pool.entry(prefix).or_default();
+    while slots.len() <= i {
+        slots.push(format!("{prefix}{}", slots.len()).leak());
+    }
+    slots[i]
+}
+
 #[derive(Default)]
 pub struct Catalog {
+    pub targets: std::cell::RefCell<HashMap<Key, String>>,
     pub locale: String,
     pub preference: Option<String>,
     pub words: Map,
@@ -83,6 +102,13 @@ pub struct Catalog {
     pub cards: HashMap<Key, Map>,
 }
 impl Catalog {
+    pub fn bind(&self, key: Key, id: impl ToString) -> Key {
+        self.targets.borrow_mut().insert(key, id.to_string());
+        key
+    }
+    pub fn target(&self, key: Key) -> Option<String> {
+        self.targets.borrow().get(key).cloned()
+    }
     pub fn word(&self, key: &str) -> String {
         text(&self.words, key).unwrap_or("").to_owned()
     }
@@ -116,6 +142,7 @@ impl Catalog {
     }
     pub fn select(&mut self, id: String) {
         if id != self.open {
+            self.targets.get_mut().clear();
             self.open = id;
             self.cards.clear();
         }

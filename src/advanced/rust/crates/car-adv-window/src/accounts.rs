@@ -20,40 +20,6 @@ use car_window::{
     page::{Effect, Key, Label, View},
 };
 use std::collections::{HashSet, VecDeque};
-const ROWS: [(Key, Key); 32] = [
-    ("profile.0", "switch.0"),
-    ("profile.1", "switch.1"),
-    ("profile.2", "switch.2"),
-    ("profile.3", "switch.3"),
-    ("profile.4", "switch.4"),
-    ("profile.5", "switch.5"),
-    ("profile.6", "switch.6"),
-    ("profile.7", "switch.7"),
-    ("profile.8", "switch.8"),
-    ("profile.9", "switch.9"),
-    ("profile.10", "switch.10"),
-    ("profile.11", "switch.11"),
-    ("profile.12", "switch.12"),
-    ("profile.13", "switch.13"),
-    ("profile.14", "switch.14"),
-    ("profile.15", "switch.15"),
-    ("profile.16", "switch.16"),
-    ("profile.17", "switch.17"),
-    ("profile.18", "switch.18"),
-    ("profile.19", "switch.19"),
-    ("profile.20", "switch.20"),
-    ("profile.21", "switch.21"),
-    ("profile.22", "switch.22"),
-    ("profile.23", "switch.23"),
-    ("profile.24", "switch.24"),
-    ("profile.25", "switch.25"),
-    ("profile.26", "switch.26"),
-    ("profile.27", "switch.27"),
-    ("profile.28", "switch.28"),
-    ("profile.29", "switch.29"),
-    ("profile.30", "switch.30"),
-    ("profile.31", "switch.31"),
-];
 #[derive(Default)]
 pub struct Accounts {
     pub ticked: HashSet<String>,
@@ -69,7 +35,8 @@ pub fn poll(m: &Map) -> bool {
 fn profiles(m: &Map) -> impl Iterator<Item = (&Map, (Key, Key))> {
     maps(m, "profiles")
         .filter(|o| !get(o, "id").is_empty())
-        .zip(ROWS)
+        .enumerate()
+        .map(|(i, r)| (r, (slot("profile.", i), slot("switch.", i))))
 }
 fn switchable(m: &Map, r: &Map) -> bool {
     !yes(r, "in_use") && yes(m, "offered") && matches!(get(r, "state"), "ready" | "exhausted")
@@ -252,6 +219,8 @@ impl Features {
         }
         self.accounts.meters.retain(m);
         for (r, (slot, switch)) in profiles(m) {
+            c.bind(slot, get(r, "id"));
+            c.bind(switch, get(r, "id"));
             let h = group(
                 v,
                 panel,
@@ -273,12 +242,13 @@ impl Features {
             }
             self.accounts.meters.draw(c, v, panel, r);
             if switchable(m, r) {
-                button(
+                crate::keep_on::row_button(
                     v,
                     panel,
                     switch,
                     &c.w("accounts.switch"),
                     usable && get(m, "switch_state") != "switching",
+                    &c.mask(r, "mask"),
                 );
             }
         }
@@ -363,12 +333,17 @@ impl Features {
                 )
             }
             _ => {
-                let Some((r, (slot, _))) = profiles(m).find(|(_, keys)| keys.0 == k || keys.1 == k)
+                let Some(target) = c
+                    .target(k)
+                    .filter(|_| k.starts_with("profile.") || k.starts_with("switch."))
                 else {
                     return;
                 };
+                let Some((r, _)) = profiles(m).find(|(r, _)| get(r, "id") == target) else {
+                    return self.tell(c.w("refused.choice"), out);
+                };
                 let id = get(r, "id");
-                if k == slot {
+                if k.starts_with("profile.") {
                     if !self.accounts.ticked.remove(id) {
                         self.accounts.ticked.insert(id.into());
                     }
