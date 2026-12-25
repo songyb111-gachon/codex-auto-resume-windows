@@ -102,12 +102,15 @@ impl Views {
     }
 }
 #[derive(Default)]
-struct Life {
+pub(crate) struct Life {
     started: bool,
     closed: bool,
 }
 impl Life {
-    fn end(&mut self) -> bool {
+    pub(crate) fn begin(&mut self) -> bool {
+        !std::mem::replace(&mut self.started, true)
+    }
+    pub(crate) fn end(&mut self) -> bool {
         self.started && !std::mem::replace(&mut self.closed, true)
     }
 }
@@ -334,7 +337,7 @@ impl Host {
 }
 impl Surfaces for Host {
     fn start(&mut self, event: &Value) {
-        if std::mem::replace(&mut self.life.started, true) {
+        if !self.life.begin() {
             return;
         }
         let Ok(Some(icon)) = catch(|| Icon::create(event, self.actions.clone())) else {

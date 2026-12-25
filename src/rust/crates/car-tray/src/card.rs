@@ -144,6 +144,7 @@ struct Picture {
 pub(crate) struct Card {
     layer: Layer,
     vm: Value,
+    letters: String,
     canvas: Canvas,
     plan: Plan,
     picture: Option<Picture>,
@@ -160,7 +161,8 @@ pub(crate) struct Card {
 impl Card {
     pub fn new(notice: &Value, screen: Screen, icon: &Icon, now: f64) -> Result<Self, ()> {
         let vm = get(notice, "view").clone();
-        let (canvas, plan, reduced) = Self::prepare(&vm, screen, icon)?;
+        let letters = text(notice, "letters").to_owned();
+        let (canvas, plan, reduced) = Self::prepare(&vm, screen, icon, &letters)?;
         let layer = Layer::new(
             Kind::Card,
             text(notice, "title"),
@@ -171,6 +173,7 @@ impl Card {
         Ok(Self {
             layer,
             vm,
+            letters,
             canvas,
             plan,
             picture: None,
@@ -185,8 +188,13 @@ impl Card {
             breath: false,
         })
     }
-    fn prepare(vm: &Value, screen: Screen, icon: &Icon) -> Result<(Canvas, Plan, bool), ()> {
-        let c = Canvas::new(text(vm, "locale"), &icon.content.settings).map_err(|_| ())?;
+    fn prepare(
+        vm: &Value,
+        screen: Screen,
+        icon: &Icon,
+        letters: &str,
+    ) -> Result<(Canvas, Plan, bool), ()> {
+        let c = Canvas::new(text(vm, "locale"), &icon.content.settings, letters).map_err(|_| ())?;
         let reduced = icon.content.reduced() || icon.held() || c.skin.theme().is_contrast();
         let scale = screen.scale(c.text_scale());
         c.set_scale(scale);
@@ -202,7 +210,8 @@ impl Card {
         Ok((c, plan, reduced))
     }
     pub fn resize(&mut self, screen: Screen, icon: &Icon) -> Result<(), ()> {
-        (self.canvas, self.plan, self.reduced) = Self::prepare(&self.vm, screen, icon)?;
+        (self.canvas, self.plan, self.reduced) =
+            Self::prepare(&self.vm, screen, icon, &self.letters)?;
         self.picture = None;
         self.last = None;
         self.dirty = true;

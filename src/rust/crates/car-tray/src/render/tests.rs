@@ -24,6 +24,30 @@ fn compare(path: &str, a: &Value, b: &Value) {
     }
 }
 #[test]
+fn surface_flags_find_both_rows_in_the_recorded_korean_table() {
+    let row = include_str!("../../tests/popup.jsonl")
+        .lines()
+        .map(decode)
+        .find(|v| text(v, "name") == "ko@1.5")
+        .unwrap();
+    let m = Recorded {
+        table: get(&row, "table"),
+        missing: Cell::new(false),
+    };
+    assert_eq!(m.size("title", "Codex Auto Resume", 408, false), (190, 30));
+    assert_eq!(
+        m.size(
+            "body",
+            "Codex 사용량 한도에 도달했습니다. 08:42에 이\n작업을 자동으로 재개합니다.",
+            420,
+            true
+        ),
+        (415, 52)
+    );
+    assert_eq!(m.metrics("name"), (18., 9.));
+    assert!(!m.missing.get());
+}
+#[test]
 fn recorded_jobs_use_their_tables_and_reject_missing_answers() {
     let mut tables = HashMap::new();
     let mut jobs = Jobs {

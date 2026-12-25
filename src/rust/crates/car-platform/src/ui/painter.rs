@@ -536,6 +536,17 @@ pub struct Bitmap {
 }
 
 impl Bitmap {
+    /// A layered card is transparent around its edges, but its labels
+    /// always stand on opaque pixels (SurfaceDrawn.OpaqueWords).
+    pub fn opaque_labels(&mut self) {
+        // SAFETY: this bitmap owns the target and no draw is in progress.
+        unsafe {
+            self.kit
+                .target
+                .SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE)
+        }
+    }
+
     /// `width` by `height` device pixels, each `1 / scale` DIPs.
     pub fn new(
         drawing: &Drawing,

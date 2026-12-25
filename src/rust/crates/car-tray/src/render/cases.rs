@@ -19,6 +19,80 @@ pub(super) fn popup_plan(task: &Value, m: &dyn Measure) -> Answer<popup::layout:
         m,
     ))
 }
+fn tray_words(task: &Value) -> Value {
+    let edition = text(task, "edition");
+    let p = words::parts(
+        get(task, "snapshot"),
+        get(task, "strings"),
+        number(get(task, "now")).unwrap_or_default(),
+        edition,
+    );
+    let meter_line = p
+        .meter
+        .iter()
+        .map(|row| row.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    let rows = p
+        .meter
+        .iter()
+        .map(|row| {
+            object([
+                ("label", row.label.as_str().into()),
+                ("percent", row.percent.as_str().into()),
+                ("text", row.text.as_str().into()),
+                ("fraction", row.fraction.into()),
+                ("low", row.low.into()),
+            ])
+        })
+        .collect();
+    let parts = object([
+        ("title", p.title.as_str().into()),
+        (
+            "edition",
+            if matches!(edition, "" | "standard") {
+                Value::Null
+            } else {
+                p.edition.as_str().into()
+            },
+        ),
+        (
+            "line",
+            Value::Array(
+                p.line
+                    .iter()
+                    .map(|(t, clock)| tuple([t.as_str().into(), (*clock).into()]))
+                    .collect(),
+            ),
+        ),
+        ("meter", Value::Array(rows)),
+    ]);
+    object([
+        ("parts", parts),
+        ("joined", p.joined().into()),
+        ("tooltip", p.tooltip().into()),
+        (
+            "meter_line",
+            if meter_line.is_empty() {
+                Value::Null
+            } else {
+                meter_line.into()
+            },
+        ),
+    ])
+}
+#[test]
+fn tray_words_leave_the_unnamed_edition_and_missing_meter_null() {
+    let task = decode(
+        r#"{"surface":"tray_words","edition":"standard","snapshot":{"waiting":1,"next_at":61},"now":1}"#,
+    );
+    let answer = tray_words(&task);
+    let parts = get(&answer, "parts");
+    assert_eq!(get(parts, "edition"), &Value::Null);
+    assert_eq!(get(&answer, "meter_line"), &Value::Null);
+    assert_eq!(at(at(get(parts, "line"), 1), 1), &Value::Bool(true));
+    assert_eq!(text(&answer, "joined"), text(&answer, "tooltip"));
+}
 pub(super) fn tip_plan(task: &Value, m: &dyn Measure) -> Answer<Plan> {
     let p = get(task, "parts");
     let day = text(task, "day");
@@ -57,6 +131,9 @@ pub(super) fn tip_plan(task: &Value, m: &dyn Measure) -> Answer<Plan> {
 
 pub(super) fn plan(task: &Value, m: &dyn Measure) -> Answer<Value> {
     match text(task, "surface") {
+        "host_surfaces" => host_case::plan(task),
+        "tray_place" => placement::plan(task),
+        "tray_words" => Ok(tray_words(task)),
         "popup" => Ok(popup_plan(task, m)?.json()),
         "card" => Ok(object([(
             "plan",

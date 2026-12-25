@@ -15,7 +15,6 @@ use car_platform::ui::{
     Drawn, Rect,
     edge::layer::Picture,
     screen::Monitor,
-    text::{Align, Fit, Setting},
     tray::layer::{Input, Kind, Layer},
 };
 use car_ui::{
@@ -28,39 +27,11 @@ const SECOND: Duration = Duration::from_secs(1);
 const WATCH: Duration = Duration::from_millis(250);
 const FRAME: Duration = Duration::from_millis(16);
 
-fn label(canvas: &Canvas, p: &Paint<'_, '_>, r: Rect, item: &Value, rtl: bool) {
-    let align = match text(item, "align") {
-        "center" => Align::Centre,
-        a if (a == "right") == rtl => Align::Start,
-        _ => Align::End,
-    };
-    let token = match text(item, "colour") {
-        "accent" => Token::Accent,
-        "muted" => Token::Muted,
-        "warning" => Token::Warning,
-        _ => Token::Ink,
-    };
-    let setting = Setting {
-        style: canvas.font(text(item, "role")),
-        fit: if flag(item, "wrap") {
-            Fit::Words
-        } else {
-            Fit::Ellipsis
-        },
-        room: r.w.max(1.),
-        align,
-    };
-    match p.setter.paragraph(text(item, "text"), &setting) {
-        Ok(words) => p
-            .painter
-            .clipped(r, |b| b.text(&words, r.at(), p.skin.colour(token))),
-        Err(e) => p.painter.fail(e),
-    }
-}
 fn meter(p: &Paint<'_, '_>, r: Rect, item: &Value, edge: f32) {
     let (skin, b) = (p.skin, p.painter);
     let low = flag(item, "low");
-    skin.well(b, r, Corner::Round, false);
+    skin.fill(b, r, Corner::Round, skin.colour(Token::Inset));
+    skin.inner_edge(b, r, Corner::Round, car_ui::theme::Recipe::Inset);
     if low || skin.theme().is_contrast() {
         skin.edge(
             b,
@@ -91,18 +62,19 @@ fn meter(p: &Paint<'_, '_>, r: Rect, item: &Value, edge: f32) {
 pub fn draw(canvas: &Canvas, plan: &Plan, p: &Paint<'_, '_>) {
     let (b, skin) = (p.painter, p.skin);
     let scale = b.scale();
-    let edge = scale.round_ties_even().max(1.) / scale;
+    let edge = car_ui::paint::surface_line(scale);
     let r = dips(plan.card, scale);
     let contrast = skin.theme().is_contrast();
+    // DrawTip omits both the deep inner edge and Classic's accent bar.
     skin.fill(
         b,
         r,
         Corner::Card,
-        if contrast {
-            skin.colour(Token::Surface)
+        skin.colour(if contrast {
+            Token::Surface
         } else {
-            p.ground
-        },
+            Token::Card
+        }),
     );
     skin.edge(b, r, Corner::Card, skin.colour(Token::Line), edge);
     if let Some(item) = plan.items.iter().find(|v| text(v, "kind") == "scene") {
@@ -118,7 +90,7 @@ pub fn draw(canvas: &Canvas, plan: &Plan, p: &Paint<'_, '_>) {
                 skin.theme().tint(Token::Surface, Token::Accent),
             ),
             "meter" => meter(p, r, item, edge),
-            "text" => label(canvas, p, r, item, plan.rtl),
+            "text" => crate::draw::label(canvas, p, plan, item, r, canvas.is_korean()),
             _ => {}
         }
     }
@@ -227,7 +199,11 @@ impl Tip {
         let anchor = tip::anchor(icon.rect().map(edges), Some(point), Some(paint::pointer()))
             .expect("a shell position");
         let monitor = paint::screen(anchor)?;
-        let canvas = Canvas::new(&icon.content.locale, &icon.content.settings)?;
+        let canvas = Canvas::new(
+            &icon.content.locale,
+            &icon.content.settings,
+            &icon.content.letters,
+        )?;
         let content = Content::read(icon, &canvas);
         let frame = Frame::new(content, &canvas, clock, &monitor, anchor)?;
         let layer = Layer::new(Kind::Tip, "Codex Auto Resume", &icon.content.locale, false)?;
@@ -299,7 +275,11 @@ impl Tip {
         let now = clock.now();
         let changed = settings || self.frame.content.locale != icon.content.locale;
         if changed {
-            self.canvas = Canvas::new(&icon.content.locale, &icon.content.settings)?;
+            self.canvas = Canvas::new(
+                &icon.content.locale,
+                &icon.content.settings,
+                &icon.content.letters,
+            )?;
         }
         let held = icon.held();
         let content = Content::read(icon, &self.canvas);

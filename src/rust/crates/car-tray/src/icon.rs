@@ -194,6 +194,12 @@ impl Content {
         .into();
         self.letters = text(e, "letters").into();
     }
+    pub(crate) fn alerts(&self) -> (bool, bool) {
+        let s = &self.snapshot;
+        let failures = words::flag(s, "failures");
+        let unseen = |key| failures && get(s, key) == &Value::Bool(true);
+        (unseen("failure_unseen"), unseen("unconfirmed_unseen"))
+    }
     pub fn shown(&self, failed: bool, unconfirmed: bool) -> Value {
         let mut map = if let Value::Object(m) = &self.snapshot {
             m.clone()
@@ -215,6 +221,16 @@ fn register(mut notify: impl FnMut(Change, bool) -> bool, hover: &Hover, old: bo
         notify(Change::Modify, false);
     }
     v4
+}
+pub(crate) fn recorded_add(label: &str, calls: &mut Vec<Value>) {
+    register(
+        |op, system| {
+            calls.push(op.recorded(label, system).into());
+            true
+        },
+        &Hover::default(),
+        false,
+    );
 }
 pub struct Icon {
     pub tray: Tray,
@@ -310,10 +326,7 @@ impl Icon {
         self.modify();
     }
     pub fn refresh(&mut self, attention: bool) {
-        let s = &self.content.snapshot;
-        let failures = words::flag(s, "failures");
-        self.failed = failures && get(s, "failure_unseen") == &Value::Bool(true);
-        self.unconfirmed = failures && get(s, "unconfirmed_unseen") == &Value::Bool(true);
+        (self.failed, self.unconfirmed) = self.content.alerts();
         let shown = self.shown();
         if let Some(frames) = &self.motion.frames {
             let contrast = desktop::contrast().is_some();

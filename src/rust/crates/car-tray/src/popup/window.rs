@@ -344,7 +344,7 @@ impl Window {
         let layer = Layer::new(Kind::Popup, &title, &self.c.locale, false)?;
         self.display.surface = Some(Layered {
             layer,
-            canvas: Canvas::new(&self.c.locale, &self.c.settings)?,
+            canvas: Canvas::new(&self.c.locale, &self.c.settings, &self.c.letters)?,
             shown: None,
             picture: None,
             motion: MotionState::default(),
@@ -364,7 +364,7 @@ impl Window {
             return Ok(());
         };
         if self.refresh {
-            s.canvas = Canvas::new(&self.c.locale, &self.c.settings)?;
+            s.canvas = Canvas::new(&self.c.locale, &self.c.settings, &self.c.letters)?;
             s.fit = None;
             self.refresh = false;
         }

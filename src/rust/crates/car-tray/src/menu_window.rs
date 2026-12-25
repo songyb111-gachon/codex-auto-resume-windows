@@ -189,7 +189,7 @@ impl MenuWindow {
         let (x, y) = point;
         let anchor = [x, y, x + 1, y + 1];
         let shared = Shared {
-            canvas: Canvas::new(&c.locale, &c.settings)?,
+            canvas: Canvas::new(&c.locale, &c.settings, &c.letters)?,
             monitor: paint::screen(anchor)?,
             title: say(&c.catalog, "tray.title", "Codex Auto Resume"),
             press: say(&c.catalog, "popup.a11y_press", ""),
