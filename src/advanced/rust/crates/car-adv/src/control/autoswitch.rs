@@ -92,7 +92,7 @@ fn home_of(runtime: &Runtime) -> PathBuf {
 
 /// `_saved(runtime)`: the saved accounts of this installation.
 pub fn saved(paths: &Paths) -> Profiles {
-    crate::state::seam::accounts::live_profiles(Path::new(&paths.home))
+    crate::codex::live_profiles::live_profiles(Path::new(&paths.home))
 }
 
 fn wall() -> f64 {

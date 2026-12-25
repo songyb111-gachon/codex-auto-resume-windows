@@ -187,7 +187,7 @@ pub fn booted_of(state_dir: &Path) -> Value {
 pub struct Turns {
     pub home: String,
     pub os: SharedOs,
-    pub(crate) chains: Option<Arc<std::sync::Mutex<car_codex::chains::ChainMemory>>>,
+    chains: Option<Arc<std::sync::Mutex<car_codex::chains::ChainMemory>>>,
 }
 
 fn text_param(text: &str) -> Param<'_> {
@@ -206,6 +206,15 @@ impl Turns {
             os,
             chains: None,
         }
+    }
+
+    /// Share the watcher's chain memory regardless of which history reader runs first.
+    pub fn with_chains(
+        mut self,
+        chains: Option<Arc<std::sync::Mutex<car_codex::chains::ChainMemory>>>,
+    ) -> Self {
+        self.chains = chains;
+        self
     }
 
     fn uuid(value: &Value) -> bool {

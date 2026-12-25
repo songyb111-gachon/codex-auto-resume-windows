@@ -1,8 +1,4 @@
 //! VS Code's Agent Host has its own Codex engine and its own permission profiles.
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::SystemTime;
-
 use car_codex::source::LocalSource;
 use car_engine::tosession::{sdk_stamp, session_owner};
 use car_machine::json::Value;
@@ -10,7 +6,8 @@ use car_policy::plug::Alternative;
 
 use super::{Runtime, field, key_of};
 use crate::capabilities::Said;
-use crate::control::resets::codex_os;
+use crate::codex::home::codex_os;
+pub(crate) use crate::codex::home::requires_vscode;
 
 fn text(value: &Value) -> Option<&str> {
     if let Value::Str(s) = value {
@@ -29,36 +26,6 @@ fn thread_choice(thread: &Value) -> String {
         "host:thread:{}",
         crate::engine::goaltry::key_of(text(thread).unwrap_or_default())
     )
-}
-
-/// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
-/// look and at every refresh of the page, and one here is over a gigabyte. A file that could not be read said nothing,
-/// and nothing about it is kept: another program letting go of it moves neither its size nor its time (bug hunt ADVE-5).
-type Read = HashMap<String, (u64, SystemTime, bool)>;
-const READ_FILES: usize = 256;
-
-pub(crate) fn requires_vscode(home: &str, thread: &Value) -> Option<bool> {
-    static READ: OnceLock<Mutex<Read>> = OnceLock::new();
-    let source = LocalSource::new(codex_os(), home, None).ok()?;
-    let path = source.rollout_path(text(thread)?).ok()??;
-    let found = std::fs::metadata(&path).ok()?;
-    let (size, written) = (found.len(), found.modified().ok()?);
-    let read = READ.get_or_init(Mutex::default);
-    if let Some((held, at, said)) = read
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&path)
-        && (*held, *at) == (size, written)
-    {
-        return Some(*said);
-    }
-    let said = car_codex::rollout::requires_vscode(&path)?;
-    let mut kept = read.lock().unwrap_or_else(PoisonError::into_inner);
-    if kept.len() >= READ_FILES {
-        kept.clear();
-    }
-    kept.insert(path, (size, written, said));
-    Some(said)
 }
 
 impl Runtime {

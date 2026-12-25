@@ -266,7 +266,7 @@ impl Session {
 
     /// A session that recovers a conversation: it never resumes one that only VS Code can run (#83). The probes, which
     /// make conversations of their own, do not ask.
-    pub(crate) fn for_recovery(mut self) -> Self {
+    pub fn for_recovery(mut self) -> Self {
         self.recovery = true;
         self
     }
@@ -343,7 +343,7 @@ impl Session {
         let mut initialized = Map::new();
         initialized.insert("method".into(), "initialized".into());
         let initialized = Value::Object(initialized);
-        crate::runtime::outside_the_gil(|| write_line(&self.input, &initialized))
+        car_adv_machine::outside_the_gil(|| write_line(&self.input, &initialized))
     }
 
     /// `declined_count()`: how many requests were answered with their refusal so far.
@@ -382,7 +382,7 @@ impl Session {
             let left = deadline
                 .saturating_duration_since(Instant::now())
                 .max(Duration::from_millis(10));
-            let response = match crate::runtime::outside_the_gil(|| answers.recv_timeout(left)) {
+            let response = match car_adv_machine::outside_the_gil(|| answers.recv_timeout(left)) {
                 Ok(response) => response,
                 Err(RecvTimeoutError::Timeout) => return Err(unavailable),
                 // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
@@ -436,7 +436,7 @@ impl Session {
                 .take(),
         );
         let reader = self.reader.take();
-        crate::runtime::outside_the_gil(move || {
+        car_adv_machine::outside_the_gil(move || {
             if !wait(&mut process, EXIT_SECONDS) {
                 let _ = process.kill(); // only our own one-turn helper
                 wait(&mut process, EXIT_SECONDS);
@@ -461,8 +461,8 @@ impl Channel for Session {
     /// `__enter__`: the engine checked, the server started, `initialize` answered for this home, `initialized` said.
     fn enter(&mut self) -> Result<(), SessionError> {
         // Codex's version asked and its server started outside the runtime's Gil, as `subprocess` runs them (seat advgil).
-        crate::runtime::outside_the_gil(|| self.backend.compatible()).map_err(from_core)?;
-        crate::runtime::outside_the_gil(|| self.start())?;
+        car_adv_machine::outside_the_gil(|| self.backend.compatible()).map_err(from_core)?;
+        car_adv_machine::outside_the_gil(|| self.start())?;
         match self.hello() {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -488,8 +488,7 @@ impl Channel for Session {
             // Also covers a retry or model restoration outside P16. Never ask
             // a server of ours to interpret a VS Code-only saved profile.
             if self.recovery
-                && crate::runtime::agent_host::requires_vscode(&self.backend.codex_home, thread)
-                    == Some(true)
+                && super::home::requires_vscode(&self.backend.codex_home, thread) == Some(true)
             {
                 return Err(SessionError::Refused);
             }
@@ -500,7 +499,7 @@ impl Channel for Session {
         request.insert(Str::from("method"), Value::from(method));
         request.insert(Str::from("params"), params);
         let request = Value::Object(request);
-        crate::runtime::outside_the_gil(|| write_line(&self.input, &request))
+        car_adv_machine::outside_the_gil(|| write_line(&self.input, &request))
             .map_err(|_| SessionError::Adapter("protocol_unavailable"))?;
         Ok(sequence)
     }

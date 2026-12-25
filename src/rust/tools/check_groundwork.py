@@ -90,12 +90,18 @@ STANDARD = {
 # Only the edition window needs car-ui and Direct2D.
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 ADVANCED = {
-    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
+                             "car-adv-codex"},
     "car-adv-machine": {"car-machine"},
+    "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                     "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
+                     "car-surface"},
+    "car-adv-store": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-config", "car-machine",
+                     "car-platform", "car-policy", "car-store"},
     "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
     "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
                        "car-platform", "car-policy", "car-words"},
@@ -271,8 +277,10 @@ def check_graph(root: Path, members: set[str], expected: dict[str, set[str]]) ->
             name = package["name"]
             if name in expected and name not in {"car-adv", "car-adv-host", "car-adv-bin"}:
                 deps = {dep["name"] for dep in package["dependencies"]}
-                if deps != expected[name]:
-                    fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(expected[name])}")
+                # The graph above records workspace edges. Store and Codex also open SQLite directly.
+                declared = expected[name] | ({"rusqlite"} if name in {"car-adv-store", "car-adv-codex"} else set())
+                if deps != declared:
+                    fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(declared)}")
         # the standard crates reached by path must have exactly the standard edges
         for name in named - set(expected):
             if name not in STANDARD:

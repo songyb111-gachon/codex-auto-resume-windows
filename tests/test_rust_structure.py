@@ -125,8 +125,14 @@ STANDARD_GRAPH = {
                     "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
-    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
+                             "car-adv-codex"},
     "car-adv-machine": {"car-machine"},
+    "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                     "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
+                     "car-surface"},
+    "car-adv-store": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-config", "car-machine",
+                     "car-platform", "car-policy", "car-store"},
     "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
     "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
                        "car-platform", "car-policy", "car-words"},
@@ -146,7 +152,7 @@ RANK = {
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 DEV_ONLY = {"car-harness"}
@@ -345,15 +351,15 @@ ADVANCED_MAY_SPELL = {
     # (package, file under src) -> the functions that may spell a writing call; "" for data. The tables of methods and the schema
     # check, the headless run (a turn it starts itself), the open session's resume, the restore fallback, and every
     # measurement (measure*.rs: a measurement drives a scratch conversation on purpose).
-    ("car-adv", "autocheck.rs"): {""}, ("car-adv", "codex/protocol.rs"): {""},
+    ("car-adv-codex", "autocheck.rs"): {""}, ("car-adv-codex", "codex/protocol.rs"): {""},
     ("car-adv", "measure.rs"): {"m2b", "m3", "m6", "m7"},
     ("car-adv", "measure_held.rs"): {"add_all", "add_one", "m4", "mc1", "mqg", "mqo", "msteer"},
     ("car-adv", "measure_history.rs"): {"m3b", "mx"},
     ("car-adv", "measure_looks.rs"): {"ordinary_continuation"},
     ("car-adv", "measure_scratch.rs"): {"mb2", "mf", "mimg", "resumed_model"},
     ("car-adv", "measure_stage4.rs"): {"m6b"},
-    ("car-adv", "codex/headless.rs"): {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
-    ("car-adv", "codex/session.rs"): {"Session::submit"}, ("car-adv", "engine/fallback.rs"): {"Restore::run"},
+    ("car-adv-codex", "codex/headless.rs"): {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
+    ("car-adv-codex", "codex/session.rs"): {"Session::submit"}, ("car-adv", "engine/fallback.rs"): {"Restore::run"},
     # The two channels that queue a message for a conversation through the Codex client's own queue call.
     ("car-adv", "engine/goal.rs"): {""}, ("car-adv", "engine/markerfree.rs"): {""},
 }

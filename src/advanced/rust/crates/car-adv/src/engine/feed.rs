@@ -11,6 +11,7 @@ use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::courier::scoped::CourierScoped;
 
 pub const CAPABILITY: &str = "status_feed";
 pub const MINUTES: [i64; 3] = [10, 30, 60];

@@ -26,29 +26,44 @@
 #![forbid(unsafe_code)]
 
 pub mod asked;
-pub mod autocheck;
 pub mod capabilities;
-pub mod codex;
-pub mod compatdata;
+/// Keep the product runner available beside the Codex account contract.
+pub mod codex {
+    pub use car_adv_codex::codex::*;
+
+    pub mod account {
+        pub use crate::product::account_runner::ProcessRunner;
+        pub use car_adv_codex::codex::account::*;
+    }
+}
 pub mod control;
 pub mod courier;
 pub mod engine;
 pub mod evidence;
 pub mod hook;
-pub mod images;
-pub mod ledger;
 pub mod measure;
 #[cfg(feature = "soak-probe")]
 mod memprobe;
 pub mod plug;
 pub mod product;
-pub mod profiles;
 pub mod report;
 pub mod runtime;
-pub mod state;
-pub mod surfaces;
-pub mod watchlog;
+/// Compose the store with its live Windows adapter at the original public paths.
+pub mod state {
+    pub use car_adv_store::state::*;
 
+    pub mod seam {
+        pub use car_adv_store::state::seam::{Tokens, hooks};
+
+        pub mod accounts {
+            pub use crate::codex::live_profiles::{Seal, Windows, install_seal, live_profiles};
+            pub use car_adv_store::state::seam::accounts::*;
+        }
+    }
+}
+pub mod surfaces;
+
+pub use car_adv_codex::{autocheck, compatdata};
 use car_adv_machine::kept;
 #[cfg(test)]
 use car_adv_machine::reference as vocabulary_gen;
@@ -58,3 +73,4 @@ pub use car_adv_policy::{
     arming, assessment, compat_views, measured, policy, proof, proof_view, registry, seam,
     standards, statement, try_result,
 };
+pub use car_adv_store::{images, ledger, profiles, watchlog};

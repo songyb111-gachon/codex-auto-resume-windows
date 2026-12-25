@@ -37,8 +37,9 @@ DIFFS = ("diffs_nub", "ntended", "CompatDataDiff", "diffs_audit0", "ArmingPureDi
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GUARDS = ("CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH", "CAR_NO_REAL_PROCESSES",
           "CAR_NO_REAL_SECRETS", "CAR_NO_REAL_NETWORK")
-RUST = (("car-adv compatdata", ["--lib", "compatdata"]), ("car-adv nu9", ["--lib", "nu9"]),
-        ("car-adv nub_upkeep", ["--test", "nub_upkeep"]))
+RUST = (("car-adv-codex compatdata", ["-p", "car-adv-codex", "--lib", "compatdata"]),
+        ("car-adv-policy nu9", ["-p", "car-adv-policy", "--lib", "nu9"]),
+        ("car-adv nub_upkeep", ["-p", "car-adv", "--test", "nub_upkeep"]))
 
 
 def run(command, cwd=ROOT, env=None) -> int:
@@ -73,7 +74,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     for name, target in RUST:
-        results[name] = run(["cargo", "test", "--locked", "-p", "car-adv", *target], cwd=ROOT / "src" / "advanced" / "rust",
+        results[name] = run(["cargo", "test", "--locked", *target], cwd=ROOT / "src" / "advanced" / "rust",
                             env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

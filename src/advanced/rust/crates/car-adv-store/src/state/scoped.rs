@@ -260,20 +260,6 @@ impl<'a> Scoped<'a> {
             }))
     }
 
-    /// `outbox`: push_notices' view of the outbox (`courier/outbox.OutboxHandle`).
-    pub fn outbox(&self) -> crate::courier::outbox::OutboxHandle<'_> {
-        crate::courier::outbox::OutboxHandle {
-            state: self.state,
-            capability: &self.capability,
-            on: self.on,
-        }
-    }
-
-    /// `feed()`: the status feed's last reading (`courier/feed.read`), read always.
-    pub fn feed(&self) -> Result<Option<Row>> {
-        crate::courier::feed::read(self.state)
-    }
-
     pub fn journal_times(&self, other: &Value, word: &Value, since: &Value) -> Result<Vec<Value>> {
         // seat proxy5b2: the test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
         if let Some(standin) = self.standin() {

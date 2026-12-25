@@ -46,7 +46,7 @@ ORDINARY = {
                                                    "interface, an exit number back; no document (beta.2's shortcuts)"),
     "src/rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
                                               "the thread that may own it (seat popfix)"),
-    "src/advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
+    "src/advanced/rust/crates/car-adv-codex/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
     "src/advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
     "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
     "src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),

@@ -41,7 +41,7 @@ fn put(db: &Connection, choice: &str, value: i64) -> Result<()> {
 const MISS: &str = "host:miss";
 
 impl AdvancedState {
-    pub(crate) fn discard_old_attempt(&self, choice: &str) -> Result<()> {
+    pub fn discard_old_attempt(&self, choice: &str) -> Result<()> {
         if self.read(|db| match db {
             Some(db) => Ok(version(db, choice)? != 0),
             None => Ok(false),
@@ -51,12 +51,7 @@ impl AdvancedState {
         Ok(())
     }
 
-    pub(crate) fn host_waiting(
-        &self,
-        sdk: Option<i64>,
-        thread: &str,
-        origin: bool,
-    ) -> Result<bool> {
+    pub fn host_waiting(&self, sdk: Option<i64>, thread: &str, origin: bool) -> Result<bool> {
         self.read(|db| {
             let Some(db) = db else { return Ok(false) };
             if sdk.is_none() && !origin {
@@ -75,7 +70,7 @@ impl AdvancedState {
 
     /// Older watchers left one private option per interruption, consumed
     /// once. A new claim never inherits it. Preserve the old single miss too.
-    pub(crate) fn host_end(
+    pub fn host_end(
         &self,
         choice: &str,
         thread: &str,

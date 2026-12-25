@@ -65,7 +65,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     results["car-adv registry beta"] = run(
-        ["cargo", "test", "--locked", "-p", "car-adv", "--lib", "beta_tests"],
+        ["cargo", "test", "--locked", "-p", "car-adv-policy", "--lib", "beta_tests"],
         cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     results["car-adv surfaces"] = run(
         ["cargo", "test", "--locked", "-p", "car-adv", "--test", "goaltry_surfaces"],

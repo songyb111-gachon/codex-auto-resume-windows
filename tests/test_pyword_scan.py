@@ -62,7 +62,7 @@ SENTENCES = {
         "A: comments of the C# source car-brand generates (src/gui/Brand.cs), read by no person using the product",
     ("src/rust/crates/car-brand/src/make_brand.rs", "brand/shape.py"):
         "A: a comment of the C# source car-brand generates (src/gui/Brand.cs), read by no person using the product",
-    ("src/advanced/rust/crates/car-adv/src/state/sql.rs", "Python int too large to convert to SQLite INTEGER"):
+    ("src/advanced/rust/crates/car-adv-store/src/state/sql.rs", "Python int too large to convert to SQLite INTEGER"):
         "B: the reference's OverflowError for an integer past 64 bits, which the advanced state never holds",
     ("src/gui/InstallerFlow.cs", "[ok] Bundled Python"):
         "A: the setup window's milestone for the line an earlier version's own installer prints (Install another "

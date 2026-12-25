@@ -15,4 +15,5 @@ mod nameprep_gen;
 pub mod outbox;
 pub mod page;
 pub mod resident;
+pub mod scoped;
 pub mod telegram;
