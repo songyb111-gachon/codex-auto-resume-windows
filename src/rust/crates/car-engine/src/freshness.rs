@@ -25,11 +25,6 @@ use crate::{Engine, Row};
 /// this at that look is not read, and the row says so.
 pub const USAGE_CHECK_LONGEST: f64 = 120.0;
 
-/// How many conversations seen behind their rollout are remembered.
-const LAGS_KEPT: usize = 512;
-/// A lag seen within this is still looked at: twice the longest wait between two ticks (car-watcher's MAX_POLL).
-const LAG_LOOKED_AT: f64 = 2.0 * 3600.0;
-
 /// Whether two readings of a request's time are of one request (a file may say nan).
 fn same_time(one: &Value, other: &Value) -> bool {
     let bits = |at: &Value| py::arithmetic(at).map(f64::to_bits);
@@ -324,49 +319,8 @@ impl Engine {
     /// `_projection_now(thread_id)`: exactly current right now - True, False, or None when the projection table itself
     /// is missing - and what was seen recorded, so a lag is measured from when it began.
     pub fn projection_now(&mut self, thread_id: &str) -> Option<bool> {
-        let found = self
-            .source
-            .projection(thread_id)
-            .unwrap_or_else(|_| row(vec![("table", Value::Null), ("fresh", Value::Null)]));
-        if matches!(get(&found, "table"), Value::Bool(false)) {
-            return None;
-        }
-        let now = self.now();
-        if matches!(get(&found, "fresh"), Value::Bool(true)) {
-            if self.stale_since.remove(thread_id).is_some() {
-                self.forget_lags(now);
-            }
-            return Some(true);
-        }
-        self.stale_since.entry(thread_id.to_owned()).or_insert(now);
-        self.stale_seen.insert(thread_id.to_owned(), now);
-        self.forget_lags(now);
-        Some(false)
-    }
-
-    /// Past `LAGS_KEPT` conversations seen behind, those seen so longest ago are forgotten, over or not, and until when
-    /// one of them was behind is kept instead (`stale_cleared_at`). A conversation behind now and still looked at is
-    /// never one of them: when its lag began decides whether it is short.
-    fn forget_lags(&mut self, now: f64) {
-        let over = self.stale_seen.len().saturating_sub(LAGS_KEPT);
-        if over == 0 {
-            return;
-        }
-        let mut seen: Vec<(f64, String)> = self
-            .stale_seen
-            .iter()
-            .filter(|(thread, seen)| {
-                !(self.stale_since.contains_key(*thread)
-                    && (0.0..LAG_LOOKED_AT).contains(&(now - **seen)))
-            })
-            .map(|(thread, seen)| (*seen, thread.clone()))
-            .collect();
-        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
-        for (seen, thread) in seen.into_iter().take(over) {
-            self.stale_since.remove(&thread);
-            self.stale_seen.remove(&thread);
-            self.stale_cleared_at = self.stale_cleared_at.max(seen);
-        }
+        let found = self.source.projection(thread_id);
+        self.lags.fold(thread_id, &found, self.clock.as_ref())
     }
 
     /// `projection_fresh(thread_id)`: current enough to decide from; a short lag passes.
@@ -375,7 +329,7 @@ impl Engine {
         if current != Some(false) {
             return current;
         }
-        let since = self.stale_since.get(thread_id).copied().unwrap_or(0.0);
+        let since = self.lags.since(thread_id).unwrap_or(0.0);
         Some(self.now() - since < self.options.projection_grace_seconds)
     }
 
@@ -385,11 +339,7 @@ impl Engine {
         if self.projection_now(thread_id) != Some(true) {
             return false;
         }
-        self.stale_seen
-            .get(thread_id)
-            .copied()
-            .unwrap_or(self.stale_cleared_at)
-            < since
+        self.lags.last_seen(thread_id) < since
     }
 
     /// `activity(threads)`: what may still run in Codex, for the power action (v0.6.12).

@@ -38,6 +38,7 @@ pub mod guard;
 pub mod host;
 pub mod impossible;
 pub mod kinds;
+mod lags;
 pub mod launches;
 pub mod measurement;
 pub mod notices;
@@ -69,7 +70,10 @@ use car_policy::settings::os::Os;
 pub use options::{
     BACKOFF_LADDER, DELIVERY_TIMEOUT, Options, TRANSIENT_BACKOFF, backoff_delay, transient_delay,
 };
-pub use seam::{Backend, Claim, LaunchGuard, OnceWords, Register, Row, Source, Store};
+pub use seam::{
+    Backend, Claim, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session,
+    Source, Store,
+};
 
 /// `UNSENT` (engine/reconcile.py): the states a record may be sent from.
 pub const UNSENT: &[&str] = WAITING;
@@ -167,11 +171,8 @@ pub struct Engine {
     pub(crate) early_at: Option<f64>,
     pub(crate) schedule_said: Option<Answer<Alternative>>,
     pub(crate) announced: TextSet,
-    pub(crate) stale_since: HashMap<String, f64>,
-    pub(crate) stale_seen: HashMap<String, f64>,
+    pub(crate) lags: lags::Lags,
     pub(crate) watching_since: f64,
-    /// Until when a conversation whose lag is no longer remembered was seen behind.
-    pub(crate) stale_cleared_at: f64,
     pub(crate) no_trace: indexed::Indexed,
     pub(crate) seen_queued: HashSet<String>,
     pub(crate) seen_queued_cleared_at: f64,
@@ -208,6 +209,7 @@ pub struct Engine {
 #[cfg(feature = "soak-probe")]
 impl Engine {
     pub fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        let (since, seen) = self.lags.sizes();
         vec![
             ("handed_waits", self.handed_waits.len()),
             ("more_quiet", self.more_quiet.len()),
@@ -217,8 +219,8 @@ impl Engine {
             ("passed_known", self.passed_known.len()),
             ("unadmitted", self.unadmitted.len()),
             ("announced", self.announced.len()),
-            ("stale_since", self.stale_since.len()),
-            ("stale_seen", self.stale_seen.len()),
+            ("stale_since", since),
+            ("stale_seen", seen),
             ("no_trace", self.no_trace.0.len()),
             ("seen_queued", self.seen_queued.len()),
             ("loaded_cache", self.loaded_cache.len()),
@@ -317,10 +319,8 @@ impl Engine {
             early_at: None,
             schedule_said: None,
             announced: TextSet::new(),
-            stale_since: HashMap::new(),
-            stale_seen: HashMap::new(),
+            lags: lags::Lags::default(),
             watching_since,
-            stale_cleared_at: f64::NEG_INFINITY,
             no_trace: indexed::Indexed::default(),
             seen_queued: HashSet::new(),
             seen_queued_cleared_at: f64::NEG_INFINITY,

@@ -1,4 +1,4 @@
-//! One real engine tick with a deterministic external change after a scalar projection or failure read.
+//! One real engine tick with a deterministic external change after one projection or failure read.
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -367,6 +367,16 @@ impl Source for ChangingSource {
     }
     fn corroborates(&self) -> bool {
         self.0.corroborates()
+    }
+    fn projections<'a>(&'a self, ids: &'a [String]) -> car_engine::Projections<'a> {
+        Box::new(
+            ids.iter()
+                .zip(self.0.projections(ids))
+                .map(move |(id, result)| {
+                    self.1.projection(id, &result);
+                    result
+                }),
+        )
     }
     fn projection(&self, thread: &str) -> Py<Map> {
         let result = self.0.projection(thread);
