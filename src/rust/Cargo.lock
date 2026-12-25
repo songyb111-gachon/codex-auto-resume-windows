@@ -203,6 +203,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-window"
+version = "0.0.0"
+dependencies = [
+ "car-brand",
+ "car-machine",
+ "car-platform",
+ "car-surface",
+ "car-ui",
+ "car-words",
+]
+
+[[package]]
 name = "car-words"
 version = "0.0.0"
 dependencies = [

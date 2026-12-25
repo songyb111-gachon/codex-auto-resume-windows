@@ -23,6 +23,7 @@
 pub mod access;
 mod chords;
 pub mod clipboard;
+pub mod desktop;
 pub mod device;
 pub mod dpi;
 pub mod edge;

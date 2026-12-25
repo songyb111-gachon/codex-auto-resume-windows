@@ -1,0 +1,256 @@
+//! A replacement is polled from the same loop as the old window. Only
+//! the old window's input and data clock are held, never the message pump.
+use super::*;
+use crate::reopen::{Check, Decision, Handoff, Look};
+use car_machine::json::{Map, Value};
+use car_platform::{
+    handover,
+    spawn::{Child, Spawn, SystemStarter},
+    ui::{peer, screen::Monitor},
+};
+use car_ui::theme::Theme;
+use preferences::string;
+
+fn drawn(theme: &Theme, language: Option<String>) -> Look {
+    Look {
+        language,
+        theme: Some(
+            match theme.appearance() {
+                Appearance::Dark => "dark",
+                Appearance::Light => "light",
+                Appearance::Contrast(_) => "contrast",
+            }
+            .into(),
+        ),
+        design: Some(theme.design().name().into()),
+    }
+}
+
+fn preference(words: &car_surface::wire::Strings) -> Option<String> {
+    if let Value::Str(s) = &words.preference {
+        return s.as_str().map(str::to_owned);
+    }
+    None
+}
+
+pub(super) struct Follow {
+    check: Check,
+    next: Request,
+    target: Option<Look>,
+    first: bool,
+    pending: bool,
+}
+
+impl Follow {
+    pub fn new(request: &Request, theme: &Theme, at: Pixels, data: &Data) -> Self {
+        let language = data.words.as_ref().and_then(preference);
+        Self {
+            check: Check {
+                opened: drawn(theme, language),
+                generation: request.generation,
+                ..Check::default()
+            },
+            next: Request {
+                bounds: Some(at),
+                ..request.clone()
+            },
+            target: None,
+            first: false,
+            pending: false,
+        }
+    }
+
+    pub fn late_words(&mut self, data: &Data) {
+        let Some(words) = &data.words else { return };
+        if words.language.as_str() == Some("en") {
+            self.check.opened.language = preference(words);
+        } else if !self.next.late_words {
+            self.check.late = true;
+            self.check.opened.language = Some(String::new());
+            self.first = false;
+            self.pending = true;
+        }
+    }
+
+    pub fn observe(&mut self, map: &Map, first: bool, monitor: &Monitor) {
+        let prefs = Preferences::from_map(
+            map,
+            &Request::default(),
+            monitor,
+            &WinRegistry::current_user(),
+        );
+        self.remember(map, first, &prefs.theme);
+    }
+
+    fn remember(&mut self, map: &Map, first: bool, theme: &Theme) {
+        let language = string(map, "interface_language")
+            .unwrap_or("system")
+            .to_owned();
+        self.check
+            .opened
+            .language
+            .get_or_insert_with(|| language.clone());
+        self.target = Some(drawn(theme, Some(language)));
+        self.next.theme = string(map, "theme").map(str::to_owned);
+        self.next.design = string(map, "design").map(str::to_owned);
+        self.first = first;
+        self.pending = true;
+    }
+
+    fn needed(&mut self) -> bool {
+        let Some(target) = &self.target else {
+            return false;
+        };
+        if !self.pending {
+            return false;
+        }
+        self.pending = false;
+        match self.check.look(target, self.first) {
+            Decision::Adopt => self.check.opened = target.clone(),
+            Decision::Reopen => return true,
+            Decision::Defer | Decision::AfterSave => self.pending = true,
+            Decision::Keep => {}
+        }
+        false
+    }
+
+    pub fn start(
+        &mut self,
+        window: &Window,
+        scene: &Scene,
+        data: &Data,
+        plug: &dyn WindowPlug,
+    ) -> Option<Replacement> {
+        let stance = window.stance();
+        if stance == Stance::Normal {
+            let bounds = window.place();
+            if self.next.bounds != Some(bounds) || self.pending {
+                let frame = window.visible_frame();
+                let inset = [
+                    frame.x - bounds.x,
+                    frame.y - bounds.y,
+                    bounds.x + bounds.w - frame.x - frame.w,
+                    bounds.y + bounds.h - frame.y - frame.h,
+                ];
+                if inset != [0; 4] && inset.iter().all(|v| (0..=99).contains(v)) {
+                    self.next.frame = inset;
+                }
+                self.next.bounds = Some(bounds);
+            }
+        }
+        self.check.minimized = stance == Stance::Minimised;
+        self.check.disabled = !window.enabled();
+        self.check.busy = data.busy.waiting();
+        if !self.needed() {
+            return None;
+        }
+        self.next.maximized = stance == Stance::Maximised;
+        self.next.page = Some(data.page.clone());
+        self.next.section = Some(data.section.clone());
+        self.next.generation = self.check.next(self.first);
+        self.next.focus = scene.router.focus.and_then(|id| {
+            let shell = &scene.shell;
+            if let Some(i) = shell.tabs.iter().position(|&t| t == id) {
+                return Some(format!("page.{}", shell.names[i]));
+            }
+            if id == shell.captions[2] {
+                return Some("close".into());
+            }
+            let [restore, save] = shell.footer?;
+            if id == restore {
+                Some("restore".into())
+            } else if id == save {
+                Some("save".into())
+            } else {
+                None
+            }
+        });
+        let exe = std::env::current_exe().ok()?;
+        let path = exe.to_str()?.to_owned();
+        let mut args = vec![path.clone()];
+        args.extend(self.next.arguments(
+            &plug.reopen_arguments(&self.next),
+            data.stuck.is_some(),
+            self.check.late,
+        ));
+        let child = SystemStarter
+            .launch(&Spawn::new(args).with_cwd(exe.parent()?))
+            .ok()?;
+        Some(Replacement {
+            child,
+            path,
+            began: Instant::now(),
+        })
+    }
+
+    pub fn resume(&mut self) {
+        self.check.declined = self.target.clone();
+    }
+}
+
+pub(super) struct Replacement {
+    child: Child,
+    path: String,
+    began: Instant,
+}
+impl Replacement {
+    pub fn poll(&mut self) -> Handoff {
+        let found = handover::windows_of(&self.path)
+            .into_iter()
+            .find(|&(_, pid)| pid == self.child.id());
+        reopen::await_frame(
+            self.began.elapsed().as_millis() as u64,
+            found.is_some(),
+            found.is_some_and(|(w, _)| peer::held_off(w)),
+            matches!(self.child.try_wait(), Ok(Some(_))),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use car_ui::theme::Design;
+    #[test]
+    fn only_a_new_look_retries_an_early_exit() {
+        let light = Theme::new(Appearance::Light, Design::Soft, None);
+        let dark = Theme::new(Appearance::Dark, Design::Soft, None);
+        let mut f = Follow::new(
+            &Request::default(),
+            &light,
+            Pixels::new(2, 2, 800, 420),
+            &Data::new(),
+        );
+        let mut map = Map::new();
+        f.remember(&map, true, &dark);
+        f.check.disabled = true;
+        assert!(!f.needed());
+        f.check.disabled = false;
+        assert!(f.needed());
+        f.resume();
+        f.remember(&map, false, &dark);
+        assert!(!f.needed());
+        map.insert("interface_language".into(), Value::from("ko"));
+        f.remember(&map, false, &dark);
+        assert!(f.needed());
+    }
+
+    #[test]
+    fn a_late_non_english_answer_gets_one_extra_chance() {
+        let light = Theme::new(Appearance::Light, Design::Soft, None);
+        for late_words in [false, true] {
+            let mut data = Data::new();
+            let request = Request {
+                generation: 2,
+                late_words,
+                ..Request::default()
+            };
+            let mut f = Follow::new(&request, &light, Pixels::new(2, 2, 800, 420), &data);
+            f.remember(&Map::new(), true, &light);
+            assert!(!f.needed());
+            data.words = car_surface::wire::Strings::read(car_machine::json::from_slice(br#"{"ok":true,"language":"ko","strings":{},"preference":"system","system_language":"en","endonyms":{}}"#).unwrap());
+            f.late_words(&data);
+            assert_eq!(f.needed(), !late_words);
+        }
+    }
+}

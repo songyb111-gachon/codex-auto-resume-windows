@@ -31,6 +31,24 @@ pub enum Class {
     Beside,
 }
 
+#[test]
+fn only_the_main_class_carries_the_released_prefix() {
+    // SAFETY: both names point into terminated, static string literals.
+    unsafe {
+        assert_eq!(
+            Class::Main.name().to_string().unwrap(),
+            "WindowsForms10.CodexAutoResume.Window"
+        );
+        assert!(
+            !Class::Beside
+                .name()
+                .to_string()
+                .unwrap()
+                .starts_with("WindowsForms10.")
+        );
+    }
+}
+
 impl Class {
     fn name(self) -> PCWSTR {
         match self {

@@ -105,6 +105,8 @@ STANDARD_GRAPH = {
     "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
     "car-ui": {"car-brand", "car-platform", "car-words"},
+    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words.
+    "car-window": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
                     "car-surface", "car-words"},
     "car-watcher": {"car-codex", "car-config", "car-control", "car-engine", "car-machine", "car-platform", "car-policy",
@@ -135,7 +137,7 @@ RANK = {
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5,
-    "car-bin": 6, "car-host": 6, "car-adv": 6,
+    "car-bin": 6, "car-host": 6, "car-window": 6, "car-adv": 6,
     "car-adv-bin": 7, "car-adv-host": 7, "car-harness": 7,
 }
 DEV_ONLY = {"car-harness"}
@@ -203,7 +205,7 @@ def b17_findings(tree: Tree) -> list[str]:
         found.append("car-engine files naming car_codex: %s, expected %s (the engine reaches Codex through its seam alone)"
                      % (sorted(codex_files), sorted(ENGINE_CODEX_FILES)))
     # The UI (the surfaces, the programs) never import Codex's readers: no dependency, and no mention.
-    for crate in ("car-surface", "car-bin"):
+    for crate in ("car-surface", "car-bin", "car-window"):
         for kind in ("normal", "build", "dev"):
             if "car-codex" in dependencies(tree.manifest(tree.crates(STD)[crate]))[kind]:
                 found.append("%s has a %s dependency on car-codex" % (crate, kind))
@@ -304,7 +306,7 @@ SENDER_ASKED = DISPATCH_ENTRIES | {
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
-NO_SEND_PATH = ("car-control", "car-surface", "car-ui", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
+NO_SEND_PATH = ("car-control", "car-surface", "car-ui", "car-window", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
                 "car-platform", "car-scheduler", "car-codex", "car-legacy")
 SEND_CAPABLE = {"car-engine", "car-adv", "car-adv-bin", "car-adv-host"}
 # Who may depend on car-engine: the watcher that runs it, the advanced crate that plugs into it, and the dev harness.
