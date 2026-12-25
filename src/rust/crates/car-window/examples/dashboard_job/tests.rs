@@ -156,3 +156,137 @@ fn a_paused_form_and_busy_frames_drive_the_real_button_and_light() {
     }
     assert!(misses.all().is_empty() && notes.is_empty());
 }
+
+#[test]
+fn day_frames_pass_the_dashboard_audit_in_both_directions() {
+    use car_ui::{paint::Skin, theme::Day};
+    let misses = Misses::default();
+    let answers = Answers::read(&replies(), &misses);
+    let mut window = Dashboard {
+        epoch: Some(1_800_000_000.),
+        ..Default::default()
+    };
+    let clock = Clock::at_moment(Duration::ZERO);
+    let mut notes = Vec::new();
+    let mut frame = Json::Null;
+    assert_eq!(Frame(&frame).day().unwrap(), None);
+    frame["day"] = "unknown".into();
+    assert!(Frame(&frame).day().is_err());
+    for locale in ["en", "ar"] {
+        for design in Design::ALL {
+            for appearance in [Appearance::Light, Appearance::Dark] {
+                for scale in [1., 1.25, 1.5, 1.75, 2.] {
+                    for day in Day::ALL {
+                        frame["day"] = day.name().into();
+                        frame["scene_ms"] = 731.into();
+                        let look = Look {
+                            theme: Theme::new(appearance, design, Frame(&frame).day().unwrap()),
+                            scale,
+                            locale: locale.into(),
+                            flow: Flow::of(locale),
+                        };
+                        let mut stage = window.open(&look, &answers).unwrap();
+                        window
+                            .put(
+                                &mut stage,
+                                &look,
+                                Frame(&frame),
+                                &clock,
+                                &answers,
+                                &mut notes,
+                            )
+                            .unwrap();
+                        stage.tree.settle(&clock);
+                        let f = window.form.as_mut().unwrap();
+                        let skin = Skin::new(&f._drawing, look.theme.clone());
+                        let shell = &mut f.shell;
+                        mem::swap(&mut stage.tree, &mut shell.tree);
+                        let errors = shell.audit(&skin, measure(&f.setter, shell.room));
+                        assert!(
+                            errors.is_empty(),
+                            "{day:?} {appearance:?} {design:?} {scale} {locale}: {errors:?}"
+                        );
+                        assert_eq!(
+                            shell.day_band().map(|b| b.day),
+                            (design != Design::Classic).then_some(day),
+                            "{look:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(misses.all().is_empty());
+    assert!(notes.is_empty());
+}
+
+#[test]
+fn the_settled_day_header_is_the_dashboards_in_both_reply_orders() {
+    use car_ui::{theme::Day, tree::Widget};
+    use car_window::{bridge::Error, data::Read};
+    let misses = Misses::default();
+    let answers = Answers::read(&replies(), &misses);
+    let clock = Clock::at_moment(Duration::ZERO);
+    let mut window = Dashboard {
+        epoch: Some(1_800_000_000.),
+        ..Default::default()
+    };
+    let mut settled = |day, status_last: bool| {
+        let look = Look {
+            theme: Theme::new(Appearance::Light, Design::Soft, day),
+            scale: 1.5,
+            locale: "en".into(),
+            flow: Flow::LeftToRight,
+        };
+        let mut stage = window.open(&look, &answers).unwrap();
+        let form = window.form.as_mut().unwrap();
+        let missing = |data: &mut Data| data.complete(Read::Status, Err(Error::Unreadable), 0);
+        if !status_last {
+            missing(&mut form.data);
+        }
+        form.data.f5();
+        form.pipe
+            .settle(&mut form.data, &answers, &mut form.book)
+            .unwrap();
+        if status_last {
+            missing(&mut form.data);
+        }
+        let before = Hero::read("en", &form.data, form.base);
+        assert_eq!(
+            before.headline == form.data.word("en", "status.unavailable"),
+            status_last
+        );
+        // DayHeaderSettle drains first and then asks for one final Dashboard.
+        form.data.f5();
+        let mut notes = Vec::new();
+        window
+            .put(
+                &mut stage,
+                &look,
+                Frame(&Json::Null),
+                &clock,
+                &answers,
+                &mut notes,
+            )
+            .unwrap();
+        assert!(notes.is_empty());
+        let form = window.form.as_ref().unwrap();
+        let hero = Hero::read("en", &form.data, form.data.now);
+        if !status_last {
+            assert_eq!(hero, before);
+        }
+        for (name, text) in [
+            ("header.headline", &hero.headline),
+            ("header.detail", &hero.detail),
+        ] {
+            let id = stage.named.iter().find(|(k, _)| k == name).unwrap().1;
+            assert_eq!(stage.tree.get::<Label>(id).unwrap().name(), text);
+        }
+        hero
+    };
+    let plain = settled(None, false);
+    for last in [false, true] {
+        assert_eq!(settled(Some(Day::NewYear), last), plain);
+    }
+    assert!(misses.all().is_empty());
+}

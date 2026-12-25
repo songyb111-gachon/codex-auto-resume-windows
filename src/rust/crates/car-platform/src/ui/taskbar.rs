@@ -232,6 +232,12 @@ impl Button {
         width(self.plain?.0)
     }
 
+    /// Keep the title bar at the size of its installed icon on a change of day.
+    pub fn small_size(&mut self) -> Option<u32> {
+        self.own()?;
+        width(self.plain?.1)
+    }
+
     /// The window's icons are `icons`, big and small, from now on (a special day's), or its plain ones again.
     pub fn dress(&mut self, icons: Option<(Icon, Icon)>) -> bool {
         if self.own().is_none() {

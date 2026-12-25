@@ -57,6 +57,7 @@ pub mod chrome;
 pub mod clock;
 pub mod combo;
 pub mod controls;
+pub mod days;
 pub mod dialog;
 pub mod edit;
 pub mod layout;
