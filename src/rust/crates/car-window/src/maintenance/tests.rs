@@ -385,12 +385,12 @@ fn no_real_start_only_the_allowed_switches_environment_and_one_handover() {
         env(&repair, "CODEX_AUTO_RESUME_PLUGIN_HOME").unwrap(),
         root.to_str().unwrap()
     );
-    let token = "0123456789abcdef0123456789abcdef";
+    let run_id = "0123456789abcdef0123456789abcdef";
     for (args, expected) in [
         (None, vec!["-CheckOnly"]),
-        (Some((token, None)), vec!["-Update", "-AskFirst"]),
+        (Some((run_id, None)), vec!["-Update", "-AskFirst"]),
         (
-            Some((token, Some("1.2.3-beta"))),
+            Some((run_id, Some("1.2.3-beta"))),
             vec!["-Version", "1.2.3-beta", "-AskFirst"],
         ),
     ] {
@@ -413,7 +413,7 @@ fn no_real_start_only_the_allowed_switches_environment_and_one_handover() {
         );
         assert_eq!(
             env(&spec, "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP").as_deref(),
-            args.map(|_| token)
+            args.map(|_| run_id)
         );
         assert_eq!(
             env(&spec, "CODEX_AUTO_RESUME_PROGRESS_LINES").as_deref(),
@@ -421,12 +421,12 @@ fn no_real_start_only_the_allowed_switches_environment_and_one_handover() {
         );
     }
     let line = format!(
-        r"{root}\codex-auto-resume-{token}\unpacked\app\Setup.exe -Handover update -Edition standard -SkipStartup",
+        r"{root}\codex-auto-resume-{run_id}\unpacked\app\Setup.exe -Handover update -Edition standard -SkipStartup",
         root = root.display()
     );
-    let choose = |s: &str| start::program(s, root, token, |_, _| true);
+    let choose = |s: &str| start::program(s, root, run_id, |_, _| true);
     for bad in [
-        line.replace(token, "other"),
+        line.replace(run_id, "other"),
         line.replace("Setup.exe", r"..\Setup.exe"),
         line.replace("Setup.exe", "Setup.exe."),
         line.replace("update", "another"),
@@ -435,7 +435,7 @@ fn no_real_start_only_the_allowed_switches_environment_and_one_handover() {
     ] {
         assert!(choose(&bad).is_none())
     }
-    assert!(start::program(&line, root, token, |p, _| !p.ends_with("app")).is_none());
+    assert!(start::program(&line, root, run_id, |p, _| !p.ends_with("app")).is_none());
     let mut handover = start::Handover::default();
     let (path, args) = handover.once(true, || choose(&line)).unwrap();
     assert!(handover.once(true, || Some(())).is_none());
