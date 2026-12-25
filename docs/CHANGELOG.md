@@ -1,5 +1,61 @@
 # Changelog
 
+## v0.6.29-beta.3 — Waiting recoveries that keep their place, settings and quiet hours followed more exactly, and a watcher that needs less memory as your history grows
+
+> **Repairs after the second beta, lighter watcher.** This beta fixes what the reviews after the second beta found in recoveries, settings and setup, and the watcher's memory grows far less as your history gets longer.
+
+**Kind:** Bug fixes · Performance · Languages · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.29-beta.2...v0.6.29-beta.3)
+
+**A pre-release: the third of v0.6.29.** It is a GitHub pre-release, so `releases/latest` stays v0.6.28. *Check for updates*
+offers it where pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it,
+in the edition you pick. Like v0.6.28, it is not signed. Both editions change in the first group; the second is the advanced
+edition's alone.
+
+**From v0.6.29-beta.2, v0.6.29-beta, v0.6.28, its pre-releases, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings,
+history, armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.28 reads changes shape; *Install another version...* takes you back with everything kept.
+
+### Both editions
+
+- **The watcher's memory grows far less as your history gets longer.** At each check the watcher read every recovery it had kept, all at
+  once. It now reads them one at a time and holds only what it needs. Over 16 simulated days, what the standard edition held grew by about
+  73 KB a day instead of 240 KB; the advanced edition grew by between a third and a half of what it did before.
+- **A waiting recovery stays when an earlier part of its task comes back.** Codex splits a long task into several files. When an earlier file
+  appeared again, the app could take the renumbered failure for progress of yours and drop the recovery. Every part now keeps its place.
+- **Settings that cannot be read do not change what the watcher does.** It keeps the settings it last read. If it has not read them once, it
+  starts no recovery until it can. A setting you save while the watcher is starting is used without saving it again.
+- **Your quiet hours and your administrator's both hold.** A change to yours takes effect at the next check even while your
+  administrator's window is set. Before, it could wait until another setting changed.
+- **A long wait is not taken for an error code.** When Codex says it will retry in 429 or 503 seconds, that number alone no longer starts a
+  recovery as a rate limit or a server error.
+- **Setup recovers from more interruptions.** Installing again after a removal that was cut off starts the watcher and keeps your choice
+  about sign-in. A copy of the uninstaller that was cut off halfway no longer blocks the next installation.
+- **Setup and removal leave your own files alone.** If you keep a script of your own at `uninstall\install.ps1`, setup names it and stops
+  before it writes. Removing the saved data leaves files that only look like the app's backups.
+- **The diagnostics file hides one more kind of path.** Windows' internal form of a path (`\??\...`) is removed to its end, spaces
+  included, and the error message after it stays readable.
+- **Usage windows read right in Spanish, Brazilian Portuguese and German.** One hour, minute or day no longer takes the plural.
+
+### Advanced edition
+
+- **Conversations in VS Code's Agents window wait more exactly.** When a window does not take a message, only windows that
+  run the same version of Codex's SDK wait, also across restarts of the watcher, and *Queue for when a conversation is opened* waits for that
+  conversation too. When another window takes the conversation over, the message left for the first one is taken back. Closing the windows, or a cancelled try, no longer counts as a
+  failure, and Pending says a window is open only when it holds the conversation. This is still **not measured on a real Agents window**.
+  ([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83))
+- **The record of your other PCs has no gaps.** An entry that could not be written is tried again, without repeating those already saved.
+
+### For developers
+
+- **The sources stand under `src/`.** The Rust workspaces, the advanced edition, the window and the setup program moved there, and the build
+  tools to `scripts/build/`. `CONTRIBUTING.md` says what stood where, and how to read a file's history through the move. The addresses
+  that installed copies fetch from are unchanged.
+- **The parts of the coming Rust windows are in the tree, unused.** Frames, controls, lists, dialogs, the text editor and what screen
+  readers are told are built and held to the C# window's look. No program of this release contains them yet.
+
 ## v0.6.29-beta.2 — An installer that leaves your own folders alone, a panel in Codex that saves only what you changed, and more hidden in diagnostics
 
 > **The rest of the first bug hunt.** This beta finishes the repairs to setup, to the settings panel inside Codex and to the diagnostics file, and a click on a notice can open Codex.

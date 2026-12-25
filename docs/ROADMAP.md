@@ -1596,11 +1596,17 @@ conversations started in VS Code's Agents window can be continued, not yet measu
 ([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83), asked for by [@dombrovsky](https://github.com/dombrovsky)), notices
 and Telegram commands go only where they should, and what acts by itself looks once more before it acts.
 
-### v0.6.29-beta.2 🚧 — The rest of the first bug hunt: setup, the panel inside Codex, diagnostics (a pre-release)
+### v0.6.29-beta.2 ✅ — The rest of the first bug hunt: setup, the panel inside Codex, diagnostics (a pre-release)
 
 What the same bug hunt and the reviews after it found in setup, in the settings panel inside Codex, in how Codex's record is read and in
 the diagnostics file. The installer leaves a folder of yours alone, the panel saves only what was changed on it, the diagnostics file
 hides more, and in the advanced edition a click on a notice opens Codex where that was chosen.
+
+### v0.6.29-beta.3 🚧 — Repairs after the second beta, a lighter watcher, and the sources under `src/` (a pre-release)
+
+What the reviews after the second beta found in waiting recoveries, settings, quiet hours and setup, and in the advanced edition in
+conversations of VS Code's Agents window. The watcher's memory grows far less as the history gets longer. The sources moved under `src/`,
+and the parts of the coming Rust windows are in the tree, unused.
 
 ---
 
@@ -1908,8 +1914,13 @@ The first beta: fixes from a long bug hunt, and VS Code's Agents window
 
         ↓
 
-v0.6.29-beta.2  🚧 In development
+v0.6.29-beta.2  ✅ Released
 The rest of the first bug hunt: setup, the panel inside Codex, diagnostics
+
+        ↓
+
+v0.6.29-beta.3  🚧 In development
+Repairs after the second beta, a lighter watcher, the sources under src/
 
         ↓
 

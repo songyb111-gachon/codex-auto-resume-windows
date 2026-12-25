@@ -56,7 +56,8 @@ impl LocalSource {
             .chains
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .stamps(self.os(), &self.home, thread_id)?;
+            .parts(self.os(), &self.home, thread_id)?
+            .stamps;
         // The current file may already be gone when the next part starts.
         for (id, file) in files
             .iter()
@@ -164,7 +165,8 @@ impl LocalSource {
             .chains
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .slots(self.os(), &self.home, &order[0])?;
+            .parts(self.os(), &self.home, &order[0])?
+            .slots;
         for id in remembered.iter().chain(order) {
             if order.contains(id) && !slots.contains(id) {
                 slots.push(id.clone());

@@ -409,12 +409,12 @@ class FaultTests(unittest.TestCase):
 
 class Repository:
     """A small repository to rebuild from, with a stand-in build: make_gui.ps1 does nothing, and
-    make_release.py zips every file of the tree it is in but build/, src/advanced/ included if it is
+    make_release.py zips every file of the tree it is in but the build tools, src/advanced/ included if it is
     there - so the rebuild's archive shows exactly what the tree held."""
 
     FAKE_RELEASE = (
         "import argparse, json, pathlib, zipfile\n"
-        "root = pathlib.Path(__file__).resolve().parents[1]\n"
+        "root = pathlib.Path(__file__).resolve().parents[2]\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--edition')\n"
         "parser.add_argument('--output')\n"
@@ -424,7 +424,7 @@ class Repository:
         "out.mkdir(parents=True, exist_ok=True)\n"
         "with zipfile.ZipFile(out / ('CodexAutoResume-v%s-win-x64.zip' % version), 'w') as bundle:\n"
         "    for path in sorted(root.rglob('*')):\n"
-        "        if path.is_file() and path.relative_to(root).parts[0] != 'build':\n"
+        "        if path.is_file() and path.relative_to(root).parts[:2] != ('scripts', 'build'):\n"
         "            bundle.writestr(path.relative_to(root).as_posix(), path.read_bytes())\n"
     )
 

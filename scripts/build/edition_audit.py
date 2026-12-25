@@ -338,13 +338,15 @@ def inventory(root: Path = ROOT) -> Inventory:
     """The advanced tree of the repository at `root`, and the core it is told apart from."""
     advanced = {name: (root / name).read_bytes()
                 for name in tracked(root, *("src/advanced/" + tree for tree in SHIPPED))}
-    python = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/codex_auto_resume", "src/auto_resume.py", "scripts")
-              if name.endswith(".py")]
+    # The build tools stand under scripts/ too, and no archive carries them: what they name of the advanced edition - this
+    # file does - is not core's own.
+    ours = [name for name in tracked(root, "src/codex_auto_resume", "src/auto_resume.py", "scripts", "src/setup/python")
+            if not name.startswith("scripts/build/")]
+    python = [(root / name).read_text(encoding="utf-8") for name in ours if name.endswith(".py")]
     # The setup program's C# is the core's as much as the window's is: both editions compile it.
     csharp_sources = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/gui", "src/setup/window")
                       if name.endswith(".cs")]
-    scripts = [(root / name).read_text(encoding="utf-8-sig")
-               for name in tracked(root, "scripts", "src/setup/python") if name.endswith(".ps1")]
+    scripts = [(root / name).read_text(encoding="utf-8-sig") for name in ours if name.endswith(".ps1")]
     return Inventory.build(advanced, python, csharp_sources, scripts)
 
 

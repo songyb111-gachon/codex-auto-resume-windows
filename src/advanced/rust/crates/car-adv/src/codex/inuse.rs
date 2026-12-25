@@ -128,7 +128,7 @@ pub fn pinned(settings_file: Option<&Path>) -> Result<Option<String>, BackendErr
         return Ok(None);
     };
     let settings = car_policy::settings::read(&car_codex::system::PolicyOs, file)
-        .map_err(|error| BackendError::Raised(error.class()))?;
+        .map_err(|error| error.class())?;
     Ok(match settings.get("codex_exe") {
         Some(Value::Str(text)) if !text.is_empty() => text.as_str().map(str::to_owned),
         _ => None,
@@ -142,6 +142,13 @@ pub enum BackendError {
     Check(String),
     Adapter(String),
     Raised(&'static str),
+}
+
+impl From<&'static str> for BackendError {
+    /// A class name the settings or the home's reading answered with.
+    fn from(class: &'static str) -> BackendError {
+        BackendError::Raised(class)
+    }
 }
 
 /// What `backend` asks of the outside world.
@@ -171,8 +178,7 @@ pub fn backend(
     let (exe, where_) = match told(installation) {
         Some(found) => found,
         None => {
-            let where_ =
-                car_config::codex::codex_home(world.env, world.os).map_err(BackendError::Raised)?;
+            let where_ = car_config::codex::codex_home(world.env, world.os)?;
             let pinned = pinned(installation.and(settings_file))?;
             let system = Arc::clone(&world.system);
             let compatible = |path: &str| -> Result<(), String> {

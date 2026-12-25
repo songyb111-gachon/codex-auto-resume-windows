@@ -326,11 +326,11 @@ impl Engine {
             let claimed = self.store.claimed_on_thread(&thread)?;
             let said = paced(&claimed, now - 86400.0, per_day, word);
             vector.set("attempt_budget", gate(WAIT, said));
-            let oldest = least(&recent)?;
+            let oldest = extreme(&recent, false)?;
             let wait = 60.0_f64.max(oldest + 86400.0 - now + 5.0);
             return self.wait(&row, "waiting_retry", Some(word), wait, &mut vector);
         }
-        if !recent.is_empty() && now - greatest(&recent)? < cooldown && !forced {
+        if !recent.is_empty() && now - extreme(&recent, true)? < cooldown && !forced {
             let word = "thread_submission_cooldown";
             let claimed = self.store.claimed_on_thread(&thread)?;
             let said = paced(&claimed, now - cooldown, 1.0, word);
@@ -742,23 +742,18 @@ fn static_word(word: &str) -> &'static str {
     }
 }
 
-/// `min(values)` of the stored times.
-fn least(values: &[Value]) -> Py<f64> {
-    let first = values.first().ok_or("ValueError")?;
-    let mut best = first;
-    for value in &values[1..] {
-        if pyval::less(value, best)? {
-            best = value;
+/// `max(values)` of the stored times, or `min(values)`: the first of the equal ones, as Python's.
+fn extreme(values: &[Value], greatest: bool) -> Py<f64> {
+    let refs: Vec<&Value> = values.iter().collect();
+    let mut best = *refs.first().ok_or("ValueError")?;
+    if greatest {
+        best = pyval::max(&refs)?;
+    } else {
+        for value in &refs[1..] {
+            if pyval::less(value, best)? {
+                best = value;
+            }
         }
     }
     py::num(best)
-}
-
-/// `max(values)` of the stored times.
-fn greatest(values: &[Value]) -> Py<f64> {
-    let refs: Vec<&Value> = values.iter().collect();
-    if refs.is_empty() {
-        return Err("ValueError");
-    }
-    py::num(pyval::max(&refs)?)
 }

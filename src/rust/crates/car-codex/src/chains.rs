@@ -34,10 +34,10 @@ pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 // A legacy list supplies both orders. A newly discovered predecessor gets the
 // next unused slot, never the slot of a turn already written to the store.
 #[derive(Clone, Debug, Default)]
-struct Parts {
+pub(crate) struct Parts {
     order: Vec<String>,
-    slots: Vec<String>,
-    stamps: HashMap<String, String>,
+    pub(crate) slots: Vec<String>,
+    pub(crate) stamps: HashMap<String, String>,
 }
 
 type Table = IndexMap<String, Parts>;
@@ -281,7 +281,13 @@ impl ChainMemory {
         self.arrange_files(os, home, thread_id, chain, HashMap::new())
     }
 
-    fn parts(&mut self, os: &dyn Os, home: &str, thread_id: &str) -> Py<Parts> {
+    /// What is kept of `thread_id`: the order, each file's date and the slots, or nothing yet.
+    pub(crate) fn parts(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+    ) -> crate::errors::Result<Parts> {
         let key = homes::key(os, &Str::from(home))?;
         Ok(self
             .load()?
@@ -289,19 +295,6 @@ impl ChainMemory {
             .and_then(|t| t.get(thread_id))
             .cloned()
             .unwrap_or_default())
-    }
-
-    pub(crate) fn stamps(
-        &mut self,
-        os: &dyn Os,
-        home: &str,
-        thread_id: &str,
-    ) -> Py<HashMap<String, String>> {
-        Ok(self.parts(os, home, thread_id)?.stamps)
-    }
-
-    pub(crate) fn slots(&mut self, os: &dyn Os, home: &str, thread_id: &str) -> Py<Vec<String>> {
-        Ok(self.parts(os, home, thread_id)?.slots)
     }
 
     pub(crate) fn arrange_files(
