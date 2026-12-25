@@ -48,7 +48,6 @@ CASES = {
     "advanced/tests/test_advanced_steer_send.py": "StructureTests",
     "advanced/tests/test_advanced_compact_continue.py": "NoSlashTextTests",
     "tests/test_rtl_values_kept.py": "SourceTests",
-    "tests/test_document_characters.py": "DocumentCharacterTests",
     "tests/test_hook_launcher.py": "SourceTests.test_the_c_sharp_launcher_is_gone_and_the_standard_workspace_has_none",
     "tests/test_source.py": "StaticQueryTests",
     "tests/test_smoke_archive.py": "ContractTests.test_the_product_never_remaps_the_registry",

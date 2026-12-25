@@ -21,10 +21,7 @@ class DocumentCharacterTests(unittest.TestCase):
     carriage return in VERIFY: the reader saw `advancedust`, and git took the whole page for a binary file."""
 
     def test_no_document_holds_a_control_character(self):
-        docs = ROOT / "docs"
-        # Keep the relocated Rust records outside the original document scan.
-        documents = sorted([*ROOT.glob("*.md"), *(path for path in docs.rglob("*.md")
-                                                  if not path.is_relative_to(docs / "rust"))])
+        documents = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")])
         self.assertIn(ROOT / "docs" / "VERIFY.md", documents)
         self.assertEqual([(path.name, line) for path in documents for line in garbled(path.read_bytes())], [])
 
