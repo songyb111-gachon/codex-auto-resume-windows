@@ -115,9 +115,6 @@ impl Dialog {
             .find_map(|(_, id)| self.press(*id))
     }
     pub(crate) fn press(&self, id: NodeId) -> Option<Outcome> {
-        if self.progress.is_some() {
-            return None;
-        }
         if id == self.close {
             return Some(Outcome::Cancel);
         }
@@ -216,19 +213,5 @@ impl Dialog {
             ),
             _ => None,
         }
-    }
-    pub(crate) fn advance(&mut self, clock: &Clock, fraction: f64) -> Option<Outcome> {
-        let progress = self.progress?;
-        if fraction >= 1. {
-            self.progress = None;
-        }
-        self.tree.change::<Spoken<Progress>>(progress, |p| {
-            if fraction >= 1. {
-                p.0.finish(clock)
-            } else {
-                p.0.set(clock, fraction)
-            }
-        });
-        (fraction >= 1.).then_some(Outcome::Done)
     }
 }

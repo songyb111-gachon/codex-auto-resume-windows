@@ -26,30 +26,23 @@ fn every_order() {
         OwnerClosed,
         Lost,
         ReceiverGone,
-        Complete,
         Accept,
         Child,
         Return,
     ];
-    for bits in 0..128 {
-        let (wait, visible, hidden, child, ended) = (
-            bits & 1 != 0,
-            bits & 2 != 0,
-            bits & 4 != 0,
-            bits & 8 != 0,
-            bits & 16 != 0,
-        );
+    for bits in 0..64 {
+        let (visible, hidden, child, ended) =
+            (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
         for &a in &events {
             for &b in &events {
                 for &c in &events {
                     let state = State {
-                        wait,
                         visible,
                         hidden,
                         child,
                         ended,
-                        bare: bits & 32 != 0,
-                        deferred: bits & 64 != 0,
+                        bare: bits & 16 != 0,
+                        deferred: bits & 32 != 0,
                     };
                     let current = Cell::new(state);
                     let mail = Cell::new(None);
@@ -69,9 +62,8 @@ fn every_order() {
                                 Shutdown | OwnerClosed | Lost | ReceiverGone => {
                                     Some(Outcome::Cancel)
                                 }
-                                Close if !wait && !prior.child => Some(Outcome::Cancel),
-                                Accept if !wait && !prior.child => Some(Outcome::Accept),
-                                Complete if wait => Some(Outcome::Done),
+                                Close if !prior.child => Some(Outcome::Cancel),
+                                Accept if !prior.child => Some(Outcome::Accept),
                                 _ => None,
                             }
                         };
