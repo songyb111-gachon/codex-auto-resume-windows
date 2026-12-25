@@ -1,20 +1,4 @@
 //! InstallerNotes: the verified version's section, simplified for the two pages.
-use std::path::Path;
-
-/// `version`'s section of the changelog in `docs`, in the person's language where the release carries it.
-pub fn read(docs: &Path, language: &str, version: &str) -> Option<String> {
-    if !docs.is_absolute() {
-        return None;
-    }
-    let own = docs.join(format!("CHANGELOG.{language}.md"));
-    let file = if language != "en" && own.is_file() {
-        own
-    } else {
-        docs.join("CHANGELOG.md")
-    };
-    let text = std::fs::read_to_string(file).ok()?;
-    section(text.trim_start_matches('\u{feff}'), version)
-}
 pub fn section(log: &str, version: &str) -> Option<String> {
     if version.is_empty() {
         return None;

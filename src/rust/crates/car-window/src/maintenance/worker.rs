@@ -62,7 +62,7 @@ pub(super) fn update(
     locale: &str,
     window: &dyn Hearing,
 ) -> Update {
-    let notes = |docs: &Path| car_installer::notes::read(docs, locale, version);
+    let notes = |docs: &Path| car_installer::look::notes(docs, locale, version);
     Update::of(bootstrap::run(root, request, Some((window, &notes))))
 }
 
@@ -93,12 +93,8 @@ fn repair(root: &Path) -> Repair {
         return Repair::new("diag.repair_busy");
     }
     let held = Held(gate);
-    let result = SystemStarter
-        .launch(&setup(root, &core))
-        .map_err(|e| e.to_string())
-        .and_then(|child| {
-            bootstrap::follow(child, Duration::from_secs(120), None).map_err(|e| e.to_string())
-        });
+    let result = bootstrap::launch(&setup(root, &core))
+        .and_then(|child| bootstrap::follow(child, Duration::from_secs(120), None));
     drop(held);
     let mut answer = match result {
         Ok(Output {
@@ -107,8 +103,8 @@ fn repair(root: &Path) -> Repair {
             errors,
         }) => Repair::parse(code, &printed, &errors),
         Ok(_) => Repair::new("diag.repair_running"),
-        Err(detail) => Repair {
-            detail,
+        Err(error) => Repair {
+            detail: car_installer::lines::windows(&error),
             ..Repair::new("diag.repair_failed")
         },
     };

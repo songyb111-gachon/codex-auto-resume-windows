@@ -3,12 +3,13 @@
 //! come. Nothing here is on the UI thread, and a run that takes too long is left to end by itself, never ended.
 use crate::data::Data;
 use car_installer::{
+    lines,
     progress::{self, counted},
     start::{self, HOME, LINE, OWNER, PAGE, Start},
 };
 use car_platform::{
     pwsh,
-    spawn::{Child, Spawn, Stream, SystemStarter},
+    spawn::{Child, Spawn, SpawnError, Stream, SystemStarter},
 };
 use std::{
     ffi::OsString,
@@ -177,10 +178,16 @@ pub(crate) fn run(root: &Path, request: &Request, window: Option<(&dyn Hearing, 
     let Some(plan) = plan(&shell, root, request, token.as_deref()) else {
         return incomplete();
     };
-    match SystemStarter.launch(&plan) {
-        Ok(child) => follow(child, request.limit(), talk).unwrap_or_else(|e| failed(e.to_string())),
-        Err(error) => failed(error.to_string()),
+    match launch(&plan).and_then(|child| follow(child, request.limit(), talk)) {
+        Ok(output) => output,
+        Err(error) => failed(lines::windows(&error)),
     }
+}
+pub(crate) fn launch(plan: &Spawn) -> io::Result<Child> {
+    SystemStarter.launch(plan).map_err(|error| match error {
+        SpawnError::Os(error) => error,
+        other => io::Error::other(other),
+    })
 }
 
 pub(crate) fn worker(name: &str, body: impl FnOnce() + Send + 'static) -> io::Result<()> {
@@ -189,7 +196,7 @@ pub(crate) fn worker(name: &str, body: impl FnOnce() + Send + 'static) -> io::Re
     })
     .map(|_| ())
 }
-fn lines(stdout: impl Read + Send + 'static, tx: Sender<Option<String>>) -> io::Result<()> {
+fn reader(stdout: impl Read + Send + 'static, tx: Sender<Option<String>>) -> io::Result<()> {
     worker("bootstrap output", move || {
         let mut read = BufReader::new(stdout);
         let mut bytes = vec![];
@@ -223,7 +230,7 @@ pub(crate) fn follow(
         let _ = stderr.read_to_end(&mut bytes);
         let _ = told.send(String::from_utf8_lossy(&bytes).into_owned());
     })?;
-    lines(child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?, tx)?;
+    reader(child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?, tx)?;
     if let Some(talk) = &talk
         && let Some(input) = child.stdin.take()
     {

@@ -233,7 +233,7 @@ fn drive(script_text: &str, limit: Duration, request: &Request, window: &Window)
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, script_text).unwrap();
     std::fs::write(file.with_file_name("CHANGELOG.md"), "## v2 - now\n- new\n").unwrap();
-    let notes = |docs: &Path| car_installer::notes::read(docs, "en", "2");
+    let notes = |docs: &Path| car_installer::look::notes(docs, "en", "2");
     let talk = Talk::new(&folder.0, request, window, &notes).unwrap();
     let shell = pwsh::executable().unwrap();
     let plan = plan(&shell, &folder.0, request, Some(talk.start.token())).unwrap();

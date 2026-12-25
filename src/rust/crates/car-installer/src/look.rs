@@ -65,6 +65,21 @@ pub fn installed(root: &Path, edition: Edition, to: String) -> Facts {
         ..Default::default()
     }
 }
+/// What is new in `version`, out of the changelog in the verified download's `docs`: in the person's language where the
+/// release carries it.
+pub fn notes(docs: &Path, language: &str, version: &str) -> Option<String> {
+    if !docs.is_absolute() {
+        return None;
+    }
+    let own = docs.join(format!("CHANGELOG.{language}.md"));
+    let file = if language != "en" && own.is_file() {
+        own
+    } else {
+        docs.join("CHANGELOG.md")
+    };
+    let text = fs::read_to_string(file).ok()?;
+    crate::notes::section(text.trim_start_matches('\u{feff}'), version)
+}
 pub fn facts(root: &Path, edition: Edition, to: String) -> Facts {
     let app = root.join("app");
     let config = root.join("config");

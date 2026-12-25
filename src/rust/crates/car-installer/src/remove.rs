@@ -6,7 +6,7 @@ use crate::{
 };
 use car_platform::{
     pwsh,
-    spawn::{Spawn, Stream, SystemStarter},
+    spawn::{Spawn, SpawnError, Stream, SystemStarter},
     ui::installer,
 };
 use std::{
@@ -141,7 +141,7 @@ fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -
     let plan = match plan(home, script, flow) {
         Ok(plan) => plan,
         Err(error) => {
-            updates.line(&crate::install::uninstall_error(&error));
+            updates.line(&crate::lines::windows(&error));
             return NOT_STARTED;
         }
     };
@@ -199,7 +199,10 @@ impl Acts for Windows {
         refuse(home, where_)
     }
     fn start(&mut self, copy: &Spawn) -> io::Result<()> {
-        let child = SystemStarter.launch(copy).map_err(io::Error::other)?;
+        let child = SystemStarter.launch(copy).map_err(|e| match e {
+            SpawnError::Os(e) => e,
+            other => io::Error::other(other),
+        })?;
         installer::allow_foreground(child.id());
         Ok(())
     }
@@ -235,7 +238,7 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
         }
         return match copy(exe, beside, temp, |spawn| pc.start(spawn)) {
             Ok(()) => 0,
-            Err(e) => pc.refuse(beside, &e.to_string()),
+            Err(e) => pc.refuse(beside, &crate::lines::windows(&e)),
         };
     };
     let home = PathBuf::from(named);
@@ -317,7 +320,9 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
         ..Told::default()
     };
     assert_eq!(entry(&exe, named, None, &temp.path, &mut pc), 1);
-    assert!(pc.said[0].starts_with(&format!("refuse {place} ")) && pc.said[0].contains('5'));
+    let why = crate::lines::windows(&io::Error::from_raw_os_error(5));
+    assert!(!why.is_empty() && !why.contains("os error") && !why.ends_with('.'));
+    assert_eq!(pc.said, [format!("refuse {place} {why}")]);
     assert_eq!(copies(), 0);
 
     let mut pc = Told::default();
