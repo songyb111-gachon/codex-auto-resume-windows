@@ -352,7 +352,7 @@
     "rust-thread: src/rust/crates/car-tray/src/pump.rs | drive | try_spawn_deep": "excluded: the tray program's one reader of the core's events, once in a process",
     "rust-thread: src/rust/crates/car-window/src/app/dialogs.rs | step | try_spawn_deep": "excluded: one for each file or message prompt of Windows' own, one at a time, and it ends with the answer",
     "rust-thread: src/rust/crates/car-window/src/bridge.rs | start | try_spawn_deep": "excluded: the window's one owner of the pipe, once in a process",
-    "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | try_spawn_deep": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit"
-    "rust-thread: src/rust/crates/car-window/src/maintenance/worker.rs | thread | try_spawn_deep": "excluded: each explicit repair or update starts one worker and its pipe's readers, each ends with its child, and nothing starts one by itself",
+    "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | try_spawn_deep": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit",
+    "rust-thread: src/rust/crates/car-window/src/maintenance/worker.rs | thread | try_spawn_deep": "excluded: each explicit repair or update starts one worker and its pipe's readers, each ends with its child, and nothing starts one by itself"
   }
 }
