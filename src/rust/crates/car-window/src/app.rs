@@ -294,7 +294,7 @@ fn open(
         dialogs.edit_menu();
         if !dialogs.active() {
             let s = state.borrow();
-            installs.step(&window, &mut surface, &s.clock, factor, &data)?;
+            installs.step(&window, &mut surface, &s.clock, factor, &data);
         }
         let mut actions = vec![];
         let mut batch = std::mem::take(&mut mail.borrow_mut().0);
