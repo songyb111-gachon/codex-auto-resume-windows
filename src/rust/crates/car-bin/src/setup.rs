@@ -9,6 +9,7 @@
 //! watcher `setup` starts is the host. There is no Python launcher to copy: `setup` writes `runtime.json` and the icon
 //! and claims the home, as the reference does around its copy.
 
+use car_config::Which;
 use std::path::{Path, PathBuf};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
@@ -220,13 +221,13 @@ fn ended_by_itself(machine: &Machine, home: &str) -> bool {
     let Ok(paths) = machine.paths(Some(home)) else {
         return false;
     };
-    let state = Path::new(&paths.state_dir).join("state.sqlite");
+    let state = paths.path(Which::StateDir).join("state.sqlite");
     if !state.is_file() {
         return false;
     }
     let host = &machine.host;
     let Ok(store) = car_store::Store::open_with(
-        Path::new(&paths.state_dir),
+        paths.path(Which::StateDir),
         car_store::Options {
             migrate: false,
             check: false,

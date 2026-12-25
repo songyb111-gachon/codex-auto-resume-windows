@@ -4,7 +4,7 @@
 //! the only thing that does. A look-now is asked of a running watcher through [`Host::signal`](crate::host::Host),
 //! and Rescan's judge is the watcher's own rules, handed in through [`Host::rescan_judge`](crate::host::Host).
 
-use std::path::Path;
+use car_config::Which;
 
 use car_machine::domain::public;
 use car_machine::json::{Map, Str, Value};
@@ -149,7 +149,7 @@ impl Control {
         let on = match self.open(true)? {
             State::Current(store) => {
                 store.set_enabled(enabled, now).map_err(from_store)?;
-                pyval::truthy(get(&store.settings().map_err(from_store)?, "enabled"))
+                store.settings_facts().map_err(from_store)?.enabled
             }
             State::Legacy(store) => {
                 store.set_enabled(enabled, now).map_err(from_store)?;
@@ -198,7 +198,7 @@ impl Control {
                 .and_then(|result| match result {
                     Some(result) => {
                         self.host
-                            .after_cancel(Path::new(&self.paths.state_dir), &key);
+                            .after_cancel(self.paths.path(Which::StateDir), &key);
                         store.get(&key).map(|row| Some((result, row)))
                     }
                     None => Ok(None),
@@ -385,18 +385,18 @@ impl Control {
 
     /// `_not_checked(store, record, now)`: what would stop the watcher reading usage for `record` now, or None.
     fn not_checked(&self, store: &Store, row: &Row, now: f64) -> Res<Option<&'static str>> {
-        let stored = store.settings().map_err(from_store)?;
+        let stored = store.settings_facts().map_err(from_store)?;
         let held = self.managed();
         let os = self.host.os();
         let Ok(own) = car_policy::settings::read(&*os, &self.settings_path()) else {
             return Ok(Some("settings_unreadable"));
         };
         let values = Value::Object(car_policy::settings::managed::clamp(&own, &held));
-        let enabled = pyval::truthy(get(&stored, "enabled")) && !held.disable_auto_resume;
+        let enabled = stored.enabled && !held.disable_auto_resume;
         let thread = text_of(row, "thread_id").unwrap_or_default();
         let conversation_on = store.thread_enabled(thread).map_err(from_store)?;
-        let observing = stored.get("observe_only").is_some_and(pyval::truthy)
-            || pyval::get(&values, "observe_only").is_ok_and(pyval::truthy);
+        let observing =
+            stored.observe_only || pyval::get(&values, "observe_only").is_ok_and(pyval::truthy);
         let clock = self.host.local_clock();
         let mut quiet = false;
         for source in car_policy::settings::managed::quiet_sources(&Value::Object(own), &held) {

@@ -455,7 +455,7 @@ impl Watcher {
         };
         crate::surface::icon_answers(control, &mut last);
         popup.snapshot = Some(last.clone());
-        let field = popup.field(crate::clock::wall());
+        let field = Value::Object(popup.field(crate::clock::wall()).map);
         drop(popup);
         self.events.queue_snapshot(Value::Object(last), field);
     }

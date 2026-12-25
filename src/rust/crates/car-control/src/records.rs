@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use car_codex::LocalSource;
-use car_machine::domain::public;
+use car_machine::domain::{public, record::Record};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::classify::gates::{GATES, decode_gates, would_send_at};
@@ -15,6 +15,7 @@ use car_store::value::{Row, get, number, text_of};
 
 use crate::error::{MAX_BUDGET_RESETS, Res, interruption_id, refuse};
 use crate::layer::{Control, from_store};
+use crate::look::{self, Look};
 use crate::oncewords::OnceWords;
 use crate::status::other_class;
 
@@ -225,6 +226,49 @@ fn usage_check(check: Option<&Value>, row: &Row) -> Value {
     Value::Object(merged)
 }
 
+/// The listing adds these fields after the record's public description.
+struct Listing<'a> {
+    record: &'a Record,
+    thread_enabled: bool,
+    tier: Value,
+    attempt_limit: Value,
+    name: Value,
+    project: Value,
+    cwd_basename: Value,
+    home: Value,
+    once_words: bool,
+    usage_check: Value,
+}
+
+impl Listing<'_> {
+    fn render(self, enabled: &Value, watcher: &Value) -> Res<Value> {
+        let mut item =
+            describe_record(self.record.to_row(), enabled, self.thread_enabled, watcher)?;
+        item.insert(
+            Str::from("thread_enabled"),
+            Value::Bool(self.thread_enabled),
+        );
+        item.insert(Str::from("tier"), self.tier);
+        item.insert(Str::from("attempt_limit"), self.attempt_limit);
+        item.insert(Str::from("name"), self.name);
+        item.insert(Str::from("project"), self.project);
+        item.insert(Str::from("cwd_basename"), self.cwd_basename);
+        item.insert(Str::from("home"), self.home);
+        item.insert(Str::from("once_words"), Value::Bool(self.once_words));
+        item.insert(Str::from("usage_check"), self.usage_check);
+        Ok(Value::Object(item))
+    }
+}
+
+/// A list can be rendered from a tick or a one-shot query. Neither needs the other's storage.
+struct ListingRead<'a> {
+    rows: &'a [Record],
+    enabled: bool,
+    disabled: &'a BTreeSet<String>,
+    tiers: &'a Map,
+    watcher: Value,
+}
+
 impl Control {
     /// `_described(store, rows, source)`.
     fn described(
@@ -234,18 +278,62 @@ impl Control {
         rows: Vec<Row>,
         source: Option<&LocalSource>,
     ) -> Res<Vec<Value>> {
-        let settings_row = store.settings().map_err(from_store)?;
-        let disabled: BTreeSet<String> = store
-            .disabled_threads()
-            .map_err(from_store)?
-            .into_iter()
-            .filter_map(|each| match each {
-                Value::Str(text) => text.as_str().map(str::to_owned),
-                _ => None,
-            })
-            .collect();
+        let rows: Vec<_> = rows.into_iter().map(Record::from_row).collect();
+        let settings_row = store.settings_facts().map_err(from_store)?;
+        let disabled = look::disabled(store)?;
         let tiers = store.thread_tiers().map_err(from_store)?;
         let watcher = self.watcher(state)?;
+        self.render_listing(
+            store,
+            ListingRead {
+                rows: &rows,
+                enabled: settings_row.enabled,
+                disabled: &disabled,
+                tiers: &tiers,
+                watcher,
+            },
+            source,
+        )
+    }
+
+    pub fn pending_with(
+        &self,
+        store: &Store,
+        look: &Look,
+        source: Option<&LocalSource>,
+    ) -> Res<Vec<Value>> {
+        let tiers = look.tiers.as_ref().map_err(Clone::clone)?;
+        // The description has always tolerated a missing or unreadable heartbeat.
+        let watcher = self.watcher_value(
+            self.watcher_running(),
+            look.heartbeat.as_ref().ok().and_then(Option::as_ref),
+        )?;
+        self.render_listing(
+            store,
+            ListingRead {
+                rows: &look.pending,
+                enabled: look.settings.enabled,
+                disabled: &look.disabled,
+                tiers,
+                watcher,
+            },
+            source,
+        )
+    }
+
+    fn render_listing(
+        &self,
+        store: &Store,
+        read: ListingRead<'_>,
+        source: Option<&LocalSource>,
+    ) -> Res<Vec<Value>> {
+        let ListingRead {
+            rows,
+            enabled,
+            disabled,
+            tiers,
+            watcher,
+        } = read;
         let values = self.get_settings()?;
         let attempts = values
             .get("max_recovery_attempts")
@@ -265,8 +353,8 @@ impl Control {
             reader
                 .identities(
                     rows.iter()
-                        .filter(|row| home_of(row).map(|(_, each)| each).as_ref() == path)
-                        .map(|row| text_of(row, "thread_id").unwrap_or_default()),
+                        .filter(|row| home_of(row.to_row()).map(|(_, each)| each).as_ref() == path)
+                        .map(|row| text_of(row.to_row(), "thread_id").unwrap_or_default()),
                 )
                 .into_iter()
                 .map(|(thread, labels)| (thread.to_owned(), labels))
@@ -280,9 +368,10 @@ impl Control {
         let checked = store
             .usage_checks_shown(self.host.now() - 86400.0)
             .unwrap_or_default();
-        let enabled = get(&settings_row, "enabled").clone();
+        let enabled = Value::Bool(enabled);
         let mut listed = Vec::new();
-        for row in &rows {
+        for record in rows {
+            let row = record.to_row();
             let thread = text_of(row, "thread_id").unwrap_or_default().to_owned();
             let home = home_of(row);
             let mut labels = &own;
@@ -301,7 +390,6 @@ impl Control {
             }
             let identity = labels.get(&thread);
             let thread_enabled = !disabled.contains(&thread);
-            let mut item = describe_record(row, &enabled, thread_enabled, &watcher)?;
             let said = |name: &str| {
                 identity
                     .and_then(|labels| labels.get(name))
@@ -309,33 +397,27 @@ impl Control {
                     .unwrap_or(Value::Null)
             };
             let key = text_of(row, "interruption_id").unwrap_or_default();
-            item.insert(Str::from("thread_enabled"), Value::Bool(thread_enabled));
-            item.insert(
-                Str::from("tier"),
-                tiers.get(thread.as_str()).cloned().unwrap_or(Value::Null),
+            listed.push(
+                Listing {
+                    record,
+                    thread_enabled,
+                    tier: tiers.get(thread.as_str()).cloned().unwrap_or(Value::Null),
+                    attempt_limit: if text_of(row, "category") == Some("usage_limit") {
+                        Value::Null
+                    } else {
+                        attempts.clone()
+                    },
+                    name: said("name"),
+                    project: said("project"),
+                    cwd_basename: said("cwd_basename"),
+                    home: home
+                        .as_ref()
+                        .map_or(Value::Null, |(alias, _)| alias.clone()),
+                    once_words: worded.iter().any(|each| each == key),
+                    usage_check: usage_check(checked.get(key), row),
+                }
+                .render(&enabled, &watcher)?,
             );
-            item.insert(
-                Str::from("attempt_limit"),
-                if text_of(row, "category") == Some("usage_limit") {
-                    Value::Null
-                } else {
-                    attempts.clone()
-                },
-            );
-            item.insert(Str::from("name"), said("name"));
-            item.insert(Str::from("project"), said("project"));
-            item.insert(Str::from("cwd_basename"), said("cwd_basename"));
-            item.insert(
-                Str::from("home"),
-                home.as_ref()
-                    .map_or(Value::Null, |(alias, _)| alias.clone()),
-            );
-            item.insert(
-                Str::from("once_words"),
-                Value::Bool(worded.iter().any(|each| each == key)),
-            );
-            item.insert(Str::from("usage_check"), usage_check(checked.get(key), row));
-            listed.push(Value::Object(item));
         }
         Ok(listed)
     }

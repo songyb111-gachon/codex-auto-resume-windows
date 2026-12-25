@@ -1769,7 +1769,9 @@ impl TraySurface for Icon<'_> {
 fn tray_case(name: &str, a: &Args) -> Option<Py<Value>> {
     let v = |at: usize| a.get(at);
     Some(match name {
-        "tray.snapshot" => tray::model::snapshot_from(&Tray { spec: v(0) }),
+        "tray.snapshot" => {
+            tray::model::Counts::read(&Tray { spec: v(0) }).map(|counts| counts.to_value())
+        }
         "tray.stored" => icon_script(v(0), v(1)),
         _ => return None,
     })

@@ -163,7 +163,7 @@ fn the_popup_drawn_on_the_thread_holding_the_watcher_mutex_says_it_runs() {
         },
         1_790_000_000.0,
     );
-    let field = popup.field(1_790_000_000.0);
+    let field = Value::Object(popup.field(1_790_000_000.0).map);
     drop(guard);
     let _ = std::fs::remove_dir_all(&folder);
     assert_eq!(

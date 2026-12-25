@@ -755,7 +755,9 @@ fn conversations(
     let (mut found, mut homes, mut left) = (Vec::new(), Vec::new(), (0i64, 0i64));
     let deadline = car_codex::rollout::monotonic() + SECONDS;
     let store = Rc::new(control.open_current().map_err(failure)?);
-    let stored = store.settings().map_err(store_failed)?;
+    let facts = store.settings_facts().map_err(store_failed)?;
+    let enabled = facts.enabled;
+    let stored = facts.into_row(); // Engine::detection_since still takes the ordered store row.
     let records = store.all_records().map_err(store_failed)?;
     for (label, source) in sources {
         let mut home = obj(vec![
@@ -831,9 +833,7 @@ fn conversations(
             let mut remaining = Vec::new();
             let mut taken = Vec::new();
             if brought {
-                if !pyval::truthy(stored.get("enabled").unwrap_or(&Value::Null))
-                    || engine.managed.disable_auto_resume
-                {
+                if !enabled || engine.managed.disable_auto_resume {
                     remaining.push(Value::from(
                         car_machine::vocab_gen::domain_skips::RECOVERY_OFF,
                     ));

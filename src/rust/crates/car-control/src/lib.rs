@@ -24,6 +24,7 @@ pub mod host;
 pub mod layer;
 pub mod lifecycle;
 pub mod localclock;
+pub mod look;
 pub mod mcp;
 pub mod oncewords;
 pub mod ownreport;
@@ -37,3 +38,9 @@ pub mod worked;
 
 pub use error::{ControlError, Failure};
 pub use layer::Control;
+
+#[cfg(test)]
+extern crate self as car_control;
+#[cfg(test)]
+#[path = "../tests/twin_common/mod.rs"]
+mod twin_common;

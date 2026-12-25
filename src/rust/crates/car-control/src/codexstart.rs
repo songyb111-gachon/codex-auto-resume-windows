@@ -8,8 +8,9 @@
 //! Windows call car-platform does not have yet: [`Host::note_turn`](crate::host::Host) answers "no turn", so a line
 //! is still appended and the file is cut only by a writer that has the turn (GROUNDWORK, S5.1b).
 
+use car_config::Which;
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use car_machine::json::{Map, Value};
 use car_machine::pytext::py_str;
@@ -238,7 +239,7 @@ impl Control {
             context_words(&context),
             decision
         );
-        self.note_line(&PathBuf::from(&self.paths.codex_start_log), &line);
+        self.note_line(self.paths.path(Which::CodexStartLog), &line);
         // v0.6.16-beta.3 (issue #31): a route the plug named is told what core made of it.
         let route = named.first().map(|route| &**route);
         if let Some(route) = route {
@@ -275,7 +276,7 @@ impl Control {
             }
         }
         self.note_line(
-            &PathBuf::from(&self.paths.codex_start_log),
+            self.paths.path(Which::CodexStartLog),
             &format!(
                 "pid {}; the watcher started as pid {pid} ended within {} s (see logs/errors.log)",
                 self.host.pid(),
@@ -380,20 +381,24 @@ impl Control {
 
     /// `_paused()`: the global switch turned off in a state that already exists. Never raises a refusal.
     fn paused_for_codex(&self) -> Result<bool, Failure> {
-        if !PathBuf::from(&self.paths.state_dir)
+        if !self
+            .paths
+            .path(Which::StateDir)
             .join("state.sqlite")
             .is_file()
         {
             return Ok(false);
         }
         let enabled = match self.open(true) {
-            Ok(State::Current(store)) => store.settings().map(|row| row.get("enabled").cloned()),
-            Ok(State::Legacy(store)) => store.settings().map(|row| row.get("enabled").cloned()),
+            Ok(State::Current(store)) => store.settings_facts().map(|facts| facts.enabled),
+            Ok(State::Legacy(store)) => store
+                .settings()
+                .map(|row| row.get("enabled").is_some_and(pyval::truthy)),
             Err(Failure::Control(_)) => return Ok(false),
             Err(other) => return Err(other),
         };
         match enabled {
-            Ok(value) => Ok(!value.as_ref().is_some_and(pyval::truthy)),
+            Ok(value) => Ok(!value),
             Err(error) => Err(crate::layer::from_store(error)),
         }
     }
