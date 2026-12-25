@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface A): the window's own caption, built and never shown (gui/SoftChrome.cs).
+r"""v0.6.24 (stage 1, surface A): the window's own caption, built and never shown (src/gui/SoftChrome.cs).
 
 The window and its dialogs as the layout audit lays them out (SettingsForm.LayoutAudit: not even top-level windows, no
 input): the caption buttons in the hero's top outer corner, Brand.CaptionInsetTop below its top and CaptionInsetEnd in from

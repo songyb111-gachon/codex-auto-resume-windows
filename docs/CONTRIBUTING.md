@@ -25,29 +25,29 @@ properties intact.
   `tests/test_python_support.py` fails if the workflows, or the minimum this page and the README
   state, stop agreeing with that file.
 - For the Rust core: rustup, the Microsoft C++ build tools (MSVC, whose `link.exe` Rust's Windows
-  target links with) and Git Bash. There are two Cargo workspaces: `rust/`, the standard edition's
-  (the core's crates, car-legacy and the MCP launcher), and `advanced/rust/`, the advanced edition's,
-  which reaches the standard crates by path and is never named by `rust/`. Each pins Rust 1.100.0
+  target links with) and Git Bash. There are two Cargo workspaces: `src/rust/`, the standard edition's
+  (the core's crates, car-legacy and the MCP launcher), and `src/advanced/rust/`, the advanced edition's,
+  which reaches the standard crates by path and is never named by `src/rust/`. Each pins Rust 1.100.0
   in `rust-toolchain.toml` (`rustup toolchain install` in the folder installs it) and locks its
   dependencies in `Cargo.lock`; every checked build sources `tools/rustflags.sh` first and runs
-  cargo with `--locked`. [`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)
+  cargo with `--locked`. [`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)
   describes the workspaces, the crate graph and their checks; cargo-deny 0.22.0
   (`cargo deny --locked check`) holds the licences, bans, sources and advisories.
 - The ChatGPT/Codex desktop app, if you want to run anything beyond the unit tests.
 - .NET Framework 4.8 (already on every supported Windows) to build the three C#
-  programs — the window, the watcher host (`CodexAutoResume.exe`, compiled from `gui/host.sources`,
-  which loads the core's `car_core.dll`) and the setup program (`build/setup/`, built by
-  `build/make_setup.py`). From v0.6.27 the MCP launcher is a Rust program (car-bin's
+  programs — the window, the watcher host (`CodexAutoResume.exe`, compiled from `src/gui/host.sources`,
+  which loads the core's `car_core.dll`) and the setup program (`src/setup/window/`, built by
+  `scripts/build/make_setup.py`). From v0.6.27 the MCP launcher is a Rust program (car-bin's
   `codex-auto-resume-mcp.exe`). The window is
-  `gui/SettingsApp.cs` for the form and the Settings page and `gui/Dashboard.cs` for the
+  `src/gui/SettingsApp.cs` for the form and the Settings page and `src/gui/Dashboard.cs` for the
   navigation and the Overview, Pending, History, Statistics and Diagnostics pages; the soft
-  controls both are drawn with are `gui/SoftTheme.cs` (the colours, sizes and motion),
-  `gui/SoftDepth.cs` (the shadows), `gui/SoftLayout.cs` (what holds what), `gui/SoftFields.cs`
-  (buttons, check boxes, choices and text), `gui/SoftCombo.cs` (the drop-down),
-  `gui/SoftCallout.cs` (the callout, a notice set apart), `gui/SoftList.cs` and `gui/Marks.cs`
-  (the status light); and `gui/Brand.cs` is the palette, generated. The compile list is
-  `gui/window.sources` and only there — a new window source is added to that one file, and
-  `build/make_gui.ps1` and every test read it.
+  controls both are drawn with are `src/gui/SoftTheme.cs` (the colours, sizes and motion),
+  `src/gui/SoftDepth.cs` (the shadows), `src/gui/SoftLayout.cs` (what holds what), `src/gui/SoftFields.cs`
+  (buttons, check boxes, choices and text), `src/gui/SoftCombo.cs` (the drop-down),
+  `src/gui/SoftCallout.cs` (the callout, a notice set apart), `src/gui/SoftList.cs` and `src/gui/Marks.cs`
+  (the status light); and `src/gui/Brand.cs` is the palette, generated. The compile list is
+  `src/gui/window.sources` and only there — a new window source is added to that one file, and
+  `scripts/build/make_gui.ps1` and every test read it.
 
 Nothing here needs administrator rights, though installing the MSVC build tools may.
 
@@ -61,7 +61,7 @@ Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
 
 That runs the suite against the Python reference in `src/`. From v0.6.27 the same suite, unedited,
 also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
---release --locked` in `rust/` and in `advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
+--release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
 the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
@@ -69,13 +69,13 @@ workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clip
 
 CI runs the Rust core. `.github/workflows/test.yml`, on every push to `dev` and `main` and on every
 pull request, calls `.github/workflows/rust.yml`, as the release does: cargo's checks in both
-workspaces; the rebuild check, which builds the standard binaries with and without `advanced/` in two
+workspaces; the rebuild check, which builds the standard binaries with and without `src/advanced/` in two
 folders and compares them byte for byte; the packaging job, which builds both archives and setup
 programs, runs the edition audit, every published bootstrap and the installer's proofs; each edition's
 program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
 seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
-core only the release lane's files no Rust job runs (`rust/RELEASE-TESTS.md`), on both trees, and one
+core only the release lane's files no Rust job runs (`docs/rust/RELEASE-TESTS.md`), on both trees, and one
 tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
 secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
 
@@ -119,7 +119,7 @@ python scripts/test_parts.py                                # the whole suite: `
 
 It sets `PYTHONPATH` and `CODEX_AR_EDITION` for the lane itself - `standard`, `advanced`, or
 `release` (the two suites the release ran before it built while the core was Python; the release now runs the
-Rust core's CI first, and on Python only this lane's files no Rust job runs, as `rust/RELEASE-TESTS.md` lists) - gives
+Rust core's CI first, and on Python only this lane's files no Rust job runs, as `docs/rust/RELEASE-TESTS.md` lists) - gives
 each part of a parallel run its own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
 so the speed-up is what your processor has to spare. The window tests
 contend for one desktop. The window's layout audit, which lays out every page in every language at five
@@ -193,14 +193,14 @@ nothing out and runs nothing of the repository's.
 
 ## Measuring the window
 
-Speed is a claim like any other, and `build/measure_window.py` is how it is checked rather than
-believed. It builds `gui/*.cs` into a scratch folder and walks the real window page by page and
+Speed is a claim like any other, and `scripts/build/measure_window.py` is how it is checked rather than
+believed. It builds `src/gui/*.cs` into a scratch folder and walks the real window page by page and
 section by section - `SettingsForm.LayoutAudit`, off screen, with no bridge and no timers - at two
 languages and two scales, and prints the medians:
 
 ```bash
-py build/measure_window.py
-py build/measure_window.py --tree <another checkout>
+py scripts/build/measure_window.py
+py scripts/build/measure_window.py --tree <another checkout>
 ```
 
 Timings belong to a machine, so the suite asserts none of them; what it holds is the behaviour the
@@ -225,13 +225,13 @@ single-job workflow, which referred to its actions by floating tags, and with ex
 cannot be reproduced.
 
 ```bash
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
-python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
-python build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
-python build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
+python scripts/build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
+python scripts/build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
+python scripts/build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
 This is the release workflow's order from v0.6.27. The first two build the Rust core of each
@@ -242,27 +242,27 @@ launcher `codex-auto-resume-mcp.exe`. `make_gui.ps1` builds `CodexAutoResumeSett
 watcher host `CodexAutoResume.exe`, places the MCP launcher from the standard workspace's build,
 makes the C# programs reproducible (below), and prints the compiler it used and each executable's
 SHA-256; it needs `python` on `PATH` for that step. `make_release.py --rust` hands the rest of its
-line to `build/rust_release.py`, which assembles the payload and writes the ZIP and its SHA-256
+line to `scripts/build/rust_release.py`, which assembles the payload and writes the ZIP and its SHA-256
 into `build/dist/`; with `--setup` comes each edition's setup program,
 `CodexAutoResume-Setup-v<version>.exe` and `CodexAutoResume-Advanced-Setup-v<version>.exe`, with
 their `.sha256` files. `make_release.py` without `--rust` still builds v0.6.26's Python archive,
 downloading the pinned embeddable Python, but the release workflow no longer runs it.
 
-What an archive takes from `assets/` and `scripts/` is named file by file in `build/make_release.py`
+What an archive takes from `assets/` and `scripts/` is named file by file in `scripts/build/make_release.py`
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`), so a new picture or script stays out of the release until it
 is named there and `tests/test_release_size.py` is told what reads it. The archive's
 `docs/CHANGELOG.md` is the entry of its own version and a line that says where the whole changelog
-is. In the Python archive, the bundled runtime is trimmed to `build/runtime_keep.json`; the build then runs
-`build/runtime_check.py` under what is left, which imports every staged module and reads every import
+is. In the Python archive, the bundled runtime is trimmed to `scripts/build/runtime_keep.json`; the build then runs
+`scripts/build/runtime_check.py` under what is left, which imports every staged module and reads every import
 statement of the staged code and of the kept standard library. After moving to a new Python the build
 stops until `python` and `sha256` in that list are changed, and then that check names each import the
 list cuts that nobody has read. The app's packed size is held to `tests/data/release_budget.json`,
 and the Rust archives' app and binaries to `tests/data/rust_release_budget.json`
-(`build/rust_release.py --check-budget`): raise a number there when a feature earns it.
+(`scripts/build/rust_release.py --check-budget`): raise a number there when a feature earns it.
 
 The last drives the archive's own bytes: it extracts the ZIP and runs what is inside it against
 a state directory that exists only for that run. From v0.6.27 it hands a Rust-shaped archive to
-`build/rust_smoke_archive.py`, which asks the core, the bridge, the MCP launcher, the link program
+`scripts/build/rust_smoke_archive.py`, which asks the core, the bridge, the MCP launcher, the link program
 and the watcher host of the archive, and reads every program's version resource and subsystem;
 for an older archive it ran the engine with the interpreter inside it. Nothing outside that
 directory is touched - no registration, no watcher of the real installation, and `install`,
@@ -321,12 +321,12 @@ compiler, the same Python build and, from v0.6.27, the same Rust toolchain and M
 the same source produces the same archive, byte for
 byte, and a rebuild of a tag can be compared with the published digest. How far that has
 been verified is set out below. It applies only to a tag whose source contains
-`build/normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
+`normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
 relies on:
 
 - **The executables.** The in-box C# compiler has no `/deterministic` switch, and two builds
   of the same source differ, as measured, in exactly two fields: the COFF header's timestamp and the
-  module's random MVID. `build/normalize_pe.py` sets the first to a constant and the second
+  module's random MVID. `scripts/build/normalize_pe.py` sets the first to a constant and the second
   to a GUID derived from the module's own content, as Roslyn's `/deterministic` does for the
   MVID. It locates both by parsing the PE and CLI metadata, and refuses a file that fails
   its structural checks, for example one with a debug directory or a PE checksum. One
@@ -340,11 +340,11 @@ relies on:
   `tools/rustflags.sh release` links with `/Brepro` (no link timestamp) and `/DEBUG:NONE` (no PDB)
   and remaps the build folder, `CARGO_HOME` and `RUSTUP_HOME`, so no path of the build machine is
   in the bytes; a workspace that reaches crates outside its root builds through `tools/metaseed.rs`,
-  which gives those crates a metadata hash without their folder. `advanced/rust/tools/check_rebuild.sh`
-  builds the standard binaries twice, in two folders, with and without `advanced/`, compares every
+  which gives those crates a metadata hash without their folder. `src/advanced/rust/tools/check_rebuild.sh`
+  builds the standard binaries twice, in two folders, with and without `src/advanced/`, compares every
   `.exe` and `.dll` byte for byte and scans them for the profile path. Two MSVC linker builds are not
   expected to agree.
-- **The archive.** `build/make_release.py` fixes the file order, the entry timestamps and
+- **The archive.** `scripts/build/make_release.py` fixes the file order, the entry timestamps and
   the compression level, and writes no build-host path. The `zipfile` and `zlib` modules
   that write it still come from the Python that runs it, so for a comparison use the
   Python line the tag's release workflow used (3.14 from v0.6.19-beta.3 on, 3.13 before it), or at least the same zlib build: on
@@ -369,7 +369,7 @@ compiler, which is why `make_gui.ps1` prints it, and on the Python that writes t
 
 ### Rebuilding a tag and comparing digests
 
-For a tag whose source contains `build/normalize_pe.py`, start from a fresh clone, so
+For a tag whose source contains `normalize_pe.py`, start from a fresh clone, so
 `.gitattributes` decides the line endings rather than an old checkout, and build with the
 Python line that tag's release workflow used - 3.14 from v0.6.19-beta.3 on, 3.13 before it. For
 v0.6.27 or later, build the two Rust workspaces first and the archives with `--rust`, as
@@ -393,7 +393,7 @@ and compare the files inside the two archives;
 [`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)
 has a snippet that does that without extracting either. If every file matches and the
 archive digest still differs, look at the Python and zlib that wrote the archive. A tag
-whose source has no `build/normalize_pe.py` predates all of this - that is every release
+whose source has no `normalize_pe.py` predates all of this - that is every release
 from v0.5.0 through v0.5.7 - and its executables will not match.
 
 ### After a release is published: pin its digest
@@ -477,12 +477,12 @@ the attestation records which event started the run.
 
 Colours, the icon and the generated files that carry them are covered in
 [`docs/BRAND.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/BRAND.md).
-The short version: the palette lives in `src/codex_auto_resume/brand/`, `gui/Brand.cs`
+The short version: the palette lives in `src/codex_auto_resume/brand/`, `src/gui/Brand.cs`
 and `assets/brand/icon.svg` are generated from it, and `tests/test_brand.py` regenerates
 both and compares. Do not write a colour literal into the window or the panel stylesheet.
 `tests/test_gui_theme.py` refuses one - a literal, a named colour, or a light brand colour
 drawn directly - in every hand-written source of the window: the `[settings]`, `[dashboard]`
-and `[controls]` groups of `gui/window.sources`, so a file added to a group is covered without
+and `[controls]` groups of `src/gui/window.sources`, so a file added to a group is covered without
 an edit. The test that catches sizes written in raw pixels (`tests/test_brand.py`) reads the
 `[settings]` half only, so a raw pixel size written in the Dashboard's files is on you. Other
 tests do read those: every Paint handler must sit on a buffered control, every class that
@@ -509,16 +509,16 @@ held the same way, complete and audited but offered nowhere. English (`en.json`)
 source. Every other catalog is a translation of it, and at runtime English fills in any key a
 translation has not reached yet. A new sentence a user will read is a new key in `en.json`.
 
-A translation is only as current as the English it was made from, so `build/l10n.py` records,
-key by key, a digest of that English in `build/l10n/<locale>.basis.json`:
+A translation is only as current as the English it was made from, so `scripts/build/l10n.py` records,
+key by key, a digest of that English in `scripts/build/l10n/<locale>.basis.json`:
 
 ```bash
-python build/l10n.py status                 # missing, stale and extra keys, per language
-python build/l10n.py export ja > work.json  # only the keys that need a translator
-python build/l10n.py import ja work.json    # merge, validate, record the basis
-python build/l10n.py mark ja KEY [KEY ...]  # reviewed: still right for the new English
-python build/l10n.py prune ja               # drop keys English no longer has
-python build/l10n.py check                  # exit 1 if anything is incomplete
+python scripts/build/l10n.py status                 # missing, stale and extra keys, per language
+python scripts/build/l10n.py export ja > work.json  # only the keys that need a translator
+python scripts/build/l10n.py import ja work.json    # merge, validate, record the basis
+python scripts/build/l10n.py mark ja KEY [KEY ...]  # reviewed: still right for the new English
+python scripts/build/l10n.py prune ja               # drop keys English no longer has
+python scripts/build/l10n.py check                  # exit 1 if anything is incomplete
 ```
 
 So adding an English string, or changing one, is not finished until every catalog has caught
@@ -537,7 +537,7 @@ face per language: where Windows' interface font lacks one of a language's lette
 a Korean Windows - that language is set in Segoe UI on the Dashboard, the popup, the card and the
 panel alike (`win/typeface.py`). Right to left, every surface mirrors: the popup, the card and the
 panel (`tests/test_right_to_left.py`), and the Dashboard, its dialogs, the Advanced page and the setup
-window, each laid out both ways and held to its left-to-right self mirrored (`gui/SoftMirror.cs`,
+window, each laid out both ways and held to its left-to-right self mirrored (`src/gui/SoftMirror.cs`,
 `tests/test_gui_mirrored_window.py`, `tests/test_setup_mirrored.py`).
 
 ## Branches and languages
@@ -602,17 +602,17 @@ records that somebody did.
 
 ## Screenshots
 
-`python build/make_screenshots.py` renders the whole set from the working tree - every Dashboard page, the Codex
+`python scripts/build/make_screenshots.py` renders the whole set from the working tree - every Dashboard page, the Codex
 panel, the popup and the notification card, in English and Korean, and some of them also in Japanese,
 Simplified Chinese and German - into
 `assets/` with copies in `docs/images/`. The motion pictures, the social preview and the Advanced page's stills
-have generators of their own: `build/make_motion.py`, `build/make_social.py` and `build/advanced_shots.py`. Nothing is captured by hand and nothing is edited
+have generators of their own: `scripts/build/make_motion.py`, `scripts/build/make_social.py` and `scripts/build/advanced_shots.py`. Nothing is captured by hand and nothing is edited
 afterwards. A whole regeneration is two steps, in this order, both from PowerShell - launched
 from a POSIX shell such as Git Bash, headless Edge exits at once and prints nothing:
 
 ```
-python build/make_screenshots.py
-python build/make_screenshots.py --breathe
+python scripts/build/make_screenshots.py
+python scripts/build/make_screenshots.py --breathe
 ```
 
 **A picture of a light that moves, moves.** Every surface's status light is animated in its
@@ -635,7 +635,7 @@ They are documentation only and never copied into `assets/`.
 tree and draw only the pictures whose inputs moved, whose files are not the bytes the manifest
 records, or - for the window - that were drawn at another scale; the rest are kept as
 they are. A change to the generator itself draws everything, and so does `--all`
-(`python build/make_screenshots.py --all`, `python build/make_screenshots.py --breathe --all`). What
+(`python scripts/build/make_screenshots.py --all`, `python scripts/build/make_screenshots.py --breathe --all`). What
 is drawn is drawn side by side, each job - one language's window pages, one panel, one popup - in a
 process of its own: the windows' jobs all at once, and the others half the processors at a time and
 never more than eight (`--jobs N` says how many). Stopping a run - Ctrl+C, or a job the run cannot
@@ -644,12 +644,12 @@ a run killed outright takes its jobs with it too, since they run in a Windows jo
 Since v0.6.20 the window's stills are drawn offscreen at a pinned 150 %, with nothing on the screen (BRAND.md, *Redrawing anything*). What follows holds for `--capture`, which photographs real windows and needs a monitor at 150 % as the primary.
 The window is photographed as soon as it says that the page it opened on is drawn from the bridge's
 answers and holds still, rather than a fixed fifteen seconds after it started:
-`build/capture_window.ps1` hands it the name of an event to set, through a variable only the capture
+`scripts/build/capture_window.ps1` hands it the name of an event to set, through a variable only the capture
 sets, and still waits no longer than those fifteen seconds; a window still busy then is photographed
 once it answers, as before, and the picture is the same. A capture is given up only thirty minutes
 after its window started: it was five, and a machine whose processors were all taken by other work
 outran that with windows that were only slow. One window is on screen at a time unless
-`--windows N` asks for more (`python build/make_screenshots.py --windows 2`): a window spends most
+`--windows N` asks for more (`python scripts/build/make_screenshots.py --windows 2`): a window spends most
 of its start drawing text through parts of Windows every process shares, a dozen started together
 each took two minutes, and a session once crashed while several windows were being captured at
 once. Each is photographed with PrintWindow, which draws a window whatever
@@ -660,7 +660,7 @@ all the same is taken again, and after five tries not kept.
 
 It needs Windows, Microsoft Edge (it is what renders the panel), and
 `build/CodexAutoResumeSettings.exe` already built — run
-`powershell -ExecutionPolicy Bypass -File build/make_gui.ps1` first. The first run also
+`powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1` first. The first run also
 downloads the pinned embeddable Python into `build/cache/`.
 
 They are pinned to light. The product follows the reader's Windows and Codex themes at
@@ -671,8 +671,8 @@ is pinned the same way: every picture is Soft's but the designs' own.
 
 `assets/screenshots.json` records a digest of every input each image was rendered from.
 The window is recorded in two halves. One is the files it is compiled from — every source
-`gui/window.sources` compiles (one `<window sources>` input), its DPI manifest, the plugin manifest, the icon, and the capture and
-build scripts; `WINDOW_INPUTS` in `build/make_screenshots.py` is that list. The other is what
+`src/gui/window.sources` compiles (one `<window sources>` input), its DPI manifest, the plugin manifest, the icon, and the capture and
+build scripts; `WINDOW_INPUTS` in `scripts/build/make_screenshots.py` is that list. The other is what
 the bridge tells it: the generator asks the bridge the window's own questions against a
 scratch installation, with the clock, the paths and the machine's answers pinned, and records
 a hash of the replies (`<bridge envelope:*>`). The panel is recorded as its rendered markup,
@@ -701,7 +701,7 @@ popup's renderer and palette. To make only those pictures and their manifest ent
 needs neither Edge nor the window:
 
 ```
-python build/make_screenshots.py --cards
+python scripts/build/make_screenshots.py --cards
 ```
 
 Windows' own notification, which appears instead wherever a card must not, is not pictured. The
@@ -729,8 +729,8 @@ Pending pages, the top of the panel, the popup and the card, in the light and th
 surface at the scale the window is captured at:
 
 ```
-python build/make_screenshots.py --audit <folder>
-python build/make_screenshots.py --audit <another folder> --before <folder>
+python scripts/build/make_screenshots.py --audit <folder>
+python scripts/build/make_screenshots.py --audit <another folder> --before <folder>
 ```
 
 The second form adds a before-and-after sheet per theme. It needs what a whole run needs - Windows,
@@ -822,11 +822,11 @@ a second file, or adds one at a path already filed on the base or on `main` is r
 folder that differs from a filed one only in letter case, since Windows opens the two as one.
 
 The pull request is judged by `.github/workflows/community-report.yml`, which runs `main`'s own
-check (`build/community_check.py`) on `pull_request_target`, so no pull request can change the check
+check (`scripts/build/community_check.py`) on `pull_request_target`, so no pull request can change the check
 it is judged by. It checks out the base commit under a read-only token and no secret, and reads your
 commits as data with git plumbing only: nothing in them is checked out, merged or run
 ([SECURITY.md](SECURITY.md) has the whole list). The file must be at most 1 MB, UTF-8 JSON in the
-report format with exactly its keys, read by `build/community_report.py`, the one reader of a
+report format with exactly its keys, read by `scripts/build/community_report.py`, the one reader of a
 report. Its fingerprint has to be a setup that could have written it - the Codex version in the
 grammar the product names engines by, a product version that is one of this repository's releases
 and was out before the report was written, a plain reporter release from 1.0.0 on, Windows 10 or
@@ -873,7 +873,7 @@ Once filed, a report counts towards *Reported by others* beside its Codex versio
 Dashboard's Diagnostics page ([GUIDE.md](GUIDE.md#requirements) says how it is counted), from the
 next release on: the same commit that files it writes `docs/evidence/community/index.json`, the
 folder's README and the counts in `src/codex_auto_resume/data/reported.json` again, with the same
-code whoever files (`build/community_report.py`), and `tests/test_reported_data.py` holds the
+code whoever files (`scripts/build/community_report.py`), and `tests/test_reported_data.py` holds the
 files, the index, the README and the shipped counts to each other. The commit names your login and
 your account's numeric id, which is what the weekly limits count. A report file the index does not
 list counts nowhere, which is why your pull request stays green under the ordinary tests. A report
@@ -901,9 +901,9 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
-From v0.6.27 the product is the Rust core: the crates of `rust/` and `advanced/rust/`, whose graph
-cargo enforces and `rust/tools/check_groundwork.py` holds to the plan in both directions
-([`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)).
+From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`, whose graph
+cargo enforces and `src/rust/tools/check_groundwork.py` holds to the plan in both directions
+([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
 The Python package this section describes stays in `src/` as the reference the Rust core
 replaces behaviour for behaviour, and the rules below still hold it.
 
@@ -947,7 +947,7 @@ are not all one item, single modules doing two items' work, and the graph of whi
 which. A module can sit in the right layer and still belong to two items, so a new one needs a
 line there as well as in `test_layers.py`.
 
-The window's C# is held the same way. `gui/window.sources` is the compile list and the only
+The window's C# is held the same way. `src/gui/window.sources` is the compile list and the only
 place it is written, divided into `[settings]`, `[dashboard]`, `[controls]` and `[generated]`;
 `tests/guiscan.py` reads it, and a rule about the window's code asks for a group rather than
 naming a file, so a file added to a group joins every rule about it. `guiscan.type_body` and `guiscan.member_body`
@@ -1026,6 +1026,25 @@ To read it by release instead:
 - for every release, including the older ones, the changelog entry links the commits it
   contains, and `git log --oneline v0.6.3..v0.6.4` shows the same range in a clone;
 - `git tag` lists the releases themselves.
+
+The sources stood in other folders up to v0.6.29-beta.2, and a tag keeps them where they were:
+
+| Up to v0.6.29-beta.2 | Since |
+| --- | --- |
+| `gui/` | `src/gui/` |
+| `rust/` | `src/rust/` |
+| `advanced/` | `src/advanced/` |
+| `build/` | `scripts/build/` |
+| `build/setup/` | `src/setup/window/` |
+| `build/install/` | `src/setup/python/` |
+| `build/rust_install/` | `src/setup/rust/` |
+
+The records `rust/*.md` are in `docs/rust/`. Commits that only rename did it, so `git log --follow <file>` and `git blame`
+read through the move. `scripts/build/older_layout.py` is what the tools and tests use to find a file in an older tag.
+
+Three files keep the address installed copies fetch them from on `main`, and never move:
+`advanced/compat/codex_compat_advanced.json`, `scripts/bootstrap.ps1` and `scripts/release.json`. The folder `build/` holds
+only what a build writes, and Git ignores it.
 
 Nothing about the history is rewritten to make it shorter: the published tags, the digests
 pinned beside them and anybody's existing clone all point at these commits.

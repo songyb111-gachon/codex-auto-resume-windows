@@ -2,7 +2,7 @@
 
     python -X utf8 tests/rustdiff/gen_catalogs.py --write | --check
 
-The Rust workspace builds from an archive of `rust/` alone (the edition rebuild check), so the catalogs it speaks
+The Rust workspace builds from an archive of `src/rust/` alone (the edition rebuild check), so the catalogs it speaks
 are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
 words seat's text). They have the reference tag's keys, in its order, except for `AMENDED`: the nine values the beta adds or
 extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence) and the four words the
@@ -10,7 +10,7 @@ v0.6.27 betas kept in car-words' beta.rs until seat catjson moved them into the 
 2026-12-09: one source per language, the JSON catalogs). `--check` fails when a copy is not the checkout's file, and
 when a checkout catalog differs from the tag's anywhere else in a key or in the order of the keys. A value may differ:
 v0.6.29 took a review of every translation and of the English sentences against the code (seat l10n), and what holds a
-value from then on is build/l10n.py's basis (each translation made from the English as it is) and the words diff
+value from then on is scripts/build/l10n.py's basis (each translation made from the English as it is) and the words diff
 (diffs_leaves_words.py): it compares what Rust embeds with the tag's files, and its only differences are these values,
 named in intended.json (NU13-meaning-compatible, catjson-moved-words; l10n-reviewed-words, by a digest per language). One sentence more differs from the checkout's catalogs (NOPY below): the copies drop the
 first-run hint's Python clause, the checkout's src/ keeps the tag's. Every other key and text of a copy is the
@@ -24,7 +24,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "rust" / "crates" / "car-words" / "locales"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 # The keys the beta adds to every catalog, and the one it extends (NU11-13-DESIGN 1.8 and 3.4).
 AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",

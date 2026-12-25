@@ -1,6 +1,6 @@
 """The README's notification card and tray popup stand side by side, each over a taskbar strip: the strips look one height.
 
-Both motion plans draw the strip the same height in pixels (build/motion/card-*.json and popup-*.json, "taskbar" "height"),
+Both motion plans draw the strip the same height in pixels (scripts/build/motion/card-*.json and popup-*.json, "taskbar" "height"),
 but the two pictures are not the same width, and the README shows each at a width of its own. The card was shown at half its
 pixels and the popup at less, so the popup's strip looked thinner than the card's beside it (the maintainer, 2026-12-14). The
 strip each <img> shows is the plan's height scaled by the shown width over the picture's width; the two must agree.
@@ -42,7 +42,7 @@ def shown_strips(readme: str) -> dict[str, float]:
         raise AssertionError("%s should show the card and the popup once each, found %s" % (readme, kinds))
     strips = {}
     for kind, ko, shown in found:
-        plan = json.loads((ROOT / "build" / "motion" / ("%s-%s.json" % (PLAN[kind], "ko" if ko else "en")))
+        plan = json.loads((ROOT / "scripts" / "build" / "motion" / ("%s-%s.json" % (PLAN[kind], "ko" if ko else "en")))
                           .read_text(encoding="utf-8"))
         picture = ROOT / "docs" / "images" / ("%s-motion%s.png" % (kind, ko))
         strips[kind] = plan["taskbar"]["height"] * int(shown) / picture_width(picture)
@@ -67,7 +67,7 @@ class StripHeightTests(unittest.TestCase):
         popups = [found for found in PAIR.findall((ROOT / "README.md").read_text(encoding="utf-8")) if found[0] == "tray-popup"]
         self.assertEqual(len(popups), 1, "README.md should show the tray popup once")
         _, ko, shown = popups[0]
-        plan = json.loads((ROOT / "build" / "motion" / ("popup-%s.json" % ("ko" if ko else "en"))).read_text(encoding="utf-8"))
+        plan = json.loads((ROOT / "scripts" / "build" / "motion" / ("popup-%s.json" % ("ko" if ko else "en"))).read_text(encoding="utf-8"))
         popup = plan["taskbar"]["height"] * (int(shown) - 44) / picture_width(ROOT / "docs" / "images" / ("tray-popup-motion%s.png" % ko))
         self.assertGreater(abs(shown_strips("README.md")["notification-card"] - popup), 0.5,
                            "a popup shown 44 px narrower must read as a thinner strip")

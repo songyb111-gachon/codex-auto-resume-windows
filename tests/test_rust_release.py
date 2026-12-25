@@ -1,4 +1,4 @@
-"""The Rust-shaped release archive (build/rust_release.py, seat S8.1), held on archives built here from stand-ins.
+"""The Rust-shaped release archive (scripts/build/rust_release.py, seat S8.1), held on archives built here from stand-ins.
 
 What a Rust release may never lose (D9): every published updater takes it - by the compatibility entry (each tag's
 Test-Archive accepts it: payload/runtime/python.exe and the content-free stubs) or by the setup handover (v0.6.26's
@@ -7,7 +7,7 @@ stays inside tests/data/rust_release_budget.json, and the same inputs give the s
 
 The archives here are built from the tree with stand-in executables (small PE images of the right subsystem), so
 nothing needs the Rust toolchain or the C# compiler; the real archives are built and checked the same way by the
-scripts themselves (rust/GROUNDWORK.md, S8.1). Nothing here reaches the network, an installation or the registry:
+scripts themselves (docs/rust/GROUNDWORK.md, S8.1). Nothing here reaches the network, an installation or the registry:
 every build step writes into a temporary folder, and the bootstraps run only their own function definitions.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -412,13 +412,13 @@ class EntryRunTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        release = ROOT / "rust" / "target" / "release"
+        release = ROOT / "src" / "rust" / "target" / "release"
         # The stub core (car-core-proof.exe), as the release proof's own entry run takes it (entry_from_archive): since
         # codex-auto-resume.exe is the real core, its setup and the rest would write this PC's HKCU (the Run value, the
         # AUMID, the link handler), which no scratch profile redirects - and it answers them, so no line reads REACHED.
         cls.legacy, cls.core = release / "python.exe", release / rust_legacy_bootstraps.PROOF_CORE
         if not (cls.legacy.is_file() and cls.core.is_file()):
-            raise unittest.SkipTest("not built: cargo build --release --manifest-path rust/Cargo.toml")
+            raise unittest.SkipTest("not built: cargo build --release --manifest-path src/rust/Cargo.toml")
         if not tags_present():
             raise unittest.SkipTest("no published tag in this checkout")
         cls.bootstraps = [legacy.lift(ROOT, tag) for tag in legacy.published(ROOT, VERSION)]
@@ -809,7 +809,7 @@ class BudgetTests(unittest.TestCase):
 @unittest.skipUnless(tags_present(), "no tag from v0.5.2 in this checkout")
 class PublishedLinesTests(unittest.TestCase):
     def test_car_legacys_list_is_what_the_tags_say(self):
-        done = subprocess.run([sys.executable, str(ROOT / "rust" / "tools" / "legacy_lines.py"), "--check"],
+        done = subprocess.run([sys.executable, str(ROOT / "src" / "rust" / "tools" / "legacy_lines.py"), "--check"],
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
                               creationflags=NO_WINDOW, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -819,7 +819,7 @@ class PublishedLinesTests(unittest.TestCase):
         not one of them. Read with it, the list only moved its "last tag" and count columns, and v0.6.27-alpha's release
         run - the first to see that tag - failed on test_car_legacys_list_is_what_the_tags_say (run 47170753151)."""
         import importlib.util
-        spec = importlib.util.spec_from_file_location("legacy_lines_under_test", ROOT / "rust" / "tools" / "legacy_lines.py")
+        spec = importlib.util.spec_from_file_location("legacy_lines_under_test", ROOT / "src" / "rust" / "tools" / "legacy_lines.py")
         lines = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(lines)
         listed = "v0.5.1 v0.5.2 v0.6.26-beta.2 v0.6.26 v0.6.27-alpha v0.6.27-beta v0.6.27 v0.6.28 not-a-tag"

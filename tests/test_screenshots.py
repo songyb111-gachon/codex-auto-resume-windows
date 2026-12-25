@@ -3,7 +3,7 @@
 For four releases the committed screenshots showed v0.5.2 while the manifest said
 something newer. Nothing was wrong with the images; there was simply no script that made
 them and no test that noticed, so "regenerate the screenshots" was a step in somebody's
-head. The repository already guards every other generated artwork this way - `gui/Brand.cs`,
+head. The repository already guards every other generated artwork this way - `src/gui/Brand.cs`,
 `icon.svg`, the `.ico`, the two logo sizes - and the screenshots were the gap.
 
 What is checked is the *render input*, not the picture. Comparing pixels would fail on a
@@ -57,6 +57,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # srcscan lives next to this file
 
 import guiscan
+import source_tree
 import srcscan  # noqa: E402
 from codex_auto_resume.domain import public as domain_public  # noqa: E402
 from codex_auto_resume.compat import (files as compat_files, probes as compat_probes,  # noqa: E402
@@ -108,7 +109,7 @@ WINDOW_SHOTS = tuple(name for pairs in COPIES.values() for name in pairs
 READMES = {"README.md": "en", "README.ko.md": "ko"}
 
 REGENERATE = ("the screenshots no longer match the source they were rendered from; "
-              "run `python build/make_screenshots.py`")
+              "run `python scripts/build/make_screenshots.py`")
 
 
 def real_modules(*names) -> dict:
@@ -140,7 +141,7 @@ def digest(path: Path) -> str:
 class ManifestTests(unittest.TestCase):
     def setUp(self):
         if not MANIFEST.is_file():
-            self.fail("assets/screenshots.json is missing; run build/make_screenshots.py")
+            self.fail("assets/screenshots.json is missing; run scripts/build/make_screenshots.py")
         self.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
     def test_the_recorded_version_is_the_current_version(self):
@@ -165,7 +166,7 @@ class ManifestTests(unittest.TestCase):
 
     def generator(self):
         import sys
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_screenshots
             return make_screenshots
@@ -181,7 +182,7 @@ class ManifestTests(unittest.TestCase):
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_EDITION"}
         environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
         code = ("import json, sys; sys.path.insert(0, %r); import make_screenshots as m; "
-                "inputs = m.render_inputs(); print(); print(json.dumps(inputs))" % str(ROOT / "build"))
+                "inputs = m.render_inputs(); print(); print(json.dumps(inputs))" % str(ROOT / "scripts" / "build"))
         done = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, cwd=str(ROOT),
                               env=environment, timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-3000:])
@@ -250,29 +251,31 @@ class ManifestTests(unittest.TestCase):
         """
         generator = self.generator()
         inputs = set(generator.WINDOW_INPUTS)
-        # `gui/window.sources`, not a regex over the build script. That regex read
+        # `src/gui/window.sources`, not a regex over the build script. That regex read
         # `gui\\([A-Za-z]+\.cs)` out of the `-Sources` line, and its character class holds no
         # digit and no dot: a source named `Controls2.cs` or `Dashboard.Pages.cs` was missed
         # silently, and this test then said the window's inputs were complete. Since
         # v0.6.10-alpha the build reads the same file, so there is one answer to compare with.
         compiled = set(guiscan.manifest())
-        self.assertIn("gui/Dashboard.cs", compiled)
-        self.assertIn("gui/SettingsApp.cs", compiled)
+        self.assertIn("src/gui/Dashboard.cs", compiled)
+        self.assertIn("src/gui/SettingsApp.cs", compiled)
         # The sources are one input, `<window sources>`, whose value is every compiled file
         # in compile order - so a file added to the window is an input without this list, or
         # any other, being edited.
         self.assertIn("<window sources>", inputs)
-        expected = {"<window sources>", "gui/app.manifest", "assets/codex-auto-resume.ico",
-                    ".codex-plugin/plugin.json", "build/capture_window.ps1",
-                    "build/make_gui.ps1", "build/make_screenshots.py",
+        expected = {"<window sources>", "src/gui/app.manifest", "assets/codex-auto-resume.ico",
+                    ".codex-plugin/plugin.json", "scripts/build/capture_window.ps1",
+                    "scripts/build/make_gui.ps1", "scripts/build/make_screenshots.py",
                     # v0.6.20: the stills are drawn offscreen by the render job. v0.6.24: the window draws its
                     # own caption, so no title bar kept from a capture frames them any more (test_pinned_stills
                     # holds that build/window_frame.py and build/frame/ are gone).
-                    "build/motion_window.py"}
+                    "scripts/build/motion_window.py"}
         self.assertEqual(sorted(expected - inputs), [],
                          "the window is compiled from these, so a change to one of them "
                          "must mark the screenshots stale")
-        self.assertEqual(sorted(name for name in inputs if name.startswith(("src/", "tests/"))), [],
+        relocated = tuple("src/" + folder + "/" for folder in sorted(source_tree.NESTED))
+        self.assertEqual(sorted(name for name in inputs if name.startswith(("src/", "tests/"))
+                                and not name.startswith(relocated)), [],
                          "what the package computes reaches the window through the bridge, and is "
                          "hashed there; a file listed here would fire on every move")
         for locale in generator.LOCALES + generator.EXTRA_LOCALES:
@@ -546,7 +549,7 @@ class PixelTests(unittest.TestCase):
         the focus ring and the access-key underlines, whose state a new window takes from how the
         last input reached the machine. The last is why v0.6.9-alpha's Settings picture had a ring
         round the Overview tab and v0.6.9's had none. Each is set before PrintWindow runs."""
-        script = (ROOT / "build" / "capture_window.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "capture_window.ps1").read_text(encoding="utf-8")
         printed = script.index("::PrintWindow($handle")
         for needle, what in (("$env:CODEX_AR_STILL_LIGHT = '0'", "the light held at one moment"),
                              ("SendMessage($handle, 0x0086, [IntPtr]::Zero", "WM_NCACTIVATE(FALSE)"),
@@ -732,7 +735,7 @@ class BreathingPictureTests(unittest.TestCase):
         # No picture is still today: every design moves its light (v0.6.10's Still, whose pictures were, is Reduce
         # motion since v0.6.11 and not pictured). A picture whose lights are all off would be, and is checked above.
         self.assertEqual(still, [])
-        self.assertTrue(self.moving(), "no picture breathes any more; run build/make_screenshots.py --breathe")
+        self.assertTrue(self.moving(), "no picture breathes any more; run scripts/build/make_screenshots.py --breathe")
 
     def within(self, light, box) -> bool:
         """Whether a frame's rectangle lies inside what a light owns: its reach and the margin drawn with it."""
@@ -1131,7 +1134,7 @@ class ContentTests(unittest.TestCase):
         """
         import re
         import sys
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         sys.path.insert(0, str(ROOT / "src"))
         try:
             import make_screenshots
@@ -1158,7 +1161,7 @@ class ContentTests(unittest.TestCase):
         import sys
         import tempfile
         import time
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_screenshots
         finally:
@@ -1213,7 +1216,7 @@ class ContentTests(unittest.TestCase):
         import sys
         import tempfile
         from unittest.mock import patch
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         sys.path.insert(0, str(ROOT / "src"))
         try:
             import make_screenshots
@@ -1288,7 +1291,7 @@ class ContentTests(unittest.TestCase):
     def test_the_sample_version_comes_from_the_manifest(self):
         """The whole point: change plugin.json and the picture's version follows."""
         import sys
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         sys.path.insert(0, str(ROOT / "src"))
         try:
             import make_screenshots
@@ -1301,8 +1304,8 @@ class ContentTests(unittest.TestCase):
 
 
 def generator():
-    """`build/make_screenshots.py`, imported the way the manifest tests import it."""
-    sys.path.insert(0, str(ROOT / "build"))
+    """`scripts/build/make_screenshots.py`, imported the way the manifest tests import it."""
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
     try:
         import make_screenshots
         return make_screenshots
@@ -2051,12 +2054,12 @@ class IconMotionPictureTests(unittest.TestCase):
         for required in (b"IHDR", b"acTL", b"fcTL", b"IDAT", b"fdAT", b"IEND"):
             self.assertIn(required, kinds)
         self.assertEqual([kind for kind, _ in self.chunks(written)], kinds,
-                         "the committed picture is not the generator's; run build/make_screenshots.py --icon")
+                         "the committed picture is not the generator's; run scripts/build/make_screenshots.py --icon")
         for index, ((kind, mine), (_, theirs)) in enumerate(zip(self.chunks(written), self.chunks(committed))):
             with self.subTest("%s #%d" % (kind.decode("ascii"), index)):
                 self.assertEqual(mine, theirs,
                                  "the committed picture is not the generator's; "
-                                 "run build/make_screenshots.py --icon")
+                                 "run scripts/build/make_screenshots.py --icon")
         # 768 KiB since v0.6.8, from 300: attention and a failure now move for as long as they last, where each used
         # to hold still after one pulse, and a failure blinks as it sweeps, so two more of the five columns change in
         # almost every picture.
@@ -2273,9 +2276,10 @@ class AuditSheetTests(unittest.TestCase):
 
     @staticmethod
     def published():
-        """Every file under assets/ and docs/, with its size and time."""
+        """The original published files under assets/ and docs/, with their size and time."""
         return {path.relative_to(ROOT).as_posix(): (path.stat().st_size, path.stat().st_mtime_ns)
-                for folder in ("assets", "docs") for path in (ROOT / folder).rglob("*") if path.is_file()}
+                for folder in ("assets", "docs") for path in (ROOT / folder).rglob("*")
+                if path.is_file() and not path.is_relative_to(ROOT / "docs" / "rust")}
 
     def run_audit(self, *arguments):
         """`main(["--audit", *arguments])` with every renderer stood in for; (mocks, files written)."""
@@ -2458,7 +2462,7 @@ class FasterRunTests(unittest.TestCase):
 
     def test_the_capture_waits_for_the_window_s_word_with_the_old_wait_as_its_limit(self):
         g = self.generator
-        script = (ROOT / "build" / "capture_window.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "capture_window.ps1").read_text(encoding="utf-8")
         self.assertNotIn("Start-Sleep -Seconds $Wait", script)
         for needle in ("$env:CODEX_AR_STILL_READY = $readyName", "EventWaitHandle", "$ready.WaitOne(",
                        "Remove-Item Env:\\CODEX_AR_STILL_READY"):
@@ -2684,7 +2688,7 @@ class FasterRunTests(unittest.TestCase):
         with patch.object(g, "WINDOW_TURNS", name), patch.object(g, "WINDOWS_AT_ONCE", count):
             try:
                 for _turn in range(count):
-                    holder = subprocess.Popen([sys.executable, "-c", takes, str(ROOT / "build"), name, str(count)],
+                    holder = subprocess.Popen([sys.executable, "-c", takes, str(ROOT / "scripts" / "build"), name, str(count)],
                                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                     holders.append(holder)
@@ -2763,7 +2767,7 @@ class FasterRunTests(unittest.TestCase):
                % waits)
         with tempfile.TemporaryDirectory() as scratch:
             marks = Path(scratch)
-            generator_run = subprocess.Popen([sys.executable, "-c", run, str(ROOT / "build"), str(marks)],
+            generator_run = subprocess.Popen([sys.executable, "-c", run, str(ROOT / "scripts" / "build"), str(marks)],
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:
@@ -2917,7 +2921,7 @@ class FasterRunTests(unittest.TestCase):
         windows = [(job["kind"], job["locale"], job["design"]) for job in jobs if job["kind"] == "window"]
         self.assertEqual(stale_with(inputs={"<window sources>": "moved"}), windows)
         self.assertEqual(stale_with(dpi=dpi + 1), windows)
-        self.assertEqual(len(stale_with(inputs={"build/make_screenshots.py": "moved"})), len(jobs),
+        self.assertEqual(len(stale_with(inputs={"scripts/build/make_screenshots.py": "moved"})), len(jobs),
                          "a change to the generator draws everything")
         self.assertEqual(len(stale_with(recorded=None)), len(jobs))
         # A picture that is not the bytes recorded, or has no lights recorded, is drawn again with its job.

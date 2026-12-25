@@ -2,10 +2,10 @@
 version's own installer prints there, and the install motion's scripted run is what the Rust installer prints.
 
 Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서" and "apng 설치 장면에
-파이썬 언급이 있길래". From v0.6.27 no Python is installed: build/rust_install/install.ps1 printed "[ok] Bundled Python is
+파이썬 언급이 있길래". From v0.6.27 no Python is installed: src/setup/rust/install.ps1 printed "[ok] Bundled Python is
 not needed any more: runtime\\ keeps only the two stand-ins earlier versions start" on every install and update, and the
-install motion (build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system
-Python needed)" over 333 files. The line is "[ok] The program files are in place" now; gui/InstallerFlow.cs keeps the
+install motion (scripts/build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system
+Python needed)" over 333 files. The line is "[ok] The program files are in place" now; src/gui/InstallerFlow.cs keeps the
 "[ok] Bundled Python" milestones (an earlier version's own installer, run through Install another version..., still
 prints them) and reads the new line at the same place and step. Seat pyword, rust/PYWORD-AUDIT.md.
 
@@ -22,19 +22,19 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
-RUST_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-MOTION = ROOT / "build" / "motion"
+RUST_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+MOTION = ROOT / "scripts" / "build" / "motion"
 LINE = "The program files are in place"
 OLD = "[ok] Bundled Python"
 SCENES = ("install-scenes.json", "update-preview-scenes.json")
 PYTHON = re.compile(r"python|interpreter", re.I)
 # What a person reads from the Rust installer, by its own printers: Step, Ok, Warn, Fail and Write-Host with a literal.
 PRINTED = re.compile(r"(?:^|[{;])\s*(?:Step|Ok|Warn|Fail|Write-Host)\s+\(?'((?:[^']|'')*)'", re.M)
-# The printed lines that name Python and are true of the Rust build (class A of rust/PYWORD-AUDIT.md): each is about a
+# The printed lines that name Python and are true of the Rust build (class A of docs/rust/PYWORD-AUDIT.md): each is about a
 # Python version that was installed here before - a migration from it put back where the new setup did not complete -
 # or about the Pythons a person chose in the advanced edition of such a version, which this version removes.
 TRUE_OF_A_PYTHON_VERSION = {
@@ -125,7 +125,7 @@ class MilestoneTests(unittest.TestCase):
 
 
 class MotionScriptTests(unittest.TestCase):
-    """build/motion's installer plans (generator inputs; the pictures are the main session's)."""
+    """scripts/build/motion's installer plans (generator inputs; the pictures are the main session's)."""
 
     def plans(self) -> dict:
         """The installer plans and the scenes they read their events from."""
@@ -153,7 +153,7 @@ class MotionScriptTests(unittest.TestCase):
 
     def test_the_files_count_is_the_rust_payloads_own(self):
         """The copy counts every file of the payload's app\\ and runtime\\ (install.ps1, Get-PayloadTree): the standard
-        archive's as build/rust_release.py stages them - its app tree (collect_app), the programs it puts in app\\bin
+        archive's as scripts/build/rust_release.py stages them - its app tree (collect_app), the programs it puts in app\\bin
         and app\\mcp and car-legacy's two in runtime\\."""
         import rust_release
         folder = Path(tempfile.mkdtemp(prefix="car-pyword-stage-"))

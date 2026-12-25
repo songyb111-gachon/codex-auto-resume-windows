@@ -40,7 +40,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -371,9 +371,9 @@ class SourceTests(unittest.TestCase):
 
 
 def advanced_sources() -> list:
-    """The advanced edition's own window sources, compiled after the standard ones (advanced/gui/window.sources)."""
+    """The advanced edition's own window sources, compiled after the standard ones (src/advanced/gui/window.sources)."""
     found = []
-    for line in (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if line and not line.startswith("["):
             found.append(ROOT / line)
@@ -396,7 +396,7 @@ class Sitting:
         exe = work / "FirstFrame.exe"
         sources = [*guiscan.sources(), *(advanced_sources() if edition == "advanced" else [])]
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
-                                "/main:CodexAutoResume.FirstFrameProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.FirstFrameProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in sources], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

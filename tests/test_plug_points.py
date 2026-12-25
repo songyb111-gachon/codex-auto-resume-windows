@@ -1711,9 +1711,9 @@ class MovedTests(PluggedCase):
         """NULL is not asked, as at P6: the standard edition makes no call it did not make and
         copies no record for nobody."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): Guarded.moved is patched, which car-engine's NULL Guarded never asks;
-        # the Rust twin is rust/crates/car-engine/tests/twin_null_never_told.rs.
+        # the Rust twin is src/rust/crates/car-engine/tests/twin_null_never_told.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-engine/tests/twin_null_never_told.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-engine/tests/twin_null_never_told.rs")
         calls = []
         real = Guarded.moved
 

@@ -1,6 +1,6 @@
 // The watcher host's shell as its Main wires it, driven without a window (seat stdfix; tests/rustdiff/diffs_stdfix_host.py).
 //
-// Compiled with every file of gui/host.sources and `-main:CodexAutoResume.HostShellProbe`, so HostMain.Main is not the
+// Compiled with every file of src/gui/host.sources and `-main:CodexAutoResume.HostShellProbe`, so HostMain.Main is not the
 // entry point but every other method is the product's own:
 //
 //   note <ops.json>        each {"op": "note"|"complain", "home", "text"} in order: HostMain.Note / HostMain.Complain

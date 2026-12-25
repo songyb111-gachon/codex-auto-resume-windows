@@ -1,9 +1,9 @@
 """The Rust payload's installer (seat S8.2): install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
 
-Each proof runs the installers whole - build/rust_install/install.ps1 as rust_release.py ships it, v0.6.26's own
-build/install/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
+Each proof runs the installers whole - src/setup/rust/install.ps1 as rust_release.py ships it, v0.6.26's own
+src/setup/python/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
 home, in Windows PowerShell 5.1 under Set-StrictMode 2.0 as the bootstrap runs an installer, with the real
-car-legacy, the real stub core and the real setup program from `rust/target/release` (and `advanced/rust/target/release`
+car-legacy, the real stub core and the real setup program from `src/rust/target/release` (and `src/advanced/rust/target/release`
 for the advanced edition). What cannot be real yet, or must never be, is stood in:
 
 * the core's answers: the stub core hands every command to tests/install_double.py (CODEX_AUTO_RESUME_TEST_CORE), which
@@ -40,7 +40,7 @@ import unittest
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 _TESTS = str(ROOT / "tests")
@@ -55,7 +55,7 @@ REFERENCE = "v0.6.26"
 VERSION = "0.6.27-alpha"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-RELEASE = {"standard": ROOT / "rust" / "target" / "release", "advanced": ROOT / "advanced" / "rust" / "target" / "release"}
+RELEASE = {"standard": ROOT / "src" / "rust" / "target" / "release", "advanced": ROOT / "src" / "advanced" / "rust" / "target" / "release"}
 DOUBLE = ROOT / "tests" / "install_double.py"
 # car-platform's probe (a dev-only example, never shipped): the Rust watcher's object names, by car-platform's own rule.
 PROBE = RELEASE["standard"] / "examples" / "probe.exe"
@@ -137,7 +137,7 @@ def missing_build() -> str | None:
             if not (folder / name).is_file():
                 return "not built: %s (cargo build --release in both workspaces)" % (folder / name)
     if not PROBE.is_file():
-        return "not built: %s (cargo build --release --locked -p car-platform --example probe in rust/)" % PROBE
+        return "not built: %s (cargo build --release --locked -p car-platform --example probe in src/rust/)" % PROBE
     for name in PYTHON_FILES:
         if not (BASE / name).is_file():
             return "this Python has no %s to copy into a scratch runtime" % name

@@ -89,7 +89,7 @@ def choices(name):
 LANGS = choices("interface_language")
 
 # The window's list, which the panel's is the same as: the window's control sources,
-# concatenated in compile order, whichever files `gui/window.sources` names them in.
+# concatenated in compile order, whichever files `src/gui/window.sources` names them in.
 CONTROLS = guiscan.controls()
 # How many rows a list shows before it scrolls (SoftCombo's MaxDropDownItems), and how long letters typed
 # one after another make one search (SoftCombo.TypeAhead). About ten since v0.6.11, the maintainer's number
@@ -730,7 +730,7 @@ def sides(value: str):
 
 class OneListTests(unittest.TestCase):
     """The drop-down list is one design on both surfaces: the panel's is drawn by the numbers the
-    Windows Dashboard's SoftDropList is drawn by (gui/SoftCombo.cs, read through guiscan), each on its own
+    Windows Dashboard's SoftDropList is drawn by (src/gui/SoftCombo.cs, read through guiscan), each on its own
     surface's type - the window's field is set in the system's message font, this one's in the panel's."""
 
     PAD = brand.SPACING["s"]

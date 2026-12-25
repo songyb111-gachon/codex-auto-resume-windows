@@ -2,7 +2,7 @@
 
 tests/test_popup_shape.py and tests/test_tray_tip_shape.py hold the popup and the icon's tooltip card to a shape by reading
 the Python sources: which files there are, which of them ask Windows nothing, which names two files define, what the icon
-asks of the card, what style its window has. The surfaces are C# now (gui/host.sources, `[surface]`), so the same rules
+asks of the card, what style its window has. The surfaces are C# now (src/gui/host.sources, `[surface]`), so the same rules
 are read here from those sources through tests/guiscan.py's block finders. A rule that is about Python's own packaging -
 what `__init__` re-exports, the order its imports run in - has no C# to be read in and stays with the Python test; the
 ledger (tests/rustdiff/surface_ledger.json) names each such test.
@@ -24,8 +24,8 @@ import guiscan  # noqa: E402
 # The files that ask Windows nothing (test_popup_shape.ASKS_WINDOWS_NOTHING: words, placement, motion, elevation, layout,
 # menuplan - model is car-surface's - and test_tray_tip_shape's tipplan): the half the documentation's pictures are drawn
 # by. The C runtime's maths (ucrtbase.dll, which Python's `math` calls) is the one DLL they may declare.
-ASK_WINDOWS_NOTHING = ("gui/PopupWords.cs", "gui/PopupPlace.cs", "gui/PopupMotion.cs", "gui/SurfaceElevation.cs",
-                       "gui/PopupLayout.cs", "gui/MenuPlan.cs", "gui/TipPlan.cs", "gui/CardPlan.cs")
+ASK_WINDOWS_NOTHING = ("src/gui/PopupWords.cs", "src/gui/PopupPlace.cs", "src/gui/PopupMotion.cs", "src/gui/SurfaceElevation.cs",
+                       "src/gui/PopupLayout.cs", "src/gui/MenuPlan.cs", "src/gui/TipPlan.cs", "src/gui/CardPlan.cs")
 WINDOWS_LIBRARIES = ("user32", "gdi32", "gdiplus", "shell32", "dwmapi", "uxtheme", "kernel32", "wtsapi32", "oleacc",
                      "ole32", "oleaut32", "advapi32", "comctl32", "shcore", "ntdll", "msimg32")
 
@@ -58,10 +58,10 @@ class HostListTests(unittest.TestCase):
         self.assertEqual(sorted(set(host_files()) & window), [], "the window and the host do not share a source")
 
     def test_every_source_under_gui_is_in_a_list(self):
-        """A file under gui/ that no compile list names is a surface that is never built, or a rule never read."""
+        """A file under src/gui/ that no compile list names is a surface that is never built, or a rule never read."""
         named = set(guiscan.manifest()) | set(host_files()) | set(guiscan.host_group("contract")) \
             | set(guiscan.host_group("generated")) | set(guiscan.SEPARATE)
-        on_disk = {path.relative_to(ROOT).as_posix() for path in (ROOT / "gui").rglob("*.cs")}
+        on_disk = {path.relative_to(ROOT).as_posix() for path in (ROOT / "src" / "gui").rglob("*.cs")}
         self.assertEqual(sorted(on_disk - named), [], "a C# source no list names")
 
 
@@ -80,7 +80,7 @@ class AskWindowsNothingTests(unittest.TestCase):
                 self.assertNotIn("SurfaceNative", text, "%s reaches the win32 declarations" % name)
 
     def test_the_tips_plan_reads_only_the_brand(self):
-        text = code(source("gui/TipPlan.cs"))
+        text = code(source("src/gui/TipPlan.cs"))
         self.assertEqual(sorted(set(re.findall(r"^using ([\w\.]+);", text, re.M))),
                          ["System", "System.Collections.Generic", "System.Text"])
         self.assertIn("Brand.", text)
@@ -107,14 +107,14 @@ class TipCardTests(unittest.TestCase):
     def test_the_card_is_made_by_the_icon_on_a_hover_and_by_nothing_else(self):
         users = []
         for name in host_files():
-            if name == "gui/TipCard.cs":
+            if name == "src/gui/TipCard.cs":
                 continue
             if re.search(r"\bnew TipCard\(", code(source(name))):
                 users.append(name)
         # The icon, on a hover - and the probe mode's own case (SurfaceRenderWindows.cs), which makes the card unshown
         # for the tests that drive it: the one other place, and never on the product's path.
-        self.assertEqual(users, ["gui/TrayIcon.cs", "gui/SurfaceRenderWindows.cs"])
-        icon = code(source("gui/TrayIcon.cs"))
+        self.assertEqual(users, ["src/gui/TrayIcon.cs", "src/gui/SurfaceRenderWindows.cs"])
+        icon = code(source("src/gui/TrayIcon.cs"))
         # S6.3e: made by the icon's maker (MakeTipCard, whose live default MakeLiveTip is the one `new TipCard(`), which the
         # hover's own path calls only when no card is held yet - nothing else calls it
         maker = icon.index("private static ITrayTip MakeLiveTip(")
@@ -129,19 +129,19 @@ class TipCardTests(unittest.TestCase):
         self.assertIn("Tip.Show(IconRectReader, point)", icon[at:at + 600])
 
     def test_the_cards_window_never_takes_the_focus_or_a_click(self):
-        text = code(source("gui/TipCard.cs"))
+        text = code(source("src/gui/TipCard.cs"))
         style = re.search(r"internal const uint TipStyle\s*=\s*(.*?);", text, re.S)
         self.assertIsNotNone(style)
         for flag in ("WS_EX_LAYERED", "WS_EX_NOACTIVATE", "WS_EX_TRANSPARENT"):
             self.assertIn(flag, style.group(1))
 
     def test_what_the_icon_asks_of_the_card(self):
-        body = guiscan.type_body("TipSurface", source("gui/TrayIcon.cs"))
+        body = guiscan.type_body("TipSurface", source("src/gui/TrayIcon.cs"))
         asked = set(re.findall(r"\bcard\.(\w+)\(", body))
         self.assertEqual(asked, {"Show", "Hide", "Dispose"})
 
     def test_the_cards_numbers_are_the_plans(self):
-        text = code(source("gui/TipPlan.cs"))
+        text = code(source("src/gui/TipPlan.cs"))
         self.assertRegex(text, r"internal const int TipMost = 360;")
         self.assertRegex(text, r"internal const int TipGap = 8;")
         self.assertNotIn("TipWidth", text)
@@ -149,13 +149,13 @@ class TipCardTests(unittest.TestCase):
 
 class MenuFallbackTests(unittest.TestCase):
     """Twin of tests/test_tray_menu_fallbacks.py's "every fallback of the menu is the English sentence": a menu built with no
-    words says what the English catalog says, for every key it writes a literal for (gui/TrayMenu.cs `Say(strings, key,
+    words says what the English catalog says, for every key it writes a literal for (src/gui/TrayMenu.cs `Say(strings, key,
     fallback)` and `PowerOffWords`)."""
 
     def test_every_fallback_of_the_menu_is_the_english_sentence(self):
         from codex_auto_resume import l10n
         english = l10n.catalog("en")
-        text = code(source("gui/TrayMenu.cs"))
+        text = code(source("src/gui/TrayMenu.cs"))
         literal = r'"((?:[^"\\\r\n]|\\.)*)"'
         found = re.findall(r'Say\(strings,\s*"([\w.\-]+)"\s*,\s*%s\s*\)' % literal, text)
         self.assertGreaterEqual(len(found), 6)
@@ -207,7 +207,7 @@ class ReachTests(unittest.TestCase):
                 self.assertEqual(forbidden.findall(written(name)), [])
         # Explorer's overflow flyout is asked of, never driven (tray_place.py's rule): FindWindow is the icon's placement alone.
         for name in surfaces():
-            if name not in ("gui/TrayPlace.cs", "gui/SurfaceRenderWindows.cs"):
+            if name not in ("src/gui/TrayPlace.cs", "src/gui/SurfaceRenderWindows.cs"):
                 with self.subTest(name):
                     self.assertEqual(re.findall(r"\bFindWindow\w*\b", written(name)), [])
 
@@ -224,7 +224,7 @@ class ReachTests(unittest.TestCase):
 
 def rust(name: str) -> str:
     """A Rust source of the port, without its comments."""
-    text = (ROOT / "rust" / name).read_text(encoding="utf-8")
+    text = (ROOT / "src" / "rust" / name).read_text(encoding="utf-8")
     return re.sub(r"//[^\n]*", "", text)
 
 
@@ -242,14 +242,14 @@ def rust_words(text: str, constant: str) -> tuple[str, ...]:
 class EditionTwinTests(unittest.TestCase):
     """Twins of tests/test_edition_label.py's rules that name the icon's unnamed edition (`tray.UNNAMED_EDITION`) or read
     the Python icon's source: the panel's heading and the Dashboard's version line name no edition where the host's icon
-    names none (gui/TrayWords.cs `UnnamedEdition`), and the watcher hands the host's icon the edition that runs, which every
+    names none (src/gui/TrayWords.cs `UnnamedEdition`), and the watcher hands the host's icon the edition that runs, which every
     tooltip it makes is given."""
 
     @staticmethod
     def unnamed() -> str:
-        found = re.search(r'internal const string UnnamedEdition = "([^"]*)";', code(source("gui/TrayWords.cs")))
+        found = re.search(r'internal const string UnnamedEdition = "([^"]*)";', code(source("src/gui/TrayWords.cs")))
         if found is None:
-            raise AssertionError("gui/TrayWords.cs has no UnnamedEdition")
+            raise AssertionError("src/gui/TrayWords.cs has no UnnamedEdition")
         return found.group(1)
 
     def test_the_hosts_unnamed_edition_is_the_standard_edition_the_core_shows(self):
@@ -280,9 +280,9 @@ class EditionTwinTests(unittest.TestCase):
         self.assertIn("let edition = car_policy::plug::edition::shown(&self.plug);", app)
         events = rust("crates/car-watcher/src/events.rs")
         self.assertIn('("edition", Value::from(edition)),', events)
-        self.assertIn('Edition = Text(found, "edition"),', code(source("gui/HostPump.cs")))
-        self.assertIn("tray.Edition = surfaces.Edition;", code(source("gui/HostSurfaces.cs")))
-        icon = code(source("gui/TrayIcon.cs"))
+        self.assertIn('Edition = Text(found, "edition"),', code(source("src/gui/HostPump.cs")))
+        self.assertIn("tray.Edition = surfaces.Edition;", code(source("src/gui/HostSurfaces.cs")))
+        icon = code(source("src/gui/TrayIcon.cs"))
         calls = icon.count("TrayWords.Tooltip(") + icon.count("TrayWords.TooltipParts(")
         self.assertGreaterEqual(calls, 2)
         self.assertEqual(calls, icon.count("Now(), Edition)"))
@@ -292,13 +292,13 @@ class EditionTwinTests(unittest.TestCase):
 class VocabularyTwinTests(unittest.TestCase):
     """Twin of tests/test_vocabulary.py's three UI lists (ListTests' frozen members, HomeTests' homes and the attention
     overlays beside `Overlay`): the port's own lists - car-surface's popup model (STATES, ATTENTION_OVERLAYS) and the
-    host's icon (gui/TrayMotion.cs IconStates) - have the members the Python UI's had, by the same digest."""
+    host's icon (src/gui/TrayMotion.cs IconStates) - have the members the Python UI's had, by the same digest."""
 
     def test_the_ports_lists_are_the_vocabularys(self):
         import test_vocabulary as vocabulary
         v = vocabulary.v
         model = rust("crates/car-surface/src/popup/model.rs")
-        icon = re.search(r"internal static readonly string\[\] IconStates = \{(.*?)\};", code(source("gui/TrayMotion.cs")),
+        icon = re.search(r"internal static readonly string\[\] IconStates = \{(.*?)\};", code(source("src/gui/TrayMotion.cs")),
                          re.S)
         self.assertIsNotNone(icon)
         port = {"ui.tray.ICON_STATES": tuple(re.findall(r'"([^"\\]*)"', icon.group(1))),
@@ -320,7 +320,7 @@ class HandoverTwinTests(unittest.TestCase):
     takes, as they were win/handover.py's."""
 
     def test_the_mark_and_the_answer_are_the_same_on_both_sides(self):
-        window = guiscan.type_body("SettingsForm", "gui/WindowReopen.cs")
+        window = guiscan.type_body("SettingsForm", "src/gui/WindowReopen.cs")
         handover = rust("crates/car-platform/src/handover.rs")
 
         def constant(name):

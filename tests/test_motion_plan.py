@@ -1,4 +1,4 @@
-"""The frame plan of the README's motion pictures (build/motion_plan.py) and its runner (build/make_motion.py).
+"""The frame plan of the README's motion pictures (scripts/build/motion_plan.py) and its runner (scripts/build/make_motion.py).
 
 A plan says what a person does, scene by scene, and nothing else: these hold the steps to the frames they emit, the
 checks to the plans they refuse, the clock to the frames the lights and ripples add and the delays browsers keep, and
@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

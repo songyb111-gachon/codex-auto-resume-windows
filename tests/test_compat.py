@@ -780,7 +780,7 @@ def installed_releases():
     # The one rule for this product's tags and their order, numbered pre-releases among them
     # (tests/test_version_rule.py).
     import sys
-    build = str(ROOT / "build")
+    build = str(ROOT / "scripts" / "build")
     if build not in sys.path:
         sys.path.insert(0, build)
     import legacy_bootstraps

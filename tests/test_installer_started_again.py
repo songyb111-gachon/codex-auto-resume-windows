@@ -14,13 +14,13 @@ Held here:
   other, so the two boxes never read each other's line. The window shows the one box when the other is not, and its
   words are the catalog key installer.done.started_again, with the English beside it.
 * CatalogTests - the key is in every catalog, said in that catalog's own words for the watcher, and sits after
-  installer.done.left_stopped (build/l10n.py import sorts a catalog: it must not be used to add it).
+  installer.done.left_stopped (scripts/build/l10n.py import sorts a catalog: it must not be used to add it).
 * FinishPageTests - the Finish page, built and never shown (the compiled setup program called through reflection),
   over install.ps1's own last word run with setup stubbed: the started-again line gives the started-again box, in every
   catalog, for an update and a repair and the Dashboard's update, with the light of a watcher that runs; the
   left-stopped line gives the left-stopped box and not this one; a plain update gives neither; the two lines
   together give the left-stopped box alone.
-* LayoutTests - the setup window's layout audit (build/setup/SetupWindow.cs InstallerAudit) lays the started-again
+* LayoutTests - the setup window's layout audit (src/setup/window/SetupWindow.cs InstallerAudit) lays the started-again
   Finish page out in a finish of its own beside the left-stopped one; here in English at the smallest and the largest
   scaling, and in every language at every scaling by test_installer_window.LayoutAuditTests.
 """
@@ -40,9 +40,9 @@ from test_installer_window import CSC, PAIRS, POWERSHELL, _build, _powershell
 from codex_auto_resume import l10n
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
-SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+SETUP_WINDOW = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 KEY = "installer.done.started_again"
 LEFT_KEY = "installer.done.left_stopped"

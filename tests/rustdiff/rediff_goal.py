@@ -24,14 +24,14 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "engine/goal.py", "engine/markerfree.py", "engine/foropen.py", "engine/sessions.py", "runtime.py", "plug.py",
     "registry.py", "state/journal.py", "arming.py", "autocheck.py", "measured.py", "measure.py",
     "codex/goals.py", "codex/protocol.py")) + (
-    "advanced/tests/test_advanced_goal.py", "advanced/tests/test_advanced_goal_set_race.py",
-    "advanced/tests/test_advanced_goal_verified_resets.py", "advanced/tests/test_advanced_p16_where.py",
-    "advanced/tests/test_advanced_channel_consent.py")
+    "src/advanced/tests/test_advanced_goal.py", "src/advanced/tests/test_advanced_goal_set_race.py",
+    "src/advanced/tests/test_advanced_goal_verified_resets.py", "src/advanced/tests/test_advanced_p16_where.py",
+    "src/advanced/tests/test_advanced_channel_consent.py")
 BASE = "v0.6.26"
 DIFFS = ("goaltry", "AdvTurnsContDiff", "ntended")
 LEDGER = ("test_advanced_goal.py", "test_advanced_goal_set_race.py", "test_advanced_goal_verified_resets.py",
@@ -75,7 +75,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     results["car-adv try"] = run(["cargo", "test", "--locked", "-p", "car-adv", "--test", "goaltry_world", "--test",
-                                  "goaltry_claim"], cwd=ROOT / "advanced" / "rust", env=environment)
+                                  "goaltry_claim"], cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     if args.ledger:
         results["ledger"] = run([sys.executable, "-X", "utf8", str(HERE / "advproxy" / "ledger.py"), "--run", *LEDGER],
                                 env=environment)

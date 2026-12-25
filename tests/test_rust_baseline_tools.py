@@ -42,7 +42,7 @@ def harness_binary() -> Path | None:
     """A built car-harness: CODEX_AR_HARNESS_EXE, then the release build, then the debug one."""
     named = os.environ.get("CODEX_AR_HARNESS_EXE")
     candidates = [Path(named)] if named else []
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "src" / "rust" / "target"
     candidates += [target / "release" / "car-harness.exe", target / "debug" / "car-harness.exe"]
     return next((path for path in candidates if path.is_file()), None)
 
@@ -405,7 +405,7 @@ class SafetyTests(Scratch):
         reference_environment = bench_reference.environment(self.base / "ref", self.base)
         self.assertEqual(reference_environment["CAR_NO_REAL_IPC"], "1")
         self.assertTrue(Path(reference_environment["CAR_NO_REAL_REGISTRY"]).is_relative_to(self.base))
-        host = (ROOT / "rust" / "crates" / "car-harness" / "src" / "bench" / "host.rs").read_text(encoding="utf-8")
+        host = (ROOT / "src" / "rust" / "crates" / "car-harness" / "src" / "bench" / "host.rs").read_text(encoding="utf-8")
         for name in guards:
             if name != "CAR_NO_REAL_ENGINE":
                 self.assertIn('"%s"' % name, host, name)

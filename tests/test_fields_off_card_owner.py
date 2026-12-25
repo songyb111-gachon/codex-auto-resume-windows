@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def find_body() -> str:
-    """BuildFind of the advanced edition, which `gui/window.sources` does not list: its own file, by its braces."""
-    text = (ROOT / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
+    """BuildFind of the advanced edition, which `src/gui/window.sources` does not list: its own file, by its braces."""
+    text = (ROOT / "src" / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
     match = re.search(r"(?m)^[ \t]*(?:\w+[ \t]+)*Form[ \t]+BuildFind[ \t]*\(", text)
     if match is None:
         raise guiscan.ScanError("AdvancedFind.cs has no BuildFind")
@@ -68,7 +68,7 @@ class SearchOnTheDialog(unittest.TestCase):
 
     def test_no_search_on_card_helper_exists(self):
         self.assertNotIn("SearchOnCard", guiscan.whole())
-        self.assertNotIn("SearchOnCard", (ROOT / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8"))
+        self.assertNotIn("SearchOnCard", (ROOT / "src" / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8"))
         with self.assertRaises(guiscan.ScanError):
             guiscan.member_body("SettingsForm", "SearchOnCard")
 

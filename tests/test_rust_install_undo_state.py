@@ -13,7 +13,7 @@ tests/test_review9_install.py do - their Scratch, stages and stand-ins - with th
 (v0.6.26's cmd_setup when its `install` step fails: it registers, starts the watcher, and returns 1). This module's
 wrapper adds what the Rust setup does to the two states before it fails - the state raised by v0.6.26's own store (the
 migration the core keeps, D13), the advanced settings opened on form 9, every advanced feature turned off when the
-edition is entered - and answers `downgrade-state` with the REAL core (rust/target/release/codex-auto-resume.exe), on the
+edition is entered - and answers `downgrade-state` with the REAL core (src/rust/target/release/codex-auto-resume.exe), on the
 scratch home only, with no Codex reachable. The put-back Python watcher is an older version's where the test says so
 (install_double's CAR_DOUBLE_WATCHER_SCHEMA: it ends with 4 over a newer state). The states are written and read by the
 tagged releases' own stores (tests/released.py).
@@ -337,7 +337,7 @@ class CopiedTablesTests(unittest.TestCase):
         if shown.returncode != 0:
             raise unittest.SkipTest("%s is not in this checkout" % proofs.REFERENCE)
         cls.tag = shown.stdout.decode("utf-8").replace("\r\n", "\n")
-        cls.ours = (ROOT / "build" / "rust_install" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        cls.ours = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
 
     @staticmethod
     def statement(text: str, start: str) -> str:
@@ -369,7 +369,7 @@ class ConvertStateForPutBackTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.text = (ROOT / "build" / "rust_install" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        cls.text = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
         cls.tables = "\n".join(CopiedTablesTests.statement(cls.text, start)
                                for start in CopiedTablesTests.LINES + ("$StateSchemaBefore = ",))
         cls.functions = "\n".join(proofs.function_text(cls.text, name) for name in

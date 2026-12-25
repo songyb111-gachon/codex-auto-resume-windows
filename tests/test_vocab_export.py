@@ -1,15 +1,15 @@
-"""build/vocab_export.py: `vocab.json`, the closed vocabularies of one commit, for the Rust port to be held to.
+"""scripts/build/vocab_export.py: `vocab.json`, the closed vocabularies of one commit, for the Rust port to be held to.
 
 The port generates its enums from this file and holds them to it both ways, so the file has to be right in
 the ways a generator cannot check: it is read from a tag and never from a working tree, it is the same bytes
 whenever the vocabularies are the same, it leaves out what is not a word (a number, a version, a sentence),
 and the standard file carries no name of the advanced edition.
 
-Most of it is held on a small repository of its own made here (src/ and advanced/src/ with a few
+Most of it is held on a small repository of its own made here (src/ and src/advanced/src/ with a few
 vocabularies, a tag, a commit after it and a file edited and not committed), because what matters is what
 is read - the tag and not the working tree - and that nothing is written in the repository the tool is run on.
 One run is on this repository's own HEAD: it parses, it holds the words every other test holds the code to,
-it is the same bytes twice, and the edition audit's own name check (build/edition_audit.py, (c)) finds
+it is the same bytes twice, and the edition audit's own name check (scripts/build/edition_audit.py, (c)) finds
 nothing in it.
 """
 from __future__ import annotations
@@ -23,8 +23,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOL = ROOT / "build" / "vocab_export.py"
-_BUILD = str(ROOT / "build")
+TOOL = ROOT / "scripts" / "build" / "vocab_export.py"
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -122,8 +122,8 @@ def build_repo(repo: Path, advanced: bool = True) -> None:
     _write(base / "broken.py", BROKEN)
     _write(base / "win" / "__init__.py", WINDOW)
     if advanced:
-        _write(repo / "advanced" / "src" / ADVANCED / "__init__.py", '"""The edition."""\n')
-        _write(repo / "advanced" / "src" / ADVANCED / "vocabulary.py", ADVANCED_VOCABULARY)
+        _write(repo / "src" / "advanced" / "src" / ADVANCED / "__init__.py", '"""The edition."""\n')
+        _write(repo / "src" / "advanced" / "src" / ADVANCED / "vocabulary.py", ADVANCED_VOCABULARY)
     _git(repo, "add", "--all")
     _git(repo, "commit", "--quiet", "-m", "One")
     _git(repo, "tag", "v1")

@@ -1,7 +1,7 @@
 """A module of the product that nothing reads at run time stays out of both archives, and nothing that ships reads it.
 
 src/codex_auto_resume/control/wire.py writes the replies' shapes down as types for tests/test_wire_types.py and a port;
-no program of an installation imports it. build/make_release.py names it in NOT_SHIPPED. These hold that list:
+no program of an installation imports it. scripts/build/make_release.py names it in NOT_SHIPPED. These hold that list:
 
   (a) neither edition's payload carries a file of NOT_SHIPPED, and each is still in the repository for the tests;
   (b) no module the payload does carry imports one of them, by an import statement or by a name in importlib;

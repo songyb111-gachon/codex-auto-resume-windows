@@ -40,7 +40,7 @@ print(json.dumps([p.name for p in config.Paths(sys.argv[1]).owned_state_files()]
     def test_installer(self):
         tag = subprocess.check_output(["git", "show", reference.TAG + ":build/install/install.ps1"],
                                       cwd=ROOT, creationflags=NO_WINDOW).decode().replace("\r\n", "\n")
-        script = (ROOT / "build/rust_install/install.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "src/setup/rust/install.ps1").read_text(encoding="utf-8")
         for code, origin, target, running in [
             ("first setup interrupted", "first", "standard", "stopped"),
             ("watcher stopped by update", "standard", "standard", "running"),

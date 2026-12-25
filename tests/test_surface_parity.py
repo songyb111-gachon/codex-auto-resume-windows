@@ -1,7 +1,7 @@
 """Comparison A (P6-DESIGN 3.3): the C# host's surfaces laid out exactly as the Python reference lays them out.
 
 The host (CodexAutoResume.exe, v0.6.27) draws the popup, the icon's menu, the tip card, the notification cards and the
-icon itself in C# (gui/host.sources, [surface]), ported call for call from src/codex_auto_resume/ui. Each plan the C#
+icon itself in C# (src/gui/host.sources, [surface]), ported call for call from src/codex_auto_resume/ui. Each plan the C#
 makes - every rectangle, text run, colour word, target and frame - must be the reference's, exactly, over a fixed matrix:
 four scales (1, 1.25, 1.5, 2) by five languages (en, ko, ja, de, and ar for right to left) by the states the surfaces
 and their motion plans name.
@@ -31,7 +31,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import guiscan  # noqa: E402
 
@@ -1117,7 +1117,7 @@ class SurfaceParityTests(unittest.TestCase):
 class SurfaceSourceTests(unittest.TestCase):
     def test_the_hosts_direction_table_is_the_one_the_bundled_python_writes(self):
         import surfacebidi
-        written = (ROOT / "gui" / "SurfaceBidi.cs").read_text(encoding="utf-8")
+        written = (ROOT / "src" / "gui" / "SurfaceBidi.cs").read_text(encoding="utf-8")
         self.assertEqual(surfacebidi.stamp(written), surfacebidi.UNICODE)
         done = surfacebidi.run(["--check"])
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
@@ -1128,9 +1128,9 @@ class SurfaceSourceTests(unittest.TestCase):
             start = text.index("    internal static class Json\n")
             end = text.index("\n    }\n", start) + len("\n    }\n")
             return text[start:end]
-        self.assertEqual(body("gui/SurfaceJson.cs"), body("gui/WindowJson.cs"))
+        self.assertEqual(body("src/gui/SurfaceJson.cs"), body("src/gui/WindowJson.cs"))
 
     def test_the_surfaces_are_on_the_hosts_list_and_not_the_windows(self):
         surface = set(guiscan.host_group("surface"))
-        self.assertIn("gui/SurfaceRender.cs", surface)
+        self.assertIn("src/gui/SurfaceRender.cs", surface)
         self.assertEqual(surface & set(guiscan.manifest()), set())

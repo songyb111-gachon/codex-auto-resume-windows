@@ -654,7 +654,7 @@ class InstalledCopyCanAskTests(unittest.TestCase):
 
     def setUp(self):
         import sys
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         import make_release
         self.release = make_release
 
@@ -672,7 +672,7 @@ class InstalledCopyCanAskTests(unittest.TestCase):
     def test_the_payload_root_is_the_two_files_the_installer_copies_by_name(self):
         """`make_release` writes them and the bootstrap refuses anything else there, so the
         two lists have to agree or every install rejects every release."""
-        builder = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         self.assertIn('stage / "payload" / "codex-auto-resume.ico"', builder)
         self.assertIn('shutil.copyfile(source, stage / "payload" / GUI_EXE)', builder)
         # Not conditional: a build without the icon would produce a release nothing installs.
@@ -716,7 +716,7 @@ class DigestTests(unittest.TestCase):
     verification it could not perform - but the update was unusable, and the reason it
     gave named a cmdlet rather than anything a person could do something about.
 
-    `build/make_gui.ps1` had already met the same thing under the release runner's
+    `scripts/build/make_gui.ps1` had already met the same thing under the release runner's
     module path and moved to the runtime's own SHA-256. The shipped script had not.
     """
 

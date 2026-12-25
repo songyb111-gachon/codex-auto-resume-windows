@@ -329,6 +329,23 @@ class PathsDiff(ConfigBase):
 
 
 class OwnedDiff(ConfigBase):
+    def test_purge_names(self):
+        """The loose wildcard matches from the full home, alongside the real writers' forms."""
+        def tree(root: Path):
+            config = root / "full" / "config"
+            config.mkdir(parents=True)
+            for name in (".owned-by-codex-auto-resume", "state.sqlite", "settings.json", "SETTINGS.tmp",
+                         "Settings.1.TMP", "settings.unreadable-3.json", "settings.unreadable-.JSON",
+                         "status.9.tmp", "status.tmp", "stray.txt", "compat-cache.json", "selfcheck.json",
+                         "selfcheck.a.tmp", "edition-left.x.tmp", "settings.abcd1234.json.tmp",
+                         "settings.unreadable-20240229T235959Z.json", "status.abcd1234.json.tmp",
+                         "selfcheck.42420.json.tmp", "edition-left.4242.tmp", "state.v5-backup-20260229T235959Z.sqlite",
+                         "state.v999-backup-20261224T120000Z.sqlite"):
+                (config / name).write_text("x", encoding="utf-8")
+
+        self.pair("purge", [[op, "@/full", "@/root", ENV, "@/", False, []]
+                            for op in ("paths.report", "paths.mutate")], tree=tree)
+
     def test_what_is_owned(self):
         def tree(root: Path):
             marker = ".owned-by-codex-auto-resume"
@@ -345,8 +362,10 @@ class OwnedDiff(ConfigBase):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(body, encoding="utf-8")
             full = root / "full"
-            for name in ("state.sqlite", "state.sqlite-wal", "settings.json", "SETTINGS.tmp", "Settings.1.TMP", "settings.unreadable-3.json", "settings.unreadable-.JSON",
-                         "status.9.tmp", "status.tmp", "stray.txt", "compat-cache.json", "selfcheck.json", "selfcheck.a.tmp", "edition-left.x.tmp"):
+            # test_purge_names judges the old wildcard lookalikes and these exact writer names separately.
+            for name in ("state.sqlite", "state.sqlite-wal", "settings.json", "SETTINGS.tmp", "settings.abcd1234.json.tmp",
+                         "settings.unreadable-20240229T235959Z.json", "status.abcd1234.json.tmp", "status.tmp", "stray.txt",
+                         "compat-cache.json", "selfcheck.json", "selfcheck.42420.json.tmp", "edition-left.4242.tmp"):
                 (full / "config").mkdir(parents=True, exist_ok=True)
                 (full / "config" / name).write_text("x", encoding="utf-8")
             for place in ("config", "logs", "config/advanced", "accounts", "accounts/a", "accounts/a/b", "accounts/c"):

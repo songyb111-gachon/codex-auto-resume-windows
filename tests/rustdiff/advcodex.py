@@ -2,7 +2,7 @@
 run by the v0.6.26 final's own advanced edition and by car-adv's `advcodex` probe, on the same inputs, held equal.
 
 A request is `{"world": {...}, "cases": [[op, arg, ...], ...]}`. The reference (`REFERENCE`, run by `advref.run` under
-the final tag: PYTHONPATH the tag's `src;advanced/src`, CODEX_AR_EDITION=advanced, every home a scratch folder) and the
+the final tag: PYTHONPATH the tag's `src;src/advanced/src`, CODEX_AR_EDITION=advanced, every home a scratch folder) and the
 probe (car-adv's example `advcodex`, started with the very same environment) each run every case in order and answer
 `{"results": [{"ok": value} | {"error": class[, "code": code]}]}`. The world stands in for what the engines' checks ask
 of Windows: each file's Authenticode signer (`signers`, by lower-case path) and the process list (`processes`); the

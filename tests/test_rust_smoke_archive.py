@@ -1,6 +1,6 @@
-"""build/rust_smoke_archive.py smokes a Rust-shaped archive, and build/smoke_archive.py hands it one (seat relsmoke).
+"""scripts/build/rust_smoke_archive.py smokes a Rust-shaped archive, and scripts/build/smoke_archive.py hands it one (seat relsmoke).
 
-The release's verification runs `python build/smoke_archive.py <zip> <version>` on both published archives. From
+The release's verification runs `python scripts/build/smoke_archive.py <zip> <version>` on both published archives. From
 v0.6.27 they are Rust-shaped: no interpreter to drive. smoke_archive.py tells the shape by what the archive holds and
 hands a Rust one to rust_smoke_archive.py, whose checks keep v0.6.26's meaning the Rust way. These tests hold:
 
@@ -32,7 +32,7 @@ from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
+BUILD = ROOT / "scripts" / "build"
 SCRIPT = BUILD / "rust_smoke_archive.py"
 if str(BUILD) not in sys.path:
     sys.path.insert(0, str(BUILD))

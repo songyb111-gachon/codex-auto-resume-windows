@@ -1,7 +1,7 @@
 """The command line's start (RUSTIFY-DESIGN 5, row 2; seat R0): the bridge's `status` round trip and the MCP server's first
 reply, N runs each, median and p90, for the Rust core or for v0.6.26's Python on the bundled 3.14.10.
 
-    python -X utf8 tests/rustdiff/baseline_cli.py --engine rust   --exe rust/target/release/codex-auto-resume.exe --runs 50
+    python -X utf8 tests/rustdiff/baseline_cli.py --engine rust   --exe src/rust/target/release/codex-auto-resume.exe --runs 50
     python -X utf8 tests/rustdiff/baseline_cli.py --engine python --reference v0.6.26 --runs 50
 
 What is timed, each from just before the process is created:
@@ -160,7 +160,7 @@ def main(argv=None) -> int:
     parser.add_argument("--engine", choices=("rust", "python"), required=True)
     parser.add_argument("--runs", type=int, default=50)
     parser.add_argument("--warmup", type=int, default=3)
-    parser.add_argument("--exe", default=str(ROOT / "rust" / "target" / "release" / "codex-auto-resume.exe"))
+    parser.add_argument("--exe", default=str(ROOT / "src" / "rust" / "target" / "release" / "codex-auto-resume.exe"))
     parser.add_argument("--reference", default=None, help="the tag of the Python product (default v0.6.26)")
     parser.add_argument("--json", default=None)
     args = parser.parse_args(argv)

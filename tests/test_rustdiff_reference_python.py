@@ -102,7 +102,7 @@ class Pinned(unittest.TestCase):
     def test_the_pin_is_the_one_the_runtime_list_names(self):
         import json
 
-        keep = json.loads((ROOT / "build" / "runtime_keep.json").read_text(encoding="utf-8"))
+        keep = json.loads((ROOT / "scripts" / "build" / "runtime_keep.json").read_text(encoding="utf-8"))
         make_release = refpython._make_release()
         self.assertEqual(make_release.PYTHON_SHA256, keep["sha256"])
         self.assertEqual(make_release.PYTHON_VERSION, keep["python"])

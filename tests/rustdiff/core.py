@@ -1,4 +1,4 @@
-"""The Rust side: rust/crates/car-harness's two binaries, built and started.
+"""The Rust side: src/rust/crates/car-harness's two binaries, built and started.
 
 * `car-core-stub` stands in for codex-auto-resume.exe: `bridge|mcp|cli` and then the Python entry point's
   own argv. The shim (shim.py) starts it; so does a diff that runs one command.
@@ -23,16 +23,16 @@ os.environ.setdefault(POWER_GUARD, "1")
 # installed Codex engine or app (twice on 2026-11-27 a test reached the maintainer's codex.exe).
 REAL_ENGINE_GUARD = "CAR_NO_REAL_ENGINE"
 os.environ.setdefault(REAL_ENGINE_GUARD, "1")
-CRATE = ROOT / "rust" / "crates" / "car-harness"
+CRATE = ROOT / "src" / "rust" / "crates" / "car-harness"
 MANIFEST = CRATE / "Cargo.toml"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def target_dir() -> Path:
-    """Where cargo puts the build: CARGO_TARGET_DIR when set, else the standard workspace's rust/target (the
+    """Where cargo puts the build: CARGO_TARGET_DIR when set, else the standard workspace's src/rust/target (the
     crate is one of its members, with its one Cargo.lock)."""
     named = os.environ.get("CARGO_TARGET_DIR")
-    return Path(named) if named else ROOT / "rust" / "target"
+    return Path(named) if named else ROOT / "src" / "rust" / "target"
 
 
 def binary(name: str) -> Path:
@@ -54,16 +54,16 @@ def build_rest() -> None:
     """The other binaries a diff runs, so that `run.py --build` never leaves one of them stale (Integration 6: the
     advanced examples were built only when missing, and an advstore.exe from before a merge differed): the standard
     workspace's release binaries (car-legacy's python.exe, car-bin's codex-auto-resume.exe, which diffs_review4 runs),
-    and, where advanced/ is in the checkout, car-adv's `advprobe`, `advstore`, `advcodex`, `advfake`, `advreport` and
+    and, where src/advanced/ is in the checkout, car-adv's `advprobe`, `advstore`, `advcodex`, `advfake`, `advreport` and
     `advhook` examples, S7.2a's `advtrace`, and the P7 seats' (Integration 10): S7.2a3's `advserve` (the advanced proxy),
     S7.3b's `advcourier`, S7.2b's `advaccount`, S7.2d's `advusage`, S7.2e1's `advturns` and S7.2e2's `advtime`, and
     S7.4's `advmeasure` (Integration 11), and seat portfixa's `advportfix`; and the advanced core, car-adv-bin's
     `codex-auto-resume.exe` (S7.3d), with its measurement program `codex-auto-resume-measure` (seat mwhelper)."""
     environment = dict(os.environ)
     environment.setdefault("CARGO_BUILD_JOBS", "4")
-    subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(CRATE.parents[1] / "Cargo.toml")],
+    subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(ROOT / "src" / "rust" / "Cargo.toml")],
                    env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
-    advanced = CRATE.parents[2] / "advanced" / "rust" / "Cargo.toml"
+    advanced = ROOT / "src" / "advanced" / "rust" / "Cargo.toml"
     if advanced.is_file():
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv", "--example", "advprobe",
                         "--example", "advstore", "--example", "advcodex", "--example", "advfake", "--example", "advreport",

@@ -384,7 +384,7 @@ class Shortcuts(Base):
                "IID_PROPERTY_STORE": ("886D8EEB", "8CF2", "4446", "8D02", "CDBA1DBDCF99"),
                "IID_PERSIST_FILE": ("0000010b", "0000", "0000", "C000", "000000000046"),
                "PKEY_APP_USER_MODEL_ID": ("9F4C2855", "9F79", "4B39", "A8D0", "E1D42DE1D5F3")}
-        folder = ROOT / "rust" / "crates" / "car-platform" / "tests" / "shortcut_scripts"
+        folder = ROOT / "src" / "rust" / "crates" / "car-platform" / "tests" / "shortcut_scripts"
         fixtures = []
         for name in ("shortcut_maker.ps1", "shortcut_reader.ps1"):
             text = (folder / name).read_text(encoding="utf-8")

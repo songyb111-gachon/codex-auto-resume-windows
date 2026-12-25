@@ -7,8 +7,8 @@ other script's digits. The plain word is a stage's first pre-release, so there i
 `.0`, and the order is 0.6.11-alpha, 0.6.11-alpha.2, 0.6.11-beta, 0.6.11-beta.2, 0.6.11 (ORDER).
 It is checked in six places, and each says it applies the rule the others do:
 the bootstrap's Get-PluginVersion (the version it splices into a URL) and Get-VersionParts (the
-one it compares), the settings window's build (build/make_gui.ps1), the release workflow's build
-job, the order the published bootstraps are checked in (build/legacy_bootstraps.py), and the
+one it compares), the settings window's build (scripts/build/make_gui.ps1), the release workflow's build
+job, the order the published bootstraps are checked in (scripts/build/legacy_bootstraps.py), and the
 version the product reads its compatibility data as (compat/files.py, product_version). Its
 pre-releases alone are read in two more (v0.6.11): the bootstrap's Get-PrereleaseVersion, for the
 update check's offer and -Version, and the settings window's PrereleaseLine, which
@@ -38,14 +38,14 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
 import legacy_bootstraps as legacy  # noqa: E402
 
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
-MAKE_GUI = ROOT / "build" / "make_gui.ps1"
+MAKE_GUI = ROOT / "scripts" / "build" / "make_gui.ps1"
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")

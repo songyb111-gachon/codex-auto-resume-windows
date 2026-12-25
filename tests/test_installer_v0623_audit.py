@@ -1,6 +1,6 @@
 r"""The installer findings of the v0.6.23 audit (plans/v0623-audit/windows-and-tooling.md, Area B, N1 to N12; N13's tool is deleted).
 
-One class per finding, each lifting the functions it is about out of build/install/install.ps1 (or scripts/bootstrap.ps1)
+One class per finding, each lifting the functions it is about out of src/setup/python/install.ps1 (or scripts/bootstrap.ps1)
 and running them against scratch folders and stand-ins: no codex, no registry, no real installation, no running process.
 A class fails when its fix is reverse-applied.
 """
@@ -23,7 +23,7 @@ if _HERE not in sys.path:
 import test_edition_installer as editions_run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP_PS1 = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 POWERSHELL = SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -49,7 +49,7 @@ function Fail { param([string]$m) $null = $script:Said.Add('fail: ' + $m); $scri
 """
 
 
-def run_ps(body: str, script: Path = ROOT / "build" / "install" / "install.ps1", timeout: int = 300, **environment):
+def run_ps(body: str, script: Path = ROOT / "src" / "setup" / "python" / "install.ps1", timeout: int = 300, **environment):
     """Run `body` after the script's functions are defined; its last line of output is JSON."""
     done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                            LIFT + body],
@@ -160,7 +160,7 @@ class N9InterruptedAdvancedUpdate(Scratch):
         done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                "-Command", region], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               encoding="utf-8", errors="replace", timeout=300, creationflags=NO_WINDOW,
-                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "build" / "install" / "install.ps1"),
+                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "src" / "setup" / "python" / "install.ps1"),
                                        CAR_HOME=str(home), CAR_PAYLOAD=str(payload), CAR_ALLOW="0"))
         self.assertEqual(done.returncode, 0, done.stdout[-1500:])
         self.assertNotIn(" -> ", done.stdout, "no change of edition was announced")
@@ -442,7 +442,7 @@ class N7BracketsInFolderNames(Scratch):
         """Every Test-Path, Get-Item, Get-ChildItem, Get-Content, Resolve-Path and Remove-Item of the scripts names its
         path with -LiteralPath (a New-Item or an Env: drive path is no wildcard)."""
         pattern = re.compile(r"\b(Test-Path|Get-Item|Get-ChildItem|Get-Content|Resolve-Path|Remove-Item|Copy-Item|Move-Item)\b")
-        for relative in ("build/install/install.ps1", "scripts/bootstrap.ps1", "build/make_gui.ps1"):
+        for relative in ("src/setup/python/install.ps1", "scripts/bootstrap.ps1", "scripts/build/make_gui.ps1"):
             lines = (ROOT / relative).read_text(encoding="utf-8").splitlines()
             for number, line in enumerate(lines, 1):
                 code = line.split("#")[0] if line.lstrip().startswith("#") else line
@@ -573,7 +573,7 @@ class N11LaunchersPutTheCodePageBack(Scratch):
 
     def test_the_old_page_is_read_before_it_is_changed_and_put_back_before_the_exit(self):
         for name in ("Install.cmd", "Uninstall.cmd"):
-            text = (ROOT / "build" / "install" / name).read_text(encoding="ascii")
+            text = (ROOT / "src" / "setup" / "python" / name).read_text(encoding="ascii")
             self.assertLess(text.index("for /f"), text.index("chcp.com\" 65001"))
             self.assertLess(text.index("chcp.com\" %OLDCP%"), text.index("exit /b %EXIT_CODE%"))
             self.assertEqual(text.count("exit /b"), 1)

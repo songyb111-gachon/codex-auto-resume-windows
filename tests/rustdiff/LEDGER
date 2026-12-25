@@ -5,3 +5,9 @@
 #
 # It only shrinks, as tests/test_stack.py's exceptions do, and nothing behavioural may enter it: a different
 # answer, row, send, byte or exit code is a defect of the port, never an entry here. Empty at S0.4.
+
+# R4 (v0.6.29) changes behavior, so it adds no test exemption here. The judged
+# cases in intended.json are R4-settings, R4-folder, R4-windows, R4-wait and
+# R4-owned. The three languages use the existing l10n-reviewed-words cases.
+# The two races (a replacement at open or before recording the stamp) need
+# controlled handles and are exercised in car-policy's settings::read_tests.

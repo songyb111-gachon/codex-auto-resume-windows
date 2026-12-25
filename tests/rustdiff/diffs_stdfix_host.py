@@ -9,7 +9,7 @@
 * HostNoteDiff (F2): HostMain.Note and HostMain.Complain against the tag's scripts/watcher_launcher.py `_note` and
   `_complain` on the same starting files: launcher.log and errors.log byte for byte (the time stamps aside).
 
-The host is tests/rustdiff/HostShellProbe.cs compiled with gui/host.sources (`-main:CodexAutoResume.HostShellProbe`); the
+The host is tests/rustdiff/HostShellProbe.cs compiled with src/gui/host.sources (`-main:CodexAutoResume.HostShellProbe`); the
 core is the standard workspace's release car_core.dll (run.py --build makes it). No surface is started and show_tray is
 off: nothing is drawn. Every run has scratch homes only, the engine's path missing, CAR_NO_REAL_ENGINE and
 CAR_NO_POWER_ACTION set.
@@ -36,7 +36,7 @@ RECORD: list = []
 
 def host_sources() -> list:
     names = []
-    for line in (ROOT / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "src" / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if line and not line.startswith("["):
             names.append(str(ROOT / line))

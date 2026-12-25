@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface A): what the pointer is over in a window whose caption is its own (gui/SoftChrome.cs, Chrome.Hit).
+r"""v0.6.24 (stage 1, surface A): what the pointer is over in a window whose caption is its own (src/gui/SoftChrome.cs, Chrome.Hit).
 
 No window of ours has Windows' title bar any more: the minimise, maximise and close buttons stand in the window's first
 card, and Windows still asks the window what each point is (WM_NCHITTEST) - which is what gives it its own move loop,

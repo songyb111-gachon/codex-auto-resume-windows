@@ -220,9 +220,9 @@ class CliTests(unittest.TestCase):
         from codex_auto_resume.domain.plug import Plug
         told = []
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the edition's plug is patched in this process,
-        # which the Rust core's command line cannot see; the Rust twin is rust/crates/car-bin/tests/twin_cancel_told_off.rs.
+        # which the Rust core's command line cannot see; the Rust twin is src/rust/crates/car-bin/tests/twin_cancel_told_off.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cancel_told_off.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cancel_told_off.rs")
 
         class Told(Plug):
             def conversation_off(self, thread_id):
@@ -283,9 +283,9 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("kill switch", out)
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the logging module's handlers are this process's, and the Rust core's log is its own;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         handler_types = {type(h).__name__ for h in logging.getLogger(logbook.LOGGER_NAME).handlers}
         self.assertIn("RotatingFileHandler", handler_types)
 
@@ -317,9 +317,9 @@ class CliTests(unittest.TestCase):
             code, _, _ = self.cli("run", "--once")
         self.assertEqual(code, 1)
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): compat_probes.source_checks is patched in this process, which the Rust core's evaluator never calls;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         self.assertTrue(homes, "the loop evaluated compatibility")
         scratch = os.path.normcase(str(Path(self.temp.name).resolve()))
         for home in homes:
@@ -348,9 +348,9 @@ class CliTests(unittest.TestCase):
         stop is written for the watcher to end that batch skipped, and the notice that the PC stays on is
         raised as a toast. A nonce of a batch that is over, or one that is not a nonce, changes nothing."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): notify.show and Store.cancel_interruption are patched in this process; the Rust core raises its own toast, which the toast guard refuses and counts;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         import json
         import time as clock
         from codex_auto_resume import notify, poweraction
@@ -600,9 +600,9 @@ class UninstallSafetyTests(unittest.TestCase):
             with self.subTest(which):
                 # Amended for the Rust core (tests/tag_amendments.json, class W-d): `edition.name` is patched in this
                 # process, so on the Rust core only the edition that runs is asked; the other's Rust twins are
-                # rust/crates/car-bin/src/cli.rs (edition_note_tests) and rust/crates/car-control/tests/edition_name.rs.
+                # src/rust/crates/car-bin/src/cli.rs (edition_note_tests) and src/rust/crates/car-control/tests/edition_name.rs.
                 if os.environ.get("CODEX_AR_CORE") == "rust" and which is not running:
-                    self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/src/cli.rs")
+                    self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/src/cli.rs")
                 shutil.rmtree(self.home, ignore_errors=True)
                 self.cli("install")
                 with patch.object(edition, "name", return_value=which):
@@ -620,9 +620,9 @@ class UninstallSafetyTests(unittest.TestCase):
 
     def test_uninstall_aborts_when_watcher_state_is_unknown(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): App.watcher_running is patched in this process;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         self.cli("install")
         app = App(config.Paths(self.home), console=False, enable_logging=False)
         for probe, label in ((None, "unknown"), (True, "running")):
@@ -645,9 +645,9 @@ class UninstallSafetyTests(unittest.TestCase):
         recoveries, and could no longer start at sign-in or draw a notification.
         """
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): App.watcher_running, startup.uninstall, unregister_aumid, uninstall_protocol and shortcut.uninstall are patched in this process;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         self.cli("install")
         app = App(config.Paths(self.home), console=False, enable_logging=False)
         for probe, label in ((None, "unknown"), (True, "running")):
@@ -674,9 +674,9 @@ class UninstallSafetyTests(unittest.TestCase):
         leaving it running - measured, by doing it.
         """
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): startup.aumid_registration, unregister_aumid and shortcut.uninstall are patched in this process;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         self.cli("install")
         elsewhere = str(Path(self.temp.name) / "other-install" / "codex-auto-resume.ico")
         with patch.object(App, "watcher_running", return_value=False), \
@@ -693,9 +693,9 @@ class UninstallSafetyTests(unittest.TestCase):
 
     def test_uninstall_removes_a_notification_identity_that_is_ours(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): startup.aumid_registration, unregister_aumid and shortcut.uninstall are patched in this process;
-        # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
         self.cli("install")
         ours = str(self.home / "codex-auto-resume.ico")
         with patch.object(App, "watcher_running", return_value=False), \
@@ -854,9 +854,9 @@ class StartupTests(unittest.TestCase):
                 code, out, _ = run_cli("--quiet", "install", "--startup")
                 self.assertEqual(code, 0)
                 # Amended for the Rust core (tests/tag_amendments.json, class W-d): the Run value is read back from this process's FakeWinreg; the Rust core writes its own private registry;
-                # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+                # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
                 if os.environ.get("CODEX_AR_CORE") == "rust":
-                    self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+                    self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
                 registered = fake.values[startup.VALUE_NAME][0]
             self.assertIn("--home", registered)
             self.assertIn(str(home.resolve()), registered)
@@ -880,9 +880,9 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("registered", out)
             # Amended for the Rust core (tests/tag_amendments.json, class W-d): the Run value is read back from this process's FakeWinreg; each Rust core process starts a private registry of its own;
-            # the Rust twin is rust/crates/car-bin/tests/twin_cli.rs.
+            # the Rust twin is src/rust/crates/car-bin/tests/twin_cli.rs.
             if os.environ.get("CODEX_AR_CORE") == "rust":
-                self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs")
+                self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_cli.rs")
             code, out, _ = run_cli("--quiet", "--home", temp, "install", "--startup")
             self.assertIn("already registered", out)
             self.assertEqual(len(fake.values), 1)

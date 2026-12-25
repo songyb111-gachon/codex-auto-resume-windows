@@ -1,4 +1,4 @@
-"""The pipe to `advserve` (car-adv's example, advanced/rust/crates/car-adv/examples/advserve/): one process per test
+"""The pipe to `advserve` (car-adv's example, src/advanced/rust/crates/car-adv/examples/advserve/): one process per test
 process, a JSON line each way, a session per object a test made (a `Runtime`, an `AdvancedState`).
 
 A request goes out as `{"id", "call", "session", ...}`; while it waits, car-adv asks the test back (`{"ask": kind,
@@ -26,7 +26,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # start of the proxy's own advserve - which the reference lane does not have.
 _POPEN = subprocess.Popen
 ROOT = Path(__file__).resolve().parents[3]
-WORKSPACE = ROOT / "advanced" / "rust"
+WORKSPACE = ROOT / "src" / "advanced" / "rust"
 
 
 def executable() -> Path:
@@ -130,7 +130,7 @@ class Pipe:
             path = executable()
             if not path.is_file():
                 raise Exited("advserve is not built: cargo build --release -p car-adv --example advserve "
-                             "(in advanced/rust)")
+                             "(in src/advanced/rust)")
             # CODEX_AR_ADVSERVE_STDERR: a file advserve's own stderr is appended to (a seat's trace), else none
             trace = os.environ.get("CODEX_AR_ADVSERVE_STDERR")
             errors = open(trace, "ab") if trace else subprocess.DEVNULL

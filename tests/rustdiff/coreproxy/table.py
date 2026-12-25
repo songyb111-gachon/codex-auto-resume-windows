@@ -19,7 +19,7 @@ class Row(NamedTuple):
     note: str = ""
 
 
-# area -> the car-harness module that serves it (rust/crates/car-harness/src/coreproxy_<area>.rs)
+# area -> the car-harness module that serves it (src/rust/crates/car-harness/src/coreproxy_<area>.rs)
 AREAS = {"store": "coreproxy_store.rs", "codex": "coreproxy_codex.rs", "settings": "coreproxy_settings.rs",
          "platform": "coreproxy_platform.rs"}
 

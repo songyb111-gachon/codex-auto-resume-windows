@@ -9,7 +9,7 @@ is read out of the interpreter the reference runs on (the bundled 3.14.10, refpy
 `map_table_b2` (which lowers with that Python's own `str.lower`), and `unicodedata.ucd_3_2_0`'s decompositions,
 combining classes and compositions, never typed by hand:
 
-* `advanced/rust/crates/car-adv/src/courier/nameprep_gen.rs`
+* `src/advanced/rust/crates/car-adv/src/courier/nameprep_gen.rs`
 
 `--check` exits 1 when the file differs from what that Python gives.
 """
@@ -28,7 +28,7 @@ sys.path[:0] = [str(ROOT / "tests")]
 
 from rustdiff import refpython  # noqa: E402
 
-TABLES = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "courier" / "nameprep_gen.rs"
+TABLES = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "courier" / "nameprep_gen.rs"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 READ = r'''

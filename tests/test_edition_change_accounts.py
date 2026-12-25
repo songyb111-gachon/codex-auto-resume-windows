@@ -27,7 +27,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -36,9 +36,9 @@ from test_installer_window import _build, _powershell, CSC  # noqa: E402
 
 WINDOWS = os.name == "nt"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-SETUP = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+SETUP = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 ENGLISH = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))
 LINE = "installer.options.saved_accounts"
@@ -94,7 +94,7 @@ class ScriptTests(unittest.TestCase):
         done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                "-Command", HARNESS], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               encoding="utf-8", errors="replace", timeout=300,
-                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "build" / "install" / "install.ps1"),
+                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "src" / "setup" / "python" / "install.ps1"),
                                        CAR_HOME=str(self.home), CAR_ASKED="1" if asked else "0",
                                        CAR_CHANGE="1" if change else "0", CAR_EDITION=edition))
         self.assertEqual(done.returncode, 0, done.stdout[-1500:])
@@ -375,7 +375,7 @@ class WindowTests(unittest.TestCase):
             self.assertIn([ENGLISH[CHANGE], False, True], [row[1:] for row in self.answer[name] if row[0] == "box"])
 
     def test_the_page_is_the_one_that_asks_before_replacing_the_other_edition(self):
-        window = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         at = window.index('"installer.options.saved_accounts"')
         self.assertIn("if (flow.OffersAccountDeletion)", window[at - 120:at])
         at = window.index('"installer.options.delete_saved_accounts"')

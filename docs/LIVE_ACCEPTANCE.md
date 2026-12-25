@@ -674,7 +674,7 @@ published. On a machine with v0.6.10 installed from its own archive, pause recov
 *Check for updates* on its Diagnostics page and accept the release it offers. It is v0.6.10's own
 bootstrap that downloads, checks and installs the new archive, which is what every installed copy
 will do. The release build holds the new archive to that bootstrap's own archive name and archive
-check (`build/legacy_bootstraps.py`); this runs the whole of it, on a real machine. *A pass:* the
+check (`scripts/build/legacy_bootstraps.py`); this runs the whole of it, on a real machine. *A pass:* the
 check names the new release; the bootstrap says what it checked the archive against - the `.sha256`
 published beside it, since v0.6.10's own `scripts/release.json` cannot pin a later release - and
 installs; the installation afterwards is the new version's standard edition; and recovery is still

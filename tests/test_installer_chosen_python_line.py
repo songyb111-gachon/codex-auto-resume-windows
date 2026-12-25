@@ -2,14 +2,14 @@
 
 The 2026-11-24 acceptance read "[ok] Bundled Python 3.14 (no system Python needed)" in an update's log while the watcher
 ran on the python.org 3.15.2 the person had chosen in the advanced edition (runtimes\\3.15.2). The bundled line stays as
-it was - it still runs setup and the launcher, and the setup window's step reads its start (gui/InstallerFlow.cs) - and
+it was - it still runs setup and the launcher, and the setup window's step reads its start (src/gui/InstallerFlow.cs) - and
 a line after it names the chosen Python where the program's own rule (chosen_runtime.chosen: the record and every file
 chosen_runtime.required names) would have every launcher take it - asked of the program just copied, never a second
 copy of the rule in PowerShell. The edition may still take the choice back at the watcher's start (its switch off), so
 the line says the Python is in place and that the watcher uses it while that choice is on.
 The standard edition, and an advanced one with nothing chosen, log exactly what they logged.
 
-The installer's own functions and lines are run, cut from build/install/install.ps1, against a scratch folder: no
+The installer's own functions and lines are run, cut from src/setup/python/install.ps1, against a scratch folder: no
 real installation, no real runtimes folder.
 
     PYTHONPATH=src;tests python -m unittest test_installer_chosen_python_line
@@ -27,7 +27,7 @@ import unittest
 from codex_auto_resume import chosen_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 POWERSHELL = SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -106,7 +106,7 @@ class ChosenPythonLineTests(unittest.TestCase):
         self.assertEqual(self.log("standard"), ["[ok] Bundled Python 3.14 (no system Python needed)"])
 
     def test_the_setup_windows_step_still_reads_the_bundled_line_first(self):
-        flow = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+        flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         self.assertEqual(flow.count('new Milestone("[ok] Bundled Python"'), 2)
         self.assertNotIn("Chosen Python", flow)
 

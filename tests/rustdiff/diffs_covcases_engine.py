@@ -82,6 +82,8 @@ ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split
 # so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
 # is held to intended.json like every other.
 DECIDED = {
+    "src/codex_auto_resume/data/reported.json": "the counts of the reports people send, written whenever one is filed, and "
+                                                "the words that say by which tool (moved to scripts/build, 2026-12-25): no code",
     # Names, paths and addresses in the diagnostics file: no case of this family reads it (its own differences are held by
     # the diagnostics families and intended.json).
     "src/codex_auto_resume/diagnostics.py":

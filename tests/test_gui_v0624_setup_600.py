@@ -1,5 +1,5 @@
 """The setup window is 600 x 600 (v0.6.24, the maintainer's choice of 2026-11-16: "the setup window exactly as it is, only
-taller"): gui/InstallerWindow.cs opens 600 logical pixels wide and tall at text size 1, as large as that at any
+taller"): src/gui/InstallerWindow.cs opens 600 logical pixels wide and tall at text size 1, as large as that at any
 display scaling, and taller only where its pages need more - a larger text size - never cut.
 
 What is held, on the window built and never shown (the probe pattern of tests/test_installer_window.py, with the
@@ -24,7 +24,7 @@ from codex_auto_resume import l10n
 from test_installer_window import CSC, POWERSHELL, _build, _powershell
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
 
 # Each way the window is shown, on every page and on a finished run, at the display scale and text size asked.
 PROBE = r"""

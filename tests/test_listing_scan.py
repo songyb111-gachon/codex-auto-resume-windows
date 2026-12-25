@@ -109,7 +109,7 @@ class ListingScanTests(unittest.TestCase):
         # best_practices.check_codexignore asks only that it exists; it lists what a bundle leaves out.
         lines = [line for line in (ROOT / ".codexignore").read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.startswith("#")]
-        for kept_out in (".env", "config/", "logs/", ".codex/", "build/dist/"):
+        for kept_out in (".env", "config/", "logs/", ".codex/", "/build/"):
             self.assertIn(kept_out, lines)
 
     def test_no_code_file_calls_eval_or_the_function_constructor(self):

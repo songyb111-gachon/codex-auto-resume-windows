@@ -5,7 +5,7 @@ log, control) and answers the members those tests call - `_act`, `_refresh`, `_s
 `update`, `_shown`, `_menu`, `_native_menu`, `_drop_menu`, `_popup_can_open` - by `icon_steps` questions of
 tests/rustdiff/HostProbe.cs: a TrayIcon with no window and no shell icon is given the state the test set on this object
 (`strings`, `_failed`, `_unconfirmed`, `_last_tip`, `_hwnd`, `_menu_drawn`, the snapshot) and runs the step in
-gui/TrayIcon.cs / gui/TrayMenu.cs. What it decides comes back and is all the test sees:
+src/gui/TrayIcon.cs / src/gui/TrayMenu.cs. What it decides comes back and is all the test sees:
 
 * what the icon posted through IHostActions, in order, handed to the callback the reference would have called - the core's
   half of the boundary (toggle {paused} -> on_toggle(paused), stop -> on_stop, open_dashboard {page None} -> on_open,
@@ -45,7 +45,7 @@ ORIGINAL_MENU_DLL = _menuwindow._dll
 
 
 def menu_ids() -> dict:
-    """The host's MENU_* numbers (gui/TrayMenu.cs), as the reference module names them."""
+    """The host's MENU_* numbers (src/gui/TrayMenu.cs), as the reference module names them."""
     return {name: int(value) for name, value in surfacehost.SERVE.ask("icon_menu_ids").items()}
 
 

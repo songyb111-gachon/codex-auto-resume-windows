@@ -27,7 +27,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -38,8 +38,8 @@ WINDOWS = os.name == "nt"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-VERSIONS = (ROOT / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+VERSIONS = (ROOT / "src" / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
 LINE = "installer.options.saved_accounts"
 BOX = "installer.options.delete_saved_accounts"
 
@@ -107,7 +107,7 @@ class BootstrapTests(unittest.TestCase):
     def test_the_first_version_is_the_one_whose_installer_has_the_switch_and_the_window_agrees(self):
         self.assertEqual(since(), "0.6.22-beta")
         self.assertIn('internal const string DeleteAccountsSince = "%s";' % since(), FLOW)
-        installer = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+        installer = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("[switch]$DeleteSavedAccounts", installer)
 
 

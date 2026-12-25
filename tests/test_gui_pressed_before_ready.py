@@ -28,7 +28,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -36,7 +36,7 @@ import guiscan  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-ADVANCED_PAGE = ROOT / "advanced" / "gui" / "AdvancedPage.cs"
+ADVANCED_PAGE = ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs"
 
 
 class SourceTests(unittest.TestCase):
@@ -56,7 +56,7 @@ class SourceTests(unittest.TestCase):
 
     def test_settings_is_made_ready_first_among_the_pages(self):
         self.assertIn("foreach (string name in PrepareOrder)", guiscan.member_body("SettingsForm", "NextToPrepare"))
-        dashboard = guiscan.read("gui/Dashboard.cs")
+        dashboard = guiscan.read("src/gui/Dashboard.cs")
         self.assertIn('PrepareOrder = { "settings", "overview", "pending", "history", "statistics", "diagnostics" };', dashboard)
 
     @unittest.skipUnless(ADVANCED_PAGE.is_file(), "the advanced edition's sources are not in this tree")
@@ -459,7 +459,7 @@ class PressedTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "Pressed.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.PressedProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.PressedProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

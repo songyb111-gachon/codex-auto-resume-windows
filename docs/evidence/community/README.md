@@ -18,4 +18,4 @@ Every conclusion in a report is recomputed from the records it carries when it i
 | --- | --- | --- | --- | --- | --- |
 | - | - | - | - | - | - |
 
-Written by build/community_report.py whenever a report is filed or withdrawn - by .github/workflows/community-file.yml, or by the maintainer's tool - from index.json. Do not edit it by hand: tests/test_reported_data.py holds it equal to what that code writes.
+Written by scripts/build/community_report.py whenever a report is filed or withdrawn - by .github/workflows/community-file.yml, or by the maintainer's tool - from index.json. Do not edit it by hand: tests/test_reported_data.py holds it equal to what that code writes.

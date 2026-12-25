@@ -25,7 +25,7 @@ import unittest
 from rustdiff import core, refguard, reference
 from rustdiff.platform_diffs import NO_WINDOW, RECORD, Base, Probe, ref
 
-CRATES = core.ROOT / "rust" / "crates"
+CRATES = core.ROOT / "src" / "rust" / "crates"
 
 
 # ------------------------------------------------------------------------------------------------ no window

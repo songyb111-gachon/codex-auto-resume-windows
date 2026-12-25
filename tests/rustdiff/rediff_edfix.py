@@ -5,7 +5,7 @@
 
 It says, in order: which of the files the fix follows changed between v0.6.26 and the tag (`git diff --stat`):
 commands/install.py (`_note_edition_left`, `cmd_uninstall`), edition.py (`name`, the package's presence), both
-installers' reading of `config\edition-left.txt` (build/install/install.ps1 and the Rust one's twin lines) and
+installers' reading of `config\edition-left.txt` (src/setup/python/install.ps1 and the Rust one's twin lines) and
 plugin_setup.py's uninstall; then runs diffs_edfix (the uninstall on a standard and an advanced tree, the note's bytes and
 the lines) and diffs_cli (the uninstall's other cases) against the tag (`run.py --build`, unless --no-build), the Rust
 tests of the note (car-bin `edition_note_tests`), and the installer proof against the real advanced core
@@ -23,7 +23,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("src/codex_auto_resume/commands/install.py", "src/codex_auto_resume/edition.py",
-            "build/install/install.ps1", "scripts/plugin_setup.py")
+            "src/setup/python/install.ps1", "scripts/plugin_setup.py")
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -56,7 +56,7 @@ def main(argv=None) -> int:
     results["diffs"] = run([sys.executable, "-X", "utf8", str(HERE / "run.py"), *([] if args.no_build else ["--build"]),
                             "--reference", tag, "-k", "diffs_edfix", "-k", "diffs_cli"], env=environment)
     results["car-bin note tests"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--lib", "edition_note"],
-                                        cwd=ROOT / "rust", env=environment)
+                                        cwd=ROOT / "src" / "rust", env=environment)
     environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
     results["installer proof"] = run([sys.executable, "-X", "utf8", "-m", "unittest", "test_rust_edition_left"],
                                      env=environment)

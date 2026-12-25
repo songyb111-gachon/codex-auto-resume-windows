@@ -6,7 +6,7 @@ log press was not taken during the copy. The run was on a worker, but every line
 (thousands, with the bundled Python) was a BeginInvoke of its own, and each unpacked entry laid the page out again: the
 window's thread ran them back to back, and Windows hands a thread its posted messages before any input and before
 WM_PAINT. Now the worker only writes into a list (Tell, TellUnpacked, TellEnded) that a timer of the window's takes in, in
-order, no longer than HearBudget a turn (gui/InstallerWindow.cs).
+order, no longer than HearBudget a turn (src/gui/InstallerWindow.cs).
 
 A probe compiled with the window's sources makes the real setup window of a first installation, 30000 px off the desktop
 and never activated, and presses Install (Forward) with a stub run that unpacks 20000 entries as fast as it can, prints
@@ -180,7 +180,7 @@ class SetupWindowAnswersTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "Answers.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.AnswersProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.AnswersProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -239,7 +239,7 @@ class SetupWindowAnswersSourceTests(unittest.TestCase):
     def test_a_timer_takes_it_in_a_bounded_turn_at_a_time(self):
         hear = guiscan.member_body("InstallerWindow", "Hear")
         self.assertIn("spent.ElapsedMilliseconds < HearBudget", hear)
-        self.assertIn("internal const int HearInterval = 30, HearBudget = 20;", guiscan.read("gui/InstallerWindow.cs"))
+        self.assertIn("internal const int HearInterval = 30, HearBudget = 20;", guiscan.read("src/gui/InstallerWindow.cs"))
 
 
 if __name__ == "__main__":

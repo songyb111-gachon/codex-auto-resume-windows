@@ -10,7 +10,7 @@ diffs_surface_popup.py holds equal to the tag), answered in one `car-harness ser
 What stays Python's, and why: `PopupModel` and `perform` read and write the objects a test hands in (a control layer, a
 Dashboard, a clock), which car-surface's own scripted case (`popup.model`, `popup.perform`) holds equal but a test cannot
 hand its objects to; they are asked back over the pipe only when a later seat needs them. The drawing half (layout,
-renderer, windows) is C#'s (gui/host.sources), not car-surface's.
+renderer, windows) is C#'s (src/gui/host.sources), not car-surface's.
 
 An answer comes back as JSON, so the tuples Python's functions return are made tuples again where the reference has them
 (`urgency`, `busy_key`, a view model's `counts`, an action) - the same values, so a test's `assertEqual` against a tuple
@@ -57,7 +57,7 @@ def harness() -> Path:
     named = os.environ.get("CODEX_AR_HARNESS_EXE")
     if named:
         return Path(named)
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "src" / "rust" / "target"
     return target / "release" / "car-harness.exe"
 
 
@@ -290,7 +290,7 @@ def _host():
 
 
 def _tray_words(module):
-    """The icon's words as the C# host makes them (gui/TrayWords.cs, the render mode's `tray_words` case): the reference's
+    """The icon's words as the C# host makes them (src/gui/TrayWords.cs, the render mode's `tray_words` case): the reference's
     parts, tooltip, joined text and meter line from a snapshot, the catalog, the moment and the edition."""
     original = {name: getattr(module, name) for name in ("tooltip_parts", "tooltip", "tooltip_joined", "meter_line")}
 
@@ -323,7 +323,7 @@ def _tray_words(module):
 
 
 def _tray_menu(module):
-    """What the icon's menu offers (gui/TrayMenu.cs `MenuItems`), as the host's probe answers it."""
+    """What the icon's menu offers (src/gui/TrayMenu.cs `MenuItems`), as the host's probe answers it."""
     original = module.menu_items
 
     def menu_items(snapshot, strings, now, pending=False, armed=None, popup=False):
@@ -338,7 +338,7 @@ def _tray_menu(module):
 
 
 def _tray_motion(module):
-    """The icon's state from a tick's snapshot (gui/TrayMotion.cs's states, gui/TipPlan.cs's activity word), as the probe answers it."""
+    """The icon's state from a tick's snapshot (src/gui/TrayMotion.cs's states, src/gui/TipPlan.cs's activity word), as the probe answers it."""
     original = module.icon_state
 
     def icon_state(snapshot, *, attention=False, failed=False):
@@ -662,7 +662,7 @@ def _popup_model(module):
 # ------------------------------------------------------------------------------ the Dashboard opener (S6.4e)
 def _opener(module):
     """`open_dashboard` and `open_chat` (ui/tray/dashboard.py), `PAGES` and `ROW_DIALOGS`: car-watcher's dashboard.rs, as the
-    harness compiles it again over a scratch world (rust/crates/car-harness/src/opener.rs, held to the tag by
+    harness compiles it again over a scratch world (src/rust/crates/car-harness/src/opener.rs, held to the tag by
     diffs_ui_opener.py), decides what is refused (the class and the message), whether there is a window to open, which
     hand-over it asks for and what it would start. What a test stands in for is asked back, in the reference's shapes:
 

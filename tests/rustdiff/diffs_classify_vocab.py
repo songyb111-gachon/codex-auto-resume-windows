@@ -1,6 +1,6 @@
 """S2.1, car-policy's generated files, held to the reference.
 
-* VocabParity - every word of vocab.json (`build/vocab_export.py --ref TAG`) of the eleven Python modules S2.1 ports
+* VocabParity - every word of vocab.json (`scripts/build/vocab_export.py --ref TAG`) of the eleven Python modules S2.1 ports
   is the same in Rust (`export()` of car-policy's `classify::vocab_gen::MODULES`, module by module), and the
   generated files are what the tag and the product's bundled Python generate (`gen_policy.py --check`, run as its own process).
 * TextTables - Python's `str.lower()`, `str.casefold()` and `re`'s `\\w`, for each of the 1,114,112 code points, as the

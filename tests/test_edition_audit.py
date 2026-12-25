@@ -1,4 +1,4 @@
-"""build/edition_audit.py: the proof that the standard archive holds nothing of the advanced edition.
+"""scripts/build/edition_audit.py: the proof that the standard archive holds nothing of the advanced edition.
 
 An audit that has never been seen to fail proves nothing, so each of its six checks is held to
 small archives made here for the purpose: a clean pair it must pass, and beside it the same pair
@@ -8,7 +8,7 @@ the standard build really ships, so none of them can go stale or grow unnoticed.
 
 (e) builds the standard archive again from a commit. It is held here on a small repository of its
 own, with a stand-in build, because what matters is what it builds from: the commit and not the
-working tree, and never with advanced/ in it. tests/test_edition_build.py makes the same proof on
+working tree, and never with src/advanced/ in it. tests/test_edition_build.py makes the same proof on
 the real build, and the release job runs the real one.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -58,11 +58,11 @@ PAGE = ("// %s: in the advanced edition's window, never the standard one's.\n"
         "    internal static class ArmingPage { internal static void Show(string title) { } }\n"
         "}\n" % SENTINEL).encode("utf-8")
 ADVANCED_FILES = {
-    "advanced/src/%s/__init__.py" % PACKAGE: ("# %s\n\"\"\"The advanced edition.\"\"\"\n" % SENTINEL).encode(),
-    "advanced/src/%s/plug.py" % PACKAGE: PLUG,
-    "advanced/gui/ArmingPage.cs": PAGE,
-    "advanced/skills/%s/SKILL.md" % SKILL: ("<!-- %s -->\n# The advanced skill\n" % SENTINEL).encode(),
-    "advanced/src/%s/empty.py" % PACKAGE: b"",
+    "src/advanced/src/%s/__init__.py" % PACKAGE: ("# %s\n\"\"\"The advanced edition.\"\"\"\n" % SENTINEL).encode(),
+    "src/advanced/src/%s/plug.py" % PACKAGE: PLUG,
+    "src/advanced/gui/ArmingPage.cs": PAGE,
+    "src/advanced/skills/%s/SKILL.md" % SKILL: ("<!-- %s -->\n# The advanced skill\n" % SENTINEL).encode(),
+    "src/advanced/src/%s/empty.py" % PACKAGE: b"",
 }
 CORE_PYTHON = ["class Plug:\n    edition = 'standard'\n    PLUG_API = 1\n\n    def create(self): return 1\n",
                "def tick(view):\n    return view\n"]
@@ -99,9 +99,9 @@ def pair() -> tuple[dict, dict]:
     advanced = dict(standard)
     advanced[audit.WINDOW] = b"MZ\x00\x00the advanced window\x00ArmingPage"
     advanced["payload/app/.codex-plugin/plugin.json"] = manifest("Codex Auto Resume Advanced")
-    advanced["payload/app/src/%s/__init__.py" % PACKAGE] = ADVANCED_FILES["advanced/src/%s/__init__.py" % PACKAGE]
+    advanced["payload/app/src/%s/__init__.py" % PACKAGE] = ADVANCED_FILES["src/advanced/src/%s/__init__.py" % PACKAGE]
     advanced["payload/app/src/%s/plug.py" % PACKAGE] = PLUG
-    advanced["payload/app/skills/%s/SKILL.md" % SKILL] = ADVANCED_FILES["advanced/skills/%s/SKILL.md" % SKILL]
+    advanced["payload/app/skills/%s/SKILL.md" % SKILL] = ADVANCED_FILES["src/advanced/skills/%s/SKILL.md" % SKILL]
     return standard, advanced
 
 
@@ -139,7 +139,7 @@ class InventoryTests(unittest.TestCase):
         declared = ("# %s\nclass Registry:\n    pass\n\nclass Runtime:\n    pass\n\n"
                     "VALUES = CATALOGS = Unreadable = 1\n\nclass CapabilityRegistry:\n"
                     "    VALUE_WORDS = 2\n    Stage2 = 3\n" % SENTINEL).encode("utf-8")
-        tree = audit.Inventory.build({"advanced/src/%s/registry.py" % PACKAGE: declared}, CORE_PYTHON)
+        tree = audit.Inventory.build({"src/advanced/src/%s/registry.py" % PACKAGE: declared}, CORE_PYTHON)
         for word in ("Registry", "Runtime", "VALUES", "CATALOGS", "Unreadable"):
             self.assertNotIn(word, tree.names)
         for name in ("CapabilityRegistry", "VALUE_WORDS", "Stage2"):
@@ -149,7 +149,7 @@ class InventoryTests(unittest.TestCase):
         """The bundled runtime spells its own module names (python313.zip's _pyrepl/mypy.ini says
         `_overlapped`), so an advanced helper named like one must not make the standard archive a leak."""
         declared = ("# %s\ndef _overlapped():\n    pass\n\ndef _pipe_frame():\n    pass\n" % SENTINEL).encode("utf-8")
-        tree = audit.Inventory.build({"advanced/src/%s/codex/ipc.py" % PACKAGE: declared}, CORE_PYTHON)
+        tree = audit.Inventory.build({"src/advanced/src/%s/codex/ipc.py" % PACKAGE: declared}, CORE_PYTHON)
         self.assertNotIn("_overlapped", tree.names)
         self.assertIn("_pipe_frame", tree.names)
 
@@ -161,7 +161,7 @@ class InventoryTests(unittest.TestCase):
         strings or docstrings, nor in a document."""
         declared = ("# %s\nclass Verdict:\n    VERIFIED = 'verified'\n\nFAMILIES = (1, 2)\n"
                     "create = records = 1\n" % SENTINEL).encode("utf-8")
-        tree = audit.Inventory.build({"advanced/src/%s/vocabulary.py" % PACKAGE: declared},
+        tree = audit.Inventory.build({"src/advanced/src/%s/vocabulary.py" % PACKAGE: declared},
                                      CORE_PYTHON, CORE_CSHARP)
         self.assertEqual({name for _, name in tree.words}, {"Verdict", "VERIFIED", "FAMILIES"})
         copied = {"payload/app/src/codex_auto_resume/verdicts.py":
@@ -199,8 +199,8 @@ class InventoryTests(unittest.TestCase):
         import hashlib
         tree = audit.inventory()
         self.assertTrue({PACKAGE, SKILL, SENTINEL, "AdvancedPlug"} <= tree.names)
-        shipped = audit.tracked(ROOT, *("advanced/" + name for name in audit.SHIPPED))
-        self.assertIn("advanced/src/%s/plug.py" % PACKAGE, shipped)
+        shipped = audit.tracked(ROOT, *("src/advanced/" + name for name in audit.SHIPPED))
+        self.assertIn("src/advanced/src/%s/plug.py" % PACKAGE, shipped)
         for name in shipped:
             with self.subTest(name):
                 lf = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
@@ -232,7 +232,7 @@ class CleanPairTests(unittest.TestCase):
             theirs = write_zip(Path(work) / "advanced.zip", advanced)
             self.assertEqual(audit.audit(ours, theirs, rebuild=lambda root, where: ours), [])
             # The repository's own plug, which is what audit() reads the advanced tree from.
-            real = (ROOT / "advanced" / "src" / PACKAGE / "plug.py").read_bytes()
+            real = (ROOT / "src" / "advanced" / "src" / PACKAGE / "plug.py").read_bytes()
             broken = write_zip(Path(work) / "broken.zip", dict(standard, **{"payload/app/x.py": real}))
             found = audit.audit(broken, theirs, rebuild=lambda root, where: ours)
             self.assertTrue(any(line.startswith("(b)") for line in found), found)
@@ -409,12 +409,12 @@ class FaultTests(unittest.TestCase):
 
 class Repository:
     """A small repository to rebuild from, with a stand-in build: make_gui.ps1 does nothing, and
-    make_release.py zips every file of the tree it is in but build/, advanced/ included if it is
+    make_release.py zips every file of the tree it is in but the build tools, src/advanced/ included if it is
     there - so the rebuild's archive shows exactly what the tree held."""
 
     FAKE_RELEASE = (
         "import argparse, json, pathlib, zipfile\n"
-        "root = pathlib.Path(__file__).resolve().parents[1]\n"
+        "root = pathlib.Path(__file__).resolve().parents[2]\n"
         "parser = argparse.ArgumentParser()\n"
         "parser.add_argument('--edition')\n"
         "parser.add_argument('--output')\n"
@@ -424,7 +424,7 @@ class Repository:
         "out.mkdir(parents=True, exist_ok=True)\n"
         "with zipfile.ZipFile(out / ('CodexAutoResume-v%s-win-x64.zip' % version), 'w') as bundle:\n"
         "    for path in sorted(root.rglob('*')):\n"
-        "        if path.is_file() and path.relative_to(root).parts[0] != 'build':\n"
+        "        if path.is_file() and path.relative_to(root).parts[:2] != ('scripts', 'build'):\n"
         "            bundle.writestr(path.relative_to(root).as_posix(), path.read_bytes())\n"
     )
 
@@ -439,9 +439,9 @@ class Repository:
             self.git("config", key, value)
         self.write({".codex-plugin/plugin.json": b'{"version": "9.9.9"}',
                     "src/codex_auto_resume/engine.py": b"committed = True\n",
-                    "advanced/src/%s/plug.py" % PACKAGE: PLUG,
-                    "build/make_gui.ps1": b"param([string]$Root)\r\n",
-                    "build/make_release.py": self.FAKE_RELEASE.encode()})
+                    "src/advanced/src/%s/plug.py" % PACKAGE: PLUG,
+                    "scripts/build/make_gui.ps1": b"param([string]$Root)\r\n",
+                    "scripts/build/make_release.py": self.FAKE_RELEASE.encode()})
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "a commit to rebuild")
 
@@ -459,7 +459,7 @@ class Repository:
 
 @unittest.skipUnless(POWERSHELL.is_file(), "the rebuild runs make_gui.ps1, which needs PowerShell")
 class RebuildTests(unittest.TestCase):
-    """(e) builds from the commit, never the working tree, and never with advanced/ in it."""
+    """(e) builds from the commit, never the working tree, and never with src/advanced/ in it."""
 
     def test_the_rebuild_is_of_the_commit_with_advanced_deleted(self):
         with tempfile.TemporaryDirectory() as work:
@@ -519,7 +519,7 @@ class AllowanceTests(unittest.TestCase):
 
 @unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
 class SetupProgramTests(unittest.TestCase):
-    """(h), on setup programs built by build/make_setup.py around the small archives above: each carries
+    """(h), on setup programs built by scripts/build/make_setup.py around the small archives above: each carries
     its own edition's archive, and the standard one holds nothing of the advanced edition outside it."""
 
     @classmethod
@@ -575,7 +575,7 @@ class SetupProgramTests(unittest.TestCase):
     def test_h_the_rebuild_is_the_same_file_or_a_finding(self):
         self.assertEqual(audit.check_setup_rebuild(self.standard, self.standard), [])
         self.assertEqual(audit.check_setup_rebuild(self.standard, self.advanced),
-                         ["(h) %s is not the one built again from `git archive HEAD` without advanced/"
+                         ["(h) %s is not the one built again from `git archive HEAD` without src/advanced/"
                           % self.standard.name])
         self.assertEqual(audit.check_setup_rebuild(self.standard, self.work / "nothing.exe"),
                          ["(h) the rebuild made no nothing.exe"])

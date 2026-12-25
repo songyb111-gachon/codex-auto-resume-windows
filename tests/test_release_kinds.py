@@ -8,7 +8,7 @@ applies is listed, biggest first, and every published release carries it. So the
     **Kind:** New features · Design changes · Bug fixes          (docs/CHANGELOG.md)
     **성격:** 기능 추가 · 디자인 수정 · 버그 수정                  (docs/CHANGELOG.ko.md, the twin words)
 
-and the words come from one table, `build/release_notes.py` KINDS (English word -> Korean word).
+and the words come from one table, `scripts/build/release_notes.py` KINDS (English word -> Korean word).
 
 * VocabularyTests - the table is the fixed list of nine, each word has one twin, and nothing else is a kind.
 * EntryLineTests - every entry of both changelogs has the line, as its second paragraph, once.
@@ -33,7 +33,7 @@ import unittest
 import languages
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTES_SCRIPT = ROOT / "build" / "release_notes.py"
+NOTES_SCRIPT = ROOT / "scripts" / "build" / "release_notes.py"
 EN = ROOT / "docs" / "CHANGELOG.md"
 KO = ROOT / "docs" / "CHANGELOG.ko.md"
 

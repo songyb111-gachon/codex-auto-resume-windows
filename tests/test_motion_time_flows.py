@@ -16,7 +16,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -139,7 +139,7 @@ class TheWindowReadsTheFramesClock(unittest.TestCase):
         self.assertIn("if (snapshot != null) ApplySnapshot(snapshot);", clock)
         state = guiscan.member_body("SettingsForm", "RenderState")
         self.assertLess(state.index("RenderClock(frame);"), state.index("ShowPage(page);"))
-        self.assertNotIn("renderClock =", guiscan.read("gui/DashboardData.cs"), "only the render mode sets it")
+        self.assertNotIn("renderClock =", guiscan.read("src/gui/DashboardData.cs"), "only the render mode sets it")
 
 
 if __name__ == "__main__":

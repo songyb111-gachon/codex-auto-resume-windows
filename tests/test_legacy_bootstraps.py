@@ -1,4 +1,4 @@
-"""build/legacy_bootstraps.py, held to archives made for the purpose.
+"""scripts/build/legacy_bootstraps.py, held to archives made for the purpose.
 
 The release build job runs it on the archives it built: every published bootstrap from v0.5.2,
 taken out of git, has to name the standard archive the way the build did and accept it with its
@@ -21,7 +21,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -265,8 +265,8 @@ class CommandLineTests(unittest.TestCase):
 
     def test_the_release_runs_it_on_what_it_built_before_keeping_anything(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        step = text.index("run: python build/legacy_bootstraps.py")
-        self.assertLess(text.index("run: python build/make_release.py"), step)
+        step = text.index("run: python scripts/build/legacy_bootstraps.py")
+        self.assertLess(text.index("run: python scripts/build/make_release.py"), step)
         self.assertLess(step, text.index("Keep the archives even when nothing is published"))
         self.assertIn("fetch-depth: 0", text[:step])
 

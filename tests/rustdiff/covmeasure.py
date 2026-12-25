@@ -43,8 +43,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-STD = ROOT / "rust"
-ADV = ROOT / "advanced" / "rust"
+STD = ROOT / "src" / "rust"
+ADV = ROOT / "src" / "advanced" / "rust"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # CREATE_NO_WINDOW gives a child a console of its own; without handles named, its output would go there, not to ours
 STREAMS = {"stdout": sys.stdout, "stderr": sys.stderr}
@@ -238,7 +238,7 @@ def proxy(work: Path, files: list) -> int:
 def kind_of(relative: str) -> tuple[str, str]:
     """(crate, part) of a repository-relative source path: part is product, test (tests/, benches/), example, or
     harness (car-harness, the diffs' own program); crate '' for a file outside the two workspaces."""
-    parts = relative.split("/")
+    parts = relative.removeprefix("src/").split("/")
     if parts[:2] == ["rust", "crates"] and len(parts) > 3:
         crate, rest = parts[2], parts[3:]
     elif parts[:3] == ["advanced", "rust", "crates"] and len(parts) > 4:

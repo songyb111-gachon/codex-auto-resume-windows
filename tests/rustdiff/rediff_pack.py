@@ -23,8 +23,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCOPE = ["advanced/gui", "src/codex_auto_resume/locales", "src/codex_auto_resume", "gui/host.sources", "gui/window.sources",
-         "build/edition_audit.py", "build/rust_edition_audit.py", "build/rust_release.py", ".github/workflows/release.yml"]
+SCOPE = ["src/advanced/gui", "src/codex_auto_resume/locales", "src/codex_auto_resume", "src/gui/host.sources", "src/gui/window.sources",
+         "scripts/build/edition_audit.py", "scripts/build/rust_edition_audit.py", "scripts/build/rust_release.py", ".github/workflows/release.yml"]
 MODULES = ["test_rust_release.AuditTests", "test_release_rust_payload", "test_private_release", "test_edition_audit"]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -42,7 +42,7 @@ class _NothingDeclared:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--reference", metavar="TAG", default="v0.6.26")
-    parser.add_argument("--dist", default=None, help="a folder with both Rust archives (build/rust_release.py's)")
+    parser.add_argument("--dist", default=None, help="a folder with both Rust archives (scripts/build/rust_release.py's)")
     parser.add_argument("--version", default=None)
     args = parser.parse_args(argv)
     changed = subprocess.run(["git", "diff", "--stat", args.reference, "--", *SCOPE], cwd=ROOT, capture_output=True,
@@ -54,7 +54,7 @@ def main(argv=None) -> int:
     sys.stdout.flush()
     answers = {}
     if args.dist:
-        sys.path[:0] = [str(ROOT / "build")]
+        sys.path[:0] = [str(ROOT / "scripts" / "build")]
         import rust_edition_audit
         import rust_release
         audit = rust_edition_audit.audit

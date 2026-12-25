@@ -1,7 +1,7 @@
 """The state store's diffs (seat S1.2, car-store): each runs the same calls through the reference tag's store
 (reference.py) and through car-store (`car-harness serve`, core.py) and holds the answers and the files equal.
 
-* SeamVocabularyDiff - the closed lists car-store's seam still carries (rust/crates/car-store/src/seam/vocab.rs: the
+* SeamVocabularyDiff - the closed lists car-store's seam still carries (src/rust/crates/car-store/src/seam/vocab.rs: the
   policy's) against the reference's own sets, member for member and, where order means something, in order. The
   lists car-machine holds are car-machine's, held to the reference by diffs_leaves_machine.py.
 * FreshStateDiff - a fresh state, and a fresh state opened by the watcher (the mark written): equal dumps.
@@ -50,8 +50,8 @@ from rustdiff.diffs import RECORD, Base, encode, tagged
 ROOT = core.ROOT
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # S2.1 moved the store seam's policy lists to car-policy, whose vocabulary is generated from the tag (gen_policy.py).
-VOCAB = ROOT / "rust" / "crates" / "car-policy" / "src" / "classify" / "vocab_gen.rs"
-SEAM = ROOT / "rust" / "crates" / "car-store" / "src" / "seam"
+VOCAB = ROOT / "src" / "rust" / "crates" / "car-policy" / "src" / "classify" / "vocab_gen.rs"
+SEAM = ROOT / "src" / "rust" / "crates" / "car-store" / "src" / "seam"
 
 THREAD, OTHER = released.THREAD, released.OTHER
 THIRD = "0a1b2c3d-0001-7000-8000-000000000003"
@@ -815,7 +815,7 @@ class DowngradedUnderTheLockDiff(StoreBase):
     """tests/test_downgrade.py ConvertedStateUnderTheInstallLockTests
     `test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing`, its last check (seat heldfix): what a
     notification's cancel and a pause leave in a state `-Pick` converted to schema 3 is one v0.6.10's own store opens,
-    every record read. The command lines' routing under the lock is rust/crates/car-bin/tests/twin_downgrade.rs's; here
+    every record read. The command lines' routing under the lock is src/rust/crates/car-bin/tests/twin_downgrade.rs's; here
     the store calls those commands make through the older watcher's store - the cancel's `thread_of` and
     `cancel_thread`, the pause's `set_enabled` - run on a state with a record in every state through both stores, the
     same answers and the same file, and the tag's own reader (test_downgrade._TAGGED_STORE, through tests/released.py)

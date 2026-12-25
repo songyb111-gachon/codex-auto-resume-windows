@@ -9,7 +9,7 @@ from rustdiff import covadv, intended, reference
 
 # The Python both lanes run must be the tag's: advref.run puts the tag's own trees (advref.trees, taken out of git) on the
 # path of both lanes, and the proxy lane forwards only what advproxy/table.py names and runs the rest of that tree as it is.
-# The checkout's own src/ and advanced/src are not run (on the beta line they differ from the tag by design), so the check
+# The checkout's own src/ and src/advanced/src are not run (on the beta line they differ from the tag by design), so the check
 # is that the trees run are the tag's files, every one, and none of them the checkout's. The core catalogs give the values
 # v0.6.29's review changed (seat l10n): every one of them is held to the standard reference's copy, which diffs_intended holds
 # to the tag's own catalog key by key (test_the_reference_speaks_the_reviewed_values_and_nothing_else_of_ours).
@@ -19,14 +19,14 @@ CRLF, LF = bytes((13, 10)), bytes((10,))
 
 class SameSource(unittest.TestCase):
     def test_both_lanes_run_the_tags_python(self):
-        listed = subprocess.run(["git", "-C", str(covadv.ROOT), "ls-tree", "-r", "--name-only", reference.TAG, "--", *SOURCES],
+        listed = subprocess.run(["git", "-C", str(covadv.ROOT), "ls-tree", "-r", "--name-only", reference.TAG, "--", *(covadv.advref.revision_path(covadv.ROOT, reference.TAG, name) for name in SOURCES)],
                                 capture_output=True, text=True, encoding="utf-8", errors="replace",
                                 creationflags=covadv.advref.NO_WINDOW)
         if listed.returncode != 0:
             self.skipTest("%s is not in this checkout" % reference.TAG)
         core, advanced = covadv.advref.trees(reference.TAG)
         root = core.parent
-        self.assertEqual(advanced.parent.parent, root, "both trees come from one extraction of %s" % reference.TAG)
+        self.assertEqual(advanced, root / covadv.advref.revision_path(covadv.ROOT, reference.TAG, "advanced/src"), "both trees come from one extraction of %s" % reference.TAG)
         checkout = covadv.ROOT.resolve()
         self.assertFalse(root.resolve() == checkout or checkout in root.resolve().parents,
                          "the lanes run the checkout's src, not %s's" % reference.TAG)

@@ -1067,7 +1067,7 @@ class FontTests(unittest.TestCase):
         self.assertEqual(popup.font_candidates("ko", 600, None)[0], ("Malgun Gothic", 700))
 
     def test_emphasis_follows_the_windows_own_rule(self):
-        """Soft.Weighted in the window's controls (gui/SoftTheme.cs): a Segoe UI face's own semibold family, the face's
+        """Soft.Weighted in the window's controls (src/gui/SoftTheme.cs): a Segoe UI face's own semibold family, the face's
         bold otherwise (Malgun Gothic and the other UI faces have no semibold)."""
         self.assertEqual(popup.font_candidates("en", 600, "Segoe UI"),
                          (("Segoe UI Semibold", 400), ("Segoe UI", 600)))

@@ -1,7 +1,7 @@
 """v0.6.26 final, live acceptance S5: the standard edition's plug changes nothing of how the watcher follows its engine.
 
 Core's App._served_elsewhere now also reads what the edition's plug saw of the app serving from another engine
-(the advanced meter's own look, advanced/tests/test_advanced_meter_engine_elsewhere.py). The standard edition's NULL
+(the advanced meter's own look, src/advanced/tests/test_advanced_meter_engine_elsewhere.py). The standard edition's NULL
 plug has nothing to say: the watcher moves only on what its own pairing saw, as before, and lists no process to find
 out. A plug that raises there moves nothing either.
 

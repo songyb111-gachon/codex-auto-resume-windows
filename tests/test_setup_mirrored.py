@@ -2,9 +2,9 @@
 
 The settings window is held to its left-to-right self mirrored by tests/test_gui_mirrored_window.py; this holds the setup
 window - the installer's window, the Dashboard's update and the uninstall - to the same (InstallerAudit.MirrorAudit in
-build/setup/SetupWindow.cs): every page and finish its layout audit lays out, in Arabic and in Hebrew, laid out once as
+src/setup/window/SetupWindow.cs): every page and finish its layout audit lays out, in Arabic and in Hebrew, laid out once as
 if they read left to right and once as they are, each control where the first layout had it mirrored within a pixel, and
-the audit right to left reporting nothing. Built by build/make_setup.py into a temporary folder and never shown.
+the audit right to left reporting nothing. Built by scripts/build/make_setup.py into a temporary folder and never shown.
 
 GUI test module: compiles the setup program, runs on its own.
 """

@@ -1,12 +1,12 @@
 """Every Rust program of ours carries a version resource made from the manifest (Integration 16, seat relsmoke's alpha
 blocker: the core, the setup program, the link program, car_core.dll, car-legacy's python.exe and pythonw.exe and the
 advanced helpers had none, so Explorer's Properties, SmartScreen and Smart App Control showed them with no version,
-product or publisher - what v0.6.26's C# programs never were, build/make_gui.ps1's Get-VersionInfoSource giving each one).
+product or publisher - what v0.6.26's C# programs never were, scripts/build/make_gui.ps1's Get-VersionInfoSource giving each one).
 
 Read through Windows' own reader (FileVersionInfo, as the tag's tests/test_reproducible.py READ_VERSION and
-build/rust_smoke_archive.py read them) from cargo's release builds in rust/target and advanced/rust/target; a program
+scripts/build/rust_smoke_archive.py read them) from cargo's release builds in src/rust/target and src/advanced/rust/target; a program
 cargo has not built is skipped (rust.yml's package job and the release run build them all). The writer is
-rust/crates/car-bin/version_resource.rs, which each crate's build.rs includes.
+src/rust/crates/car-bin/version_resource.rs, which each crate's build.rs includes.
 
     PYTHONPATH="src;tests" python -m unittest test_rust_version_resources
 """
@@ -21,8 +21,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-STANDARD = ROOT / "rust" / "target" / "release"
-ADVANCED = ROOT / "advanced" / "rust" / "target" / "release"
+STANDARD = ROOT / "src" / "rust" / "target" / "release"
+ADVANCED = ROOT / "src" / "advanced" / "rust" / "target" / "release"
 # Each shipped Rust program, where cargo builds it, and the description it carries.
 PROGRAMS = {
     STANDARD / "codex-auto-resume.exe": "Codex Auto Resume (standard edition)",
@@ -62,7 +62,7 @@ def built() -> list[Path]:
     return [path for path in PROGRAMS if path.is_file()]
 
 
-@unittest.skipUnless(built(), "cargo has built no release program in rust/target or advanced/rust/target")
+@unittest.skipUnless(built(), "cargo has built no release program in src/rust/target or src/advanced/rust/target")
 class VersionResourceTests(unittest.TestCase):
     """What Explorer's Properties, Details tab, SmartScreen and Smart App Control show for each program."""
 

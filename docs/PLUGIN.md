@@ -46,7 +46,7 @@ GitHub has nothing to run it with - and with the declaration in the repository
 manifest, `codex plugin add` from a clone succeeds and registers the server as *enabled*,
 pointing at an executable that is not there. The user gets a permanently failing entry
 rather than an error they can act on. Measured against `codex-cli 0.153.4`, in an
-isolated `CODEX_HOME`. Its source, `build/plugin-mcp.json`, stays in the repository (the release build writes the `.mcp.json` into the archive), because a
+isolated `CODEX_HOME`. Its source, `scripts/build/plugin-mcp.json`, stays in the repository (the release build writes the `.mcp.json` into the archive), because a
 security-relevant declaration should be reviewable as source rather than assembled out of
 a string in a build script.
 
@@ -543,8 +543,8 @@ reached yet shows in English rather than as a blank or an error; the loader refu
 with a duplicated key. The Rust core embeds copies of these catalogs, which a test holds
 equal to them, and the Dashboard and the setup window read the files themselves; nothing keeps a
 table of its own. Each translation is tracked against the English it was
-made from: `build/l10n.py` records, for every translated key, a digest of the English sentence
-in `build/l10n/<locale>.basis.json`, so a sentence changed in English shows as stale in every
+made from: `scripts/build/l10n.py` records, for every translated key, a digest of the English sentence
+in `scripts/build/l10n/<locale>.basis.json`, so a sentence changed in English shows as stale in every
 language, and the tests fail until someone has looked at it again. The basis files live under
 `build/`, which is not part of a release. Nothing is fetched from the network - no translation
 service, no runtime download - and there is no i18n framework and no new dependency.

@@ -1,7 +1,7 @@
 """The picture makers retargeted to the host's render mode are wired right (P6-DESIGN 3.3 B and C; seat S6.3f).
 
-build/motion_{popup,tip,card}.py and build/make_screenshots.py's surface functions draw, with CODEX_AR_SURFACE_RENDER,
-through build/surface_render.py's stand-ins, which ask the C# surfaces (gui/SurfaceRenderServe.cs). The pictures
+build/motion_{popup,tip,card}.py and scripts/build/make_screenshots.py's surface functions draw, with CODEX_AR_SURFACE_RENDER,
+through scripts/build/surface_render.py's stand-ins, which ask the C# surfaces (src/gui/SurfaceRenderServe.cs). The pictures
 themselves are the main session's (they draw with the picture machine's fonts). This holds what needs no picture:
 
 * the structure: over the committed motion plans' own frames, the popup's and the hover card's makers call the render
@@ -19,7 +19,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

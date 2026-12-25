@@ -18,7 +18,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = ROOT / "tests" / "rustdiff" / "coreproxy"
-HARNESS = ROOT / "rust" / "crates" / "car-harness" / "src"
+HARNESS = ROOT / "src" / "rust" / "crates" / "car-harness" / "src"
 SEAT = "watchproxy"
 
 

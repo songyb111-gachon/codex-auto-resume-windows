@@ -28,7 +28,7 @@ from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import BridgeBase, lines, request
 
 ROOT = core.ROOT
-for entry in (ROOT / "tests", ROOT / "build", ROOT / "src"):
+for entry in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
@@ -53,7 +53,7 @@ def world_label(world: dict) -> str:
 
 
 class QuietBase(BridgeBase):
-    def asked(self, kind: str, requests, *, world=None, tune=None, label="", files=True):
+    def asked(self, kind: str, requests, *, world=None, tune=None, label="", files=True, judge_lines=()):
         """One `serve` stream of `requests` (JSON objects, or a function of the workspace giving them) on both sides."""
         asked_world = world
         if kind == "golden":
@@ -66,7 +66,7 @@ class QuietBase(BridgeBase):
             made = requests(workspace) if callable(requests) else requests
             return lines(*made)
 
-        return self.same(kind, stream, world=world, tune=tune, label=label, files=files)
+        return self.same(kind, stream, world=world, tune=tune, label=label, files=files, judge_lines=judge_lines)
 
 
 class GoldenCasesDiff(QuietBase):
@@ -404,7 +404,7 @@ class DamagedDiff(QuietBase):
                                       request("update", {"notifications": False}, ident=5),
                                       request("settings", ident=6), request("defaults", ident=7),
                                       request("settings", ident=8), request("defaults", ident=9)],
-                           tune=tune, label=name)
+                           tune=tune, label=name, judge_lines=(5, 7, 9) if name == "a folder" else ())
 
     def test_failure_seen_files(self):
         cases = {"missing": None, "a number": '{"seen_at": 1700000000.5}', "an integer": '{"seen_at": 5}',

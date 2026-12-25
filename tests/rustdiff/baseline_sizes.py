@@ -8,7 +8,7 @@ v0.6.27 alpha and, built OFFLINE from its tag, for v0.6.26.
     python -X utf8 tests/rustdiff/baseline_sizes.py build-alpha --out DIR [--build]
     python -X utf8 tests/rustdiff/baseline_sizes.py report --v0626 DIR --alpha DIR [--json FILE]
 
-* `binaries` reads `rust/target/release` and `advanced/rust/target/release` (or `--standard-dir` / `--advanced-dir`): the
+* `binaries` reads `src/rust/target/release` and `src/advanced/rust/target/release` (or `--standard-dir` / `--advanced-dir`): the
   sizes of the files as the linker wrote them, never a compressed size.
 * `archives` finds in `--dist` the two zips and the two Setup exes by their names (Advanced or not, .zip or .exe) and reads
   their sizes and sidecar digests; a missing one is said, not guessed.
@@ -176,13 +176,15 @@ def build_tag(tag: str, out: Path, editions=EDITIONS, work: Path | None = None) 
     try:
         extract_tag(tag, tree)
         stage_runtime(tree)
+        # A tag from before the folders moved keeps its tools in build/.
+        tools = next(folder for folder in (tree / "scripts" / "build", tree / "build") if (folder / "make_release.py").is_file())
         environment = offline_environment()
         powershell = shutil.which("powershell") or "powershell"
         for edition in editions:
-            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tree / "build" / "make_gui.ps1")]
+            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tools / "make_gui.ps1")]
             run(arguments + (["-Edition", "advanced"] if edition == "advanced" else []), tree, environment)
         for edition in editions:
-            run([sys.executable, str(tree / "build" / "make_release.py"), "--edition", edition, "--output", str(out)],
+            run([sys.executable, str(tools / "make_release.py"), "--edition", edition, "--output", str(out)],
                 tree, environment)
     finally:
         shutil.rmtree(tree, ignore_errors=True)
@@ -194,10 +196,10 @@ def build_alpha(out: Path, build: bool = False) -> None:
     environment = dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "2"))
     powershell = shutil.which("powershell") or "powershell"
     for edition in EDITIONS:
-        run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "build" / "make_gui.ps1")]
+        run([powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts" / "build" / "make_gui.ps1")]
             + (["-Edition", "advanced"] if edition == "advanced" else []), ROOT, environment)
     for edition in EDITIONS:
-        run([sys.executable, str(ROOT / "build" / "rust_release.py"), "--edition", edition, "--output", str(out),
+        run([sys.executable, str(ROOT / "scripts" / "build" / "rust_release.py"), "--edition", edition, "--output", str(out),
              "--setup"] + (["--build"] if build else []), ROOT, environment)
 
 
@@ -236,8 +238,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     each = sub.add_parser("binaries")
-    each.add_argument("--standard-dir", default=str(ROOT / "rust" / "target" / "release"))
-    each.add_argument("--advanced-dir", default=str(ROOT / "advanced" / "rust" / "target" / "release"))
+    each.add_argument("--standard-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
+    each.add_argument("--advanced-dir", default=str(ROOT / "src" / "advanced" / "rust" / "target" / "release"))
     each = sub.add_parser("archives")
     each.add_argument("--dist", required=True)
     each.add_argument("--label", default="")
@@ -252,8 +254,8 @@ def main(argv=None) -> int:
     each = sub.add_parser("report")
     each.add_argument("--v0626", required=True)
     each.add_argument("--alpha", required=True)
-    each.add_argument("--standard-dir", default=str(ROOT / "rust" / "target" / "release"))
-    each.add_argument("--advanced-dir", default=str(ROOT / "advanced" / "rust" / "target" / "release"))
+    each.add_argument("--standard-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
+    each.add_argument("--advanced-dir", default=str(ROOT / "src" / "advanced" / "rust" / "target" / "release"))
     each.add_argument("--json", default=None)
     args = parser.parse_args(argv)
     if args.command == "binaries":

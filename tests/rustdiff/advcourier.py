@@ -2,7 +2,7 @@
 
 A family is a script run under the reference tag's own advanced edition (`advref.run` through `advreport.ReportDiff`):
 it asks the tag's courier the question of each case and records the answer; the same cases go to car-adv's example
-`advcourier` (advanced/rust/crates/car-adv/examples/advcourier), and every answer must equal the tag's, as the wire
+`advcourier` (src/advanced/rust/crates/car-adv/examples/advcourier), and every answer must equal the tag's, as the wire
 writes it. A case with a home names the reference's scratch home; the Rust side makes its own beside it (`<home>-rust`),
 and `same_states` holds the two advanced.sqlite files equal table by table.
 

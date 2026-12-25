@@ -28,11 +28,11 @@ import guiscan  # noqa: E402
 
 class ManifestTests(unittest.TestCase):
     def test_every_tracked_source_is_compiled_or_known_to_be_separate(self):
-        """A `gui/*.cs` that is on neither list is a file somebody added to the window and
+        """A `src/gui/*.cs` that is on neither list is a file somebody added to the window and
         nobody told the build about, or one the build compiles and no test reads."""
         listed = set(guiscan.manifest()) | set(guiscan.SEPARATE)
         tracked = {name for name in guiscan.tracked() if name.endswith(".cs")}
-        self.assertEqual(tracked - listed, set(), "not on gui/window.sources")
+        self.assertEqual(tracked - listed, set(), "not on src/gui/window.sources")
         self.assertEqual(listed - tracked, set(), "listed but not tracked")
 
     def test_the_list_names_files_that_are_there_and_says_each_once(self):
@@ -46,18 +46,18 @@ class ManifestTests(unittest.TestCase):
         the whole point of there being one: csc takes its sources in the order given and the
         release is reproducible byte for byte, so the order is part of what is shipped - and
         an order written down twice is an order that can differ."""
-        script = (guiscan.ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
+        script = (guiscan.ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         self.assertIn("window.sources", script)
         for name in guiscan.manifest():
             with self.subTest(name):
-                self.assertNotIn(name.replace("gui/", "gui\\"), script)
+                self.assertNotIn(name.replace("src/gui/", "gui\\"), script)
         # v0.6.27: the launcher that was the exception, its own executable from its own source, is car-bin's Rust one.
         self.assertNotIn("McpLauncher", script)
 
     def test_nothing_else_repeats_the_list_either(self):
         """Sixteen Python sites spelled these four names to hand them to csc. One call now."""
         spelled = []
-        for folder in ("tests", "build"):
+        for folder in ("tests", "scripts/build"):
             for path in sorted((guiscan.ROOT / folder).glob("*.py")):
                 if path.name in ("guiscan.py", "test_guiscan.py", "measure_window.py"):
                     continue                     # the scanner, its test, and the one that
@@ -111,15 +111,15 @@ class SliceTests(unittest.TestCase):
         # v0.6.27-beta.4: nor SetupHandover.cs, the setup program's progress window (seat setupsmall, decision 5).
         self.assertEqual(sorted(set(guiscan.window_sources()) - set(holders)),
                          # (v0.6.23-v0.6.26: nor RuntimeChoice.cs, the reader the launchers shared; gone with the Python core.)
-                         ["gui/ChildTree.cs", "gui/SettingsRemove.cs", "gui/SetupHandover.cs", "gui/SetupStart.cs",
-                      "gui/WindowJson.cs"],
+                         ["src/gui/ChildTree.cs", "src/gui/SettingsRemove.cs", "src/gui/SetupHandover.cs", "src/gui/SetupStart.cs",
+                      "src/gui/WindowJson.cs"],
                          "the window sources that are not the form")
         for part in parts:
             with self.subTest(part.splitlines()[0].strip()[:40]):
                 self.assertIn("partial", part.splitlines()[0])
         with self.assertRaises(guiscan.ScanError):
             guiscan.type_body("SettingsForm")          # ambiguous without a source
-        self.assertTrue(guiscan.type_body("SettingsForm", "gui/Dashboard.cs"))
+        self.assertTrue(guiscan.type_body("SettingsForm", "src/gui/Dashboard.cs"))
 
     def test_a_missing_type_or_member_raises_rather_than_widening(self):
         """The whole point. The slices this replaces ended at the next occurrence of some
@@ -159,40 +159,40 @@ class SliceTests(unittest.TestCase):
         # version an update goes to; 72 with InstallerClock, the update's time limit less the Notes page's wait. 73 since
         # v0.6.17: HostApp, whether the program runs inside another app's private view of Windows and the way out. 74 since
         # v0.6.18: ChildTree, a one-shot bridge child ended with what it started, the watcher spared; 76 with SoftMenuDrop
-        # and SoftMenuLayer, a submenu and the card every right-click menu is drawn as (gui/SoftMenu.cs). 77 since v0.6.20:
-        # Mirror, the window mirrored for a language written right to left (gui/SoftMirror.cs). 78 with DesktopShortcut,
+        # and SoftMenuLayer, a submenu and the card every right-click menu is drawn as (src/gui/SoftMenu.cs). 77 since v0.6.20:
+        # Mirror, the window mirrored for a language written right to left (src/gui/SoftMirror.cs). 78 with DesktopShortcut,
         # whether this installation's shortcut is on the Desktop, for the setup window's box. 92 since v0.6.23: UiFaults, an exception
         # in a UI callback, and OwnProcess, this process's id asked of Windows once; and the twelve types of the motion and surface work.
         # 97 with RuntimeChoice (v0.6.23), which Python this installation runs under. 99 with the design audit's second round:
         # ListSwitchFeel, how Pending's switches answer the pointer and their calls, and SoftReveal, a part fading over its ground.
-        # 100 since v0.6.24: Shape, the squircle every rounded body is drawn with (gui/SoftShape.cs).
-        # 101 with EditMenu, a text box's right-click menu with Windows' own words (gui/SoftEdit.cs).
-        # 107 with the chrome (gui/SoftChrome.cs, no Windows title bar): ChromeLayout, Chrome, ChromeHost, DragThrough,
+        # 100 since v0.6.24: Shape, the squircle every rounded body is drawn with (src/gui/SoftShape.cs).
+        # 101 with EditMenu, a text box's right-click menu with Windows' own words (src/gui/SoftEdit.cs).
+        # 107 with the chrome (src/gui/SoftChrome.cs, no Windows title bar): ChromeLayout, Chrome, ChromeHost, DragThrough,
         # CaptionButton and SoftDialog.
-        # 109 with the window's own outer corner (gui/SoftWindowShape.cs): WindowShape and WindowCorner.
-        # 110 with GripThrough, a control giving that corner's resize band to the window (gui/SoftChrome.cs).
-        # 111 with VersionPill (v0.6.24-beta.2), the version's raised pill at the end of the page tabs (gui/SoftList.cs).
-        # 112 with FocusCues (the maintainer, 2026-11-16): focus rings for the keyboard only, the mouse hiding them (gui/SoftChrome.cs).
-        # 113 with DialogVeil (the maintainer, 2026-11-16): the veil over a dialog's owner while it is open (gui/SoftChrome.cs).
+        # 109 with the window's own outer corner (src/gui/SoftWindowShape.cs): WindowShape and WindowCorner.
+        # 110 with GripThrough, a control giving that corner's resize band to the window (src/gui/SoftChrome.cs).
+        # 111 with VersionPill (v0.6.24-beta.2), the version's raised pill at the end of the page tabs (src/gui/SoftList.cs).
+        # 112 with FocusCues (the maintainer, 2026-11-16): focus rings for the keyboard only, the mouse hiding them (src/gui/SoftChrome.cs).
+        # 113 with DialogVeil (the maintainer, 2026-11-16): the veil over a dialog's owner while it is open (src/gui/SoftChrome.cs).
         # 116 with the special eggs at the sixth press on the version (v0.6.24-beta.2, the maintainer, 2026-11-16): EggPick, which
-        # one, ConfettiBurst, the confetti's pieces, and ConfettiLayer, the window they fall in (gui/SoftEggs.cs).
+        # one, ConfettiBurst, the confetti's pieces, and ConfettiLayer, the window they fall in (src/gui/SoftEggs.cs).
         # 118 with the setup window's filled pages (v0.6.24-beta.3, the maintainer's option A): StepMark, the mark beside a
         # numbered point or a listed step, and InstallerRule, the hairline under each row of what is installed
-        # (gui/InstallerWindow.cs).
+        # (src/gui/InstallerWindow.cs).
         # 121 with the special days' eggs on the version (v0.6.24, the maintainer, 2026-11-18): IEggPainting, what the confetti's
-        # layer draws, DayEgg, a special day's own egg at the sixth press, and PillHint, the pill's hint (gui/SoftEggs.cs).
-        # 122 with DayGround (v0.6.24, W2): the window's ground on a special day, tinted, with the day's specks (gui/SoftDays.cs).
+        # layer draws, DayEgg, a special day's own egg at the sixth press, and PillHint, the pill's hint (src/gui/SoftEggs.cs).
+        # 122 with DayGround (v0.6.24, W2): the window's ground on a special day, tinted, with the day's specks (src/gui/SoftDays.cs).
         # 123 with StartMarks (the v0.6.24 final, L3): the start's steps to the first frame, written only when CODEX_AR_START_MARKS
-        # names a file (gui/SettingsApp.cs). Still 123 in v0.6.27: CoreExe, the core every start runs (gui/CoreExe.cs), in
+        # names a file (src/gui/SettingsApp.cs). Still 123 in v0.6.27: CoreExe, the core every start runs (src/gui/CoreExe.cs), in
         # RuntimeChoice's place, which went with the Python core.
         # 126 with the skeleton (v0.6.27-beta.2, seat skel): SkeletonWait, one wait's placeholder and its fade, ISkeletonFace,
-        # a control that draws it, and Skeleton, the shared sweep and its bars (gui/SoftSkeleton.cs).
+        # a control that draws it, and Skeleton, the shared sweep and its bars (src/gui/SoftSkeleton.cs).
         # 127 with HandOver (v0.6.27-beta.4, seat setupfin): the ask-then-look-then-start of a Dashboard, moved out of
-        # SettingsForm into gui/HostApp.cs so the setup program's Finish compiles it too.
+        # SettingsForm into src/gui/HostApp.cs so the setup program's Finish compiles it too.
         # 129 with the setup program's progress window (v0.6.27-beta.4, seat setupsmall, the maintainer's decision 5 of
         # 2026-12-10): InstallerHandover, what the window and codex-auto-resume-setup.exe say to each other
-        # (gui/InstallerFlow.cs), and SetupHandover, the window program's start of it (gui/SetupHandover.cs).
-        # 130 with SetupStart (v0.6.28-beta.2), the start of the setup program an update goes to (gui/SetupStart.cs).
+        # (src/gui/InstallerFlow.cs), and SetupHandover, the window program's start of it (src/gui/SetupHandover.cs).
+        # 130 with SetupStart (v0.6.28-beta.2), the start of the setup program an update goes to (src/gui/SetupStart.cs).
         self.assertEqual(len(set(declared)), 130, "the window's types")
         # v0.6.11: DashboardTools.cs, the Dashboard's own tools, an eleventh part in a twelfth source; and
         # SettingsOwn.cs, Custom... beside a drop-down's choices, a twelfth part in a thirteenth. v0.6.12:

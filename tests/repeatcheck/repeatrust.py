@@ -1,7 +1,7 @@
 """The Rust side's own past causes put back, each found by the general checks (v0.6.28, the fast check's part A).
 
 Each cause that a 24-hour run or the app in use found in the Rust core is put back into a scratch copy of the sources, behind a
-switch of its own (the variable CAR_PLANT), and the checks that repeat everything (rust/crates/car-harness/tests/repeat, both
+switch of its own (the variable CAR_PLANT), and the checks that repeat everything (src/rust/crates/car-harness/tests/repeat, both
 editions') must fail and name it. The repository is never changed and the copy is deleted with its folder; the build goes to
 a folder of its own that is kept, so a second run compiles only what changed.
 
@@ -24,22 +24,22 @@ ROOT = HERE.parents[1]
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 ASKED = '!std::env::var_os("CAR_PLANT").is_some_and(|plant| plant == "%s")'
 
-STANDARD, ADVANCED = ("rust", "car-harness"), ("advanced/rust", "car-adv")
+STANDARD, ADVANCED = ("src/rust", "car-harness"), ("src/advanced/rust", "car-adv")
 # Each cause: the workspace and test that meets it, what that run is told, the file, the text that is there once, what takes
 # its place (%s is the question whether the fault is off), and what the check must say.
 PLANTS = {
     # SQLite's default page cache of 2 MiB for the state, which fills as the state file grows.
     "state-cache": (STANDARD, "repeat_days", {"CAR_REPEAT_ONLY": "days", "CAR_REPEAT_DAYS": "2"},
-                    "rust/crates/car-store/src/session.rs", '    cap_page_cache(&connection, "main")?;\n',
+                    "src/rust/crates/car-store/src/session.rs", '    cap_page_cache(&connection, "main")?;\n',
                     '    if %s {\n        cap_page_cache(&connection, "main")?;\n    }\n', r"WRONG: sqlite"),
     # The same for the advanced edition's own state, attached to the core's connection.
     "attached-cache": (ADVANCED, "repeat_days", {"CAR_REPEAT_ONLY": "days", "CAR_REPEAT_DAYS": "2"},
-                       "rust/crates/car-store/src/ledger.rs", "        let _ = crate::session::cap_page_cache(connection, name);\n",
+                       "src/rust/crates/car-store/src/ledger.rs", "        let _ = crate::session::cap_page_cache(connection, name);\n",
                        "        if %s {\n            let _ = crate::session::cap_page_cache(connection, name);\n        }\n",
                        r"WRONG: sqlite"),
     # The app server's lines, every one kept.
     "said": (STANDARD, "repeat_engine", {"CAR_REPEAT_ONLY": "event-app-server-says"},
-             "rust/crates/car-codex/src/appserver/mod.rs", "    kept.drain(..extra);\n",
+             "src/rust/crates/car-codex/src/appserver/mod.rs", "    kept.drain(..extra);\n",
              "    if %s {\n        kept.drain(..extra);\n    }\n", r"kept: event-app-server-says.*car_codex::appserver::said"),
 }
 
@@ -104,7 +104,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--plant", action="append", choices=tuple(PLANTS))
     parser.add_argument("--edition", choices=("standard", "advanced"), help="the causes that edition's checks meet")
-    parser.add_argument("--target", type=Path, default=ROOT / "rust" / "target" / "repeatrust", help="the build's own folder")
+    parser.add_argument("--target", type=Path, default=ROOT / "src" / "rust" / "target" / "repeatrust", help="the build's own folder")
     options = parser.parse_args(argv)
     named = options.plant or [name for name, plant in PLANTS.items()
                               if options.edition is None or (plant[0] is ADVANCED) == (options.edition == "advanced")]

@@ -34,7 +34,7 @@ from codex_auto_resume import brand, l10n, settings
 from codex_auto_resume.brand.tokens import EDITION_INK  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")
@@ -1548,7 +1548,7 @@ class WindowThemeTests(unittest.TestCase):
                     self.assertEqual(note["text"], l10n.catalog(locale)["note.reopen_pending"])
                     self.assertGreater(note["width"], 0)
                     self.assertLessEqual(note["needed"], note["height"], "the note is cut off")
-                    # v0.6.20: a window written right to left is mirrored (gui/SoftMirror.cs): the buttons at the card's
+                    # v0.6.20: a window written right to left is mirrored (src/gui/SoftMirror.cs): the buttons at the card's
                     # left and the note right of them - beside them still.
                     if l10n.right_to_left(locale):
                         self.assertGreaterEqual(note["noteLeft"], note["rowRight"], "beside the buttons, not under them")
@@ -1605,7 +1605,7 @@ class ThemeSourceRuleTests(unittest.TestCase):
         # Every hand-written source of the window, by its repository-relative path. Named one by
         # one until v0.6.10-alpha, which meant a file split off Controls.cs left these rules -
         # no light colour drawn directly, no colour written as a literal - holding of the files
-        # that happened to be listed. `gui/Brand.cs` is left out because it is generated from
+        # that happened to be listed. `src/gui/Brand.cs` is left out because it is generated from
         # the Python palette and is the one place those colours legitimately are.
         self.sources = {name: guiscan.read(name) for name in guiscan.handwritten()}
 
@@ -1643,9 +1643,9 @@ class ThemeSourceRuleTests(unittest.TestCase):
 
     def test_no_hand_written_source_names_a_design(self):
         """v0.6.10. Which colours, check box, depth, glow, motion and corners a design has reaches the window from
-        brand/design.py and brand/tokens.py, generated into gui/Brand.cs (Brand.LookOf) by build/make_brand.py, so the
+        brand/design.py and brand/tokens.py, generated into src/gui/Brand.cs (Brand.LookOf) by scripts/build/make_brand.py, so the
         designs stay in step in the window as on every other surface. A design's name written as a string in the
-        window's own code is a choice made by hand beside the generated one - gui/SoftTheme.cs made it in ten branches
+        window's own code is a choice made by hand beside the generated one - src/gui/SoftTheme.cs made it in ten branches
         until v0.6.10's final - and fails here, in any case. Comments may name a design; code may not."""
         canary = '// "plain" in a comment\nif (Design == "classic" && dark) Say("Plain words", @"Plain");'
         self.assertEqual(design_names_written(canary), ["classic", "Plain"], "the scan reports what it is for")
@@ -1692,7 +1692,7 @@ class ThemeSourceRuleTests(unittest.TestCase):
         for name, text in self.sources.items():
             with self.subTest(name):
                 self.assertEqual(self.code(text).count("HighContrastOn ="),
-                                 1 if name in ("gui/SoftTheme.cs", "gui/WindowRender.cs") else 0)
+                                 1 if name in ("src/gui/SoftTheme.cs", "src/gui/WindowRender.cs") else 0)
         self.assertIn(render, guiscan.member_body("SettingsForm", "RenderFrames"))
         self.assertEqual(self.code(guiscan.read("WindowRender.cs")).count(render), 1)
         render_code = guiscan.read("WindowRender.cs")

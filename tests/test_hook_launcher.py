@@ -10,8 +10,8 @@ passes (exit 0, nothing written) when nothing is installed, when the handler fai
 bound - what v0.6.26's C# launcher did against its stand-in interpreter. It is not in an archive yet: the capability is
 hidden until MHK, M4 and M4B pass, and shipping it waits for that, with the maintainer's review.
 
-The built half runs the launcher cargo built (advanced/rust/target/{release,debug}); it is skipped, by name, where neither
-is there (`cargo build -p car-adv-bin` in advanced/rust makes it).
+The built half runs the launcher cargo built (src/advanced/rust/target/{release,debug}); it is skipped, by name, where neither
+is there (`cargo build -p car-adv-bin` in src/advanced/rust makes it).
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CRATE = ROOT / "advanced" / "rust" / "crates" / "car-adv-bin"
+CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-bin"
 SOURCE = CRATE / "src" / "hook_launcher.rs"
 MAIN = CRATE / "src" / "bin" / "hook.rs"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
@@ -35,7 +35,7 @@ EXE = "codex-auto-resume-hook.exe"
 
 def built() -> Path | None:
     for profile in ("release", "debug"):
-        found = ROOT / "advanced" / "rust" / "target" / profile / EXE
+        found = ROOT / "src" / "advanced" / "rust" / "target" / profile / EXE
         if found.is_file():
             return found
     return None
@@ -72,8 +72,8 @@ class SourceTests(unittest.TestCase):
         self.main = MAIN.read_text(encoding="utf-8").replace("\r\n", "\n")
 
     def test_the_c_sharp_launcher_is_gone_and_the_standard_workspace_has_none(self):
-        self.assertFalse((ROOT / "gui" / "HookLauncher.cs").exists())
-        for path in (ROOT / "rust").rglob("*"):
+        self.assertFalse((ROOT / "src" / "gui" / "HookLauncher.cs").exists())
+        for path in (ROOT / "src" / "rust").rglob("*"):
             if "target" in path.parts or not path.is_file() or path.suffix not in (".rs", ".toml"):
                 continue
             with self.subTest(str(path.relative_to(ROOT))):
@@ -108,7 +108,7 @@ class SourceTests(unittest.TestCase):
 
 
 @unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
-@unittest.skipUnless(built(), "codex-auto-resume-hook.exe is not built (cargo build -p car-adv-bin in advanced/rust)")
+@unittest.skipUnless(built(), "codex-auto-resume-hook.exe is not built (cargo build -p car-adv-bin in src/advanced/rust)")
 class BuiltTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

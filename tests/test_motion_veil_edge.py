@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -24,13 +24,13 @@ PENDING = {"locale": "en", "page": "pending", "light": 0, "selected": {"pending"
 
 
 def light_veil() -> tuple:
-    """The product's veil at its fullest in light (gui/SoftChrome.cs DialogVeil): 20 % of the theme's ink."""
+    """The product's veil at its fullest in light (src/gui/SoftChrome.cs DialogVeil): 20 % of the theme's ink."""
     from codex_auto_resume import brand
     return int(round(255 * 0.20)), tuple(brand.rgb(brand.palette("light", "soft")["ink"]))
 
 
 def veiled(under: int, ink: int, alpha: int) -> int:
-    """gui/WindowRender.cs Veiled: one channel under the veil's ink at `alpha`."""
+    """src/gui/WindowRender.cs Veiled: one channel under the veil's ink at `alpha`."""
     return (ink * alpha + under * (255 - alpha) + 127) // 255
 
 

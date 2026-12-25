@@ -98,7 +98,8 @@ program it only starts: there, in the folder it is in, run `cmd /c .\CodexAutoRe
 which waits, shows its lines and leaves its exit code in `$LASTEXITCODE`. `winget`, a `.cmd` script and `cmd /c` wait for it as they are. The
 same switch works on the archive's `Install.cmd` and `Uninstall.cmd`, and the setup program does not wait for Enter
 when it stops. From v0.6.29, installing again without the setup window over settings an uninstall kept leaves **Run at
-Windows sign-in** off if it was off then. A first installation still turns it on.
+Windows sign-in** off if it was off then. If removal stopped partway through deleting program files, installing
+again starts the watcher and restores your saved sign-in choice. A first installation still turns it on.
 
 The setup window can add a shortcut on your Desktop, which opens what the Start Menu entry opens: *Add a shortcut to
 the desktop*, on the last page - Finish, once the installation is made, as an ordinary installer has it - off unless you
@@ -704,7 +705,7 @@ Pending's list until it acts (a queued message is scheduled from that page's car
 of yours: the reply shows
 once its turn ends ("in progress" until then), approvals are still answered in Codex, and a message written while
 the usage limit is full waits and goes when it resets. Their code is left
-out of the standard edition's archive, and `build/edition_audit.py` proves from the archive's own
+out of the standard edition's archive, and `scripts/build/edition_audit.py` proves from the archive's own
 bytes, in every release build, that none of it is there. An installation updates within its edition;
 moving to the other is a reinstall. The [roadmap](ROADMAP.md) says what each has, and what is still
 to come. [EDITIONS.md](EDITIONS.md) says what each edition is and what each capability does, and
@@ -714,7 +715,7 @@ The advanced edition's state is the one exception to *a second state database*: 
 on, what each has spent and what it did, the choices and the rules a person set for the capabilities
 that have them, which capability took up which interruption, the samples of failures nothing
 classified, the reset rules and - until it is sent - the words of a message written for a reset are kept in `config/advanced/advanced.sqlite`, apart from the watcher's own state, so nothing in the standard edition's database changes for it
-(`advanced/tests/test_advanced_state.py`). It exists only in the advanced edition, and is made
+(`src/advanced/tests/test_advanced_state.py`). It exists only in the advanced edition, and is made
 there only when something in it is first turned on or changed; the standard edition never creates
 it, and `Uninstall.cmd -Purge` removes it with the rest of `config\`.
 
@@ -989,10 +990,10 @@ Measurements MP1 to MP3, that the Codex app shows the panel there as it should, 
 ## Running it from source
 
 For development, or if you would rather build it yourself. From v0.6.27 the product is built from
-Rust - the core in `rust/`, and the advanced edition's in `advanced/rust/` - and C#, the watcher's host,
-the settings window and the setup window in `gui/`. Its programs are not run from the checkout: the core
+Rust - the core in `src/rust/`, and the advanced edition's in `src/advanced/rust/` - and C#, the watcher's host,
+the settings window and the setup window in `src/gui/`. Its programs are not run from the checkout: the core
 finds its data where an installation puts it, `app\bin\` beside `app\src\codex_auto_resume\`, so what
-you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `rust/rust-toolchain.toml`,
+you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `src/rust/rust-toolchain.toml`,
 with the Visual Studio C++ build tools for its `x86_64-pc-windows-msvc` target; the C# compiler that comes
 with Windows' .NET Framework; and Python for the build scripts (CI uses 3.14.10). From Git Bash, as CI
 builds the standard edition:
@@ -1000,9 +1001,9 @@ builds the standard edition:
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/rust_release.py --edition standard --version X.Y.Z --setup
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 
 That writes the archive and its setup program under `build/dist/rust/`; install it as a downloaded one, with
@@ -2029,7 +2030,7 @@ the newest release of its line there is, so the source is always tested on the n
 workflow builds the Rust core and runs the same suite on it (`tests/rustdiff/rust_lanes.py`), the advanced
 edition's own tests file by file against the Python engine, beside the Rust workspaces' own checks - `cargo fmt --check`,
 `cargo clippy`, `cargo test` and `cargo deny` - and the installer's proofs on scratch folders. The Rust
-workspaces' own tests run with `cargo test --locked` in `rust/` and in `advanced/rust/`.
+workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/advanced/rust/`.
 
 There is also an opt-in live check against your real environment. It verifies binary discovery,
 app pairing, loaded-state classification, and usage reading. It sends no message to any

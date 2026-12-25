@@ -18,7 +18,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ["advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("codex/swap", "measure", "codex/restart")]
+FOLLOWED = ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("codex/swap", "measure", "codex/restart")]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FAMILIES = ("diffs_advaccount_swap", "test_other_engines")

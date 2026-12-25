@@ -1,9 +1,9 @@
 r"""v0.6.27 betas, the maintainer's audit answer O4: while CAR_NO_POWER_ACTION is set for the program, the core's `power-action`
 offers no action, each with the reason `no_power_action` - and the Dashboard's power card says so in one line, as it says
-an account without the privilege once for all three (gui/SettingsPower.cs, ShowPower).
+an account without the privilege once for all three (src/gui/SettingsPower.cs, ShowPower).
 
 The source half reads the window with guiscan; the words half holds the key in every catalog the product ships - the
-Python's catalogs and the Rust core's (rust/crates/car-words/locales, where seat catjson moved it from car-words' beta.rs),
+Python's catalogs and the Rust core's (src/rust/crates/car-words/locales, where seat catjson moved it from car-words' beta.rs),
 the same sentence in each language, never English left in another; the built half compiles the real window, never shown and asking no bridge
 (it is audited), and drives the card through the answer the Rust core gives with the variable set, in English and in
 Korean. A module of its own: test_gui_power_action is v0.6.26's, kept as the tag has it.
@@ -25,7 +25,7 @@ KEY = "power.unavailable.no_power_action"
 REASON = "no_power_action"
 ENGLISH = ("Nothing is offered: CAR_NO_POWER_ACTION is set for this program, so it never puts this PC to sleep or shuts it "
            "down.")
-RUST_LOCALES = ROOT / "rust" / "crates" / "car-words" / "locales"
+RUST_LOCALES = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 
 
 def show_power() -> str:

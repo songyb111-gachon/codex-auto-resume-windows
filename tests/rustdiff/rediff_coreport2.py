@@ -31,7 +31,7 @@ STOOD_FOR = ["src/codex_auto_resume/commands/status.py", "src/codex_auto_resume/
              "src/codex_auto_resume/win/inventory.py", "src/codex_auto_resume/win/authenticode.py",
              "src/codex_auto_resume/notifier.py", "src/codex_auto_resume/notice_uris.py",
              "src/codex_auto_resume/control/poweraction.py", "src/codex_auto_resume/ui/tray/dashboard.py",
-             "src/codex_auto_resume/logbook.py", "build/install/install.ps1"]
+             "src/codex_auto_resume/logbook.py", "src/setup/python/install.ps1"]
 
 
 def main(argv=None) -> int:

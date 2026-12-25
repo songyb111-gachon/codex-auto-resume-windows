@@ -1,17 +1,17 @@
 """The advanced window is the standard one with the overlay compiled after it, and the standard
 window holds nothing of the points the overlay plugs into.
 
-Core C# declares `partial void` methods on SettingsForm (gui/Dashboard.cs) where the advanced
+Core C# declares `partial void` methods on SettingsForm (src/gui/Dashboard.cs) where the advanced
 window joins, and calls them. C# removes a partial method that has no body, calls included, so
 the standard executable is meant to be the very file it would be without the declarations and the
 calls. That is measured here with the in-box compiler rather than taken from the language's
 specification: once on a program small enough to read, and once on the window itself, built by
-build/make_gui.ps1 from a copy of its sources and from the same copy with every point cut out.
+scripts/build/make_gui.ps1 from a copy of its sources and from the same copy with every point cut out.
 
 The advanced window is built from that copy too, with a probe listed on its overlay in place of
-the real one's sources (the Advanced features page, which the advanced/tests/test_advanced_page_*.py
+the real one's sources (the Advanced features page, which the src/advanced/tests/test_advanced_page_*.py
 modules build and hold): the probe's names and strings are in the advanced executable, none of them are
-in the standard one, and build/edition_audit.py's check (d) reads the two the same way.
+in the standard one, and scripts/build/edition_audit.py's check (d) reads the two the same way.
 
 GUI test module: compiles real executables, so it runs on its own.
 """
@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # guiscan lives next to this file
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -139,30 +139,30 @@ class PointTests(unittest.TestCase):
 
     def test_the_standard_window_declares_the_points_and_gives_none_a_body(self):
         found = points()
-        self.assertEqual(found, {"DashboardBuilt": "gui/Dashboard.cs", "SnapshotApplied": "gui/Dashboard.cs",
-                                 "PendingBuilt": "gui/Dashboard.cs", "ArgumentParsed": "gui/Dashboard.cs",
-                                 "ReopenArgumentsWritten": "gui/Dashboard.cs", "CellsWritten": "gui/Dashboard.cs",
-                                 "RenderStateNamed": "gui/Dashboard.cs",
+        self.assertEqual(found, {"DashboardBuilt": "src/gui/Dashboard.cs", "SnapshotApplied": "src/gui/Dashboard.cs",
+                                 "PendingBuilt": "src/gui/Dashboard.cs", "ArgumentParsed": "src/gui/Dashboard.cs",
+                                 "ReopenArgumentsWritten": "src/gui/Dashboard.cs", "CellsWritten": "src/gui/Dashboard.cs",
+                                 "RenderStateNamed": "src/gui/Dashboard.cs",
                                  # v0.6.19 (the maintainer's decision of 2026-10-24).
-                                 "UsageAsked": "gui/Dashboard.cs", "UsageNoted": "gui/Dashboard.cs",
+                                 "UsageAsked": "src/gui/Dashboard.cs", "UsageNoted": "src/gui/Dashboard.cs",
                                  # and Pending as one list.
-                                 "ListRowsJoined": "gui/Dashboard.cs", "PendingButtonsBuilt": "gui/Dashboard.cs",
-                                 "HistoryButtonsBuilt": "gui/Dashboard.cs", "PendingButtonsUpdated": "gui/Dashboard.cs",
-                                 "HistoryButtonsUpdated": "gui/Dashboard.cs", "EditionRowOpened": "gui/Dashboard.cs",
+                                 "ListRowsJoined": "src/gui/Dashboard.cs", "PendingButtonsBuilt": "src/gui/Dashboard.cs",
+                                 "HistoryButtonsBuilt": "src/gui/Dashboard.cs", "PendingButtonsUpdated": "src/gui/Dashboard.cs",
+                                 "HistoryButtonsUpdated": "src/gui/Dashboard.cs", "EditionRowOpened": "src/gui/Dashboard.cs",
                                  # and History's one Clear history.
-                                 "ClearHistoryPressed": "gui/Dashboard.cs",
+                                 "ClearHistoryPressed": "src/gui/Dashboard.cs",
                                  # v0.6.20: the header's light while a chat message is on its way.
-                                 "HeroTold": "gui/Dashboard.cs",
+                                 "HeroTold": "src/gui/Dashboard.cs",
                                  # v0.6.22: what the Overview keeps under its rows of cards.
-                                 "OverviewRoomAsked": "gui/Dashboard.cs",
+                                 "OverviewRoomAsked": "src/gui/Dashboard.cs",
                                  # v0.6.23: the edition's page made ready ahead of its first visit, as the standard ones.
-                                 "EditionPageNamed": "gui/Dashboard.cs", "EditionPageFor": "gui/Dashboard.cs",
+                                 "EditionPageNamed": "src/gui/Dashboard.cs", "EditionPageFor": "src/gui/Dashboard.cs",
                                  # v0.6.23 (perffix): the steps that page is built ahead in.
-                                 "EditionPageSteps": "gui/Dashboard.cs",
+                                 "EditionPageSteps": "src/gui/Dashboard.cs",
                                  # v0.6.24 final (J9): the tabs whose room the row keeps until it is known whether they show.
-                                 "TabsHeld": "gui/Dashboard.cs",
+                                 "TabsHeld": "src/gui/Dashboard.cs",
                                  # v0.6.27-beta.2 (seat tl): the Timeline's line written from one event of the journal.
-                                 "TimelineLineWritten": "gui/Dashboard.cs"})
+                                 "TimelineLineWritten": "src/gui/Dashboard.cs"})
         # No other shape of partial method: one with a body in a standard source would be
         # compiled into the standard window, which is the whole thing this rules out.
         whole = guiscan.whole()
@@ -195,10 +195,10 @@ class PointTests(unittest.TestCase):
 
 
 def copy_window(target: Path) -> Path:
-    """What build/make_gui.ps1 reads to build the window, copied as it is."""
-    shutil.copytree(ROOT / "gui", target / "gui")
-    for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
-                 "build/normalize_pe.py", "build/gui_stamp.py", "advanced/gui/window.sources"):
+    """What scripts/build/make_gui.ps1 reads to build the window, copied as it is."""
+    shutil.copytree(ROOT / "src" / "gui", target / "src" / "gui")
+    for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "scripts/build/make_gui.ps1",
+                 "scripts/build/normalize_pe.py", "scripts/build/gui_stamp.py", "src/advanced/gui/window.sources"):
         (target / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target / name)
     return target
@@ -208,7 +208,7 @@ def cut_points(root: Path) -> int:
     """Every point's declaration and call taken out of the copy; how many lines went."""
     names = set(points())
     cut = 0
-    for source in sorted((root / "gui").glob("*.cs")):
+    for source in sorted((root / "src" / "gui").glob("*.cs")):
         data = source.read_bytes().decode("utf-8")
         kept = []
         for line in data.splitlines(keepends=True):
@@ -223,7 +223,7 @@ def cut_points(root: Path) -> int:
 
 def make_gui(root: Path, *arguments: str) -> subprocess.CompletedProcess:
     return subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                           "-File", str(root / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
+                           "-File", str(root / "scripts" / "build" / "make_gui.ps1"), "-Root", str(root), *arguments],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
 
 
@@ -238,20 +238,20 @@ foreach ($path in @($env:CAR_STANDARD, $env:CAR_ADVANCED)) {
 
 @unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
 class WindowTests(unittest.TestCase):
-    """The window itself, built three ways by build/make_gui.ps1: standard, standard with every
+    """The window itself, built three ways by scripts/build/make_gui.ps1: standard, standard with every
     point cut out, and advanced with a probe on the overlay."""
 
     @classmethod
     def setUpClass(cls):
         cls.work = Path(tempfile.mkdtemp(prefix="edition-window-"))
         root = copy_window(cls.work / "root")
-        (root / "advanced" / "gui" / "Probe.cs").write_text(PROBE, encoding="utf-8")
+        (root / "src" / "advanced" / "gui" / "Probe.cs").write_text(PROBE, encoding="utf-8")
         # The probe in place of the overlay's own sources, which give the same points bodies of their own; the
         # overlay's words and its one group stay as they are.
-        overlay = root / "advanced" / "gui" / "window.sources"
+        overlay = root / "src" / "advanced" / "gui" / "window.sources"
         kept = [line for line in overlay.read_text(encoding="utf-8").splitlines()
                 if not line.strip() or line.lstrip().startswith(("#", "["))]
-        overlay.write_text("\n".join(kept + ["advanced/gui/Probe.cs"]) + "\n", encoding="utf-8")
+        overlay.write_text("\n".join(kept + ["src/advanced/gui/Probe.cs"]) + "\n", encoding="utf-8")
         cut = copy_window(cls.work / "cut")
         cls.cut_lines = cut_points(cut)
         cls.runs = [make_gui(root, "-Out", str(cls.work / "standard")),
@@ -266,7 +266,7 @@ class WindowTests(unittest.TestCase):
     def setUp(self):
         for run in self.runs:
             if run.returncode != 0:
-                self.fail("build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
+                self.fail("scripts/build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
         self.standard = (self.work / "standard" / WINDOW).read_bytes()
         self.advanced = (self.advanced_folder / WINDOW).read_bytes()
 
@@ -297,7 +297,7 @@ class WindowTests(unittest.TestCase):
 
     def test_the_audit_reads_the_two_windows_the_same_way(self):
         tree = edition_audit.Inventory.build(
-            {"advanced/gui/Probe.cs": PROBE.encode("utf-8")}, (),
+            {"src/advanced/gui/Probe.cs": PROBE.encode("utf-8")}, (),
             [(ROOT / name).read_text(encoding="utf-8") for name in guiscan.tracked() if name.endswith(".cs")])
         self.assertIn("EditionProbe", tree.window)
         self.assertIn("the advanced window was built", tree.literals)
@@ -310,7 +310,7 @@ class WindowTests(unittest.TestCase):
     def test_the_advanced_run_builds_its_window_alone_in_its_own_folder(self):
         """And the standard run its own, since v0.6.27: the launcher is car-bin's, built by cargo and placed by the standard
         run alone (one file for both editions, unstamped: cargo's build is reproducible); the standard run also builds the
-        watcher host (gui/host.sources) beside its window, and the advanced run does not."""
+        watcher host (src/gui/host.sources) beside its window, and the advanced run does not."""
         self.assertEqual(sorted(path.name for path in self.advanced_folder.iterdir()),
                          [WINDOW, WINDOW + ".VersionInfo.cs", WINDOW + ".stamp"])
         host = "CodexAutoResume.exe"

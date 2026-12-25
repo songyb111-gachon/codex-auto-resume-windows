@@ -77,22 +77,22 @@ jobs:
         # tests/test_workflow_privilege.py YamlShapeTests parses every workflow with it; nothing shipped imports it.
         run: python -m pip install PyYAML==6.0.3
 
-      # build/make_gui.ps1's standard run places car-bin's MCP launcher from the standard Rust workspace's release build,
+      # scripts/build/make_gui.ps1's standard run places car-bin's MCP launcher from the standard Rust workspace's release build,
       # as test.yml's lanes made it until beta.3: kept by the cache under the digest of what it is built from.
       - name: Restore the MCP launcher make_gui places
         id: launcher
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            rust/target/release/codex-auto-resume-mcp.exe
-            rust/target/release/codex-auto-resume-mcp.d
-          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**', '.codex-plugin/plugin.json') }}
+            src/rust/target/release/codex-auto-resume-mcp.exe
+            src/rust/target/release/codex-auto-resume-mcp.d
+          key: mcp-launcher-${{ hashFiles('src/rust/Cargo.toml', 'src/rust/Cargo.lock', 'src/rust/rust-toolchain.toml', 'src/rust/.cargo/config.toml', 'src/rust/tools/rustflags.sh', 'src/rust/crates/**', '.codex-plugin/plugin.json') }}
 
       - name: Build the MCP launcher make_gui places where the cache has none
         shell: bash
         run: |
-          if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; then exit 0; fi
-          cd rust
+          if [ ! -f src/rust/Cargo.toml ] || [ -f src/rust/target/release/codex-auto-resume-mcp.exe ]; then exit 0; fi
+          cd src/rust
           rustup toolchain install
           . tools/rustflags.sh release
           cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp
@@ -102,8 +102,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            rust/target/release/codex-auto-resume-mcp.exe
-            rust/target/release/codex-auto-resume-mcp.d
+            src/rust/target/release/codex-auto-resume-mcp.exe
+            src/rust/target/release/codex-auto-resume-mcp.d
           key: ${{ steps.launcher.outputs.cache-primary-key }}
 
       - name: Run the lane on the Python core, this part
@@ -116,7 +116,7 @@ jobs:
           CODEX_AR_EDITION: ${{ matrix.edition }}
           # The advanced lane's one live WMI test and its app-server schema, as test.yml's advanced lane set them.
           CODEX_AR_LIVE_WMI: ${{ matrix.edition == 'advanced' && '1' || '' }}
-          CODEX_AR_SCHEMA_DIR: ${{ matrix.edition == 'advanced' && format('{0}/advanced/tests/data/app-server-schema', github.workspace) || '' }}
+          CODEX_AR_SCHEMA_DIR: ${{ matrix.edition == 'advanced' && format('{0}/src/advanced/tests/data/app-server-schema', github.workspace) || '' }}
           CAR_NO_POWER_ACTION: "1"
           CAR_NO_REAL_ENGINE: "1"
           CAR_NO_REAL_POWER: "1"

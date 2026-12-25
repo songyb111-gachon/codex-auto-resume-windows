@@ -186,9 +186,9 @@ class RunningProgramTests(unittest.TestCase):
 class ServeTests(unittest.TestCase):
     def test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): controlcli.sweep_soon and serve are patched, which the Rust bridge never calls;
-        # the Rust twin is rust/crates/car-bin/tests/bridge_set_aside.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/bridge_set_aside.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/bridge_set_aside.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/bridge_set_aside.rs")
         with tempfile.TemporaryDirectory() as folder:
             home = str(Path(folder) / "home")
             with patch.object(controlcli, "sweep_soon") as soon, \
@@ -207,7 +207,7 @@ class ServeTests(unittest.TestCase):
     def test_the_window_starts_its_bridge_through_main_with_serve(self):
         """v0.6.27: through the core's bridge role, `codex-auto-resume.exe bridge serve` - controlcli.main(["serve"]) in
         car-bin (`roles::bridge`), whose serve the sweep is the watcher's beside (S5.2)."""
-        source = (Path(__file__).resolve().parents[1] / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "src" / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
         self.assertIn("info.FileName = once.Core;", source)
         self.assertIn('info.Arguments = "bridge serve";', source)
 

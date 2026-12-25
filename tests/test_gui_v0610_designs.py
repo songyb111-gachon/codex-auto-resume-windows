@@ -595,7 +595,7 @@ class DesignSourceRuleTests(unittest.TestCase):
             code = "\n".join(line for line in guiscan.read(name).splitlines() if not line.lstrip().startswith("//"))
             with self.subTest(name):
                 self.assertEqual(re.findall(r"\b(?:LightStill|ControlsStill|Look\.Breathes|Look\.Glides)\b", code), [])
-        generated = (guiscan.ROOT / "gui" / "Brand.cs").read_text(encoding="utf-8")
+        generated = (guiscan.ROOT / "src" / "gui" / "Brand.cs").read_text(encoding="utf-8")
         for rule in ("DesignBreathes", "DesignGlides", "Breathes", "Glides"):
             self.assertNotRegex(generated, r"\b%s\b" % rule)
 

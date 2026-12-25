@@ -77,7 +77,7 @@ def main(argv=None) -> int:
                                 *([] if args.no_build else ["--build"]), "--reference", tag,
                                 "--reference-python", "bundled", *pattern], env=environment)
         results["car-bin programs"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--test",
-                                           "setup_link_programs"], cwd=ROOT / "rust", env=environment)
+                                           "setup_link_programs"], cwd=ROOT / "src" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

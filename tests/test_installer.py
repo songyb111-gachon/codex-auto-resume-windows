@@ -22,7 +22,7 @@ import zipfile
 from codex_auto_resume.store import SCHEMA_VERSION, Store, StoreError
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_DIR = ROOT / "build" / "install"
+INSTALL_DIR = ROOT / "src" / "setup" / "python"
 PS1 = INSTALL_DIR / "install.ps1"
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 JOURNAL = ".codex-auto-resume-install-journal.json"
@@ -981,7 +981,7 @@ class PayloadRootTests(unittest.TestCase):
 
     def test_it_is_the_list_the_release_build_puts_there(self):
         # Two lists of the same thing in two languages. They drift.
-        build = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        build = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         self.assertIn('GUI_EXE = "CodexAutoResumeSettings.exe"', build)
         self.assertIn('stage / "payload" / GUI_EXE', build)
         self.assertIn('stage / "payload" / "codex-auto-resume.ico"', build)
@@ -1112,7 +1112,7 @@ class OutputEncodingTests(unittest.TestCase):
                 self.assertIn(self.WORD, self.through(self.setting(script)[0]))
 
     def test_the_dashboard_reads_the_bootstrap_as_utf8(self):
-        source = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         body = source[source.index("string StartBootstrap("):]
         body = body[:body.index("Process.Start(info)")]
         self.assertIn("info.StandardOutputEncoding = Encoding.UTF8;", body)

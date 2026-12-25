@@ -7,10 +7,10 @@ as the word its own reopen writes (`--page=<name>`, PageArgument), on both ways 
 
 * the bootstrap installed it and this window opens the new one itself (OpenNewDashboard's start), and
 * the release's own setup program installed it (the handover) and opens the new one as it ends: the page goes through
-  the bootstrap's environment, CODEX_AUTO_RESUME_UPDATING_PAGE, which rust/crates/car-bin's open_dashboard checks
+  the bootstrap's environment, CODEX_AUTO_RESUME_UPDATING_PAGE, which src/rust/crates/car-bin's open_dashboard checks
   against the window's pages (its Rust tests: page_word, setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on).
 
-Read from gui/*.cs through guiscan; nothing is built or started.
+Read from src/gui/*.cs through guiscan; nothing is built or started.
 """
 from __future__ import annotations
 
@@ -46,12 +46,12 @@ class UpdateReopensOnPageTests(unittest.TestCase):
     def test_the_new_dashboard_this_window_opens_is_started_on_the_page(self):
         body = squeeze(guiscan.member_body(FORM, "OpenNewDashboard"))
         self.assertRegex(guiscan.whole(), r"static bool OpenNewDashboard\(string root, string page\)")
-        # Asked, looked, then started (HandOver.OpenOnce, gui/HostApp.cs) - with the page.
+        # Asked, looked, then started (HandOver.OpenOnce, src/gui/HostApp.cs) - with the page.
         self.assertIn("return HandOver.OpenOnce(exe, root, page);", body)
         once = squeeze(guiscan.member_body("HandOver", "OpenOnce"))
         self.assertIn("OpenOnce(string exe, string directory, string arguments)", guiscan.whole())
         self.assertIn("HostApp.StartInFront(exe, arguments, directory)", once)
-        self.assertIn("HandOver.OpenOnce(exe, home, null);", (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8"))
+        self.assertIn("HandOver.OpenOnce(exe, home, null);", (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8"))
         for member in ("InstallUpdate", "InstallPick"):
             with self.subTest(member=member):
                 self.assertIn("OpenNewDashboard(root, PageArgument())", squeeze(guiscan.member_body(FORM, member)))
@@ -70,7 +70,7 @@ class UpdateReopensOnPageTests(unittest.TestCase):
     def test_the_window_and_the_setup_program_name_the_same_variable(self):
         window = re.search(r'const string UpdatingPageVariable = "([A-Z_]+)";', guiscan.whole())
         setup = re.search(r'pub const UPDATING_PAGE: &str = "([A-Z_]+)";',
-                          (ROOT / "rust" / "crates" / "car-bin" / "src" / "lib.rs").read_text(encoding="utf-8"))
+                          (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "lib.rs").read_text(encoding="utf-8"))
         self.assertIsNotNone(window)
         self.assertIsNotNone(setup)
         self.assertEqual(window.group(1), setup.group(1))

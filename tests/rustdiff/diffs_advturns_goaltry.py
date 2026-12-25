@@ -10,7 +10,7 @@ after a take-back). Every step, the calls the fakes were asked and the journal o
 `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of intended.json names the case and both
 sides still answer what it says, DIFFER otherwise. Every other table of advanced.sqlite must be equal.
 
-The beta's side runs with the world's `try` seam (advanced/rust/crates/car-adv/examples/advturns/world.rs
+The beta's side runs with the world's `try` seam (src/advanced/rust/crates/car-adv/examples/advturns/world.rs
 `goal_world_in`): M2b as the route's word over the scenario's measurements, the app's hold, the Codex in force and the
 tries' own file in the scenario's home - the three seams v0.6.26's world does not have. Without `try` the world is the
 plain one, so every other advturns scenario still sees the reference's calls (a mutation of this file's families: the

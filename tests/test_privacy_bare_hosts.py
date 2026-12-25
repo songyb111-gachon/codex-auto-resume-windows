@@ -7,10 +7,10 @@ sentence's letter forbids. Now a host written as a name is looked for as well, a
 reason to name stand: GitHub's, python.org's, ChatGPT's (pinned, handed to Codex), the Windows `chcp.com`, Microsoft's
 manifest schemas and documentation, and, in the advanced edition's package, the courier's two.
 
-What is read (`shipped_files`, the fourth audit's D4 and E7): the trees build/make_release.py puts in an archive, by its
+What is read (`shipped_files`, the fourth audit's D4 and E7): the trees scripts/build/make_release.py puts in an archive, by its
 own lists (APP_TREES, of assets only SHIPPED_ASSETS, ADVANCED_TREES, APP_SOURCES - `.mcp.json`'s source,
-build/plugin-mcp.json - and the launcher's build/install/), every file of scripts/ as before, and the sources compiled
-into what ships: the window's (gui/, advanced/gui/) and the setup program's (build/setup/). The URL test and the
+scripts/build/plugin-mcp.json - and the launcher's src/setup/python/), every file of scripts/ as before, and the sources compiled
+into what ships: the window's (src/gui/, src/advanced/gui/) and the setup program's (src/setup/window/). The URL test and the
 api.github.com pin of test_privacy_claims read the same set. The human-facing documents an archive carries (README.md
 and the docs APP_FILES names) are not read here: what they name - this repository, python.org, and the badges' pictures
 on img.shields.io in the README - is what PRIVACY discloses or a picture a viewer of the README fetches, and whether C3
@@ -41,7 +41,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "tests"), str(ROOT / "build")):
+for _path in (str(ROOT / "tests"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -101,17 +101,17 @@ codexautoresume.host""".split())
 # addresses at all - an assembly's version in the manifests and SoftCombo.cs, X.509's commonName OID in authenticode.py.
 IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 NO_HOST_ADDRESSES = frozenset(("127.0.0.1", "0.0.0.0"))
-NOT_ADDRESSES = {"1.0.0.0": ("build/setup/setup.manifest", "gui/app.manifest", "gui/host.manifest"), "4.0.0.0": ("gui/SoftCombo.cs",),
+NOT_ADDRESSES = {"1.0.0.0": ("src/setup/window/setup.manifest", "src/gui/app.manifest", "src/gui/host.manifest"), "4.0.0.0": ("src/gui/SoftCombo.cs",),
                  "2.5.4.3": ("src/codex_auto_resume/win/authenticode.py",),
                  # the advanced page's example of the web view's address from another device (as in test_privacy_claims)
-                 "192.168.0.2": ("advanced/gui/AdvancedExamples.cs",)}
+                 "192.168.0.2": ("src/advanced/gui/AdvancedExamples.cs",)}
 ALLOWED = re.compile(r"^(?:(?:api|raw|objects|release-assets)\.)?github(?:usercontent)?\.com$|^(?:www\.)?python\.org$"
                      r"|^chatgpt\.com$|^chcp\.com$|^agent-plugins\.org$|^(?:schemas|docs|learn)\.microsoft\.com$")
 COURIER_ONLY = re.compile(r"^(?:api\.telegram\.org|status\.openai\.com)$")
-ADVANCED = "advanced/src/"
+ADVANCED = "src/advanced/src/"
 # Of the shipped trees, besides make_release's: every file of scripts/ (read whole, as before), the launcher's, the
 # window's sources and the setup program's, which are compiled into what ships.
-COMPILED_OR_READ = ("scripts", "build/install", "gui", "advanced/gui", "build/setup", "advanced/src", "advanced/skills")
+COMPILED_OR_READ = ("scripts", "src/setup/python", "src/gui", "src/advanced/gui", "src/setup/window", "src/advanced/src", "src/advanced/skills")
 
 
 def shipped_files() -> list:
@@ -121,7 +121,7 @@ def shipped_files() -> list:
     for tree in make_release.APP_TREES:
         listed = make_release.LISTED_TREES.get(tree)
         if listed is None or tree == "scripts":
-            patterns.append(tree + "/*")
+            patterns.append(tree if tree in make_release.APP_FILES else tree + "/*")
         else:
             patterns.extend("%s/%s" % (tree, name) for name in listed)
     patterns.extend(source + "/*" for source, _placed in make_release.ADVANCED_TREES)
@@ -138,7 +138,7 @@ def shipped_files() -> list:
 
 def catalog_keys() -> frozenset:
     keys = set()
-    for catalog in ("src/codex_auto_resume/locales/en.json", "advanced/src/codex_auto_resume_advanced/locales/en.json"):
+    for catalog in ("src/codex_auto_resume/locales/en.json", "src/advanced/src/codex_auto_resume_advanced/locales/en.json"):
         keys.update(key.lower() for key in json.loads((ROOT / catalog).read_text(encoding="utf-8")))
     return frozenset(keys)
 
@@ -234,13 +234,13 @@ class BareHostTests(unittest.TestCase):
 
     def test_every_tree_that_ships_is_read(self):
         read = {str(path.relative_to(ROOT)).replace("\\", "/") for path in shipped_files()}
-        for wanted in ("gui/SoftTheme.cs", "advanced/gui/AdvancedPage.cs", ".codex-plugin/plugin.json",
-                       ".agents/plugins/marketplace.json", "build/plugin-mcp.json", "build/setup/Setup.cs",
-                       "build/install/install.ps1", "scripts/bootstrap.ps1", "src/codex_auto_resume/brand/days.py"):
+        for wanted in ("src/gui/SoftTheme.cs", "src/advanced/gui/AdvancedPage.cs", ".codex-plugin/plugin.json",
+                       ".agents/plugins/marketplace.json", "scripts/build/plugin-mcp.json", "src/setup/window/Setup.cs",
+                       "src/setup/python/install.ps1", "scripts/bootstrap.ps1", "src/codex_auto_resume/brand/days.py"):
             self.assertIn(wanted, read)
         self.assertTrue(any(name.startswith("skills/") for name in read))
-        self.assertTrue(any(name.startswith("advanced/skills/") for name in read))
-        self.assertTrue(any(name.startswith("advanced/src/") for name in read))
+        self.assertTrue(any(name.startswith("src/advanced/skills/") for name in read))
+        self.assertTrue(any(name.startswith("src/advanced/src/") for name in read))
 
     def test_every_code_name_is_still_somewhere(self):
         # An entry nothing names any more is taken out, so the list stays what the shipped files hold.

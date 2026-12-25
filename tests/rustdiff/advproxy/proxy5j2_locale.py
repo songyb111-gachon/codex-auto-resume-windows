@@ -3,7 +3,7 @@
 car-adv's surfaces resolve a page's `system` language (`_locale`) from the environment, as the reference's l10n reads
 its own process's: `CODEX_AUTO_RESUME_LANG`, then (after the Windows user's languages) LC_ALL, LC_MESSAGES and LANG.
 advserve is another process, started with the lane's environment, so a test that sets the override afterwards
-(build/advanced_shots.py `read_answers`, the Korean pictures) would be answered in advserve's language. Each request
+(scripts/build/advanced_shots.py `read_answers`, the Korean pictures) would be answered in advserve's language. Each request
 says the variables as the test has them now (`l10n_environ`, one line in pipe.py), and advserve hands them to car-adv's
 test seam `surfaces::with_environ` for that request (examples/advserve ops_proxy5j2.rs `with_environ_of`).
 """

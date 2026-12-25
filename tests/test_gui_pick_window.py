@@ -62,7 +62,7 @@ class SourceTests(unittest.TestCase):
         started = body("StartBootstrap")
         self.assertIn("if (Heard != null) info.EnvironmentVariables[InstallerProgress.Variable] = \"1\";", started)
         self.assertIn("else info.EnvironmentVariables.Remove(InstallerProgress.Variable);", started)
-        self.assertEqual(guiscan.read("gui/InstallerFlow.cs").count('internal const string Variable = '
+        self.assertEqual(guiscan.read("src/gui/InstallerFlow.cs").count('internal const string Variable = '
                                                                     '"CODEX_AUTO_RESUME_PROGRESS_LINES";'), 1)
 
     def test_pick_line_still_gets_the_whole_printed_text(self):
@@ -111,7 +111,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn('if (answer == "installed" && window.OpenDashboard && OpenNewDashboard(root, PageArgument()))', update)
 
     def test_the_window_names_it_an_install_of_another_version(self):
-        window = guiscan.read("gui/InstallerWindow.cs")
+        window = guiscan.read("src/gui/InstallerWindow.cs")
         self.assertIn(': flow.Another ? words.Say("installer.progress.another", "Installing another version")', window)
         self.assertIn('? words.Say("installer.done.installed_version", "Installed v{version}", "version", flow.Version)',
                       window)
@@ -126,7 +126,7 @@ class SourceTests(unittest.TestCase):
                 self.assertNotEqual(catalog["installer.done.installed_version"], catalog["installer.done.updated_to"])
 
     def test_the_bar_reads_the_picks_own_ask_line(self):
-        flow = guiscan.read("gui/InstallerFlow.cs")
+        flow = guiscan.read("src/gui/InstallerFlow.cs")
         self.assertIn('new Milestone("Asking api.github.com for this repository\'s whole list of releases", 0.05, "ask"),',
                       flow)
         bootstrap = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")

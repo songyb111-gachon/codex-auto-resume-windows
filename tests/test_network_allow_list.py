@@ -1,5 +1,5 @@
 """The advanced edition's network allow-list in one place (v0.6.19, plans/v0619-design/D-groundwork.md section 4):
-test_privacy_claims' two network tests read one constant, ADVANCED_NETWORK_MODULES - the paths under advanced/src/ that
+test_privacy_claims' two network tests read one constant, ADVANCED_NETWORK_MODULES - the paths under src/advanced/src/ that
 may reach the network - empty until a capability that does was built, and from the courier (v0.6.20,
 plans/v0619-design/D-courier.md) its package alone; and the standard archive's scan (src/, scripts/) can never be
 allowed anything through it.
@@ -20,9 +20,9 @@ if _HERE not in sys.path:
 
 import test_privacy_claims as claims  # noqa: E402
 
-COURIER = "advanced/src/codex_auto_resume_advanced/courier/"
+COURIER = "src/advanced/src/codex_auto_resume_advanced/courier/"
 # One line found in one shipped advanced file alone, standing in for a networking import or verb.
-ONLY_HERE = "advanced/src/codex_auto_resume_advanced/report/github.py"
+ONLY_HERE = "src/advanced/src/codex_auto_resume_advanced/report/github.py"
 LINE = r"^\s*from \.\.codex\.wmi_escape import _ExtendedLimits\b"
 REACHING = "test_exactly_one_shipped_file_reaches_the_network"
 
@@ -49,8 +49,8 @@ class AllowListTests(unittest.TestCase):
         with patch.object(claims, "ADVANCED_NETWORK_MODULES", frozenset({COURIER, ONLY_HERE, "src/", "scripts/"})):
             self.assertTrue(claims.network_allowed(COURIER + "push.py"))
             self.assertTrue(claims.network_allowed(ONLY_HERE))
-            self.assertFalse(claims.network_allowed("advanced/src/codex_auto_resume_advanced/courierx.py"))
-            self.assertFalse(claims.network_allowed("advanced/src/codex_auto_resume_advanced/report/flow.py"))
+            self.assertFalse(claims.network_allowed("src/advanced/src/codex_auto_resume_advanced/courierx.py"))
+            self.assertFalse(claims.network_allowed("src/advanced/src/codex_auto_resume_advanced/report/flow.py"))
             for standard in ("src/codex_auto_resume/notifier.py", "scripts/watcher_launcher.py"):
                 with self.subTest(standard):
                     self.assertFalse(claims.network_allowed(standard), "the standard archive is never allowed")

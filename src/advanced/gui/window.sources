@@ -1,0 +1,56 @@
+# ADVANCED-EDITION-CODE: in the advanced edition's build, never the standard one's.
+#
+# The advanced settings window's own sources: what its build compiles after every source
+# src/gui/window.sources names, one repository-relative path per line, in the order csc is given
+# them, under the one group `[advanced]`.
+#
+# The standard window is src/gui/window.sources and nothing else, and its build never reads this
+# file, so a type declared in a source listed here cannot reach the standard executable. No
+# source of the standard window names one either (src/advanced/tests/test_advanced_package.py).
+#
+# The Dashboard's Advanced features page, which joins the standard window through the `partial void`
+# points src/gui/Dashboard.cs declares (DashboardBuilt, SnapshotApplied, PendingBuilt), its Keep it on and Send
+# now cards (v0.6.14), its watch log - what a watched capability would have done (v0.6.14) - the reset
+# actions' rules on it and on Pending (v0.6.14), the compatibility report's card on it, and the page's own
+# audit - and (v0.6.15-beta) keep going's card, and the prompt queue's on it and on Pending - and (v0.6.16-beta.4) the
+# near-the-limit choices with the wrap-up's own wordings, and the turns run here, each with its Stop - and (v0.6.16)
+# the page in the render mode the documentation's pictures are drawn in - (v0.6.19) chat with a conversation, behind
+# a Chat tab of its own - and (v0.6.19, #50) the prompt queue's editor, Pending's Recoveries | Scheduled tabs and
+# early_reset's line with its Check now - and (v0.6.20) window_anchor's line and its times of day, and See an
+# example, each capability's before and after drawn from sample data - and (v0.6.20, #50) a delivered message followed
+# through from History - and (v0.6.20, Discussion #57) the tasks the power action waits for, and the form they are
+# picked with - and (v0.6.22) the loopback API's address and token, and Telegram's paired chat and commands - and
+# (v0.6.22 final) the saved accounts' usage meters, and (v0.6.27-beta.2) the Timeline's reason for a Goal try taken back.
+# v0.6.23's Python version card is retired (D8).
+
+[advanced]
+src/advanced/gui/AdvancedPage.cs
+src/advanced/gui/AdvancedKeepOn.cs
+src/advanced/gui/AdvancedWatch.cs
+src/advanced/gui/AdvancedResets.cs
+src/advanced/gui/AdvancedKeepGoing.cs
+src/advanced/gui/AdvancedQueue.cs
+src/advanced/gui/AdvancedEditor.cs
+src/advanced/gui/AdvancedFind.cs
+src/advanced/gui/AdvancedExamples.cs
+src/advanced/gui/AdvancedSchedule.cs
+src/advanced/gui/AdvancedFollow.cs
+src/advanced/gui/AdvancedEarly.cs
+src/advanced/gui/AdvancedAnchor.cs
+src/advanced/gui/AdvancedReport.cs
+src/advanced/gui/AdvancedUsage.cs
+src/advanced/gui/AdvancedRuns.cs
+src/advanced/gui/AdvancedTimeline.cs
+src/advanced/gui/AdvancedChat.cs
+src/advanced/gui/AdvancedCourier.cs
+src/advanced/gui/AdvancedAnalytics.cs
+src/advanced/gui/AdvancedAccount.cs
+src/advanced/gui/AdvancedPowerTasks.cs
+src/advanced/gui/AdvancedMeter.cs
+src/advanced/gui/AdvancedAccounts.cs
+src/advanced/gui/AdvancedFleet.cs
+src/advanced/gui/AdvancedRemote.cs
+src/advanced/gui/AdvancedGoalTries.cs
+src/advanced/gui/AdvancedLocalProof.cs
+src/advanced/gui/AdvancedPageAudit.cs
+src/advanced/gui/AdvancedRender.cs

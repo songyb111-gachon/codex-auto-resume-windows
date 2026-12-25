@@ -12,7 +12,7 @@ import unittest
 import guiscan
 
 ROOT = Path(__file__).resolve().parents[1]
-SETUP = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
+SETUP = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
 
 
 def block(text: str, signature: str) -> str:
@@ -21,7 +21,7 @@ def block(text: str, signature: str) -> str:
 
 
 def gui(name: str) -> str:
-    return (ROOT / "gui" / name).read_text(encoding="utf-8")
+    return (ROOT / "src" / "gui" / name).read_text(encoding="utf-8")
 
 
 class ScriptWaitTests(unittest.TestCase):

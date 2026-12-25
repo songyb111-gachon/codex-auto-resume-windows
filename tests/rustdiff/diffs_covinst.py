@@ -295,7 +295,7 @@ def build_proof_core() -> None:
     environment.setdefault("CARGO_BUILD_JOBS", "4")
     subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-bin", "--bin", "codex-auto-resume",
                     "--features", "car-platform/proof-registry", "--target-dir", str(proof_core().parents[1]),
-                    "--manifest-path", str(ROOT / "rust" / "Cargo.toml")], env=environment, check=True,
+                    "--manifest-path", str(ROOT / "src" / "rust" / "Cargo.toml")], env=environment, check=True,
                    creationflags=NO_WINDOW, timeout=3600)
 
 
@@ -695,7 +695,7 @@ def compile_cs(folder: Path, name: str, sources: dict, main: str | None = None) 
 
 
 def tag_file(relative: str) -> bytes:
-    shown = subprocess.run(["git", "show", "%s:%s" % (reference.TAG, relative)], capture_output=True, cwd=str(ROOT),
+    shown = subprocess.run(["git", "show", "%s:%s" % (reference.TAG, advref.revision_path(ROOT, reference.TAG, relative.removeprefix("src/") if relative.startswith("src/gui/") else relative))], capture_output=True, cwd=str(ROOT),
                            creationflags=NO_WINDOW)
     if shown.returncode != 0:
         raise AssertionError(shown.stderr.decode("utf-8", "replace"))

@@ -23,7 +23,7 @@ name: release
 # `test` was the suite in parts, one job each (2026-09-28): the suite took about 80 minutes as one
 # step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (maintainer, 2026-12-04,
 # DECISIONS.md "첫베타") the release's tests are the Rust core's: `rust` calls rust.yml, the same jobs dev runs, and `test`
-# keeps, in two parts, only the files of the old release lane that no Rust job runs (rust/RELEASE-TESTS.md). `build`
+# keeps, in two parts, only the files of the old release lane that no Rust job runs (docs/rust/RELEASE-TESTS.md). `build`
 # starts only once both have passed; neither runs repository code with more than a read-only token. `rustdiff` calls
 # rustdiff.yml, every diff family against v0.6.26, beside them; `publish` waits for it too (seat diffci).
 #
@@ -34,18 +34,18 @@ name: release
 # edition can go out without the other or under a different version.
 #
 # Each archive also goes out as a one-file installer, CodexAutoResume[-Advanced]-Setup-v<version>.exe,
-# which carries that archive byte for byte and runs its Install.cmd (build/make_setup.py). The archive
+# which carries that archive byte for byte and runs its Install.cmd (scripts/build/make_setup.py). The archive
 # builder builds it from the archive it has just written; it is checked, audited, attested and published with the
 # archives, and the archives, their names and every bootstrap that takes them are what they were.
 #
-# The Rust payload (v0.6.27). The archives are build/rust_release.py's (PLAN 6.1, S8), and the release's commands stay
-# v0.6.26's - build/make_release.py, build/edition_audit.py and build/legacy_bootstraps.py - each run with --rust, which
+# The Rust payload (v0.6.27). The archives are scripts/build/rust_release.py's (PLAN 6.1, S8), and the release's commands stay
+# v0.6.26's - scripts/build/make_release.py, scripts/build/edition_audit.py and scripts/build/legacy_bootstraps.py - each run with --rust, which
 # hands the rest of its line to the rust_*.py module beside it (gate check 2: the tag's tests read these lines unedited):
 # the Rust core's binaries from
-# both workspaces' release builds (the toolchain rust/rust-toolchain.toml pins, --locked, tools/rustflags.sh release, as
-# rust.yml's package job builds them), the C# window and watcher host from build/make_gui.ps1, and the plugin tree and
-# data at the paths every earlier version's updater requires. The edition audit is build/rust_edition_audit.py's, with
-# (e)'s rebuild and (h); every published bootstrap is held to them by build/rust_legacy_bootstraps.py; both archives are
+# both workspaces' release builds (the toolchain src/rust/rust-toolchain.toml pins, --locked, tools/rustflags.sh release, as
+# rust.yml's package job builds them), the C# window and watcher host from scripts/build/make_gui.ps1, and the plugin tree and
+# data at the paths every earlier version's updater requires. The edition audit is scripts/build/rust_edition_audit.py's, with
+# (e)'s rebuild and (h); every published bootstrap is held to them by scripts/build/rust_legacy_bootstraps.py; both archives are
 # held to tests/data/rust_release_budget.json. The Python archive (make_release.py without --rust) is no longer built here.
 #
 # Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (maintainer, 2026-12-01,
@@ -103,7 +103,7 @@ jobs:
   # The release's tests are the Rust core's (maintainer, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
   # and the release run one definition of each check - cargo fmt, clippy, test and deny in both workspaces, the rebuild
   # without the advanced folder, the package proofs, and the suite on the Rust core in each edition's lane and through the
-  # advanced proxy (rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite
+  # advanced proxy (docs/rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite
   # on the Python core, which stays in the tree only as the diff reference and is not what the archives ship.
   #
   # On the tagged commit, with the tags: `ref` is what the build job checks out, and rust.yml's suite jobs fetch the
@@ -125,7 +125,7 @@ jobs:
   # What the Rust jobs do not run of the release lane the Python parts ran (`scripts/test_parts.py --lane release`):
   # the advanced tests that drive the C# Advanced page (window modules, which the proxy leaves to the GUI lock), and the
   # advanced files the proxy has not made GREEN. Run as the release lane ran them - the advanced lane's environment,
-  # the Python core - so nothing the release tested before goes untested (rust/RELEASE-TESTS.md: each file and why).
+  # the Python core - so nothing the release tested before goes untested (docs/rust/RELEASE-TESTS.md: each file and why).
   # tests/rustdiff/rust_lanes.py --release-rest computes the list from what the Rust jobs run, so a file the proxy
   # takes leaves it and a new one lands in it, with no list to keep.
   test:
@@ -281,21 +281,21 @@ jobs:
       - name: Install the pinned Rust toolchain
         shell: bash
         run: |
-          (cd rust && rustup toolchain install && rustc -Vv && cargo -V)
-          (cd advanced/rust && rustup toolchain install)
+          (cd src/rust && rustup toolchain install && rustc -Vv && cargo -V)
+          (cd src/advanced/rust && rustup toolchain install)
 
-      # Both workspaces, as rust.yml's package job and build/rust_release.py --build build them: the release profile,
+      # Both workspaces, as rust.yml's package job and scripts/build/rust_release.py --build build them: the release profile,
       # tools/rustflags.sh release (the path remaps, /Brepro, no PDB) and --locked. The standard workspace gives the
       # standard core, its setup program, car_core.dll, car-legacy and the MCP launcher (D18); the advanced one its own
       # three (D2). One step each, so a first build that fails is the step's result.
       - name: Build the standard Rust workspace
         shell: bash
-        working-directory: rust
+        working-directory: src/rust
         run: . tools/rustflags.sh release && cargo build --release --locked
 
       - name: Build the advanced Rust workspace
         shell: bash
-        working-directory: advanced/rust
+        working-directory: src/advanced/rust
         run: . tools/rustflags.sh release && cargo build --release --locked
 
       # Each edition has a settings window of its own - the advanced one is the standard sources
@@ -306,15 +306,15 @@ jobs:
       - name: Build each edition's settings window
         shell: pwsh
         run: |
-          ./build/make_gui.ps1
-          ./build/make_gui.ps1 -Edition advanced
+          ./scripts/build/make_gui.ps1
+          ./scripts/build/make_gui.ps1 -Edition advanced
 
       # Built a second time from the same source, and the digests compared. A release is
       # meant to be reproducible - anyone can rebuild the tag and get these bytes - and
       # this is where that stops being a claim: if the two builds on one machine differ,
       # nothing a reader rebuilds will match either, and the release does not go out.
       #
-      # Exactly what the release ships of them, from the one list (build/rust_release.py GUI_EXECUTABLES, printed by
+      # Exactly what the release ships of them, from the one list (scripts/build/rust_release.py GUI_EXECUTABLES, printed by
       # --gui-executables): the standard window, the watcher host and car-bin's MCP launcher make_gui places in build/,
       # the advanced window in build/advanced/. The two windows share a file name, so each is known by its folder too.
       # The Rust binaries are held to the same rule by the edition audit's (e) below: built again in another folder,
@@ -322,24 +322,28 @@ jobs:
       - name: Check the executables are reproducible
         shell: pwsh
         run: |
-          $wanted = @(python build/rust_release.py --gui-executables | Sort-Object)
+          $wanted = @(python scripts/build/rust_release.py --gui-executables | Sort-Object)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           function Get-Built {
             @(Get-ChildItem build -Filter *.exe) + @(Get-ChildItem build/advanced -Filter *.exe)
           }
+          $root = (Get-Location).ProviderPath
+          function Get-BuiltName($exe) {
+            $exe.FullName.Substring($root.Length + 1).Replace('\', '/')
+          }
           $first = @{}
           foreach ($exe in Get-Built) {
-            $first["$($exe.Directory.Name)/$($exe.Name)"] = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+            $first[(Get-BuiltName $exe)] = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
           }
           $found = @($first.Keys | Sort-Object)
           if (($found -join '|') -cne ($wanted -join '|')) {
-            throw "expected the executables build/rust_release.py --gui-executables lists ($($wanted -join ', ')); found $($found -join ', ')"
+            throw "expected the executables scripts/build/rust_release.py --gui-executables lists ($($wanted -join ', ')); found $($found -join ', ')"
           }
           Start-Sleep -Seconds 2
-          ./build/make_gui.ps1 | Out-Null
-          ./build/make_gui.ps1 -Edition advanced | Out-Null
+          ./scripts/build/make_gui.ps1 | Out-Null
+          ./scripts/build/make_gui.ps1 -Edition advanced | Out-Null
           foreach ($exe in Get-Built) {
-            $name = "$($exe.Directory.Name)/$($exe.Name)"
+            $name = Get-BuiltName $exe
             $second = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
             if ($first[$name] -ne $second) {
               throw "$name differs between two builds of the same source"
@@ -348,35 +352,35 @@ jobs:
           }
 
       # One step each: a step's result is its last command's, so a first build that failed
-      # ahead of a second that did not would pass as one step. make_release.py --rust is build/rust_release.py's run:
+      # ahead of a second that did not would pass as one step. make_release.py --rust is scripts/build/rust_release.py's run:
       # `rust_release.py --edition standard` and `rust_release.py --edition advanced` write each archive, its .sha256
       # and - with --setup - the one-file setup program around it with its .sha256, into build/dist under the names
       # every bootstrap asks for, at the manifest's version.
       - name: Build the release archive
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/make_release.py --edition standard --rust --version "$env:VERSION" --output build/dist --setup
+        run: python scripts/build/make_release.py --edition standard --rust --version "$env:VERSION" --output build/dist --setup
 
       - name: Build the advanced edition's release archive
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/make_release.py --edition advanced --rust --version "$env:VERSION" --output build/dist --setup
+        run: python scripts/build/make_release.py --edition advanced --rust --version "$env:VERSION" --output build/dist --setup
 
       # What the two archives may weigh (tests/data/rust_release_budget.json): the app as the builder stages it and the
       # binaries as the archives carry them. Here, and not only in the suite, because a private run has no suite.
       - name: Hold both archives to their size budget
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist
+        run: python scripts/build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist
 
       # rust_release.py compiled each edition's setup program around the archive it had just written.
       # Built a second time here from that archive and compared, as the executables above are, and held
       # to the archive beside it byte for byte and to its .sha256. One step each, for the reason above.
       - name: Check the setup program carries the archive and is reproducible
-        run: python build/make_setup.py --check --edition standard
+        run: python scripts/build/make_setup.py --check --edition standard
 
       - name: Check the advanced setup program carries its archive and is reproducible
-        run: python build/make_setup.py --check --edition advanced
+        run: python scripts/build/make_setup.py --check --edition advanced
 
       # release_notes.py refuses a body over 100,000 characters (its BODY_MAX) and exits 1: notes that long stop the
       # release here, before anything is published, not at GitHub's own refusal at 125,000.
@@ -387,15 +391,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           REPOSITORY: ${{ github.repository }}
         shell: pwsh
-        run: python build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md --repository "$env:REPOSITORY"
+        run: python scripts/build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md --repository "$env:REPOSITORY"
 
       # The release's title - "v<version> - <short title>" - is read from the first line of the entry
-      # (build/release_notes.py --title fails when the entry has none), and travels with the notes.
+      # (scripts/build/release_notes.py --title fails when the entry has none), and travels with the notes.
       - name: Take the release title from the entry
         env:
           VERSION: ${{ steps.version.outputs.version }}
         shell: pwsh
-        run: python build/release_notes.py "$env:VERSION" --title --output build/dist/release-title.txt
+        run: python scripts/build/release_notes.py "$env:VERSION" --title --output build/dist/release-title.txt
 
       - name: Check each archive is what it claims to be
         env:
@@ -462,17 +466,17 @@ jobs:
             Write-Host "$edition archive verified: $actual"
           }
 
-      # The standard archive is built from a list of trees that does not name advanced/, so it
+      # The standard archive is built from a list of trees that does not name src/advanced/, so it
       # cannot hold the advanced code; this is the proof that does not take the build script's
-      # word for it. Eight findings, (a) to (h) in build/edition_audit.py, read with --rust by build/rust_edition_audit.py from the two
+      # word for it. Eight findings, (a) to (h) in scripts/build/edition_audit.py, read with --rust by scripts/build/rust_edition_audit.py from the two
       # archives' and the two setup programs' bytes - (d) in every executable of ours, the Rust ones too - and (e)
-      # builds the standard archive again from `git archive HEAD` with advanced/ deleted (its Rust workspace, window
+      # builds the standard archive again from `git archive HEAD` with src/advanced/ deleted (its Rust workspace, window
       # and host) and wants the same file, and (h) the standard setup program around it. It runs before anything is
       # kept, so a file it refuses never reaches the publish job.
       - name: Prove the standard archive holds none of the advanced edition
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/edition_audit.py --rust --dist build/dist --version "$env:VERSION" --rebuild --setups
+        run: python scripts/build/edition_audit.py --rust --dist build/dist --version "$env:VERSION" --rebuild --setups
 
       # An installed copy updates with the bootstrap it was installed with, never with this one:
       # that copy names the archive from its own release.json and checks what arrives with its
@@ -481,20 +485,20 @@ jobs:
       # knows the advanced edition on the advanced archive too. One that would not take it is a
       # release installed copies silently stop updating to, so it stops here. On the Rust archives: by the
       # compatibility entry (car-legacy) or by v0.6.26's setup handover, and v0.6.26's final asked once among the tags
-      # (legacy_bootstraps.py --rust is build/rust_legacy_bootstraps.py's run).
+      # (legacy_bootstraps.py --rust is scripts/build/rust_legacy_bootstraps.py's run).
       - name: Check every published bootstrap takes the archive
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" --ref v0.6.26
+        run: python scripts/build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" --ref v0.6.26
 
       # Nothing is signed, so a security program's heuristic is the likeliest thing to stop an installation (issue #80).
       # Every file the publish job takes - both archives, as files and unpacked, and both setup programs - is scanned with
       # this runner's Windows Defender. A detection fails the job with the file's name, and so does a scanner that is
-      # missing, off, out of date or that does not say "found no threats": never a silent pass (build/defender_scan.py).
+      # missing, off, out of date or that does not say "found no threats": never a silent pass (scripts/build/defender_scan.py).
       - name: Scan what is published with Windows Defender
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python build/defender_scan.py --dist build/dist --version "$env:VERSION"
+        run: python scripts/build/defender_scan.py --dist build/dist --version "$env:VERSION"
 
       - name: Keep the archives even when nothing is published
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -2,7 +2,7 @@
 
 Twins of tests/test_tray_open_popup.py:
 
-* ItemTests' three left: the originals' bodies through `super()`, the MENU_* numbers the host's (gui/TrayIcon.cs), the icon
+* ItemTests' three left: the originals' bodies through `super()`, the MENU_* numbers the host's (src/gui/TrayIcon.cs), the icon
   tests/rustdiff/hosticon.py's HostTray (its Windows menu the host's TrayMenu.NativeMenu, handed to the test's patched
   user32), and the letter that chooses an item the host's MenuPlan.Letter (hosticon.HostMenuKeys). The items they start
   from (tray.menu_items) and the drawn plan the parity compares with (popup.menu_layout) stay the reference's - or, under
@@ -169,7 +169,7 @@ class OpensOnHostTests(original.OpensTests):
         super().setUp()
 
     def test_choosing_it_opens_the_popup_the_left_click_opens(self):
-        source = (ROOT / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
         made = re.search(r"private ITrayPopup PopupForClick\(\).*?return Popup;", source, re.S)
         self.assertIsNotNone(made, "the host's icon makes the click's popup")
         self.assertIn("Log = Log, Actions = Actions, Worker = Worker", made.group(0))

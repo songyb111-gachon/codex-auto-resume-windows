@@ -29,9 +29,9 @@ CALLS: dict = {}
 
 
 def sources() -> list:
-    """The [contract], [surface] and [generated] files of gui/host.sources in order, then this folder's driver."""
+    """The [contract], [surface] and [generated] files of src/gui/host.sources in order, then this folder's driver."""
     groups, group = {}, None
-    for line in (ROOT / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "src" / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue

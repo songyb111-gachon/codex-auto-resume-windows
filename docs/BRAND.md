@@ -53,16 +53,16 @@ decisions hold in all three (see [Three designs](#three-designs)).
 `src/codex_auto_resume/brand/` and nowhere else — and since v0.6.3, every size, radius and
 duration as well.
 
-From v0.6.27 the shipped programs take these numbers from `rust/crates/car-brand`, the Rust crate that
-replaces that package and `build/make_brand.py` and is held to them value for value
+From v0.6.27 the shipped programs take these numbers from `src/rust/crates/car-brand`, the Rust crate that
+replaces that package and `scripts/build/make_brand.py` and is held to them value for value
 (`tests/rustdiff/diffs_leaves_brand.py`); the panel's CSS comes from it, and the popup, its menu, the icon's
-frames and the notification card are drawn by the watcher's host in C# (`gui/`). The table below names the
+frames and the notification card are drawn by the watcher's host in C# (`src/gui/`). The table below names the
 Python package, which the repository keeps as the reference the crate is held to.
 
 | Surface | How it gets the palette |
 | --- | --- |
 | The Codex panel | `mcp/panel.py` builds its `:root` block at import from `brand.LIGHT` and `brand.DARK`, `brand.css_scale()` - which also writes the check box's colours for each of its states - and `brand.css_elevation()`, which writes the shadow recipes of both themes as CSS. |
-| The Dashboard | `build/make_brand.py` generates `gui/Brand.cs`: every light token as a `Color`, and in the nested class `Brand.Dark` the dark twin of everything that changes with the theme, under the same name - and since v0.6.10 `Brand.Classic` and `Brand.Plain`, each with its own `Dark`, for the two designs with colours of their own, and the design's rules (`Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`), all of which `Brand.LookOf(design, dark)` answers at once for one design in one theme; the scale, the layout sizes, the shadow recipes and the state light's numbers as constants; and the per-state rules of the state light, the shadows and the check box as small generated methods. `gui/SoftTheme.cs` adopts one theme before the first control is made and reads the brand's colours through one `Tokens` class, the only place a colour is read, from what `Brand.LookOf` answers - so the window's own code never chooses a design's colours by its name, and `tests/test_gui_theme.py` fails if any of it names a design; its `Palette` class is also the one place High Contrast is honoured, and the other soft-control sources draw through both. The generated file is committed, so a contributor with no Python can still read what the window will look like. |
+| The Dashboard | `scripts/build/make_brand.py` generates `src/gui/Brand.cs`: every light token as a `Color`, and in the nested class `Brand.Dark` the dark twin of everything that changes with the theme, under the same name - and since v0.6.10 `Brand.Classic` and `Brand.Plain`, each with its own `Dark`, for the two designs with colours of their own, and the design's rules (`Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`), all of which `Brand.LookOf(design, dark)` answers at once for one design in one theme; the scale, the layout sizes, the shadow recipes and the state light's numbers as constants; and the per-state rules of the state light, the shadows and the check box as small generated methods. `src/gui/SoftTheme.cs` adopts one theme before the first control is made and reads the brand's colours through one `Tokens` class, the only place a colour is read, from what `Brand.LookOf` answers - so the window's own code never chooses a design's colours by its name, and `tests/test_gui_theme.py` fails if any of it names a design; its `Palette` class is also the one place High Contrast is honoured, and the other soft-control sources draw through both. The generated file is committed, so a contributor with no Python can still read what the window will look like. |
 | The notification-area popup | `ui/popup/` imports `brand` and draws with `brand.palette(theme)`, `brand.card_ground(theme)`, `brand.shadows(recipe, theme)`, the scale, `brand.glow()` and `brand.ease()` directly, in the theme it resolved when it opened - and since v0.6.10 in the design it read with it, which every one of those takes as `design`. The notification card is the popup's card, drawn by the popup's own renderer. |
 | The icon | `assets/make_icon.py` imports the four icon colours and `brand.ICON_SHAPE`, and rasterises with `brand.icon_render()`; the notification-area icon's motion frames come from the same geometry and rasteriser inside the watcher (`ui/tray/`). |
 | The plugin card | `.codex-plugin/plugin.json` carries `brandColor`, checked against `brand.BRAND`. |
@@ -144,7 +144,7 @@ window and a card in Codex round their corners by the same amount.
 | `MOTION` | transition 160 ms on one curve, `ease` = cubic-bezier(0.33, 1, 0.68, 1), an ease-out | A switch's glide and a check box's fade on every surface, the rise of an open drop-down list, and since v0.6.10 the notification card's rise, return and slide, which had a curve of their own. |
 | `ICON_SHAPE` | ring 0.34 to 0.53 of the half-size; sweep from 125° round to 55°, leaving a 70° opening at the top; head radius 0.155; corners 0.30, or 0.24 below 32 px; 4 × 4 samples a pixel (`ICON_SUPERSAMPLE`) | The mark's geometry, in a square whose half-size is 1. |
 
-The window gets these as constants in `gui/Brand.cs` - `RadiusCard`, `SpaceM`, `TypeBody`,
+The window gets these as constants in `src/gui/Brand.cs` - `RadiusCard`, `SpaceM`, `TypeBody`,
 `ButtonHeight`, `FieldHeight`, the shadow recipes and the glow's numbers - and multiplies them
 by its own scale factor. The popup reads the same tables from `brand`. The panel gets CSS
 custom properties from `brand.css_scale()`: `--radius-*`, `--space-*`, `--type-*`, `--lh-*`,
@@ -185,7 +185,7 @@ popup and at the top of the panel, and since v0.6.5 it says what a notification 
 Since v0.6.10 the panel's Automatic recovery tile carries it too, smaller, where a dot that never
 moved used to be: every light that says the product is running moves.
 It is a flat dot that breathes, with a glow that rides its brightness. `brand.glow()` defines it
-once - its numbers are `GLOW`, generated into the window's `gui/Brand.cs` and the panel's
+once - its numbers are `GLOW`, generated into the window's `src/gui/Brand.cs` and the panel's
 stylesheet - and every surface is tested against that one function. Since v0.6.6 the shape is the
 ordinary one a status light of this size is built from, and nothing of ours:
 
@@ -322,7 +322,7 @@ head's positions, the breath's levels and the frame rates - are `ui/tray/motion.
 deliberately not `brand`'s, because every `GLOW` key is generated into the window's status light,
 and the window's taskbar button reads the icon's own from `Brand.Mark`. The README shows the motion
 as an animated PNG drawn from the icon's own frames (`docs/images/icon-motion.png`, made by
-`build/make_screenshots.py`). It holds still under Reduce motion, Windows' animation setting, High
+`scripts/build/make_screenshots.py`). It holds still under Reduce motion, Windows' animation setting, High
 Contrast, battery saver, a locked session, and while Windows' own settings for the icon say it sits
 in the overflow area and the flyout is closed (`tray_place.IconPlacement`, which reads them and writes nothing; it moves while the flyout is open): the icon's
 rectangle cannot say, because Windows 11 build 26200 gives an icon in the overflow area the overflow
@@ -371,7 +371,7 @@ face is ours, a switch and a check box are drawn whole, and the scroll bar is ou
 what made a dark window honest, and why it arrived with them rather than before.
 
 High Contrast wins over any theme. In it the Dashboard drops its shadows and tints, stops its
-motion and draws with system colours throughout; `Palette` in `gui/SoftTheme.cs` is where that swap
+motion and draws with system colours throughout; `Palette` in `src/gui/SoftTheme.cs` is where that swap
 happens. The popup makes the same swap, with the same mapping, and the panel has a forced-colors
 style, so its lights, switch knobs, check boxes and drop-down arrows stay visible. In all three the
 state light becomes a solid dot in a system colour, with no glow.
@@ -384,7 +384,7 @@ Since v0.6.10 the **Design** setting draws the same product three ways: **Soft**
 drew until then and the default; **Classic (v0.6.2)**; and **Plain**. It sits in the Dashboard's
 Settings > Appearance, after the two themes and before Reduce motion, and it is independent of the
 theme, so each design comes in light and dark. It is data in
-`brand/design.py` and `brand/tokens.py`, generated into `gui/Brand.cs` and into the panel's
+`brand/design.py` and `brand/tokens.py`, generated into `src/gui/Brand.cs` and into the panel's
 stylesheet (`brand.css_design_blocks`, the panel's `design_rules`), and every surface reads the
 difference from there rather than deciding it:
 
@@ -617,7 +617,7 @@ drawing and a copy of it. Until v0.6.5 those numbers lived in `make_icon.py`; no
 draws the notification-area icon's motion frames from them, and `make_icon.py` imports them.
 
 **Why this shape and not the other three.** Four concepts were built and rendered at all
-nine icon sizes on both a light and a dark ground; `build/icon_concepts.py` still renders
+nine icon sizes on both a light and a dark ground; `scripts/build/icon_concepts.py` still renders
 the sheet, so the comparison can be repeated rather than believed.
 
 | Concept | Why not |
@@ -697,11 +697,11 @@ the ring rather than floating beside it.
 
 ```bash
 python assets/make_icon.py     # icon, logos, vector master
-python build/make_brand.py     # gui/Brand.cs: the palette and the scale
-python build/icon_concepts.py  # the concept comparison sheet
+python scripts/build/make_brand.py     # src/gui/Brand.cs: the palette and the scale
+python scripts/build/icon_concepts.py  # the concept comparison sheet
 ```
 
-The documentation's pictures are made by `build/make_screenshots.py`, from PowerShell on Windows,
+The documentation's pictures are made by `scripts/build/make_screenshots.py`, from PowerShell on Windows,
 in two steps: the whole set, then `--breathe`. A picture of a light that moves moves: every light
 a surface moves is animated as an APNG, whose first frame is what a viewer without animation shows.
 Since v0.6.10 each surface declares its lights - where each one is, its radius, its state and
@@ -718,8 +718,8 @@ and Plain's dim with none.
 The window's stills are the same whatever display the machine has (v0.6.20). They used to be
 photographed on the screen and so took the display's scaling: with only a laptop's 200 % panel
 attached, every one came out 2000x1386 where the set is 1500x1041. Now the window draws them
-itself, offscreen, in the render mode the motion pictures use (`gui/WindowRender.cs`), at a
-pinned 150 % (`PINNED_DPI` in `build/make_screenshots.py`) and Windows' plain text size: the
+itself, offscreen, in the render mode the motion pictures use (`src/gui/WindowRender.cs`), at a
+pinned 150 % (`PINNED_DPI` in `scripts/build/make_screenshots.py`) and Windows' plain text size: the
 fonts at that scale's size, a list's header laid out at it, the window on no screen. Nothing
 appears on the screen. Since v0.6.24 the window has no title bar of Windows': its caption buttons
 are its own, drawn inside the first card, so nothing is taken from a capture or kept beside the
@@ -727,11 +727,11 @@ generator (`build/window_frame.py` and `build/frame/` are gone). The corners are
 asks: the card's squircle at the pinned DPI while `WINDOW_SQUIRCLE` is on, and Windows' own round
 corner otherwise. Drawn
 on a 200 % laptop, every window still and the setup window's Welcome still
-(`build/make_install_motion.py --still`) were the committed 150 % captures byte for byte. The
+(`scripts/build/make_install_motion.py --still`) were the committed 150 % captures byte for byte. The
 manifest records `window_dpi` and `window_drawn` where it recorded the display's `system_dpi`.
 
 `--capture` still photographs real windows, for a proof, with a
-monitor at 150 % as the primary. Captures are taken with `build/capture_window.ps1`, which
+monitor at 150 % as the primary. Captures are taken with `scripts/build/capture_window.ps1`, which
 declares itself DPI aware before measuring. A DPI-unaware capture is told a scaled-down window
 rectangle, allocates a bitmap that size and returns a picture of the window's top-left corner —
 which looks exactly like a window whose layout is broken, and cost an afternoon once.

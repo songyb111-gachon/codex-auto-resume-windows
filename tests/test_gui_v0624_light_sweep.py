@@ -173,7 +173,7 @@ class LightSweepTests(unittest.TestCase):
         exe = work / "LightSweep.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                 "/main:CodexAutoResume.LightSweepProbe",
-                                "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

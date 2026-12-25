@@ -55,7 +55,7 @@ def tracked() -> tuple[str, ...]:
         raise ScanError("cannot list the tracked sources: %s" % exc) from None
     if listing.returncode != 0:
         raise ScanError("git ls-files failed: %s" % listing.stderr.decode("utf-8", "replace").strip())
-    names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name))
+    names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name and not name.startswith(("src/advanced/", "src/rust/", "src/gui/", "src/setup/"))))
     if not any(name.startswith("src/%s/" % PACKAGE) for name in names):
         raise ScanError("git lists no file of the package under src/")
     return names
@@ -74,7 +74,8 @@ def package_files() -> list[Path]:
 
 def on_disk() -> list[Path]:
     """Every `.py` file under `src/` that exists, tracked or not (bytecode caches aside)."""
-    return sorted(path for path in SRC.rglob("*.py") if "__pycache__" not in path.parts)
+    return sorted(path for path in SRC.rglob("*.py") if "__pycache__" not in path.parts
+                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))
 
 
 # Code the product ships that Python does not parse. Since v0.6.10-alpha the settings panel's

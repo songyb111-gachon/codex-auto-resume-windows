@@ -24,7 +24,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = ROOT / "tests" / "rustdiff" / "coreproxy"
-HARNESS = ROOT / "rust" / "crates" / "car-harness" / "src"
+HARNESS = ROOT / "src" / "rust" / "crates" / "car-harness" / "src"
 # Raised with each row a seat proves; never lowered (a row leaves only with its forward).
 FLOOR_ROWS = 139
 FLOOR_HELD = 3375

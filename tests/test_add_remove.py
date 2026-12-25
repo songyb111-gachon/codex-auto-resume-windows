@@ -31,12 +31,12 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 from codex_auto_resume import addremove, config, startup  # noqa: E402
 import test_installer as installer  # noqa: E402  (its helpers: block, run_probe, ps_literal, VOICE)
 
-INSTALL_DIR = ROOT / "build" / "install"
+INSTALL_DIR = ROOT / "src" / "setup" / "python"
 PS1 = INSTALL_DIR / "install.ps1"
 WINDOWS = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -426,7 +426,7 @@ def short_name(path: Path) -> str:
 @unittest.skipUnless(WINDOWS and installer.POWERSHELL, "the installer is PowerShell on Windows")
 class UpdateFromTheDashboardTests(unittest.TestCase):
     """GitHub #43. The Dashboard starts every update, and Repair, with CODEX_AUTO_RESUME_PLUGIN_HOME set to its own root
-    (gui/DashboardMaintenance.cs, StartBootstrap and RunRepair), and install.ps1 kept the uninstaller only where that
+    (src/gui/DashboardMaintenance.cs, StartBootstrap and RunRepair), and install.ps1 kept the uninstaller only where that
     variable was empty - so an update from the Dashboard kept none, and the engine's setup, which writes the entry in
     Settings > Apps only where the kept uninstaller is (addremove.register), wrote none. The variable naming the ordinary
     home, in any spelling of it, keeps it now; a home really placed elsewhere still gets neither.
@@ -843,7 +843,7 @@ class KeyTests(Entry):
 
     def test_with_the_dashboard_program_there_the_command_a_person_runs_opens_the_installer_window(self):
         """v0.6.16: Settings > Apps runs the installation's own Dashboard program with --uninstall and the kept
-        script (gui/SettingsRemove.cs), which shows the uninstall in the installer window; the quiet command, the
+        script (src/gui/SettingsRemove.cs), which shows the uninstall in the installer window; the quiet command, the
         one winget runs, is the kept script itself with -Silent and no window, as it was. Either names the kept
         script, so the key is this installation's by the same rule."""
         (self.home / addremove.WINDOW).write_bytes(b"MZ not a program")
@@ -855,7 +855,7 @@ class KeyTests(Entry):
         self.assertEqual(quiet[0].lower(), str(addremove.powershell()).lower())
         self.assertEqual(quiet[-2:], ["-Uninstall", "-Silent"])
         self.assertTrue(addremove.owned(values, self.home))
-        window = (ROOT / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
         self.assertIn('internal const string Asked = "%s";' % addremove.WINDOW_SWITCH, window)
         # A command line that is not the installation's own says so in the uninstall's window, finished before it
         # began, never in Windows' own box (tests/test_gui_v066_dialog.py counts the one box the program keeps).
@@ -1013,9 +1013,9 @@ class WiringTests(Entry):
             code = cli.main(["--home", str(self.home), "uninstall", "--keep-state"])
         self.assertEqual(code, 0, out.getvalue())
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the entry is read back from this process's FakeWinreg, which the Rust core never writes;
-        # the Rust twin is rust/crates/car-bin/tests/twin_add_remove.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_add_remove.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_add_remove.rs")
         self.assertNotIn(addremove.key_path("standard"), self.registry.keys)
         self.assertIn("entry in Add or remove programs", out.getvalue())
 
@@ -1035,9 +1035,9 @@ class WiringTests(Entry):
         code, out = self.uninstall(**{addremove.KEEP_ENTRY_ENV: "1"})
         self.assertEqual(code, 0, out)
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the entry is read back from this process's FakeWinreg, which the Rust core never writes;
-        # the Rust twin is rust/crates/car-bin/tests/twin_add_remove.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_add_remove.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_add_remove.rs")
         self.assertIn(addremove.key_path("standard"), self.registry.keys, "the engine removed it early")
         self.assertNotIn("entry in Add or remove programs", out)
         code, out = self.uninstall()

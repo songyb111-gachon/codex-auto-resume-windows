@@ -6,7 +6,7 @@
   not ticking, on an engine that is not supported or failed here, blocked by its own judge (v0.6.26), an upgrade
   pending, every overlay, held rows, rows in Codex, rows due, the status's own counts; and the wrong types.
 * ViewDiff - `task_item`, `row_menu` and `view_model` in all 22 languages over the picture inputs' rows (the
-  Dashboard sample's, build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt here) and generated ones: a reset
+  Dashboard sample's, scripts/build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt here) and generated ones: a reset
   waited for, a retry, offline, held, the app's server unmatched, Codex changed, paused, switched off, postponed,
   words for this time, long and right-to-left names; the usage line, the share LEFT (the maintainer's rule for a glance
   surface), from the watcher's reading or the advanced meter's newer one (`newest`, v0.6.26 final).

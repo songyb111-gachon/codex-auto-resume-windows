@@ -1,4 +1,4 @@
-"""The per-file table of the advanced proxy (maintainer Q3 (c)): every `advanced/tests/test_*.py` of the reference tag, and
+"""The per-file table of the advanced proxy (maintainer Q3 (c)): every `src/advanced/tests/test_*.py` of the reference tag, and
 whether it runs green on Rust through the proxy - or what it waits for.
 
     python -X utf8 tests/rustdiff/advproxy/ledger.py [--tag v0.6.26] [--markdown] [--seat S7.2b]
@@ -21,7 +21,7 @@ leaves it only with the row of table.py that put it there.
 
 Both lanes run on the reference's Python (Integration 10): the product's bundled embeddable 3.14.10 by default, as every
 diff of tests/rustdiff does (refpython.py; `--reference-python bundled|system|PATH`, or CODEX_AR_REFERENCE_PYTHON). The
-embeddable runtime ignores PYTHONPATH, so the lane's folders (this tree, `src`, `advanced/src`) reach the worker through
+embeddable runtime ignores PYTHONPATH, so the lane's folders (this tree, `src`, `src/advanced/src`) reach the worker through
 `refpython.script_command`'s boot; PYTHONPATH is still set for an installed interpreter and for what a test starts.
 """
 from __future__ import annotations
@@ -516,7 +516,7 @@ RUN_WAITS = {
                                        "it with the test's exact call on the lane - the test's own interpreter with `-c` and the "
                                        "lane's environment never loads the shim, on the bundled 3.14.10 nor on an installed "
                                        "Python, since only the worker installs it and the child's path holds src and "
-                                       "advanced/src alone; its run_process is the reference's). The other one waits for the integrated host too "
+                                       "src/advanced/src alone; its run_process is the reference's). The other one waits for the integrated host too "
                                        "(proxy5e2): its processes are started by the test's subprocess.Popen and its job failures "
                                        "are the reference module's _job/_kernel, both in the test process - car-adv starts gh with "
                                        "car-platform's starter as a std::process::Child, which no process the test started can be, "
@@ -557,7 +557,7 @@ NO_CODE = {
 def page_file(name: str) -> bool:
     """Whether `name` drives the C# Advanced page (it reads pagecase.py, seat page): a window module, run ONE AT A TIME
     under the GUI lock - tests/rustdiff/rediff_page.py runs them; `run` leaves them out unless named."""
-    path = ROOT / "advanced" / "tests" / name
+    path = ROOT / "src" / "advanced" / "tests" / name
     return path.is_file() and "pagecase" in path.read_text(encoding="utf-8", errors="replace")
 
 
@@ -656,7 +656,7 @@ def blocking(imports: set) -> dict:
 
 
 # The tag's files this tree retired with the Python version card (D8, the maintainer's Q1 (a); S7.3d2 deleted them from
-# advanced/tests): they test what the Rust edition does not have, so they have no row (Integration 14).
+# src/advanced/tests): they test what the Rust edition does not have, so they have no row (Integration 14).
 # tests/test_rustdiff_advproxy_retired.py holds the list to the files the tree no longer has.
 RETIRED_D8 = ("test_advanced_python_card_reads.py", "test_advanced_python_choice.py", "test_advanced_python_deadlines.py",
               "test_advanced_python_retire.py", "test_advanced_python_sweep_later.py", "test_advanced_python_trickle.py")
@@ -754,24 +754,24 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     report = scratch / ("rust.json" if proxied else "python.json")
     counts = scratch / "counts.txt"
     environment = lane_environment(dict(os.environ, CODEX_AR_EDITION="advanced",
-                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("advanced", "src")))),
+                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("src", "advanced", "src")))),
                                    scratch / ("profile-rust" if proxied else "profile-python"))
     environment.pop("CODEX_AR_CORE", None)
     if proxied:
         environment.update(CODEX_AR_CORE="rust", CODEX_AR_ADVPROXY_COUNT=str(counts))
         if debug:
-            environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "advanced" / "rust" / "target" / "debug" / "examples"
+            environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "src" / "advanced" / "rust" / "target" / "debug" / "examples"
                                                        / "advserve.exe")
     # core's tests folder last (seat proxy4a2): the advanced suite runs in one process on CI, where an earlier file's
     # advancedcase has put it on the path by the time a file that imports core's test modules without it loads
     # (test_advanced_running_since_boot); one file alone needs it too. Both lanes get the same path.
-    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
-    # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
+    folders = [ROOT, ROOT / "src", ROOT / "src" / "advanced" / "src", ROOT / "tests"]
+    # a test lane, not a reference: src/advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (seat proxy5b3, INSTALLED)
     which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
-                         [ROOT / "src", ROOT / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
-    done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests",
+                         [ROOT / "src", ROOT / "src" / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
+    done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "src/advanced/tests",
                                                    "--report", str(report), *files, paths=folders, guard=False,
                                                    which=which),
                           cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
@@ -810,7 +810,7 @@ def _outcomes(report) -> dict:
 def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) -> int:
     """Each file on both lanes. A page file (page_file: a window module) runs only where `pages` says so - the files a
     person names on the command line, one at a time under the GUI lock (rediff_page.py) - and is left out otherwise.
-    `seconds`, a dict, is filled with what each file took on both lanes together, keyed advanced/tests/<file> (seat ciopt:
+    `seconds`, a dict, is filled with what each file took on both lanes together, keyed src/advanced/tests/<file> (seat ciopt:
     what rust.yml deals its proxy parts by, tests/rustdiff/rust_deal.py); every line is flushed as it is printed, so a
     run's log carries each file's time."""
     worst, green = 0, 0
@@ -827,7 +827,7 @@ def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) ->
             python, _ = _lane([name], False, scratch, debug)
             rust, calls = _lane([name], True, scratch, debug)
         if seconds is not None:
-            seconds["advanced/tests/" + name] = round(time.perf_counter() - started, 1)
+            seconds["src/advanced/tests/" + name] = round(time.perf_counter() - started, 1)
         want, got = _outcomes(python), _outcomes(rust)
         differ = sorted(key for key in set(want) | set(got) if want.get(key) != got.get(key))
         meant = sorted(key for key in differ if key in RUN_INTENDED and want.get(key) == "pass"

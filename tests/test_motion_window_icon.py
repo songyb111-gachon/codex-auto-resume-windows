@@ -2,10 +2,10 @@ r"""v0.6.20 (the maintainer, 2026-10-30): in the README's first motion the Timel
 
 Two causes, both in how the pictures are made; the real window was never affected (Windows draws a title bar's icon):
 
-* The motion's own build of the window (build/motion_window.compile_window) wrote the exe into a scratch folder with no
+* The motion's own build of the window (scripts/build/motion_window.compile_window) wrote the exe into a scratch folder with no
   codex-auto-resume.ico beside it. The window loads its icon from that file (SettingsForm: BaseDirectory) and the Timeline
   dialog takes the window's (`dialog.Icon = Icon`), so WindowRender painted Windows' default form icon. compile_window now
-  embeds the icon (`/win32icon`, as build/make_gui.ps1 does) and puts the same file beside the exe.
+  embeds the icon (`/win32icon`, as scripts/build/make_gui.ps1 does) and puts the same file beside the exe.
 * With the icon there, the dialog showed a square of coloured noise: every image in the .ico is PNG-compressed, and
   System.Drawing's Icon paints such an image as noise offscreen - DrawIcon, ToBitmap and a resized Icon alike.
   WindowRender.IconImage decodes the PNG image itself, and PaintDialog draws that.
@@ -15,7 +15,7 @@ icon, then holds it to the .ico's own 24 px image. Run on its own.
 
 Since 2026-11-01 (the maintainer: a window opened inside the app has no icon) the Timeline dialog wears none - the picture of it
 draws none (RenderDialog) - and IconImage serves the picture of whatever window does carry one. Since v0.6.24 no window
-has Windows' title bar at all (gui/SoftChrome.cs), so PaintDialog draws no title bar and no icon either.
+has Windows' title bar at all (src/gui/SoftChrome.cs), so PaintDialog draws no title bar and no icon either.
 """
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ import zlib
 import guiscan
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import motion_window  # noqa: E402
 
@@ -126,7 +126,7 @@ class BuildTests(unittest.TestCase):
 
 class SourceTests(unittest.TestCase):
     def test_the_window_loads_its_icon_from_the_file_beside_it(self):
-        body = guiscan.type_body("SettingsForm", "gui/SettingsApp.cs")
+        body = guiscan.type_body("SettingsForm", "src/gui/SettingsApp.cs")
         self.assertIn('Path.Combine(root, "codex-auto-resume.ico")', body)
         self.assertIn("Icon = new Icon(icon);", body)
 

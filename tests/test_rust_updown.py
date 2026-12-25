@@ -14,17 +14,17 @@ tag's own code - never by hand:
   Dashboard asks it (advanced-list, advanced-arm), a saved account and the adopted advanced registry (#70 item 5);
 * schema variants: the same state written down to schema 4 and 3 by the tag's own `downgrade-state`.
 
-Then the Rust installer (build/rust_install/install.ps1 as rust_release.py stages it) updates it as a person's update
+Then the Rust installer (src/setup/rust/install.ps1 as rust_release.py stages it) updates it as a person's update
 runs it, and repairs it; the bootstrap's way back (scripts/bootstrap.ps1's rule for the target's schema, its
 Stop-WatcherBeforeOlder) and v0.6.26's own installer take it back down. At every step:
 
 * the installers keep every byte of config\\, logs\\ and accounts\\ (D13) until something of the product reads the state;
 * what the home holds is read the same by both sides' own readers - the bridge the Dashboard reads (settings,
   pending-all, history, advanced-list) and the command line's `pending --all --json` - the built Rust core
-  (`rust/target/release`, `advanced/rust/target/release`) after the update and the repair, the tag's own Python before
+  (`src/rust/target/release`, `src/advanced/rust/target/release`) after the update and the repair, the tag's own Python before
   the update and after the way back; the reference reads a copy taken before the update, so the Rust side reads the
   state exactly as the update left it, at its schema;
-* a watcher starts on a copy of the home: the real Rust host (gui/host.sources compiled as make_gui.ps1 compiles it,
+* a watcher starts on a copy of the home: the real Rust host (src/gui/host.sources compiled as make_gui.ps1 compiles it,
   with the edition's car_core.dll) after the repair, the tag's own watcher after the way back; each is stopped by its
   own `stop`.
 
@@ -100,7 +100,7 @@ FULL_EMAIL = {"key": "full_email", "choices": [1, 2], "default": 2, "value": 2}
 def beta_revisions() -> dict:
     """car-adv registry.rs BETA_REVISIONS: the statement revisions a v0.6.27 beta raised in the product's registry alone
     (its `definitions()` stay the tag's), {capability: revision}."""
-    text = (ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry.rs").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry.rs").read_text(encoding="utf-8")
     found = re.search(r"^pub const BETA_REVISIONS: &\[\(&str, i64\)\] = &\[(.*?)\];$", text, re.M)
     if found is None:
         raise AssertionError("registry.rs has no BETA_REVISIONS")
@@ -321,7 +321,7 @@ _HOSTS: list = []
 
 
 def built_host() -> Path:
-    """CodexAutoResume.exe compiled from gui/host.sources as make_gui.ps1 compiles it (test_host_shell.build_host),
+    """CodexAutoResume.exe compiled from src/gui/host.sources as make_gui.ps1 compiles it (test_host_shell.build_host),
     once per run."""
     if not _HOSTS:
         import test_host_shell

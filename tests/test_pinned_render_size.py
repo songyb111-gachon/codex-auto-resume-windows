@@ -1,6 +1,6 @@
 r"""v0.6.20: a picture drawn at a pinned scale is the window's own size on any display.
 
-The render mode (gui/WindowRender.cs, OpenForRender) builds the window as a form and takes it off every screen, and
+The render mode (src/gui/WindowRender.cs, OpenForRender) builds the window as a form and takes it off every screen, and
 Form.SetBoundsCore holds a form to the largest window the screen allows (SystemInformation.MaxWindowTrackSize) even
 there, while ClientSize keeps what was asked. On a CI runner's 1024 by 768 screen the 1500 by 996 window was drawn
 1044 by 788, so every picture the fidelity check drew there was that size (dev CI 41145110604; test_motion_fidelity had
@@ -22,8 +22,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import motion_window  # noqa: E402
 

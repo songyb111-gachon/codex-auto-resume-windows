@@ -31,8 +31,8 @@ KOREAN = ROOT / "docs" / "FEATURE_MATRIX.ko.md"
 # `tests/test_engine.py:CorrelationTests.test_T01_...`, and what follows one in the same cell without
 # repeating the module: a class (`WindowsTests`), a class and a test (`WindowsTests.test_x`), or a bare
 # test (`test_x`), each read in the module the cell last named. The advanced edition's own tests are
-# cited as `advanced/tests/test_advanced_arming.py:...` (v0.6.11, §18), and are held the same way.
-CITATION = re.compile(r"((?:advanced/)?tests)/(test_[A-Za-z0-9_]+)\.py:([A-Za-z_][A-Za-z0-9_]*)"
+# cited as `src/advanced/tests/test_advanced_arming.py:...` (v0.6.11, §18), and are held the same way.
+CITATION = re.compile(r"((?:src/advanced/)?tests)/(test_[A-Za-z0-9_]+)\.py:([A-Za-z_][A-Za-z0-9_]*)"
                       r"(?:\.(test_[A-Za-z0-9_]+))?")
 TOKEN = re.compile(r"`([^`]+)`")
 CONTINUED = re.compile(r"(?:([A-Z][A-Za-z0-9_]*Tests)(?:\.(test_[A-Za-z0-9_]+))?|(test_[A-Za-z0-9_]+))")
@@ -116,12 +116,12 @@ class CitationTests(unittest.TestCase):
                          ["row: tests/test_feature_matrix.py has no test_no_such_thing"])
 
     def test_an_advanced_citation_is_read_in_the_advanced_tree(self):
-        """A citation under advanced/tests/ used to match nothing here, so it was never checked."""
-        cell = ("| x | UNIT TESTED | `advanced/tests/test_advanced_arming.py:DashboardOnlyTests` (10 tests), "
-                "`NoSuchTests`; `advanced/tests/test_advanced_nothing.py:X` | - |")
+        """A citation under src/advanced/tests/ used to match nothing here, so it was never checked."""
+        cell = ("| x | UNIT TESTED | `src/advanced/tests/test_advanced_arming.py:DashboardOnlyTests` (10 tests), "
+                "`NoSuchTests`; `src/advanced/tests/test_advanced_nothing.py:X` | - |")
         self.assertEqual(unresolved(cell, {}, "row"),
-                         ["row: advanced/tests/test_advanced_arming.py has no class NoSuchTests",
-                          "row: advanced/tests/test_advanced_nothing.py does not exist"])
+                         ["row: src/advanced/tests/test_advanced_arming.py has no class NoSuchTests",
+                          "row: src/advanced/tests/test_advanced_nothing.py does not exist"])
 
     def test_every_file_it_points_at_is_in_the_repository(self):
         """Not merely on the machine that wrote the sentence.
@@ -132,7 +132,7 @@ class CitationTests(unittest.TestCase):
         cited file has no evidence, so the question is whether the repository carries it.
         """
         # A citation (`module.py:Class.test`) is the other test's business, and a pattern
-        # (`gui/*.cs`) names a set rather than a file.
+        # (`src/gui/*.cs`) names a set rather than a file.
         cited = {path for path in PATH.findall(self.text)
                  if ":" not in path and "*" not in path and "?" not in path}
         missing = sorted(path for path in cited if not (ROOT / path).exists())

@@ -23,7 +23,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCOPE = [".github/workflows", "build/release_notes.py", "build/make_release.py", "build/make_setup.py", "scripts/release.json",
+SCOPE = [".github/workflows", "build", "scripts/build/release_notes.py", "scripts/build/make_release.py", "scripts/build/make_setup.py", "scripts/release.json",
          "scripts/bootstrap.ps1"]
 MODULES = ["test_private_release", "test_release_notes_bound", "test_build_tooling_audit", "test_workflow_privilege",
            "test_convergence"]
@@ -35,9 +35,9 @@ def git(*args):
                           creationflags=NO_WINDOW)
 
 
-def notes_function(source: str):
-    """`notes` of a build/release_notes.py's text, run as the file it was (its imports and its root are this tree's build/ folder)."""
-    path = ROOT / "build" / "release_notes.py"
+def notes_function(source: str, folder: str = "scripts/build"):
+    """`notes` of a release_notes.py's text, run as the file it was in `folder` (its root is this tree, its imports this tree's tools)."""
+    path = ROOT / folder / "release_notes.py"
     namespace = {"__name__": "release_notes_compared", "__file__": str(path)}
     exec(compile(source, str(path), "exec"), namespace)
     return namespace["notes"]
@@ -72,9 +72,9 @@ def main(argv=None) -> int:
     if old_script.returncode != 0 or old_log.returncode != 0:
         print("%s has no build/release_notes.py or docs/CHANGELOG.md: %s" % (tag, (old_script.stderr or old_log.stderr).strip()))
         return 2
-    sys.path[:0] = [str(ROOT / "build")]
-    old = notes_function(old_script.stdout)
-    new = notes_function((ROOT / "build" / "release_notes.py").read_text(encoding="utf-8"))
+    sys.path[:0] = [str(ROOT / "scripts" / "build")]
+    old = notes_function(old_script.stdout, "build")
+    new = notes_function((ROOT / "scripts" / "build" / "release_notes.py").read_text(encoding="utf-8"))
     versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)" + chr(92) + "b", old_log.stdout)
     results = {version: (made(old, old_log.stdout, version), made(new, old_log.stdout, version)) for version in versions}
     differing = [version for version, (was, now) in results.items() if was != now]

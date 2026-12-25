@@ -1,7 +1,7 @@
 """S6.4e: the Dashboard opener - `ui/tray/dashboard.py` (`open_dashboard`, `open_chat`, `row_argument`) and the hand-over to
 a window that is already open (`win/handover.py`: `hand_over`, `windows_of`, `ask`, `request_text`, `spelled`) - against the
 port's own Rust (car-watcher's `dashboard.rs`, car-platform's `handover.rs`, compiled again by car-harness's build.rs over a
-scratch world: rust/crates/car-harness/src/opener.rs).
+scratch world: src/rust/crates/car-harness/src/opener.rs).
 
 The world is the same on both sides and is the case's: the top-level windows EnumWindows lists (visible or not, owned or
 not, the process, the class, what each answers a WM_COPYDATA), the program each process runs, whether the start fails. The

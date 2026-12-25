@@ -32,7 +32,7 @@ CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framewo
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")
 DESCRIBED = {entry["name"]: entry for entry in settings.describe()}
-OWN_SOURCE = (ROOT / "gui" / "SettingsOwn.cs").read_text(encoding="utf-8")
+OWN_SOURCE = (ROOT / "src" / "gui" / "SettingsOwn.cs").read_text(encoding="utf-8")
 PANEL = (ROOT / "src" / "codex_auto_resume" / "mcp" / "assets" / "panel.js").read_text(encoding="utf-8")
 # The panel's Custom... functions, from its section's heading to the next function outside it.
 PANEL_OWN = PANEL[PANEL.index("Custom... (v0.6.11)"):PANEL.index("function segmented(")]

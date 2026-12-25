@@ -10,8 +10,8 @@ from the v0.6.26 final. This says, in order: which of the window's ported files 
 final and the tag (`git diff --stat`, so a change is seen even where no test reaches it - a new start of a Python program
 in a window source, a new word of the bridge, a change to the C# hook launcher's bounds); then runs the seat's tests:
 tests/test_window_core.py, tests/test_hook_launcher.py and tests/test_consumer_fields.py (the wire, D12), and car-adv-bin's
-own (`cargo test --locked -p car-adv-bin` in advanced/rust). Exit 0 only when they pass; a changed file is printed, not
-failed on - the tests decide, and a changed start or bound is ported by hand to gui/CoreExe.cs's users or the launcher.
+own (`cargo test --locked -p car-adv-bin` in src/advanced/rust). Exit 0 only when they pass; a changed file is printed, not
+failed on - the tests decide, and a changed start or bound is ported by hand to src/gui/CoreExe.cs's users or the launcher.
 """
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PORTED = ("gui/SettingsApp.cs", "gui/Dashboard.cs", "gui/DashboardMaintenance.cs", "gui/InstallerFlow.cs",
-          "gui/WindowJson.cs", "gui/ChildTree.cs", "gui/RuntimeChoice.cs", "gui/McpLauncher.cs", "gui/HookLauncher.cs",
-          "gui/window.sources", "build/make_gui.ps1", "src/codex_auto_resume/controlcli.py",
+PORTED = ("src/gui/SettingsApp.cs", "src/gui/Dashboard.cs", "src/gui/DashboardMaintenance.cs", "src/gui/InstallerFlow.cs",
+          "src/gui/WindowJson.cs", "src/gui/ChildTree.cs", "gui/RuntimeChoice.cs", "gui/McpLauncher.cs", "gui/HookLauncher.cs",
+          "src/gui/window.sources", "scripts/build/make_gui.ps1", "src/codex_auto_resume/controlcli.py",
           "src/codex_auto_resume/interface.py", "src/codex_auto_resume/l10n.py", "scripts/plugin_setup.py",
-          "advanced/src/codex_auto_resume_advanced/hook/__init__.py",
-          "advanced/src/codex_auto_resume_advanced/control/hookplugin.py")
+          "src/advanced/src/codex_auto_resume_advanced/hook/__init__.py",
+          "src/advanced/src/codex_auto_resume_advanced/control/hookplugin.py")
 BASE = "v0.6.26"
 MODULES = ("test_window_core", "test_hook_launcher", "test_consumer_fields")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -54,7 +54,7 @@ def main(argv=None) -> int:
     environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
     tests = subprocess.run([sys.executable, "-X", "utf8", "-m", "unittest", *MODULES], cwd=ROOT, env=environment,
                            stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
-    cargo = subprocess.run(["cargo", "test", "--locked", "-p", "car-adv-bin"], cwd=ROOT / "advanced" / "rust",
+    cargo = subprocess.run(["cargo", "test", "--locked", "-p", "car-adv-bin"], cwd=ROOT / "src" / "advanced" / "rust",
                            stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
     print("rediff against %s: window tests %s; hook launcher %s" % (tag, "pass" if tests == 0 else "FAIL",
                                                                    "pass" if cargo == 0 else "FAIL"))

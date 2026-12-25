@@ -2,7 +2,7 @@
 
 The twin of tests/test_gui_v0623_days.py PopupSceneTests' `test_no_light_is_a_flat_disc`: the original's own body, run
 alone (its class's renderer is not what it reads), with brand.scene_frame - the shapes the test reads - the host's
-(gui/SurfaceDays.cs SceneFrame, asked of the plan probe: tests/rustdiff/PlanProbe.cs `scene_frame`, each shape as brand's
+(src/gui/SurfaceDays.cs SceneFrame, asked of the plan probe: tests/rustdiff/PlanProbe.cs `scene_frame`, each shape as brand's
 (kind, numbers, colour, opacity)) for the length of the test.
 
 Mutation check (CAR_PLAN_MUTATE, never set otherwise): `scenelit` hands back every circle of the host's scene a tenth less
@@ -28,7 +28,7 @@ import test_gui_v0623_days as original  # noqa: E402  (a module name: its classe
 
 
 def host_scene_frame(look, milliseconds):
-    """brand.scene_frame as the host draws a day's scene: gui/SurfaceDays.cs SceneFrame."""
+    """brand.scene_frame as the host draws a day's scene: src/gui/SurfaceDays.cs SceneFrame."""
     shapes = [(kind, list(numbers), colour, float(opacity))
               for kind, numbers, colour, opacity in planproxy.PROBE.ask("scene_frame", look=look, ms=float(milliseconds))]
     if os.environ.get("CAR_PLAN_MUTATE") == "scenelit":

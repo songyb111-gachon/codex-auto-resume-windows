@@ -199,17 +199,15 @@ class TrayGateTests(unittest.TestCase):
         self.assertIsNone(self.look(True, contrast=True))
 
     def test_one_place_asks_for_it_and_no_picture_generator_is_it(self):
-        callers = [path for path in (ROOT / "src").rglob("*.py") if "days=True" in path.read_text(encoding="utf-8")]
+        import source_tree
+
+        callers = [path for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*.py")] if "days=True" in path.read_text(encoding="utf-8")]
         self.assertEqual([path.name for path in callers], ["app.py"])
-        for path in (ROOT / "build").rglob("*.py"):
-            # build/stage/ is make_release's generated copy of the package (git-ignored): its app.py is src's, not a
-            # generator, and it exists only where an archive was built - never on CI.
-            if path.relative_to(ROOT / "build").parts[0] == "stage":
-                continue
+        for path in source_tree.sources(ROOT, "build", "*.py"):
             self.assertNotIn("days=True", path.read_text(encoding="utf-8"), path)
 
     def test_the_pictures_clock_is_no_such_day_in_any_time_zone(self):
-        source = (ROOT / "build/make_screenshots.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts/build/make_screenshots.py").read_text(encoding="utf-8")
         moment = float(re.search(r"^POPUP_NOW = ([\d_.]+)", source, re.M).group(1).replace("_", ""))
         for hours in range(-12, 15):
             day = datetime.datetime.fromtimestamp(moment, datetime.timezone.utc) + datetime.timedelta(hours=hours)

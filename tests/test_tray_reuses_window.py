@@ -3,7 +3,7 @@ r"""The icon reuses the settings window that is open (v0.6.20, issue #55).
 The report: Open Dashboard, the item for what is waiting and the popup's Dashboard button each opened one more
 window beside the one already on screen. The cause was that the window has no single-instance rule of its own
 and ui/tray/dashboard.py started a process on every open. Since v0.6.20 open_dashboard asks a window of the same
-program first (win/handover.py), and the window answers (gui/WindowReopen.cs, TakeOpenRequest).
+program first (win/handover.py), and the window answers (src/gui/WindowReopen.cs, TakeOpenRequest).
 
 The window stand-in here is a real window of this test process, off every screen and never activated, registered
 under a Windows Forms class name so the hand-over finds it the way it finds the settings window: by the program its
@@ -337,10 +337,10 @@ class WindowSideTests(unittest.TestCase):
         self.assertIn("ChangeWindowMessageFilterEx(Handle, WM_COPYDATA, MessageFilterAllow, IntPtr.Zero);",
                       guiscan.member_body("SettingsForm", "AcceptOpenRequests"))
         # Asked as it is first shown, and from then on (a window not yet shown refuses).
-        self.assertRegex(guiscan.type_body("SettingsForm", "gui/SettingsApp.cs"), r"shown = true;\s*//[^\n]*\s*AcceptOpenRequests\(\);")
+        self.assertRegex(guiscan.type_body("SettingsForm", "src/gui/SettingsApp.cs"), r"shown = true;\s*//[^\n]*\s*AcceptOpenRequests\(\);")
 
     def test_the_mark_and_the_answer_are_the_same_on_both_sides(self):
-        window = guiscan.type_body("SettingsForm", "gui/WindowReopen.cs")
+        window = guiscan.type_body("SettingsForm", "src/gui/WindowReopen.cs")
 
         def constant(name):
             found = re.search(r"internal const (?:int|long) %s = (0x[0-9A-Fa-f]+);" % name, window)

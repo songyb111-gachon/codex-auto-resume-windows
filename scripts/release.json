@@ -29,7 +29,7 @@
     "",
     "A version has no entry here until its archive exists, and the key is added afterwards:",
     "the digest cannot be known before the archive exists. The executables inside are",
-    "reproducible from v0.6.0 - build/normalize_pe.py replaces the two fields the in-box",
+    "reproducible from v0.6.0 - scripts/build/normalize_pe.py replaces the two fields the in-box",
     "compiler varies. The measured compiler and machine scope is recorded in VERIFY.md;",
     "so the digest is still taken from the published file rather than from a local",
     "rebuild. CONTRIBUTING.md carries that as a release step.",
@@ -107,7 +107,7 @@
     "0.6.27": "bf0b130b92eed781d1a7110ef26b3e9fadb088d0a265e369f1bbc22b293c2f75",
     "0.6.28": "d578c8ac3173378ceb3c28af50bacfad8de7a7e3fd88f4ae9aa2134bbbfbad75"
   },
-  "prerelease": ["0.6.29-beta.2"],
+  "prerelease": ["0.6.29-beta.3"],
   "advanced": {
     "archive": "CodexAutoResume-Advanced-v{version}-win-x64.zip",
     "sha256": {

@@ -102,7 +102,7 @@ jobs:
           python-version: "3.14.10"
 
       # The tested commit's own merge, with no token: it writes the table only on enough of a gain or a stale figure.
-      # --parts is each lane's own count in rust.yml: seven parts of rust-core for each edition, four of rust-proxy.
+      # --parts is each lane's own count in rust.yml: seven parts of rust-core for each edition, three of rust-proxy.
       - name: Weigh a new deal
         id: weigh
         if: steps.check.outputs.go == 'yes'
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/refresh"
           mkdir -p "$out"
-          python tests/rustdiff/rust_lanes.py --refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=7,advanced=7,proxy=4 > "$out/report.txt"
+          python tests/rustdiff/rust_lanes.py --refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=7,advanced=7,proxy=3 > "$out/report.txt"
           cat "$out/report.txt"
           # A run that lost parts is refused and not written: say which lane.
           grep '^refused: ' "$out/report.txt" | sed 's/^refused: /::warning::nothing committed: /' || true

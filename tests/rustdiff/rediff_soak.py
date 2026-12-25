@@ -48,7 +48,7 @@ def main(argv=None) -> int:
     sys.stdout.flush()
     report_dir = args.report_dir or tempfile.mkdtemp(prefix="car-soak-rediff-")
     # The Rust side: car_core.dll of this tree, built as run.py --build builds it (CARGO_BUILD_JOBS 4 unless set).
-    built = subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-host"], cwd=ROOT / "rust",
+    built = subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-host"], cwd=ROOT / "src" / "rust",
                            env=dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "4")),
                            stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
     if built.returncode != 0:

@@ -165,7 +165,7 @@ class BoundTests(unittest.TestCase):
         self.assertEqual(list(self.path.parent.glob("*.tmp")), [], "no temporary file is left")
 
     def test_the_window_reads_under_the_same_bound(self):
-        source = (Path(_HERE).parent / "gui" / "SoftTheme.cs").read_text(encoding="utf-8")
+        source = (Path(_HERE).parent / "src" / "gui" / "SoftTheme.cs").read_text(encoding="utf-8")
         found = re.search(r"const int MaxSettingsBytes = ([0-9 *]+);", source)
         self.assertIsNotNone(found)
         self.assertEqual(math.prod(int(factor) for factor in found.group(1).split("*")), settings.MAX_SETTINGS_BYTES)

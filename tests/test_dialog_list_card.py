@@ -2,16 +2,16 @@ r"""v0.6.20 (the maintainer, 2026-10-28): a dialog's list is on the same card Hi
 
 The progress log (Timeline), the log, Install another version and the advanced edition's Find a conversation used to
 put their list in a plain Panel on the canvas: no card, no white surface, no lift. They call `DialogListCard` now
-(gui/Dashboard.cs, beside `ListCard`): a ground that fills the dialog's middle, with the room round the card that
+(src/gui/Dashboard.cs, beside `ListCard`): a ground that fills the dialog's middle, with the room round the card that
 History's page keeps, holding `ListCard(list)` - the SoftCard that holds the soft list host. The rows stay the flat
 hairline rows every list here has.
 
 * The source: the helper is the one place; the three dialogs here call it and make no host or panel of their own;
   `new SoftListHost` is written once in the window, in `ListCard`.
-* The built dialogs, never shown: the layout audit (gui/WindowAudit.cs, ListOffCard) walks up from each list and reports
+* The built dialogs, never shown: the layout audit (src/gui/WindowAudit.cs, ListOffCard) walks up from each list and reports
   a list whose host is not in a SoftCard, whose card does not stand on a ground, or with a plain Panel between that
   ground and the dialog. Run here at 100% and 200%, in English, with the lists it audited named. The fourth, Find a
-  conversation, is built and held to the same in advanced/tests/test_advanced_page_find.py.
+  conversation, is built and held to the same in src/advanced/tests/test_advanced_page_find.py.
 
 GUI test module (it compiles the window): run on its own, through gui_lock.sh.
 """
@@ -61,7 +61,7 @@ class SourceTests(unittest.TestCase):
                 self.assertNotIn("new Panel()", body, "a plain panel round the list is the card it lacked")
 
     def test_the_find_dialog_does_too(self):
-        source = (ROOT / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "advanced" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
         start = source.index("private Form BuildFind()")
         body = guiscan._block(source, source.index("{", start))
         self.assertIn("DialogListCard(findList)", body)
@@ -71,8 +71,8 @@ class SourceTests(unittest.TestCase):
     def test_the_soft_list_host_is_made_once_in_the_window_and_in_the_card(self):
         made = [name for name in guiscan.manifest()
                 for _ in re.finditer(r"new SoftListHost\(", guiscan.read(name))]
-        self.assertEqual(made, ["gui/Dashboard.cs"], "a list's host is made by ListCard and nowhere else")
-        for path in (ROOT / "advanced" / "gui").glob("*.cs"):
+        self.assertEqual(made, ["src/gui/Dashboard.cs"], "a list's host is made by ListCard and nowhere else")
+        for path in (ROOT / "src" / "advanced" / "gui").glob("*.cs"):
             with self.subTest(path.name):
                 self.assertNotIn("new SoftListHost(", path.read_text(encoding="utf-8"))
 

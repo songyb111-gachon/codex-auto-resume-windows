@@ -1,8 +1,8 @@
-"""The host's table of strong directions (gui/SurfaceBidi.cs), written from the product's Python's own unicodedata.
+"""The host's table of strong directions (src/gui/SurfaceBidi.cs), written from the product's Python's own unicodedata.
 
 l10n.first_strong reads unicodedata.bidirectional; .NET Framework has no bidirectional class, so the host carries the
 runs of the classes first_strong tells apart - L, and R or AL - as the product's Python has them. That Python is the
-bundled CPython 3.14.10 (build/make_release.py PYTHON_VERSION), whose Unicode is 16.0.0 (DECISIONS.md: the product
+bundled CPython 3.14.10 (scripts/build/make_release.py PYTHON_VERSION), whose Unicode is 16.0.0 (DECISIONS.md: the product
 follows its bundled runtime), not whatever Python starts this script: so the script runs itself again under the bundled
 embeddable runtime (tests/rustdiff/refpython.py, always `bundled`, whatever --reference-python says - a table of
 Python's Unicode is the product's Python's) and refuses any Unicode but UNICODE.
@@ -24,7 +24,7 @@ import sys
 import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "gui" / "SurfaceBidi.cs"
+TARGET = ROOT / "src" / "gui" / "SurfaceBidi.cs"
 # The Unicode of the product's bundled Python (3.14.10): the only one this table may be written from.
 UNICODE = "16.0.0"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -63,7 +63,7 @@ def pack(starts) -> str:
 
 
 def unpack(packed: str) -> list:
-    """pack's inverse, as gui/SurfaceBidi.cs's Unpack reads it."""
+    """pack's inverse, as src/gui/SurfaceBidi.cs's Unpack reads it."""
     starts, at, previous = [], 0, 0
     while at < len(packed):
         distance, shift = 0, 0
@@ -101,7 +101,7 @@ namespace CodexAutoResume
         // The first code point of each run, as the distance from the one before it (the first from 0): 5 bits to a
         // character, the sixth bit set while more follow, least significant first, the characters of the base 64 alphabet.
         // A constant int[] this size is a <PrivateImplementationDetails>{GUID} class, which the in-box compiler names at
-        // random and build/normalize_pe.py refuses, so the table is built once, when the class is first used.
+        // random and scripts/build/normalize_pe.py refuses, so the table is built once, when the class is first used.
         private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         private const string Packed =
 %s;

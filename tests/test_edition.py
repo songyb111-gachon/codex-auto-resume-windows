@@ -46,8 +46,8 @@ from codex_auto_resume.domain.plug import (DEFER, NULL, Alternative, DamagedPlug
 ROOT = srcscan.ROOT
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Files the standard build copies that may spell the advanced package's name besides
-# src/codex_auto_resume/edition.py, each with why. The installer spells it too, from build/install/,
-# which is no tree of the ones checked here; build/edition_audit.py's ALLOWED holds all three as
+# src/codex_auto_resume/edition.py, each with why. The installer spells it too, from src/setup/python/,
+# which is no tree of the ones checked here; scripts/build/edition_audit.py's ALLOWED holds all three as
 # entries of the standard archive.
 NAMED_BY: dict = {
     "scripts/bootstrap.ps1": "tells which edition a tree is by whether the package is in it, and "
@@ -583,7 +583,7 @@ class StandardRunGuard(unittest.TestCase):
     Unset, `CODEX_AR_EDITION` means the standard edition, and then the advanced package must
     not be importable at all - a run that could import it would pass for the standard edition
     while testing something else. Set to `advanced` - CI's advanced lane, which puts the
-    repository's advanced/src on the path (EditionLaneTests) - the package has to be importable
+    repository's src/advanced/src on the path (EditionLaneTests) - the package has to be importable
     from there and be one core would take, or the advanced run would be the standard one under
     another name.
 
@@ -743,16 +743,17 @@ class SpellingTests(unittest.TestCase):
     def test_no_other_tree_the_standard_build_copies_names_it_or_carries_the_sentinel(self):
         """The rest of what ships: only the files NAMED_BY lists may name the package, and
         none may carry the line every shipped advanced file begins with."""
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_release
         finally:
-            sys.path.remove(str(ROOT / "build"))
+            sys.path.remove(str(ROOT / "scripts" / "build"))
         self.assertNotIn("advanced", make_release.APP_TREES, "the standard build only ever adds")
         listing = [name for tree in make_release.APP_TREES
                    for name in subprocess.run(["git", "-C", str(ROOT), "ls-files", "--", tree],
                                               capture_output=True, text=True,
-                                              encoding="utf-8").stdout.splitlines()]
+                                              encoding="utf-8").stdout.splitlines()
+                   if not name.startswith("scripts/build/")]
         self.assertGreater(len(listing), 100, "the listing itself looks wrong")
         naming, marked = set(), set()
         for name in listing:
@@ -827,9 +828,9 @@ class EditionFromTests(unittest.TestCase):
     def test_in_the_standard_edition_the_change_is_noted_and_nothing_is_done(self):
         """NULL is told, like any plug, and has nothing to do. The line says what happened."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test hands install a Python Plug through edition.plug, which car-core-stub cannot see;
-        # the Rust twin is rust/crates/car-bin/tests/twin_edition_from.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_edition_from.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_edition_from.rs")
         with patch.object(Plug, "edition_changed") as told:
             code, out, _ = self.install("--edition-from", "advanced")
         self.assertEqual(code, 0)
@@ -838,9 +839,9 @@ class EditionFromTests(unittest.TestCase):
 
     def test_the_new_editions_plug_is_told_which_edition_it_replaced(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test hands install a Python Plug through edition.plug, which car-core-stub cannot see;
-        # the Rust twin is rust/crates/car-bin/tests/twin_edition_from.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_edition_from.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_edition_from.rs")
         calls = []
 
         class Entered(Plug):
@@ -868,18 +869,18 @@ class EditionFromTests(unittest.TestCase):
         """Whatever the new edition would have reset on entry would still be set the day its
         package loads, so the change is refused rather than left half made."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test hands install a Python Plug through edition.plug, which car-core-stub cannot see;
-        # the Rust twin is rust/crates/car-bin/tests/twin_edition_from.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_edition_from.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_edition_from.rs")
         code, _, err = self.install("--edition-from", "standard", plug_=DamagedPlug("import_failed"))
         self.assertEqual(code, 1)
         self.assertIn("import_failed", err)
 
     def test_a_plug_that_fails_to_set_itself_up_fails_the_install(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test hands install a Python Plug through edition.plug, which car-core-stub cannot see;
-        # the Rust twin is rust/crates/car-bin/tests/twin_edition_from.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_edition_from.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_edition_from.rs")
         class Failing(Plug):
             __slots__ = ()
             edition = Edition.ADVANCED

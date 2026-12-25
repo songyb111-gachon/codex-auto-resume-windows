@@ -63,7 +63,7 @@ def _timeout(workflow: str, name: str):
 
 class SidecarLineEndingTests(unittest.TestCase):
     def test_a_sidecar_ends_in_lf_and_holds_the_files_digest(self):
-        make_release = _load("make_release", ROOT / "build" / "make_release.py")
+        make_release = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
         with tempfile.TemporaryDirectory() as scratch:
             target = Path(scratch) / "sample.bin"
             target.write_bytes(b"sample bytes")
@@ -73,7 +73,7 @@ class SidecarLineEndingTests(unittest.TestCase):
         self.assertEqual(written, ("%s  sample.bin\n" % digest).encode("ascii"))
 
     def test_release_notes_are_written_with_lf(self):
-        notes = _load("release_notes", ROOT / "build" / "release_notes.py")
+        notes = _load("release_notes", ROOT / "scripts" / "build" / "release_notes.py")
         with tempfile.TemporaryDirectory() as scratch:
             changelog = Path(scratch) / "CHANGELOG.md"
             changelog.write_text("# Changelog\n\n## v9.9.9\n\nOne line.\nTwo lines.\n\n## v9.9.8\n\nOld.\n",
@@ -149,19 +149,19 @@ class ForkGuardTests(unittest.TestCase):
 
 class PayloadFolderTests(unittest.TestCase):
     def setUp(self):
-        self.release = _load("make_release", ROOT / "build" / "make_release.py")
+        self.release = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
 
     def test_a_folder_named_like_a_top_level_one_inside_a_shipped_tree_ships(self):
         for name in ("src/codex_auto_resume/config/__init__.py", "src/codex_auto_resume/logs/view.py",
-                     "skills/example/tests/case.md", "scripts/build/step.py", "assets/comparison/a.png",
-                     "advanced/src/codex_auto_resume_advanced/tests/x.py"):
+                     "skills/example/tests/case.md", "scripts/example/build/step.py", "assets/comparison/a.png",
+                     "src/advanced/src/codex_auto_resume_advanced/tests/x.py"):
             with self.subTest(name=name):
                 self.assertTrue(self.release._wanted(Path(name)))
 
     def test_caches_and_the_top_level_folders_still_do_not(self):
         for name in ("src/codex_auto_resume/__pycache__/a.cpython-314.pyc", "src/x/__pycache__/b.py",
                      "skills/example/node_modules/m/index.js", "src/.venv/lib/a.py", "scripts/.git/HEAD",
-                     "build/make_release.py", "tests/test_x.py", "config/settings.toml", "logs/a.txt",
+                     "scripts/build/make_release.py", "tests/test_x.py", "config/settings.toml", "logs/a.txt",
                      ".github/workflows/test.yml", "comparison/a.md"):
             with self.subTest(name=name):
                 self.assertFalse(self.release._wanted(Path(name)))
@@ -171,7 +171,7 @@ class RuntimeDownloadTests(unittest.TestCase):
     """No network: urlopen is replaced, and the cache is a scratch folder."""
 
     def setUp(self):
-        self.release = _load("make_release", ROOT / "build" / "make_release.py")
+        self.release = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.cache = Path(scratch.name)
@@ -276,22 +276,22 @@ class WindowBuildInputTests(unittest.TestCase):
     def _build_without(self, missing: str) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch) / "root"
-            shutil.copytree(ROOT / "gui", root / "gui")
-            for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
-                         "build/normalize_pe.py"):
+            shutil.copytree(ROOT / "src" / "gui", root / "src" / "gui")
+            for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "scripts/build/make_gui.ps1",
+                         "scripts/build/normalize_pe.py"):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, root / name)
             (root / missing).unlink()
             out = Path(scratch) / "out"
             run = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                                  "-File", str(root / "build" / "make_gui.ps1"), "-Root", str(root), "-Out", str(out)],
+                                  "-File", str(root / "scripts" / "build" / "make_gui.ps1"), "-Root", str(root), "-Out", str(out)],
                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
                                  stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
             run.built = sorted(p.name for p in out.glob("*.exe")) if out.is_dir() else []
             return run
 
     def test_no_manifest_no_window(self):
-        run = self._build_without("gui/app.manifest")
+        run = self._build_without("src/gui/app.manifest")
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("app.manifest is missing", run.stderr + run.stdout)
         self.assertEqual(run.built, [])

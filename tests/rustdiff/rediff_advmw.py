@@ -20,7 +20,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PORTED = ["advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py", "src/codex_auto_resume/pwsh.py",
+PORTED = ["src/advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py", "src/codex_auto_resume/pwsh.py",
           "src/codex_auto_resume/win/kernel.py", "src/codex_auto_resume/startup.py"]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

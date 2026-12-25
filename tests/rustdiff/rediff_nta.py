@@ -22,7 +22,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "engine/keepgoing.py", "engine/subagent.py", "engine/emptyreply.py", "engine/continued.py",
     "state/continuations.py", "state/scoped.py", "codex/turns.py", "codex/lineage.py", "arming.py", "registry.py",
@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     for pattern in DIFFS:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
-    rust = ROOT / "advanced" / "rust"
+    rust = ROOT / "src" / "advanced" / "rust"
     results["car-adv narrowlook"] = run(
         ["cargo", "test", "--locked", "-p", "car-adv", "--lib", "narrowlook"], cwd=rust, env=environment)
     results["car-adv narrowtry_a"] = run(

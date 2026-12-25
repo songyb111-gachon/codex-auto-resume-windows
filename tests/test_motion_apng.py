@@ -1,4 +1,4 @@
-"""The README motion's APNG writer (build/motion_apng.py), read back with the reader test_social_motion wrote from the
+"""The README motion's APNG writer (scripts/build/motion_apng.py), read back with the reader test_social_motion wrote from the
 PNG and APNG specifications - sharing no code with any writer - on synthetic frames: every frame comes back pixel for
 pixel, the same frames make the same bytes, a frame no browser shows is refused, the budget's cap refuses to write
 and names what each scene cost, and frame 1 is a given still chunk for chunk."""
@@ -14,7 +14,7 @@ import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

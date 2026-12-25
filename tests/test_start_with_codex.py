@@ -266,9 +266,9 @@ class PlugReasonTests(unittest.TestCase):
 
     def test_the_mcp_server_asks_for_the_look(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): threading.Thread's kwargs are a Python object the Rust core does not have; the Rust twin is
-        # rust/crates/car-bin/tests/twin_start_with_codex.rs.
+        # src/rust/crates/car-bin/tests/twin_start_with_codex.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("threading.Thread's kwargs are a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs")
+            self.skipTest("threading.Thread's kwargs are a Python object the Rust core does not have; twin: src/rust/crates/car-bin/tests/twin_start_with_codex.rs")
         from codex_auto_resume.control import codexstart
         from codex_auto_resume.mcp import server as mcp_server
         made = {}
@@ -459,9 +459,9 @@ class StarterThreadTests(unittest.TestCase):
         is a daemon, so the interpreter does not wait for it - nor for the advanced route's 30 s
         PowerShell on it - at exit, and the process does not linger past the grace."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the daemon thread is a Python object the Rust core does not have; the Rust twin is
-        # rust/crates/car-bin/tests/twin_start_with_codex.rs.
+        # src/rust/crates/car-bin/tests/twin_start_with_codex.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("the daemon thread is a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs")
+            self.skipTest("the daemon thread is a Python object the Rust core does not have; twin: src/rust/crates/car-bin/tests/twin_start_with_codex.rs")
         from codex_auto_resume.mcp import server as mcp_server
         made = {}
         real = threading.Thread
@@ -503,7 +503,7 @@ class ProcessContextTests(unittest.TestCase):
 
     def test_the_installer_lock_is_the_installers(self):
         root = Path(__file__).resolve().parents[1]
-        for script in ("build/install/install.ps1", "scripts/bootstrap.ps1"):
+        for script in ("src/setup/python/install.ps1", "scripts/bootstrap.ps1"):
             self.assertIn("'%s'" % windows.INSTALL_LOCK, (root / script).read_text(encoding="utf-8"), script)
 
     @unittest.skipUnless(os.name == "nt", "a Windows named mutex")
@@ -551,9 +551,9 @@ class SurfaceTests(unittest.TestCase):
 
     def test_the_mcp_server_starts_it_only_for_an_installation(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): Control.start_for_codex and config.PROJECT_ROOT are patched, which car-core-stub cannot see;
-        # the Rust twins are rust/crates/car-bin/tests/twin_start_with_codex.rs and rust/crates/car-bin/tests/twin_installed_home.rs.
+        # the Rust twins are src/rust/crates/car-bin/tests/twin_start_with_codex.rs and src/rust/crates/car-bin/tests/twin_installed_home.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_start_with_codex.rs")
         calls = []
         with patch.object(control.Control, "start_for_codex", lambda self, **_kw: calls.append(self.paths.home)), \
                 patch.object(mcpserver.Server, "serve", return_value=0), \

@@ -51,6 +51,7 @@ import baseline_host as host  # noqa: E402
 import baseline_memory as memory  # noqa: E402
 import baseline_sheet as sheet  # noqa: E402
 import baseline_sizes as sizes  # noqa: E402
+import refpython  # noqa: E402
 import soak  # noqa: E402
 from bench_reference import tick_cpu_samples  # noqa: E402
 
@@ -203,7 +204,7 @@ class Worlds:
             import released
             source = released.package(common.reference_tag(self.reference))
         elif self.host_exe is None:
-            raise SystemExit("no car_core.dll in %s: build it (cargo build --release --locked in rust/) or name --core-dir"
+            raise SystemExit("no car_core.dll in %s: build it (cargo build --release --locked in src/rust/) or name --core-dir"
                              % self.core_dir)
         world = host.GuardedWorld(base, engine, self.core_dir, source)
         world.install_stand_ins(self.world_exe)
@@ -469,7 +470,7 @@ def build_abort(target: Path, say=lambda text: print(text, flush=True)) -> dict:
     variable: no profile of the tree changes. {"standard": dir, "advanced": dir} of the built files."""
     out = {}
     for edition, folder in (("standard", "rust"), ("advanced", os.path.join("advanced", "rust"))):
-        workspace = ROOT / folder
+        workspace = ROOT / "src" / folder
         into = Path(target) / edition
         environment = safe_environment()
         environment.update(CARGO_TARGET_DIR=str(into), CARGO_PROFILE_RELEASE_PANIC="abort", CARGO_BUILD_JOBS="4")
@@ -507,7 +508,6 @@ def git_head() -> str:
 
 
 def empty_report(options) -> dict:
-    import refpython
     return {"schema": sheet.SCHEMA, "taken_utc": now_utc(), "commit": git_head(), "reference": common.reference_tag(options.reference),
             "python_version": refpython.version(), "machine": "%d logical CPUs, %s" % (os.cpu_count(), os.environ.get("PROCESSOR_IDENTIFIER", "?")),
             "rounds": options.rounds, "loads": [], "host": {engine: {"started": [], "heartbeat": [], "unseen_started": 0,
@@ -579,7 +579,7 @@ def build_release(recorder: Recorder) -> None:
     for folder in ("rust", os.path.join("advanced", "rust")):
         recorder.step("cargo build --release --locked in %s" % folder)
         done = subprocess.run([git_bash(), "-c", ". tools/rustflags.sh release && cargo build --release --locked"],
-                              cwd=str(ROOT / folder), env=safe_environment(), capture_output=True, encoding="utf-8",
+                              cwd=str(ROOT / "src" / folder), env=safe_environment(), capture_output=True, encoding="utf-8",
                               errors="replace", creationflags=common.NO_WINDOW, stdin=subprocess.DEVNULL, timeout=3 * 3600)
         if done.returncode != 0:
             raise SystemExit("the build of %s failed:\n%s" % (folder, (done.stdout + done.stderr)[-2000:]))
@@ -603,8 +603,8 @@ def parse(argv=None):
     parser.add_argument("--hour-pairs", type=int, default=10, help="watchers of each engine in the hour run (default 10)")
     parser.add_argument("--hour-seconds", type=float, default=3600.0)
     parser.add_argument("--hour-every", type=float, default=60.0)
-    parser.add_argument("--core-dir", default=str(ROOT / "rust" / "target" / "release"))
-    parser.add_argument("--advanced-dir", default=str(ROOT / "advanced" / "rust" / "target" / "release"))
+    parser.add_argument("--core-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
+    parser.add_argument("--advanced-dir", default=str(ROOT / "src" / "advanced" / "rust" / "target" / "release"))
     parser.add_argument("--exe", default=None, help="codex-auto-resume.exe (default: in --core-dir)")
     parser.add_argument("--harness", default=None, help="car-harness.exe (default: in --core-dir)")
     parser.add_argument("--reference", default=None, help="the reference tag (default v0.6.26)")
@@ -640,7 +640,7 @@ def main(argv=None) -> int:
     if options.only != "sheet":
         if options.build:
             if options.only == "tick":
-                run_tool(["cargo", "build", "--release", "--locked", "--offline", "-j", "3", "-p", "car-harness", "--bin", "car-harness"], ROOT / "rust")
+                run_tool(["cargo", "build", "--release", "--locked", "--offline", "-j", "3", "-p", "car-harness", "--bin", "car-harness"], ROOT / "src" / "rust")
             else:
                 build_release(recorder)
         if options.only == "tick":

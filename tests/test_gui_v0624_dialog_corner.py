@@ -3,15 +3,15 @@ r"""v0.6.24 final: every dialog the Dashboard opens has the Dashboard's own squi
 The maintainer, 2026-11-20: "대시보드 앱 안에서 뜨는 창들은 스쿼글이 아니네" (the Dashboard's dialogs had Windows' corner) and "apng에서는
 아예 모서리가 뽀족한 네모창으로 나와" (the README motion drew the Timeline dialog as a sharp-cornered rectangle).
 
-On the screen (gui/SoftChrome.cs SoftDialog.BuildTitle): every titled dialog - all the Dashboard's (Soft.DialogBar) - asks
+On the screen (src/gui/SoftChrome.cs SoftDialog.BuildTitle): every titled dialog - all the Dashboard's (Soft.DialogBar) - asks
 for its outer corner with the Dashboard's one call, ChromeHost.OwnCorner, so it is the shared corner of
-gui/SoftWindowShape.cs under the same switch and the same exceptions (Brand.WindowSquircle, WindowShape.Wanted and
+src/gui/SoftWindowShape.cs under the same switch and the same exceptions (Brand.WindowSquircle, WindowShape.Wanted and
 Decide): the card's corner at the design's card radius (Palette.RadiusCard - a squircle in Soft, circular arcs in Classic
 and Plain, O10), its region, its companion with the hairline, the edge and the shadow, DWMWCP_DONOTROUND, no frame. The
 dialog keeps its own cloak, its fade and its veil: the corner leaves the cloak to it (WindowCorner.HostCloaks), its
 companion is held off while the dialog is (Held) and is drawn at the dialog's fade alpha (Opacity).
 
-In pictures (gui/WindowRender.cs PaintDialog): with the switch on and outside High Contrast (DialogSquircle) the dialog is
+In pictures (src/gui/WindowRender.cs PaintDialog): with the switch on and outside High Contrast (DialogSquircle) the dialog is
 laid as the screen composes it (WindowShape.Lay through LayDialog): its region's pixels, the companion's picture over them
 and over what lies under - nothing of the dialog outside its outline.
 
@@ -49,7 +49,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -520,7 +520,7 @@ class _Probe:
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "DialogCorner.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
-                                "/main:CodexAutoResume.DialogCornerProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.DialogCornerProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -822,7 +822,7 @@ class SourceTests(unittest.TestCase):
 
     def test_every_dialog_the_dashboard_builds_is_a_titled_soft_dialog(self):
         sites = 0
-        for path in sorted((ROOT / "gui").glob("*.cs")):
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             text = path.read_text(encoding="utf-8")
             for found in re.finditer(r"var (\w+) = new SoftDialog\(\)", text):
                 sites += 1

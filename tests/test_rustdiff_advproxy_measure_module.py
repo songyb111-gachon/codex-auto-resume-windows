@@ -35,7 +35,7 @@ class MeasureModuleTests(unittest.TestCase):
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_CORE"}
         done = subprocess.run(
             [sys.executable, "-X", "utf8", "-I", "-c", PROBE, str(ROOT / "tests"), str(ROOT / "src"),
-             str(ROOT / "advanced" / "src")],
+             str(ROOT / "src" / "advanced" / "src")],
             capture_output=True, timeout=120, env=environment, cwd=str(ROOT),
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])

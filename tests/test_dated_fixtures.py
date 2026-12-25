@@ -6,7 +6,7 @@ every CI run on every branch would have been red, and no release could have ship
 clock reaches (2099), and the probe asks on the day the data was published.
 
 This module holds that: each fixture is in force at the real clock, thirty years on, and one day before its expiry; and
-no test file of tests/ or advanced/tests/ writes an expiry before 2060 unless it pins the clock it asks at (the files
+no test file of tests/ or src/advanced/tests/ writes an expiry before 2060 unless it pins the clock it asks at (the files
 listed in PINNED, each with the clock it pins, or writes one to be refused). A new fixture with a near expiry fails the second test, naming the line.
 
     PYTHONPATH="src;tests" python -m unittest test_dated_fixtures
@@ -34,7 +34,7 @@ PINNED = {
     "tests/wiregolden.py": "the golden's installation runs at a pinned clock (pinned_installation), 365 days on",
 }
 # A near expiry written to be refused, which no clock changes.
-MALFORMED_ON_PURPOSE = {"advanced/tests/test_advanced_compat_data_dated.py": "expiry before publication, refused whole"}
+MALFORMED_ON_PURPOSE = {"src/advanced/tests/test_advanced_compat_data_dated.py": "expiry before publication, refused whole"}
 EXPIRY = re.compile(r"""expires(?:_at)?["']?\s*[:=]\s*["'](\d{4})-\d\d-\d\dT""")
 
 
@@ -74,7 +74,7 @@ class FixturesStayInForceTests(unittest.TestCase):
 class NoNearExpiryTests(unittest.TestCase):
     def test_no_test_file_writes_an_expiry_before_2060_unless_it_pins_its_clock(self):
         found = []
-        for folder in ("tests", "advanced/tests"):
+        for folder in ("tests", "src/advanced/tests"):
             for path in sorted((ROOT / folder).glob("*.py")):
                 name = path.relative_to(ROOT).as_posix()
                 if name in PINNED or name in MALFORMED_ON_PURPOSE or name == "tests/test_dated_fixtures.py":

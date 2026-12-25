@@ -412,9 +412,9 @@ class InstalledHomeTests(unittest.TestCase):
 
     def test_the_bridge_and_the_mcp_server_find_the_same_home(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test reads the home the bridge's patched Control was made with, which no output of the Rust core says;
-        # the Rust twin is rust/crates/car-bin/tests/twin_installed_home.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_installed_home.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_installed_home.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_installed_home.rs")
         def bridge():
             with patch.object(controlcli, "Control") as made, \
                     patch.object(controlcli, "dispatch", return_value={"ok": True}):
@@ -457,9 +457,9 @@ class Utf8Tests(unittest.TestCase):
 
     def test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the Rust core reconfigures no Python stream; the Rust twin is
-        # rust/crates/car-control/tests/twin_utf8_streams.rs.
+        # src/rust/crates/car-control/tests/twin_utf8_streams.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs")
+            self.skipTest("the Rust core reconfigures no Python stream; twin: src/rust/crates/car-control/tests/twin_utf8_streams.rs")
         def run(out, into):
             with patch.object(sys, "stdout", out), patch.object(sys, "stdin", into), \
                     patch.object(mcp_server, "Control"), patch.object(mcp_server, "Server"):

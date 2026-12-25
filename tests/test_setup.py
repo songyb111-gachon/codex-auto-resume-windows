@@ -1,4 +1,4 @@
-"""The one-file installers: build/make_setup.py and build/setup/Setup.cs.
+"""The one-file installers: scripts/build/make_setup.py and src/setup/window/Setup.cs.
 
 Each release ships CodexAutoResume-Setup-v<version>.exe and CodexAutoResume-Advanced-Setup-v<version>.exe: the
 edition's release ZIP, byte for byte, inside a small program that unpacks it into a new folder of its own and
@@ -44,7 +44,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 _TESTS = str(Path(__file__).resolve().parent)
@@ -503,10 +503,10 @@ class SourceTests(unittest.TestCase):
         """Setup.cs starts cmd.exe and, before it, the archive's own setup program by its full path in the folder just
         unpacked, with the one switch that only asks (v0.6.28-beta.2, tests/test_setup_answers.py) - nothing else, and
         neither with a window of its own. The window it shows
-        (build/setup/SetupWindow.cs) starts one more program, once it has finished and only where the person left
+        (src/setup/window/SetupWindow.cs) starts one more program, once it has finished and only where the person left
         "Open the Dashboard" on: the installation's Dashboard, by its full path in the home it has just installed.
         The window reads Windows' theme and text size from the registry, as the settings window does
-        (gui/SoftTheme.cs), and writes nothing there; the guide is a link the person follows in their browser."""
+        (src/gui/SoftTheme.cs), and writes nothing there; the guide is a link the person follows in their browser."""
         for forbidden in (r"System\.Net", r"WebClient", r"WebRequest", r"Socket", r"Microsoft\.Win32\.Registry",
                           r"RegistryKey", r"runas", r"(?<!Use)ShellExecute", r"CreateProcess", r"UseShellExecute = true"):
             for name, text in (("Setup.cs", SOURCE), ("SetupWindow.cs", WINDOW)):
@@ -530,7 +530,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn('start.Arguments = "/d /s /c \\"\\"" + script + "\\""', install)
         self.assertIn("start.WorkingDirectory = folder;", install)
         self.assertIn('string script = Path.Combine(folder, "Install.cmd");', install)
-        # The Dashboard is started in front by HostApp.StartInFront (v0.6.17, gui/HostApp.cs), with no shell:
+        # The Dashboard is started in front by HostApp.StartInFront (v0.6.17, src/gui/HostApp.cs), with no shell:
         # tests/test_no_console_windows.py holds that line.
         self.assertEqual(WINDOW.count("Process.Start("), 0)
         self.assertIn("string exe = Path.Combine(home, Dashboard);", WINDOW)
@@ -564,7 +564,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(len(codes), 8, "and since v0.6.16 Cancelled, the window closed before anything ran")
         self.assertEqual(len(set(codes)), len(codes))
         self.assertFalse(set(codes) & {0, 1, 14}, "Install.cmd passes back 0, 1 and 14")
-        installer = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+        installer = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
         self.assertEqual(set(re.findall(r"(?m)exit (\d+)", installer)), {"0", "1"})
         self.assertIn("$EDITION_CHANGE_REFUSED = 14", installer)
 
@@ -611,7 +611,7 @@ class SourceTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     def test_make_release_builds_it_from_the_archive_it_has_just_written(self):
-        source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         body = source[source.index("def main("):]
         order = [body.index(marker) for marker in ("target = write_archive(", "digest = write_sidecar(target)",
                                                    "setup = build_setup(target, edition, release)",
@@ -621,10 +621,10 @@ class ReleaseTests(unittest.TestCase):
 
     def test_the_workflow_checks_each_one_before_the_audit_and_keeps_and_publishes_it(self):
         order = [WORKFLOW.index(marker) for marker in (
-            "run: python build/make_release.py --edition advanced",
-            "run: python build/make_setup.py --check --edition standard",
-            "run: python build/make_setup.py --check --edition advanced",
-            "run: python build/edition_audit.py",
+            "run: python scripts/build/make_release.py --edition advanced",
+            "run: python scripts/build/make_setup.py --check --edition standard",
+            "run: python scripts/build/make_setup.py --check --edition advanced",
+            "run: python scripts/build/edition_audit.py",
             "- name: Keep the archives even when nothing is published")]
         self.assertEqual(order, sorted(order))
         self.assertIn("            build/dist/*.exe\n", WORKFLOW)

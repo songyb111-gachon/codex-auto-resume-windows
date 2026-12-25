@@ -6,7 +6,7 @@ The changelog is the one place release notes are written, so both live there: th
 
     > **Short title.** One sentence on what this release set out to do.
 
-in `docs/CHANGELOG.md` and, in the same words in Korean, `docs/CHANGELOG.ko.md`. `build/release_notes.py
+in `docs/CHANGELOG.md` and, in the same words in Korean, `docs/CHANGELOG.ko.md`. `scripts/build/release_notes.py
 --title` reads it and prints the release's title - `vX.Y.Z[-suffix] - Short title` - and release.yml
 publishes the release under that title instead of the bare version.
 
@@ -32,7 +32,7 @@ import unittest
 import languages
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTES_SCRIPT = ROOT / "build" / "release_notes.py"
+NOTES_SCRIPT = ROOT / "scripts" / "build" / "release_notes.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 EN = ROOT / "docs" / "CHANGELOG.md"
 KO = ROOT / "docs" / "CHANGELOG.ko.md"
@@ -218,7 +218,7 @@ class WorkflowTests(unittest.TestCase):
         self.text = WORKFLOW.read_text(encoding="utf-8")
 
     def test_the_build_reads_the_title_from_the_changelog_beside_the_notes(self):
-        self.assertRegex(self.text, r'python build/release_notes\.py "\$env:VERSION" --title --output '
+        self.assertRegex(self.text, r'python scripts/build/release_notes\.py "\$env:VERSION" --title --output '
                                     r'build/dist/release-title\.txt')
         self.assertIn('--output build/dist/release-notes.md', self.text)
 

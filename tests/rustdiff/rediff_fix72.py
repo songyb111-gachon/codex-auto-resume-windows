@@ -23,11 +23,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("src/codex_auto_resume/store/plugclaims.py", "src/codex_auto_resume/store/session.py",
             "src/codex_auto_resume/store/ledger.py", "src/codex_auto_resume/engine/__init__.py",
-            "advanced/src/codex_auto_resume_advanced/state/session.py",
-            "advanced/src/codex_auto_resume_advanced/ledger.py",
-            "advanced/src/codex_auto_resume_advanced/engine/anchor.py",
-            "advanced/src/codex_auto_resume_advanced/engine/usagestop.py",
-            "advanced/src/codex_auto_resume_advanced/state/resets.py")
+            "src/advanced/src/codex_auto_resume_advanced/state/session.py",
+            "src/advanced/src/codex_auto_resume_advanced/ledger.py",
+            "src/advanced/src/codex_auto_resume_advanced/engine/anchor.py",
+            "src/advanced/src/codex_auto_resume_advanced/engine/usagestop.py",
+            "src/advanced/src/codex_auto_resume_advanced/state/resets.py")
 BASE = "v0.6.26"
 DIFFS = ("AnchorClaimDiff", "AnchorCodeDiff", "Intended")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -67,9 +67,9 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     for name, command, folder in (
-            ("store errand guard", ["-p", "car-store", "--lib", "plugclaims"], ROOT / "rust"),
-            ("anchor after a claim", ["-p", "car-adv", "--test", "fix72_anchor"], ROOT / "advanced" / "rust"),
-            ("reset message after a claim", ["-p", "car-adv", "--test", "fix72_carry"], ROOT / "advanced" / "rust")):
+            ("store errand guard", ["-p", "car-store", "--lib", "plugclaims"], ROOT / "src" / "rust"),
+            ("anchor after a claim", ["-p", "car-adv", "--test", "fix72_anchor"], ROOT / "src" / "advanced" / "rust"),
+            ("reset message after a claim", ["-p", "car-adv", "--test", "fix72_carry"], ROOT / "src" / "advanced" / "rust")):
         results[name] = run(["cargo", "test", "--locked", *command], cwd=folder, env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

@@ -1,4 +1,4 @@
-"""Credit for a compatibility report, only when its sender chose it (v0.6.20, build/community_file.py CREDIT).
+"""Credit for a compatibility report, only when its sender chose it (v0.6.20, scripts/build/community_file.py CREDIT).
 
 A report that says `"credit": true` adds its pull request's author - the login the survey has for the account, which
 community_check holds equal to the report's folder - to docs/CONTRIBUTORS.md and README.md's thanks line on main, and

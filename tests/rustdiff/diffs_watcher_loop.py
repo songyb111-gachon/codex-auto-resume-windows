@@ -5,7 +5,7 @@ of `self` answered from the scenario (the named objects entered, busy, abandoned
 or the time running out - on a clock of the script's own; the store's opens; the engine's builds, ticks, watches and
 readings; the process's memory; the self-check's looks), the tag's own Health, Waking, store, status file and
 self-check writer doing their real work. The same scenario goes to `car-harness serve` as `watcher.loop`
-(rust/crates/car-harness/src/watcher.rs), whose world answers the same way over car-watcher's `watchloop::run`.
+(src/rust/crates/car-harness/src/watcher.rs), whose world answers the same way over car-watcher's `watchloop::run`.
 
 Equal for every scenario: the exit code; every log line, in order (the home's path written `<HOME>`); every call the
 loop made of its world, in order, with its arguments (each wait's seconds among them); and the files the run wrote -

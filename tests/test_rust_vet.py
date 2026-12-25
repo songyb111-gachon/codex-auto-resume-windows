@@ -17,7 +17,7 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKSPACES = ("rust", "advanced/rust")
+WORKSPACES = ("src/rust", "src/advanced/rust")
 VERSION = "0.10.5"
 # The published audits we import, at the addresses cargo-vet's own registry.toml gives.
 SOURCES = {

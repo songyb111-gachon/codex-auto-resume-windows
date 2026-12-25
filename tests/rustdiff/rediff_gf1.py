@@ -66,7 +66,7 @@ def main(argv=None) -> int:
                           ("vocab beta", ["-p", "car-machine", "--lib", "vocab_beta"]),
                           ("watch channel", ["-p", "car-scheduler", "--test", "channel"]),
                           ("words beta", ["-p", "car-words", "--lib", "beta"])):
-        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "rust", env=environment)
+        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "src" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

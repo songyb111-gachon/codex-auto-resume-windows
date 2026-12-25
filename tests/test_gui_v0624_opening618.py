@@ -179,7 +179,7 @@ class OpeningBandTests(unittest.TestCase):
 
     def test_the_overviews_cards_keep_their_comfortable_height(self):
         """The maintainer's choice: not growing the cards. The rule is the one the window has had since v0.6.5."""
-        pages = guiscan.read("gui/DashboardPages.cs")
+        pages = guiscan.read("src/gui/DashboardPages.cs")
         self.assertIn("internal const int OverviewComfort = Brand.SpaceXl;", pages)
         self.assertEqual(self.answer["constants"]["comfort"], 24)
         fit = guiscan.member_body("SettingsForm", "FitOverview")
@@ -221,14 +221,14 @@ class NamesOfTheHeightTests(unittest.TestCase):
         """The window's own source, the pictures' generator and the README motion's two plans: 618 at the pinned 150 %
         is 927, and the canvas is the window it pictures (1500 by 882 for beta.2's 588). Their pixels are the main
         session's to remake."""
-        self.assertEqual(int(re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("gui/SettingsApp.cs")).group(1)),
+        self.assertEqual(int(re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("src/gui/SettingsApp.cs")).group(1)),
                          OPENING[1])
-        shots = re.search(r"^OPENING_HEIGHT = (\d+)$", (ROOT / "build" / "make_screenshots.py").read_text(encoding="utf-8"),
+        shots = re.search(r"^OPENING_HEIGHT = (\d+)$", (ROOT / "scripts" / "build" / "make_screenshots.py").read_text(encoding="utf-8"),
                           re.M)
         self.assertEqual(int(shots.group(1)), OPENING[1])
         for name in ("readme-en.json", "readme-ko.json"):
             with self.subTest(name):
-                plan = json.loads((ROOT / "build" / "motion" / name).read_text(encoding="utf-8"))
+                plan = json.loads((ROOT / "scripts" / "build" / "motion" / name).read_text(encoding="utf-8"))
                 self.assertEqual(plan["canvas"]["size"], [round(OPENING[0] * 1.5), round(OPENING[1] * 1.5)])
         self.assertEqual(round(OPENING[1] * 1.5), 927)
 

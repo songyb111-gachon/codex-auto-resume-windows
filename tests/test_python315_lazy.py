@@ -17,11 +17,13 @@ import tempfile
 import types
 import unittest
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ADVANCED = os.environ.get("CODEX_AR_EDITION") == "advanced"
 PACKAGES = ("codex_auto_resume", "codex_auto_resume_advanced") if ADVANCED else ("codex_auto_resume",)
-PATHS = [str(ROOT / "src")] + ([str(ROOT / "advanced" / "src")] if ADVANCED else [])
+PATHS = [str(ROOT / "src")] + ([str(ROOT / "src" / "advanced" / "src")] if ADVANCED else [])
 
 # What a person's click asks of the bridge, with nothing else imported first.
 ANSWERS = r'''
@@ -117,9 +119,9 @@ class TheSwitchTests(unittest.TestCase):
         self.package._lazy_imports(True, types.SimpleNamespace(executable=r"C:\home\runtime\python.exe"))
 
     def test_the_build_check_imports_for_real_with_the_switch_on(self):
-        """build/runtime_check.py says whether every module imports under the trimmed runtime; a lazy import would pass
+        """scripts/build/runtime_check.py says whether every module imports under the trimmed runtime; a lazy import would pass
         for a module that is not there. Its filter refuses every lazy import, in main, before the first of the product."""
-        tree = ast.parse((ROOT / "build" / "runtime_check.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "scripts" / "build" / "runtime_check.py").read_text(encoding="utf-8"))
         main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
         names = [node.value for node in ast.walk(main) if isinstance(node, ast.Constant)]
         self.assertIn("set_lazy_imports_filter", names)
@@ -151,8 +153,8 @@ class NothingRegistersAcrossModulesTests(unittest.TestCase):
 
     def test_no_module_writes_into_another_as_it_is_imported(self):
         found = []
-        for tree_name in ("src", "advanced/src"):
-            for path in sorted((ROOT / tree_name).rglob("*.py")):
+        for tree_name in ("src", "src/advanced/src"):
+            for path in sorted(source_tree.sources(ROOT, tree_name, "*.py")):
                 for line, name in self.top_level_writes(ast.parse(path.read_bytes())):
                     found.append("%s:%d through %s" % (path.relative_to(ROOT).as_posix(), line, name))
         self.assertEqual(found, [], "with every import lazy this runs only if something else happens to touch the module")

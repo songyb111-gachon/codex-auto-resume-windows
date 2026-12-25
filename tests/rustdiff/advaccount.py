@@ -5,7 +5,7 @@ advanced edition and by car-adv's `advaccount` probe on the same inputs, held eq
 A request is `{"world": {...}, "cases": [[op, arg, ...], ...]}`; both sides answer `{"results": [{"ok": value, "log":
 [...]} | {"error": class, "log": [...]}]}` - `log` is every call a stand-in was asked, in order. The reference is this
 module's `REFERENCE`, started on the reference Python (`refpython`: the bundled 3.14.10 unless told otherwise) with the
-tag's `src` and `advanced/src` first on its path and every home a scratch folder (`advref.environment`); the probe is
+tag's `src` and `src/advanced/src` first on its path and every home a scratch folder (`advref.environment`); the probe is
 car-adv's example `advaccount`, started with the same environment, in a scratch folder of its own.
 
 Nothing real is asked of anyone: the sign-in files are synthetic ones the test writes in a scratch folder; the seal is

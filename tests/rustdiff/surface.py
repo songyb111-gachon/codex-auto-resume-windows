@@ -3,7 +3,7 @@
 A family is a script that runs under the reference tag's own Python and prints the cases it made and what the tag
 answered (`leaves.PRELUDE`'s `finish`); the same cases go to `car-harness serve` as `surface.batch` calls, and every
 answer must be the same bytes. `SURFACE` is what each family script adds to the prelude: the stand-ins both sides
-use, written once here and once in rust/crates/car-harness/src/surface.rs, so the two see the same world.
+use, written once here and once in src/rust/crates/car-harness/src/surface.rs, so the two see the same world.
 
 * No toast, no window, no registration: `notify.show`'s PowerShell is a recorder of the argv, the argument
   variables, the creation flags, the streams and the timeout it would have been given (`pwsh.subprocess` replaced;

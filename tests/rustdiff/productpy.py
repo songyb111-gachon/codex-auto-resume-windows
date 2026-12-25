@@ -1,6 +1,6 @@
 """The Python the product ships, 3.14.10 (Unicode 16.0.0), as the Unicode generators and their checks use it.
 
-`build/make_release.py` bundles the embeddable CPython `PYTHON_VERSION` (3.14.10), whose `unicodedata` is Unicode 16.0.0.
+`scripts/build/make_release.py` bundles the embeddable CPython `PYTHON_VERSION` (3.14.10), whose `unicodedata` is Unicode 16.0.0.
 Every Unicode table the Rust crates read (`str.isspace`, `int()`'s decimal digits, `unicodedata.bidirectional`,
 `str.isprintable`, `str.lower`/`casefold`, `\\w`, `str.isalnum`) has to be the product's, not this PC's system Python's
 (3.13.15 is Unicode 15.1.0: 80 digits `int()` reads in the product and Rust refused, REVIEW-surface S1).
@@ -8,7 +8,7 @@ Every Unicode table the Rust crates read (`str.isspace`, `int()`'s decimal digit
 This module is where the three generators (gen_tables, gen_codex, gen_policy) learn which runtime that is, find it,
 and run themselves under it:
 
-    version(), unicode()          the pin, read from build/make_release.py (PYTHON_VERSION, and the Unicode of it below)
+    version(), unicode()          the pin, read from scripts/build/make_release.py (PYTHON_VERSION, and the Unicode of it below)
     stamp(), made_by(text)        the words a generated file carries, and the (python, unicode) a file's line says
     stale(text, what)             why a generated file is refused (made by another Python or Unicode), or None
     ensure(script, argv)          run `script` again under the bundled interpreter when this one is not it (returns the
@@ -32,7 +32,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-MAKE_RELEASE = ROOT / "build" / "make_release.py"
+MAKE_RELEASE = ROOT / "scripts" / "build" / "make_release.py"
 # The Unicode version of each CPython the product may ship (docs.python.org, "unicodedata.unidata_version"): 3.13 is 15.1.0,
 # 3.14 is 16.0.0. A generator refuses a runtime whose own unicodedata says otherwise.
 UNICODE_OF = {"3.13": "15.1.0", "3.14": "16.0.0"}
@@ -41,12 +41,12 @@ GUARD = "CAR_UNICODE_REEXEC"
 def _pin(name: str) -> str:
     found = re.search(r'^%s\s*=\s*"([^"]+)"' % name, MAKE_RELEASE.read_text(encoding="utf-8"), re.M)
     if found is None:
-        raise SystemExit("build/make_release.py has no %s: productpy.py reads the product's Python from it" % name)
+        raise SystemExit("scripts/build/make_release.py has no %s: productpy.py reads the product's Python from it" % name)
     return found.group(1)
 
 
 def version() -> str:
-    """The bundled Python's version, `PYTHON_VERSION` of build/make_release.py (3.14.10)."""
+    """The bundled Python's version, `PYTHON_VERSION` of scripts/build/make_release.py (3.14.10)."""
     return _pin("PYTHON_VERSION")
 
 

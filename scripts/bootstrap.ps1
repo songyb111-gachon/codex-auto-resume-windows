@@ -218,7 +218,7 @@ Set-StrictMode -Version 2.0
 # compat/evaluator.py read this script's output as UTF-8. A process with no console to set is no failure.
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 
-# The Dashboard that started this run can start a release's setup program itself (v0.6.28-beta.2, gui/SetupStart.cs), and
+# The Dashboard that started this run can start a release's setup program itself (v0.6.28-beta.2, src/gui/SetupStart.cs), and
 # says in which folder this run is to unpack then: the 32 digits its name ends with. Read here, before the outside gate, and
 # taken out of the environment at once: a run outside another app's view has another parent and no input of that window's,
 # and nothing this run starts may take the word for its own. Believed only beside the window's own process id and with an input
@@ -247,7 +247,7 @@ $CompatibilityMaxBytes = 262144
 $AdvancedCompatibilityUrl = 'https://raw.githubusercontent.com/songyb111-gachon/codex-auto-resume-windows/main/advanced/compat/codex_compat_advanced.json'
 
 # The refresh that rides on an update check shares that check's time. The settings window
-# waits 120 s for -CheckOnly (gui/DashboardMaintenance.cs, CheckMilliseconds) and calls anything slower
+# waits 120 s for -CheckOnly (src/gui/DashboardMaintenance.cs, CheckMilliseconds) and calls anything slower
 # "running", and the update answer is printed after the refresh - so the refresh must be
 # over, or never started, well inside that, whatever the network does. The HEAD to
 # github.com alone can take its 60 s plus a name lookup, which -TimeoutSec does not count.
@@ -398,7 +398,7 @@ function Warn { param([string]$m) Write-Host ('  [!]  ' + $m) -ForegroundColor Y
 # apps, the setup runs again outside through WMI instead, with this run's environment and CODEX_AUTO_RESUME_OUTSIDE=1,
 # what it prints passed on as it prints it, and its exit code this run's (Resolve-OutsideRun). Where it cannot get
 # out, it carries on and says once what may stay inside the app.
-# >>> the outside gate: the same text as build/install/install.ps1's, which tests/test_host_app.py holds equal.
+# >>> the outside gate: the same text as src/setup/python/install.ps1's, which tests/test_host_app.py holds equal.
 # Opens a process for limited query: its creation time (FILETIME; 0 where it cannot be opened) and its package
 # family name (null without package identity).
 $script:HostAppSource = @'
@@ -707,7 +707,7 @@ function Get-Sha256 {
         This is the one number that decides whether anything is installed, so it must not
         depend on a cmdlet resolving. `Get-FileHash` has now failed to resolve twice while
         every other cmdlet in the same script still worked: once under the release runner's
-        PSModulePath, where `build/make_gui.ps1` moved off it for the same reason, and once
+        PSModulePath, where `scripts/build/make_gui.ps1` moved off it for the same reason, and once
         in the process the Dashboard's update button starts on a user's machine, where the
         archive downloaded and then could not be verified. The second one is why this
         exists: the update refused to install, which was right, but the feature was
@@ -1879,10 +1879,10 @@ function Update-CompatibilityData {
     if (-not $Python) { $Python = Join-Path $Home_ 'runtime\python.exe' }
     if (-not $Source) { $Source = Join-Path $Home_ 'app\src' }
     if (-not $Core) { $Core = Join-Path $Home_ 'app\bin\codex-auto-resume.exe' }
-    # v0.6.27 (seat compatfix): a Rust installation (build/rust_release.py's layout) has no controlcli.py, and its
+    # v0.6.27 (seat compatfix): a Rust installation (scripts/build/rust_release.py's layout) has no controlcli.py, and its
     # runtime\python.exe is car-legacy's stand-in, which takes only the published command lines. Its validator is the
     # core's own compat-import - the same command, arguments and answer - which the settings window reaches the same
-    # way (gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
+    # way (src/gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
     # Rust installation by), and one without it (v0.6.26 and older, before the migration) through its Python as before.
     $rust = Test-Path -LiteralPath $Core -PathType Leaf
     if (-not $rust -and (-not (Test-Path -LiteralPath $Python) -or
@@ -2153,7 +2153,7 @@ function Get-PendingInstall {
 
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
-    # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
+    # applies before it replaces anything (src/setup/python/install.ps1): an `app` folder there,
     # and the edition of its `src`. So the two always agree about whether a run changes the
     # edition, and the installer's own refusal is never where anyone first hears of it.
     param([string]$Home_)
@@ -2206,7 +2206,7 @@ function Test-DeleteSavedAccounts {
 
 function Get-EditionStatement {
     # What moving from one edition to the other keeps and what it changes, in one line said
-    # before anything is done. The installer says the same line (build/install/install.ps1) as
+    # before anything is done. The installer says the same line (src/setup/python/install.ps1) as
     # it replaces the program files; a test holds the two copies to each other.
     param([string]$From, [string]$To)
     $words = @{ standard = 'Standard edition'; advanced = 'Advanced edition' }
@@ -2836,7 +2836,7 @@ function Write-ReplacedMeanwhile {
 
 # ---------------------------------------------------------------------------- run
 
-# The setup window's progress lines (CODEX_AUTO_RESUME_PROGRESS_LINES=1, gui/InstallerFlow.cs InstallerProgress): this
+# The setup window's progress lines (CODEX_AUTO_RESUME_PROGRESS_LINES=1, src/gui/InstallerFlow.cs InstallerProgress): this
 # script counts one thing itself, the archive's bytes as they arrive (Get-Remote -Count, Save-StreamedDownload:
 # `progress: download <bytes>/<total>`, where the response says its length), and passes the request on to the installer
 # it runs and to nothing else it starts (the installed setup, a watcher started again). The download used to be one

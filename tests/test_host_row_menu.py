@@ -82,8 +82,8 @@ class ParityOnHostTests(PopupOnHost, original.ParityTests):
 @ON_HOST
 class FallbackOnHostTests(PopupOnHost, original.FallbackTests):
     def test_the_icon_gives_its_popup_the_drawn_menu(self):
-        """The host's icon makes its popup with the drawn menu (gui/TrayIcon.cs), as ui/tray/clicks.py does."""
-        source = (ROOT / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
+        """The host's icon makes its popup with the drawn menu (src/gui/TrayIcon.cs), as ui/tray/clicks.py does."""
+        source = (ROOT / "src" / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
         made = re.search(r"new PopupWindow\(.*?\};", source, re.S)
         self.assertIsNotNone(made, "the icon makes its popup")
         self.assertIn("MakeMenu = () => Accessible(new MenuWindow(Log))", made.group(0))

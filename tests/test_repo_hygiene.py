@@ -45,20 +45,20 @@ SYNTHETIC_UUID = re.compile(
 # concepts - the compatibility and DPI-awareness manifest ids, and the property key for
 # System.AppUserModel.ID - so they have to appear exactly as Microsoft documents them; and the shell's
 # ShellWindows, IServiceProvider, IShellBrowser, IShellView and IDispatch ids the way out of another app's private
-# view goes through (gui/HostApp.cs, v0.6.17); and the power plan's sleep subgroup and Allow wake timers setting, as
+# view goes through (src/gui/HostApp.cs, v0.6.17); and the power plan's sleep subgroup and Allow wake timers setting, as
 # powercfg names them, which MWAKE reads (advanced measure.py, v0.6.19).
 # Listed by file rather than by value, so a new GUID in one of these still gets a look.
-GUID_ALLOWLIST = {"gui/app.manifest",
-                  "gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
-                  "gui/HostApp.cs",
-                  "build/setup/setup.manifest",
+GUID_ALLOWLIST = {"src/gui/app.manifest",
+                  "src/gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
+                  "src/gui/HostApp.cs",
+                  "src/setup/window/setup.manifest",
                   "src/codex_auto_resume/shortcut.py",
-                  "build/smoke_archive.py",
+                  "scripts/build/smoke_archive.py",
                   "src/codex_auto_resume/notify.py",
-                  "advanced/src/codex_auto_resume_advanced/measure.py",
+                  "src/advanced/src/codex_auto_resume_advanced/measure.py",
                   # Windows' published power-setting GUIDs (the sleep subgroup and Allow wake timers), read by
                   # wake_for_reset, as measure.py's MWAKE probe reads them.
-                  "advanced/src/codex_auto_resume_advanced/win/waketimer.py"}
+                  "src/advanced/src/codex_auto_resume_advanced/win/waketimer.py"}
 
 # `.css` and `.js` since v0.6.10-alpha: the settings panel's stylesheet and script were
 # 2,173 lines inside `mcpui.py` and are files of their own now. They are still shipped code
@@ -151,20 +151,24 @@ class NamedTestFileTests(unittest.TestCase):
     root, or - for the advanced package, whose tests live beside it - from advanced/.
     """
 
-    NAMED = re.compile(r"(?<![\w/.])((?:advanced/)?tests/[\w/]+\.py)")
-    SOURCES = ("src", "gui", "advanced/src", "advanced/gui", "scripts", "build")
+    NAMED = re.compile(r"(?<![\w/.])((?:(?:src/)?advanced/)?tests/[\w/]+\.py)")
+    SOURCES = ("src/codex_auto_resume", "src/auto_resume.py", "src/gui",
+               "src/advanced/src", "src/advanced/gui", "scripts", "build")
     SUFFIXES = {".py", ".cs", ".js", ".ps1"}
 
     def test_every_test_file_the_code_names_is_there(self):
+        import source_tree
+
         missing, named = [], 0
         for base in self.SOURCES:
-            for path in sorted((ROOT / base).rglob("*")):
+            source = ROOT / base
+            for path in ([source] if source.is_file() else sorted(source_tree.sources(ROOT, base))):
                 if path.suffix not in self.SUFFIXES or "__pycache__" in path.parts or not path.is_file():
                     continue
                 for found in self.NAMED.finditer(path.read_text(encoding="utf-8", errors="replace")):
                     named += 1
                     name = found.group(1)
-                    if not ((ROOT / name).is_file() or (ROOT / "advanced" / name).is_file()):
+                    if not ((ROOT / name).is_file() or (ROOT / "src" / "advanced" / name).is_file()):
                         missing.append("%s names %s" % (path.relative_to(ROOT).as_posix(), name))
         self.assertGreater(named, 50, "the scan found almost no names, so an empty list proves nothing")
         self.assertEqual(missing, [])

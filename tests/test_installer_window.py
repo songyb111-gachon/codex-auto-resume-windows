@@ -1,9 +1,9 @@
 """The installer window (v0.6.16): a setup program's wizard, the Dashboard's update and the uninstall Add or remove
 programs runs, in one window of the product's own design.
 
-gui/InstallerFlow.cs decides what it asks and what each answer becomes, gui/InstallerWindow.cs shows it,
-build/setup/SetupWindow.cs gives it what a setup program has, gui/SettingsRemove.cs what the entry in Add or remove
-programs has, and gui/DashboardMaintenance.cs runs the Dashboard's update in it. What is held here:
+src/gui/InstallerFlow.cs decides what it asks and what each answer becomes, src/gui/InstallerWindow.cs shows it,
+src/setup/window/SetupWindow.cs gives it what a setup program has, src/gui/SettingsRemove.cs what the entry in Add or remove
+programs has, and src/gui/DashboardMaintenance.cs runs the Dashboard's update in it. What is held here:
 
 * FlowTests - compiled into a setup program around a TEST archive (never the real installer) and called through
   reflection, with no window shown: the pages of each way it is shown; the switches each answer becomes, which are
@@ -34,7 +34,7 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-_BUILD = str(ROOT / "build")
+_BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
@@ -47,14 +47,14 @@ from codex_auto_resume import l10n  # noqa: E402
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
-SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
-REMOVE = (ROOT / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+SETUP_WINDOW = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
+REMOVE = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 # The Rust installer (v0.6.27 on), which the window reads as it reads an earlier version's own.
-RUST_INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
+RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
 SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
 TEXT_SIZES = (1.0, 1.5, 2.25)
 # Every scaling at Windows' usual text size, and every text size at 100%: the settings window's audit measures the
@@ -789,7 +789,7 @@ class CatalogTests(unittest.TestCase):
         its own ("0.6.16 버전이"), in every catalog - the advanced edition's too - and in the form a message takes."""
         both = re.compile(r"이\(가\)|가\(이\)|을\(를\)|를\(을\)|은\(는\)|는\(은\)|\(으\)로|와\(과\)|과\(와\)|\(이\)라|\(이\)나")
         folders = [l10n.DIRECTORY]
-        advanced = ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+        advanced = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
         if advanced.is_dir():
             folders.append(advanced)
         found = []
@@ -901,27 +901,27 @@ class UninstallWindowTests(unittest.TestCase):
 
 class SourceTests(unittest.TestCase):
     def test_it_is_built_into_the_window_and_the_setup_programs_from_one_list(self):
-        # v0.6.17: gui/HostApp.cs, whether either program runs inside another app's private view of Windows.
-        # v0.6.27: gui/CoreExe.cs, the core both programs start (the Desktop shortcut's `desktop-shortcut`).
-        installer = ["gui/InstallerFlow.cs", "gui/InstallerWindow.cs", "gui/HostApp.cs", "gui/CoreExe.cs"]
+        # v0.6.17: src/gui/HostApp.cs, whether either program runs inside another app's private view of Windows.
+        # v0.6.27: src/gui/CoreExe.cs, the core both programs start (the Desktop shortcut's `desktop-shortcut`).
+        installer = ["src/gui/InstallerFlow.cs", "src/gui/InstallerWindow.cs", "src/gui/HostApp.cs", "src/gui/CoreExe.cs"]
         self.assertEqual(list(guiscan.group("installer")), installer)
         self.assertEqual(make_setup.window_sources()[:4], installer)
         self.assertEqual(make_setup.window_sources()[4:], list(guiscan.group("controls")) +
-                         list(guiscan.group("generated")) + ["gui/WindowJson.cs"])
-        self.assertIn("gui/SettingsRemove.cs", guiscan.group("settings"))
+                         list(guiscan.group("generated")) + ["src/gui/WindowJson.cs"])
+        self.assertIn("src/gui/SettingsRemove.cs", guiscan.group("settings"))
 
     def test_no_console_window_appears_in_the_windows_mode(self):
         """Every console program the window starts is started with no window: the setup program's cmd.exe
         (Setup.cs, Install), the uninstall's and the tidying PowerShell (SettingsRemove), and the Dashboard's
         bootstrap, as before. The one program it starts with a window is the Dashboard, which has no console."""
-        setup = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
         install = setup[setup.index("static int Install("):setup.index("static Thread Pass(")]
         self.assertIn("start.CreateNoWindow = true;", install)
         self.assertEqual(REMOVE.count("new ProcessStartInfo("), 3)
         self.assertEqual(REMOVE.count("start.CreateNoWindow = true;"), 2, "the uninstall and the tidying")
         self.assertEqual(REMOVE.count("UseShellExecute = false;"), 3)
         self.assertNotIn("UseShellExecute = true", SETUP_WINDOW + REMOVE)
-        self.assertIn('"/target:winexe"', (ROOT / "build" / "make_setup.py").read_text(encoding="utf-8"))
+        self.assertIn('"/target:winexe"', (ROOT / "scripts" / "build" / "make_setup.py").read_text(encoding="utf-8"))
 
     def test_the_window_is_never_closed_while_the_installer_runs(self):
         closing = WINDOW[WINDOW.index("protected override void OnFormClosing("):]
@@ -931,7 +931,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("e.Cancel = true;", closing)
 
     def test_it_asks_for_no_elevation_and_writes_nothing_under_hklm(self):
-        manifest = (ROOT / "build" / "setup" / "setup.manifest").read_text(encoding="utf-8")
+        manifest = (ROOT / "src" / "setup" / "window" / "setup.manifest").read_text(encoding="utf-8")
         self.assertIn('level="asInvoker"', manifest)
         for text in (FLOW, WINDOW, SETUP_WINDOW, REMOVE):
             self.assertNotIn("LocalMachine", text)

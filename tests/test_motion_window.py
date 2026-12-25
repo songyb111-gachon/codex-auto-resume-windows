@@ -1,4 +1,4 @@
-"""The Dashboard's render mode (gui/WindowRender.cs) and its driver (build/motion_window.py).
+"""The Dashboard's render mode (src/gui/WindowRender.cs) and its driver (scripts/build/motion_window.py).
 
 The window draws the README's motion picture itself, offscreen: built as the layout audit builds it, a child of
 Windows' parking window that is never on the screen, answered from canned replies, put in each frame's state and
@@ -18,7 +18,7 @@ import unittest
 import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -29,10 +29,10 @@ import motion_window  # noqa: E402
 
 class SourceTests(unittest.TestCase):
     def test_the_render_mode_is_compiled_with_the_window(self):
-        self.assertIn("gui/WindowRender.cs", guiscan.group("settings"))
+        self.assertIn("src/gui/WindowRender.cs", guiscan.group("settings"))
 
     def test_a_job_is_taken_only_beside_a_capture_s_event(self):
-        render = guiscan.read("gui/WindowRender.cs")
+        render = guiscan.read("src/gui/WindowRender.cs")
         job = render[render.index("internal static string RenderJob"):render.index("// The replies the window")]
         self.assertLess(job.index("if (Soft.StillReady == null) return null;"), job.index("CODEX_AR_RENDER_PLAN"))
         main = guiscan.member_body("Program", "Main")
@@ -50,7 +50,7 @@ class SourceTests(unittest.TestCase):
                 self.assertIn("if (Answers != null) return Answers(command, argument);", body)
                 self.assertLess(body.index("Answers != null"), body.index("once.Call(") if "once.Call(" in body
                                 else body.index("Ask("))
-        render = guiscan.read("gui/WindowRender.cs")
+        render = guiscan.read("src/gui/WindowRender.cs")
         self.assertNotIn("Process.Start", render)
         self.assertNotIn("ProcessStartInfo", render)
         answer = render[render.index("RenderAnswer(string command"):render.index("private static string Compact")]
@@ -59,7 +59,7 @@ class SourceTests(unittest.TestCase):
     def test_the_drop_list_is_drawn_fading_in_and_rising_as_show_animates_it(self):
         """The open list fades in and rises into place over the transition (SoftDropList.Show, Tick): a frame
         `appear_ms` into it is drawn at the list's own alpha and rise, by the list's own arithmetic."""
-        combo = guiscan.read("gui/SoftCombo.cs")
+        combo = guiscan.read("src/gui/SoftCombo.cs")
         paint = combo[combo.index("internal Bitmap PaintAt(int hovered, Rectangle area, double appearing)"):]
         paint = paint[:paint.index("Render();")]
         tick = combo[combo.index("private void Tick()"):]
@@ -68,7 +68,7 @@ class SourceTests(unittest.TestCase):
                      "rise = t >= 1.0 ? 0 : (int)Math.Round(Soft.Px(Brand.SpaceXs) * (1.0 - eased));"):
             self.assertIn(line, tick, "Tick's own arithmetic moved")
             self.assertIn(line, paint, "the render draws the list another way than Tick moves it")
-        render = guiscan.read("gui/WindowRender.cs")
+        render = guiscan.read("src/gui/WindowRender.cs")
         self.assertIn('listed.TryGetValue("appear_ms", out appearing)', render)
         self.assertIn("list.PaintAt(hovered, area, appear)", render)
         # v0.6.26: laid at the list's own alpha by LayFaded, which the menu and a closing list share.
@@ -80,7 +80,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("rendering", guiscan.member_body("SettingsForm", "Reopen").split("\n", 3)[2])
 
     def test_the_light_s_moment_can_be_set_per_frame(self):
-        self.assertRegex(guiscan.read("gui/SoftTheme.cs"), r"internal static double StillLightMs = ReadStillLight\(\);")
+        self.assertRegex(guiscan.read("src/gui/SoftTheme.cs"), r"internal static double StillLightMs = ReadStillLight\(\);")
 
 
 class JobTests(unittest.TestCase):

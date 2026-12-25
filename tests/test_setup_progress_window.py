@@ -2,12 +2,12 @@ r"""The setup program's progress window during a handover (v0.6.27-beta.4, the m
 beta's live acceptance, finding 2: while codex-auto-resume-setup.exe installed an update v0.6.26 handed over to it, no
 window of its own showed, and the contract's `update: handover` line was never seen).
 
-* gui/InstallerFlow.cs - InstallerHandover: the switch, the flow (the update's Progress page, closing by itself once it
+* src/gui/InstallerFlow.cs - InstallerHandover: the switch, the flow (the update's Progress page, closing by itself once it
   ended well), the relay of the setup program's lines up to its end line, and the handover line the log ends with.
-* gui/InstallerWindow.cs - a flow that closes when done has the setup window's own size, for it takes the place of the
+* src/gui/InstallerWindow.cs - a flow that closes when done has the setup window's own size, for it takes the place of the
   Dashboard's window (v0.6.28; it was a smaller one beside it), and a run that ended well closes it rather than showing the Finish page; one that did not still ends on the Finish page.
-* gui/SettingsApp.cs, gui/SetupHandover.cs - the window program answers `--setup-progress <mode>` with that window.
-* rust/crates/car-bin (setup_main, run_handed) - the other half; its own tests are tests/setup_progress_window.rs. Here
+* src/gui/SettingsApp.cs, src/gui/SetupHandover.cs - the window program answers `--setup-progress <mode>` with that window.
+* src/rust/crates/car-bin (setup_main, run_handed) - the other half; its own tests are tests/setup_progress_window.rs. Here
   only the words the two halves share are held equal.
 
 Compiled into a setup program around a TEST archive and called through reflection; the window is built, never shown.
@@ -192,7 +192,7 @@ class HandoverWindowTests(unittest.TestCase):
         self.assertNotIn("done", plain["listed"])
 
     def test_the_place_it_opens_at_is_the_bootstraps_last(self):
-        flow = _text("gui", "InstallerFlow.cs")
+        flow = _text("src", "gui", "InstallerFlow.cs")
         updating = flow[flow.index("Milestone[] Updating ="):flow.index("Milestone[] Removing =")]
         rows = re.findall(r'new Milestone\("([^"]+)", ([0-9.]+), "(\w+)"\)', updating)
         first = [step for _, _, step in rows].index("prepare")
@@ -211,8 +211,8 @@ class HalvesTests(unittest.TestCase):
     """The two halves name the same switch, end line and count variable, and the window program answers the switch."""
 
     def test_the_setup_program_and_the_window_say_the_same_switch_and_end_line(self):
-        rust = _text("rust", "crates", "car-bin", "src", "handed.rs")
-        flow = _text("gui", "InstallerFlow.cs")
+        rust = _text("src", "rust", "crates", "car-bin", "src", "handed.rs")
+        flow = _text("src", "gui", "InstallerFlow.cs")
         for rust_name, csharp_name in (("PROGRESS_SWITCH", "Switch"), ("PROGRESS_END", "EndLine")):
             said = re.search(r'pub const %s: &str = "([^"]+)";' % rust_name, rust)
             meant = re.search(r'internal const string %s = "([^"]+)";' % csharp_name, flow)
@@ -222,19 +222,19 @@ class HalvesTests(unittest.TestCase):
         lines = re.search(r'pub const PROGRESS_LINES: &str = "([^"]+)";', rust)
         self.assertIsNotNone(lines)
         self.assertIn('internal const string Variable = "%s";' % lines.group(1), flow)
-        self.assertIn("$env:" + lines.group(1), _text("build", "rust_install", "install.ps1"))
+        self.assertIn("$env:" + lines.group(1), _text("src", "setup", "rust", "install.ps1"))
 
     def test_the_window_program_answers_the_switch_with_the_progress_window(self):
-        main = _text("gui", "SettingsApp.cs")
+        main = _text("src", "gui", "SettingsApp.cs")
         self.assertIn("if (InstallerHandover.IsAsked(argv)) return SetupHandover.Run(argv);", main)
-        self.assertIn("gui/SetupHandover.cs", _text("gui", "window.sources").split("\n"))
-        handover = _text("gui", "SetupHandover.cs")
+        self.assertIn("src/gui/SetupHandover.cs", _text("src", "gui", "window.sources").split("\n"))
+        handover = _text("src", "gui", "SetupHandover.cs")
         self.assertIn("InstallerHandover.Relay(input, heard)", handover)
         self.assertIn("new UTF8Encoding(false)", handover)
         self.assertIn("heard(InstallerHandover.HandoverLine(from, version, ended));", handover)
 
     def test_the_setup_program_shows_the_window_while_it_installs(self):
-        rust = _text("rust", "crates", "car-bin", "src", "lib.rs")
+        rust = _text("src", "rust", "crates", "car-bin", "src", "lib.rs")
         self.assertIn("let window = progress_argv(&root, &handover);", rust)
         # v0.6.28-beta.2: the setup program asks the new core first (car-bin's answers), then hands over as before.
         self.assertRegex(rust, r"run_handed_after\(\s*\|\| answers::ask\(&root, install_home\(\)\.as_deref\(\)\)\.handed\(\),"

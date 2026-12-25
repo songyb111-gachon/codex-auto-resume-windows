@@ -354,7 +354,7 @@ class PanelTests(unittest.TestCase):
     def test_only_the_served_page_reads_the_date_and_no_picture_does(self):
         server = (ROOT / "src/codex_auto_resume/mcp/server.py").read_text(encoding="utf-8")
         self.assertIn("settings_page(day=brand.day_look_at(time.time()))", server)
-        shots = (ROOT / "build/make_screenshots.py").read_text(encoding="utf-8")
+        shots = (ROOT / "scripts/build/make_screenshots.py").read_text(encoding="utf-8")
         self.assertNotIn("day=", shots[shots.index("mcpui.settings_page("):shots.index("mcpui.settings_page(") + 120])
 
     def test_the_script_reads_the_same_shapes_at_the_same_moments(self):

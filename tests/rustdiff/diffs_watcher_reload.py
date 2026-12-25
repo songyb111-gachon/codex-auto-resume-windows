@@ -5,7 +5,7 @@ handler of the script's own) on a scratch home whose state the tag's Store made,
 scenario's (`_read_managed`), the default home's engine a recorder holding the tag's Store at the state folder
 (`engine.store`), and `_homes` the tag's own `Homes` with a `HomeRun` per other home, each one's engine a recorder
 that raises while the scenario says it refuses. The same scenario goes to car-watcher's App through car-harness
-(`app.new {homes, store}`, `app.refresh {engine, store, homes, refuse}`, rust/crates/car-harness/src/watcherapp.rs), on a
+(`app.new {homes, store}`, `app.refresh {engine, store, homes, refuse}`, src/rust/crates/car-harness/src/watcherapp.rs), on a
 second scratch home made the same way, the settings file written with the same bytes and the same stamp.
 
 Equal at every step: whether the reload ended in a refusal, whether it adopted (the reference's answer; car-watcher's
@@ -30,7 +30,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 T0 = 1_700_000_000
 STAMP0 = 1_750_000_000 * 10**9
@@ -159,6 +159,10 @@ sys.stdout.write(json.dumps(out, ensure_ascii=False))
 PAUSE = {"disable_auto_resume": True}
 OBSERVE = {"force_observe_only": True}
 
+NIGHT = {"quiet_hours_start": "22:00", "quiet_hours_end": "07:00", "quiet_hours_days": "every_day"}
+NOON = dict(NIGHT, quiet_hours_start="12:00", quiet_hours_end="13:00")
+QUIET = {"homes": 1, "managed": {"quiet_hours": [NIGHT]}, "steps": [{"settings": NOON}, {}, {"settings": {}}]}
+
 SCENARIOS = [
     {"homes": 2, "steps": [
         {},                                                     # unchanged: nothing handed, nothing written
@@ -200,6 +204,7 @@ SCENARIOS = [
         {"remove": True, "engine": False},                      # the file goes: the defaults are read, a good read
         {"settings": {"observe_only": True}},                   # and a reload after it, as any other
     ]},
+    QUIET,
 ]
 
 PREFIX = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] ")
@@ -301,11 +306,22 @@ class ReloadDiff(diffs.Base):
                 call("app.close")
                 want = expected["results"][number]
                 for index, (step, mine, theirs) in enumerate(zip(scenario["steps"], actual, want), start=1):
+                    if scenario is QUIET and index in (1, 3):
+                        for calls in [mine["applied"], *mine["homes_applied"]]:
+                            self.assertEqual(len(calls), 1)
+                            own, keys = calls[0]
+                            self.assertEqual(keys, ["QuietHours"])
+                            self.assertEqual(own["quiet_hours_start"], "12:00" if index == 1 else "off")
+                            self.assertEqual(mine["settings"]["quiet_hours_start"], "22:00")
+                        # The clamped settings, state and all other fields still have to match byte for byte.
+                        fields = ("adopted", "applied", "homes_applied", "lines")
+                        intended.held(self, "personal quiet hours " + ("added" if index == 1 else "removed"),
+                                      {k: theirs.pop(k) for k in fields}, {k: mine.pop(k) for k in fields})
                     if diffs.encode(mine) != diffs.encode(theirs):
                         apart = {field: [theirs.get(field), mine.get(field)] for field in sorted(set(mine) | set(theirs))
                                  if diffs.encode(mine.get(field)) != diffs.encode(theirs.get(field))}
                         self.fail("scenario %d step %d differs\n  step  %s\n  [reference, rust] by field  %s" % (
                             number, index, json.dumps(step), json.dumps(apart, ensure_ascii=False)[:3000]))
                 self.assertEqual(len(actual), len(want), "scenario %d" % number)
-        diffs.RECORD.append("ReloadDiff: %d scenarios, %d reloads, equal" % (
+        diffs.RECORD.append("ReloadDiff: %d scenarios, %d reloads judged" % (
             len(SCENARIOS), sum(len(each["steps"]) for each in SCENARIOS)))

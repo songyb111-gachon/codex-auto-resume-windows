@@ -16,7 +16,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + name for name in ("plug.py", "runtime.py", "credentials.py", "win/dpapi.py", "__init__.py",
                                         "engine/hookclaims.py", "report/__init__.py", "engine/continued.py",
                                         "engine/resetmessage.py", "engine/promptqueue.py", "engine/chat.py",

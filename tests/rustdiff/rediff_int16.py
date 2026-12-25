@@ -29,7 +29,7 @@ BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 STOOD_FOR = ["src/codex_auto_resume/commands/records.py", "src/codex_auto_resume/edition.py",
              "scripts/plugin_setup.py", "src/codex_auto_resume/controlcli.py",
-             "src/codex_auto_resume/engine/options.py", "src/codex_auto_resume/app.py", "build/make_gui.ps1"]
+             "src/codex_auto_resume/engine/options.py", "src/codex_auto_resume/app.py", "scripts/build/make_gui.ps1"]
 CARGO = [("rust", ["-p", "car-bin", "--test", "twin_cancel_told_off"]),
          ("rust", ["-p", "car-control", "--test", "edition_name"]),
          ("rust", ["-p", "car-bin", "--test", "mcp_launcher_image"])]
@@ -68,8 +68,8 @@ def main(argv=None) -> int:
         if code:
             failed.append("python -m unittest %s" % " ".join(PYTHON))
         advanced = dict(base, CODEX_AR_EDITION="advanced",
-                        PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "advanced" / "src")]))
-        code = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "advanced/tests",
+                        PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "src" / "advanced" / "src")]))
+        code = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "src/advanced/tests",
                                "-p", "test_advanced_rust_placement.py"], cwd=ROOT, env=advanced,
                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         if code:

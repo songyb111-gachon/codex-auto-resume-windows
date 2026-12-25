@@ -44,7 +44,7 @@ from codex_auto_resume.mcp import panel as mcpui  # noqa: E402
 from codex_auto_resume.ui import popup  # noqa: E402
 from codex_auto_resume.win import typeface  # noqa: E402
 
-ADVANCED = ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+ADVANCED = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 # The message fonts a Windows sets: Segoe UI, and the East Asian UI faces an East Asian Windows sets instead.
 MESSAGE_FACES = ("Segoe UI", "Malgun Gothic", "Yu Gothic UI", "Microsoft YaHei UI", "Microsoft JhengHei UI")
 # A script's own face in the popup and the card (ui/popup/fonts.py); every other language is set in the

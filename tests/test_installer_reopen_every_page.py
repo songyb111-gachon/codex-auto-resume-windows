@@ -3,12 +3,12 @@
 The v0.6.19 live acceptance (A8): a Repair from the setup program's Maintain page closed the open Dashboard -
 "Closing the Dashboard so it opens again on the new version", "[ok] The Dashboard closed" - and never opened it again;
 the finished page offered "Open the Dashboard" instead. The window had answered: it wrote its reopen record
-(gui/WindowReopen.cs, CloseForUpdate), whose words are its own reopen's (ReopenArguments). But the installer opens a
+(src/gui/WindowReopen.cs, CloseForUpdate), whose words are its own reopen's (ReopenArguments). But the installer opens a
 record only in the words its rule lists (install.ps1, Open-ClosedDashboard), and that rule was made from the standard
 window's pages alone. The advanced edition's window, on Advanced features or Chat, writes `--page=advanced` or
-`--page=chat` (advanced/gui/AdvancedPage.cs, ReopenArgumentsWritten) - and the record was removed and refused without
+`--page=chat` (src/advanced/gui/AdvancedPage.cs, ReopenArgumentsWritten) - and the record was removed and refused without
 a word. A window that could not leave another app's view (a Dashboard opened from the tray of a watcher Codex started,
-gui/HostApp.cs) adds `--outside`, refused the same way. Update A1 reopened because that window was on Pending.
+src/gui/HostApp.cs) adds `--outside`, refused the same way. Update A1 reopened because that window was on Pending.
 
 Not the cause, though it was the first guess: the watcher's stop ending a Dashboard it started. The close step runs
 after the watcher has stopped and only while a Dashboard is still found (install.ps1: the hand-over waits until no
@@ -24,7 +24,7 @@ import unittest
 import test_upgrade_handover as handover
 
 ROOT = Path(__file__).resolve().parents[1]
-ADVANCED_GUI = ROOT / "advanced" / "gui"
+ADVANCED_GUI = ROOT / "src" / "advanced" / "gui"
 
 
 def constant(path, name):
@@ -64,8 +64,8 @@ class ReopenEveryPageTests(unittest.TestCase):
 
     def test_a_window_that_stayed_inside_another_apps_view_opens_again(self):
         """Its reopen adds HostApp.Outside, which every parser of the window takes and otherwise ignores."""
-        outside = constant(ROOT / "gui" / "HostApp.cs", "Outside")
-        reopen = (ROOT / "gui" / "WindowReopen.cs").read_text(encoding="utf-8")
+        outside = constant(ROOT / "src" / "gui" / "HostApp.cs", "Outside")
+        reopen = (ROOT / "src" / "gui" / "WindowReopen.cs").read_text(encoding="utf-8")
         reopen = reopen[reopen.index("internal static string ReopenArguments("):][:2500]
         self.assertIn("arguments.Add(HostApp.Outside)", reopen)
         said, started, left = self.run_reopen([("reopen-after-update-401.txt",
@@ -76,7 +76,7 @@ class ReopenEveryPageTests(unittest.TestCase):
 
     def test_a_window_opened_again_after_an_update_says_so_on_its_command_line(self):
         """Fails with the reopen as the window wrote it: it asks nothing, and sits beside a Dashboard a person opened."""
-        word = constant(ROOT / "gui" / "WindowReopen.cs", "ReopenedAfterUpdate")
+        word = constant(ROOT / "src" / "gui" / "WindowReopen.cs", "ReopenedAfterUpdate")
         said, started, left = self.run_reopen([("reopen-after-update-402.txt", "--page=pending --reopened=1", None)])
         self.assertEqual(said.count("[ok] The Dashboard was opened again on the new version"), 1, said)
         self.assertIn(word, started)

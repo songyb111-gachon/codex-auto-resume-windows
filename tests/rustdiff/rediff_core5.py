@@ -10,7 +10,7 @@ cancel and install, the edition, the popup renderer's colours. Then the Python l
 (test_rust_proxy_harness, test_launcher_provenance), and on the Rust core (tests/rustdiff/rust_lanes.py --files, both
 workspaces' release builds and the advanced example stub needed) the files the seat made pass, standard and advanced.
 test_cli's DiscoveryTests reads CODEX_AUTO_RESUME_CODEX_EXE, which every seat's run keeps at a missing path and the lanes
-leave unset: its two tests are the one allowed failure here (rust/GROUNDWORK.md "Seat core5"). The GUI file the seat
+leave unset: its two tests are the one allowed failure here (docs/rust/GROUNDWORK.md "Seat core5"). The GUI file the seat
 made pass, test_surface_parity, runs through plans/proof/gui_lock.sh and is printed here, not run. Exit 0 only when all
 pass. Every lane guard is set, as every Rust seat's run.
 """
@@ -36,8 +36,8 @@ STOOD_FOR = ["src/codex_auto_resume/app.py", "src/codex_auto_resume/engine/optio
              "tests/test_cli.py", "tests/test_edition.py", "tests/test_community_file.py"]
 STANDARD = ["test_managed", "test_app_server_surfaces", "test_watcher_health", "test_settings_unreadable",
             "test_tray_cards", "test_launcher_provenance", "test_rust_proxy_harness", "test_edition"]
-ADVANCED = ["tests/test_edition.py", "tests/test_rust_proxy_harness.py", "advanced/tests/test_advanced_keep_on.py",
-            "advanced/tests/test_advanced_arming.py"]
+ADVANCED = ["tests/test_edition.py", "tests/test_rust_proxy_harness.py", "src/advanced/tests/test_advanced_keep_on.py",
+            "src/advanced/tests/test_advanced_arming.py"]
 LEFT = {"test_cli": {"test_cli.DiscoveryTests.test_discovery_requires_single_compatible_binary",
                      "test_cli.DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version"}}
 GUI = "bash plans/proof/gui_lock.sh python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --files " \

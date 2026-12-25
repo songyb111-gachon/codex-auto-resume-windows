@@ -2,11 +2,11 @@ r"""The uninstall's wait on `codex plugin list --json` has a limit, and the setu
 maintainer's decision 6 of 2026-12-10; the beta's live acceptance, finding 5: 135.7 s and about 150 s on one call, v0.6.26
 waiting without a limit, the step list standing on its first step, done, with the bar still).
 
-* build/rust_install/install.ps1 - Invoke-Codex under Get-InstalledPluginSource waits at most $CodexListSeconds (300):
+* src/setup/rust/install.ps1 - Invoke-Codex under Get-InstalledPluginSource waits at most $CodexListSeconds (300):
   past it the codex.exe it started is ended and the uninstall says, rather than leaves unsaid, that the plugin stays
   registered at the folder it removes, and what to do. Lifted out of the script and run against a stand-in codex.exe
   compiled here that sleeps (never Codex), with the limit made short.
-* gui/InstallerFlow.cs - the step list: an uninstall's first steps begin after a setup program's unpacking, and the wait
+* src/gui/InstallerFlow.cs - the step list: an uninstall's first steps begin after a setup program's unpacking, and the wait
   on Codex is a step of its own (codex_wait); the Finish page says the plugin was left (installer.done.plugin_left).
   Compiled into a setup program around a TEST archive and called through reflection; the window is built, never shown.
 """
@@ -29,9 +29,9 @@ if _HERE not in sys.path:
 import test_installer_window as window_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "build" / "rust_install" / "install.ps1"
+INSTALL = ROOT / "src" / "setup" / "rust" / "install.ps1"
 INSTALL_PS1 = INSTALL.read_text(encoding="utf-8").replace("\r\n", "\n")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 POWERSHELL = window_tests.POWERSHELL
 CSC = window_tests.CSC
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

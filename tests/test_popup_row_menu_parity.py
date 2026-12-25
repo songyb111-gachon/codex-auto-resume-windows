@@ -2,7 +2,7 @@
 "팝업에서 대기중인 거 우클릭 할 때 뜨는거랑 앱 내 대기에서 우클릭 할때 뜨는 기능 양이 같으면 편할 거 같아", and for how:
 "대시보드 창 띄우기").
 
-After Hold this project for me, after a line, as gui/DashboardActions.cs FillRowMenu has them: Message for this
+After Hold this project for me, after a line, as src/gui/DashboardActions.cs FillRowMenu has them: Message for this
 conversation..., Add words for this time... (Change words for this time... when the task has some; offered while it
 waits, as Postpone is) and, only when it has some, Remove words for this time. The two that write OPEN THE DASHBOARD on
 Pending with that row and its own dialog - one dialog, none in the popup: the popup closes and asks the watcher's
@@ -117,7 +117,7 @@ class OfferedTests(unittest.TestCase):
 
     def test_the_dialogs_are_the_ones_the_opener_and_the_window_take(self):
         self.assertEqual(popup_model.ROW_DIALOGS, dashboard.ROW_DIALOGS)
-        self.assertIn('RowDialogs = { "message", "once_words" };', guiscan.type_body("SettingsForm", "gui/WindowReopen.cs"))
+        self.assertIn('RowDialogs = { "message", "once_words" };', guiscan.type_body("SettingsForm", "src/gui/WindowReopen.cs"))
 
 
 def dashboard_enabled(case, now=NOW):

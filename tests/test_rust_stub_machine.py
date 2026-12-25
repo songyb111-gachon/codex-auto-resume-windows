@@ -236,7 +236,7 @@ def _stub() -> Path:
     return shim.executable()
 
 
-@unittest.skipUnless(_stub().is_file(), "car-core-stub is not built here (cargo build --release in rust/)")
+@unittest.skipUnless(_stub().is_file(), "car-core-stub is not built here (cargo build --release in src/rust/)")
 class BuiltStubTests(unittest.TestCase):
     def run_stub(self, registry: str):
         with tempfile.TemporaryDirectory(prefix="car-corefix-stub-") as scratch:

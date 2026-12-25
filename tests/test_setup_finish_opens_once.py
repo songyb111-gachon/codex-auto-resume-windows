@@ -2,11 +2,11 @@ r"""The setup program's Finish opens no second Dashboard beside one that is open
 
 beta.3's live acceptance, W4 note 10, found two Dashboards after an update in the Dashboard: one opened from the Start menu
 was still starting as the Finish page closed, and the old window started one more. Seat dash2 fixed the Dashboard's own
-OpenNewDashboard; the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) started the Dashboard the same way
-with no look at all, so the same first-seconds race stood there. The ask-then-look-then-start now lives in gui/HostApp.cs
+OpenNewDashboard; the setup program's Finish (src/setup/window/SetupWindow.cs OpenDashboard) started the Dashboard the same way
+with no look at all, so the same first-seconds race stood there. The ask-then-look-then-start now lives in src/gui/HostApp.cs
 (HandOver.OpenOnce), which both programs compile, and both open the Dashboard through it.
 
-The harness is compiled from gui/HostApp.cs alone - what the setup program has of it, nothing of the settings window - and
+The harness is compiled from src/gui/HostApp.cs alone - what the setup program has of it, nothing of the settings window - and
 calls HandOver.OpenOnce on a scratch installation whose Dashboard is tests/test_dashboard_not_opened_twice.py's stand-in:
 started with no arguments it writes a mark beside itself and ends; started by the test it is the Dashboard that is open (an
 offscreen, never-activated window answering the open request) or one still starting (a process with no window). No real
@@ -25,7 +25,7 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "build"))
 
 import guiscan  # noqa: E402
 import make_setup  # noqa: E402
@@ -67,7 +67,7 @@ class FinishOpensOnceTests(unittest.TestCase):
         harness.write_text(HARNESS, encoding="utf-8")
         cls.probe = work / "probe.exe"
         subprocess.run([str(CSC), "/nologo", "/target:exe", "/platform:x64", "/out:" + str(cls.probe), *references,
-                        str(ROOT / "gui" / "HostApp.cs"), str(harness)],
+                        str(ROOT / "src" / "gui" / "HostApp.cs"), str(harness)],
                        check=True, capture_output=True, timeout=300, creationflags=NO_WINDOW)
         source = work / "standin.cs"
         source.write_text(STAND_IN, encoding="utf-8")
@@ -161,13 +161,13 @@ class FinishOpensOnceSourceTests(unittest.TestCase):
         self.assertNotIn("Process.Start(", opened)
 
     def test_the_look_is_compiled_into_the_setup_program(self):
-        self.assertIn("gui/HostApp.cs", make_setup.window_sources())
-        self.assertIn("internal static class HandOver", (ROOT / "gui" / "HostApp.cs").read_text(encoding="utf-8"))
+        self.assertIn("src/gui/HostApp.cs", make_setup.window_sources())
+        self.assertIn("internal static class HandOver", (ROOT / "src" / "gui" / "HostApp.cs").read_text(encoding="utf-8"))
 
     def test_the_mark_and_the_answer_are_the_window_s_own(self):
         """HandOver sends what the window's TakeOpenRequest takes: the same message, mark and answer."""
-        sender = guiscan.type_body("HandOver", "gui/HostApp.cs")
-        receiver = guiscan.type_body("SettingsForm", "gui/WindowReopen.cs")
+        sender = guiscan.type_body("HandOver", "src/gui/HostApp.cs")
+        receiver = guiscan.type_body("SettingsForm", "src/gui/WindowReopen.cs")
 
         def constant(text, name):
             found = re.search(r"internal const (?:int|long) %s = (0x[0-9A-Fa-f]+);" % name, text)

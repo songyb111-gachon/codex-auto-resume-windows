@@ -24,7 +24,7 @@ FOLLOWED = ("src/codex_auto_resume/config.py", "src/codex_auto_resume/store/sess
             "src/codex_auto_resume/control/seen.py", "src/codex_auto_resume/control/actions.py",
             "src/codex_auto_resume/codex/history.py", "src/codex_auto_resume/codex/rollout.py",
             "src/codex_auto_resume/codex/appserver.py", "src/codex_auto_resume/checkup.py",
-            "src/codex_auto_resume/runtime/health.py", "scripts/watcher_launcher.py", "build/install/install.ps1")
+            "src/codex_auto_resume/runtime/health.py", "scripts/watcher_launcher.py", "src/setup/python/install.ps1")
 BASE = "v0.6.26"
 DIFFS = ("diffs_fixa", "diffs_watcher_loop", "diffs_watcher_launcher", "diffs_bridge_acting", "diffs_classify_failures",
          "diffs_classify_policy", "diffs_settings_files", "diffs_leaves_config", "diffs_codex_homes",
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     python = dict(environment, PYTHONPATH=os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests"))))
     results["F9 bytes"] = run([sys.executable, "-X", "utf8", "-m", "unittest", "test_rust_install_bytes"], env=python)
     for name, command in CARGO:
-        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "rust", env=environment)
+        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "src" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

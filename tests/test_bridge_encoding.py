@@ -127,9 +127,9 @@ class WireEncodingTests(unittest.TestCase):
         through one helper, so the words are in one file, and what has to hold is that each
         main states UTF-8 on its output and its input before it answers anything."""
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the Rust core reconfigures no Python stream; the Rust twin is
-        # rust/crates/car-control/tests/twin_utf8_streams.rs.
+        # src/rust/crates/car-control/tests/twin_utf8_streams.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs")
+            self.skipTest("the Rust core reconfigures no Python stream; twin: src/rust/crates/car-control/tests/twin_utf8_streams.rs")
         import io
         from unittest.mock import patch
         from codex_auto_resume import controlcli, mcpserver

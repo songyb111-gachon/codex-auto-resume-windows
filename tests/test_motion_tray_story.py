@@ -6,7 +6,7 @@ the icon's hover card appears as the product shows it, a press with a click ring
 opens above the strip where the product places it, the switches are turned off and on as before, and the pointer clicks
 elsewhere (which closes it) and leaves. The end is the start: no popup and no card.
 
-What the product does, and where it is read (build/motion_popup.py and build/motion_tip.py have the whole of it):
+What the product does, and where it is read (scripts/build/motion_popup.py and scripts/build/motion_tip.py have the whole of it):
 - the hover card comes when the shell says the pointer rests on the icon (NIN_POPUPOPEN: Windows' hover time, 400 ms by
   default - a hold in the plan, since the product has no constant for it), fades in over brand's transition on brand's curve
   with no rise (ui/tray/tipcard.py _appear, _fade_step), and the icon's button going down hides it at once (v0.6.26,
@@ -28,7 +28,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

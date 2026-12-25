@@ -1,4 +1,4 @@
-"""The panel's script that ships (rust/crates/car-control/assets/panel.js), run in Node as the page's own tests run it.
+"""The panel's script that ships (src/rust/crates/car-control/assets/panel.js), run in Node as the page's own tests run it.
 
 The page's tests - test_mcpui_v063 to v065, test_mcp_sidepanel, test_mcpui_compat and the rest - read the script of
 v0.6.26's Python package, which is the frozen reference. v0.6.29 changed the shipped one: it says and saves what is true.

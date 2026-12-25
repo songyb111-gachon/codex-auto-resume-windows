@@ -21,12 +21,12 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + "report/%s.py" % name for name in ("__init__", "document", "flow", "github", "records")]
           + [ADVANCED + "hook/%s.py" % name for name in ("__init__", "format", "handler")]
           + [ADVANCED + "engine/hookclaims.py", ADVANCED + "control/hookplugin.py"]
           + ["src/codex_auto_resume/ownreport/%s.py" % name for name in ("__init__", "document", "evidence", "reading")]
-          + ["advanced/tests/golden/report", "advanced/tests/reportfixtures.py", "advanced/tests/ghfake.py"])
+          + ["src/advanced/tests/golden/report", "src/advanced/tests/reportfixtures.py", "src/advanced/tests/ghfake.py"])
 BASE = "v0.6.26-beta.2"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

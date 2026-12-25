@@ -19,6 +19,7 @@ import random
 import sqlite3
 import unittest
 
+from rustdiff import intended
 from rustdiff.codexbattery import battery, op
 from rustdiff.codexdiff import A, B, BASE, C, CodexBase, D, E, F, Home, marker, short_marker
 
@@ -216,6 +217,26 @@ class HomeDiff(CodexBase):
             if isinstance(entry, tuple) and entry[1].pop("pre", False):
                 self.write_remembered(entry[0], Path(entry[1]["chains"]))
         self.run_homes("splits", homes, markers=[marker("a")])
+
+    def check_chains(self, label, name, theirs, mine):
+        if label != "splits" or name not in ("chains-memory.json", "chains-remembered.json"):
+            return super().check_chains(label, name, theirs, mine)
+        # Only a final places member may follow the reference bytes. The scratch home's
+        # digest varies each run, but the one in places must be the very same key.
+        reference = json.loads(theirs)
+        home, = reference["homes"]
+        self.assertNotIn("places", reference)
+        places = json.loads(mine).get("places")
+        if places is None:
+            self.assertEqual(mine, theirs)
+        else:
+            self.assertEqual(list(places), [home])
+            suffix = (', "places": ' + json.dumps(places) + '}').encode()
+            self.assertEqual(mine, theirs[:-1] + suffix)
+            for rows in places[home].values():
+                for row in rows:
+                    self.assertIs(type(row[0]), int)
+        intended.held(self, name + " places", reference.get("places"), places and places[home])
 
     def write_remembered(self, home: Home, path: Path):
         """A `split-chains.json` that remembers B for A under this home - keyed as the reference keys it."""

@@ -103,7 +103,8 @@ def lane_popen():
 # is given a scratch one, so a Start-menu shortcut it makes lands there.
 _APPDATA = os.environ.get("APPDATA", "")
 _MACHINE = {"folder": None, "toasts": 0, "records": {}}
-CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
+ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE = ROOT / "src" / "rust"
 
 
 def wanted() -> bool:
@@ -113,14 +114,14 @@ def wanted() -> bool:
 def executable() -> Path:
     """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
     advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
-    the advanced edition's plug (seat coreharness: advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    the advanced edition's plug (seat coreharness: src/advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
     advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:
         return Path(named)
     if os.environ.get("CODEX_AR_EDITION") == "advanced":
-        return CRATE.parents[2] / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else CRATE.parents[1] / "target"
+        return ROOT / "src" / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else WORKSPACE / "target"
     return target / "release" / "car-core-stub.exe"
 
 
@@ -188,7 +189,7 @@ def stub_environment(arguments, environ=None) -> dict:
     # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
     # where target/ is a junction (a seat's build on D:), the program's own folder is not under the repository.
     if not environment.get("CODEX_AR_PROJECT_ROOT"):
-        environment["CODEX_AR_PROJECT_ROOT"] = str(CRATE.parents[2])
+        environment["CODEX_AR_PROJECT_ROOT"] = str(ROOT)
     if not environment.get("CODEX_HOME"):
         environment["CODEX_HOME"] = str(folder / "codex")
     named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)
@@ -259,7 +260,7 @@ def _data_patched() -> dict:
     """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
     from the package's own file (a module not loaded is not patched)."""
     found = {}
-    data = CRATE.parents[2] / "src" / "codex_auto_resume" / "data"
+    data = ROOT / "src" / "codex_auto_resume" / "data"
     for module, (constant, name) in BUNDLED_DATA.items():
         named = getattr(sys.modules.get(module), constant, None)
         if named is not None and Path(named) != data / name:
@@ -292,22 +293,21 @@ def overlay_root(patched: dict) -> Path:
     to the repository's own, and each patched data file the test's own file instead. The test's patch names the file the
     product reads; this is the same file where the Rust core reads it. A fresh folder of the machine folder each run."""
     import tempfile
-    repository = CRATE.parents[2]
     root = Path(tempfile.mkdtemp(prefix="root-", dir=str(_machine_folder())))
-    for entry in repository.iterdir():
+    for entry in ROOT.iterdir():
         if entry.name != "src":
             _place(entry, root / entry.name)
     (root / "src").mkdir()
-    for entry in (repository / "src").iterdir():
+    for entry in (ROOT / "src").iterdir():
         if entry.name != "codex_auto_resume":
             _place(entry, root / "src" / entry.name)
     package = root / "src" / "codex_auto_resume"
     package.mkdir()
-    for entry in (repository / "src" / "codex_auto_resume").iterdir():
+    for entry in (ROOT / "src" / "codex_auto_resume").iterdir():
         if entry.name != "data":
             _place(entry, package / entry.name)
     (package / "data").mkdir()
-    for entry in (repository / "src" / "codex_auto_resume" / "data").iterdir():
+    for entry in (ROOT / "src" / "codex_auto_resume" / "data").iterdir():
         if entry.name not in patched:
             _place(entry, package / "data" / entry.name)
     for name, source in patched.items():

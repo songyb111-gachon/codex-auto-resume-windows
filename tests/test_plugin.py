@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 MARKETPLACE = ROOT / ".agents" / "plugins" / "marketplace.json"
 SKILL = ROOT / "skills" / "codex-auto-resume" / "SKILL.md"
-MCP_COMPANION = ROOT / "build" / "plugin-mcp.json"
+MCP_COMPANION = ROOT / "scripts" / "build" / "plugin-mcp.json"
 PLUGIN_NAME = "codex-auto-resume"
 OURS = "codex-auto-resume-windows"   # the marketplace this product ships under
 
@@ -97,7 +97,7 @@ class ManifestTests(unittest.TestCase):
                         ".mcp.json stays in the repository as reviewable source")
 
     def test_the_release_build_adds_the_declaration_to_the_payload(self):
-        builder = _load("make_release", ROOT / "build" / "make_release.py")
+        builder = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
         source = Path(builder.__file__).read_text(encoding="utf-8")
         self.assertIn('ordered["mcpServers"] = "./.mcp.json"', source)
         # And refuses to run if the repository ever starts declaring it as well, which
@@ -132,7 +132,7 @@ class ManifestTests(unittest.TestCase):
     def test_the_release_ships_the_launcher_the_companion_names(self):
         # A companion file naming an executable the payload does not contain would fail
         # only at plugin load, on a user's machine.
-        builder = _load("make_release", ROOT / "build" / "make_release.py")
+        builder = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
         server = json.loads(MCP_COMPANION.read_text(encoding="utf-8"))["mcpServers"][PLUGIN_NAME]
         self.assertEqual(server["command"], "./mcp/" + builder.MCP_EXE)
         self.assertIn(".mcp.json", builder.APP_FILES)
@@ -731,7 +731,7 @@ class ReleaseNotesTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self.notes = _load("release_notes", ROOT / "build" / "release_notes.py")
+        self.notes = _load("release_notes", ROOT / "scripts" / "build" / "release_notes.py")
         self.changelog = (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
         self.version = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
 
@@ -773,7 +773,7 @@ class ReleaseNotesTests(unittest.TestCase):
             self.notes.section(self.changelog, "9.9.9")
 
     def test_the_notes_start_with_direct_links_to_both_setup_programs_of_that_tag(self):
-        setup = _load("make_setup_for_notes", ROOT / "build" / "make_setup.py")
+        setup = _load("make_setup_for_notes", ROOT / "scripts" / "build" / "make_setup.py")
         for version in ("0.6.15", "v0.6.16-beta.3", self.version):
             with self.subTest(version):
                 bare = version.lstrip("v")
@@ -1002,7 +1002,7 @@ class PythonFloorTests(unittest.TestCase):
         self.assertIn(r".codex-auto-resume\runtime\python.exe", text)
 
     def test_the_bundled_runtime_is_at_least_the_floor(self):
-        builder = _load("make_release", ROOT / "build" / "make_release.py")
+        builder = _load("make_release", ROOT / "scripts" / "build" / "make_release.py")
         shipped = tuple(int(p) for p in builder.PYTHON_VERSION.split(".")[:2])
         self.assertGreaterEqual(shipped, self.bridge.MIN_PYTHON)
 
@@ -1026,7 +1026,7 @@ class PayloadDocumentTests(unittest.TestCase):
         if languages.generated_ko_branch():
             self.skipTest("the generated ko branch's README is the Korean text; nothing ships from ko")
         import re
-        builder = _load("make_release_payload", ROOT / "build" / "make_release.py")
+        builder = _load("make_release_payload", ROOT / "scripts" / "build" / "make_release.py")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         # Every relative link, folders included: CONTRIBUTING, SECURITY and SUPPORT ship from
         # docs/ since v0.6.10-alpha, and a filter that kept only top-level names stopped
@@ -1040,16 +1040,16 @@ class PayloadDocumentTests(unittest.TestCase):
         """Every document the payload names, on every branch: they are English, and each
         branch has an English copy of it - dev and main beside the Korean or without it, ko
         under the same name with the Korean text in it."""
-        builder = _load("make_release_payload", ROOT / "build" / "make_release.py")
+        builder = _load("make_release_payload", ROOT / "scripts" / "build" / "make_release.py")
         for name in builder.APP_FILES:
-            # `.mcp.json` ships under that name and is kept as build/plugin-mcp.json.
+            # `.mcp.json` ships under that name and is kept as scripts/build/plugin-mcp.json.
             self.assertTrue((ROOT / builder.APP_SOURCES.get(name, name)).is_file(), name)
 
     def test_the_payload_ships_no_korean_document(self):
         """A release is built from a tag on main, and main is English only. A `.ko.md` here
         would fail that build - `collect_app` skips a name it cannot find, so the failure
         would be a document silently missing from the archive instead."""
-        builder = _load("make_release_payload", ROOT / "build" / "make_release.py")
+        builder = _load("make_release_payload", ROOT / "scripts" / "build" / "make_release.py")
         self.assertEqual([name for name in builder.APP_FILES if name.endswith(".ko.md")], [])
 
 

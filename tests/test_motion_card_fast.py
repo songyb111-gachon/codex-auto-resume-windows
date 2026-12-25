@@ -1,4 +1,4 @@
-"""The card laid on a clear canvas row by row, each row made once (build/motion_card.py `lay_clear`), is the same bytes
+"""The card laid on a clear canvas row by row, each row made once (scripts/build/motion_card.py `lay_clear`), is the same bytes
 as the whole layers laid on a whole stack by make_screenshots' `_over` and unpremultiplied row by row - the way it was
 laid up to v0.6.27-beta.7, kept here as `reference_lay_clear`.
 
@@ -14,7 +14,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -24,7 +24,7 @@ from motion_card import Layer  # noqa: E402
 
 
 def reference_lay_clear(canvas, canvas_width, canvas_height, layers, alpha=1.0):
-    """build/motion_card.py `lay_clear` as v0.6.27-beta.7 had it, line for line."""
+    """scripts/build/motion_card.py `lay_clear` as v0.6.27-beta.7 had it, line for line."""
     level = max(0, min(255, int(round(alpha * 255))))
     if level == 0:
         return
@@ -198,7 +198,7 @@ class SameBytesTests(unittest.TestCase):
 
 
 class ClearPictureTests(unittest.TestCase):
-    """The popup's and the hover card's pictures made straight (motion_card.clear_rgba, build/motion_popup.py,
+    """The popup's and the hover card's pictures made straight (motion_card.clear_rgba, scripts/build/motion_popup.py,
     motion_tip.py): make_screenshots.clear_rgba's bytes, from made rows and from kept ones."""
 
     def test_the_committed_popup_and_made_up_pictures_are_the_stills_bytes(self):

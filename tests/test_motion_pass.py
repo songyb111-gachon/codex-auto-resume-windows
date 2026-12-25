@@ -1,4 +1,4 @@
-"""A pass of build/make_motion.py (build/motion_pass.py): which plans it draws, and how many at once.
+"""A pass of scripts/build/make_motion.py (scripts/build/motion_pass.py): which plans it draws, and how many at once.
 
 Nothing here draws: the renderer, the window, its fidelity check and what each picture is made from
 (make_motion.render_input, which hashes the working tree) are stood in for, and the committed pictures are only read.
@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -352,7 +352,7 @@ class OnePlanTests(unittest.TestCase):
         self.assertEqual(json.loads(last[len(motion_pass.RESULT):]), said)
         command = motion_pass.worker_command("card-en", None, "w")
         self.assertEqual(command[0], sys.executable)
-        self.assertEqual(Path(command[3]), ROOT / "build" / "make_motion.py")
+        self.assertEqual(Path(command[3]), ROOT / "scripts" / "build" / "make_motion.py")
         self.assertEqual(command[4:], [motion_pass.WORKER, "card-en", "--exe", "-", "--work", "w"])
 
     def test_a_worker_process_hands_over_its_last_line_and_a_failure_raises(self):
@@ -375,7 +375,7 @@ class OnePlanTests(unittest.TestCase):
 
 
 class InstallStaleTests(unittest.TestCase):
-    """build/make_install_motion.py keeps a current picture by the record tests/test_install_motion.py MadeTests hold
+    """scripts/build/make_install_motion.py keeps a current picture by the record tests/test_install_motion.py MadeTests hold
     it to, and stops on a flag it does not know."""
 
     def setUp(self):

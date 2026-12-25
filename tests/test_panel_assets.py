@@ -76,7 +76,7 @@ class AssetTests(unittest.TestCase):
     def test_the_release_refuses_to_build_without_them(self):
         """Nothing else would notice: the trees are copied by walking them, so a file that
         stopped being copied would be missing on a user's machine and nowhere else."""
-        source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "make_release.py").read_text(encoding="utf-8")
         required = source.split("REQUIRED_APP_FILES = (", 1)[1].split(")", 1)[0]
         for name in FILES:
             with self.subTest(name):

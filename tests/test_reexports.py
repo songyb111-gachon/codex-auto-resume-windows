@@ -96,7 +96,7 @@ def readers():
     `build/stage/` and `build/cache/` are copies of a release being made and hold the code as
     it was, so they are not read - they would fail this for a version that is already out."""
     files = list(srcscan.package_files())
-    files += sorted((ROOT / "build").glob("*.py"))
+    files += sorted((ROOT / "scripts" / "build").glob("*.py"))
     files += sorted((ROOT / "tests").glob("*.py"))
     files += sorted((ROOT / "scripts").glob("*.py"))
     return files
@@ -277,7 +277,7 @@ def product_reads(front: str) -> dict:
     # The package a front's code lives in is not always named after it: `mcpserver`'s is
     # `mcp/`. Asking the front which one it re-exports from is the only way that stays true.
     own = PACKAGE_OF[front].replace(".", "/") + "/"
-    for path in list(srcscan.package_files()) + sorted((ROOT / "build").glob("*.py")):
+    for path in list(srcscan.package_files()) + sorted((ROOT / "scripts" / "build").glob("*.py")):
         if own in path.as_posix():
             continue                                   # the package's own files
         tree = parsed(path)

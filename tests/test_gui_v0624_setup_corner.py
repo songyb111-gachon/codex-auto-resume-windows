@@ -1,17 +1,17 @@
 r"""v0.6.24-beta.2: the setup window has the Dashboard's own squircle corner (the maintainer, 2026-11-16: "설치앱은 스쿼글이 아닌가?").
 
-gui/InstallerWindow.cs asks for it with the Dashboard's one call, ChromeHost.OwnCorner (gui/SoftChrome.cs), so the corner
-is the shared one of gui/SoftWindowShape.cs - its region, its companion (the hairline, the edge and the shadow), DWM's
+src/gui/InstallerWindow.cs asks for it with the Dashboard's one call, ChromeHost.OwnCorner (src/gui/SoftChrome.cs), so the corner
+is the shared one of src/gui/SoftWindowShape.cs - its region, its companion (the hairline, the edge and the shadow), DWM's
 corner preference, nothing of Windows' classic frame painted - under the same switch and conditions (Brand.WindowSquircle,
 WindowShape.Wanted: Windows 11, composition, not remote, not High Contrast). Every way the window is shown is that one
-class: the setup program's first installation, update, repair and edition change (build/setup/SetupWindow.cs), the
-Dashboard's update and Install another version (gui/DashboardMaintenance.cs, DashboardVersions.cs), the uninstall and its
-refusal (gui/SettingsRemove.cs).
+class: the setup program's first installation, update, repair and edition change (src/setup/window/SetupWindow.cs), the
+Dashboard's update and Install another version (src/gui/DashboardMaintenance.cs, DashboardVersions.cs), the uninstall and its
+refusal (src/gui/SettingsRemove.cs).
 
 It is a fixed window (FormBorderStyle.FixedSingle, no maximise box): its own corner must never give it the resize band
 the Dashboard's edges have (Chrome.Hit answers the side bands only for a sizable window, ChromeHost.InGrip likewise).
 
-A probe compiled with the window's sources (gui/window.sources, which carry the [installer] group the setup programs are
+A probe compiled with the window's sources (src/gui/window.sources, which carry the [installer] group the setup programs are
 built from) makes the real setup window of a first installation, shown 30000 px off the desktop and never activated,
 nothing captured:
 
@@ -28,9 +28,9 @@ nothing captured:
 * with WindowShape.Wanted false (High Contrast): nothing made - no WindowCorner, no region, Windows' round corner, the
   window its client inside the frame Windows gives the style, as before.
 
-And the setup window's offscreen drawing (build/motion/InstallerRender.cs, compiled with the setup program's sources by
-build/make_install_motion.py) cuts its still and its frames with the same corner while the switch is on, word for word
-as gui/WindowRender.cs does for the Dashboard.
+And the setup window's offscreen drawing (scripts/build/motion/InstallerRender.cs, compiled with the setup program's sources by
+scripts/build/make_install_motion.py) cuts its still and its frames with the same corner while the switch is on, word for word
+as src/gui/WindowRender.cs does for the Dashboard.
 
 GUI test module (it shows a window, off the screen): run on its own, through gui_lock.sh.
 """
@@ -46,7 +46,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "build")):
+for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "scripts" / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -364,7 +364,7 @@ class SetupCornerTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "SetupCorner.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.SetupCornerProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.SetupCornerProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -517,8 +517,8 @@ class SetupCornerTests(unittest.TestCase):
                 self.assertFalse(back["companion"])
 
 
-WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
-SHIM = ROOT / "build" / "motion" / "InstallerRender.cs"
+WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+SHIM = ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs"
 
 
 def member_in(text: str, member: str) -> str:
@@ -554,7 +554,7 @@ class SourceTests(unittest.TestCase):
 
     def test_every_way_the_setup_window_is_shown_is_that_one_window(self):
         made = []
-        for path in sorted((ROOT / "gui").glob("*.cs")) + sorted((ROOT / "build" / "setup").glob("*.cs")):
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")) + sorted((ROOT / "src" / "setup" / "window").glob("*.cs")):
             text = path.read_text(encoding="utf-8")
             made += [path.name for _ in re.finditer(r"new InstallerWindow\(", text)]
         self.assertEqual(sorted(made), sorted(["DashboardMaintenance.cs", "DashboardVersions.cs", "SettingsRemove.cs",
@@ -573,7 +573,7 @@ class SourceTests(unittest.TestCase):
     def test_the_setup_window_s_drawing_cuts_the_same_corner(self):
         shim = SHIM.read_text(encoding="utf-8")
         frame = guiscan.type_body("StillFrame", shim)
-        # Word for word gui/WindowRender.cs's, as FramedStill and Rounded are (tests/test_pinned_stills.py).
+        # Word for word src/gui/WindowRender.cs's, as FramedStill and Rounded are (tests/test_pinned_stills.py).
         for member in ("SquircleStill", "CornerStill"):
             with self.subTest(member=member):
                 self.assertEqual(member_in(frame, member).strip(),
@@ -595,7 +595,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(job.get("edge_dpi"), shots.PINNED_DPI if brand.WINDOW_SQUIRCLE else None)
         with mock.patch.object(brand, "WINDOW_SQUIRCLE", False):
             self.assertNotIn("edge_dpi", motion.job(plan, [], Path("frames")))
-        source = (ROOT / "build" / "make_install_motion.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "build" / "make_install_motion.py").read_text(encoding="utf-8")
         fidelity = source[source.index("def check_fidelity"):source.index("def draw_still")]
         self.assertIn("**motion_window.frame_edge()", fidelity, "the Welcome page held to the still is cut as the still is")
         still = source[source.index("def draw_still"):source.index("def render_input")]

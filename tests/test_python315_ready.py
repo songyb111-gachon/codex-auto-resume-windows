@@ -15,8 +15,10 @@ from pathlib import Path
 import re
 import unittest
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
-TREES = ("src", "advanced/src", "build", "scripts", "tests", "advanced/tests")
+TREES = ("src", "src/advanced/src", "build", "scripts", "tests", "src/advanced/tests")
 # What a build leaves under build/ is not the repository's code.
 NOT_SOURCE = frozenset(("__pycache__", "cache", "stage", "dist"))
 
@@ -42,7 +44,7 @@ _DAY = re.compile(r"%[de]")
 
 def sources():
     for tree in TREES:
-        for path in sorted((ROOT / tree).rglob("*.py")):
+        for path in sorted(source_tree.sources(ROOT, tree, "*.py")):
             if not NOT_SOURCE.intersection(path.relative_to(ROOT).parts):
                 yield path
 

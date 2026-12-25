@@ -1,4 +1,4 @@
-"""A report's two optional keys, as the project reads them (build/community_report.py OPTIONAL_KEYS, v0.6.20).
+"""A report's two optional keys, as the project reads them (scripts/build/community_report.py OPTIONAL_KEYS, v0.6.20).
 
 `advanced_records` (codex-compat-reporter 1.5.4 on) are the records an advanced-edition feature carried by a route of
 its own: held to every rule a record is, counted by the same rule into the advanced edition's own Reported counts
@@ -14,7 +14,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_report as reader  # noqa: E402
 

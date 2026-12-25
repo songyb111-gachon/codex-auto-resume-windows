@@ -20,7 +20,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-RUST = ROOT / "rust"
+RUST = ROOT / "src" / "rust"
 CRATES = RUST / "crates"
 TARGETS = RUST / "target"
 if str(ROOT / "tests") not in sys.path:

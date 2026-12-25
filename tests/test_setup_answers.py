@@ -2,7 +2,7 @@ r"""The setup program asks the new core before install.ps1 starts, and install.p
 (v0.6.28-beta.2, seat nostart; plans/v0628-nops, stage 1; issue #80).
 
 * WordsTests - the one sentence for a program of ours that did not start: install.ps1's and the window's
-  (gui/InstallerFlow.cs, which the one-file Setup and the Dashboard say it with) against tests/data/start_refusals.json,
+  (src/gui/InstallerFlow.cs, which the one-file Setup and the Dashboard say it with) against tests/data/start_refusals.json,
   the table car-bin's own test holds the setup program to.
 * AnswerTests - the whole installer on a scratch PC (tests/test_rust_install.py's stages, stand-ins and double): the
   answer is used where the claim's marker is there and it is this root and this archive's core, and every other answer is
@@ -13,7 +13,7 @@ r"""The setup program asks the new core before install.ps1 starts, and install.p
 * SetupExeTests - the one-file Setup, built around a test archive: it asks, hands the answer on, and stops where our
   program did not start.
 
-What the built setup program itself asks and hands on is rust/crates/car-bin/tests/setup_answers.rs. Nothing real is
+What the built setup program itself asks and hands on is src/rust/crates/car-bin/tests/setup_answers.rs. Nothing real is
 touched.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ import test_rust_install as proofs  # noqa: E402
 import test_setup as setup_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
+INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
 TABLE = json.loads((ROOT / "tests" / "data" / "start_refusals.json").read_text(encoding="utf-8"))
 POWERSHELL, NO_WINDOW = window_tests.POWERSHELL, window_tests.NO_WINDOW
 HOME, CORE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME", "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE"

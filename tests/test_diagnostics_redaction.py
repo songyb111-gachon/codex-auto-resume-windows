@@ -1,7 +1,7 @@
 """What the diagnostics file hides, line by line, and that the two languages of the rule hide the same.
 
 tests/data/redaction_table.json is read here and by the Rust program's own test
-(rust/crates/car-control/src/diagnostics/table_tests.rs): lines of every form a path, an address, an id and
+(src/rust/crates/car-control/src/diagnostics/table_tests.rs): lines of every form a path, an address, an id and
 a user name are written in, harmless lines that must stay as they are, and a few thousand lines put together
 from awkward pieces, whose hidden text is held by one digest. Neither language can change alone.
 """

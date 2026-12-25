@@ -2,7 +2,7 @@ r"""v0.6.24 (stage 1, surface A): no Windows title bar on any window or dialog -
 
 The maintainer, 2026-11-13 and 2026-11-15 (board TitleB, option B): the minimise, maximise and close buttons stand in each
 window's first card - the Dashboard's hero, the setup window's header card - and, since v0.6.24-beta.2 (the maintainer's
-choice B, 2026-11-16), a dialog's title row on its own ground; close is filled red under the pointer. gui/SoftChrome.cs is the one place they are made. This holds the sources to it:
+choice B, 2026-11-16), a dialog's title row on its own ground; close is filled red under the pointer. src/gui/SoftChrome.cs is the one place they are made. This holds the sources to it:
 
 * every dialog the window and the advanced page build is a SoftDialog (its ClientSize means what it says once the caption
   is ours) and takes its title row from Soft.DialogBar; no `new Form()` is left;
@@ -27,7 +27,7 @@ import unittest
 import guiscan
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = sorted(list((ROOT / "gui").glob("*.cs")) + list((ROOT / "advanced" / "gui").glob("*.cs")))
+SOURCES = sorted(list((ROOT / "src" / "gui").glob("*.cs")) + list((ROOT / "src" / "advanced" / "gui").glob("*.cs")))
 MADE = re.compile(r"\b(?:var|using \(var)\s+dialog\s*=\s*new (\w+)\(\)")
 REACH = 30
 
@@ -36,21 +36,21 @@ REACH = 30
 CLOSE_ONLY = (False, False, False, False)
 PAIR_MAXIMISE = (True, False, True, True)
 TABLE = {
-    ("gui/DashboardActions.cs", 'dialog.Text = "Codex Auto Resume";'): CLOSE_ONLY,
-    ("gui/DashboardActions.cs", 'S("timeline.title", "Timeline")'): PAIR_MAXIMISE,
-    ("gui/DashboardData.cs", 'S("history.filter.period"'): CLOSE_ONLY,
-    ("gui/DashboardOwnReport.cs", 'S("ownreport.title"'): PAIR_MAXIMISE,
-    ("gui/DashboardTools.cs", 'S("conversation.title"'): CLOSE_ONLY,
-    ("gui/DashboardTools.cs", 'S("once.title"'): CLOSE_ONLY,
-    ("gui/DashboardTools.cs", 'S("logs.title"'): PAIR_MAXIMISE,
-    ("gui/DashboardTools.cs", 'S("check.title"'): PAIR_MAXIMISE,
-    ("gui/DashboardVersions.cs", 'S("pick.title"'): PAIR_MAXIMISE,
-    ("gui/SettingsHomes.cs", 'S("homes.alias"'): CLOSE_ONLY,
-    ("gui/SettingsOwn.cs", "dialog.Text = title;"): CLOSE_ONLY,
-    ("advanced/gui/AdvancedEditor.cs", "dialog.Text = title;"): CLOSE_ONLY,
-    ("advanced/gui/AdvancedExamples.cs", 'Word("page.example.title"'): CLOSE_ONLY,
-    ("advanced/gui/AdvancedFind.cs", 'Word("page.find.title"'): CLOSE_ONLY,
-    ("advanced/gui/AdvancedFollow.cs", 'Word("page.follow.title"'): CLOSE_ONLY,
+    ("src/gui/DashboardActions.cs", 'dialog.Text = "Codex Auto Resume";'): CLOSE_ONLY,
+    ("src/gui/DashboardActions.cs", 'S("timeline.title", "Timeline")'): PAIR_MAXIMISE,
+    ("src/gui/DashboardData.cs", 'S("history.filter.period"'): CLOSE_ONLY,
+    ("src/gui/DashboardOwnReport.cs", 'S("ownreport.title"'): PAIR_MAXIMISE,
+    ("src/gui/DashboardTools.cs", 'S("conversation.title"'): CLOSE_ONLY,
+    ("src/gui/DashboardTools.cs", 'S("once.title"'): CLOSE_ONLY,
+    ("src/gui/DashboardTools.cs", 'S("logs.title"'): PAIR_MAXIMISE,
+    ("src/gui/DashboardTools.cs", 'S("check.title"'): PAIR_MAXIMISE,
+    ("src/gui/DashboardVersions.cs", 'S("pick.title"'): PAIR_MAXIMISE,
+    ("src/gui/SettingsHomes.cs", 'S("homes.alias"'): CLOSE_ONLY,
+    ("src/gui/SettingsOwn.cs", "dialog.Text = title;"): CLOSE_ONLY,
+    ("src/advanced/gui/AdvancedEditor.cs", "dialog.Text = title;"): CLOSE_ONLY,
+    ("src/advanced/gui/AdvancedExamples.cs", 'Word("page.example.title"'): CLOSE_ONLY,
+    ("src/advanced/gui/AdvancedFind.cs", 'Word("page.find.title"'): CLOSE_ONLY,
+    ("src/advanced/gui/AdvancedFollow.cs", 'Word("page.follow.title"'): CLOSE_ONLY,
 }
 
 
@@ -81,7 +81,7 @@ class DialogSourceTests(unittest.TestCase):
         self.assertEqual(len(found), len(TABLE), "the dialogs of section 2, and no other")
         for source, line, kind, after in found:
             with self.subTest(source=source, line=line):
-                self.assertEqual(kind, "SoftDialog", "a dialog's caption is its own (gui/SoftChrome.cs)")
+                self.assertEqual(kind, "SoftDialog", "a dialog's caption is its own (src/gui/SoftChrome.cs)")
                 self.assertTrue(any("Soft.DialogBar(dialog);" in later for later in after))
         for path in SOURCES:
             with self.subTest(path=path.name):
@@ -139,9 +139,9 @@ class DialogSourceTests(unittest.TestCase):
         self.assertIn("NarrowestHeight", guiscan.member_body("TextScale", "Fitting"))
 
     def test_every_dialog_that_fits_its_height_counts_its_title(self):
-        for source, member, type_name in (("gui/SettingsOwn.cs", "BuildOwnValue", "SettingsForm"),
-                                          ("advanced/gui/AdvancedEditor.cs", "FitEditor", None),
-                                          ("advanced/gui/AdvancedExamples.cs", "FitExample", None)):
+        for source, member, type_name in (("src/gui/SettingsOwn.cs", "BuildOwnValue", "SettingsForm"),
+                                          ("src/advanced/gui/AdvancedEditor.cs", "FitEditor", None),
+                                          ("src/advanced/gui/AdvancedExamples.cs", "FitExample", None)):
             text = (ROOT / source).read_text(encoding="utf-8")
             with self.subTest(source):
                 self.assertIn("SoftDialog.TitleRoom(", text)
@@ -153,15 +153,15 @@ class WindowSourceTests(unittest.TestCase):
         self.assertIn("chrome = ChromeHost.Install(this, hero, this);", header)
         for dragged in ("chrome.Drag(header);", "chrome.Drag(headline);", "chrome.Drag(detail);", "chrome.Drag(stateDot);"):
             self.assertIn(dragged, header)
-        window = guiscan.read("gui/SettingsApp.cs")
+        window = guiscan.read("src/gui/SettingsApp.cs")
         for dragged in ("chrome.Drag(nav);", "chrome.Drag(footer);"):
             self.assertIn(dragged, window)
         self.assertIn("chrome.Scene = dayScene;", guiscan.member_body("SettingsForm", "JoinDayScene"))
-        installer = guiscan.read("gui/InstallerWindow.cs")
+        installer = guiscan.read("src/gui/InstallerWindow.cs")
         self.assertIn("chrome = ChromeHost.Install(this, header, ground);", installer)
 
     def test_nothing_a_person_acts_on_drags_the_window(self):
-        sources = guiscan.read("gui/SettingsApp.cs") + guiscan.read("gui/InstallerWindow.cs") + guiscan.read("gui/SoftChrome.cs")
+        sources = guiscan.read("src/gui/SettingsApp.cs") + guiscan.read("src/gui/InstallerWindow.cs") + guiscan.read("src/gui/SoftChrome.cs")
         dragged = set(re.findall(r"\b(?:chrome|host)\.Drag\((\w+)\);", sources))
         # v0.6.24-beta.2: and the version's pill at the end of the tabs, which is pressed (VersionPressed).
         for never in ("startButton", "pageHost", "savebar", "versionPill", "versionText", "forward", "back", "cancel", "body", "sheet"):
@@ -172,8 +172,8 @@ class WindowSourceTests(unittest.TestCase):
         self.assertIn("label.AutoEllipsis", guiscan.member_body("DragThrough", "Through"))
 
     def test_every_form_hands_its_frame_to_the_caption_first(self):
-        for type_name, source in (("SettingsForm", "gui/WindowReopen.cs"), ("InstallerWindow", "gui/InstallerWindow.cs"),
-                                  ("SoftDialog", "gui/SoftChrome.cs")):
+        for type_name, source in (("SettingsForm", "src/gui/WindowReopen.cs"), ("InstallerWindow", "src/gui/InstallerWindow.cs"),
+                                  ("SoftDialog", "src/gui/SoftChrome.cs")):
             body = guiscan.member_body(type_name, "WndProc")
             with self.subTest(type_name):
                 lines = [line.strip() for line in body.splitlines()
@@ -195,7 +195,7 @@ class WindowSourceTests(unittest.TestCase):
 
 class ButtonSourceTests(unittest.TestCase):
     def setUp(self):
-        self.chrome = guiscan.read("gui/SoftChrome.cs")
+        self.chrome = guiscan.read("src/gui/SoftChrome.cs")
 
     def test_the_buttons_are_the_ones_the_form_s_properties_ask_for(self):
         place = guiscan.member_body("ChromeHost", "Place")

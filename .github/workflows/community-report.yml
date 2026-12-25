@@ -2,7 +2,7 @@ name: community report
 
 # Someone else's compatibility report arrives as a pull request that adds one file under
 # docs/evidence/community/<their login>/, written by codex-compat-reporter. This judges it as
-# data: build/community_check.py says which rules it holds to.
+# data: scripts/build/community_check.py says which rules it holds to.
 #
 # pull_request_target, because under pull_request the workflow file would come from the pull
 # request itself, and a fork could rewrite the check it is judged by. Here the definition is
@@ -68,4 +68,7 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
-        run: python build/community_check.py
+        run: |
+          tool="scripts/build/community_check.py"
+          if [ ! -f "$tool" ]; then tool="build/community_check.py"; fi
+          python "$tool"

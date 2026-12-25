@@ -17,7 +17,7 @@ as files, from the code as it was before anything moved:
 and `tests/test_consumer_fields.py` holds the window's and the panel's reads to them.
 
 How they are made. Each file is asked of a fresh scratch installation - the one the screenshot
-envelope asks (`build/make_screenshots.py`, `pinned_installation`): the same settings, the same
+envelope asks (`scripts/build/make_screenshots.py`, `pinned_installation`): the same settings, the same
 records written by the product's own store, the same synthetic Codex home, the same clock, pid
 and language, and the same registry stand-in that reads "nothing registered" and refuses every
 write. Only what the envelope never needs is added here, and all of it is golden-only:
@@ -87,7 +87,7 @@ BRIDGE_FRAMING = "_framing"
 MCP_PROTOCOL = "_protocol"
 MCP_TOOL_LIST = "tools-list"
 
-for _entry in (ROOT / "src", ROOT / "build"):
+for _entry in (ROOT / "src", ROOT / "scripts" / "build"):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
@@ -1224,7 +1224,7 @@ def generate(names=None) -> dict:
     The goldens record core's kinds of notice alone. codex_auto_resume.notice_kinds keeps the kinds an edition registered for
     the life of a process, so an advanced test run earlier in the same process left the plug's kinds in `describe`
     (dev CI 40761286107, advanced part 3, after the parts were dealt again): they are held aside while the goldens are made
-    and put back after, as build/make_screenshots.edition_notice_kinds does for the pictures."""
+    and put back after, as scripts/build/make_screenshots.edition_notice_kinds does for the pictures."""
     from codex_auto_resume import notice_kinds
     with notice_kinds._lock:
         held = dict(notice_kinds._registered)

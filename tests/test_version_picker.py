@@ -45,7 +45,7 @@ from test_prerelease_offer import LIST, NOWHERE, ScriptRun  # noqa: E402
 from test_version_rule import ACCEPTED, REFUSED  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 import legacy_bootstraps as legacy  # noqa: E402
 from download_standin import BRIDGE  # noqa: E402
 
@@ -567,11 +567,13 @@ def advanced_schema_version(tree, ref=None):
     """The advanced state's SCHEMA_VERSION in `tree`'s checkout, or at tag `ref` of it; None where it has none."""
     name = "advanced/src/codex_auto_resume_advanced/state/schema.py"
     if ref is None:
-        path = Path(tree) / name
+        path = Path(tree) / ("src/" + name if (Path(tree) / ("src/" + name)).is_file() else name)
         if not path.is_file():
             return None
         text = path.read_text(encoding="utf-8")
     else:
+        from older_layout import revision_path
+        name = revision_path(tree, ref, name, missing_ok=True)
         shown = subprocess.run(["git", "-C", str(tree), "show", "%s:%s" % (ref, name)], capture_output=True,
                                text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if shown.returncode != 0:

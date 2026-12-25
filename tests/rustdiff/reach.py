@@ -9,9 +9,9 @@ itself. For every test it records
   tree's builds the test started or loaded itself (a process start whose program is a Rust build - by its folder, or by its
   bytes where a test copied or installed it - and ctypes' load of a Rust DLL);
 * the functions of the product's Python it executed: every function, method, lambda and generator whose code is in `src/`
-  (codex_auto_resume, auto_resume.py) or `advanced/src` (codex_auto_resume_advanced), by sys.monitoring's PY_START (Python
+  (codex_auto_resume, auto_resume.py) or `src/advanced/src` (codex_auto_resume_advanced), by sys.monitoring's PY_START (Python
   3.12+), each with how many times it started; and a Python child it started whose command names the product;
-* as evidence only, the C# host's calls (planproxy's PlanProbe and surfacehost's HostProbe: gui/*.cs, which ships, but is
+* as evidence only, the C# host's calls (planproxy's PlanProbe and surfacehost's HostProbe: src/gui/*.cs, which ships, but is
   not the Rust core) and every other program it started.
 
 and gives the test one class:
@@ -81,9 +81,9 @@ ROUTES = {
     ("surfacehost.py", "Serve.ask"): ("host", "host", "name"),
 }
 # The product's Python: every file under these folders of the tree.
-PRODUCT = ("src", "advanced/src")
+PRODUCT = ("src", "src/advanced/src")
 # The Rust builds: a program or DLL in one of these folders is Rust; one elsewhere is when its bytes are one of theirs.
-RUST_TARGETS = ("rust/target", "advanced/rust/target")
+RUST_TARGETS = ("src/rust/target", "src/advanced/rust/target")
 RUST_NAMED = ("CODEX_AR_CORE_EXE", "CODEX_AR_HARNESS_EXE", "CODEX_AR_ADVSERVE_EXE")
 PYTHON_PROGRAM = re.compile(r"^(python|pythonw|py)(\d+(\.\d+)?)?(_d)?\.exe$", re.IGNORECASE)
 PRODUCT_WORDS = re.compile(r"codex_auto_resume|(^|[\\/\s])auto_resume\.py")
@@ -140,7 +140,7 @@ class Reach:
         if os.environ.get("CARGO_TARGET_DIR"):
             targets.append(Path(os.environ["CARGO_TARGET_DIR"]))
         self.rust_targets = [_norm(each) + os.sep for each in targets]
-        self.tests = [_norm(self.root / each) + os.sep for each in (tests or ("tests", "advanced/tests"))]
+        self.tests = [_norm(self.root / each) + os.sep for each in (tests or ("tests", "src/advanced/tests"))]
         self.records = {}
         self.current = None
         self.depth = 0
@@ -165,9 +165,11 @@ class Reach:
             return found
         normal = _norm(filename) if filename and not filename.startswith("<") else ""
         found = None
-        for folder, _ in self.product:
+        for folder, tree in self.product:
             if normal.startswith(folder):
                 relative = normal[len(folder):].replace(os.sep, "/")
+                if tree == "src" and relative.startswith(("advanced/", "gui/", "rust/")):
+                    continue  # The advanced package has its own root. Its tests and Rust tools are not product code.
                 if relative.endswith(".py"):
                     parts = relative[:-3].split("/")
                     if parts[-1] == "__init__":

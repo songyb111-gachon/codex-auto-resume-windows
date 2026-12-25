@@ -14,11 +14,13 @@ has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
   purpose (three files another seat edits again, ui4's, say "recompute": Integration 15 sets their digest). A file
   amended under one decision and reworded later by a wording-only decision (WORDING_ONLY: maintainerword, 2026-12-08)
   keeps its decision and names the wording one in "also", or
+* in "moved": the digest of the approved text after the folder moves and what the edit keeps, or
 * in "restored": a file another seat restores to the tag's text (gate2ci's workflow-shape fixes, ui4's make_gui change
   and Integration 15 for test_advanced_page_standard). It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
 * in "retired": D8's six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
-  courier.pythonorg (seat proxy5b2's ledger), which stay as the tag's and are not counted by gate check 2's advanced half.
+  courier.pythonorg (seat proxy5b2's ledger), which stay as the tag's or at their recorded move digest and are not counted
+  by gate check 2's advanced half.
 
 tests/data/durations.json ("no_verdict") deals CI parts and holds no verdict. Where the tag is not in the checkout this
 is skipped, except on CI, which fetches every tag (test.yml: fetch-depth 0).
@@ -33,9 +35,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import new_path, old_path, revision_path
 LIST = ROOT / "tests" / "tag_amendments.json"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ON_CI = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -119,7 +124,8 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
     problems = []
     amended, restored = listing["amended"], listing["restored"]
     dev, retired, quiet = listing["dev"], listing["retired"], listing["no_verdict"]
-    sections = (amended, restored, dev, retired, quiet)
+    moved = listing["moved"]["files"]
+    sections = (amended, restored, dev, retired, quiet, moved)
     for path in sorted(set().union(*sections)):
         if sum(path in section for section in sections) != 1:
             problems.append("%s is in more than one section of the list" % path)
@@ -134,6 +140,9 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
             state = retired[path]["state"]
             if state == "deleted" and here.get(path) is not None:
                 problems.append("%s is retired as deleted (%s) but is there" % (path, retired[path]["decision"]))
+            elif state == "kept" and "sha256" in retired[path]:
+                if now != retired[path]["sha256"]:
+                    problems.append("%s is retired but differs from its recorded move digest (sha256 now %s)" % (path, now))
             elif state == "kept" and not same:
                 problems.append("%s is retired from the count but kept as the tag's, and it differs from the tag" % path)
             continue
@@ -153,6 +162,12 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
             elif now != entry["sha256"]:
                 problems.append("%s was edited after the list froze it (sha256 now %s): an amendment is the maintainer's, "
                                 "made on purpose in tests/tag_amendments.json" % (path, now))
+            continue
+        if path in moved:
+            if same:
+                problems.append("%s is listed as moved but is byte-equal to the tag: take it off the list" % path)
+            elif now != moved[path]["sha256"]:
+                problems.append("%s was edited after the move froze it (sha256 now %s)" % (path, now))
             continue
         if path in restored:
             entry = restored[path]
@@ -216,7 +231,7 @@ class ShapeTests(unittest.TestCase):
         for path, entry in self.listing["amended"].items():
             for twin in re.findall(r"\b(?:rust|advanced|tests)/[\w./-]+\.(?:rs|py|sh)\b", entry.get("twin", "")):
                 with self.subTest(path=path, twin=twin):
-                    self.assertTrue((ROOT / twin).is_file(), twin)
+                    self.assertTrue((ROOT / new_path(twin)).is_file(), twin)
                     named += 1
         self.assertGreaterEqual(named, 7)
 
@@ -256,12 +271,24 @@ class ShapeTests(unittest.TestCase):
                 self.assertEqual(entry["decision"], "D8")
                 self.assertIn(entry["state"], ("deleted", "kept"))
                 self.assertTrue(path.startswith("advanced/tests/test_advanced_"))
+                if "sha256" in entry:
+                    self.assertEqual(entry["state"], "kept")
+                    self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+                    self.assertTrue(entry["moved"].strip())
         self.assertEqual(sorted(path for path, entry in self.listing["retired"].items() if entry["state"] == "deleted"),
                          ["advanced/tests/test_advanced_python_%s.py" % name for name in
                           ("card_reads", "choice", "deadlines", "retire", "sweep_later", "trickle")])
 
     def test_only_the_dealing_file_holds_no_verdict(self):
         self.assertEqual(list(self.listing["no_verdict"]), ["tests/data/durations.json"])
+
+    def test_every_moved_file_names_its_digest_and_what_stays(self):
+        moved = self.listing["moved"]
+        self.assertTrue(moved["decision"])
+        for path, entry in moved["files"].items():
+            with self.subTest(path=path):
+                self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+                self.assertTrue(entry["keeps"].strip())
 
 
 class JudgeTests(unittest.TestCase):
@@ -273,14 +300,15 @@ class JudgeTests(unittest.TestCase):
                         "dev": {"tests/d.py": {"sha256": digest(b"dev d\n")}},
                         "retired": {"advanced/tests/gone.py": {"state": "deleted", "decision": "D8"},
                                     "advanced/tests/kept.py": {"state": "kept", "decision": "D8"}},
-                        "no_verdict": {"tests/data/durations.json": ""}}
+                        "no_verdict": {"tests/data/durations.json": ""},
+                        "moved": {"files": {"tests/m.py": {"sha256": digest(b"moved m\n")}}}}
         self.tagged = {name: "tag-" + name for name in ("tests/a.py", "tests/r.py", "tests/d.py", "tests/t.py",
-                                                        "advanced/tests/gone.py", "advanced/tests/kept.py",
+                                                        "tests/m.py", "advanced/tests/gone.py", "advanced/tests/kept.py",
                                                         "tests/data/durations.json")}
-        self.here = dict(self.tagged, **{"tests/a.py": "x", "tests/r.py": "y", "tests/d.py": "z",
+        self.here = dict(self.tagged, **{"tests/a.py": "x", "tests/r.py": "y", "tests/d.py": "z", "tests/m.py": "m",
                                          "advanced/tests/gone.py": None, "tests/data/durations.json": "w"})
         self.digests = {"tests/a.py": digest(b"edited a\r\n"), "tests/r.py": digest(b"waiting r\n"),
-                        "tests/d.py": digest(b"dev d\n")}
+                        "tests/d.py": digest(b"dev d\n"), "tests/m.py": digest(b"moved m\n")}
 
     def problems(self, changes=None):
         here, digests = dict(self.here), dict(self.digests)
@@ -309,6 +337,30 @@ class JudgeTests(unittest.TestCase):
     def test_a_listed_file_back_to_the_tag_must_leave_the_list(self):
         self.assertIn("take it off the list", self.problems({"tests/a.py": ("tag-tests/a.py", b"tag a\n")})[0])
 
+    def test_an_edit_to_a_moved_file_fails(self):
+        found = self.problems({"tests/m.py": ("again", b"moved m, then edited\n")})
+        self.assertEqual(len(found), 1)
+        self.assertIn("edited after the move froze it", found[0])
+
+    def test_a_moved_file_back_to_the_tag_must_leave_the_list(self):
+        self.assertIn("take it off the list", self.problems({"tests/m.py": ("tag-tests/m.py", b"tag m\n")})[0])
+
+    def test_a_deleted_moved_file_has_to_be_restored(self):
+        self.assertIn("was deleted or renamed", self.problems({"tests/m.py": (None, None)})[0])
+
+    def test_a_kept_retirement_with_an_approved_move_accepts_only_its_move_digest(self):
+        path = "advanced/tests/kept.py"
+        self.listing["retired"][path]["sha256"] = digest(b"moved kept\n")
+        self.assertEqual(self.problems({path: ("moved", b"moved kept\n")}), [])
+        self.assertIn("differs from its recorded move digest", self.problems({path: ("edited", b"edited kept\n")})[0])
+
+    def test_a_moved_file_in_another_section_or_outside_the_tag_fails(self):
+        self.listing["dev"]["tests/m.py"] = {"sha256": ""}
+        self.listing["moved"]["files"]["tests/new.py"] = {"sha256": ""}
+        found = self.problems()
+        self.assertIn("tests/m.py is in more than one section of the list", found)
+        self.assertIn("tests/new.py is on the list but the tag has no such file", found)
+
     def test_a_restored_file_is_the_tag_or_its_waiting_text_and_nothing_else(self):
         self.assertIn("neither the tag's", self.problems({"tests/r.py": ("other", b"other r\n")})[0])
         self.assertIn("take its entry out", self.problems({"tests/r.py": ("tag-tests/r.py", b"tag r\n")})[0])
@@ -330,6 +382,7 @@ class JudgeTests(unittest.TestCase):
         self.assertTrue(any("tests/new.py is on the list but the tag has no such file" in each for each in found), found)
 
 
+
 class BranchTests(unittest.TestCase):
     """The checkout against the tag."""
 
@@ -342,8 +395,10 @@ class BranchTests(unittest.TestCase):
                 raise AssertionError("%s is not in the checkout: CI fetches every tag" % cls.tag)
             raise unittest.SkipTest("%s is not in this checkout" % cls.tag)
         cls.tagged = tag_blobs(cls.tag)
-        cls.here = here_blobs(cls.tagged)
-        cls.digests = {path: here_digest(path) for path in cls.tagged}
+        locations = {path: new_path(path) for path in cls.tagged}
+        actual = here_blobs(locations.values())
+        cls.here = {old: actual[new] for old, new in locations.items()}
+        cls.digests = {old: here_digest(new) for old, new in locations.items()}
 
     def test_every_tag_file_is_the_tags_devs_or_on_the_list(self):
         problems = judge(self.listing, self.tagged, self.here, self.digests)
@@ -354,14 +409,14 @@ class BranchTests(unittest.TestCase):
         # only what it changed itself beyond the automatic merge of its parents (--diff-merges=remerge), so a
         # conflict's resolution can be named and a merge is never credited with its branches' edits.
         made = git("log", "--format=@%H", "--name-only", "--diff-merges=remerge", "%s..HEAD" % self.tag,
-                   "--", *SCOPES)
+                   "--", *SCOPES, "src/advanced/tests")
         self.assertEqual(made.returncode, 0, made.stderr)
         touched, commit = {}, None
         for line in made.stdout.decode("utf-8").splitlines():
             if line.startswith("@"):
                 commit = line[1:]
             elif line.strip():
-                touched.setdefault(line.strip(), set()).add(commit)
+                touched.setdefault(old_path(line.strip()), set()).add(commit)
         for path, entry in self.listing["amended"].items():
             with self.subTest(path):
                 commits = touched.get(path, set())
@@ -372,7 +427,7 @@ class BranchTests(unittest.TestCase):
     def test_devs_versions_are_dev_s_commits(self):
         for path, entry in self.listing["dev"].items():
             with self.subTest(path):
-                shown = git("show", "%s:%s" % (entry["commit"], path))
+                shown = git("show", "%s:%s" % (entry["commit"], revision_path(ROOT, entry["commit"], path)))
                 self.assertEqual(shown.returncode, 0, shown.stderr)
                 self.assertEqual(digest(shown.stdout), entry["sha256"])
                 self.assertEqual(git("merge-base", "--is-ancestor", self.tag, entry["commit"]).returncode, 0,

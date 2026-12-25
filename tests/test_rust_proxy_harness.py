@@ -145,8 +145,8 @@ class RealWorldTests(unittest.TestCase):
 class EditionStubTests(unittest.TestCase):
     """Each lane's stub hands the plug its edition's codex-auto-resume.exe hands car-bin: the standard workspace's
     car-core-stub the NULL plug, the advanced workspace's example of the same body car-adv's (seat coreharness)."""
-    STANDARD = ROOT / "rust" / "target" / "release" / "car-core-stub.exe"
-    ADVANCED = ROOT / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
+    STANDARD = ROOT / "src" / "rust" / "target" / "release" / "car-core-stub.exe"
+    ADVANCED = ROOT / "src" / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
 
     def test_the_advanced_lane_starts_the_advanced_stub(self):
         shim = _by_path("rust_proxy_harness_shim_edition", "shim.py")
@@ -191,7 +191,7 @@ class EditionStubTests(unittest.TestCase):
         import shutil
         installed = shim.overlay_root({})        # the repository, and the advanced package beside the core's in src
         try:
-            shim._place(ROOT / "advanced" / "src" / "codex_auto_resume_advanced",
+            shim._place(ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced",
                         installed / "src" / "codex_auto_resume_advanced")
             self._editions(shim, installed)
         finally:
@@ -230,7 +230,7 @@ class EditionStubTests(unittest.TestCase):
         itself where they are not named, before anything runs, and installs its cards' world - the product's, every
         hand that acts outside answered as car-adv's bare world answers - before car-adv's plug installs the product's.
         Read from its source: running it without the guards would read this PC's Credential Manager."""
-        source = (ROOT / "advanced" / "rust" / "crates" / "car-adv-bin" / "examples" / "car-core-stub.rs").read_text(
+        source = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-bin" / "examples" / "car-core-stub.rs").read_text(
             encoding="utf-8").replace("\r\n", "\n")
         guards = source[source.index("const GUARDS"):source.index("fn main()")]
         for name in ("NO_REAL_SECRETS", "NO_REAL_NETWORK"):

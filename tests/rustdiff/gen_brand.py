@@ -4,10 +4,10 @@
 
 The palettes, the scale, the shadow recipes, the light's numbers, the mark's shape, the day tables (LUNAR_DAYS
 among them) and the icon's motion are data in Python, and car-brand reads the same data from
-`rust/crates/car-brand/src/tables_gen.rs`, written here from the tag's own modules (run in the tag's package by
+`src/rust/crates/car-brand/src/tables_gen.rs`, written here from the tag's own modules (run in the tag's package by
 `reference.run`). Each value keeps its Python type - an int stays `Num::I`, a float `Num::F` written as its repr -
 because the answers the diffs compare carry it (`16` is not `16.0`). What the brand computes (the scenes, the marks,
-the CSS, gui/Brand.cs) is hand-written Rust; only the tables are made here. diffs_leaves_brand compares what Rust
+the CSS, src/gui/Brand.cs) is hand-written Rust; only the tables are made here. diffs_leaves_brand compares what Rust
 answers with the tag's, so a table that goes stale fails it until this is run again.
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "rust" / "crates" / "car-brand" / "src" / "tables_gen.rs"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-brand" / "src" / "tables_gen.rs"
 
 # Runs under the reference tag: every table by its Rust name, as JSON that keeps ints, floats and key order.
 DUMP = r'''

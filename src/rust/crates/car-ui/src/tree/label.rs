@@ -1,0 +1,145 @@
+//! A label on a window or a notification surface.
+
+use car_platform::ui::text::{Align, Fit, Setting};
+use car_platform::ui::{Colour, Point, Rect};
+
+use super::{Change, Paint, Widget};
+use crate::layout::{Measuring, Widths};
+use crate::measure::padding;
+use crate::paint::Skin;
+use crate::theme::{Role, TextSize, Token};
+
+/// Words on the page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label {
+    text: String,
+    role: Role,
+    token: Token,
+    fit: Fit,
+    align: Align,
+    surface: bool,
+}
+
+impl Label {
+    pub fn new(text: impl Into<String>, role: Role, token: Token) -> Label {
+        Label {
+            text: text.into(),
+            role,
+            token,
+            fit: Fit::Words,
+            align: Align::Start,
+            surface: false,
+        }
+    }
+
+    /// SurfaceText uses DrawText rectangles without TextRenderer's overhang padding.
+    /// Give rounding room to the box itself, so the planner asks for its exact width.
+    pub fn surface(self) -> Label {
+        Label {
+            surface: true,
+            ..self
+        }
+    }
+
+    /// One line, ended with an ellipsis where its room ends.
+    pub fn one_line(self) -> Label {
+        Label {
+            fit: Fit::Ellipsis,
+            ..self
+        }
+    }
+
+    pub fn align(self, align: Align) -> Label {
+        Label { align, ..self }
+    }
+
+    pub fn set_text(&mut self, text: &str) -> Option<Change> {
+        (self.text != text).then(|| {
+            text.clone_into(&mut self.text);
+            Change::Size
+        })
+    }
+
+    fn setting(&self, text: TextSize, room: f32) -> Setting {
+        Setting {
+            style: self.role.style(text),
+            fit: self.fit,
+            align: self.align,
+            room,
+        }
+    }
+}
+
+/// A line is given this much more than it was measured to need, or the rounding of its own letters' sum could break it.
+const HAIR: f32 = 0.02;
+
+impl Widget for Label {
+    fn name(&self) -> &str {
+        &self.text
+    }
+
+    fn ink(&self, skin: &Skin) -> Option<Colour> {
+        Some(skin.colour(self.token))
+    }
+
+    fn widths(&self, with: &Measuring<'_>) -> Widths {
+        let style = self.role.style(with.text);
+        let whole = with.measure.extent(&self.text, &Setting::line(style));
+        let (before, after) = padding(whole.line(), with.scale);
+        let around = if self.surface { HAIR } else { before + after };
+        let ideal = whole.width + around;
+        let least = match self.fit {
+            Fit::Words => with.measure.narrowest(&self.text, style) + around,
+            Fit::Line => ideal,
+            // An ellipsis and a letter or two.
+            Fit::Ellipsis => ideal.min(3.0 * style.size + around),
+        };
+        Widths { least, ideal }
+    }
+
+    fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
+        let style = self.role.style(with.text);
+        let room = if self.surface {
+            width
+        } else {
+            let line = with.measure.extent(&self.text, &Setting::line(style));
+            let (before, after) = padding(line.line(), with.scale);
+            width - before - after + HAIR
+        };
+        with.measure
+            .extent(&self.text, &self.setting(with.text, room))
+            .height
+    }
+
+    fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
+        let colour = with.skin.colour(self.token);
+        let laid = |setting: &Setting| {
+            with.setter
+                .paragraph(&self.text, setting)
+                .map_err(|error| with.painter.fail(error))
+                .ok()
+        };
+        let (at, room) = if self.surface {
+            (rect.at(), rect.w)
+        } else {
+            let Some(line) = laid(&Setting::line(self.role.style(with.text))) else {
+                return;
+            };
+            let (before, after) = padding(line.extent().line(), with.painter.scale());
+            (
+                Point::new(rect.x + before, rect.y),
+                rect.w - before - after + HAIR,
+            )
+        };
+        let Some(words) = laid(&self.setting(with.text, room)) else {
+            return;
+        };
+        if words.is_cut() && self.fit != Fit::Ellipsis {
+            // A letter wider than the room there is stays in it, as Windows' own labels have it.
+            with.painter
+                .clipped(rect, |painter| painter.text(&words, at, colour));
+        } else {
+            with.painter.text(&words, at, colour);
+        }
+    }
+}

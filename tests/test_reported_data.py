@@ -11,7 +11,7 @@ it fails:
 * every index entry's file exists under its own login and re-derives exactly that entry - worked
   and failed from the records, verified and checked from the recomputed levels;
 * each version's counts re-derive from its entries, and the counts file equals the index's;
-* the folder's README is exactly what build/community_report.py build_readme() writes for the
+* the folder's README is exactly what scripts/build/community_report.py build_readme() writes for the
   index, and withdrawn.json, when there is one, is the list the filer reads it as;
 * a report file the index does not list is waiting - in a pull request, or not accepted yet - and
   counts nowhere. So a contributor's pull request that adds one file stays green here, and a
@@ -33,7 +33,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import community_check as check  # noqa: E402
 import community_file as filer  # noqa: E402

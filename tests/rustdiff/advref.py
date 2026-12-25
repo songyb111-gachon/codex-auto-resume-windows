@@ -1,10 +1,10 @@
 """The advanced reference (S7.1b): a tag's own advanced edition, in a process of its own, on scratch homes only.
 
-`reference.py` takes `src/codex_auto_resume` out of the tag and nothing of `advanced/`. The advanced seats need the
-advanced package as well: `package(tag)` extracts `src/codex_auto_resume`, `advanced/src/codex_auto_resume_advanced`
+`reference.py` takes `src/codex_auto_resume` out of the tag and nothing of `src/advanced/`. The advanced seats need the
+advanced package as well: `package(tag)` extracts `src/codex_auto_resume`, `src/advanced/src/codex_auto_resume_advanced`
 and the plugin manifest into one scratch folder (once per tag, as `released.package` does), and `run(script, ...)`
 starts the reference's Python with PYTHONPATH `<folder>/src;<folder>/advanced/src` and CODEX_AR_EDITION=advanced - the
-lane `advanced/tests` runs in. Every home is a scratch folder, there is no console window, and neither the shim's
+lane `src/advanced/tests` runs in. Every home is a scratch folder, there is no console window, and neither the shim's
 variables nor this checkout's tests/ reach the process.
 
 `PROBE` / `build()` are the Rust side's: car-adv's example `advprobe`, built in the advanced workspace on demand.
@@ -26,19 +26,21 @@ import unittest
 from rustdiff import reference
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-ADVANCED = ROOT / "advanced" / "rust"
+ADVANCED = ROOT / "src" / "advanced" / "rust"
 MANIFEST = ADVANCED / "crates" / "car-adv" / "Cargo.toml"
 _EXTRACTED: dict = {}
 
 
 def package(tag: str | None = None) -> Path:
-    """The folder holding `src/` and `advanced/src/` of `tag` (default: the reference's), taken out of git once."""
+    """The folder holding `src/` and `src/advanced/src/` of `tag` (default: the reference's), taken out of git once."""
     tag = tag or reference.TAG
     if tag in _EXTRACTED:
         return _EXTRACTED[tag]
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",
-                              "advanced/src/codex_auto_resume_advanced", ".codex-plugin/plugin.json"],
+                              revision_path(ROOT, tag, "advanced/src/codex_auto_resume_advanced", missing_ok=True), ".codex-plugin/plugin.json"],
                              capture_output=True, creationflags=NO_WINDOW)
     if archive.returncode != 0:
         if os.environ.get("CI"):
@@ -58,20 +60,19 @@ def package(tag: str | None = None) -> Path:
 
 
 def trees(tag: str | None = None) -> tuple:
-    """(core src, advanced src) of `tag`: the two folders the advanced lane puts on the path (`src;advanced/src`)."""
+    """(core src, advanced src) of `tag`: the two folders the advanced lane puts on the path (`src;src/advanced/src`)."""
     root = package(tag)
-    return root / "src", root / "advanced" / "src"
+    return root / "src", root / revision_path(ROOT, tag or reference.TAG, "advanced/src")
 
 
 def locales(tag: str | None = None) -> Path:
-    """The tag's own advanced catalogs (advanced/src/codex_auto_resume_advanced/locales)."""
-    return package(tag) / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+    """The tag's own advanced catalogs (src/advanced/src/codex_auto_resume_advanced/locales)."""
+    return trees(tag)[1] / "codex_auto_resume_advanced" / "locales"
 
 
 def environment(profile: Path, tag: str | None = None) -> dict:
-    root = package(tag)
     return reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join(
-        [str(root / "src"), str(root / "advanced" / "src")]), CODEX_AR_EDITION="advanced")
+        [str(source) for source in trees(tag)]), CODEX_AR_EDITION="advanced")
 
 
 def run(script: str, *arguments, profile: Path | None = None, tag: str | None = None,

@@ -54,6 +54,8 @@ _CODED = r"(?ai:(?<![0-9A-Z])(?:[A-Z]%3A(?:%5C|%2F|[\\/])|%5C%5C|%2F" + _ROOT + 
 # The address of a page on the web stays, except what it says of this PC.
 _WEB = "(?ai:(?:https?|wss?|ftp)://)(?=[^" + _BLANK + r"/\\\"'<>])"
 _LEAD = "|".join((
+    # Native NT paths also introduce a whole path, including embedded spaces.
+    r"(?ai:\\(?:\?\?|GLOBAL\?\?|Device|DosDevices|SystemRoot)\\)",
     # Not the line break of "Error:\n" written out, nor the @ of an address in JSON inside JSON.
     r"[A-Za-z]:(?:/(?!/)|\\(?![nrt])|(?<![A-Za-z]..)\\)", r"\\\\(?!\\{0,16}u0040)", "//(?=[^" + _BLANK + "])", _START + "/" + _ROOT + "/",
     _START + r"(?<![\x80-\U0010ffff])/(?:[^" + _PART + "]{1,255}/(?=[^" + _BLANK + "])|[^" + _PART

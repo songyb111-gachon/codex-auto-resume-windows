@@ -1,4 +1,4 @@
-"""A setup window that build/capture_window.ps1 starts can be photographed.
+"""A setup window that scripts/build/capture_window.ps1 starts can be photographed.
 
 The capture reads the caption back and refuses a picture whose caption is active (five tries, then it fails). The
 Dashboard never takes the foreground under a capture (SettingsForm.ShowWithoutActivation); the setup program's window
@@ -21,7 +21,7 @@ class CaptureTests(unittest.TestCase):
         """The setup program brings its window forward only when no capture started it, as the Dashboard's reopen does;
         HostApp itself names no capture (it is compiled without the theme in the walk's harness, and only SoftTheme.cs
         reads the capture's variable - test_screenshots.FasterRunTests)."""
-        setup = (Path(__file__).resolve().parents[1] / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+        setup = (Path(__file__).resolve().parents[1] / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn("if (Soft.StillReady == null) HostApp.BringToFront(window);", setup)
         self.assertEqual(setup.count("HostApp.BringToFront(window);"), 1, "one call, the guarded one")
         body = guiscan.member_body("HostApp", "BringToFront")

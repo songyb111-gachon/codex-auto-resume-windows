@@ -14,7 +14,7 @@ import zipfile
 import languages
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
+BUILD = ROOT / "scripts" / "build"
 
 
 def load(name):
@@ -27,7 +27,7 @@ def load(name):
 class BytecodeReadingTests(unittest.TestCase):
     def test_an_import_after_many_names_is_still_read(self):
         """Past the 255th name (3.15 keeps two flags in the argument, so past the 63rd) IMPORT_NAME is preceded by EXTENDED_ARG,
-        and build/runtime_check.py took that for the instruction before it: the release build stopped on a TypeError."""
+        and scripts/build/runtime_check.py took that for the instruction before it: the release build stopped on a TypeError."""
         check = load("runtime_check")
         names = "\n".join("name%d = %d" % (index, index) for index in range(400))
         code = compile(names + "\nfrom .deep.place import thing\nimport a.b\n", "m", "exec")
@@ -84,7 +84,7 @@ class TheDaysDocumentTests(unittest.TestCase):
 
     def test_it_names_everything_that_changes(self):
         section = self.section()
-        for word in ("PYTHON_VERSION", "PYTHON_SHA256", "bundled_runtime", "release_build", "build/runtime_keep.py", "runtime_keep.json",
+        for word in ("PYTHON_VERSION", "PYTHON_SHA256", "bundled_runtime", "release_build", "scripts/build/runtime_keep.py", "runtime_keep.json",
                      "LAZY_IMPORTS", "docs/CHANGELOG.md"):
             with self.subTest(word=word):
                 self.assertIn(word, section)

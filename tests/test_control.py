@@ -673,9 +673,9 @@ class BridgeTests(ControlTestCase):
 
     def test_a_dashboard_part_that_fails_costs_only_that_part(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): Store.history is patched, which the Rust core's store never sees; the Rust twin is
-        # rust/crates/car-control/tests/twin_control_dashboard.rs.
+        # src/rust/crates/car-control/tests/twin_control_dashboard.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("Store.history is patched, which the Rust core's store never sees; twin: rust/crates/car-control/tests/twin_control_dashboard.rs")
+            self.skipTest("Store.history is patched, which the Rust core's store never sees; twin: src/rust/crates/car-control/tests/twin_control_dashboard.rs")
         # Not a ControlError: a store failure used to escape the per-part handler and
         # take the whole Overview down with it, status included.
         with patch.object(Store, "history", side_effect=StoreError(str(self.home))):
@@ -1074,9 +1074,9 @@ class StartWatcherTests(ControlTestCase):
 
     def test_the_bridge_exposes_it(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test patches subprocess.Popen for the launch the Rust core makes itself, which the launch guard refuses;
-        # the Rust twin is rust/crates/car-control/tests/rust_watcher.rs.
+        # the Rust twin is src/rust/crates/car-control/tests/rust_watcher.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-control/tests/rust_watcher.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-control/tests/rust_watcher.rs")
         (self.home / "watcher-launcher.py").write_text("# launcher" + chr(10), encoding="utf-8")
         with patch("subprocess.Popen"):
             code, payload = self.run_bridge("start-watcher")

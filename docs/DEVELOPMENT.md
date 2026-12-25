@@ -125,19 +125,19 @@ Beyond code review, three empirical techniques were used:
 ## The day the bundled Python moves
 
 From v0.6.27 no release archive bundles Python: the product is the Rust core. This checklist now serves the Python archive
-`build/make_release.py` still builds without `--rust` and the Python the release workflow runs its tests and build scripts on
+`scripts/build/make_release.py` still builds without `--rust` and the Python the release workflow runs its tests and build scripts on
 (`bundled_runtime`); steps 2 and 4 matter only to that archive.
 
 The rest of this page is history; this section is a checklist. The bundled runtime is pinned on purpose and moves only when
 someone decides it does. Everything below was tried against 3.15.2 while the runtime stayed on 3.14, so moving to 3.15 is this
 list and nothing else, in one change on `dev`:
 
-1. **The pin.** `PYTHON_VERSION` and `PYTHON_SHA256` in `build/make_release.py`, the digest copied from python.org's release file
+1. **The pin.** `PYTHON_VERSION` and `PYTHON_SHA256` in `scripts/build/make_release.py`, the digest copied from python.org's release file
    list and compared with the file it serves. `bundled_runtime` and `release_build` in `scripts/python_support.json`, and the
    three exact versions in `.github/workflows/` (`release.yml` twice, `test.yml` once) that `tests/test_python_support.py` holds
    to it. The pin in `tests/test_python315_switch.py` (the committed list is still 3.14's) goes with it.
-2. **What stays of the runtime.** `python build/runtime_keep.py <the embed zip> --python X.Y.Z --sha256 <digest> --out <file>`, then
-   copy the file over `build/runtime_keep.json`. The tool renames what carries a version, keeps what the zip still has, adds what
+2. **What stays of the runtime.** `python scripts/build/runtime_keep.py <the embed zip> --python X.Y.Z --sha256 <digest> --out <file>`, then
+   copy the file over `scripts/build/runtime_keep.json`. The tool renames what carries a version, keeps what the zip still has, adds what
    the shipped modules fail without, and carries over each reason that still applies. What it prints under "to read" (it exits 3
    while there is any) is an import of a module that went: read it and write why it cannot run into `reviewed`, or keep the module.
    The build's own check stops on anything left unread. Against 3.15.2: 349 members kept, 14 files leave, `sre_*` are gone from
@@ -146,7 +146,7 @@ list and nothing else, in one change on `dev`:
 3. **The CI.** Nothing: the 3.15 lanes block a merge already (`experimental: false` in `test.yml`).
 4. **Lazy imports.** `LAZY_IMPORTS` in `src/codex_auto_resume/__init__.py`, off until this day. Set in that one place because
    every interpreter the product starts imports that package first, from any of eight command lines in three languages. On, every
-   import on the bundled runtime waits for its name's first use; a source run is left alone, and `build/runtime_check.py` refuses
+   import on the bundled runtime waits for its name's first use; a source run is left alone, and `scripts/build/runtime_check.py` refuses
    it so that a missing module cannot pass as imported. Cold start, median of 20 on a working laptop under load:
 
    | | 3.14.10 | 3.15.2 | 3.15.2, lazy |
@@ -170,12 +170,12 @@ PowerShell, cmd) still prints the code page, so its output is read with `encodin
 3.15; plain `text=True` there would end in a `UnicodeDecodeError` on the first Korean word.
 
 `tests/test_python315_ready.py` keeps out what 3.15 removes or deprecates. To see where the time goes on 3.15,
-`build/profile_tachyon.py` samples a source-run bridge or watcher (Tachyon, PEP 799) in a scratch folder; it is not shipped.
+`scripts/build/profile_tachyon.py` samples a source-run bridge or watcher (Tachyon, PEP 799) in a scratch folder; it is not shipped.
 
 ## When a Rust dependency is added or raised
 
-`cargo vet` (cargo-vet, at rust.yml's `CARGO_VET_VERSION`) blocks a crate version nobody is on record as having read. In `rust/`
-and again in `advanced/rust/`, after `Cargo.lock` has changed, run `cargo vet`: it fetches the imported audits and names what they
+`cargo vet` (cargo-vet, at rust.yml's `CARGO_VET_VERSION`) blocks a crate version nobody is on record as having read. In `src/rust/`
+and again in `src/advanced/rust/`, after `Cargo.lock` has changed, run `cargo vet`: it fetches the imported audits and names what they
 do not cover. For each of those, read it (`cargo vet diff` or `inspect`) and record that with `cargo vet certify`, or, unread, run
 `cargo vet add-exemption <crate> <version>`: an exemption says that nobody has read it. Commit both `supply-chain/` folders with the
 locks. Never write an audit for code you have not read.

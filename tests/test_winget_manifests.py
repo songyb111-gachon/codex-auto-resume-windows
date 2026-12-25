@@ -1,4 +1,4 @@
-"""The winget manifests of both editions: build/winget_manifests.py.
+"""The winget manifests of both editions: scripts/build/winget_manifests.py.
 
 It writes the multi-file manifest the maintainer submits to microsoft/winget-pkgs - version, installer, the en-US
 default locale and a ko-KR locale - for the standard and the advanced edition. Held here, against a sample
@@ -26,7 +26,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 from codex_auto_resume import addremove  # noqa: E402
 import winget_manifests as wm  # noqa: E402
@@ -278,7 +278,7 @@ class InstallerPointTests(Made):
             self.assertFalse(data.startswith(b"\xef\xbb\xbf"))
             self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
             text = data.decode("utf-8")
-            self.assertTrue(text.startswith("# Created using build/winget_manifests.py\r\n"))
+            self.assertTrue(text.startswith("# Created using scripts/build/winget_manifests.py\r\n"))
             self.assertIn("# yaml-language-server: $schema=https://aka.ms/winget-manifest.", text)
             for line in text.split("\r\n"):
                 if line and not line.startswith(("#", "- ")) and ":" in line and not line.endswith(":"):
@@ -289,7 +289,7 @@ class InstallerPointTests(Made):
             korean = self.files(edition)["locale"]
             self.assertRegex(korean["ShortDescription"], "[가-힣]")
             self.assertRegex(korean["Description"], "[가-힣]")
-        self.assertTrue((ROOT / "build" / "winget_manifests.py").read_bytes().isascii())
+        self.assertTrue((ROOT / "scripts" / "build" / "winget_manifests.py").read_bytes().isascii())
         advanced = self.files("advanced")
         self.assertNotEqual(advanced["locale"]["Description"], self.files("standard")["locale"]["Description"])
         self.assertIn("advanced edition", advanced["defaultLocale"]["Description"])
@@ -333,10 +333,10 @@ class RefusalTests(unittest.TestCase):
     def test_the_switch_is_the_one_the_launchers_the_setup_program_and_the_entry_use(self):
         self.assertEqual(wm.UNATTENDED_SWITCH, "-Silent")
         for name in ("Install.cmd", "Uninstall.cmd"):
-            text = (ROOT / "build" / "install" / name).read_text(encoding="utf-8")
+            text = (ROOT / "src" / "setup" / "python" / name).read_text(encoding="utf-8")
             self.assertIn('"%%~A"=="' + wm.UNATTENDED_SWITCH + '"', text)
-        self.assertIn('"%s"' % wm.UNATTENDED_SWITCH, (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8"))
-        self.assertIn("[switch]$Silent", (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8"))
+        self.assertIn('"%s"' % wm.UNATTENDED_SWITCH, (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8"))
+        self.assertIn("[switch]$Silent", (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8"))
         self.assertTrue(addremove.uninstall_command(Path("C:/home"), silent=True).endswith('"' + wm.UNATTENDED_SWITCH + '"'))
         entry = {"standard": "Codex Auto Resume", "advanced": "Codex Auto Resume Advanced"}
         for edition in wm.EDITIONS:

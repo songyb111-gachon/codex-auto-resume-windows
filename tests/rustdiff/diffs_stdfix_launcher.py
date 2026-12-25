@@ -19,11 +19,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 
 from rustdiff import core, diffs, diffs_watcher_launcher as base, intended, reference
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RECORD: list = []
@@ -108,7 +111,7 @@ except OSError as exc:
 class McpStartDiff(diffs.Base):
     def reference_launcher(self, folder: Path) -> Path:
         for name in ("McpLauncher.cs", "RuntimeChoice.cs"):
-            shown = subprocess.run(["git", "show", "%s:gui/%s" % (reference.TAG, name)], capture_output=True,
+            shown = subprocess.run(["git", "show", "%s:%s" % (reference.TAG, revision_path(ROOT, reference.TAG, "gui/" + name))], capture_output=True,
                                    cwd=str(ROOT), creationflags=NO_WINDOW)
             self.assertEqual(shown.returncode, 0, shown.stderr)
             (folder / name).write_bytes(shown.stdout)

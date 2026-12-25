@@ -1,7 +1,7 @@
 """CODEX_AR_CORE=rust: the drawing half's plans and motion, as the C# host's (S6.4f, P6-DESIGN 3.4 "drawn").
 
 `shim.install()` calls `install(module)` as the modules of MODULES load, and each named function there is replaced by one
-that asks the host's own C# (gui/host.sources' [surface] files, compiled with PlanProbe.cs beside this file into one
+that asks the host's own C# (src/gui/host.sources' [surface] files, compiled with PlanProbe.cs beside this file into one
 process the run shares): the icon's frames and colours (TrayMotion), the popup's light and glides (PopupMotion), where the
 popup goes, what a point hits and where focus goes (PopupPlace), the lifts and wells (SurfaceElevation), and the popup's
 layout, which goes through the render mode itself (SurfaceRender.RunJob, the same job tests/test_surface_parity.py builds).
@@ -56,9 +56,9 @@ BY_TEST: dict = {}
 
 # ------------------------------------------------------------------------------------------- the probe process
 def sources() -> list:
-    """gui/host.sources' [contract], [surface] and [generated] files in order (each once), then PlanProbe.cs."""
+    """src/gui/host.sources' [contract], [surface] and [generated] files in order (each once), then PlanProbe.cs."""
     groups, group = {}, None
-    for line in (ROOT / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "src" / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
@@ -439,7 +439,7 @@ def _replace(module, name, make):
 
 
 def _tray_motion(module):
-    """The icon's frames, its clock and its colours (gui/TrayMotion.cs)."""
+    """The icon's frames, its clock and its colours (src/gui/TrayMotion.cs)."""
     def frame(original):
         def icon_frame(state, elapsed_ms, since_entered_ms=None, *, reduced=False, fine=1):
             return tuple(ask("icon_frame", state=state, elapsed=float(elapsed_ms), reduced=bool(reduced), fine=int(fine)))
@@ -486,7 +486,7 @@ def _tray_motion(module):
 
 
 def _popup_motion(module):
-    """The status light and the glides (gui/PopupMotion.cs)."""
+    """The status light and the glides (src/gui/PopupMotion.cs)."""
     def halo(original):
         def halo(state, elapsed_ms, since_entered_ms=None, *, reduced=False, design="soft"):
             found = ask("halo", state=state, elapsed=float(elapsed_ms), reduced=bool(reduced), design=design)
@@ -552,7 +552,7 @@ def _popup_motion(module):
 
 
 def _placement(module):
-    """Where the popup goes, what a point hits, where focus goes (gui/PopupPlace.cs)."""
+    """Where the popup goes, what a point hits, where focus goes (src/gui/PopupPlace.cs)."""
     def rect(value):
         return None if value is None else [int(part) for part in value]
 
@@ -595,7 +595,7 @@ def _placement(module):
 
 
 def _elevation(module):
-    """The lifts and the wells (gui/SurfaceElevation.cs). The C# keeps a mask by the box it is made from (its `Key`); here
+    """The lifts and the wells (src/gui/SurfaceElevation.cs). The C# keeps a mask by the box it is made from (its `Key`); here
     each key's mask is one Python object kept in the module's own `_MASKS` under ("host", key), so a test that clears
     `_MASKS` starts both afresh and `is` holds exactly where the C# made one mask of two bodies."""
     def mask(found):
@@ -696,7 +696,7 @@ def handle_of(plan):
 
 
 def _layout(module):
-    """The popup's layout (gui/PopupLayout.cs), through the render mode's `popup` case in a language written left to
+    """The popup's layout (src/gui/PopupLayout.cs), through the render mode's `popup` case in a language written left to
     right with no breaking of its own (so the case is layout.layout's, not Renderer.layout's mirror), and share_columns."""
     def layout(original):
         inner = _recorded(original, lambda vm, scale: {"surface": "popup", "vm": wire(vm), "scale": float(scale),
@@ -718,7 +718,7 @@ def _layout(module):
 
 
 class _HostCardMotion:
-    """notice_card.CardMotion as the C#'s CardMotion (gui/CardPlan.cs), by replay: every step the test took is sent again
+    """notice_card.CardMotion as the C#'s CardMotion (src/gui/CardPlan.cs), by replay: every step the test took is sent again
     as the render mode's `card_life` case, and what a step returns and the state read after it (phase, since, hold_left,
     from_alpha, exit_ms, paused, final, gone) are the last step's. The constructor's own inputs (reduced, hold_ms) read
     back as given; anything else read or assigned is refused, never answered by Python."""
@@ -796,7 +796,7 @@ def _scalar(value):
 
 
 def _notice_card(module):
-    """The notification card's plan, motion, stack and floating shadow (gui/CardPlan.cs)."""
+    """The notification card's plan, motion, stack and floating shadow (src/gui/CardPlan.cs)."""
     def floats(found):
         return tuple(module.FloatShadow(*each) for each in found)
 
@@ -918,7 +918,7 @@ class _Recording:
 
 def _renderer(module):
     """Renderer.layout(vm, scale, locale), the popup's plan with Korean's breaks and the mirror of a language written right to
-    left (gui/PopupLayout.cs Plan), through the render mode's `popup` case: the reference's own call is made once with its
+    left (src/gui/PopupLayout.cs Plan), through the render mode's `popup` case: the reference's own call is made once with its
     DLLs recorded (this machine's fonts answer it), the case is laid out in `locale` from that table alone."""
     original = module.Renderer.layout
 
@@ -949,7 +949,7 @@ MODULES["codex_auto_resume.ui.popup.renderer"] = _renderer
 
 
 def _premultiply(module):
-    """The card's pixels cut at its corners and premultiplied (gui/CardWindow.cs CardCorner.Premultiply)."""
+    """The card's pixels cut at its corners and premultiplied (src/gui/CardWindow.cs CardCorner.Premultiply)."""
     def premultiply(original):
         def premultiply(pixels, width, height, radius, top=0, smoothing=None):
             if os.environ.get("CAR_PLAN_MUTATE") == "bandtop":
@@ -961,7 +961,7 @@ def _premultiply(module):
 
 
 def _fonts(module):
-    """A role's size in a language (gui/SurfaceFonts.cs RoleSize)."""
+    """A role's size in a language (src/gui/SurfaceFonts.cs RoleSize)."""
     def role_size(original):
         def role_size(role, locale):
             return ask("role_size", role=role, locale=locale)
@@ -970,7 +970,7 @@ def _fonts(module):
 
 
 def _theme(module):
-    """A token's High Contrast system colour (gui/SurfaceTheme.cs ContrastColour)."""
+    """A token's High Contrast system colour (src/gui/SurfaceTheme.cs ContrastColour)."""
     def contrast_colour(original):
         def contrast_colour(token):
             return ask("contrast_colour", token=token)
@@ -1053,7 +1053,7 @@ class _HostFonts:
 
 
 class HostRenderer:
-    """popup.Renderer as the C#'s SurfaceRenderer (gui/SurfaceRenderer.cs), kept in the plan probe: a test's
+    """popup.Renderer as the C#'s SurfaceRenderer (src/gui/SurfaceRenderer.cs), kept in the plan probe: a test's
     `popup.Renderer()` is one of these under CODEX_AR_CORE=rust. Its look (theme, design, contrast, lone, sweep_ms) is
     the attributes the test sets, sent with every call; use, measure and lines are the C#'s fonts' (SurfaceText over
     GDI); layout is the C#'s own (Renderer.Layout) in the reference's container kinds; draw, draw_halo, draw_scene and
@@ -1355,7 +1355,7 @@ MODULES["codex_auto_resume.notice_card"] = lambda module: (_card_and_corners(mod
 
 # ------------------------------------------------------------------------------------------- the icon's raster frames
 class _HostIconFrames:
-    """tray.IconFrames as the C#'s IconFrames (gui/TrayMotion.cs), kept in the plan probe: `ground`, the head positions'
+    """tray.IconFrames as the C#'s IconFrames (src/gui/TrayMotion.cs), kept in the plan probe: `ground`, the head positions'
     `heads` (the C#'s own table) and `compose`, every frame the C#'s bytes. A frame the C# answers from its store is the
     same Python object as the last time (`is` holds where the C# kept one array); `_cache` is those frames by key, as many
     as the C# keeps. A size of nothing or a fine of less than one is the C#'s ArgumentException, raised as Python's
@@ -1460,7 +1460,7 @@ def _raster(module):
 
 # ------------------------------------------------------------------------------------------- the type
 def _fonts_faces(module):
-    """font_faces, font_candidates and message_face (gui/SurfaceFonts.cs FontFaces, FontCandidates, UiFace): Windows'
+    """font_faces, font_candidates and message_face (src/gui/SurfaceFonts.cs FontFaces, FontCandidates, UiFace): Windows'
     UI font is asked of the C# unless the test stands in its answer (`system`, or a message_face it patched), and a
     `lacks` the test hands in is asked back."""
     def windows_face():
@@ -1498,7 +1498,7 @@ def _fonts_faces(module):
 
 
 def _theme_readers(module):
-    """The theme's choices (gui/SurfaceTheme.cs): theme_choice, effective_theme, appearance, design_choice."""
+    """The theme's choices (src/gui/SurfaceTheme.cs): theme_choice, effective_theme, appearance, design_choice."""
     def light(value):
         return value if isinstance(value, bool) else None
 
@@ -1754,7 +1754,7 @@ class _HostLayers:
 
 
 def _card_layers(module):
-    """CardLayers.shade(renderer, plan) with a host renderer: the C#'s CardLayers.Shade (gui/SurfaceLayers.cs) in the plan
+    """CardLayers.shade(renderer, plan) with a host renderer: the C#'s CardLayers.Shade (src/gui/SurfaceLayers.cs) in the plan
     probe, a shadow window of no window; the layers' picture, margin, shadows and images are then the C#'s. A Python
     renderer (the product's own window) keeps Python's."""
     cls = module.CardLayers
@@ -1793,7 +1793,7 @@ MODULES["codex_auto_resume.ui.popup.layers"] = lambda module: (_layers_first(mod
 
 # ------------------------------------------------------------------------------------------- the icon's card
 class HostTipRenderer(HostRenderer):
-    """tipcard.TipRenderer as the C#'s SurfaceRenderer drawing the icon's card (gui/SurfaceDrawn.cs TipLayout, DrawTip,
+    """tipcard.TipRenderer as the C#'s SurfaceRenderer drawing the icon's card (src/gui/SurfaceDrawn.cs TipLayout, DrawTip,
     DrawTipLight; the fonts' metrics and ink are its GDI's): tip_layout, metrics, ink, draw_tip and draw_tip_light, with
     everything HostRenderer answers. A light drawn alone before its card is the C#'s ArgumentException, raised as Python's
     ValueError."""
@@ -1886,7 +1886,7 @@ MODULES["codex_auto_resume.ui.tray.tipcard"] = _tipcard
 
 
 # ------------------------------------------------------------------------------------------- seat ui2 (2026-11-29)
-# What a test stands in for under the host's drawing, told from S6.3e's seams (gui/SurfaceRenderer.cs TextDrawn, ScenePieces,
+# What a test stands in for under the host's drawing, told from S6.3e's seams (src/gui/SurfaceRenderer.cs TextDrawn, ScenePieces,
 # SceneBrushes): the C# draws, and the test's own stand-in is then called once for each line, piece or brush the C# drew,
 # so the test's assertions run on the C#'s own record. The menu and the icon's card a test makes itself are the C#'s.
 _ORIGINALS: dict = {}
@@ -1959,7 +1959,7 @@ def _tell_scene(renderer):
 
 
 class HostMenuRenderer(HostRenderer):
-    """menuwindow.MenuRenderer as the C#'s SurfaceRenderer drawing the icon's menu (gui/SurfaceDrawn.cs MenuLayout,
+    """menuwindow.MenuRenderer as the C#'s SurfaceRenderer drawing the icon's menu (src/gui/SurfaceDrawn.cs MenuLayout,
     DrawMenu): a test's own MenuRenderer() under CODEX_AR_CORE=rust; the product's menu window keeps Python's."""
 
     menuwindow = None
@@ -2031,7 +2031,7 @@ MODULES["codex_auto_resume.ui.popup.gdiplus"] = lambda module: (_brush_original(
 
 def _tipplan(module):
     """tipplan.tip_layout(parts, light, scale, measure, metrics, day, ink) of a test's own: the reference's call made once
-    with its measure, metrics and ink recorded, and TipPlan.Layout (gui/TipPlan.cs) laying the card out from those tables
+    with its measure, metrics and ink recorded, and TipPlan.Layout (src/gui/TipPlan.cs) laying the card out from those tables
     alone (tip_layout_kept); the C#'s plan in the reference's container kinds."""
     def tip_layout(original):
         def layout(parts, light, scale, measure, metrics=None, day=None, ink=None):
@@ -2075,7 +2075,7 @@ MODULES["codex_auto_resume.ui.tray.tipplan"] = _tipplan
 
 
 def _menuplan(module):
-    """The icon's menu's plan of a test's own (gui/MenuPlan.cs): menu_layout from the measure table the reference's call
+    """The icon's menu's plan of a test's own (src/gui/MenuPlan.cs): menu_layout from the measure table the reference's call
     asked (menu_layout_kept), menu_mirror of a plan the host holds (or of the test's own dict, as the C#'s plan of the
     same fields), and where its window goes (menu_place, menu_beside)."""
     def layout(original):
@@ -2129,7 +2129,7 @@ MODULES["codex_auto_resume.ui.popup.menuplan"] = _menuplan
 
 
 def _popup_mirror(module):
-    """layout.mirror(plan) of a test's own: PopupLayout.Mirror (gui/PopupLayout.cs) of the plan the host holds, or of the
+    """layout.mirror(plan) of a test's own: PopupLayout.Mirror (src/gui/PopupLayout.cs) of the plan the host holds, or of the
     test's own dict as the C#'s plan of the same fields (mirror_kept); the C#'s plan in the reference's container kinds."""
     def mirror(original):
         def mirrored(plan):

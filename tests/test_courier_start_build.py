@@ -1,5 +1,5 @@
 """The release build stops when the advanced courier cannot start from the staged payload (v0.6.22,
-build/make_release.py check_courier_starts).
+scripts/build/make_release.py check_courier_starts).
 
 An installed copy runs the embeddable runtime, whose python3XX._pth makes it ignore the environment. v0.6.22-beta.2 gave
 the courier its import roots in PYTHONPATH alone, so no courier ever started from an installation, and nothing in CI ran
@@ -23,11 +23,11 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = (ROOT / "src" / "codex_auto_resume", ROOT / "advanced" / "src" / "codex_auto_resume_advanced")
+PACKAGES = (ROOT / "src" / "codex_auto_resume", ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced")
 
 
 def load_builder():
-    spec = importlib.util.spec_from_file_location("make_release_courier", ROOT / "build" / "make_release.py")
+    spec = importlib.util.spec_from_file_location("make_release_courier", ROOT / "scripts" / "build" / "make_release.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

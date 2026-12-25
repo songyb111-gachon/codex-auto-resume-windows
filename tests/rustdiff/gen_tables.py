@@ -8,7 +8,7 @@ is Unicode 15.1 or 16 by the interpreter). The ports (car-machine's `pytext`, ca
 read tables made here, and the diffs (diffs_leaves_machine, diffs_leaves_words) ask both sides about every
 one of the 1,114,112 code points, so a table that goes stale fails a test.
 
-The Python that makes them is the one the product ships (build/make_release.py PYTHON_VERSION, 3.14.10: Unicode 16.0.0;
+The Python that makes them is the one the product ships (scripts/build/make_release.py PYTHON_VERSION, 3.14.10: Unicode 16.0.0;
 this PC's system 3.13 is Unicode 15.1.0 and misses 80 digits `int()` reads in the product): the script runs itself under
 the bundled runtime (productpy.py), each file says which Python and `unicodedata` made it, and --check refuses a file made
 by any other.
@@ -87,8 +87,8 @@ def words() -> str:
         ""])
 
 
-FILES = {"rust/crates/car-machine/src/pytext_tables.rs": machine,
-         "rust/crates/car-words/src/bidi_tables.rs": words}
+FILES = {"src/rust/crates/car-machine/src/pytext_tables.rs": machine,
+         "src/rust/crates/car-words/src/bidi_tables.rs": words}
 
 
 def main(argv=None) -> int:

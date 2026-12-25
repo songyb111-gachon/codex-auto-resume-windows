@@ -32,7 +32,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL = ROOT / "build" / "install" / "install.ps1"
+INSTALL = ROOT / "src" / "setup" / "python" / "install.ps1"
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 CATALOGS = ROOT / "src" / "codex_auto_resume" / "locales"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -320,7 +320,7 @@ class EnglishLookTests(ScratchSetup):
             text = path.read_text(encoding="utf-8")
             self.assertIn("$env:CODEX_AUTO_RESUME_SETUP_ENGLISH = '1'", text, path.name)
             self.assertIn("$env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null", text, "and only for that call: " + path.name)
-        for window in sorted((ROOT / "gui").glob("*.cs")):
+        for window in sorted((ROOT / "src" / "gui").glob("*.cs")):
             self.assertNotIn("CODEX_AUTO_RESUME_SETUP_ENGLISH", window.read_text(encoding="utf-8"), window.name)
 
 
@@ -428,7 +428,7 @@ class RepairIsToldFromUpdateTests(unittest.TestCase):
     def test_the_setup_window_s_finished_page_and_the_log_agree(self):
         """The window's finished page for Repair says repaired (installer.done.repaired) and keys only on the
         watcher sentences of the log, never on "Updated.": the log's new word changes neither page."""
-        window = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         self.assertIn('flow.Repair && code == 0 ? words.Say("installer.done.repaired"', window)
         self.assertNotIn("Updated.", window)
         self.assertNotIn("Repaired.", window)

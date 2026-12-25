@@ -1,5 +1,5 @@
 """What a release is about to publish is scanned with Windows Defender, and nothing but "found no threats" passes
-(build/defender_scan.py, issue #80, v0.6.28).
+(scripts/build/defender_scan.py, issue #80, v0.6.28).
 
 Run with a stand-in scanner - a Python program that records what it was asked and answers as the test says, in
 MpCmdRun's own words (the clean answer and the error were taken from a real run; the detection's lines are by its
@@ -20,8 +20,8 @@ from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import defender_scan  # noqa: E402
 
@@ -178,13 +178,13 @@ class WorkflowTests(unittest.TestCase):
     def test_the_release_scans_after_the_last_build_and_before_the_files_are_kept(self):
         text = self.text("release.yml")
         build = text[text.index("\n  build:\n"):text.index("\n  publish:\n")]
-        step = build.index('run: python build/defender_scan.py --dist build/dist --version "$env:VERSION"')
-        self.assertLess(build.index("build/legacy_bootstraps.py"), step)
+        step = build.index('run: python scripts/build/defender_scan.py --dist build/dist --version "$env:VERSION"')
+        self.assertLess(build.index("scripts/build/legacy_bootstraps.py"), step)
         self.assertLess(step, build.index("actions/upload-artifact@"))
         self.assertNotIn("continue-on-error", build)
 
     def test_dev_runs_the_same_scan_on_the_package_job(self):
-        self.assertEqual(len(re.findall(r"run: python build/defender_scan\.py --dist build/dist/rust\n", self.text("rust.yml"))), 1)
+        self.assertEqual(len(re.findall(r"run: python scripts/build/defender_scan\.py --dist build/dist/rust\n", self.text("rust.yml"))), 1)
 
 
 if __name__ == "__main__":

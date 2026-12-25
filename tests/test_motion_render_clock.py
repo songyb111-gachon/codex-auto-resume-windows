@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -34,7 +34,7 @@ class SwitchTests(unittest.TestCase):
         pinned = 'if (Clocked(Items(job, "frames"))) Soft.WindowsAnimates = delegate { return true; };'
         self.assertIn(pinned, guiscan.member_body("SettingsForm", "RenderFrames"))
         self.assertIn('frame.ContainsKey("moment")', guiscan.member_body("SettingsForm", "Clocked"))
-        shim = (ROOT / "build" / "motion" / "InstallerRender.cs").read_text(encoding="utf-8")
+        shim = (ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs").read_text(encoding="utf-8")
         self.assertEqual(shim.count(pinned), 1)
 
 

@@ -43,7 +43,7 @@ From v0.6.16 both Setup programs meet what the community repository asks of an i
   it in the installer window. An installation under `CODEX_AUTO_RESUME_PLUGIN_HOME` has no
   entry, and so is not one winget sees.
 
-`build/winget_manifests.py` writes nothing for an earlier version without `--draft` (`UNATTENDED_FROM` in it is
+`scripts/build/winget_manifests.py` writes nothing for an earlier version without `--draft` (`UNATTENDED_FROM` in it is
 0.6.16). The switch and the entry are held by `tests/test_add_remove.py` and `tests/test_winget_manifests.py`.
 
 ## Making the files, after a final release
@@ -53,7 +53,7 @@ From v0.6.16 both Setup programs meet what the community repository asks of an i
 2. Download the two small files `CodexAutoResume-Setup-vX.Y.Z.exe.sha256` and
    `CodexAutoResume-Advanced-Setup-vX.Y.Z.exe.sha256` into an empty folder (the Setup programs themselves are
    not needed), for instance with `gh release download vX.Y.Z --pattern "*Setup*.sha256" --dir <folder>`.
-3. `python build/winget_manifests.py --version X.Y.Z --from-dir <folder>` writes
+3. `python scripts/build/winget_manifests.py --version X.Y.Z --from-dir <folder>` writes
    `build/dist/winget/manifests/s/songyb111-gachon/CodexAutoResume/X.Y.Z/` and
    `.../CodexAutoResume/Advanced/X.Y.Z/` (`--out` changes the base; `--sha256 standard=<hex>` gives a digest by
    hand).
@@ -78,7 +78,7 @@ itself.
 
 ## Where the files come from
 
-The files are written to manifest schema 1.12.0 (`SCHEMA` in `build/winget_manifests.py`: it has every field used
+The files are written to manifest schema 1.12.0 (`SCHEMA` in `scripts/build/winget_manifests.py`: it has every field used
 here, and the repository's current schema, 1.28.0, only adds two this does not write, so the files satisfy both).
 The schema and the community repository's rules were read on 2026-10-16 from the
 [Learn page on manifests](https://learn.microsoft.com/windows/package-manager/package/manifest), the repository's

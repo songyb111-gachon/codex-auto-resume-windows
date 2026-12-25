@@ -1,13 +1,13 @@
 """The window's switch from Python to the Rust core (v0.6.27-alpha, P6 seat S6.2a; P6-DESIGN 1.7).
 
 Every start of the window's runs one program, the installation's console core `root/app/bin/codex-auto-resume.exe`
-(gui/CoreExe.cs), with the words the Python programs it replaces took: the one-shot bridge `bridge <command> [-]` (the
+(src/gui/CoreExe.cs), with the words the Python programs it replaces took: the one-shot bridge `bridge <command> [-]` (the
 argument on stdin, never on the command line), the Dashboard's long-lived `bridge serve`, Repair's `setup --keep-state`
 under the installer's lock, and the Desktop shortcut's `desktop-shortcut make|remove`. The wire does not change (D12):
 the window reads every reply as it did. The strings cache is keyed "3" over plugin.json, the core and the catalogs, so a
 v0.6.26 cache ("2", over five .py files) is never read as current. ChildTree spares the watcher's two images, the host
 CodexAutoResume.exe and car-legacy's pythonw.exe. No `.py` is named in a string the window's code holds, but the
-advanced sentinel `__init__.py` its edition check reads (gui/InstallerFlow.cs).
+advanced sentinel `__init__.py` its edition check reads (src/gui/InstallerFlow.cs).
 
 * SourceTests - read the C# with tests/guiscan.py's slices (each fails with the change reverted).
 * CompiledTests - CoreExe.cs, ChildTree.cs and WindowJson.cs (with HostApp.cs, for OwnProcess) compiled alone with the in-box csc into a probe that is
@@ -142,27 +142,27 @@ class SourceTests(unittest.TestCase):
         the window runs or reads is Python since v0.6.27. The one exception is the edition check's sentinel, the
         advanced package's __init__.py in an archive or a tree (InstallerFlow's EditionOfSource and EditionOfArchive)."""
         found = {}
-        for path in sorted((ROOT / "gui").glob("*.cs")):
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             named = [each for each in literals(path.read_text(encoding="utf-8")) if re.search(r"\.pyw?\b", each)]
             if named:
                 found[path.name] = named
         self.assertEqual(found, {"InstallerFlow.cs": ['"__init__.py"', '"__init__.py"']})
-        flow = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+        flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         for line in flow.splitlines():
             if '"__init__.py"' in line and not line.lstrip().startswith("//"):
                 with self.subTest(line.strip()):
                     self.assertTrue("AdvancedPackage" in line or "folder" in line, line)
 
     def test_the_compile_lists_know_the_core_and_none_of_the_three_files(self):
-        self.assertIn("gui/CoreExe.cs", guiscan.manifest())
-        self.assertIn("gui/CoreExe.cs", guiscan.groups()["installer"], "the setup programs are compiled with [installer] too")
+        self.assertIn("src/gui/CoreExe.cs", guiscan.manifest())
+        self.assertIn("src/gui/CoreExe.cs", guiscan.groups()["installer"], "the setup programs are compiled with [installer] too")
         for gone in ("RuntimeChoice.cs", "McpLauncher.cs", "HookLauncher.cs"):
             with self.subTest(gone):
-                self.assertFalse((ROOT / "gui" / gone).exists())
-                self.assertNotIn("gui/" + gone, guiscan.manifest())
-                self.assertNotIn(gone, (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
-                self.assertNotIn(gone, (ROOT / "build" / "gui_stamp.py").read_text(encoding="utf-8"))
-        for path in sorted((ROOT / "gui").glob("*.cs")):
+                self.assertFalse((ROOT / "src" / "gui" / gone).exists())
+                self.assertNotIn("src/gui/" + gone, guiscan.manifest())
+                self.assertNotIn(gone, (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+                self.assertNotIn(gone, (ROOT / "scripts" / "build" / "gui_stamp.py").read_text(encoding="utf-8"))
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             with self.subTest(path.name):
                 self.assertNotIn("RuntimeChoice", path.read_text(encoding="utf-8"))
 
@@ -198,12 +198,23 @@ class SourceTests(unittest.TestCase):
         # From 6fdd5812e (v0.6.29, decision words0629, seat l10n): twenty-four sentences of strings.json are the catalog's
         # reviewed ones, no key added, taken away or moved - words the window looks up by key; every other bridge golden is
         # still 0622dbeb3's.
-        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("6fdd5812e", ["tests/golden/bridge"])):
-            done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
-                                  timeout=60, creationflags=NO_WINDOW)
-            if done.returncode not in (0, 1):
-                self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
-            self.assertEqual(done.returncode, 0, "%s changed since %s" % (" ".join(paths), base))
+        consumer = "tests/test_consumer_fields.py"
+        base = subprocess.run(["git", "show", "5484fb714:" + consumer], cwd=ROOT, capture_output=True,
+                              timeout=60, creationflags=NO_WINDOW)
+        if base.returncode:
+            self.skipTest("git could not compare with the seat's base: " + base.stderr.decode(errors="replace")[-200:])
+        expected = re.sub(rb"(?<![\w/-])(gui|rust)/", rb"src/\1/", base.stdout)
+        expected = expected.replace(b' / "gui"', b' / "src" / "gui"')
+        old_job = b"build" + b"/motion_window.py"
+        render_job = ROOT / "scripts" / "build" / "motion_window.py"
+        expected = expected.replace(old_job, render_job.relative_to(ROOT).as_posix().encode("ascii"))
+        self.assertEqual((ROOT / consumer).read_bytes().replace(b"\r\n", b"\n"), expected, consumer)
+
+        done = subprocess.run(["git", "diff", "--quiet", "6fdd5812e", "--", "tests/golden/bridge"], cwd=ROOT,
+                              capture_output=True, timeout=60, creationflags=NO_WINDOW)
+        if done.returncode not in (0, 1):
+            self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
+        self.assertEqual(done.returncode, 0, "tests/golden/bridge changed since 6fdd5812e")
 
 
 PROBE = r"""
@@ -248,7 +259,7 @@ class CompiledTests(unittest.TestCase):
         cls.exe = folder / "probe.exe"
         subprocess.run([str(CSC), "/nologo", "/target:exe", "/platform:x64", "/reference:System.dll",
                         "/out:" + str(cls.exe), str(probe)] +
-                       [str(ROOT / "gui" / name) for name in ("CoreExe.cs", "ChildTree.cs", "WindowJson.cs", "HostApp.cs")],
+                       [str(ROOT / "src" / "gui" / name) for name in ("CoreExe.cs", "ChildTree.cs", "WindowJson.cs", "HostApp.cs")],
                        check=True, capture_output=True, timeout=300, creationflags=NO_WINDOW)
 
     def ask(self, *words, env=None) -> str:

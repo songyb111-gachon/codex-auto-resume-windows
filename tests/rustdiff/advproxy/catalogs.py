@@ -7,7 +7,7 @@ back as the reference's dicts; `text`, `badge`, `missing`, `complete_in` and `st
 is core's `l10n.read_catalog` of one file, as the reference calls it (core's rule, not the edition's).
 
 What the reference keeps that car-adv does not: the per-locale cache of `catalog`. car-adv reads the files at each
-call, so a file a test rewrites after a first read is read again here - named in rust/GROUNDWORK.md "Seat proxy3".
+call, so a file a test rewrites after a first read is read again here - named in docs/rust/GROUNDWORK.md "Seat proxy3".
 """
 from __future__ import annotations
 

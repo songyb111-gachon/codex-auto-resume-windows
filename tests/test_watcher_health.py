@@ -2,7 +2,7 @@
 
 Stage 2 items 9 and 17 (memguard.py, statusfile.py, runtime/health.py), and a defect the maintainer found:
 after an edition change Codex keeps its copy of this plugin on the old edition until the installer can
-add the plugin again (edition.cached_copy, control.plugin_copy, build/install/install.ps1).
+add the plugin again (edition.cached_copy, control.plugin_copy, src/setup/python/install.ps1).
 
 At the defaults the memory guard is off and the status file is not written: the watcher only asks
 Windows about its own memory and keeps the peak in its heartbeat. Every Windows question is behind a
@@ -512,7 +512,7 @@ class PluginCopyTests(ControlTestCase):
 
 @unittest.skipUnless(POWERSHELL.is_file(), "the installer is PowerShell on Windows")
 class InstallerTests(unittest.TestCase):
-    """What a failed `codex plugin add` says, lifted out of build/install/install.ps1 and run alone."""
+    """What a failed `codex plugin add` says, lifted out of src/setup/python/install.ps1 and run alone."""
 
     SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
@@ -533,7 +533,7 @@ Write-PluginNotUpdated
         done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                "-Command", self.SCRIPT], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               encoding="utf-8", errors="replace", timeout=120, creationflags=NO_WINDOW,
-                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "build" / "install" / "install.ps1")))
+                              env=dict(os.environ, CAR_INSTALLER=str(ROOT / "src" / "setup" / "python" / "install.ps1")))
         self.assertEqual(done.returncode, 0, done.stdout)
         up, down, same = [" ".join(part.split()) for part in done.stdout.split("--")]
         self.assertIn("Codex still has the Standard edition's copy of it.", up)
@@ -546,7 +546,7 @@ Write-PluginNotUpdated
         self.assertNotIn("edition", same)
 
     def test_the_installer_says_it_where_the_edition_changed(self):
-        text = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+        text = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
         # Found whatever the block it stands in indents it by.
         failed = text[re.search(r"if \(\$installed\.Code -ne 0\) \{\n[ ]*# After an edition change", text).start():]
         self.assertIn("if ($editionChange) { Write-PluginNotUpdated -From $previousEdition -To $edition }",

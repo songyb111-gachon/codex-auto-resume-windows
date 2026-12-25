@@ -2,9 +2,9 @@
 
 The maintainer (2026-10-30): the pictures the same every time, whatever monitor is connected. With the 150 % monitor
 unplugged, the laptop's 200 % panel drew every window still at 2000x1386 where the committed set is 1500x1041. Now the
-window draws its stills itself, offscreen, at build/make_screenshots.py PINNED_DPI - and on the 200 % laptop all 23 stills
+window draws its stills itself, offscreen, at scripts/build/make_screenshots.py PINNED_DPI - and on the 200 % laptop all 23 stills
 so drawn were the committed 150 % captures byte for byte. v0.6.24: no window has Windows' title bar any more (its caption
-is its own, gui/SoftChrome.cs), so a still is the client area alone with its corners cut, and the title bar once kept
+is its own, src/gui/SoftChrome.cs), so a still is the client area alone with its corners cut, and the title bar once kept
 from a capture (build/window_frame.py, build/frame/) went. These hold the pieces that make that so:
 
 - the pin lives in the render mode only (a job's `scale`), and what it pins: the display scale, the text size, the
@@ -25,17 +25,19 @@ import re
 import sys
 import tempfile
 import unittest
+
+import source_tree
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
 import guiscan  # noqa: E402
 import make_screenshots as shots  # noqa: E402
 
-SHIM = ROOT / "build" / "motion" / "InstallerRender.cs"
+SHIM = ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs"
 
 
 def manifest() -> dict:
@@ -50,7 +52,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(recorded.get("window_dpi", recorded.get("system_dpi")), shots.PINNED_DPI)
         self.assertIsNone(shots.stills_dpi_problem(recorded))
         self.assertIn("200", shots.stills_dpi_problem({"window_dpi": 200}) or "")
-        opening = re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("gui/SettingsApp.cs"))
+        opening = re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("src/gui/SettingsApp.cs"))
         self.assertEqual(int(opening.group(1)), shots.OPENING_HEIGHT, "a still's client height")
 
     def test_the_render_mode_alone_pins_and_only_when_the_job_names_a_scale(self):
@@ -63,14 +65,14 @@ class PinTests(unittest.TestCase):
         self.assertIn("AdoptRenderScale(job)", guiscan.member_body("SettingsForm", "RenderFrames"))
         # Set nowhere else in the window: a window a person opens is never pinned.
         setters = [name for name in guiscan.manifest() if "RenderPinned = true" in guiscan.read(name)]
-        self.assertEqual(setters, ["gui/WindowRender.cs"])
+        self.assertEqual(setters, ["src/gui/WindowRender.cs"])
         self.assertIn("if (RenderPinned) return;", guiscan.member_body("SettingsForm", "KeepOnScreen"))
         self.assertIn("RenderPinned ? opened", guiscan.member_body("SettingsForm", "OpenForRender"))
         # Held by the list (v0.6.24-beta.2, test_pinned_header_held): a NativeWindow nothing refers to is collected.
         self.assertIn("if (SettingsForm.RenderPinned) pinnedHeader = PinnedHeader.Attach(this);",
                       guiscan.member_body("SoftList", "OnHandleCreated"))
         # The setup program's stand-in: never pinned, its factor 1, but in a picture.
-        setup = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
+        setup = (ROOT / "src" / "setup" / "window" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn("internal static float FontFactor = 1f;", setup)
         self.assertIn("internal static bool RenderPinned;", setup)
         self.assertNotIn("RenderPinned = true", setup)
@@ -97,7 +99,7 @@ class PinTests(unittest.TestCase):
 
     def test_a_still_is_cut_round_as_the_capture_cuts_it(self):
         rounded = guiscan.member_body("SettingsForm", "Rounded")
-        script = (ROOT / "build" / "capture_window.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "capture_window.ps1").read_text(encoding="utf-8")
         for step in ("SmoothingMode.AntiAlias", "PixelOffsetMode.HighQuality", "AddArc(0, 0, d, d, 180, 90)",
                      "AddArc(width - d, 0, d, d, 270, 90)", "AddArc(width - d, height - d, d, d, 0, 90)",
                      "AddArc(0, height - d, d, d, 90, 90)", "CloseFigure()", "new TextureBrush(square)", "FillPath("):
@@ -123,20 +125,20 @@ class NoTitleBarTests(unittest.TestCase):
     def test_the_render_mode_frames_no_title_bar(self):
         framed = guiscan.member_body("SettingsForm", "FramedStill")
         self.assertIn("internal static Bitmap FramedStill(Bitmap client, int radius, int dpi)",
-                      guiscan.read("gui/WindowRender.cs"))
+                      guiscan.read("src/gui/WindowRender.cs"))
         self.assertNotIn("caption", framed)
         self.assertIn("Rounded(square, radius)", framed)
         frames = guiscan.member_body("SettingsForm", "RenderFrames")
         self.assertIn('FramedStill(picture, StillNumber(renderStill, "radius"), StillNumber(renderStill, "dpi"))', frames)
-        self.assertNotIn("LoadCaption", guiscan.read("gui/WindowRender.cs"))
+        self.assertNotIn("LoadCaption", guiscan.read("src/gui/WindowRender.cs"))
         self.assertNotIn("LoadCaption", SHIM.read_text(encoding="utf-8"))
 
     def test_the_kept_title_bars_are_gone_and_nothing_reads_them(self):
-        self.assertFalse((ROOT / "build" / "window_frame.py").exists())
-        self.assertFalse((ROOT / "build" / "frame").exists())
+        self.assertFalse((ROOT / "scripts" / "build" / "window_frame.py").exists())
+        self.assertFalse((ROOT / "scripts" / "build" / "frame").exists())
         readers = []
-        for folder in ("build", "gui", "scripts", "src", "advanced"):
-            for path in (ROOT / folder).rglob("*"):
+        for folder in ("build", "src/gui", "scripts", "src", "src/advanced"):
+            for path in source_tree.sources(ROOT, folder):
                 if path.suffix in (".py", ".cs", ".ps1") and "window_frame" in path.read_text(encoding="utf-8", errors="replace"):
                     readers.append(path.relative_to(ROOT).as_posix())
         self.assertEqual(readers, [])
@@ -194,7 +196,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn('"window_drawn": "captured" if WINDOW_CAPTURE else "offscreen"', text)
         self.assertNotIn('"system_dpi": dpi', text)
         self.assertIn("--capture", text)
-        self.assertIn("build/motion_window.py", shots.WINDOW_INPUTS)
+        self.assertIn("scripts/build/motion_window.py", shots.WINDOW_INPUTS)
         # v0.6.24: the title bar once kept from a capture is no input: no window has one.
         for name in ("build/window_frame.py", "build/frame/window-caption.png", "build/frame/frame.json"):
             self.assertNotIn(name, shots.WINDOW_INPUTS)
@@ -212,12 +214,12 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn('"scale": make_screenshots.PINNED_SCALE', inspect.getsource(make_install_motion.check_fidelity))
         self.assertIn('"scale": make_screenshots.PINNED_SCALE', inspect.getsource(make_install_motion.draw_still))
         # v0.6.27-beta.8 (seat picspeed): the motion pass's scheduling, the stills' DPI check with it, moved from
-        # make_motion.py into build/motion_pass.py; make_motion still reads no system DPI.
+        # make_motion.py into scripts/build/motion_pass.py; make_motion still reads no system DPI.
         for module in ("make_motion", "motion_pass", "advanced_shots"):
-            text = (ROOT / "build" / ("%s.py" % module)).read_text(encoding="utf-8")
+            text = (ROOT / "scripts" / "build" / ("%s.py" % module)).read_text(encoding="utf-8")
             self.assertNotIn("system_dpi()", text, module)
         for module in ("motion_pass", "advanced_shots"):
-            text = (ROOT / "build" / ("%s.py" % module)).read_text(encoding="utf-8")
+            text = (ROOT / "scripts" / "build" / ("%s.py" % module)).read_text(encoding="utf-8")
             self.assertIn("stills_dpi_problem(recorded)", text, module)
 
 

@@ -1,4 +1,4 @@
-r"""One window for one installation (v0.6.28's live check, the maintainer 2026-12-21; gui/InstallerWindow.cs, Follow).
+r"""One window for one installation (v0.6.28's live check, the maintainer 2026-12-21; src/gui/InstallerWindow.cs, Follow).
 
 A release's setup program shows its steps in a window of its own, and the Dashboard's installer window stood beside it for as
 long as the update took. Now it steps aside once that window is on the screen, and comes back where it has something to say.
@@ -280,7 +280,7 @@ class WindowTests(OneWindow):
         cls.host = cls.work / "host.exe"
         (cls.work / "host.cs").write_text(HOST, encoding="utf-8-sig")
         subprocess.run([str(handover.CSC), "/nologo", "/target:exe", "/platform:x64", "/out:" + str(cls.host),
-                        "/win32manifest:" + str(ROOT / "gui" / "app.manifest"), "/reference:System.dll", "/reference:System.Core.dll",
+                        "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"), "/reference:System.dll", "/reference:System.Core.dll",
                         "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll", str(cls.work / "host.cs")],
                        check=True, capture_output=True, timeout=120, creationflags=NO_WINDOW)
         cls.unpacked = cls.work / ("codex-auto-resume-" + DIGITS) / "unpacked"

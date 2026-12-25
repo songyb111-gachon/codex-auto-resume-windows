@@ -2,7 +2,7 @@
 
 Twin of tests/test_card_shadow_under_body.py. That test paints the Python card's body and shadow layers settled, with and
 without the cut under the body, and holds three rules of their pixels. Here the same three rules - its own helper methods,
-inherited unchanged - are held of gui/CardWindow.cs's NoticeCard: the host's probe (tests/rustdiff/HostProbe.cs
+inherited unchanged - are held of src/gui/CardWindow.cs's NoticeCard: the host's probe (tests/rustdiff/HostProbe.cs
 `card_layers`) makes the card with no window, paints both layers through PaintLayers at the settled frame and dumps them;
 the uncut shadow is the same card's with nothing of its image wholly opaque, so the cut clears nothing. The notice and its
 view are the ones the Python test draws (make_screenshots.card_notice, notice_card.view); the subject is the window's layers.
@@ -18,7 +18,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests"), str(ROOT / "tests" / "rustdiff")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests"), str(ROOT / "tests" / "rustdiff")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

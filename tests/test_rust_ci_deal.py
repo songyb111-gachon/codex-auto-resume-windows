@@ -253,7 +253,7 @@ class TheRefreshTests(unittest.TestCase):
         # a table that holds every file at 10 s
         self.heavy = self.files["standard"][0]
         self.write_table({lane: {name: 10.0 for name in names} for lane, names in self.files.items()})
-        self.counts = {"standard": 7, "advanced": 7, "proxy": 4}
+        self.counts = {"standard": 7, "advanced": 7, "proxy": 3}
 
     def write_table(self, lanes_, over=None):
         lanes_ = {lane: dict(table) for lane, table in lanes_.items()}
@@ -593,9 +593,9 @@ class ThePythonShareTests(unittest.TestCase):
             self.part(root / "rust", "advanced", 2, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]},
                       reach=False)
             proxy = root / "rust" / "rust-proxy-1"
-            self.write(proxy, "seconds.json", {"lane": "proxy", "seconds": {"advanced/tests/test_advanced_x.py": 50.0}})
+            self.write(proxy, "seconds.json", {"lane": "proxy", "seconds": {"src/advanced/tests/test_advanced_x.py": 50.0}})
             self.write(proxy, "reach.json", {"lane": "proxy", "tests": {
-                "test_advanced_x.Case.test_0": {"file": "advanced/tests/test_advanced_x.py", "class": "PYTHON"}}})
+                "test_advanced_x.Case.test_0": {"file": "src/advanced/tests/test_advanced_x.py", "class": "PYTHON"}}})
         share, lines, documents = self.share(build)
         self.assertEqual(share, {})
         self.assertEqual(documents, {})
@@ -606,10 +606,10 @@ class ThePythonShareTests(unittest.TestCase):
             for tree, factor in (("dev", 1.0), ("main", 3.0)):
                 self.write(root / "seconds" / ("seconds-release-rest-%s-1" % tree), "seconds.json", {
                     "lane": "release", "parts": 2, "part": 1, "python": "3.14.10", "run": "9",
-                    "seconds": {"advanced/tests/test_advanced_page_x.py": 100.0 * factor, "tests/test_build_y.py": 8.0}})
+                    "seconds": {"src/advanced/tests/test_advanced_page_x.py": 100.0 * factor, "tests/test_build_y.py": 8.0}})
             self.part(root / "rust", "advanced", 1, {"tests/test_py.py": 12.0}, {"tests/test_py.py": ["PYTHON"]})
         share, _, documents = self.share(build)
-        self.assertEqual(share, {"advanced": {"advanced/tests/test_advanced_page_x.py": 200.0, "tests/test_py.py": 12.0},
+        self.assertEqual(share, {"advanced": {"src/advanced/tests/test_advanced_page_x.py": 200.0, "tests/test_py.py": 12.0},
                                  "standard": {"tests/test_build_y.py": 8.0}})
         self.assertEqual(sorted(documents), ["python-share-advanced.json", "python-share-standard.json"])
 

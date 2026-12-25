@@ -483,7 +483,7 @@ def cmd_watcher_running(args) -> int:
     EXIT_UNCONFIRMED when it does not or the probe cannot tell. One line, the words `status` says first.
 
     The installer asks it after its health check, where setup could not confirm the watcher it started
-    (build/install/install.ps1, scripts/bootstrap.ps1): a watcher that took the mutex after setup's wait ended is
+    (src/setup/python/install.ps1, scripts/bootstrap.ps1): a watcher that took the mutex after setup's wait ended is
     running, and the last word says so rather than contradicting the health check printed above it."""
     running = watcher_seen(runtime_home())
     if os.environ.get(ENV_ENGLISH) == "1":

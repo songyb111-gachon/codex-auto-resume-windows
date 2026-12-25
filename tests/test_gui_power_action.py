@@ -1,4 +1,4 @@
-r"""v0.6.12: the power action's card, the last of Settings > General (gui/SettingsPower.cs).
+r"""v0.6.12: the power action's card, the last of Settings > General (src/gui/SettingsPower.cs).
 
 Arming is an act, not a setting (H2/H3, H14): the card's controls are never editors, so Save, the
 unsaved-changes baseline and a reopen never see them, and a Save cannot arm again a Once that was spent.
@@ -32,7 +32,7 @@ from codex_auto_resume.domain.power_vocabulary import PowerAction, PowerAfter, P
 from test_gui_v0611_access import CSC, POWERSHELL, compile_window, reply, run_probe
 
 ROOT = Path(__file__).resolve().parents[1]
-CARD = "gui/SettingsPower.cs"
+CARD = "src/gui/SettingsPower.cs"
 # A C# string literal: the escapes the window writes are Python's too (\n, \", \\).
 LITERAL = r'"(?:[^"\\\r\n]|\\.)*"'
 

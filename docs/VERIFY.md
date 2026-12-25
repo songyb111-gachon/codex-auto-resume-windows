@@ -73,7 +73,7 @@ choose **More info**, then **Run anyway** (see [Code signing](#code-signing)).
 `scripts/release.json` pins archives, not setup programs, so step 3 of the archive's list has no
 counterpart here. What ties a setup program to that pin is the archive it carries: in a checkout of
 the tag, with the published archive, setup program and its `.sha256` in `build/dist`,
-`python build/make_setup.py --check` reads the archive out of the setup program and compares it
+`python scripts/build/make_setup.py --check` (`build/make_setup.py` where the tag has no `scripts/build/`) reads the archive out of the setup program and compares it
 with the one beside it byte for byte, and builds the setup program again around that archive and
 compares the two (see [Rebuilding a release yourself](#rebuilding-a-release-yourself)); the
 archive's own digest is then the one step 3 compares. For the advanced edition's pair, add
@@ -212,7 +212,7 @@ and does not prove:
 | Digest on the release page | The same, computed by GitHub rather than by the workflow. | The same. |
 | Digest pinned in `release.json` on `main` | The file is the one the maintainer recorded after publication, through a separate channel: a commit in the repository's history rather than a release file. Changing it takes another commit on `main`, which shows in the history unless someone with write access rewrites that history with a force-push; `main` refuses force pushes and deletion (a repository ruleset since 2026-10-10), which an administrator could still lift - that would show in the repository's settings rather than in its history. | That the file was built from the tagged source. The maintainer took the digest from the published file. |
 | `gh attestation verify`, with the options in step 4 | The file was built by a run of the release workflow in this repository for that tag. For an archive published by a tag push, it was built from the commit the attestation names; the earlier single-job workflow could also publish from a manual run on the tag that built another ref whose `plugin.json` declared that version, and the attestation records which event started the run. | That the commit contains what you would want it to. |
-| Rebuilding it yourself | For a release whose tag contains `build/normalize_pe.py`: the bytes come from the tagged source. | It applies to no release from v0.5.0 through v0.5.7, because none of their tags contains that file. See [the limitation](#what-a-rebuild-can-and-cannot-show-today) below. |
+| Rebuilding it yourself | For a release whose tag contains `normalize_pe.py`: the bytes come from the tagged source. | It applies to no release from v0.5.0 through v0.5.7, because none of their tags contains that file. See [the limitation](#what-a-rebuild-can-and-cannot-show-today) below. |
 
 ## What the plugin route checks for you
 
@@ -318,15 +318,19 @@ state, and every click should be yours rather than a script's.
 ## Rebuilding a release yourself
 
 A rebuild compares a published archive with what its tagged source produces. It can match only
-for a release whose tag contains `build/normalize_pe.py`, and no release from v0.5.0 through
-v0.5.7 does. Reproducible builds - `build/normalize_pe.py`, the CRLF checkout and the release
+for a release whose tag contains `normalize_pe.py`, and no release from v0.5.0 through
+v0.5.7 does. Reproducible builds - `normalize_pe.py`, the CRLF checkout and the release
 workflow's second build - are new in v0.6.0. Every archive from v0.5.0 through
 v0.5.7 was built by the earlier single-job release workflow, which referred to its actions by
 floating tags rather than pinned commits, and its executables carry a build time and a random
 GUID that no rebuild reproduces. For those releases, the digest checks above apply, and the
 attestation check applies from v0.5.4 on (there is no pinned digest for v0.5.0 or v0.5.1).
 
-For a release whose tag has `build/normalize_pe.py`, you need what follows. From v0.6.27 the
+The build's tools are in `scripts/build/`, and the Rust workspaces in `src/rust/` and `src/advanced/rust/`. A tag that has
+no `scripts/build/` folder is from before the folders moved: its tools are in `build/`, and its workspaces in `rust/` and
+`advanced/rust/`.
+
+For a release whose tag has `normalize_pe.py`, you need what follows. From v0.6.27 the
 product is built from Rust as well, so a rebuild of v0.6.27 or later also needs what
 [Rebuilding v0.6.27 or later](#rebuilding-v0627-or-later) lists.
 
@@ -337,7 +341,7 @@ product is built from Rust as well, so a rebuild of v0.6.27 or later also needs 
 - Python on `PATH`. The build runs on Python 3.13 or newer, but for a digest comparison
   use the Python line the tag's release workflow used: 3.14 from v0.6.19-beta.3 on, 3.13
   before it. The archive is written by the `zipfile` and `zlib` modules of the Python that
-  runs `build/make_release.py`, and on Windows, Python 3.14 and later use a different zlib
+  runs `make_release.py`, and on Windows, Python 3.14 and later use a different zlib
   implementation (zlib-ng), so a 3.13 and a 3.14 build write different archives from
   identical files. `python -c "import zlib; print(zlib.ZLIB_RUNTIME_VERSION)"` prints the
   zlib yours uses: `1.3.1` on 3.13, `1.3.1.zlib-ng` on 3.14. The tag's `release.yml` names
@@ -353,38 +357,39 @@ unchanged, while its standard-library ZIP holds fewer modules than python.org's 
 
 ### Rebuilding v0.6.27 or later
 
-From v0.6.27 the release archives are the Rust-shaped ones (`build/rust_release.py`, which
-`build/make_release.py --rust` runs): the Rust core's programs and `car_core.dll` from the two
-Rust workspaces (`rust/` and `advanced/rust/`), the settings windows and the watcher host from
-`build/make_gui.ps1`, and the plugin tree and data. No Python interpreter is downloaded or
+From v0.6.27 the release archives are the Rust-shaped ones (`scripts/build/rust_release.py`, which
+`scripts/build/make_release.py --rust` runs): the Rust core's programs and `car_core.dll` from the two
+Rust workspaces (`src/rust/` and `src/advanced/rust/`), the settings windows and the watcher host from
+`scripts/build/make_gui.ps1`, and the plugin tree and data. No Python interpreter is downloaded or
 bundled any more. Besides what is listed above, you need:
 
 - rustup. Each workspace's `rust-toolchain.toml` pins the toolchain (Rust 1.100.0, target
-  `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `rust\` and in
-  `advanced\rust\`, installs it, as the release workflow does.
+  `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `src\rust\` and in
+  `src\advanced\rust\`, installs it, as the release workflow does.
 - The Microsoft C++ build tools (MSVC), whose `link.exe` Rust's Windows target links with.
   Installing them may need administrator rights; building does not. Different MSVC linker
   builds give different bytes, so a digest comparison needs the one GitHub's `windows-latest`
   image had when the tag was built.
 - Git Bash, which `tools/rustflags.sh` (the build flags every checked build uses) runs in.
 
-Then, from a fresh clone of the tag, build both workspaces first - `build/make_gui.ps1` places
+Then, from a fresh clone of the tag, build both workspaces first - `scripts/build/make_gui.ps1` places
 the MCP launcher from the standard workspace's build - then the windows, then the archives, as
-the release workflow does:
+the release workflow does. In a tag without `scripts/build/`, take `src/` off both workspaces' folders and `scripts/` off the
+tools':
 
 ```powershell
-bash -c "cd rust && . tools/rustflags.sh release && cargo build --release --locked"
-bash -c "cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
-python build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
-python build/make_release.py --edition advanced --rust --version X.Y.Z --output build/dist --setup
-python build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild --setups
+bash -c "cd src/rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
+python scripts/build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
+python scripts/build/make_release.py --edition advanced --rust --version X.Y.Z --output build/dist --setup
+python scripts/build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild --setups
 Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 ```
 
 The edition audit's `--rebuild` builds the standard archive again from `git archive` with
-`advanced/` deleted, in another folder, and needs the same file; it takes a while.
+`src/advanced/` deleted, in another folder, and needs the same file; it takes a while.
 
 ### Rebuilding v0.6.26 or earlier
 
@@ -430,7 +435,7 @@ with the one beside it byte for byte, compares the setup program with its `.sha2
 setup program again around that archive and compares the two. The release workflow runs the same
 check before anything is published.
 
-`build/make_gui.ps1` prints the compiler it used (a `compiler` line with its version) and the
+`make_gui.ps1` prints the compiler it used (a `compiler` line with its version) and the
 SHA-256 of each executable it built. The release run's log in the repository's Actions tab has
 the same lines while GitHub retains the run's logs, which is for the repository's retention
 period (90 days unless the repository sets otherwise), and GitHub shows them only to signed-in
@@ -445,13 +450,13 @@ These are new in v0.6.0.
 
 - The in-box C# compiler has no `/deterministic` switch. Two builds of the same source
   differ, as measured, in exactly two fields: the PE header's timestamp and the module's random version
-  GUID (MVID). `build/normalize_pe.py` sets the timestamp to a constant and replaces the
+  GUID (MVID). `normalize_pe.py` sets the timestamp to a constant and replaces the
   GUID with one derived from the module's own content. It refuses a file that fails its
   structural checks, for example one with a debug directory or a PE checksum. It also
   refuses an executable holding a class the compiler named with a random GUID, which a long
   string `switch` produces, so such a build fails rather than producing bytes a rebuild
   cannot match.
-- `build/make_release.py` writes the archive with a fixed file order, fixed entry
+- `scripts/build/make_release.py` writes the archive with a fixed file order, fixed entry
   timestamps and a fixed compression level, and puts no path from the build machine in
   it. The compressed bytes still come from the zlib of the Python that runs it.
 - `.gitattributes` checks every text file out with CRLF whatever the machine's Git
@@ -491,7 +496,7 @@ So a match is strong evidence. A mismatch is a reason to look closer, not proof 
 tampering:
 
 - **The tag predates reproducible builds.** That is the case for every release from
-  v0.5.0 through v0.5.7. If the tag's source has no `build/normalize_pe.py`, its executables were
+  v0.5.0 through v0.5.7. If the tag's source has no `normalize_pe.py`, its executables were
   stamped with a build time and a random GUID, and no rebuild of them will match.
 - **A different compiler build.** Compare the `compiler` line your build printed with the
   one in the release run's log, while that log is retained. From v0.6.27, also the Rust

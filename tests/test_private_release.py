@@ -71,7 +71,7 @@ def _step(workflow: str, name: str) -> str:
 
 class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
     def setUp(self):
-        self.notes = _load("release_notes_private", ROOT / "build" / "release_notes.py")
+        self.notes = _load("release_notes_private", ROOT / "scripts" / "build" / "release_notes.py")
         self.changelog = (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
         self.version = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
@@ -84,7 +84,7 @@ class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
         block = self.notes.download_block("v0.6.27-alpha", PRIVATE)
         self.assertNotIn("songyb111", block)
         self.assertEqual(block.count("https://github.com/%s/" % PRIVATE), 3)
-        setup = _load("make_setup_private", ROOT / "build" / "make_setup.py")
+        setup = _load("make_setup_private", ROOT / "scripts" / "build" / "make_setup.py")
         for edition in ("standard", "advanced"):
             self.assertIn("(https://github.com/%s/releases/download/v0.6.27-alpha/%s)"
                           % (PRIVATE, setup.setup_name(edition, "0.6.27-alpha")), block)
@@ -104,7 +104,7 @@ class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
                     self.notes.notes(self.changelog, self.version, bad)
 
     def _run(self, *extra):
-        return subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), self.version, *extra],
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "build" / "release_notes.py"), self.version, *extra],
                               capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
                               env=dict(os.environ, GITHUB_REPOSITORY="not/consulted"))
 
@@ -141,11 +141,14 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         log = self._git("show", "%s:docs/CHANGELOG.md" % self.TAG)
         if script.returncode != 0 or log.returncode != 0:
             self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
-        # The tag's script, run as the file it was: its imports and its root are this tree's build/ folder.
+        # The tag's script, run as the file it was, in build/: its root is this tree, its imports this tree's tools.
         namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
+        tools = str(ROOT / "scripts" / "build")
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
         exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
-        current = _load("release_notes_current", ROOT / "build" / "release_notes.py")
+        current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
         self.assertGreater(len(versions), 50)
         compared = 0
@@ -304,15 +307,15 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                 self.assertIn("    uses: ./.github/workflows/rust.yml\n", _text(name))
 
     def test_the_launcher_is_there_before_every_suite_on_the_rust_core(self):
-        """make_gui.ps1 places the MCP launcher, rust/target/release/codex-auto-resume-mcp.exe, and the tests that read it
+        """make_gui.ps1 places the MCP launcher, src/rust/target/release/codex-auto-resume-mcp.exe, and the tests that read it
         skip where it is not. test.yml's Python-core jobs built it (ADDED); from the Rust gate every job that runs the suite
-        on the Rust core takes rust.yml's build first, which holds every program of rust/target/release - the launcher
+        on the Rust core takes rust.yml's build first, which holds every program of src/rust/target/release - the launcher
         among them - and test.yml builds nothing of its own."""
         build = _step(_jobs("rust.yml")["rust-build"], "Keep the binaries for the lanes")
-        self.assertIn("rust/target/release/*.exe", build)
+        self.assertIn("src/rust/target/release/*.exe", build)
         made = _step(_jobs("rust.yml")["rust-build"], "Build both workspaces (release, the checked flags) and the advanced "
                                                      "proxy's server")
-        self.assertIn("(cd rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
+        self.assertIn("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
         for job in ("rust-core", "rust-proxy", "rust-main-view", "rust-main-view-proxy"):
             with self.subTest(job=job):
                 block = _jobs("rust.yml")[job]
@@ -330,12 +333,12 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         self.assertLess(restore, build)
         self.assertLess(build, block.index("python scripts/test_parts.py"))
         cached = _step(block, self.ADDED[0])
-        self.assertIn("rust/target/release/codex-auto-resume-mcp.exe", cached)
-        self.assertIn("key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', "
-                      "'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', "
-                      "'rust/crates/**', '.codex-plugin/plugin.json') }}", cached)
+        self.assertIn("src/rust/target/release/codex-auto-resume-mcp.exe", cached)
+        self.assertIn("key: mcp-launcher-${{ hashFiles('src/rust/Cargo.toml', 'src/rust/Cargo.lock', "
+                      "'src/rust/rust-toolchain.toml', 'src/rust/.cargo/config.toml', 'src/rust/tools/rustflags.sh', "
+                      "'src/rust/crates/**', '.codex-plugin/plugin.json') }}", cached)
         made = _step(block, self.ADDED[1])
-        self.assertIn("if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; "
+        self.assertIn("if [ ! -f src/rust/Cargo.toml ] || [ -f src/rust/target/release/codex-auto-resume-mcp.exe ]; "
                       "then exit 0; fi", made)
         self.assertIn("cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp", made)
 
@@ -405,7 +408,7 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
     def test_the_archives_documents_link_to_the_public_repository_in_any_run(self):
         env = dict(os.environ, GITHUB_REPOSITORY=PRIVATE, GH_REPO=PRIVATE)
         with unittest.mock.patch.dict(os.environ, env):
-            make = _load("make_release_private", ROOT / "build" / "make_release.py")
+            make = _load("make_release_private", ROOT / "scripts" / "build" / "make_release.py")
             self.assertEqual(make.REPOSITORY_URL, PUBLIC_URL)
             self.assertTrue(make.CHANGELOG_PAGE.startswith(PUBLIC_URL + "/blob/main/"))
             made = make.absolute_links("[guide](docs/GUIDE.md) ![card](docs/images/card.png)", "0.6.27-alpha", set())
@@ -416,10 +419,10 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
     def test_nothing_that_makes_the_archives_reads_the_runs_repository(self):
         # What the archive carries must not depend on where it was built: the digest of one commit is the same in the
         # private repository and the public one (the final may copy the private bytes or rebuild them).
-        paths = [ROOT / "build" / name for name in ("make_release.py", "make_setup.py", "make_gui.ps1", "edition_audit.py",
+        paths = [ROOT / "scripts" / "build" / name for name in ("make_release.py", "make_setup.py", "make_gui.ps1", "edition_audit.py",
                                                     "legacy_bootstraps.py", "smoke_archive.py", "rust_release.py",
                                                     "rust_edition_audit.py", "rust_legacy_bootstraps.py")]
-        paths += sorted((ROOT / "build" / "setup").glob("*")) + sorted((ROOT / "build" / "rust_install").glob("*"))
+        paths += sorted((ROOT / "src" / "setup" / "window").glob("*")) + sorted((ROOT / "src" / "setup" / "rust").glob("*"))
         paths += [ROOT / "scripts" / "bootstrap.ps1", ROOT / "scripts" / "release.json"]
         seen = 0
         for path in paths:
@@ -434,7 +437,7 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
 
     def test_no_rust_source_reads_the_repository_a_run_is_in(self):
         seen = 0
-        for workspace in ("rust", "advanced/rust"):
+        for workspace in ("src/rust", "src/advanced/rust"):
             for folder, names, files in os.walk(str(ROOT / workspace)):
                 names[:] = [name for name in names if name not in ("target", ".git")]
                 for file in files:

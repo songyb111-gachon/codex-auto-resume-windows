@@ -5,7 +5,7 @@ Dashboard's. The live re-check of the v0.6.20 final (2026-11-01) found both kind
 "앱 안에서 새로 창을 띄울 때 아이콘이 없는게 더 나은 거 같아" - a dialog, picker, statement or confirmation has no icon at all.
 Only the Dashboard's main window keeps its icon (and the tray icon, the drawn menu and the popup are other things).
 
-It is decided in one place, Soft.DialogBar (gui/SoftTheme.cs): every Form the window builds for a dialog calls it where it
+It is decided in one place, Soft.DialogBar (src/gui/SoftTheme.cs): every Form the window builds for a dialog calls it where it
 used to call Soft.TitleBar, and it sets ShowIcon = false. This reads the window's sources, so a new dialog that forgets
 it - or one that takes an Icon again - fails here before anyone opens it. A dialog is never in the taskbar either
 (ShowInTaskbar = false), so none has a button whose icon would show. The setup window (InstallerWindow) is the setup
@@ -26,16 +26,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import guiscan  # noqa: E402
 
-if str(ROOT / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "build"))
+if str(ROOT / "scripts" / "build") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import motion_window  # noqa: E402
 
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-SOURCES = sorted(list((ROOT / "gui").glob("*.cs")) + list((ROOT / "advanced" / "gui").glob("*.cs")))
-# v0.6.24: a dialog is a SoftDialog (its caption its own, gui/SoftChrome.cs); a plain Form is held to the rule too.
+SOURCES = sorted(list((ROOT / "src" / "gui").glob("*.cs")) + list((ROOT / "src" / "advanced" / "gui").glob("*.cs")))
+# v0.6.24: a dialog is a SoftDialog (its caption its own, src/gui/SoftChrome.cs); a plain Form is held to the rule too.
 MADE = re.compile(r"\b(?:var|Form)\s+(\w+)\s*=\s*new (?:Form|SoftDialog)\(\)")
 # How far after `new Form()` a builder sets the window up: every builder here does it in its first dozen lines.
 REACH = 40
@@ -84,10 +84,10 @@ class DialogIconTests(unittest.TestCase):
         self.assertIn("TitleBar(dialog);", body)
 
     def test_the_main_window_and_the_setup_window_keep_theirs(self):
-        window = guiscan.type_body("SettingsForm", "gui/SettingsApp.cs")
+        window = guiscan.type_body("SettingsForm", "src/gui/SettingsApp.cs")
         self.assertIn("Icon = new Icon(icon);", window)
         self.assertNotIn("ShowIcon = false", window)
-        self.assertIn("Icon = Icon.ExtractAssociatedIcon(", (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8"))
+        self.assertIn("Icon = Icon.ExtractAssociatedIcon(", (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8"))
 
     def test_a_picture_of_a_dialog_draws_no_icon_either(self):
         """v0.6.24: nor any title bar - the dialog's title card is in the picture of its client area, drawn by itself."""

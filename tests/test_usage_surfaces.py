@@ -62,7 +62,7 @@ class PopupTests(unittest.TestCase):
         newer = dict(self.WATCHER, read_at=NOW)
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): across the Rust core's pipe a reading has no
         # identity, so there only its equality is held here; that it comes back as it is, never rebuilt, is the twin's,
-        # rust/crates/car-surface/tests/twin_usage_surfaces.rs.
+        # src/rust/crates/car-surface/tests/twin_usage_surfaces.rs.
         same = self.assertEqual if os.environ.get("CODEX_AR_CORE") == "rust" else self.assertIs
         same(model.newest_reading({"watcher": {"usage": newer}, EXTRA: {"meter": METER}}), newer)
         same(model.newest_reading({"watcher": {"usage": self.WATCHER}}), self.WATCHER)

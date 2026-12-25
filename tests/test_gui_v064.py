@@ -892,7 +892,7 @@ class SourceRuleTests(unittest.TestCase):
 
     def test_no_unsafe_code_and_no_initialized_constant_array(self):
         """The in-box compiler puts an initialized constant array in a class it names with a
-        fresh random GUID, and build/normalize_pe.py refuses the executable."""
+        fresh random GUID, and scripts/build/normalize_pe.py refuses the executable."""
         self.assertNotRegex(self.code, r"\bunsafe\b")
         self.assertNotRegex(self.code, r"new\s+(?:byte|short|int|long|float|double|char|bool)\s*\[\s*\d*\s*\]\s*\{")
         self.assertNotRegex(self.code, r"(?:byte|short|int|long|float|double|char|bool)\s*\[\s*\]\s+\w+\s*=\s*\{")

@@ -1,7 +1,7 @@
 {
   "what": "A rebuild of the v0.6.0 tag on a different machine from the one that published it, compared with the published archive",
   "when_kst": "2026-09-13",
-  "how": "A fresh clone of the tag, built with build/make_gui.ps1 and build/make_release.py, then compared with the archive downloaded from the release page: the whole ZIP by SHA-256, and each executable by the digest the release run printed for it.",
+  "how": "A fresh clone of the tag, built with scripts/build/make_gui.ps1 and scripts/build/make_release.py, then compared with the archive downloaded from the release page: the whole ZIP by SHA-256, and each executable by the digest the release run printed for it.",
   "tag": "v0.6.0",
   "commit": "efefbd0c44a0307ddb6536f7f53f28ca5f767f17",
   "published_by": {

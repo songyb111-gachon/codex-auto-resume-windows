@@ -17,7 +17,7 @@ from codex_auto_resume.notify import UPDATE_VERSION
 from codex_auto_resume.ownreport.document import PRODUCT_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 
 
 def regex_of(source: str, field: str) -> str:
@@ -52,7 +52,7 @@ class VersionBoundsDifferOnPurpose(unittest.TestCase):
         self.assertIsNone(PRODUCT_VERSION.match("12345.0.0"))
 
     def test_the_report_takes_the_receivers_four_digits(self):
-        receiver = (ROOT / "build" / "community_report.py").read_text(encoding="utf-8")
+        receiver = (ROOT / "scripts" / "build" / "community_report.py").read_text(encoding="utf-8")
         self.assertIn(r'PRODUCT = re.compile(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})', receiver)
 
     def test_a_version_we_publish_is_every_one_of_them(self):

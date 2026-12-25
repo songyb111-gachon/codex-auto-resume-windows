@@ -36,7 +36,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -62,7 +62,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("BeginUpdate", back)
         self.assertIn("WM_SETREDRAW", back)
         # Every reader of the rows has them all first, and so has a page shown, given up or finished.
-        data = guiscan.read("gui/DashboardData.cs")
+        data = guiscan.read("src/gui/DashboardData.cs")
         selected = guiscan._block(data, data.index("private static Dictionary<string, object> Selected(ListView list)"))
         self.assertIn("AllRows(list);", selected)
         for name in ("FillList", "ShowUnreadable", "Contains"):
@@ -84,7 +84,7 @@ class SourceTests(unittest.TestCase):
         for maker, made in (("Page", "page"), ("Facts", "grid"), ("Grid", "grid"), ("ButtonRow", "row"), ("MakeCard", "card")):
             with self.subTest(maker=maker):
                 self.assertIn("HeldAsBuilt(%s);" % made, guiscan.member_body("SettingsForm", maker))
-        dashboard = guiscan.read("gui/Dashboard.cs")
+        dashboard = guiscan.read("src/gui/Dashboard.cs")
         hold = guiscan._block(dashboard, dashboard.index("private T HeldAsBuilt<T>(T control) where T : Control"))
         self.assertIn("if (buildHolding == null) return control;", hold)
 
@@ -405,7 +405,7 @@ class LongStepTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "LongSteps.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.LongStepsProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.LongStepsProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

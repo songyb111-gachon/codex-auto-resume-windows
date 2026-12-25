@@ -13,7 +13,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -39,7 +39,7 @@ class PinnedFaceTests(unittest.TestCase):
         self.assertIn("Typeface.ForLanguage(Font, strings, wordsLanguage)", guiscan.settings())
 
     def test_the_setup_window_drawn_for_a_picture_starts_from_segoe_ui(self):
-        shim = (ROOT / "build" / "motion" / "InstallerRender.cs").read_text(encoding="utf-8")
+        shim = (ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs").read_text(encoding="utf-8")
         pinned = shim[shim.index("if (scale >= 0.5)"):shim.index("else", shim.index("if (scale >= 0.5)"))]
         self.assertRegex(pinned, r"font = new Font\(Typeface\.Segoe, RenderPoints \* SettingsForm\.FontFactor")
         self.assertNotRegex(re.sub(r"if \(!string\.Equals[^;]*;", "", pinned),

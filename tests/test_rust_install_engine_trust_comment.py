@@ -1,7 +1,7 @@
 """The Rust archive's installer says which engines its `engine-trusted` check lets it launch: since the no-upkeep plan's
 NU8 (v0.6.27 beta.2; DECISIONS.md "The no-upkeep plan's questions"), the core answers 0 for an engine signed exactly as
 OpenAI ('openai_signature') or exactly as the Store-installed Codex app package's main ('package_signer'), through the
-watcher's own function. The comment above the call is the only place in build/rust_install/install.ps1 that says so, and
+watcher's own function. The comment above the call is the only place in src/setup/rust/install.ps1 that says so, and
 must not tell a reader v0.6.26's one-signer rule. Text only: nothing runs.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "build" / "rust_install" / "install.ps1"
+INSTALLER = ROOT / "src" / "setup" / "rust" / "install.ps1"
 
 
 def comment() -> str:

@@ -1,4 +1,4 @@
-"""build/smoke_archive.py cannot reach this machine's user-wide registrations.
+"""scripts/build/smoke_archive.py cannot reach this machine's user-wide registrations.
 
 Up to v0.6.4 the archive smoke test ran `install` and `uninstall` against the real current
 user: with notifications on, `install` writes the notification identity, the Start Menu
@@ -30,9 +30,11 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-SCRIPT = ROOT / "build" / "smoke_archive.py"
+SCRIPT = ROOT / "scripts" / "build" / "smoke_archive.py"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
@@ -228,8 +230,11 @@ class ContractTests(unittest.TestCase):
         workflows never set it up, so no installation can end up with its registrations
         going somewhere private."""
         found = []
-        for tree in ("src", "scripts", "install", "gui", ".github"):
-            for path in sorted((ROOT / tree).rglob("*")):
+        for tree in ("src", "scripts", "install", "src/gui", ".github"):
+            # Some older checkouts carry a separate top-level install directory.
+            if tree == "install" and not (ROOT / tree).is_dir():
+                continue
+            for path in sorted(source_tree.sources(ROOT, tree)):
                 if not path.is_file() or path.suffix.lower() not in (".py", ".ps1", ".cmd", ".cs", ".yml", ".json"):
                     continue
                 text = path.read_text(encoding="utf-8", errors="replace")

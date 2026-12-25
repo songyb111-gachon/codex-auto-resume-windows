@@ -1,6 +1,6 @@
 """Every field the window and the panel read from the wire, held to the wire goldens.
 
-The Settings window (`gui/*.cs`) and the Codex panel (the script `mcpui` serves) read the bridge's
+The Settings window (`src/gui/*.cs`) and the Codex panel (the script `mcpui` serves) read the bridge's
 and the MCP server's answers by field name, and nothing but the name connects the two sides: the
 C# is compiled separately, and the panel's script is a string. A renamed field therefore passes
 every Python test that reads it back through the renamed code, and the window draws a blank. So
@@ -48,7 +48,7 @@ if str(ROOT / "tests") not in sys.path:
 
 import guiscan  # noqa: E402
 GOLDEN = ROOT / "tests" / "golden"
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
@@ -79,7 +79,7 @@ def _under(shape, suffix):
 
 
 _RECEIVERS = {
-    "gui/Dashboard.cs": {
+    "src/gui/Dashboard.cs": {
         "reply": [("@", ""), REFUSAL],
         "result": [("@", "result")],
         # The `serve` loop's line around every reply.
@@ -128,7 +128,7 @@ _RECEIVERS = {
         "windowPart": [("bridge:host-app", "result.bridge")],
         "hostPart": [("bridge:host-app", "result.watcher"), ("bridge:host-app", "result.bridge")],
     },
-    "gui/SettingsApp.cs": {
+    "src/gui/SettingsApp.cs": {
         "reply": [("@", ""), REFUSAL],
         "result": [("@", "result")],
         "response": [("bridge:start-watcher", ""), REFUSAL],
@@ -158,17 +158,17 @@ _RECEIVERS = {
     },
     # v0.6.19: this PC's own compatibility report, beside what it has as a part of the Dashboard half (_spread): each
     # version's line, what was left out and the codes it was left out by.
-    "gui/DashboardOwnReport.cs": {
+    "src/gui/DashboardOwnReport.cs": {
         "ownVersion": [("bridge:own-report", "result.versions[]")],
         "ownLeftOut": [("bridge:own-report", "result.left_out")],
         "ownUnplaced": [("bridge:own-report", "result.left_out.unplaced")],
     },
-    "gui/SoftTheme.cs": {
+    "src/gui/SoftTheme.cs": {
         # Theme.Stored reads the settings file for the theme before the window has a bridge.
         "map": SETTINGS,
     },
     # v0.6.12: the power action's card, beside what it has as a part of the Settings half (_spread).
-    "gui/SettingsPower.cs": {
+    "src/gui/SettingsPower.cs": {
         "powerOptions": POWER_OPTIONS, "options": POWER_OPTIONS,
         "offer": _under(POWER_OPTIONS, ".actions[]"), "choice": _under(POWER_OPTIONS, ".actions[]"),
         "powerView": POWER_VIEW,
@@ -176,9 +176,9 @@ _RECEIVERS = {
     },
     # v0.6.26 (fourth-round design lead): the layout audit's Codex changed reply (WithCodexChanged) copies each pending
     # row of the dashboard reply it is given and adds the codex_changed overlay to the row's own.
-    "gui/WindowAudit.cs": {"row": [("bridge:dashboard", "pending[]")]},
+    "src/gui/WindowAudit.cs": {"row": [("bridge:dashboard", "pending[]")]},
     # v0.6.15-beta: the Codex homes' card, beside what it has as a part of the Settings half (_spread).
-    "gui/SettingsHomes.cs": {
+    "src/gui/SettingsHomes.cs": {
         "view": [("bridge:status", "status.codex_homes"), ("bridge:dashboard", "status.codex_homes")],
         "home": [("bridge:status", "status.codex_homes.homes[]"), ("bridge:dashboard", "status.codex_homes.homes[]")],
         # v0.6.18: the Codex home the card suggests, and what Not now leaves to suggest.
@@ -199,42 +199,42 @@ _RECEIVERS = {
 # brand's motion table, a process's environment, the strings cache's entries, a reply copy it is
 # writing into.
 _LOCAL = {
-    "gui/Dashboard.cs": {"pages", "EnvironmentVariables", "map"},
-    "gui/SettingsApp.cs": {"pages", "editors", "sections", "entry", "empty", "baseline"},
-    "gui/SoftTheme.cs": {"MOTION"},
+    "src/gui/Dashboard.cs": {"pages", "EnvironmentVariables", "map"},
+    "src/gui/SettingsApp.cs": {"pages", "editors", "sections", "entry", "empty", "baseline"},
+    "src/gui/SoftTheme.cs": {"MOTION"},
     # v0.6.15-beta: the homes the card writes back - their folders and aliases - and the request it writes them in.
-    "gui/SettingsHomes.cs": {"entry", "changes"},
+    "src/gui/SettingsHomes.cs": {"entry", "changes"},
     # v0.6.16: the installer window reads a plugin.json's version, never a reply.
-    "gui/InstallerFlow.cs": {"manifest"},
+    "src/gui/InstallerFlow.cs": {"manifest"},
     # v0.6.20: the layout audit's own sample of the power action armed for tasks a person picked, never a reply.
-    "gui/WindowAudit.cs": {"forTasks"},
-    # v0.6.16: the render mode's job (build/motion_window.py writes it, not the bridge): the job, its forms and
+    "src/gui/WindowAudit.cs": {"forTasks"},
+    # v0.6.16: the render mode's job (scripts/build/motion_window.py writes it, not the bridge): the job, its forms and
     # frames, and a frame's own parts - never a reply's.
     # v0.6.18: and a frame's chosen Pending row and its open row menu.
     # v0.6.20: and what a frame's other states are made of: the answers of a paused installation (`variant`), the
     # chrome round a dialog, the dialog a frame has open, and Why it is waiting turned; and the still a capture takes
     # (`renderStill`: the kept title bar, its ends kept, the corners' radius and the DPI).
-    "gui/WindowRender.cs": {"job", "forms", "frame", "answer", "combo", "listed", "scroll", "Map(forms, locale)",
+    "src/gui/WindowRender.cs": {"job", "forms", "frame", "answer", "combo", "listed", "scroll", "Map(forms, locale)",
                             "selected", "menu", "Map(forms, answersOf)", "chrome", "dialog", "explain",
                             "renderStill"},
     # v0.6.27 (S6.2b): the watcher host reads car_core.dll's own answers, never a bridge or MCP reply - car_start's
     # reply (`answer`: its abi, ok and error) and a car_next_event event (`found`: the pump's kind and its fields);
     # car-host's contract holds them (tests/test_host_contract.py).
-    "gui/HostMain.cs": {"answer"},
-    "gui/HostPump.cs": {"found"},
+    "src/gui/HostMain.cs": {"answer"},
+    "src/gui/HostPump.cs": {"found"},
 }
 
 # The window was two files until v0.6.10-alpha, when each became several. The three tables above
-# are keyed by file, and a read in `gui/DashboardPages.cs` is the read it was in
-# `gui/Dashboard.cs` - so each file is named as the half it came out of, and each table is
+# are keyed by file, and a read in `src/gui/DashboardPages.cs` is the read it was in
+# `src/gui/Dashboard.cs` - so each file is named as the half it came out of, and each table is
 # expanded over it. The distinction that matters is kept: the Dashboard and the Settings page
 # read different shapes. `UNCHECKED` and `KNOWN_DRIFT` below are keyed by the exact read
 # instead, so each of those names the file its read is in.
 HALVES = {
-    "gui/SettingsApp.cs": tuple(name for name in guiscan.group("settings")
-                                if name != "gui/SettingsApp.cs"),
-    "gui/Dashboard.cs": tuple(name for name in guiscan.group("dashboard")
-                              if name != "gui/Dashboard.cs"),
+    "src/gui/SettingsApp.cs": tuple(name for name in guiscan.group("settings")
+                                if name != "src/gui/SettingsApp.cs"),
+    "src/gui/Dashboard.cs": tuple(name for name in guiscan.group("dashboard")
+                              if name != "src/gui/Dashboard.cs"),
 }
 
 
@@ -257,86 +257,86 @@ LOCAL = _spread(_LOCAL)
 
 # Reads by a name computed from nothing literal, which no golden can check, each with its reason.
 UNCHECKED = {
-    ("gui/WindowRender.cs", "forms", "answersOf"): "the render job's replies for each language and state of the "
+    ("src/gui/WindowRender.cs", "forms", "answersOf"): "the render job's replies for each language and state of the "
                                                    "installation its frames are in (v0.6.20: paused)",
-    ("gui/WindowRender.cs", "chrome", "key"): "the colours of the title bar round a dialog, by their names in the job "
+    ("src/gui/WindowRender.cs", "chrome", "key"): "the colours of the title bar round a dialog, by their names in the job "
                                                "(v0.6.20)",
-    ("gui/DashboardData.cs", "map", "key"): "the accessor helpers themselves (Number, Str, Items, Map)",
-    ("gui/DashboardCompat.cs", "capabilities", "name"): "each capability the report carries, in the "
+    ("src/gui/DashboardData.cs", "map", "key"): "the accessor helpers themselves (Number, Str, Items, Map)",
+    ("src/gui/DashboardCompat.cs", "capabilities", "name"): "each capability the report carries, in the "
                                                    "order the window lists them",
-    ("gui/DashboardActions.cs", "gates", "name"): "each gate, in GateOrder, which "
+    ("src/gui/DashboardActions.cs", "gates", "name"): "each gate, in GateOrder, which "
                                             "tests/test_gui_decisions.py holds to machine.GATES",
-    ("gui/SettingsPage.cs", "current", "name"): "each field the schema names, read back by that name",
-    ("gui/SettingsOwn.cs", "named", "current"): "the days a choice of days names, by that choice (v0.6.11): "
+    ("src/gui/SettingsPage.cs", "current", "name"): "each field the schema names, read back by that name",
+    ("src/gui/SettingsOwn.cs", "named", "current"): "the days a choice of days names, by that choice (v0.6.11): "
                                                "every_day, weekdays or weekends, as the schema carries them",
-    ("gui/DashboardTools.cs", "held", "thread"): "one conversation's own message, by that conversation's id "
+    ("src/gui/DashboardTools.cs", "held", "thread"): "one conversation's own message, by that conversation's id "
                                                  "(v0.6.11); the map is empty in every golden",
-    ("gui/SettingsPage.cs", "keys", "id"): "each kind of notice the schema lists, by its id (v0.6.16, notice_kinds)",
-    ("gui/SettingsPage.cs", "labels", "id"): "each kind an edition registered, by its id (v0.6.16, notice_kinds)",
+    ("src/gui/SettingsPage.cs", "keys", "id"): "each kind of notice the schema lists, by its id (v0.6.16, notice_kinds)",
+    ("src/gui/SettingsPage.cs", "labels", "id"): "each kind an edition registered, by its id (v0.6.16, notice_kinds)",
     # v0.6.19 (the maintainer's decision of 2026-10-24: Pending is one list): what a row the advanced edition joins to a list
     # in the window says of itself (ListRowsJoined) - its kind, its key and its sentence. Made in the window, never on
     # the wire: a recovery's row has none of them.
-    ("gui/DashboardActions.cs", "row", "RowSaidKey"): "an edition row's sentence, made in the window (ListRowsJoined)",
-    ("gui/DashboardData.cs", "row", "RowKindKey"): "an edition row's kind, made in the window (ListRowsJoined)",
-    ("gui/DashboardData.cs", "row", "RowKeyKey"): "an edition row's key, made in the window (ListRowsJoined)",
+    ("src/gui/DashboardActions.cs", "row", "RowSaidKey"): "an edition row's sentence, made in the window (ListRowsJoined)",
+    ("src/gui/DashboardData.cs", "row", "RowKindKey"): "an edition row's kind, made in the window (ListRowsJoined)",
+    ("src/gui/DashboardData.cs", "row", "RowKeyKey"): "an edition row's key, made in the window (ListRowsJoined)",
 }
 
 # Dictionaries the window writes a request into, by setting name: a name written there is one the
 # bridge must store, or the whole Save is refused as an unknown setting.
-_REQUESTS = {"gui/SettingsApp.cs": {"jsonValues"}}
+_REQUESTS = {"src/gui/SettingsApp.cs": {"jsonValues"}}
 REQUESTS = _spread(_REQUESTS)
 
 # Names a front end reads that no golden answer carries, each with what was decided about it:
 # (file, method or function, receiver, the keys and name read) -> the decision.
 KNOWN_DRIFT = {
-    ("gui/DashboardMaintenance.cs", "AfterUpdate", "reply", "result"):
+    ("src/gui/DashboardMaintenance.cs", "AfterUpdate", "reply", "result"):
         "status answers under `status`, never `result`; the next line falls back to `status`, so the "
         "read costs a lookup and nothing else. Kept: phase B changes no C#; the window's next change "
         "can drop it",
-    ("gui/DashboardData.cs", "UpdateCountdowns", "snapshot", "pending_error"):
+    ("src/gui/DashboardData.cs", "UpdateCountdowns", "snapshot", "pending_error"):
         "carried only when the dashboard's Pending part fails (dispatch writes `<part>_error` beside "
         "the parts that did not); no golden fails a part on purpose, and tests/test_control.py's "
         "test_a_dashboard_part_that_fails_costs_only_that_part pins that shape",
     # v0.6.26: carried only while a running watcher's own judge names an error code Codex reported that this version does
     # not know (domain/public.self_check); the goldens' watcher comes from the picture generator's heartbeat, which
     # writes no self-check, and tests/test_recovery_blocked.py pins that shape (control/wire.py SelfCheck).
-    ("gui/DashboardData.cs", "CodexNote", "check", "unknown_error.code"):
+    ("src/gui/DashboardData.cs", "CodexNote", "check", "unknown_error.code"):
         "carried only while the watcher's judge names an unknown error code; tests/test_recovery_blocked.py pins it",
-    ("gui/DashboardData.cs", "CodexNote", "check", "unknown_error.count"):
+    ("src/gui/DashboardData.cs", "CodexNote", "check", "unknown_error.count"):
         "carried only while the watcher's judge names an unknown error code; tests/test_recovery_blocked.py pins it",
     # v0.6.27-beta.2 (NO-UPKEEP-PLAN NU5): carried only while the watcher's self-check note names a label Codex marks
     # conversations with that this version does not know; the status reply composes the sentence (`text`) from the note's
     # label, the goldens' heartbeat writes no self-check, and car-control's tests/nu5_status_text.rs pins that shape.
-    ("gui/DashboardData.cs", "CodexNote", "check", "unknown_label.text"):
+    ("src/gui/DashboardData.cs", "CodexNote", "check", "unknown_label.text"):
         "carried only while the watcher's judge names a Codex label this version does not know; "
-        "rust/crates/car-control/tests/nu5_status_text.rs pins it",
+        "src/rust/crates/car-control/tests/nu5_status_text.rs pins it",
     # v0.6.27 (seat memnow, the maintainer 2026-12-16): the Dashboard's reply carries `memory_now` in its watcher only where
     # the Rust bridge read the running watcher's own process; the Python reference has no such read, and the goldens come
-    # from it. Diagnostics shows no Current memory row without it; rust/crates/car-control/tests/memnow.rs pins the key and
+    # from it. Diagnostics shows no Current memory row without it; src/rust/crates/car-control/tests/memnow.rs pins the key and
     # tests/test_memory_now.py the row.
-    ("gui/DashboardData.cs", "ApplySnapshot", "watcher", "memory_now"):
+    ("src/gui/DashboardData.cs", "ApplySnapshot", "watcher", "memory_now"):
         "carried by the Rust core's dashboard reply only (memnow); the Python reference never reads the watcher's memory now",
     # v0.6.27-beta.3 (NU13): the Rust core's compat view carries `local` (what this computer's own records count for the
     # engine); the Python reference's view at the tag does not, and the goldens come from it. The window reads it only to
-    # draw the Worked here line, which is "-" where it is absent; rust/crates/car-control/tests/ pins the key
+    # draw the Worked here line, which is "-" where it is absent; src/rust/crates/car-control/tests/ pins the key
     # (nu13) and tests/test_gui_compat_local.py pins the line.
-    ("gui/DashboardCompat.cs", "WriteCompatibility", "view", "local"):
+    ("src/gui/DashboardCompat.cs", "WriteCompatibility", "view", "local"):
         "carried by the Rust core's view only (NU13); the Python reference has no local count, and the line is '-' without it",
     # The keys of that count, read where the line is made (LocalLine) and where the legend is chosen: the same absence.
-    ("gui/DashboardCompat.cs", "LocalLine", "local", "state"):
+    ("src/gui/DashboardCompat.cs", "LocalLine", "local", "state"):
         "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
-    ("gui/DashboardCompat.cs", "LocalLine", "local", "recovered"):
+    ("src/gui/DashboardCompat.cs", "LocalLine", "local", "recovered"):
         "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
-    ("gui/DashboardCompat.cs", "LocalLine", "local", "failed"):
+    ("src/gui/DashboardCompat.cs", "LocalLine", "local", "failed"):
         "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
-    ("gui/DashboardCompat.cs", "LocalLine", "local", "neither"):
+    ("src/gui/DashboardCompat.cs", "LocalLine", "local", "neither"):
         "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
-    ("gui/DashboardCompat.cs", "WriteCompatibility", "local", "state"):
+    ("src/gui/DashboardCompat.cs", "WriteCompatibility", "local", "state"):
         "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
     # v0.6.27-beta.3 (NU11): `checks` carries `protocol_queue_add_method` only where Codex's app server was asked for the
     # second send route, which the reference never does; the Send route line reads it beside queue_flags and is "codex
     # queue" without it (tests/test_gui_compat_local.py).
-    ("gui/DashboardCompat.cs", "OnAppServer", "checks", "protocol_queue_add_method"):
+    ("src/gui/DashboardCompat.cs", "OnAppServer", "checks", "protocol_queue_add_method"):
         "carried only beside the second send route's probe (NU11); the reference's goldens never probe it, and the line is 'codex queue' without it",
 }
 
@@ -348,7 +348,7 @@ from codex_auto_resume.control import wire  # noqa: E402
 
 _ROW, _COMPAT = wire.PendingRow, wire.CompatView
 _TYPED = {
-    "gui/Dashboard.cs": {
+    "src/gui/Dashboard.cs": {
         "row": _ROW, "chosen": _ROW, "fresh": _ROW, "Tag": _ROW,
         "item": wire.TimelineEvent, "receipt": wire.Receipt,
         "status": wire.StatusSnapshot, "watcher": wire.WatcherView,
@@ -359,16 +359,16 @@ _TYPED = {
         "week": wire.Statistics, "stats": wire.Statistics, "outcomes": wire.Outcomes,
         "made": wire.DemoRow, "pending": wire.DemoRow, "demoHistory": wire.DemoRow, "line": wire.LogLine,
     },
-    "gui/SettingsApp.cs": {
+    "src/gui/SettingsApp.cs": {
         "status": wire.StatusSnapshot,
         "field": wire.SchemaField, "styleField": wire.SchemaField, "custom": wire.OwnValue,
     },
-    "gui/SettingsPower.cs": {
+    "src/gui/SettingsPower.cs": {
         "powerOptions": wire.PowerOptions, "options": wire.PowerOptions,
         "offer": wire.PowerChoice, "choice": wire.PowerChoice, "powerView": wire.PowerView,
         "armed": wire.PowerArmed, "shown": wire.PowerShown, "last": wire.PowerLast,
     },
-    "gui/SettingsHomes.cs": {"view": wire.HomesView, "home": wire.HomeView, "suggestion": wire.HomeSuggestion},
+    "src/gui/SettingsHomes.cs": {"view": wire.HomesView, "home": wire.HomeView, "suggestion": wire.HomeSuggestion},
 }
 TYPED = {(name, receiver): contract for name, table in _spread(_TYPED).items()
          for receiver, contract in table.items()}
@@ -511,7 +511,7 @@ def _scope(members, text, offset):
 def window_reads():
     reads = []
     for path in sorted(GUI.glob("*.cs")):
-        name = "gui/" + path.name
+        name = "src/gui/" + path.name
         if name in guiscan.SURFACE:
             # v0.6.27 (S6.3): the watcher host's surfaces read the core's events and their render jobs, never a bridge
             # or MCP answer; the events' fields are car-host's tables (tests/test_host_contract.py).
@@ -719,14 +719,14 @@ class ReadsAreFoundTests(unittest.TestCase):
         half.update({name: whole for whole, names in HALVES.items() for name in names})
         found = {(half.get(read.file, read.file), read.receiver, ".".join(read.path + read.names))
                  for read in window_reads()}
-        for expected in (("gui/Dashboard.cs", "row", "interruption_id"),
-                         ("gui/Dashboard.cs", "watcher", "last_tick_at"),
-                         ("gui/Dashboard.cs", "reply", "result.answer"),
-                         ("gui/Dashboard.cs", "view", "data.cache_sequence"),
-                         ("gui/SettingsApp.cs", "result", "refusal_code"),
-                         ("gui/SettingsApp.cs", "field", "choices"),
-                         ("gui/SettingsApp.cs", "status", "watcher_running"),
-                         ("gui/Dashboard.cs", "envelope", "reply")):
+        for expected in (("src/gui/Dashboard.cs", "row", "interruption_id"),
+                         ("src/gui/Dashboard.cs", "watcher", "last_tick_at"),
+                         ("src/gui/Dashboard.cs", "reply", "result.answer"),
+                         ("src/gui/Dashboard.cs", "view", "data.cache_sequence"),
+                         ("src/gui/SettingsApp.cs", "result", "refusal_code"),
+                         ("src/gui/SettingsApp.cs", "field", "choices"),
+                         ("src/gui/SettingsApp.cs", "status", "watcher_running"),
+                         ("src/gui/Dashboard.cs", "envelope", "reply")):
             self.assertIn(expected, found)
         self.assertGreater(len(found), 100)
 
@@ -745,12 +745,12 @@ class ReadsAreFoundTests(unittest.TestCase):
 
     def test_a_read_is_narrowed_to_what_its_method_asks(self):
         read = next(read for read in window_reads()
-                    if read.file in ("gui/Dashboard.cs",) + HALVES["gui/Dashboard.cs"] and read.receiver == "reply"
+                    if read.file in ("src/gui/Dashboard.cs",) + HALVES["src/gui/Dashboard.cs"] and read.receiver == "reply"
                     and read.path == ("result",) and read.names == ("state",))
         self.assertEqual(read.scope[1], ("stop-watcher",))
         # A helper handed a reply asks nothing itself, and is held to every reply.
         read = next(read for read in window_reads()
-                    if read.file in ("gui/Dashboard.cs",) + HALVES["gui/Dashboard.cs"] and read.receiver == "reply"
+                    if read.file in ("src/gui/Dashboard.cs",) + HALVES["src/gui/Dashboard.cs"] and read.receiver == "reply"
                     and read.path == ("result",) and read.names == ("answer",))
         self.assertEqual(read.scope[1], ())
         # A script function is held to what the functions it calls ask too.
@@ -761,7 +761,7 @@ class ReadsAreFoundTests(unittest.TestCase):
 
     def test_a_request_the_window_builds_is_read_as_its_names(self):
         written = {read.names[0] for read in window_reads()
-                   if read.file in ("gui/SettingsApp.cs",) + HALVES["gui/SettingsApp.cs"]
+                   if read.file in ("src/gui/SettingsApp.cs",) + HALVES["src/gui/SettingsApp.cs"]
                    and read.receiver == "jsonValues"}
         self.assertIn("continuation_style", written)
 

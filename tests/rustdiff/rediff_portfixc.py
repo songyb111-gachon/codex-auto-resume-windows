@@ -56,7 +56,7 @@ def main(argv=None) -> int:
                                  "-k", "diffs_portfixc", "-k", "WatchLoopDiff", "-k", "SweepDiff")}
     for package, *selector in CARGO_TESTS:
         answers["%s %s" % (package, " ".join(selector))] = run("cargo", "test", "--locked", "-p", package, *selector,
-                                                               cwd=ROOT / "rust")
+                                                               cwd=ROOT / "src" / "rust")
     print("rediff against %s: %s" % (tag, ", ".join("%s %s" % (name, "clean" if code == 0 else "DIFFERS")
                                                     for name, code in answers.items())))
     return 0 if not any(answers.values()) else 1

@@ -1,6 +1,6 @@
 r"""The installer's side of an edition change: asked for, said first, and nothing left behind.
 
-Moving between editions is a reinstall, never an update (ROADMAP.md). So build/install/install.ps1
+Moving between editions is a reinstall, never an update (ROADMAP.md). So src/setup/python/install.ps1
 reads the installed edition before its move-aside, and when this archive is the other one it says
 what the change keeps and changes, and stops with 14 unless -AllowEditionChange says it was asked
 for - which Install.cmd passes after a y/N answer, and the bootstrap only after -Edition and
@@ -34,7 +34,7 @@ if _HERE not in sys.path:
 import editions  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALL_DIR = ROOT / "build" / "install"
+INSTALL_DIR = ROOT / "src" / "setup" / "python"
 INSTALLER = INSTALL_DIR / "install.ps1"
 LAUNCHER = INSTALL_DIR / "Install.cmd"
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"

@@ -38,7 +38,7 @@ _RESCAN = ("measured the same without any of this seat's rows (the codex area, s
 _WIRE = ("one test id with a subtest per golden: bridge/home-suggestion.json's path is null on the Rust lane, measured "
          "the same without any of this seat's rows (the settings area); and through the l10n forward "
          "bridge/strings.json's msg.not_installed_hint is car-words' sentence, which leaves out 'no Python' for the "
-         "Rust build on purpose (rust/crates/car-words/locales/*.json: the Rust core runs under no Python)")
+         "Rust build on purpose (src/rust/crates/car-words/locales/*.json: the Rust core runs under no Python)")
 
 DIFFERS: dict = {
     'test_l10n.LoaderTests.test_a_broken_translation_falls_back_to_english_instead_of_failing': ('limit', _OWN_CATALOGS),

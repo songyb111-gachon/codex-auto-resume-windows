@@ -29,7 +29,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -47,7 +47,7 @@ class SourceTests(unittest.TestCase):
         # v0.6.23 (perffix): but for the step a pressed page takes to be made ready first (FinishFirst, prepareUrgent).
         self.assertIn("if (busy > 0 || (!prepareUrgent && (refreshing || IdleStepWaits()))) return true;",
                       guiscan.member_body("SettingsForm", "PrepareNext"))
-        page = guiscan.read("gui/SettingsPage.cs")
+        page = guiscan.read("src/gui/SettingsPage.cs")
         later = guiscan._block(page, page.index("private void BuildEditorsLater()"))
         self.assertIn("IdleStepWaits()", later)
         for handler in (later, guiscan.member_body("SettingsForm", "PreparePagesLater")):
@@ -330,7 +330,7 @@ class IdleTurnTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "IdleTurns.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.IdleTurnsProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.IdleTurnsProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

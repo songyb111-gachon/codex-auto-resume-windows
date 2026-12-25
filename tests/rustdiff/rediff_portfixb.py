@@ -25,7 +25,7 @@ ROOT = HERE.parents[1]
 FOLLOWED = ("src/codex_auto_resume/l10n.py", "src/codex_auto_resume/ui/popup/model.py",
             "src/codex_auto_resume/ui/tray/dashboard.py", "src/codex_auto_resume/homes.py",
             "src/codex_auto_resume/config.py", "src/codex_auto_resume/addremove.py",
-            "advanced/src/codex_auto_resume_advanced/hook/handler.py", "gui/McpLauncher.cs")
+            "src/advanced/src/codex_auto_resume_advanced/hook/handler.py", "gui/McpLauncher.cs")
 BASE = "v0.6.26"
 DIFFS = ("WindowsPreferredDiff", "ResolveRaisesDiff", "DeepDocumentOnTheHookThread")
 GUARDS = ("test_rust_deep_threads", "test_rust_windows_languages")
@@ -68,10 +68,10 @@ def main(argv=None) -> int:
     results["guards"] = run([sys.executable, "-X", "utf8", "-m", "unittest", *GUARDS], env=environment)
     host = [sys.executable, "-X", "utf8", "-m", "unittest", "test_host_shell"]
     results["host"] = run([BASH, GUI_LOCK.as_posix()] + host if GUI_LOCK.is_file() and BASH else host, env=environment)
-    results["launcher"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--test", "table"], cwd=ROOT / "rust",
+    results["launcher"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--test", "table"], cwd=ROOT / "src" / "rust",
                               env=environment)
     results["watcher api"] = run(["cargo", "test", "--locked", "-p", "car-watcher", "--test", "watcher_api"],
-                                 cwd=ROOT / "rust", env=environment)
+                                 cwd=ROOT / "src" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

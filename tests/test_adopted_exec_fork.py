@@ -23,7 +23,7 @@ from test_engine import T1, EngineCase  # noqa: E402
 from codex_auto_resume.codex import eligibility  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-ANCHOR = ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "engine" / "anchor.py"
+ANCHOR = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "engine" / "anchor.py"
 # The fork's first line as the report gives it (ids are the fixtures').
 FORK = {"forked_from_id": "0a1b2c3d-0001-7000-8000-0000000000f1", "forked_from_ordinal_exclusive": 478,
         "cli_version": "0.169.0-alpha.11.1"}

@@ -227,7 +227,7 @@ class NotOpenedTwiceTests(unittest.TestCase):
 
 class NotOpenedTwiceSourceTests(unittest.TestCase):
     def test_it_asks_and_looks_before_it_starts_one(self):
-        # v0.6.27-beta.4: the ask-then-look-then-start lives in gui/HostApp.cs (HandOver.OpenOnce), which the setup
+        # v0.6.27-beta.4: the ask-then-look-then-start lives in src/gui/HostApp.cs (HandOver.OpenOnce), which the setup
         # program's Finish compiles too (tests/test_setup_finish_opens_once.py).
         self.assertIn("return HandOver.OpenOnce(exe, root, page);", guiscan.member_body("SettingsForm", "OpenNewDashboard"))
         body = guiscan.member_body("HandOver", "OpenOnce")

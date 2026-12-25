@@ -48,7 +48,7 @@ class ClosedBeforeTheListTests(unittest.TestCase):
         self.assertLess(guard, apply.index("ShowVersionRows("))
 
     def test_the_only_release_of_the_listings_hold_is_end_versions_wait(self):
-        source = (guiscan.ROOT / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
+        source = (guiscan.ROOT / "src" / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
         listing_part = source[source.index("private void OpenVersions()"):source.index("private void ShowVersionRows(")]
         self.assertEqual(listing_part.count("SetBusy(false);"), 1, "in EndVersionsWait alone")
         self.assertEqual(listing_part.count("SetBusy(true);"), 1, "as the listing starts")
@@ -57,7 +57,7 @@ class ClosedBeforeTheListTests(unittest.TestCase):
 class TheWaitSaidTests(unittest.TestCase):
     def test_the_comment_on_an_answer_that_did_not_come_says_the_wait_there_is(self):
         """It said "three minutes" from the 180-second wait after the wait became 430 seconds (fourth-round audit J5)."""
-        source = (guiscan.ROOT / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
+        source = (guiscan.ROOT / "src" / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
         wait = int(re.search(r"private const int ListMilliseconds = (\d+);", source).group(1))
         listing = body("StartVersionsListing")
         said = re.search(r"// Still asking after (\d+) seconds \(ListMilliseconds\)", listing)

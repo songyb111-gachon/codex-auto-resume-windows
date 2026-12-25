@@ -19,9 +19,7 @@ comparison/
 COMPARISON_PROGRESS.md
 
 # Release build products: the runtime download, staging and dist are all regenerable.
-build/cache/
-build/stage/
-build/dist/
+/build/
 
 
 # Local Codex configuration for this working copy. It names a server by a path that
@@ -29,15 +27,6 @@ build/dist/
 # to start something that is not there.
 .codex/
 
-# Both small executables are compiled from gui/ by build/make_gui.ps1. A compiled
-# binary is not source, and the release build makes them from scratch.
-build/*.exe
-# Their version resources, generated from the manifest by the same script.
-build/*.VersionInfo.cs
-# The stamp make_gui.ps1 leaves beside each executable: its version and a digest of what it was built from.
-build/*.stamp
-# The advanced edition's settings window and its version resource (make_gui.ps1 -Edition advanced).
-build/advanced/
 
 # Written by scripts/ko_sync.py into whatever tree it is pointed at. On the generated
 # `ko` branch the workflow force-adds it; anywhere else it is the residue of a local
@@ -45,8 +34,8 @@ build/advanced/
 .github/GENERATED-BRANCH.md
 
 # The Rust workspaces' build products (v0.6.27). Cargo.lock is committed (D6); target/ is not.
-rust/target/
-advanced/rust/target/
+src/rust/target/
+src/advanced/rust/target/
 
 # The crash dump Git for Windows' MSYS tools write into the folder they ran in (grep.exe.stackdump was committed
 # twice, 2026-09-21 and 2026-11-24). Never source.

@@ -1,7 +1,7 @@
 """Which Python runs the reference.
 
-The product ships CPython 3.14.10 as its bundled embeddable runtime (build/make_release.py PYTHON_VERSION,
-build/runtime_keep.json), and a person may choose python.org's newer one; a diff whose reference runs on whatever
+The product ships CPython 3.14.10 as its bundled embeddable runtime (scripts/build/make_release.py PYTHON_VERSION,
+scripts/build/runtime_keep.json), and a person may choose python.org's newer one; a diff whose reference runs on whatever
 `sys.executable` happens to be (3.13.15 on the PC that wrote them) hides every place the versions differ: json's nesting
 depth, `ntpath.realpath`, junction handling, Unicode tables. So the reference runs on the bundled runtime by default.
 
@@ -13,7 +13,7 @@ depth, `ntpath.realpath`, junction handling, Unicode tables. So the reference ru
 `run.py --reference-python VALUE` sets the variable; the variable is what child processes (rediff_*.py, which start
 run.py) inherit. `interpreter()` is the one place that resolves it.
 
-The zip is build/make_release.py's: `make_release.PYTHON_ZIP`, checked against `make_release.PYTHON_SHA256`. It is looked
+The zip is scripts/build/make_release.py's: `make_release.PYTHON_ZIP`, checked against `make_release.PYTHON_SHA256`. It is looked
 for, in order, at CODEX_AR_RUNTIME_ZIP, in this checkout's build/cache, and in the build/cache of the repository's other
 worktrees (the cache is not tracked, so a worktree made for one task has none); on CI and nowhere else, a zip that is
 nowhere is fetched by `make_release.fetch_runtime()` - there is no fetch of this module's own. Nothing is copied into the
@@ -79,11 +79,11 @@ def select(value: str) -> None:
 
 
 def _make_release():
-    """build/make_release.py, loaded by path under its own name (the build's tests import it the same way)."""
+    """scripts/build/make_release.py, loaded by path under its own name (the build's tests import it the same way)."""
     loaded = sys.modules.get("make_release")
     if loaded is not None:
         return loaded
-    path = ROOT / "build" / "make_release.py"
+    path = ROOT / "scripts" / "build" / "make_release.py"
     spec = importlib.util.spec_from_file_location("make_release", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["make_release"] = module
@@ -106,7 +106,7 @@ def _worktrees() -> list:
 
 
 def bundled_zip() -> Path:
-    """The bundled runtime's zip, with its digest checked against build/make_release.py's pin."""
+    """The bundled runtime's zip, with its digest checked against scripts/build/make_release.py's pin."""
     make_release = _make_release()
     name = make_release.PYTHON_ZIP
     candidates = []
@@ -122,14 +122,14 @@ def bundled_zip() -> Path:
         if not os.environ.get("CI"):
             raise RuntimeError(
                 "the bundled runtime %s is not in any build/cache here (looked in %s). Put it there by running "
-                "build/make_release.py (its fetch_runtime), or name it with %s, or run with --reference-python system"
+                "scripts/build/make_release.py (its fetch_runtime), or name it with %s, or run with --reference-python system"
                 % (name, ", ".join(str(each.parent) for each in candidates), ZIP_VARIABLE))
         archive = make_release.fetch_runtime()  # CI: the build's own fetch, which checks the digest too
     import hashlib
 
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest != make_release.PYTHON_SHA256:
-        raise RuntimeError("%s is not the pinned runtime: sha256 %s, build/make_release.py pins %s"
+        raise RuntimeError("%s is not the pinned runtime: sha256 %s, scripts/build/make_release.py pins %s"
                            % (archive, digest, make_release.PYTHON_SHA256))
     return archive
 

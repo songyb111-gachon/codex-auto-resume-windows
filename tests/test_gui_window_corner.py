@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface E): the Dashboard window's own outer corner, asked with no window (gui/SoftWindowShape.cs).
+r"""v0.6.24 (stage 1, surface E): the Dashboard window's own outer corner, asked with no window (src/gui/SoftWindowShape.cs).
 
 The corner is two pieces - a hard-edged window region and a layered companion that paints the anti-aliased edge, the
 hairline and the shadow round it - and the screen shows them composited. Here both are made by the window's own code in
@@ -394,11 +394,11 @@ class StillTests(unittest.TestCase):
     def test_the_still_job_names_the_corner_only_while_the_switch_is_on(self):
         import sys
         from unittest import mock
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_screenshots as shots
         finally:
-            sys.path.remove(str(ROOT / "build"))
+            sys.path.remove(str(ROOT / "scripts" / "build"))
         self.assertEqual(shots.still_job(shots.PINNED_DPI), {"radius": 12, "dpi": shots.PINNED_DPI, "corner": "squircle"})
         with mock.patch.object(brand, "WINDOW_SQUIRCLE", False):
             self.assertEqual(shots.still_job(shots.PINNED_DPI), {"radius": 12, "dpi": shots.PINNED_DPI})
@@ -409,17 +409,17 @@ class StillTests(unittest.TestCase):
         # every side), each frame must too, or every page differs from its still by the hairline (v0.6.24: 4,882 px).
         import sys
         from unittest import mock
-        sys.path.insert(0, str(ROOT / "build"))
+        sys.path.insert(0, str(ROOT / "scripts" / "build"))
         try:
             import make_screenshots as shots
             import motion_window
         finally:
-            sys.path.remove(str(ROOT / "build"))
+            sys.path.remove(str(ROOT / "scripts" / "build"))
         self.assertEqual(motion_window.frame_edge(), {"edge_dpi": shots.PINNED_DPI})
         with mock.patch.object(brand, "WINDOW_SQUIRCLE", False):
             self.assertEqual(motion_window.frame_edge(), {})
         for name in ("motion_window.py", "motion_fidelity.py", "advanced_shots.py"):
-            self.assertIn("frame_edge()", (ROOT / "build" / name).read_text(encoding="utf-8"), name)
+            self.assertIn("frame_edge()", (ROOT / "scripts" / "build" / name).read_text(encoding="utf-8"), name)
         frames = guiscan.member_body("SettingsForm", "RenderFrames")
         self.assertIn('job.TryGetValue("edge_dpi", out edgeDpi)', frames)
         self.assertIn("using (Bitmap edged = CornerStill(picture, renderEdgeDpi))", frames)
@@ -431,14 +431,14 @@ class StillTests(unittest.TestCase):
         frames = guiscan.member_body("SettingsForm", "RenderFrames")
         self.assertIn('StillSquircle() ? SquircleStill(picture, StillNumber(renderStill, "dpi"))', frames)
         self.assertIn("Bitmap cut = CornerStill(square, dpi);", guiscan.member_body("SettingsForm", "SquircleStill"))
-        # FramedStill is the setup window's too (build/motion/InstallerRender.cs keeps it word for word): unchanged.
+        # FramedStill is the setup window's too (scripts/build/motion/InstallerRender.cs keeps it word for word): unchanged.
         self.assertNotIn("Squircle", guiscan.member_body("SettingsForm", "FramedStill"))
         self.assertIn('renderStill.TryGetValue("corner", out value) && value as string == "squircle"',
                       guiscan.member_body("SettingsForm", "StillSquircle"))
         still = guiscan.member_body("SettingsForm", "CornerStill")
         self.assertIn("new WindowShape.Edge(width, height, Palette.RadiusCard, global::CodexAutoResume.Shape.Smoothing,", still)
         self.assertIn("WindowShape.CutStill(pixels, edge, Palette.Line);", still)
-        script = (ROOT / "build" / "capture_window.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "build" / "capture_window.ps1").read_text(encoding="utf-8")
         for step in ("GetWindowRgn($handle, $own) -gt 1", "[System.Drawing.Region]::FromHrgn($own)",
                      "$shaped.Translate(-$cropLeft, 0)", "$paint.FillRegion($brush, $shaped)", "$radius = 0"):
             self.assertIn(step, script)
@@ -475,7 +475,7 @@ class SwitchTests(unittest.TestCase):
 
     def test_the_switch_is_brand_s_and_on(self):
         self.assertIs(brand.WINDOW_SQUIRCLE, True, "the maintainer turned the window's own corner on for v0.6.24-beta")
-        self.assertIn("internal const bool WindowSquircle = true;", guiscan.read("gui/Brand.cs"))
+        self.assertIn("internal const bool WindowSquircle = true;", guiscan.read("src/gui/Brand.cs"))
         answer = ask(["switch"])[0]
         # `wanted` is the switch and this machine (Windows 11, composition, no remote session, no High Contrast): the
         # decision table below holds it; here only that the switch reaches the window's code.
@@ -497,7 +497,7 @@ class SwitchTests(unittest.TestCase):
                 self.assertEqual(got, want)
 
     def test_every_hook_is_behind_the_corner_the_switch_makes(self):
-        chrome = guiscan.read("gui/SoftChrome.cs")
+        chrome = guiscan.read("src/gui/SoftChrome.cs")
         own = guiscan.member_body("ChromeHost", "OwnCorner")
         self.assertIn("!WindowShape.Wanted()) return;", own)
         self.assertIn("corner = WindowCorner.Attach(form);", own)
@@ -507,20 +507,20 @@ class SwitchTests(unittest.TestCase):
         self.assertIn("layout.Edges = Frameless;", guiscan.member_body("ChromeHost", "Layout"))
         wanted = guiscan.member_body("WindowShape", "Wanted")
         self.assertIn("Switch && Windows11", wanted)
-        self.assertIn("internal static readonly bool Switch = Brand.WindowSquircle;", guiscan.read("gui/SoftWindowShape.cs"))
+        self.assertIn("internal static readonly bool Switch = Brand.WindowSquircle;", guiscan.read("src/gui/SoftWindowShape.cs"))
         # The Dashboard and the setup window ask (maintainer 2026-11-16), and from the v0.6.24 final every dialog the Dashboard
         # opens (maintainer 2026-11-20: SoftDialog.BuildTitle, tests/test_gui_v0624_dialog_corner.py), each after its caption
         # is installed.
-        askers = sorted(path.name for path in (ROOT / "gui").glob("*.cs") if ".OwnCorner()" in path.read_text(encoding="utf-8"))
+        askers = sorted(path.name for path in (ROOT / "src" / "gui").glob("*.cs") if ".OwnCorner()" in path.read_text(encoding="utf-8"))
         self.assertEqual(askers, ["InstallerWindow.cs", "SettingsApp.cs", "SoftChrome.cs"])
-        self.assertIn("chrome.OwnCorner();", guiscan.read("gui/SettingsApp.cs"))
+        self.assertIn("chrome.OwnCorner();", guiscan.read("src/gui/SettingsApp.cs"))
         self.assertIn("chrome.OwnCorner();", guiscan.member_body("SoftDialog", "BuildTitle"))
         self.assertIn("if (chrome != null && chrome.Frameless) return Padding.Empty;",
                       guiscan.member_body("SettingsForm", "OwnFrame"))
 
     def test_it_is_compiled_with_the_controls(self):
         controls = guiscan.groups()["controls"]
-        self.assertIn("gui/SoftWindowShape.cs", controls)
+        self.assertIn("src/gui/SoftWindowShape.cs", controls)
 
 
 @unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")

@@ -5,7 +5,7 @@ while the window is open ("윈도우 아래 앱 켜있을때 아이콘도 트레
 
   * Windows draws the taskbar button from the window's big icon (WM_SETICON, ICON_BIG) - measured on Windows 11 at
     150%: the 48 px big icon, drawn at 36 - and reads it again only when the window's small icon changes; a new big
-    icon alone never reached the button. So TaskbarMark (gui/Marks.cs) sets each frame as the big icon and then
+    icon alone never reached the button. So TaskbarMark (src/gui/Marks.cs) sets each frame as the big icon and then
     sets the small icon again with the other of two handles to one image. The small icon - the title bar's, which the
     documentation screenshots capture - never changes by a pixel;
   * the state is the tray icon's for the same watcher. The window reads what the icon's popup reads (get_status and
@@ -17,7 +17,7 @@ while the window is open ("윈도우 아래 앱 켜있을때 아이콘도 트레
     version can be showing - no watcher running, or an older one still owning the state - the button is the header
     light's;
   * the rhythms are the tray's (Brand.Mark.Frame and FrameMs against tray.icon_frame and icon_frame_ms), and the
-    frames are the tray's own pixels: MarkFrames composes, from what build/make_brand.py generated, exactly what
+    frames are the tray's own pixels: MarkFrames composes, from what scripts/build/make_brand.py generated, exactly what
     tray.IconFrames composes, at each of the .ico's entries the big icon is from 100% to 300% (32, 40, 48 and 64 px);
   * the big icon changes over time while watching, turning and pulsing, and not at all under Reduce motion, Windows'
     animation effects, High Contrast or battery saver, nor while the session is locked or disconnected, nor with the
@@ -53,11 +53,11 @@ from codex_auto_resume.ui import popup as tray_popup
 from test_gui_layout import fullest_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
 import make_brand                                    # noqa: E402
 import guiscan
 
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 ICO = ROOT / "assets" / "codex-auto-resume.ico"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
