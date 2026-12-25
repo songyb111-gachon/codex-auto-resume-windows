@@ -223,11 +223,19 @@ def module_files(rel: str, text: str) -> tuple[set[str], set[str]]:
 
 
 def _item_end(tokens: list[Token], pairs: dict[int, int], start: int) -> int:
-    """One past the item that begins at `start` (further attributes included)."""
+    """One past the item that begins at `start` (further attributes included). A field, a variant or an arm ends at its
+    comma or, with none, before the bracket that closes what holds it: nothing after it is the test's."""
     i, n = start, len(tokens)
     words: list[str] = []
+    angles = 0
     while i < n:
         token = tokens[i]
+        if token.kind == "punct" and token.text in _CLOSE:
+            return i
+        if token.kind == "punct" and token.text in "<>" and tokens[i - 1].text not in ("-", "="):
+            angles += 1 if token.text == "<" else -1
+        if token.kind == "punct" and token.text == "," and angles <= 0 and not _named_item(words):
+            return i + 1
         if token.kind == "punct" and token.text == "#" and i + 1 < n and tokens[i + 1].text == "[":
             i = pairs[i + 1] + 1
             continue
@@ -243,6 +251,12 @@ def _item_end(tokens: list[Token], pairs: dict[int, int], start: int) -> int:
             words.append(token.text)
         i += 1
     return n
+
+
+def _named_item(words: list[str]) -> bool:
+    """An item or a statement that its keyword opens: a comma in it (`where A: X, B: Y`) ends nothing."""
+    first = next((w for w in words if w not in ("pub", "crate", "super", "self", "in", "unsafe", "async", "default")), "")
+    return first in _BLOCK_ITEMS | {"const", "static", "type", "use", "let"}
 
 
 def _block_item(words: list[str]) -> bool:

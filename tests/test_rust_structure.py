@@ -1055,6 +1055,16 @@ class ScannerTests(unittest.TestCase):
     def test_a_function_is_named_with_the_type_its_impl_is_for(self):
         self.assertEqual([self.src.qualified(i) for i, name, _c, _q in self.src.calls({"go"})], ["Holder::send"])
 
+    def test_a_test_only_field_ends_at_its_comma_and_the_code_after_it_is_read(self):
+        fields = ("struct Held { kept: u8, #[cfg(test)] made: Map<u8, u8>, also: u8, #[cfg(test)] last: usize }\n"
+                  "impl Held { fn go(&self) { a.send(thread); } }\n"
+                  "fn arms(x: u8) { match x { #[cfg(test)] 1 => b.send(thread), _ => c.send(thread, 1) } }\n"
+                  "#[cfg(test)] fn bound<T>() where T: Copy, u8: Into<T> { d.send(thread); }\n")
+        src = rustscan.Source(fields, "planted.rs")
+        words = [t.text for t in src.tokens if t.kind == "id"]
+        self.assertEqual([w for w in ("kept", "made", "Map", "also", "last", "bound") if w in words], ["kept", "also"])
+        self.assertEqual([count for _i, _n, count, _q in src.calls({"send"})], [1, 2])
+
     def test_the_arguments_of_a_call_are_counted_not_the_commas_inside_them(self):
         src = rustscan.Source("fn f() { a.send(thread, (1, 2), [3, 4], g(5, 6)); b.send(); c.send(x,); }", "planted.rs")
         self.assertEqual([count for _i, _n, count, _q in src.calls({"send"})], [4, 0, 1])
