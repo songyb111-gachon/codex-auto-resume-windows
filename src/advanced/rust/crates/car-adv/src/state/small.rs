@@ -77,7 +77,7 @@ impl AdvancedState {
     // ------------------------------------------------------------------ restarts
     /// `restart_noted(exit_code, restarted, at=None)`: one abnormal end decided on.
     pub fn restart_noted(&self, exit_code: &Value, restarted: &Value, at: &Value) -> Result<bool> {
-        if crate::runtime::faults::class_raises("restart_noted") {
+        if crate::state::faults::class_raises("restart_noted") {
             return Err(Error::state("patched to raise"));
         }
         if !matches!(exit_code, Value::Null) && !py::is_int(exit_code) {
@@ -100,7 +100,7 @@ impl AdvancedState {
 
     /// `restarts_since(since)`: the rows since `since`, oldest first.
     pub fn restarts_since(&self, since: &Value) -> Result<Vec<Row>> {
-        if crate::runtime::faults::class_raises("restarts_since") {
+        if crate::state::faults::class_raises("restarts_since") {
             return Err(Error::state("patched to raise"));
         }
         py::timestamp(since, "since")?;

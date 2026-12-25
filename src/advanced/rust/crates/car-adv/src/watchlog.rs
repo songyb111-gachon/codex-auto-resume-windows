@@ -215,7 +215,7 @@ fn refused(word: &str) -> Row {
 /// A state method `faults` names raises the state's error before it is read (the runtime's `faults`, a test seam of
 /// the advanced proxy: a test's `patch.object(AdvancedState, "journal", side_effect=StateError(...))`; empty in the
 /// product, so nothing changes there).
-fn checked(faults: Option<&crate::runtime::faults::Faults>, method: &str) -> Result<()> {
+fn checked(faults: Option<&crate::state::faults::Faults>, method: &str) -> Result<()> {
     if faults.is_some_and(|faults| faults.raises(method)) {
         return Err(crate::state::Error::state("a state method raised"));
     }
@@ -230,7 +230,7 @@ pub fn view(state: &AdvancedState, capability: &Value, now: f64) -> Result<Row> 
 /// [`view`], the runtime's `faults` consulted before each state read (surfaces hands them).
 pub fn view_with(
     state: &AdvancedState,
-    faults: Option<&crate::runtime::faults::Faults>,
+    faults: Option<&crate::state::faults::Faults>,
     capability: &Value,
     now: f64,
 ) -> Result<Row> {
@@ -265,7 +265,7 @@ pub fn exported(state: &AdvancedState, now: f64) -> Result<Vec<Row>> {
 /// [`exported`], the runtime's `faults` consulted before each state read (surfaces hands them).
 pub fn exported_with(
     state: &AdvancedState,
-    faults: Option<&crate::runtime::faults::Faults>,
+    faults: Option<&crate::state::faults::Faults>,
     now: f64,
 ) -> Result<Vec<Row>> {
     // a test's `patch.object(watchlog, "exported", side_effect=...)`: the export's caller meets the raise

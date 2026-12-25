@@ -293,7 +293,7 @@ pub trait Edges {
     /// What the Goal channel's tries came to, per engine (`goaltries.json`'s `engines[]`, read only: the watcher's
     /// `GoalTries` writes it). Content-free: an engine's version and counts. Empty where none was ever made or the file
     /// cannot be read.
-    fn goal_tries(&self) -> Vec<crate::engine::goaltry::Results> {
+    fn goal_tries(&self) -> Vec<crate::try_result::Results> {
         Vec::new()
     }
     /// Whether `goaltries.json` is there but REFUSED (unreadable or damaged; `goaltry::load`): the watcher then makes no
@@ -306,7 +306,7 @@ pub trait Edges {
     /// (`engine::localproof`), read and never written: `None` in a world that keeps no local evidence (v0.6.26's: every
     /// world but the product's, so nothing is read and no statement changes), `Some(None)` where the file is there but
     /// cannot be read or is damaged, `Some(Some(proofs))` otherwise (a missing file is the empty one).
-    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+    fn local_proofs(&self) -> Option<Option<crate::proof::Proofs>> {
         None
     }
     /// v0.6.27 beta.2 (seat nu-b, NU7): the old advanced compatibility document this installation keeps

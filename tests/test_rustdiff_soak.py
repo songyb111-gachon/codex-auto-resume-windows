@@ -907,7 +907,7 @@ class AdvancedTests(unittest.TestCase):
         return report
 
     def test_every_capability_of_both_registries_is_armed_or_left_out_with_a_reason(self):
-        rust = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry_gen.rs").read_text(encoding="utf-8")
+        rust = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-policy" / "src" / "registry_gen.rs").read_text(encoding="utf-8")
         ids = set(re.findall(r'\bid: "([a-z_]+)"', rust))
         self.assertGreater(len(ids), 50)
         armed, left = soak_advanced.armed_ids(), soak_advanced.LEFT_OUT

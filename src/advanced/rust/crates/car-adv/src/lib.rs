@@ -25,13 +25,10 @@
 
 #![forbid(unsafe_code)]
 
-pub mod arming;
 pub mod asked;
-pub mod assessment;
 pub mod autocheck;
 pub mod capabilities;
 pub mod codex;
-pub mod compat_views;
 pub mod compatdata;
 pub mod control;
 pub mod courier;
@@ -41,29 +38,15 @@ pub mod hook;
 pub mod images;
 pub mod ledger;
 pub mod measure;
-pub mod measured;
 #[cfg(feature = "soak-probe")]
 mod memprobe;
-#[rustfmt::skip]
-mod measured_gen;
 pub mod plug;
-pub mod policy;
 pub mod product;
 pub mod profiles;
-pub mod registry;
 pub mod report;
 pub mod runtime;
-#[rustfmt::skip]
-mod registry_gen;
-pub mod seam;
-pub mod standards;
-#[rustfmt::skip]
-mod standards_gen;
 pub mod state;
-pub mod statement;
 pub mod surfaces;
-#[rustfmt::skip]
-mod statement_gen;
 pub mod watchlog;
 
 use car_adv_machine::kept;
@@ -71,3 +54,7 @@ use car_adv_machine::kept;
 use car_adv_machine::reference as vocabulary_gen;
 pub use car_adv_machine::{jsonx, pytime, vocabulary};
 pub use car_adv_platform::{credentials, win};
+pub use car_adv_policy::{
+    arming, assessment, compat_views, measured, policy, proof, proof_view, registry, seam,
+    standards, statement, try_result,
+};

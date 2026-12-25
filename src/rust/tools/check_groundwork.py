@@ -90,13 +90,15 @@ STANDARD = {
 # Only the edition window needs car-ui and Direct2D.
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 ADVANCED = {
-    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy"},
     "car-adv-machine": {"car-machine"},
     "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
+    "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
+                       "car-platform", "car-policy", "car-words"},
     # The edition window reads the bridge. No edge into the edition engine.
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.

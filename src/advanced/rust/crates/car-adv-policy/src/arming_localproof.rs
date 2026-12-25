@@ -29,7 +29,7 @@ impl Arming<'_> {
         let view = self.view();
         let table = self.table(&view);
         let engine = engine_version(&view);
-        crate::engine::localproof_diag::diagnostics_field(
+        crate::proof_view::diagnostics_field(
             engine.as_deref(),
             &table,
             seen.as_ref(),

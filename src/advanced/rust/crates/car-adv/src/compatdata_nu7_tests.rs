@@ -5,7 +5,7 @@
 //! answer is v0.6.26's (the reference worlds').
 
 use super::*;
-use crate::engine::localproof::{self, Because, Outcome, Record, Route, Standing};
+use crate::proof::{self, Because, Outcome, Record, Route, Standing};
 
 const ENGINE: &str = "codex-cli 0.165.0-alpha.9";
 const DAY: f64 = 86_400.0;
@@ -253,9 +253,9 @@ fn local_evidence_carries_the_engine_in_force_past_a_lapsed_pass_never_past_a_ke
         last_at: Some(NOW - 60.0),
     };
     // The lapsed PASS is unsettled: the route waits for this PC's evidence, and opens on it.
-    let mk = localproof::standing(Measurement::Mk, Some(ENGINE), &table);
+    let mk = proof::standing(Measurement::Mk, Some(ENGINE), &table);
     assert_eq!(mk, Standing::Unsettled);
-    let not_yet = localproof::decide(
+    let not_yet = proof::decide(
         Route::KeepGoingFullCount,
         mk,
         Some(ENGINE),
@@ -263,19 +263,19 @@ fn local_evidence_carries_the_engine_in_force_past_a_lapsed_pass_never_past_a_ke
         true,
     );
     assert!(!not_yet.wide);
-    let verified = localproof::decide(
+    let verified = proof::decide(
         Route::KeepGoingFullCount,
         mk,
         Some(ENGINE),
-        Some(&record(Route::KeepGoingFullCount, i64::from(localproof::K))),
+        Some(&record(Route::KeepGoingFullCount, i64::from(proof::K))),
         true,
     );
     assert!(verified.wide);
     assert_eq!(verified.because, Because::Verified);
     // The kept FAIL is this engine's: never overridden, whatever the evidence.
-    let mr = localproof::standing(Measurement::Mr, Some(ENGINE), &table);
+    let mr = proof::standing(Measurement::Mr, Some(ENGINE), &table);
     assert_eq!(mr, Standing::FailHere);
-    let failed = localproof::decide(
+    let failed = proof::decide(
         Route::ResetCreditAutoSpend,
         mr,
         Some(ENGINE),

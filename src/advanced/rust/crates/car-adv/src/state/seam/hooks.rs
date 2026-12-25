@@ -1,7 +1,4 @@
-//! SEAM (seat S7.1a): the two functions the claim ledger reads from a module another seat ports - the Stop hook's
-//! claims (`engine/hookclaims.py`'s `held` and `spent_on`, seat S7.3c) - written here as the tag has them, so the
-//! ledger can be held to the reference now. Send now's freshness (`control/sendnow.py`'s `fresh`) is S7.3a's
-//! `control::sendnow::fresh` (the third function this file held until then).
+//! One pair of Stop hook readers shared by the claim ledger and the engine.
 
 use car_machine::json::Value;
 use rusqlite::Connection;

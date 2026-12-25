@@ -87,12 +87,13 @@ PLACED = {
     # evidence_o3) rather than give codex an edge to the engine
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
-    "arming_nur_tests": POLICY,
+    "arming_nur_tests": POLICY, "arming_words_tests": POLICY,
     "registry_beta_tests": POLICY,
     # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
     "arming_localproof": POLICY,
+    "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
     # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
     "measure_route": TOOLING,
@@ -137,7 +138,7 @@ SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::
 
 
 # Only extracted responsibilities move. Live composition stays with the engine.
-EXTRACTED = {MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform"}
+EXTRACTED = {MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform", POLICY: "car-adv-policy"}
 COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
 
 

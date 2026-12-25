@@ -66,15 +66,12 @@ pub struct LocalStanding {
     pub engine: Option<String>,
     pub standing: assessment::Standing,
     /// The local evidence read; None where the file is there but cannot be read (a missing file is the empty one).
-    pub seen: Option<crate::engine::localproof::Proofs>,
+    pub seen: Option<crate::proof::Proofs>,
 }
 
 impl LocalStanding {
     /// The record of `route` on the Codex in force, if the evidence holds one.
-    pub fn record(
-        &self,
-        route: crate::engine::localproof::Route,
-    ) -> Option<&crate::engine::localproof::Record> {
+    pub fn record(&self, route: crate::proof::Route) -> Option<&crate::proof::Record> {
         let engine = self.engine.as_deref()?;
         self.seen.as_ref()?.record(route, engine)
     }
@@ -743,9 +740,8 @@ impl States {
     }
 }
 
-pub(crate) static LEAKED: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashSet<&'static str>>,
-> = std::sync::LazyLock::new(Default::default);
+static LEAKED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+    std::sync::LazyLock::new(Default::default);
 
 /// `object` takes `&'static str` keys; ids are the registry's own few dozen words, leaked once each.
 fn leak(word: &str) -> &'static str {
@@ -794,7 +790,22 @@ pub struct Memo {
     why: Kept<Vec<(String, String)>>,
     /// Submission failures still to settle, keyed by interruption id.
     /// The pair records the time of the move and the record's claim time.
-    pub(crate) owed: Kept<BTreeMap<String, (f64, Option<f64>)>>,
+    owed: Kept<BTreeMap<String, (f64, Option<f64>)>>,
+}
+
+#[cfg(feature = "soak-probe")]
+impl Memo {
+    /// Counts for the runtime memory probe. Keep both collections private.
+    pub fn probe_owed(&self) -> usize {
+        self.owed.borrow().len()
+    }
+
+    pub fn probe_leaked_ids() -> usize {
+        LEAKED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
+    }
 }
 
 /// A view for one call. Copies see the same pending work and explanations.
@@ -2451,9 +2462,9 @@ impl<'a> Arming<'a> {
         // them (or cannot be read), so every other statement is the tag's key for key and nothing more is read.
         if let Some(seen) = self.edges.local_proofs() {
             let engine = engine_version(&view);
-            if crate::engine::localproof::shows(&definition.id, engine.as_deref(), seen.as_ref()) {
+            if crate::proof_view::shows(&definition.id, engine.as_deref(), seen.as_ref()) {
                 let table = self.table(&view);
-                if let Some(local) = crate::engine::localproof::statement_field(
+                if let Some(local) = crate::proof_view::statement_field(
                     &definition.id,
                     engine.as_deref(),
                     &table,
@@ -2499,7 +2510,7 @@ impl<'a> Arming<'a> {
         let mut shown = vec![
             (
                 "window_seconds",
-                int(crate::engine::goaltry::WINDOW_SECONDS as i64),
+                int(crate::try_result::WINDOW_SECONDS as i64),
             ),
             ("engines", Value::Array(engines)),
         ];
@@ -2552,9 +2563,8 @@ impl<'a> Arming<'a> {
             .goal_tries()
             .into_iter()
             .find(|each| each.engine == engine);
-        let count = |pick: fn(&crate::engine::goaltry::Results) -> i64| {
-            int(results.as_ref().map_or(0, pick))
-        };
+        let count =
+            |pick: fn(&crate::try_result::Results) -> i64| int(results.as_ref().map_or(0, pick));
         Some(record([
             ("engine", text(&engine)),
             ("worked", count(|each| each.worked)),
@@ -2578,7 +2588,7 @@ impl<'a> Arming<'a> {
             ),
             (
                 "window_seconds",
-                int(crate::engine::goaltry::WINDOW_SECONDS as i64),
+                int(crate::try_result::WINDOW_SECONDS as i64),
             ),
         ]))
     }
@@ -2807,97 +2817,5 @@ mod nu9_tests;
 mod nur_tests;
 
 #[cfg(test)]
-mod o1_words_tests {
-    //! O1's words (seat auditleft): a statement's "measurement failed" warning says when only expired data keeps the fail.
-    use super::*;
-
-    fn locales() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../src/codex_auto_resume_advanced/locales")
-    }
-
-    fn statement_of(definition: &CapabilityDef, catalogs: &Catalogs) -> car_machine::json::Map {
-        match catalogs
-            .statement(definition, Some("ko"), &[ArmingWarning::MeasurementFailed])
-            .unwrap()
-        {
-            Value::Object(map) => map,
-            other => panic!("{other:?}"),
-        }
-    }
-
-    fn item_text(statement: &car_machine::json::Map) -> Value {
-        let Some(Value::Object(warnings)) = statement.get("warnings") else {
-            panic!("no warnings");
-        };
-        let Some(Value::Array(items)) = warnings.get("items") else {
-            panic!("no items");
-        };
-        match &items[0] {
-            Value::Object(item) => item.get("text").cloned().unwrap_or(Value::Null),
-            other => panic!("{other:?}"),
-        }
-    }
-
-    #[test]
-    fn a_fail_only_expired_data_keeps_is_said_in_its_own_words_and_any_other_fail_as_before() {
-        let catalogs = Catalogs::new(locales(), Box::new(|| "ko".to_owned()));
-        let definition = crate::registry::definitions()
-            .into_iter()
-            .find(|definition| rests_on(definition, true).len() >= 2)
-            .expect("a capability resting on two measurements");
-        let rests = rests_on(&definition, true);
-        let said = catalogs
-            .text(EXPIRED_FAIL_KEY, Some("ko"), &[])
-            .unwrap()
-            .expect("the Korean words");
-        let plain = catalogs
-            .text("warning.measurement_failed", Some("ko"), &[])
-            .unwrap()
-            .unwrap();
-        assert_ne!(said, plain);
-        assert!(said.contains("기한이 지났"), "{said}");
-        let mut failing = Table::new();
-        for measurement in &rests {
-            failing.insert(*measurement, (Verdict::Fail, "codex-cli 0.1.0".to_owned()));
-        }
-        // Every fail only the expired data keeps: its words.
-        let mut statement = statement_of(&definition, &catalogs);
-        assert_eq!(item_text(&statement), text(&plain));
-        assert!(say_expired_fails(
-            &mut statement,
-            &definition,
-            &failing,
-            &rests,
-            &said
-        ));
-        assert_eq!(item_text(&statement), text(&said));
-        // One fail the data in force (or this build) says: as before.
-        let mut statement = statement_of(&definition, &catalogs);
-        assert!(!say_expired_fails(
-            &mut statement,
-            &definition,
-            &failing,
-            &rests[1..],
-            &said
-        ));
-        assert_eq!(item_text(&statement), text(&plain));
-        // Nothing lapsed, or nothing failing: as before.
-        let mut statement = statement_of(&definition, &catalogs);
-        assert!(!say_expired_fails(
-            &mut statement,
-            &definition,
-            &failing,
-            &[],
-            &said
-        ));
-        assert!(!say_expired_fails(
-            &mut statement,
-            &definition,
-            &Table::new(),
-            &rests,
-            &said
-        ));
-        assert_eq!(item_text(&statement), text(&plain));
-    }
-}
+#[path = "arming_words_tests.rs"]
+mod o1_words_tests;

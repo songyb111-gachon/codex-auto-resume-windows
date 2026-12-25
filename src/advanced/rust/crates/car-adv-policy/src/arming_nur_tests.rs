@@ -259,8 +259,8 @@ fn a_check_that_could_not_tell_for_what_it_rests_on_keeps_it_on_with_the_notice_
 #[test]
 fn a_record_whose_results_say_nothing_readable_is_not_a_check() {
     let record = object(&[
-        ("format", Value::from(crate::autocheck::FORMAT)),
-        ("revision", Value::from(crate::autocheck::REVISION)),
+        ("format", Value::from(crate::assessment::FORMAT)),
+        ("revision", Value::from(crate::assessment::REVISION)),
         ("key", Value::Array(vec![Value::from("digest")])),
         ("tries", Value::from(1_i64)),
         ("tried_at", Value::Float(1_790_000_000.0 - 60.0)),

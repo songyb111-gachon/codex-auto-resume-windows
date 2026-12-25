@@ -125,9 +125,11 @@ STANDARD_GRAPH = {
                     "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
-    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy"},
     "car-adv-machine": {"car-machine"},
     "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
+    "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
+                       "car-platform", "car-policy", "car-words"},
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     "car-adv-host": {"car-adv", "car-host", "car-platform", "car-policy"},
@@ -144,7 +146,7 @@ RANK = {
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 DEV_ONLY = {"car-harness"}

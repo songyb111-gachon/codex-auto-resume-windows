@@ -9,59 +9,14 @@ use car_machine::domain::ids;
 use car_machine::json::Value;
 use car_policy::plug::Alternative;
 
-use super::resets::{field, is, object, text};
+use super::resets::{field, object, text};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::runtime::Runtime;
 use crate::vocabulary::{ArmingState, OverrideKind, Refusal};
 
 pub const CAPABILITY: &str = "send_now";
-/// How long a request stands, in seconds.
-pub const LIFETIME: i64 = 900;
+pub use crate::state::freshness::{LIFETIME, fresh, fresh_columns};
 pub const REQUESTED: &str = "requested";
-
-/// `fresh(override, since, now)`: whether a FORCE_ONCE `override` is one a send may still use at `now` - unused,
-/// younger than LIFETIME and made at or after `since`. Pure.
-pub fn fresh(found: &Value, since: &Value, now: f64) -> bool {
-    let Value::Object(_) = found else {
-        return false;
-    };
-    if !matches!(field(found, "used_at"), Value::Null) {
-        return false;
-    }
-    if !is(&field(found, "kind"), OverrideKind::ForceOnce.as_str()) {
-        return false;
-    }
-    let made = field(found, "created_at");
-    let numbers = [&made, since]
-        .iter()
-        .all(|value| matches!(value, Value::Int(_) | Value::Float(_)));
-    if !numbers {
-        return false;
-    }
-    let (Some(made), Some(since)) = (
-        super::resets::number_of(&made),
-        super::resets::number_of(since),
-    ) else {
-        return false;
-    };
-    made >= since && (0.0..LIFETIME as f64).contains(&(now - made))
-}
-
-/// `fresh` over the three columns the claim ledger reads (`kind, created_at, used_at`).
-pub fn fresh_columns(
-    kind: &Value,
-    created_at: &Value,
-    used_at: &Value,
-    since: &Value,
-    now: f64,
-) -> bool {
-    let found = object(vec![
-        ("kind", kind.clone()),
-        ("created_at", created_at.clone()),
-        ("used_at", used_at.clone()),
-    ]);
-    fresh(&found, since, now)
-}
 
 /// `wake(paths)`: wake the watcher, as Retry now does (core's control/actions.py); Err where the event cannot be
 /// made, as the reference raises.
