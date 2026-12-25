@@ -57,13 +57,13 @@ control control::keepgoing engine::keepgoing runtime state vocabulary
 control control::opencodex capabilities
 control control::powertasks codex::threads codex::turns engine::powertasks engine::supervise runtime state vocabulary
 control control::prompts engine::localproof engine::promptqueue images runtime state state::prompts state::py vocabulary
-control control::remote courier::address courier::keep courier::main courier::resident credentials engine::remote jsonx state::py state::sql vocabulary
+control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
 control control::resets codex::home engine::credits engine::resetmessage engine::supervise runtime state state::calls state::freshness state::resets state::schema state::sql vocabulary
 control control::sendnow capabilities runtime state::freshness vocabulary
 control control::steer codex::turns engine::steer runtime state vocabulary
 courier courier
 courier courier::address jsonx
-courier courier::api control::remote credentials runtime state::session state::sql vocabulary
+courier courier::api credentials state::session state::sql vocabulary
 courier courier::api::wire
 courier courier::channels credentials state state::py state::sql statement vocabulary
 courier courier::channels::mime
@@ -71,17 +71,18 @@ courier courier::channels::pairing state state::py
 courier courier::channels::smtp
 courier courier::channels::smtp::tests
 courier courier::feed state state::sql vocabulary
-courier courier::http runtime
+courier courier::http
 courier courier::idna
 courier courier::keep credentials state state::py state::sql
 courier courier::launch state::session
-courier courier::main arming credentials registry runtime state state::sql statement vocabulary
+courier courier::main arming credentials product::courier_runtime registry state state::sql statement vocabulary
 courier courier::nameprep_gen
 courier courier::outbox state state::py state::sql vocabulary
 courier courier::page
-courier courier::resident engine::remote state::sql vocabulary
+courier courier::remote jsonx state::py state::sql
+courier courier::resident state::sql vocabulary
 courier courier::scoped state::errors state::scoped state::sql
-courier courier::telegram control::remote credentials state state::py state::sql statement vocabulary
+courier courier::telegram credentials state state::py state::sql statement vocabulary
 courier courier::telegram::messages
 platform credentials contracts
 engine engine
@@ -132,7 +133,7 @@ engine engine::parallel state::sql vocabulary
 engine engine::powertasks codex::turns state::sql
 engine engine::promptqueue images state::errors state::scoped state::sql vocabulary
 engine engine::push courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
-engine engine::remote courier::launch courier::resident state::py state::sql
+engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
 engine engine::resetmessage codex::credits codex::session
 engine engine::resetwatch codex::credits state state::py state::scoped state::session
 engine engine::resetwatch::last state::resets
@@ -188,7 +189,8 @@ engine plug codex::inuse surfaces
 policy policy
 engine product autocheck codex::discovery credentials policy registry seam statement
 engine product::account_runner codex::account codex::authfile report::github
-courier product::courier control::remote credentials product product::hook report::reading runtime statement
+courier product::courier credentials product product::courier_runtime product::hook report::reading runtime statement
+engine product::courier_runtime arming courier::main registry state vocabulary
 engine product::edges arming autocheck codex::inuse compat_views compatdata control::hookplugin control::powertasks credentials measured registry seam state vocabulary
 hook product::hook credentials engine::hookclaims product registry runtime vocabulary
 tooling product::measuring autocheck codex codex::account codex::authfile codex::headless codex::inuse codex::ipc codex::live_profiles codex::restart codex::session codex::swap codex::wmi_escape control::hookplugin engine::anchor engine::updatecheck engine::usage hook::format product product::account_runner report::github runtime::measurement vocabulary

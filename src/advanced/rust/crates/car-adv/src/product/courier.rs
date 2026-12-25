@@ -20,9 +20,11 @@ use std::sync::Arc;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 
-use crate::control::remote::{Failed, Layer};
-use crate::courier::main::{SharedAdapter, SharedRuntime};
+use crate::courier::main::SharedRuntime;
+use crate::courier::remote::{Failed, Layer};
 use crate::statement::Catalogs;
+
+use super::courier_runtime::SharedAdapter;
 
 /// The courier's world over this installation.
 pub struct SystemWorld {

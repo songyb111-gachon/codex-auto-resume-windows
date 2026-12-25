@@ -245,7 +245,7 @@ fn opened(
     // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go (seat
     // advgil): a capability's push never holds another capability's hook behind the network.
     let request = made(url, body, headers, method, timeout);
-    match crate::runtime::outside_the_gil(|| opener.open(&request, most)) {
+    match car_adv_machine::outside_the_gil(|| opener.open(&request, most)) {
         Ok(answer) => Ok(answer),
         Err(Fault::Status(code)) => {
             let status = code.unwrap_or(0);

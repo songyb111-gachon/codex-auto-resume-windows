@@ -61,6 +61,14 @@ Both locked all-target checks passed. The crate's own test 1, race_stophook 7, d
 
 14 passed. diffs_advhook (claim, handler, plugin) ran 6 tests in 431 s, 1403 EQUAL, 0 INTENDED, 0 DIFFER and 0 STALE. Structure, repeat coverage and deep threads passed (64).
 
+## 15. Shared remote operations
+
+`courier/remote` now owns the names, `Failed`, `Layer`, snapshot, listing, metrics, resolve and the actions that `control/remote` held, together with the resident's vocabulary, `setup_time`, `starts` and `stopped` from `engine/remote`. The Dashboard cards stay in control, the errand and its `Code` in the engine, and both name the moved items at their old paths. The runtime's implementation of the courier's contract and `SharedAdapter` move to `product/courier_runtime`. `courier::main::SharedAdapter` stays as a re-export until the extraction. The courier takes the machine's turn directly. It has no source edge to control and only that re-export to the engine.
+
+Both locked all-target checks passed. car-adv's own courier and remote filters 12, advgil_waits 3, bughunt_advs 56, d15_courier 4, r9_scoped 1, network_guard 1 and advserve 22 passed. The filters include the loopback API after a request that panicked. Placement 8, 288 modules. Groundwork and the ratchet passed with every row unchanged.
+
+15 passed. diffs_advcourier_pure and diffs_advcourier_state ran 8 tests, 512 EQUAL, 3 INTENDED (ADVS-14 twice, F17-status-not-a-number once, as in unit 10), 0 DIFFER and 0 STALE. Structure and deep threads passed. The Dashboard's cards are compared only through the proxy, which GitHub runs.
+
 ## Gains and retained behaviour
 
 - G1. Store builds without courier, Codex, engine or a report runner. The product supplies one live profile host while file handling stays with the store.

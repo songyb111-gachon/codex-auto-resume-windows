@@ -99,7 +99,8 @@ PLACED = {
     # seat mqrdisp (2026-12-10): MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
     "measure_route_send": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
-    "product::account_runner": ENGINE, "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
+    "product::account_runner": ENGINE, "product::courier_runtime": ENGINE, "product": ENGINE,
+    "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     # seat smallbeh (b8b766f35): product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
     # source_tree_tests`) that keeps product/mod.rs under its pin - beside product, on its item
     "product::source_tree_tests": ENGINE,

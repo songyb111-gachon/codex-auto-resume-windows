@@ -25,9 +25,9 @@ use std::time::{Duration, Instant};
 use car_machine::json::{Options, Value, to_string};
 use car_platform::credman::Backend;
 
-use crate::control::remote::{self as remote_layer, Failed, Layer};
 use crate::courier::address::{self, Ip};
 use crate::courier::main::SharedRuntime;
+use crate::courier::remote::{self as remote_layer, Failed, Layer};
 use crate::courier::resident::Served;
 use crate::credentials::Secrets;
 use crate::state::sql::string;
@@ -539,7 +539,7 @@ impl Served for Running {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
             // waited for outside the runtime's Gil (seat advgil): a request still served may need it to end
-            crate::runtime::outside_the_gil(move || {
+            car_adv_machine::outside_the_gil(move || {
                 let until = Instant::now() + Duration::from_secs(2);
                 while !thread.is_finished() && Instant::now() < until {
                     std::thread::sleep(Duration::from_millis(10));
@@ -565,7 +565,7 @@ impl Drop for Running {
 pub fn lan_addresses() -> Vec<String> {
     lan_addresses_with(car_platform::network::host_name(), &|name| {
         // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
-        crate::runtime::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
+        car_adv_machine::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
     })
 }
 
