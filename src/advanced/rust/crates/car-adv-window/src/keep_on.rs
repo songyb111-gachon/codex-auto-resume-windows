@@ -9,73 +9,6 @@ use car_window::{
     prompts,
 };
 
-const WAIT: [Key; 64] = [
-    "send.now.0",
-    "send.now.1",
-    "send.now.2",
-    "send.now.3",
-    "send.now.4",
-    "send.now.5",
-    "send.now.6",
-    "send.now.7",
-    "send.now.8",
-    "send.now.9",
-    "send.now.10",
-    "send.now.11",
-    "send.now.12",
-    "send.now.13",
-    "send.now.14",
-    "send.now.15",
-    "send.now.16",
-    "send.now.17",
-    "send.now.18",
-    "send.now.19",
-    "send.now.20",
-    "send.now.21",
-    "send.now.22",
-    "send.now.23",
-    "send.now.24",
-    "send.now.25",
-    "send.now.26",
-    "send.now.27",
-    "send.now.28",
-    "send.now.29",
-    "send.now.30",
-    "send.now.31",
-    "send.now.32",
-    "send.now.33",
-    "send.now.34",
-    "send.now.35",
-    "send.now.36",
-    "send.now.37",
-    "send.now.38",
-    "send.now.39",
-    "send.now.40",
-    "send.now.41",
-    "send.now.42",
-    "send.now.43",
-    "send.now.44",
-    "send.now.45",
-    "send.now.46",
-    "send.now.47",
-    "send.now.48",
-    "send.now.49",
-    "send.now.50",
-    "send.now.51",
-    "send.now.52",
-    "send.now.53",
-    "send.now.54",
-    "send.now.55",
-    "send.now.56",
-    "send.now.57",
-    "send.now.58",
-    "send.now.59",
-    "send.now.60",
-    "send.now.61",
-    "send.now.62",
-    "send.now.63",
-];
-
 fn waiting(d: &Data) -> impl Iterator<Item = &Map> {
     d.snapshot
         .iter()
@@ -101,15 +34,31 @@ pub fn affirm(s: &str) -> &str {
     s.trim_end_matches(['.', '…', ' ', '。'])
 }
 pub fn button(v: &mut View<'_>, p: NodeId, key: Key, title: &str, enabled: bool) {
-    let r = group(
-        v,
-        p,
-        wrap().pad(car_ui::layout::Edges {
-            top: 2.,
-            bottom: 8.,
-            ..Default::default()
-        }),
-    );
+    row_button(v, p, key, title, enabled, "")
+}
+pub fn row_button(
+    v: &mut View<'_>,
+    p: NodeId,
+    key: Key,
+    title: &str,
+    enabled: bool,
+    context: &str,
+) {
+    let style = wrap().pad(car_ui::layout::Edges {
+        top: 2.,
+        bottom: 8.,
+        ..Default::default()
+    });
+    let r = if context.is_empty() {
+        group(v, p, style)
+    } else {
+        put(
+            v,
+            p,
+            style,
+            car_ui::list::providers::ButtonContext(context.into()),
+        )
+    };
     let id = v.button(r, key, title, Weight::Plain);
     v.enable(id, enabled);
     if !enabled {
@@ -180,7 +129,14 @@ impl Catalog {
         if !matches!(get(m, "stored"), "" | "off")
             && (yes(m, "keep_on") || notice == "engine_changed")
         {
-            line(v, p, self.w(&format!("kept.{notice}")), Token::Accent);
+            prose(
+                v,
+                p,
+                self.w(&format!("kept.{notice}")),
+                Token::Accent,
+                8.,
+                0.,
+            );
         }
     }
     pub fn waiting(&self, v: &mut View<'_>, p: NodeId, m: &Map) {
@@ -195,14 +151,22 @@ impl Catalog {
             locale: v.locale,
             data: v.data,
         };
-        for (slot, r) in WAIT.into_iter().zip(waiting(v.data)) {
+        for (i, r) in waiting(v.data).enumerate() {
+            let slot = self.bind(slot("send.now.", i), get(r, "interruption_id"));
             line(
                 v,
                 panel,
                 format!("{} · {}", conversation(r), words.code_label(r)),
                 Token::Ink,
             );
-            button(v, panel, slot, &self.w("send_now.button"), true)
+            row_button(
+                v,
+                panel,
+                slot,
+                &self.w("send_now.button"),
+                true,
+                &conversation(r),
+            )
         }
     }
 }
@@ -219,11 +183,11 @@ impl Features {
             return;
         }
         self.question = Some((cmd, args));
-        out.push(prompts::say(
+        out.push(prompts::careful(
             &self.c.locale,
             "advanced.confirm",
             question,
-            Some(affirm(&accept)),
+            affirm(&accept),
         ));
     }
     pub fn kept_action(&mut self, k: Key, d: &Data, out: &mut Vec<Effect>) {
@@ -247,12 +211,13 @@ impl Features {
                 }
             }
             _ if c.open == "send_now" && get(m, "state") == "armed" => {
-                if let Some(i) = WAIT.iter().position(|s| *s == k)
-                    && let Some(r) = waiting(d).nth(i)
-                {
+                if let Some(id) = c.target(k).filter(|_| k.starts_with("send.now.")) {
+                    if !waiting(d).any(|r| get(r, "interruption_id") == id) {
+                        return self.tell(c.w("refused.other"), out);
+                    }
                     self.ask(
                         "advanced-send-now",
-                        fields([("interruption_id", get(r, "interruption_id").into())]),
+                        fields([("interruption_id", id.into())]),
                         c.w("confirm.send_now"),
                         c.w("send_now.button"),
                         out,

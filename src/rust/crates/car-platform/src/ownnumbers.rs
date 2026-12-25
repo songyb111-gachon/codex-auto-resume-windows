@@ -103,9 +103,16 @@ pub fn threads() -> Option<u64> {
 
 /// When this process was created, in whole seconds since 1970 - or None.
 pub fn started() -> Option<u64> {
+    Some(creation()?.as_secs())
+}
+
+/// Process creation relative to the Unix epoch, retaining FILETIME resolution.
+pub fn creation() -> Option<std::time::Duration> {
     crate::win::process_created(CURRENT_PROCESS)?
         .checked_sub(crate::ownprocess::EPOCH_AS_FILETIME as u64)
-        .map(|since| since / 10_000_000)
+        .map(|since| {
+            std::time::Duration::new(since / 10_000_000, ((since % 10_000_000) * 100) as u32)
+        })
 }
 
 #[cfg(test)]

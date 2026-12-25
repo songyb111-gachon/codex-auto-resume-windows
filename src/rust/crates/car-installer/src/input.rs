@@ -225,6 +225,10 @@ impl Router {
                 if let Some(old) = target {
                     v.input(old, c, Input::Blur);
                 }
+                if target == Some(Language) {
+                    response = v.invoke(w, Language, c);
+                    w.focus = target;
+                }
                 w.tab(k.held.shift);
                 v.focus_on(w, w.focus, c, By::Keyboard);
                 return Ok(response);
@@ -258,6 +262,7 @@ impl Router {
                         });
                     } else if k.down
                         && key == Key::Enter
+                        && !matches!(target, Some(Notes | Log))
                         && !(target == Some(Language)
                             && v.node(Language)
                                 .and_then(|id| v.tree.get::<Combo>(id))

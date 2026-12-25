@@ -15,7 +15,10 @@ use car_platform::ui::{
     edge::layer::Picture,
     popup::Entry,
     screen::Monitor,
-    tray::layer::{self, Input, Kind, Layer},
+    tray::{
+        Tracking,
+        layer::{self, Input, Kind, Layer},
+    },
 };
 use car_ui::{
     clock::Clock,
@@ -23,7 +26,10 @@ use car_ui::{
     menu::{Action, Menu, Reply},
     tree::Widget,
 };
-use std::time::Duration;
+use std::{
+    sync::{Arc, mpsc},
+    time::Duration,
+};
 
 pub fn native(entries: &[Value]) -> Vec<Entry> {
     entries
@@ -37,6 +43,54 @@ pub fn native(entries: &[Value]) -> Vec<Entry> {
             children: native(list(get(v, "items"))),
         })
         .collect()
+}
+pub(crate) struct Native {
+    tracker: Arc<Tracking>,
+    reply: mpsc::Receiver<Option<u32>>,
+}
+impl Drop for Native {
+    fn drop(&mut self) {
+        self.tracker.cancel();
+    }
+}
+impl Native {
+    pub fn open(
+        entries: &[Value],
+        point: (i32, i32),
+        row_rtl: Option<bool>,
+        actions: &crate::pump::Actions,
+    ) -> Option<Self> {
+        let entries = native(entries);
+        let bell = actions.waker();
+        Self::start(
+            move |owner| owner.track(&entries, point, row_rtl.unwrap_or(false), row_rtl.is_some()),
+            move || {
+                bell.wake();
+            },
+        )
+    }
+    fn start(
+        track: impl FnOnce(&Tracking) -> Option<u32> + Send + 'static,
+        wake: impl FnOnce() + Send + 'static,
+    ) -> Option<Self> {
+        let (tx, reply) = mpsc::channel();
+        let tracker = Arc::new(Tracking::default());
+        let owner = tracker.clone();
+        car_machine::stack::try_spawn_deep("car-menu", move || {
+            let id = car_machine::caught::catch(|| track(&owner)).ok().flatten();
+            let _ = tx.send(id);
+            let _ = car_machine::caught::catch(wake);
+        })
+        .ok()?;
+        Some(Self { reply, tracker })
+    }
+    pub fn poll(&self) -> Option<Option<u32>> {
+        match self.reply.try_recv() {
+            Ok(id) => Some(id),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(_) => Some(None),
+        }
+    }
 }
 fn key(n: u32) -> Option<Key> {
     Some(match n {

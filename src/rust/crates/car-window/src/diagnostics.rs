@@ -45,6 +45,7 @@ struct Diagnostics {
     reads: crate::compat::Supplements,
     parts: Option<Parts>,
     maintenance: crate::maintenance::Maintenance,
+    saved_update: Option<Option<String>>,
 }
 struct Parts {
     health: health::Parts,
@@ -66,6 +67,9 @@ impl Parts {
             id
         });
         compat.build(v, root);
+        if v.plug.diagnostics_cards().is_some() {
+            v.nodes.extension = Some(rows::group(v, root, rows::column(14.)));
+        }
         Self {
             health,
             buttons,
@@ -112,6 +116,28 @@ impl Parts {
     }
 }
 impl Page for Diagnostics {
+    fn version(&mut self, fact: crate::page::VersionFact, data: &Data) {
+        use crate::page::VersionFact::*;
+        let words = Words {
+            locale: &self.locale,
+            data,
+        };
+        self.maintenance.fact = match fact {
+            Installing => {
+                self.saved_update = Some(self.maintenance.fact.take());
+                Some(words.s("diag.update_installing"))
+            }
+            Restore => match self.saved_update.take() {
+                Some(previous) => previous,
+                None => return,
+            },
+            Installed(version) => {
+                self.saved_update = None;
+                Some(words.field("diag.update_installed", "version", &version))
+            }
+        };
+        self.maintenance.changed = true;
+    }
     fn installation(&self) -> crate::page::Installation {
         if self.maintenance.installing() {
             crate::page::Installation::Running
@@ -165,6 +191,15 @@ impl Page for Diagnostics {
                         },
                         out,
                     ) => {}
+            Message::Reply("demo", a) => {
+                prompts::report(&self.locale, &a, out);
+                if let Ok(car_surface::wire::Reply::Ok(m)) = a
+                    && let Some(result) = crate::display::object(&m, "result")
+                    && let Some(demo) = crate::data::Demo::new(result, d, &self.locale)
+                {
+                    out.push(Effect::Demo(Box::new(demo)));
+                }
+            }
             Message::Press(
                 key @ ("action.search_logs"
                 | "action.demo"

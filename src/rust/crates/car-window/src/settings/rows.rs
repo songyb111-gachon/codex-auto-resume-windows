@@ -18,10 +18,7 @@ pub const NAV: [Key; 5] = [
     "section.appearance",
     "section.advanced",
 ];
-pub const STAY: [Key; 16] = [
-    "stay.0", "stay.1", "stay.2", "stay.3", "stay.4", "stay.5", "stay.6", "stay.7", "stay.8",
-    "stay.9", "stay.10", "stay.11", "stay.12", "stay.13", "stay.14", "stay.15",
-];
+pub const STAY: Key = "setting.notices_stay";
 // The shell uses static keys for reopen and focus. Keep a set of free slots for
 // fields added by describe without interning untrusted names for process life.
 const EXTRA: [Key; 16] = [
@@ -167,7 +164,11 @@ pub fn action(v: &mut View<'_>, p: Id, key: Key, word: &str, enabled: bool) -> I
     id
 }
 pub fn named(v: &mut View<'_>, key: Key, id: Id, enabled: bool) {
-    v.nodes.name(key, id);
+    if key == STAY {
+        v.nodes.named.push((key, id))
+    } else {
+        v.nodes.name(key, id)
+    }
     if enabled {
         v.nodes.stops.push(id)
     }
@@ -252,6 +253,7 @@ pub fn editor_row(v: &mut View<'_>, p: Id, title: &str, indent: f32) -> Id {
 }
 #[derive(Default)]
 pub struct Rows {
+    pub stays: HashMap<Id, String>,
     pub names: HashMap<Key, String>,
     pub combos: HashMap<Key, Vec<String>>,
     pub styles: Vec<(Key, String)>,
@@ -300,7 +302,7 @@ impl Rows {
             let head = group(v, p, column(0.).pad(pad(0., 10., 2.)));
             label(v, head, title, Role::Label, Token::Ink);
             let selected = list(&m.values, n);
-            for (id, slot) in list(f, "kinds").into_iter().zip(STAY) {
+            for id in list(f, "kinds") {
                 let b = group(v, p, column(0.).pad(pad(21., 2., 2.)));
                 let name = object(f, "labels")
                     .and_then(|l| text(l, id))
@@ -312,7 +314,8 @@ impl Rows {
                         )
                     })
                     .unwrap_or_else(|| id.into());
-                check(v, b, slot, name, selected.contains(&id), true, live);
+                let node = check(v, b, STAY, name, selected.contains(&id), true, live);
+                self.stays.insert(node, id.to_owned());
             }
         } else if text(f, "type") == Some("boolean") {
             let margin = if yes(f, "master") {

@@ -16,10 +16,6 @@ use car_window::{
     display::yes,
     page::{Effect, Key, View},
 };
-const REMOVE: [Key; 10] = [
-    "remove.0", "remove.1", "remove.2", "remove.3", "remove.4", "remove.5", "remove.6", "remove.7",
-    "remove.8", "remove.9",
-];
 const KINDS: [Key; 5] = [
     "network_transient",
     "timeout",
@@ -56,6 +52,11 @@ fn choice(
         },
     )
     .0;
+    if key == "rule.sampled"
+        && let Some(field) = v.tree.get::<dropdown::Field>(id)
+    {
+        field.combo.borrow_mut().select(None);
+    }
     named(v, key, id)
 }
 impl Features {
@@ -69,7 +70,8 @@ impl Features {
             if count == 0 {
                 line(v, group_id, c.w("rules.none"), Token::Secondary);
             }
-            for (r, slot) in maps(data, "rules").zip(REMOVE) {
+            for (i, r) in maps(data, "rules").enumerate() {
+                let slot = c.bind(slot("remove.", i), int(r, "rule"));
                 let status = match (
                     r.get("status_from").and_then(numeric),
                     r.get("status_to").and_then(numeric),
@@ -93,7 +95,12 @@ impl Features {
                 if yes(r, "known") {
                     line(v, group_id, c.w("rule.known"), Token::Accent);
                 }
-                let buttons = group(v, group_id, wrap());
+                let buttons = put(
+                    v,
+                    group_id,
+                    wrap(),
+                    car_ui::list::providers::ButtonContext(get(r, "tag").into()),
+                );
                 v.button(buttons, slot, &c.w("rule.remove"), Weight::Plain);
             }
             if count >= int(data, "limit").max(1) as usize {
@@ -180,14 +187,11 @@ impl Features {
             }
         }
     }
-    pub fn pick_rule(&mut self, key: Key, i: usize) {
+    pub fn pick_rule(&mut self, key: Key, i: usize, tag: &str) {
         if key == "rule.kind" && i < KINDS.len() {
             self.rule_kind = i;
         }
-        if key == "rule.sampled"
-            && let Some(m) = self.c.cards.get("advanced-rules")
-            && let Some(tag) = ids(m, "tags").get(i)
-        {
+        if key == "rule.sampled" {
             let mut e = self
                 .fields
                 .field("rule.tag", &self.c.w("rule.code"), Kind::Line, 64, "");
@@ -199,11 +203,10 @@ impl Features {
         let Some(r) = self.c.cards.get("advanced-rules") else {
             return;
         };
-        let selected = REMOVE
-            .iter()
-            .position(|s| *s == k)
-            .and_then(|i| maps(r, "rules").nth(i));
-        if let Some(rule) = selected {
+        if let Some(id) = self.c.target(k).filter(|_| k.starts_with("remove.")) {
+            let Some(rule) = maps(r, "rules").find(|r| int(r, "rule").to_string() == id) else {
+                return self.tell(self.c.w("refused.choice"), out);
+            };
             let args = fields([
                 ("rule", int(rule, "rule").into()),
                 ("generation", self.c.generation()),

@@ -120,7 +120,7 @@ impl Maintenance {
         self.installing.is_some()
     }
     pub fn working(&self) -> bool {
-        self.worker.is_some()
+        self.worker.is_some() || self.live.is_some()
     }
     pub fn busy(&self) -> bool {
         self.worker.is_some() || self.live.is_some() || self.installing.is_some() || self.waiting

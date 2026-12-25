@@ -54,46 +54,10 @@ use std::{
 
 const TITLE: &str = "Codex Auto Resume";
 
-pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
-    let request = match start::parse_with(args, |a, r| plug.argument(a, r)) {
-        Err(_) => return 2,
-        Ok(Start::Window(request)) => request,
-        Ok(Start::Uninstall { .. } | Start::Progress(_)) => return 1, // car-installer (W4)
-    };
-    let Ok(exe) = std::env::current_exe() else {
-        return 1;
-    };
-    let Some(root) = exe.parent() else { return 1 };
-    let _aware = PerMonitor::enter();
-    desktop::identify("CodexAutoResume.Settings");
-    if let Some(ask) = start::hand_over(args, &request, false)
-        && start::ask_peer(&exe, &ask)
-    {
-        return 0;
-    }
-    let view = start::outside(args, false, start::host, desktop::outside);
-    if view == View::Relaunched {
-        return 0;
-    }
-    if !start::core(root).is_file() {
-        desktop::error(
-            TITLE,
-            &format!(
-                "Codex Auto Resume is not installed in this location.\r\n\r\n{}",
-                root.display()
-            ),
-        );
-        return 1;
-    }
-    match open(root, request, plug, view) {
-        Ok(code) => code,
-        Err(e) => {
-            eprintln!("{e}");
-            1
-        }
-    }
-}
+pub use opening::run;
 
+#[doc(hidden)]
+pub mod measure;
 mod opening;
 use opening::*;
 pub mod arrival;
@@ -102,36 +66,38 @@ mod scene;
 use crate::page::{Book, Message};
 use scene::{Scene, Surface};
 
-fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Drawn<i32> {
+fn open(
+    root: &Path,
+    request: Request,
+    plug: &dyn WindowPlug,
+    view: View,
+    sample: Option<(Client, measure::Probe)>,
+) -> Drawn<i32> {
     let screens = Screens::now();
     let Some(monitor) = screens.of(request.bounds.unwrap_or_else(desktop::pointer)) else {
         return Ok(1);
     };
-    let prefs = Preferences::read(root, &request, monitor, &WinRegistry::current_user());
+    let prefs = if sample.is_some() {
+        measure::preferences()
+    } else {
+        Preferences::read(root, &request, monitor, &WinRegistry::current_user())
+    };
     let factor = prefs.text.factor();
     let dpi = Dpi::new((monitor.dpi.dots() as f32 * factor).round() as u32);
-    let at = opening(monitor.work, dpi, &request);
-    let Ok(client) = Client::start(Process::new(root)) else {
-        return Ok(1);
+    let mut at = opening(monitor.work, dpi, &request);
+    let (client, mut probe) = match sample {
+        Some((client, p)) => {
+            at = p.offscreen(&screens, at)?;
+            (client, Some(p))
+        }
+        None => {
+            let Ok(client) = Client::start(Process::new(root)) else {
+                return Ok(1);
+            };
+            (client, None)
+        }
     };
-    let mut data = Data::new();
-    data.now = seconds();
-    let (tx, rx) = mpsc::channel();
-    if let Some((_, call)) = data.drain().pop() {
-        let _ = client.ask(call, move |result| {
-            let _ = tx.send(result);
-        });
-    }
-    let drawing = Drawing::new()?;
-    if let Ok(answer) = rx.recv_timeout(Duration::from_secs(5)) {
-        data.complete(Read::Strings, answer, 0)
-    }
-    let locale = data
-        .words
-        .as_ref()
-        .and_then(|w| w.language.as_str())
-        .unwrap_or("en")
-        .to_owned();
+    let (mut data, drawing, locale, rx) = initial_data(&client)?;
     let flow = Flow::of(&locale);
     let reading = if flow == Flow::RightToLeft {
         Reading::RightToLeft
@@ -146,22 +112,30 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     };
     let clock = Rc::new(Clock::new(Motion::of(quiet)));
     let mail = Rc::new(RefCell::new(Mail::default()));
-    let icons = ui::taskbar::Icon::installed(&root.join("codex-auto-resume.ico"));
-    let mut window = Rc::new(Window::new(
-        Plan {
-            kind: Kind::Main,
-            title: TITLE,
-            at,
-            sizes: Sizes::new(
-                (monitor.dpi.dips(at.w), monitor.dpi.dips(at.h)),
-                (800. * factor, 420. * factor),
-            ),
-            framed: Some(chrome::framed(&prefs.theme)),
-        },
-        &mail,
-    )?);
+    let icons = if probe.is_none() {
+        ui::taskbar::Icon::installed(&root.join("codex-auto-resume.ico"))
+    } else {
+        None
+    };
+    let plan = Plan {
+        kind: Kind::Main,
+        title: TITLE,
+        at,
+        sizes: Sizes::new(
+            (monitor.dpi.dips(at.w), monitor.dpi.dips(at.h)),
+            (800. * factor, 420. * factor),
+        ),
+        framed: Some(chrome::framed(&prefs.theme)),
+    };
+    let mut window = Rc::new(if let Some(p) = &mut probe {
+        let w = Window::unshown(plan, &mail)?;
+        p.made(&w, &screens)?;
+        w
+    } else {
+        Window::new(plan, &mail)?
+    });
     window.set_dark(prefs.theme.appearance() == Appearance::Dark);
-    let behind = request.behind(false);
+    let behind = probe.is_none() && request.behind(false);
     if behind {
         window.stand_behind_front();
     }
@@ -191,15 +165,22 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     let (complete, completed) = window.waker().channel();
     data.completed = Some(complete);
     let (post, answers) = window.waker().channel::<(Read, Answer)>();
-    data.extra_pages = plug.pages().iter().map(|p| p.name).collect();
-    data.load(
+    let requested = surface.book.start_edition(
+        plug,
         request.page.as_deref().unwrap_or("overview"),
+        &mut data,
+        &locale,
+    );
+    data.load(
+        requested,
         request.section.as_deref().unwrap_or("general"),
-        stamp(root),
+        if probe.is_some() { 0 } else { stamp(root) },
         0,
     );
     let mut hero = heading(&locale, &data, plug);
-    preferences::local_version(root, &mut hero);
+    if probe.is_none() {
+        preferences::local_version(root, &mut hero);
+    }
     let shell = surface.build(&data, &clock, &hero);
     window.set_caption(shell.header.caption.clone());
     surface.book.send(Message::Shown, &data);
@@ -212,31 +193,8 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         hero,
         router: Router::default(),
     };
-    let target = request
-        .focus
-        .as_deref()
-        .and_then(|s| s.strip_prefix("page."))
-        .unwrap_or(&data.page);
-    initial.focus_page(target, By::Pointer);
-    if let Some(id) = request
-        .focus
-        .as_deref()
-        .and_then(|key| initial.shell.nodes.id(key))
-    {
-        initial
-            .router
-            .focus(&mut initial.shell, &initial.clock, id, By::Keyboard);
-    }
-    if let Some([restore, save]) = initial.shell.footer
-        && let Some(which @ ("restore" | "save")) = request.focus.as_deref()
-    {
-        initial.router.focus(
-            &mut initial.shell,
-            &initial.clock,
-            if which == "restore" { restore } else { save },
-            By::Keyboard,
-        );
-    }
+    let mut focus_later = initial.open_focus(&request, &data);
+    surface.initial_focus(&mut initial, request.focus.as_deref());
     let state = Rc::new(RefCell::new(initial));
     let weak = Rc::downgrade(&state);
     let access = desktop::listen(&window, &locale, move |a, w, l| {
@@ -244,6 +202,15 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         let s = state.try_borrow().ok()?;
         a.get_object(w, l, || s.read())
     })?;
+    if let Some(p) = probe {
+        return p.frames(
+            &client,
+            &mut data,
+            &mut surface,
+            &mut canvas,
+            &mut state.borrow_mut(),
+        );
+    }
     let mut taskbar = ui::taskbar::Button::new(window.number());
     if let Some(icons) = &icons {
         taskbar.originals(icons)
@@ -273,7 +240,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
-    let mut row = request.row.clone();
+    data.queued_row = request.row.clone();
     data.stuck = if let View::Stuck(family) = view {
         Some(family)
     } else {
@@ -305,6 +272,15 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         let ms = now.as_millis() as u64;
         data.now = seconds();
         state.borrow().clock.tick(now);
+        // An external installer already waiting when Finish gets a click
+        // must win before the pane attempts to start the new Dashboard.
+        if surface.book.installation() == crate::page::Installation::Finished
+            && updates.poll(root, &mut surface.book, false, &data.page, || {
+                follow.record(&window, &state.borrow(), &data, plug)
+            })
+        {
+            return Ok(0);
+        }
         dialogs.step(
             &window,
             &mut surface,
@@ -313,6 +289,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             &drawing,
             monitor.work,
         )?;
+        dialogs.edit_menu();
         let mut actions = vec![];
         let mut batch = std::mem::take(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();
@@ -365,7 +342,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                             rebuild = true
                         }
                         if ask.row.is_some() {
-                            row = ask.row;
+                            data.queued_row = ask.row;
                             data.after_change()
                         }
                     }
@@ -397,7 +374,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                         continue;
                     }
                     let target = {
-                        let s = state.borrow();
+                        let mut s = state.borrow_mut();
                         let id = match &event {
                             Event::Pointer(
                                 ui::window::Pointer::Down { at, .. }
@@ -406,7 +383,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                             ) => s.shell.tree.at(*at),
                             _ => s.router.focus,
                         };
-                        id.and_then(|id| s.shell.nodes.key(id))
+                        id.and_then(|id| s.shell.nodes.aim(id))
                     };
                     if surface.route(&mut state.borrow_mut(), &data, &event, target) {
                         repaint = true;
@@ -457,7 +434,11 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                 continue;
             }
             if let Read::Page(id) = read {
-                surface.book.reply(id, answer, &mut data);
+                if id == 0 {
+                    surface.book.words(plug, &mut data, &locale, answer, ms);
+                } else {
+                    surface.book.reply(id, answer, &mut data);
+                }
                 if std::mem::take(&mut surface.book.look_changed)
                     && let Some(map) = &data.observed
                 {
@@ -468,9 +449,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             data.complete(read, answer, ms);
             if read == Read::Dashboard {
                 plug.snapshot(data.snapshot.as_ref());
-                if data.page == "pending" && data.snapshot.is_some() {
-                    data.row_request = row.take()
-                }
+                surface.book.snapshot_changed(&data);
             }
             if read == Read::Observe
                 && let Some(map) = &data.observed
@@ -487,6 +466,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                 data.editors_ready();
             }
         }
+        follow.motion(&mut quiet, &state.borrow().clock);
         for page in completed.take() {
             surface.book.deliver(page, Message::Tick, &data);
             repaint = true;
@@ -494,6 +474,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         if now >= tick {
             surface.book.send(Message::Tick, &data)
         }
+        surface.book.edition_turn(plug, &mut data, &locale);
         surface.book.flush(&mut data, ms);
         if let Some(on) = surface.book.capture.take() {
             capture(&window, &mail, on)
@@ -510,7 +491,9 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             note = surface.book.note();
             rebuild = true
         }
-        if let Some(next) = follow.start(&window, &state.borrow(), &data, plug) {
+        if !plug.hold_reopen()
+            && let Some(next) = follow.start(&window, &state.borrow(), &data, plug)
+        {
             handoff = Some(next);
             hold = Some(window.hold_input());
             continue;
@@ -547,6 +530,14 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             surface.commands = COMMANDS.map(|b| window.word(b).unwrap_or_default());
             let changed = surface.book.current() != Some(data.page.as_str());
             surface.rebuild(&mut s, &data, hero);
+            if let Some(name) = focus_later
+                && surface.book.tabs_ready()
+            {
+                if request.page.as_deref().is_none_or(|page| page == data.page) {
+                    s.focus_page(name, By::Keyboard);
+                }
+                focus_later = None;
+            }
             if changed {
                 surface.book.send(Message::Shown, &data);
             }
@@ -574,7 +565,8 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         }
         let arrival_wait = arrival.update(&mut s, &surface, &data);
         surface.contents(&mut s, &data);
-        repaint |= s.shell.tree.dirty();
+        let visible = first || window.seen();
+        repaint |= s.damage(visible);
         let tip_wait = s.shell.nodes.deadline(&s.clock);
         if tip_wait == Some(Duration::ZERO) {
             s.shell.tree.change_all(Change::Look);
@@ -593,7 +585,6 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         } else {
             Cursor::Arrow
         };
-        let visible = first || window.seen();
         if visible {
             floats.update(
                 &window,
@@ -654,7 +645,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         if !mail.borrow().0.is_empty() {
             continue;
         }
-        let mut wait = tick.saturating_sub(start.elapsed());
+        let mut wait = data.wait(tick, start.elapsed());
         if let Some(deadline) = arrival_wait {
             wait = wait.min(deadline)
         }

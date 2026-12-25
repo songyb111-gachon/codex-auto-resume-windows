@@ -227,7 +227,10 @@ impl View {
                     ..
                 }) => {
                     self.tree.change::<Combo>(id, |field| {
-                        field.close(c, false);
+                        field.close(
+                            c,
+                            matches!(event,Event::Key(k) if !k.held.alt && !k.held.control),
+                        );
                         Some(Change::Look)
                     });
                     self.update_list();

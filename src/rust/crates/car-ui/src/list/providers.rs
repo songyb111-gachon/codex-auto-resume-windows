@@ -26,6 +26,11 @@ pub enum Part {
     Drop,
     Choice(usize),
 }
+/// The visible row label appended to the accessible name of its buttons.
+/// A row can keep short button captions even when names must stand alone.
+pub struct ButtonContext(pub String);
+impl Widget for ButtonContext {}
+
 #[derive(Default)]
 pub struct Providers {
     next: u64,
@@ -159,6 +164,12 @@ impl Providers {
         for index in 0..nodes.len() {
             let owner = nodes[index].key;
             let id = NodeId::of(owner);
+            if nodes[index].said.role == Role::Button
+                && let Some(context) = tree.holder(id).and_then(|p| tree.get::<ButtonContext>(p))
+            {
+                let said = &mut nodes[index].said;
+                said.name = format!("{} {}", said.name, context.0).into();
+            }
             let at = Where {
                 clock,
                 scale,

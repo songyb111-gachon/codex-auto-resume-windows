@@ -35,6 +35,12 @@ const WM_NCUAHDRAWFRAME: u32 = 0x00AF;
 impl Procedure for Inner {
     fn message(&self, window: HWND, message: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
         self.window.set(window);
+        // Before anyone is told: no other thread is to be answered that a window which ends was woken.
+        if message == WM_DESTROY
+            && let Some(waker) = self.waker.take()
+        {
+            waker.end();
+        }
         let answered = self.modal(message, w, l).or_else(|| {
             self.by_others(message, w, l)
                 .or_else(|| self.answer(window, message, w, l))
@@ -99,12 +105,6 @@ impl Inner {
             UNCOVERED => {
                 self.see(Unseen::Covered, false);
                 return DONE;
-            }
-            WM_DESTROY => {
-                if let Some(waker) = self.waker.borrow_mut().take() {
-                    waker.end();
-                }
-                return None;
             }
             WM_COPYDATA => {
                 // SAFETY: the message's own parameter, while it is answered.
@@ -333,16 +333,17 @@ impl Inner {
             return DONE;
         }
         // SAFETY: whichever of its two structures Windows hands this message, a rectangle is first, to be changed until
-        // it is answered.
-        let rect = unsafe { &mut *(l.0 as *mut RECT) };
-        let whole = from_rect(rect);
+        // it is answered. Windows writes it too, so no reference to it is kept over the call.
+        let read = || unsafe { *(l.0 as *const RECT) };
+        let whole = from_rect(&read());
         let answer = default(window, WM_NCCALCSIZE, w, l);
         let maximised = stance(window) == Stance::Maximised;
-        let mut area = client(whole, from_rect(rect), maximised);
+        let mut area = client(whole, from_rect(&read()), maximised);
         if maximised && let Some(monitor) = Screens::now().of(whole) {
             area = Bars::of(monitor.whole).left_free(area, monitor.whole);
         }
-        *rect = to_rect(area);
+        // SAFETY: as above.
+        unsafe { *(l.0 as *mut RECT) = to_rect(area) };
         Some(answer)
     }
 

@@ -70,6 +70,11 @@ fn handle<T: Control>(shell: &mut Shell, id: NodeId, clock: &Clock, input: Input
     clicked
 }
 
+fn enabled(s: &Shell, id: NodeId) -> bool {
+    s.tree
+        .get::<Spoken<Button>>(id)
+        .is_none_or(|b| b.0.touch().ability() == car_ui::controls::Ability::Ready)
+}
 fn action(s: &Shell, id: NodeId) -> Option<Action> {
     if let Some(i) = s.tabs.iter().position(|&n| n == id) {
         return Some(Action::Page(s.names[i]));
@@ -143,9 +148,10 @@ impl BusyHold {
 
 impl Router {
     pub fn focus(&mut self, s: &mut Shell, clock: &Clock, id: NodeId, by: By) {
-        if !s.tabs.contains(&id)
-            && !s.nodes.stops.contains(&id)
-            && !s.footer.is_some_and(|f| f.contains(&id))
+        if !enabled(s, id)
+            || !s.tabs.contains(&id)
+                && !s.nodes.stops.contains(&id)
+                && !s.footer.is_some_and(|f| f.contains(&id))
         {
             return;
         }
@@ -172,7 +178,7 @@ impl Router {
                 self.focus(s, clock, id, By::Keyboard);
                 None
             }
-            Act::Press | Act::Choose => action(s, id),
+            Act::Press | Act::Choose if enabled(s, id) => action(s, id),
             _ => None,
         }
     }
@@ -200,6 +206,7 @@ impl Router {
                 .copied()
                 .chain(s.nodes.stops.iter().copied())
                 .chain(s.footer.into_iter().flatten())
+                .filter(|&id| enabled(s, id))
                 .collect::<Vec<_>>();
             let len = stops.len();
             let next = self
@@ -353,6 +360,9 @@ impl Router {
                 ..
             }) => {
                 let id = s.tree.at(at)?;
+                if !enabled(s, id) {
+                    return None;
+                }
                 if action(s, id)? != Action::Pill {
                     self.capture = Some(id)
                 }

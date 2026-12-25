@@ -22,6 +22,7 @@ pub(crate) struct Slot<T> {
     pub size: (i64, i64),
     id: Option<Value>,
     key: String,
+    clicked: bool,
     replaced: bool,
     pushed: bool,
 }
@@ -41,9 +42,19 @@ impl<T> Slot<T> {
             size,
             id: Some(get(notice, "id").clone()),
             key: text(notice, "key").into(),
+            clicked: false,
             replaced: false,
             pushed: false,
         }
+    }
+    pub fn take_click(&mut self, now: f64) -> bool {
+        // Retirement can precede dispatch of the last release on this card.
+        if std::mem::replace(&mut self.clicked, true) {
+            return false;
+        }
+        self.seen = true;
+        let _ = self.motion.retire(now, false);
+        true
     }
     fn living(&self) -> bool {
         !matches!(self.motion.phase, "exit" | "gone")

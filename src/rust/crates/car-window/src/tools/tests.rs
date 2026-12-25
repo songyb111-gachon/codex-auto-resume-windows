@@ -304,3 +304,133 @@ fn taking_words_away_also_works_after_waiting() {
         Some(Effect::Call("unpostpone", _, Work::Action))
     ));
 }
+
+#[test]
+fn the_progress_card_lasts_until_the_finished_page_yields_to_another_installer() {
+    struct Job(Installation);
+    impl Pane for Job {
+        fn installation(&self) -> Installation {
+            self.0
+        }
+        fn finish(&mut self, _: ResultOf, _: &Data, _: &mut Vec<Effect>) {
+            self.0 = match self.0 {
+                Installation::Idle => Installation::Running,
+                Installation::Running => Installation::Finished,
+                Installation::Finished => panic!("must not launch another Dashboard"),
+            }
+        }
+        fn reopen(&self) -> bool {
+            true
+        }
+        fn build(&mut self, _: &Typesetter, _: Measuring<'_>, _: Room, _: &Skin) -> Drawn<Dialog> {
+            unreachable!()
+        }
+        fn turn(&mut self, _: &mut Turn<'_>) {
+            unreachable!()
+        }
+    }
+    let mut t = Tools::default();
+    let mut out = vec![];
+    t.open("versions", Job(Installation::Idle), &mut out);
+    let answer = |t: &mut Tools, out: &mut Vec<Effect>| {
+        out.clear();
+        t.receive(
+            Message::Answered("versions", ResultOf::Dialog(Outcome::Done, None)),
+            &Data::new(),
+            out,
+        );
+    };
+    answer(&mut t, &mut out);
+    assert!(matches!(
+        out.as_slice(),
+        [Effect::Version(VersionFact::Installing), Effect::Ask(..)]
+    ));
+    assert!(t.working());
+    t.dismiss_finish();
+    answer(&mut t, &mut out);
+    assert!(matches!(out.as_slice(), [Effect::Ask(..)]));
+    t.dismiss_finish();
+    answer(&mut t, &mut out);
+    assert!(!t.working());
+    assert!(matches!(
+        out.as_slice(),
+        [Effect::Version(VersionFact::Restore)]
+    ));
+}
+
+#[test]
+fn provider_writes_the_edit_and_a_save_press_reaches_the_pane_once() {
+    use car_ui::access::Act;
+    let mut h = Harness::default();
+    let mut draft = Draft::new(
+        &Words {
+            locale: "en",
+            data: &h.data,
+        },
+        "once_words",
+        &row(),
+    )
+    .unwrap();
+    let mut d = build(&mut draft);
+    let editor = d.focus.unwrap();
+    let save = d
+        .stops()
+        .into_iter()
+        .find(|&id| Some(id) != d.cancel && d.tree.get::<form::Face>(id).is_some())
+        .unwrap();
+    for (id, act) in [(editor, Act::Write("example".into())), (save, Act::Press)] {
+        assert!(form::access(
+            &mut d,
+            &mut h.input,
+            &crate::page::DialogAction {
+                id,
+                act,
+                part: None
+            }
+        ));
+    }
+    let click = h.input.route(
+        &mut d,
+        None,
+        &mut CopySink(&mut h.clip),
+        std::time::Duration::ZERO,
+    );
+    assert_eq!(click, Some(save));
+    h.step(&mut draft, &mut d, 0, click, None);
+    assert_eq!(text(&args(&h.one("save")), "text"), Some("example"));
+    assert!(
+        h.input
+            .route(
+                &mut d,
+                None,
+                &mut CopySink(&mut h.clip),
+                std::time::Duration::ZERO
+            )
+            .is_none()
+    );
+}
+#[test]
+fn the_shell_consumes_the_recorded_versions_handover_once() {
+    let recorded= r#"{"listing":"version: 0.6.24 standard offered newer,release,kept\nversions: listed 0.6.23 standard - v0.6.2 v0.6.11-alpha","selected":0,"phase":"finished","lines":"pick: offered newer,release,kept\npick: handover 0.6.24 standard 0","code":17}"#.parse().unwrap();
+    let mut tools = Tools::default();
+    let mut out = vec![];
+    tools.open(
+        "versions",
+        crate::versions::recorded("en", &recorded).unwrap(),
+        &mut out,
+    );
+    out.clear();
+    assert!(tools.installation() == Installation::Finished);
+    for _ in 0..2 {
+        tools.receive(
+            Message::Answered("versions", ResultOf::Dialog(Outcome::Accept, None)),
+            &Data::new(),
+            &mut out,
+        );
+    }
+    assert!(matches!(
+        out.as_slice(),
+        [Effect::Finish(crate::page::Finish::HandedOver)]
+    ));
+    assert!(!crate::versions::take_close());
+}

@@ -197,6 +197,21 @@ pub(super) struct Model {
     busy: Vec<(Busy, bool)>,
 }
 impl Model {
+    pub fn display_snapshot(&mut self, v: &Value) -> bool {
+        if !self.snapshot(v) {
+            return false;
+        }
+        // A completed, failed read withdraws the last status. Never turn
+        // an unanswered request into an empty popup.
+        if let Some(field) = self.field.as_mut()
+            && field.read
+            && field.view.is_none()
+        {
+            field.view = PopupView::read(Value::Object(Default::default()));
+            field.menus.clear();
+        }
+        true
+    }
     pub fn snapshot(&mut self, v: &Value) -> bool {
         let Some(field) = PopupField::read(v.clone()) else {
             return false;

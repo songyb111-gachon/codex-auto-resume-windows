@@ -29,6 +29,67 @@ pub fn system32_only() -> bool {
     }
 }
 
+/// Read the filesystem's spelling, including any available 8.3 aliases.
+pub fn short_path(path: &std::path::Path) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+    let name = windows::core::HSTRING::from(path.as_os_str());
+    let mut buf = vec![0; 32768];
+    // SAFETY: the binding passes the buffer's size, and name is terminated.
+    let n = unsafe { GetShortPathNameW(&name, Some(&mut buf)) } as usize;
+    (n > 0 && n < buf.len()).then(|| std::ffi::OsString::from_wide(&buf[..n]).into())
+}
+/// Release only the still-matching answer. Read and mark for deletion on
+/// one exclusive handle so a later setup's replacement cannot be removed.
+pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> {
+    use std::{
+        io::Read,
+        os::windows::{
+            fs::{MetadataExt, OpenOptionsExt},
+            io::AsRawHandle,
+        },
+    };
+    use windows::Win32::{
+        Foundation::{GENERIC_READ, HANDLE},
+        Storage::FileSystem::{
+            DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO,
+            FILE_FLAG_OPEN_REPARSE_POINT, FileDispositionInfo, SetFileInformationByHandle,
+        },
+    };
+    if token.len() != 32
+        || !token
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
+        return Ok(());
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .access_mode(GENERIC_READ.0 | DELETE.0)
+        .read(true)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(home.join(".setup-claim"))?;
+    let m = file.metadata()?;
+    if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 || m.len() != 32 {
+        return Ok(());
+    }
+    let mut bytes = [0; 32];
+    file.read_exact(&mut bytes)?;
+    if bytes == token.as_bytes() {
+        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+        // SAFETY: file owns this exclusive handle and info is the exact
+        // FileDispositionInfo layout for the duration of the call.
+        unsafe {
+            SetFileInformationByHandle(
+                HANDLE(file.as_raw_handle()),
+                FileDispositionInfo,
+                std::ptr::from_ref(&info).cast(),
+                size_of_val(&info) as u32,
+            )
+        }?;
+    }
+    Ok(())
+}
 pub fn system_cmd() -> std::io::Result<PathBuf> {
     Ok(system_directory()?.join("cmd.exe"))
 }

@@ -18,7 +18,7 @@ use std::os::windows::io::{AsRawHandle, BorrowedHandle};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WAIT_FAILED, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostMessageW, PostQuitMessage, QS_ALLINPUT, TranslateMessage, WM_QUIT,
@@ -85,7 +85,7 @@ pub fn rest(until: Until<'_>) {
         }
     };
     // SAFETY: the handles are borrowed until the call returns.
-    unsafe {
+    let ended = unsafe {
         MsgWaitForMultipleObjectsEx(
             Some(&handles[..count]),
             time,
@@ -93,6 +93,10 @@ pub fn rest(until: Until<'_>) {
             MWMO_INPUTAVAILABLE,
         )
     };
+    if ended == WAIT_FAILED {
+        // A handle nobody can wait for: a frame's time, or the loop would turn without rest.
+        std::thread::sleep(FRAME);
+    }
 }
 
 /// Never less than asked for, or a loop that waits for a moment turns without end before it.

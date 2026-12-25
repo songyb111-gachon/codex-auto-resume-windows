@@ -32,6 +32,47 @@ pub(super) fn resolve(
     access::perform(tree, clock, request).map(|(id, a)| (id, a, None))
 }
 impl Scene {
+    pub(super) fn open_focus<'a>(&mut self, request: &'a Request, data: &Data) -> Option<&'a str> {
+        let target = request
+            .focus
+            .as_deref()
+            .and_then(|s| s.strip_prefix("page."))
+            .unwrap_or(&data.page);
+        let delayed = data.extra_pages.contains(&target) && !self.shell.names.contains(&target);
+        self.focus_page(if delayed { &data.page } else { target }, By::Pointer);
+        if let Some(id) = request
+            .focus
+            .as_deref()
+            .and_then(|key| self.shell.nodes.id(key))
+        {
+            self.router
+                .focus(&mut self.shell, &self.clock, id, By::Keyboard);
+        }
+        if let Some([restore, save]) = self.shell.footer
+            && let Some(which @ ("restore" | "save")) = request.focus.as_deref()
+        {
+            self.router.focus(
+                &mut self.shell,
+                &self.clock,
+                if which == "restore" { restore } else { save },
+                By::Keyboard,
+            );
+        }
+
+        if delayed {
+            request.focus.as_deref()?.strip_prefix("page.")
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn damage(&mut self, visible: bool) -> bool {
+        let dirty = self.shell.tree.dirty();
+        if dirty && !visible {
+            self.shell.tree.change_all(Change::Look)
+        }
+        dirty
+    }
     pub(super) fn read(&self) -> (Vec<access::Node<'_>>, Option<access::Key>) {
         self.providers.borrow_mut().read(
             &self.shell.tree,
@@ -57,12 +98,15 @@ impl Scene {
         data: &Data,
     ) -> Option<Action> {
         let (id, act, part) = resolve(&self.providers, &mut self.shell.tree, &self.clock, request)?;
-        if let Some(key) = self.shell.nodes.key(id)
+        if let Some(key) = self.shell.nodes.aim(id)
             && !self.shell.nodes.buttons.contains(&id)
         {
             let sh = &mut self.shell;
             surface.book.perform(
-                Message::Access(key, act.clone(), part.clone()),
+                match &part {
+                    Some(target) => Message::Virtual(key, act.clone(), target.clone()),
+                    None => Message::Access(key, act.clone()),
+                },
                 &mut crate::page::View {
                     tree: &mut sh.tree,
                     host: sh.page,
@@ -148,7 +192,13 @@ impl Surface<'_> {
         // Retain the previous selection curve across a switch.
         if next.room == s.shell.room {
             for (i, &id) in next.tabs.iter().enumerate() {
-                if let Some(old) = s.shell.tree.get::<Spoken<Tab>>(s.shell.tabs[i]) {
+                if let Some(old) = s
+                    .shell
+                    .tabs
+                    .get(i)
+                    .filter(|_| s.shell.names[i] == next.names[i])
+                    .and_then(|&id| s.shell.tree.get::<Spoken<Tab>>(id))
+                {
                     next.tree.change::<Spoken<Tab>>(id, |tab| {
                         tab.0 = old.0.clone();
                         tab.0.set_chosen(&s.clock, next.names[i] == data.page)
@@ -198,6 +248,15 @@ impl Surface<'_> {
             },
         )
     }
+    pub(super) fn initial_focus(&mut self, initial: &mut Scene, key: Option<&str>) {
+        if let Some(id) = key.and_then(|key| initial.shell.nodes.id(key)) {
+            initial
+                .router
+                .focus(&mut initial.shell, &initial.clock, id, By::Keyboard);
+        } else if let Some(name) = key.filter(|s| s.starts_with("setting.")) {
+            self.book.reopen_focus = Some(name.to_owned());
+        }
+    }
     pub(super) fn contents(&mut self, s: &mut Scene, data: &Data) {
         let shell = &mut s.shell;
         shell.nodes.focused = s.router.focus;
@@ -236,6 +295,27 @@ impl Surface<'_> {
                 .change::<Spoken<car_ui::controls::pill::Pill>>(id, |p| {
                     p.0.follow(&s.clock, theme, self.egg_day)
                 });
+        }
+        if self.book.reopen_focus.is_some() {
+            let waiting = data.page == "settings"
+                && shell
+                    .tabs
+                    .iter()
+                    .zip(&shell.names)
+                    .any(|(&id, &name)| name == "settings" && s.router.focus == Some(id));
+            if !waiting {
+                self.book.reopen_focus = None;
+            } else if data.settings.is_some()
+                && let Some(key) = self.book.reopen_focus.take()
+                && let Some(id) = shell.nodes.id(&key)
+            {
+                s.router.focus(shell, &s.clock, id, By::Keyboard);
+            }
+        }
+        if let Some(id) = shell.nodes.focused
+            && s.router.focus != Some(id)
+        {
+            s.router.focus(shell, &s.clock, id, By::Keyboard);
         }
         if s.router
             .focus

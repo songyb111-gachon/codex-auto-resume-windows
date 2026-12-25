@@ -127,6 +127,59 @@ pub fn own_tree(child: &mut crate::spawn::Child) -> std::io::Result<Tree> {
     made
 }
 
+/// A Dashboard helper can start the watcher at any point. It must never be
+/// assigned to a kill-on-close job, even temporarily. ChildTree.End kills
+/// only on cancellation and stops descent at either watcher image.
+pub fn resume_bridge(child: &mut crate::spawn::Child) -> std::io::Result<()> {
+    resume(HANDLE(child.as_raw_handle())).inspect_err(|_| {
+        let _ = child.kill();
+    })
+}
+
+fn spared(image: &str) -> bool {
+    image.eq_ignore_ascii_case("CodexAutoResume.exe")
+        || image.eq_ignore_ascii_case(crate::startup::BUNDLED_PYTHONW[1])
+}
+
+pub fn end_bridge(child: &mut crate::spawn::Child) {
+    use windows::Win32::System::Threading::{PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE};
+    let born = win::process_created(HANDLE(child.as_raw_handle()));
+    let root = child.id();
+    let table = crate::kernel::toolhelp();
+    let _ = child.kill();
+    let Some(born) = born else { return };
+    let mut parents = vec![(root, born)];
+    let mut seen = std::collections::HashSet::from([root]);
+    while let Some((parent, start)) = parents.pop() {
+        for &(pid, ppid, ref image) in &table {
+            if ppid != parent || spared(image) || !seen.insert(pid) {
+                continue;
+            }
+            // Check times and terminate on the same handle. A PID can have
+            // changed owners since the snapshot, including to a watcher.
+            let rights = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE;
+            let Some(handle) = win::open_process(rights.0, pid) else {
+                continue;
+            };
+            let Some(created) = win::process_created(handle.raw()).filter(|&t| t >= start) else {
+                continue;
+            };
+            let Some(path) = crate::kernel::image_of(handle.raw(), 32768) else {
+                continue;
+            };
+            if !path
+                .rsplit(['\\', '/'])
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case(image))
+            {
+                continue;
+            }
+            let _ = win::terminate(handle.raw(), 1);
+            parents.push((pid, created));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -31,8 +31,32 @@ pub struct State {
     pub saying: Option<Key>,
     pub chat_note: bool,
     pub saved: Option<String>,
+    pub composing: RefCell<std::rc::Weak<RefCell<crate::editor::Draft>>>,
+}
+pub fn add_conversation(names: &mut Vec<(String, String)>, (id, mut name): (String, String)) {
+    if names.iter().any(|p| p.0 == id) {
+        return;
+    }
+    if names.iter().any(|(other, label)| {
+        *label == name
+            || other
+                .get(..8)
+                .is_some_and(|prefix| *label == format!("{name} ({prefix})"))
+    }) && let Some(prefix) = id.get(..8)
+    {
+        name += &format!(" ({prefix})");
+    }
+    names.push((id, name))
 }
 impl State {
+    pub fn composing(&self) -> bool {
+        self.composing.borrow().upgrade().is_some()
+    }
+    pub fn track(&self, editor: &Option<crate::editor::Editor>) {
+        if let Some(editor) = editor {
+            *self.composing.borrow_mut() = Rc::downgrade(&editor.draft);
+        }
+    }
     pub fn name(&self, id: &str) -> String {
         self.names
             .iter()
@@ -44,9 +68,7 @@ impl State {
         if !self.picked.iter().any(|p| p.0 == pair.0) {
             self.picked.push(pair.clone())
         }
-        if !self.names.iter().any(|p| p.0 == pair.0) {
-            self.names.push(pair)
-        }
+        add_conversation(&mut self.names, pair);
     }
     pub fn snapshot(&mut self, s: Option<&Dashboard>) {
         self.status = s

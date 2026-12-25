@@ -103,6 +103,13 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     Ok(connection)
 }
 
+/// Give back the pages `connection` holds and nobody reads now, its attached files' too: what stays is its schema.
+/// The next statement reads the pages it needs again, from Windows' own file cache. No answer depends on it.
+pub fn rest(connection: &Connection) {
+    // Memory that cannot be given back stays until the next try or the close.
+    let _ = connection.release_memory();
+}
+
 /// How a store is opened (`Store(state_dir, migrate=..., check=..., clock=...)`).
 pub struct Options {
     /// Only the watcher, or a caller holding its mutex, may upgrade an older schema.
@@ -276,6 +283,14 @@ impl Store {
             self.record_sql = sql;
         }
         Ok(())
+    }
+
+    /// Between two ticks: the watcher holds one connection for its whole life, so without this its page cache would
+    /// stay as large as the state it has read, up to [`CACHE_SIZE_KIB`] ([`rest`]).
+    pub fn rest(&self) {
+        if let Some(connection) = &self.connection {
+            rest(connection)
+        }
     }
 
     /// `close()`.

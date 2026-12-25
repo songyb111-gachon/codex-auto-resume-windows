@@ -36,7 +36,6 @@ pub struct Draft {
     pub had_images: bool,
     pub limits: Map,
     pub error: String,
-    pub generation: Value,
     pub next: Option<Step>,
 }
 #[derive(Clone, Copy)]
@@ -120,7 +119,6 @@ impl Draft {
             images,
             limits: object(prompts, "limits").cloned().unwrap_or_default(),
             error: String::new(),
-            generation: c.generation(),
             next: None,
         })
     }
@@ -166,7 +164,7 @@ impl Draft {
     pub fn ready(&self) -> bool {
         !self.words.trim().is_empty() && !self.thread.is_empty()
     }
-    pub fn command(&self, now: f64) -> Option<(Key, Map)> {
+    pub fn command(&self, now: f64, generation: Value) -> Option<(Key, Map)> {
         if !self.ready() {
             return None;
         }
@@ -181,7 +179,7 @@ impl Draft {
             if !self.steer || self.id.is_some() {
                 return None;
             }
-            a.insert("generation".into(), self.generation.clone());
+            a.insert("generation".into(), generation);
             return Some(("advanced-steer", a));
         }
         match self.trigger.as_str() {
@@ -214,7 +212,7 @@ impl Draft {
                 Value::Array(self.images.iter().cloned().map(Value::Object).collect()),
             );
         }
-        a.insert("generation".into(), self.generation.clone());
+        a.insert("generation".into(), generation);
         Some((
             if self.id.is_some() {
                 "advanced-prompt-edit"
@@ -319,16 +317,21 @@ impl Editor {
                         self.draft.borrow_mut().error.clear();
                         self.show(c, out)
                     }
-                    None if matches!(answer, ResultOf::Dialog(Outcome::Accept, _))
-                        && !d.busy.waiting()
-                        && self.pending.is_none()
-                        && !c.list.is_empty() =>
-                    {
-                        let Some((cmd, args)) = self.draft.borrow().command(d.now) else {
-                            return Finish::Closed;
+                    None if matches!(answer, ResultOf::Dialog(Outcome::Accept, _)) => {
+                        if self.pending.is_some() {
+                            return Finish::Open;
+                        }
+                        let command = if d.busy.waiting() || c.list.is_empty() {
+                            None
+                        } else {
+                            self.draft.borrow().command(d.now, c.generation())
                         };
-                        self.pending = Some(cmd);
-                        out.push(call(cmd, args, true))
+                        if let Some((cmd, args)) = command {
+                            self.pending = Some(cmd);
+                            out.push(call(cmd, args, true))
+                        } else {
+                            self.show(c, out)
+                        }
                     }
                     _ => return Finish::Closed,
                 }
@@ -348,9 +351,7 @@ impl Editor {
                     }
                     let mut draft = self.draft.borrow_mut();
                     draft.thread = pair.0.clone();
-                    if !draft.names.iter().any(|p| p.0 == pair.0) {
-                        draft.names.push(pair)
-                    }
+                    crate::lists::add_conversation(&mut draft.names, pair);
                 }
                 self.show(c, out)
             }

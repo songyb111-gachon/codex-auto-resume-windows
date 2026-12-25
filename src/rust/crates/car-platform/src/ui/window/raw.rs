@@ -29,6 +29,7 @@ pub enum Class {
     Main,
     /// Everything beside one: dialogs, the edge, the surfaces of the notification area. Never found by that name.
     Beside,
+    Probe,
 }
 
 #[test]
@@ -54,12 +55,13 @@ impl Class {
         match self {
             Class::Main => w!("WindowsForms10.CodexAutoResume.Window"),
             Class::Beside => w!("CodexAutoResume.Beside"),
+            Class::Probe => w!("CarOpening.Hidden"),
         }
     }
 
     /// Registers it, once for the process; it stays for as long as the process does.
     fn register(self) -> Drawn<HINSTANCE> {
-        static MADE: [OnceLock<Result<(), DrawError>>; 2] = [OnceLock::new(), OnceLock::new()];
+        static MADE: [OnceLock<Result<(), DrawError>>; 3] = [const { OnceLock::new() }; 3];
         // SAFETY: the program's own module, which is never unloaded while it runs.
         let module = unsafe { GetModuleHandleW(None) }.step("GetModuleHandleW")?;
         MADE[self as usize]
@@ -193,6 +195,18 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
         }));
         None
     });
+    if message == WM_NCDESTROY {
+        // Whatever became of the answer: this is the last message, and nobody comes back for the box.
+        let _ = catch_unwind(|| {
+            // SAFETY: the box of the first message, taken back once: the word is null afterwards and no message follows.
+            unsafe {
+                let kept = SetWindowLongPtrW(window, GWLP_USERDATA, 0) as *mut Held;
+                if !kept.is_null() {
+                    drop(Box::from_raw(kept));
+                }
+            }
+        });
+    }
     answered.unwrap_or_else(|| default(window, message, w, l))
 }
 
@@ -227,15 +241,5 @@ fn answer(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
     // A share of its own for the time of this message: a window may be dropped inside one.
     // SAFETY: Windows calls a window's procedure on its thread.
     let held = unsafe { held(window) }?;
-    let answered = held.message(window, message, w, l);
-    if message == WM_NCDESTROY {
-        // SAFETY: the box of the first message, taken back once: the word is null afterwards and no message follows.
-        unsafe {
-            let kept = SetWindowLongPtrW(window, GWLP_USERDATA, 0) as *mut Held;
-            if !kept.is_null() {
-                drop(Box::from_raw(kept));
-            }
-        }
-    }
-    answered
+    held.message(window, message, w, l)
 }

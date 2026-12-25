@@ -61,7 +61,10 @@ impl Features {
         answers: &Answers,
     ) -> Result<Self, String> {
         let mut f = Self::default();
+        // Rehearse the same available commands without a clipboard writer.
+        f.remote.private_copy = Some(|_| false);
         f.c.locale = locale.into();
+        f.c.preference = preference(d);
         f.c.requested = frame.text("capability").map(String::from);
         let mut next = vec![];
         f.refresh(&mut next);
@@ -166,6 +169,14 @@ impl Features {
         }
         self.reveal = true;
         self.update(v);
+        // AdvancedRender chooses the row without scrolling the list.
+        if let Some(id) = v.nodes.id(crate::frame::LIST) {
+            let place = crate::frame::at(v, id);
+            v.tree.change::<car_ui::list::List>(id, |list| {
+                list.show(place, 0);
+                Some(car_ui::tree::Change::Look)
+            });
+        }
         let scroll = v.nodes.scroll.ok_or("no scroll panel")?;
         if let Some(show) = frame.text("show") {
             let (k, lead) = match show {
@@ -193,6 +204,29 @@ impl Features {
         Ok(())
     }
 }
+impl crate::Advanced {
+    /// Create one edition per form. Resolve the tab in the job's language
+    /// before the shell asks the edition to measure it.
+    pub fn job(d: &Data, a: &Answers, locale: &str) -> Box<dyn car_window::plug::WindowPlug> {
+        let c = Catalog {
+            locale: locale.into(),
+            preference: preference(d),
+            ..Default::default()
+        };
+        let Effect::Call(k, request, _) = call("advanced-words", c.locale_args(None), false) else {
+            unreachable!()
+        };
+        let arg = request.argument.parse().expect("serialized locale");
+        let response = a.ask(k, Some(&arg));
+        let plug = Self::default();
+        if let Ok(Value::Object(words)) = json::from_str(&response["result"]["words"].to_string()) {
+            use car_window::plug::WindowPlug;
+            plug.adopt_catalog(locale, &words);
+        }
+        Box::new(plug)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -162,3 +162,58 @@ fn render_reads_only_canned_answers_and_releases_the_overlay() {
         }
     })
 }
+
+#[test]
+fn mend_unmounted_reply_extends_only_events_and_only_once() {
+    use crate::{actions::tests::mount, data::Read, page::Message};
+    use car_ui::access::Act;
+    struct Detail(Cell<usize>);
+    impl WindowPlug for Detail {
+        fn timeline_line(&self, _: &PendingRow, text: &mut String) {
+            self.0.set(self.0.get() + 1);
+            text.push('!')
+        }
+    }
+    matrix(false, |layout, setter, skin| {
+        for (page, key) in [
+            ("pending", "pending.timeline"),
+            ("history", "history.timeline"),
+        ] {
+            let mut d = data(page);
+            let mut b = Book::default();
+            let mut s = mount(layout, &d, &mut b);
+            let row = list(&s).rows()[0].key.clone();
+            b.perform(
+                Message::Virtual(
+                    "records",
+                    Act::Choose,
+                    car_ui::list::providers::Part::Row(row),
+                ),
+                &mut view(&mut s, &d, layout),
+            );
+            b.send(Message::Press(key), &d);
+            b.flush(&mut d, 0);
+            let (Read::Page(id), call) = d.drain().pop().expect("request") else {
+                panic!()
+            };
+            assert_eq!(call.command, "timeline");
+            d.show("overview", 0);
+            let mut s = mount(layout, &d, &mut b);
+            let result = map(
+                r#"{"ok":true,"result":{"events":[{"code":"detected"},{"code":"claim"}],"receipts":[{"kind":"seen"}]}}"#,
+            );
+            b.reply(id, Ok(Reply::read(Value::Object(result)).unwrap()), &mut d);
+            b.flush(&mut d, 1);
+            let detail = Detail(Cell::new(0));
+            let mut v = view(&mut s, &d, layout);
+            v.plug = &detail;
+            b.update(&mut v);
+            b.update(&mut v);
+            let (_, _, Ask::Dialog(make)) = b.next_dialog(&detail).unwrap() else {
+                panic!()
+            };
+            let _ = make(setter, layout.measure, layout.room, skin).unwrap();
+            assert_eq!(detail.0.get(), 2, "{page}");
+        }
+    });
+}

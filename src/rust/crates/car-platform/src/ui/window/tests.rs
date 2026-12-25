@@ -448,6 +448,46 @@ fn a_surface_takes_no_keyboard_and_a_new_window_is_not_painted_by_windows() {
     assert_eq!(peer::cloaked(main.handle()), 0);
 }
 
+/// Fails at whatever it is told.
+struct Angry;
+impl modal::Observer for Angry {
+    fn notify(&self, _: bool, _: modal::Signal) {
+        panic!("a test's panic")
+    }
+    fn input(&self, _: &Event) -> bool {
+        false
+    }
+    fn fading(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
+fn a_window_whose_last_messages_fail_is_gone_all_the_same() {
+    let _alone = alone();
+    let (window, book) = made(Kind::Main, true);
+    let (waker, inner) = (window.waker(), Rc::downgrade(&window.inner));
+    let angry: Rc<dyn modal::Observer> = Rc::new(Angry);
+    window.observe(&angry, true);
+    drop(book);
+    // It is told once by the drop itself, whose panic is its caller's; what is held to here is what the messages leave.
+    assert!(catch_unwind(AssertUnwindSafe(|| drop(window))).is_err());
+    assert!(!waker.wake(), "nobody is woken any more");
+    assert_eq!(inner.strong_count(), 0, "nothing of it is kept");
+}
+
+#[test]
+fn a_handle_nobody_can_wait_for_does_not_turn_the_loop_without_rest() {
+    // SAFETY: a number that is no handle is only refused.
+    let none = unsafe { std::os::windows::io::BorrowedHandle::borrow_raw(0xDEAD0 as *mut _) };
+    let start = std::time::Instant::now();
+    for _ in 0..10 {
+        rest(Until::Frame(&[none]));
+    }
+    assert!(start.elapsed() > Duration::from_millis(50));
+}
+
 #[test]
 #[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_command_is_named_without_its_letter_and_its_keys() {

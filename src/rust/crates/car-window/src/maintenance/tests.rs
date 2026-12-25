@@ -587,3 +587,13 @@ fn maintenance_dialog_audit_questions_notes_notices_and_wait() {
     });
     assert!(planted)
 }
+
+#[test]
+fn mend_check_keeps_global_busy_through_live_read() {
+    let mut p = Page::new();
+    p.send(Message::Press("action.check_updates"));
+    p.send(Message::Tick);
+    assert!(p.work.working());
+    p.send(Message::Reply("live", golden("compatibility")));
+    assert!(!p.work.working());
+}

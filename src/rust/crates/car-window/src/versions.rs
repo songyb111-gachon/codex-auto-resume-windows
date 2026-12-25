@@ -421,6 +421,14 @@ impl Versions {
 }
 
 impl Pane for Versions {
+    fn installation(&self) -> crate::page::Installation {
+        use crate::page::Installation::*;
+        match self.phase {
+            Phase::Installing => Running,
+            Phase::Finished | Phase::Converted => Finished,
+            _ => Idle,
+        }
+    }
     fn build(
         &mut self,
         setter: &Typesetter,

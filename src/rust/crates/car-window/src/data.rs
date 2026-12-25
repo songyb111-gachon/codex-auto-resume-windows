@@ -136,8 +136,52 @@ impl Counts {
     }
 }
 
+/// The fabricated entries are local to this window and never enter a core snapshot.
+pub struct Demo {
+    pub(crate) pending: Option<Map>,
+    pub(crate) history: Map,
+    pub(crate) note: String,
+    pub(crate) select: Option<u64>,
+    until: f64,
+    gone: f64,
+}
+impl Demo {
+    pub(crate) fn new(result: &Map, d: &Data, locale: &str) -> Option<Self> {
+        use crate::display::{number, object, yes};
+        let mut pending = object(result, "pending")?.clone();
+        let mut history = object(result, "history")?.clone();
+        let seconds = number(result, "seconds").max(1.);
+        let until = d.now + seconds;
+        for (row, at) in [(&mut pending, "eligible_at"), (&mut history, "outcome_at")] {
+            row.insert("name".into(), d.word(locale, "demo.conversation").into());
+            row.insert("demo".into(), Value::Bool(true));
+            row.insert(at.into(), Value::Float(until));
+        }
+        let mut note = d.word(locale, "demo.started");
+        if !yes(result, "asked") {
+            note.push(' ');
+            note.push_str(&d.word(locale, "demo.no_card"));
+        }
+        Some(Self {
+            pending: Some(pending),
+            history,
+            note,
+            select: None,
+            until,
+            gone: d.now + 2. * seconds,
+        })
+    }
+    pub(crate) fn row(&self, pending: bool) -> Option<&Map> {
+        if pending {
+            self.pending.as_ref()
+        } else {
+            self.pending.is_none().then_some(&self.history)
+        }
+    }
+}
 #[derive(Default)]
 pub struct Data {
+    pub(crate) demo: Option<Demo>,
     /// The live shell's mailbox only. Offline pictures and tests have none.
     pub(crate) completed: Option<car_platform::ui::r#loop::Sender<crate::page::Key>>,
     pub now: f64,
@@ -146,7 +190,9 @@ pub struct Data {
     pub start_detail: Option<&'static str>,
     pub(crate) next_detail: Option<&'static str>,
     pub stuck: Option<String>,
+    pub(crate) queued_row: Option<String>,
     pub row_request: Option<String>,
+    pub(crate) row_generation: u64,
     pub extra_pages: Vec<crate::page::Key>,
     pub page: String,
     pub section: String,
@@ -171,6 +217,7 @@ pub struct Data {
     pub stats_wait: bool,
     pub compat_wait: bool,
     pub diagnostic_generation: u64,
+    pub(crate) power_generation: u64,
     ticks: u64,
     stamp: u64,
     editors: bool,
@@ -199,6 +246,22 @@ impl Data {
     }
     pub fn word(&self, locale: &str, key: &str) -> String {
         self.lookup(locale, key).unwrap_or_default()
+    }
+    pub(crate) fn demo_tick(&mut self) -> bool {
+        let Some(demo) = &mut self.demo else {
+            return false;
+        };
+        if demo.pending.is_some() && self.now >= demo.until {
+            demo.pending = None;
+            self.snapshot_revision += 1;
+            let follow = self.page == "pending" && self.snapshot.is_some();
+            demo.select = follow.then_some(self.snapshot_revision);
+            return follow;
+        } else if demo.pending.is_none() && self.now >= demo.gone {
+            self.demo = None;
+            self.snapshot_revision += 1;
+        }
+        false
     }
     /// RenderClock re-applies the already recorded snapshot at each new time.
     pub fn frame_time(&mut self, now: f64) {
@@ -312,6 +375,16 @@ impl Data {
     }
     pub fn schedule_preview(&mut self, now: u64, payload: String) {
         self.preview = Some((now + 350, payload))
+    }
+    pub(crate) fn wait(
+        &self,
+        tick: std::time::Duration,
+        elapsed: std::time::Duration,
+    ) -> std::time::Duration {
+        let deadline = self.preview.as_ref().map_or(tick, |(ms, _)| {
+            tick.min(std::time::Duration::from_millis(*ms))
+        });
+        deadline.saturating_sub(elapsed)
     }
     pub fn preview_due(&mut self, now: u64) {
         if self.preview.as_ref().is_some_and(|(at, _)| now >= *at) {
@@ -500,7 +573,14 @@ impl Data {
                 if std::mem::take(&mut self.refreshing_again) {
                     self.ask(r)
                 } else {
-                    self.apply(map, now)
+                    self.apply(map, now);
+                    if self.page == "pending"
+                        && self.snapshot.is_some()
+                        && self.queued_row.is_some()
+                    {
+                        self.row_generation += 1;
+                        self.row_request = self.queued_row.take();
+                    }
                 }
             }
             Read::Status | Read::Failure => {
@@ -553,6 +633,9 @@ impl Data {
                     r
                 };
                 if let Some(Value::Object(result)) = take(key) {
+                    if r == Read::Power {
+                        self.power_generation = self.power_generation.wrapping_add(1);
+                    }
                     self.results.insert(target, result);
                 } else if !matches!(r, Read::Power | Read::Homes) {
                     self.results.remove(&target);

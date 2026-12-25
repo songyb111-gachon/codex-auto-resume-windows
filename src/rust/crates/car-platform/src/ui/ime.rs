@@ -193,8 +193,21 @@ struct Binding {
     target: RefCell<Target>,
     detached: Cell<Option<isize>>,
 }
+enum Owner<'a> {
+    Borrowed(&'a Window),
+    Dialog(Rc<Window>),
+}
+impl std::ops::Deref for Owner<'_> {
+    type Target = Window;
+    fn deref(&self) -> &Window {
+        match self {
+            Self::Borrowed(w) => w,
+            Self::Dialog(w) => w,
+        }
+    }
+}
 pub struct Session<'a> {
-    window: &'a Window,
+    window: Owner<'a>,
     binding: Rc<Binding>,
 }
 impl Session<'_> {
@@ -272,6 +285,22 @@ fn request(q: &Inbox, op: usize, lp: LPARAM) -> isize {
 /// Keep this session for the window lifetime. The hook never borrows the
 /// receiver. The window drains each field on Woken and before routing input.
 pub fn attach(window: &Window) -> Session<'_> {
+    Session {
+        window: Owner::Borrowed(window),
+        binding: bind(window),
+    }
+}
+
+/// The modal lives across loop turns, so the binding must retain the window
+/// through its final completion and restoration of the input context.
+pub fn attach_dialog(window: Rc<Window>) -> Session<'static> {
+    Session {
+        binding: bind(&window),
+        window: Owner::Dialog(window),
+    }
+}
+
+fn bind(window: &Window) -> Rc<Binding> {
     let w = window.handle();
     let binding = Rc::new(Binding::default());
     let state = binding.clone();
@@ -331,7 +360,7 @@ pub fn attach(window: &Window) -> Session<'_> {
         wake.wake();
         Some(0)
     }));
-    Session { window, binding }
+    binding
 }
 fn complete_context(w: HWND, q: &Inbox) {
     let owner = q.owner();

@@ -150,16 +150,18 @@ impl Chat {
             self.read(out)
         }
     }
-    fn listing(&mut self, out: &mut Vec<Effect>) {
+    fn listing(&mut self, d: &Data, out: &mut Vec<Effect>) {
         if armed(&self.warm.c) {
             if let Some(id) = self.asked.take() {
                 self.select(id, out)
             }
         } else {
-            self.view = None;
             self.approved = None;
             if !self.warm.c.list.is_empty() {
-                out.push(Effect::Show("advanced"))
+                self.view = None;
+                if d.page == "chat" {
+                    out.push(Effect::Show("advanced"))
+                }
             }
         }
         self.update_saying()
@@ -176,7 +178,7 @@ impl Chat {
             }
         }
         if !d.busy.waiting()
-            && d.now >= self.next
+            && due(d.now, self.next, 2.)
             && self
                 .view
                 .as_ref()
@@ -197,11 +199,11 @@ impl Chat {
             ("generation", c.generation()),
         ]);
         self.approved = Some(args);
-        out.push(prompts::say(
+        out.push(prompts::careful(
             &c.locale,
             "chat.confirm",
             c.w("confirm.chat"),
-            Some(affirm(&c.w("chat.send"))),
+            affirm(&c.w("chat.send")),
         ))
     }
     pub fn handle(&mut self, msg: Message, d: &Data, out: &mut Vec<Effect>) {
@@ -291,7 +293,7 @@ impl Chat {
                 use car_window::page::Page;
                 self.warm.receive(Message::Reply(k, a), d, out);
                 if k == "advanced-list" {
-                    self.listing(out)
+                    self.listing(d, out)
                 }
             }
             _ => {}

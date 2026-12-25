@@ -119,3 +119,30 @@ fn once_uses_the_same_recording_without_a_process() {
     let reply = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
     assert!(matches!(reply, car_surface::wire::Reply::Ok(m) if m.contains_key("status")));
 }
+
+#[cfg(test)]
+pub fn replies(root: &std::path::Path) -> Json {
+    let mut list = Vec::new();
+    for command in [
+        "strings",
+        "describe",
+        "settings",
+        "status",
+        "dashboard",
+        "statistics",
+        "plugin-copy",
+        "state-access",
+        "host-app",
+        "compatibility",
+        "power-action",
+        "home-suggestion",
+    ] {
+        let path = root.join(format!("{command}.json"));
+        let file: Json = std::fs::read_to_string(path).unwrap().parse().unwrap();
+        let mut entry = Json::Null;
+        entry["command"] = command.into();
+        entry["reply"] = file["cases"][0]["reply"].clone();
+        list.push(entry);
+    }
+    Json::Array(list)
+}

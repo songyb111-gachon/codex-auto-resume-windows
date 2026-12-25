@@ -284,15 +284,6 @@ impl Layer {
     pub fn body(&self, screen: Pixels) {
         self.state.body.set(Some(screen))
     }
-    pub fn row_menu(
-        &self,
-        entries: &[crate::ui::popup::Entry],
-        at: (i32, i32),
-        rtl: bool,
-    ) -> Option<u32> {
-        let _dpi = PerMonitor::enter();
-        crate::ui::popup::native_row(self.state.hwnd, entries, at, rtl)
-    }
     pub fn take(&self) -> VecDeque<Input> {
         self.state.messages.take()
     }

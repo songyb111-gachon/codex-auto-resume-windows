@@ -138,7 +138,7 @@ fn read(w: &Words<'_>, stats: &Map) -> ([String; 8], Vec<Bar>) {
 
 impl Page for Statistics {
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
-        if let Message::Access("stats.period", a, Some(part)) = m {
+        if let Message::Virtual("stats.period", a, part) = m {
             self.period.perform(a, crate::page::choice(part), v, out);
         } else {
             self.receive(m, v.data, out)
@@ -210,7 +210,7 @@ impl Page for Statistics {
             .change::<Chart>(p.chart, |c| c.write(v.clock, bars, empty));
     }
     fn receive(&mut self, m: Message, _: &Data, _: &mut Vec<Effect>) {
-        if let Message::Access("stats.period", a, None) = m {
+        if let Message::Access("stats.period", a) = m {
             self.period.access(a)
         }
     }

@@ -214,7 +214,14 @@ impl Request {
         if let Some(name) = self.focus.as_deref().filter(|s| focus(s)) {
             out.push(format!("--focus={name}"))
         }
-        out.extend_from_slice(edition);
+        // ReopenArgumentsWritten inserts the edition page first, but appends its focus.
+        for arg in edition {
+            if arg.starts_with("--page=") {
+                out.insert(0, arg.clone());
+            } else {
+                out.push(arg.clone());
+            }
+        }
         if stuck {
             out.push("--outside".into())
         }
