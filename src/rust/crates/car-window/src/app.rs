@@ -664,6 +664,7 @@ fn open(
             || dialogs.active()
             || installs.active()
             || !surface.book.dialogs.is_empty()
+            || surface.book.setup.is_some()
         {
             wait = wait.min(Duration::from_millis(16));
         }
