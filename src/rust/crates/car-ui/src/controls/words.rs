@@ -122,6 +122,13 @@ impl Words {
         self.set_in(with, rect, ink, |tall| (rect.h - tall) / 2.0);
     }
 
+    /// SoftCheck centres the whole block in device pixels, including when it wraps.
+    pub(super) fn draw_toggle(&self, with: &Paint<'_, '_>, rect: Rect, ink: Colour) {
+        self.set_in(with, rect, ink, |tall| {
+            super::middle(rect.h, tall, with.painter.scale())
+        });
+    }
+
     /// Draws them down from the top of `rect`.
     pub fn draw_down(&self, with: &Paint<'_, '_>, rect: Rect, ink: Colour) {
         self.set_in(with, rect, ink, |_| 0.0);
@@ -130,13 +137,32 @@ impl Words {
     /// Draws them in one line in the middle of the height of `rect`, an ellipsis where they do not fit, `role` for their
     /// weight.
     pub fn draw_line(&self, with: &Paint<'_, '_>, rect: Rect, role: Role, ink: Colour) {
+        self.single(with, rect, role, ink, false)
+    }
+
+    /// VerticalCenter in a SoftCombo or a section tab leaves an odd pixel below the text.
+    pub(crate) fn draw_field_line(
+        &self,
+        with: &Paint<'_, '_>,
+        rect: Rect,
+        role: Role,
+        ink: Colour,
+    ) {
+        self.single(with, rect, role, ink, true)
+    }
+
+    fn single(&self, with: &Paint<'_, '_>, rect: Rect, role: Role, ink: Colour, snap: bool) {
         let style = role.style(with.text);
         let Ok(line) = with.setter.paragraph(&self.text, &Setting::line(style)) else {
             return;
         };
         let tall = line.extent().height;
         let (left, wide) = self.across(rect.w, tall, with.painter.scale(), with.flow);
-        let room = Rect::new(rect.x + left, rect.y, wide.max(0.0), rect.h);
+        let mut room = Rect::new(rect.x + left, rect.y, wide.max(0.0), rect.h);
+        if snap {
+            room.y += super::middle(rect.h, tall, with.painter.scale());
+            room.h = tall;
+        }
         let setting = Setting {
             style,
             fit: Fit::Ellipsis,
@@ -202,6 +228,15 @@ impl Words {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn odd_space_below_a_tab_switch_or_field_does_not_alternate_with_its_origin() {
+        let scale = 1.5;
+        for (height, inset) in [(48., 11.), (39., 7.), (52., 13.)] {
+            let y = super::super::middle(height / scale, 25. / scale, scale);
+            assert!((y * scale - inset).abs() < 0.001);
+        }
+    }
 
     #[test]
     fn a_sixth_of_the_line_is_free_left_of_words_and_a_quarter_right_whichever_way_they_are_read() {

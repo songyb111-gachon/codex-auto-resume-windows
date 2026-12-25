@@ -240,7 +240,7 @@ impl Widget for Combo {
                 r.w,
             )
             .moved(r.x, r.y);
-        Words::new(self.value(), Role::Body, Align::Start, Margin::Kept).draw_line(
+        Words::new(self.value(), Role::Body, Align::Start, Margin::Kept).draw_field_line(
             w,
             text,
             Role::Body,

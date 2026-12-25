@@ -195,11 +195,8 @@ pub fn check(
     named(v, key, id, live);
     id
 }
-// The 230 DIP tabs and the first card keep their original coordinates.
-// Lend four DIPs of the 14 DIP card inset to the navigation gutter so W1
-// can reveal all five 40 DIP faces even with a tall footer at 800 x 420.
-pub const NAV_WIDTH: f32 = 230. + car_ui::scroll::GUTTER;
-pub const CARD_INSET: f32 = 244. + 14. - NAV_WIDTH;
+const NAV_START: f32 = 14.;
+const NAV_WIDTH: f32 = 244.;
 struct Nav(String);
 impl Widget for Nav {
     fn said(&self) -> Said<'_> {
@@ -207,19 +204,16 @@ impl Widget for Nav {
     }
 }
 pub fn frame(v: &mut View<'_>, current: &str) -> Id {
-    // The shell already supplies the 16/17 DIP outer margins and PageTop.
+    // BuildColumns gives NavStart to the rail. PageRoom is inside the
+    // scrolling column. The two insets are deliberately different.
     v.tree.set_style(
         v.host,
-        Style::of(Kind::Row {
-            gap: 0.,
-            place: Place::Fill,
+        Style::of(Kind::PageColumns {
+            start: NAV_START,
+            rail: NAV_WIDTH,
         }),
     );
-    let rail = group(
-        v,
-        v.host,
-        Style::of(Kind::Page).least(NAV_WIDTH, 0.).widest(NAV_WIDTH),
-    );
+    let rail = group(v, v.host, Style::of(Kind::Page).pad(pad(0., 2., 0.)));
     v.nodes.name("settings.sections", rail);
     let nav = put(v, rail, column(2.), Nav(v.word("nav.settings")));
     for (key, name) in NAV.into_iter().zip(SECTIONS) {
@@ -228,20 +222,33 @@ pub fn frame(v: &mut View<'_>, current: &str) -> Id {
         let id = put(v, nav, Style::default().place(Place::Start), Spoken(tab));
         named(v, key, id, true);
     }
-    let page = group(v, v.host, Style::of(Kind::Page).grow(1));
+    let scale = v.room.scale;
+    let top = ((10. * scale).round_ties_even() - (4. * scale).round_ties_even()) / scale;
+    let page = group(
+        v,
+        v.host,
+        Style::of(Kind::Page).pad(Edges {
+            start: 16.,
+            top,
+            end: 17.,
+            bottom: 17.,
+        }),
+    );
     v.nodes.scroll = Some(page);
     v.nodes.name("settings.scroll", page);
     page
 }
 pub fn editor_row(v: &mut View<'_>, p: Id, title: &str, indent: f32) -> Id {
-    let b = group(v, p, row(12.).pad(pad(indent, 6., 8.)));
+    let b = group(v, p, row(12.).pad(pad(indent, 6., 6.)));
     put(
         v,
         b,
         Style::default().grow(1),
         Label::new(title, Role::Body, Token::Ink),
     );
-    b
+    // NewRow reserves editorHeight + Px(2) before centring the label.
+    // The editor itself stays at the top of that space.
+    group(v, b, column(0.).pad(pad(0., 0., 2.)).place(Place::Start))
 }
 #[derive(Default)]
 pub struct Rows {

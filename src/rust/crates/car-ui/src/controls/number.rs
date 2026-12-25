@@ -21,7 +21,7 @@ use crate::tree::{Change, Paint, Widget};
 /// What is free before the number and after the buttons.
 const BEFORE: f32 = 8.0;
 const AFTER: f32 = 4.0;
-/// How far in the edit writes, and one pixel of its own.
+/// How far in the borderless edit writes.
 const INDENT: f32 = 4.0;
 /// How wide the buttons are, in device pixels.
 const BUTTONS: f32 = 16.0;
@@ -139,13 +139,25 @@ impl Number {
 
     /// Where the number is written.
     pub fn room(rect: Rect, flow: Flow, scale: f32) -> Rect {
-        let before = exact(BEFORE, scale) + exact(INDENT, scale) + 1.0 / scale;
+        let before = exact(BEFORE, scale);
         let after = exact(AFTER, scale) + BUTTONS / scale;
-        flow.place(
+        // GiveTextRoom sends EC_LEFTMARGIN, even on a mirrored spin.
+        let inset = exact(INDENT, scale);
+        let mut room = flow.place(
             Rect::new(before, 0.0, (rect.w - before - after).max(0.0), rect.h),
             rect.w,
-        )
-        .moved(rect.x, rect.y)
+        );
+        room.w = (room.w - inset).max(0.);
+        room.moved(rect.x + inset, rect.y)
+    }
+
+    // SoftNumber.OnLayout centres the spin (including its three extra
+    // pixels). Its edit starts one device pixel below the spin's top.
+    fn edit_room(rect: Rect, flow: Flow, scale: f32, tall: f32) -> Rect {
+        let mut room = Self::room(rect, flow, scale);
+        room.y += middle(rect.h, tall, scale).max(0.) + 1. / scale;
+        room.h = tall - EDIT_EXTRA / scale;
+        room
     }
 
     /// Which half `at` is on. The buttons are as tall as the well here for the pointer: what is above the upper wedge is
@@ -164,6 +176,19 @@ impl Number {
     fn step(&self, half: Half) -> Option<Set> {
         let to = self.bounds.stepped(self.draft(), half);
         (to != self.now || self.editor.value() != to.to_string()).then_some(Set(to))
+    }
+}
+
+#[test]
+fn the_spin_centres_the_native_height_and_keeps_the_edit_margin_on_the_left() {
+    let scale = 1.5;
+    let px = |v: f32| (v * scale).round() as i32;
+    for flow in [Flow::LeftToRight, Flow::RightToLeft] {
+        let r = Rect::new(0., 327. / scale, 132. / scale, 52. / scale);
+        let e = Number::edit_room(r, flow, scale, 28. / scale);
+        assert_eq!((px(e.y), px(e.h)), (340, 25));
+        assert_eq!(px(e.w), 92);
+        assert_eq!(px(e.x), if flow == Flow::RightToLeft { 28 } else { 18 });
     }
 }
 
@@ -215,14 +240,12 @@ impl Widget for Number {
 
         let muted = skin.colour(Token::Muted);
         let ink = mix(muted, skin.colour(Token::Ink), looks.live);
-        if let Err(err) = self
-            .editor
-            .inside(with, Number::room(rect, with.flow, scale), ink)
-        {
+        let tall = preferred_height(with.setter, with.text, scale);
+        let room = Self::edit_room(rect, with.flow, scale, tall);
+        if let Err(err) = self.editor.inside(with, room, ink) {
             with.setter.fail(err);
         }
 
-        let tall = preferred_height(with.setter, with.text, scale);
         let strip = buttons(rect, with.flow, tall, scale);
         let upper = (strip.h * scale).round().div_euclid(2.0) / scale;
         let shown = f64::from(self.pill.value(clock));

@@ -122,7 +122,7 @@ impl Toggle {
             Token::Muted
         };
         let room = with.flow.place(room, rect.w).moved(rect.x, rect.y);
-        self.words.draw(with, room, with.skin.colour(ink));
+        self.words.draw_toggle(with, room, with.skin.colour(ink));
     }
 }
 

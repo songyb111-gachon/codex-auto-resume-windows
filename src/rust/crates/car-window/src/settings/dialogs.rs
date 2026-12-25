@@ -6,6 +6,7 @@ use car_ui::{
         button::Button,
         check::Check,
         number::{Bounds, Number},
+        words::{Margin, Words as Caption},
     },
     dialog::{Answer as Buttons, Dialog, Prompt, Session, Sizing},
     edit::{Field, Kind as EditKind},
@@ -75,16 +76,39 @@ fn page(
     Effect::Ask(
         key,
         Ask::Dialog(Box::new(move |setter, m, room, skin| {
-            // One body card adds its own 16/17 outer and 12 inner insets.
-            let width = if alias.is_some() { 420. } else { 440. };
+            // DialogBodyCard strips the old body padding. DialogCardGrowth
+            // only adds the difference, not a second set of card insets.
+            let px = |v: f32| (v * m.scale).round_ties_even() as i32;
+            let dips = |v: i32| v as f32 / m.scale;
+            let width = px(if alias.is_some() { 420. } else { 440. });
+            let across = width + px(24.);
+            let inner = across - 2 * (px(16.) + px(12.));
+            let limit = dips(width - px(32.));
+            let accept = Button::new(yes, Weight::Primary);
+            let cancel = Button::new(no, Weight::Plain);
+            let buttons = [&accept, &cancel].map(|b| m.up(b.widths(&m).ideal));
+            let span = buttons.iter().sum::<i32>() + 2 * px(9.);
+            let wrapped = span > inner;
+            // SoftDialog.Gather replaces the original bottom padding with
+            // ButtonsAbove and measures the row again inside the card.
+            let height = if alias.is_some() {
+                let extra = if wrapped && span <= across - px(16.) {
+                    m.up(cancel.height(&m, dips(buttons[1])))
+                } else {
+                    0
+                };
+                dips(px(170.) + px(29.) - px(16.) + px(12.) + extra)
+            } else {
+                0.
+            };
             let mut d = Dialog::build(
                 Prompt {
                     title: &title,
                     close: &close,
                     body: "",
                     answer: Buttons::Page {
-                        width: width + 56.,
-                        height: if alias.is_some() { 170. + 57. } else { 0. },
+                        width: dips(across),
+                        height,
                         sizing: Sizing::Fixed,
                         maximise: None,
                     },
@@ -96,23 +120,16 @@ fn page(
             )?;
             let p = d.body;
             let tree = &mut d.tree;
-            tree.set_style(
-                p,
-                column(0.)
-                    .pad(Edges {
-                        end: 16.,
-                        ..pad(16., 16., 0.)
-                    })
-                    .grow(1),
-            );
             let mut layer = None;
             let first = if let Some(value) = alias {
                 let mut field = Field::new(EditKind::Line, &title);
                 field.limit = 32;
                 let mut e = Editor::new(field);
                 e.load(&value);
-                let slot = tree.add(p, column(0.).pad(pad(0., 6., 2.)), None).unwrap();
-                add(tree, slot, Style::default().least(0., 38.), e)
+                let slot = tree
+                    .add(p, column(0.).pad(pad(0., 6., 2.)).grow(1), None)
+                    .unwrap();
+                add(tree, slot, Style::default().least(0., 38.).grow(1), e)
             } else {
                 let o = own.unwrap();
                 let colour = if o.refused {
@@ -120,10 +137,13 @@ fn page(
                 } else {
                     Token::Secondary
                 };
+                let hint_row = tree
+                    .add(p, column(0.).pad(Edges::of(3., 0.)), None)
+                    .unwrap();
                 add(
                     tree,
-                    p,
-                    Style::default().widest(width - 32.),
+                    hint_row,
+                    Style::default().widest(limit),
                     Label::new(hint, Role::Body, colour),
                 );
                 let host = tree.add(p, column(0.).pad(pad(0., 8., 4.)), None).unwrap();
@@ -164,18 +184,29 @@ fn page(
                                 tree.add(
                                     host,
                                     Style::of(Kind::Wrap {
-                                        gap: 12.,
-                                        line_gap: 6.,
+                                        gap: 0.,
+                                        line_gap: 0.,
                                     })
-                                    .widest(width - 32.)
-                                    .pad(Edges::of(3., 0.)),
+                                    .widest(limit),
                                     None,
                                 )
                                 .unwrap()
                             });
+                            // A trailing margin belongs to each check, even
+                            // the last in a line or before a forced break.
+                            let cell = tree
+                                .add(
+                                    line,
+                                    column(0.).pad(Edges {
+                                        end: 12.,
+                                        ..Edges::of(3., 0.)
+                                    }),
+                                    None,
+                                )
+                                .unwrap();
                             let id = add(
                                 tree,
-                                line,
+                                cell,
                                 Style::default(),
                                 Spoken(Check::new(&labels[&day], on)),
                             );
@@ -204,9 +235,16 @@ fn page(
                             let widest = options
                                 .iter()
                                 .map(|(_, s)| {
-                                    Label::new(s, Role::Body, Token::Ink).widths(&m).ideal
+                                    let words = Caption::new(
+                                        s,
+                                        Role::Body,
+                                        car_platform::ui::text::Align::Start,
+                                        Margin::Kept,
+                                    );
+                                    m.up(words.line(&m, Role::Body).width)
                                 })
-                                .fold(0., f32::max);
+                                .max()
+                                .unwrap_or_default();
                             dropdown::add(
                                 tree,
                                 line,
@@ -217,7 +255,7 @@ fn page(
                                     options,
                                     live: true,
                                     selected: &units[selected],
-                                    width: Some((widest + 48.).max(120.)),
+                                    width: Some(dips((widest + px(12. + 34. + 4.)).max(px(120.)))),
                                 },
                             );
                             layer = Some(dropdown::Layer::default());
@@ -226,31 +264,25 @@ fn page(
                     }
                 }
             };
+            let bar = if wrapped {
+                Style::of(Kind::Column {
+                    gap: 0.,
+                    place: Place::End,
+                })
+            } else {
+                row(9.)
+            };
             let foot = tree
-                .add(
-                    d.card,
-                    row(9.).pad(Edges {
-                        end: 16.,
-                        bottom: 0.,
-                        top: 12.,
-                        start: 0.,
-                    }),
-                    None,
-                )
+                .add(d.card, bar.pad(pad(9., 12., 0.)).place(Place::End), None)
                 .unwrap();
-            tree.add(foot, Style::default().grow(1), None);
-            d.cancel = Some(add(
-                tree,
-                foot,
-                Style::default(),
-                Spoken(Button::new(no, Weight::Plain)),
-            ));
-            d.accept = Some(add(
-                tree,
-                foot,
-                Style::default(),
-                Spoken(Button::new(yes, Weight::Primary)),
-            ));
+            let mut button = |b| Some(add(tree, foot, Style::default(), Spoken(b)));
+            if wrapped {
+                d.accept = button(accept);
+                d.cancel = button(cancel);
+            } else {
+                d.cancel = button(cancel);
+                d.accept = button(accept);
+            }
             d.default = d.accept;
             if let Some(layer) = layer {
                 add(tree, d.card, Style::default(), layer);

@@ -16,6 +16,7 @@ use crate::scroll::{Extents, GUTTER, TRACK_MARGIN, TRACK_WIDTH};
 use crate::theme::TextSize;
 use crate::tree::{NodeId, Tree};
 
+mod columns;
 mod pairs;
 mod share;
 
@@ -143,6 +144,9 @@ pub enum Kind {
     Shares { gap: f32 },
     /// One thing, which scrolls when it is taller than the room.
     Page,
+    /// A window page whose rail and body scroll independently. The body
+    /// owns PageRoom, so the columns use the entire viewport.
+    PageColumns { start: f32, rail: f32 },
 }
 
 /// How a box takes its place in the box that holds it.
@@ -174,6 +178,10 @@ impl Default for Style {
 }
 
 impl Style {
+    pub(crate) fn is_page(&self) -> bool {
+        matches!(self.kind, Kind::Page | Kind::PageColumns { .. })
+    }
+
     pub fn of(kind: Kind) -> Style {
         Style {
             kind,
@@ -319,6 +327,7 @@ impl<'a> Pass<'a> {
                 let least = self.near(least).max(widest(|each| each.0));
                 (least, least.max(widest(|each| each.1)) * count + gaps(gap))
             }
+            Kind::PageColumns { .. } => (whole(|w| w.0), whole(|w| w.1)),
             Kind::Page => {
                 let gutter = self.near(GUTTER);
                 (
@@ -479,7 +488,7 @@ impl<'a> Pass<'a> {
                     .sum();
                 tall + gaps
             }
-            Kind::Page => self.height_of_all(&children, room),
+            Kind::Page | Kind::PageColumns { .. } => self.height_of_all(&children, room),
         };
         let answer = (content + top + bottom).max(self.near(style.least.1));
         self.heights.insert((id, width), answer);
@@ -518,6 +527,10 @@ impl<'a> Pass<'a> {
 
     /// Places a node and all it holds at `at`, from the page's start.
     pub fn place(&mut self, id: NodeId, at: Pixels) {
+        self.place_with_gutter(id, at, false);
+    }
+
+    fn place_with_gutter(&mut self, id: NodeId, at: Pixels, reserve: bool) {
         let slot = self.placed.len();
         self.placed.push((id, Placed { at, page: None }));
         let style = *self.tree.style(id);
@@ -592,10 +605,9 @@ impl<'a> Pass<'a> {
                     y += tall + self.near(line_gap);
                 }
             }
+            Kind::PageColumns { start, rail } => self.page_columns(&children, at, start, rail),
             Kind::Page => {
-                let whole = self.height_of_all(&children, inner.w);
-                // Laid out without a bar first: only what does not fit gives up room for one.
-                let width = if whole > inner.h {
+                let width = if reserve || self.height_of_all(&children, inner.w) > inner.h {
                     (inner.w - self.near(GUTTER)).max(0)
                 } else {
                     inner.w
@@ -616,10 +628,6 @@ impl<'a> Pass<'a> {
                 }
             }
         }
-    }
-
-    fn height_of_all(&mut self, children: &[NodeId], width: i32) -> i32 {
-        self.tallest_filled(children.iter().map(|child| (*child, width)))
     }
 
     /// Things side by side in `room`, each as wide as it says.
