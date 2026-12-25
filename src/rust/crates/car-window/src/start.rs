@@ -289,6 +289,28 @@ mod tests {
                 (Err(32), format!("progress {kind}"))
             );
         }
+        // The command Settings > Apps keeps for this program, as Windows splits it.
+        let home = std::env::temp_dir().join(format!(
+            "car-v0629-hand {}",
+            car_platform::random::token_hex(8).unwrap()
+        ));
+        std::fs::create_dir(&home).unwrap();
+        std::fs::write(home.join("CodexAutoResumeSettings.exe"), "").unwrap();
+        let kept = car_platform::addremove::uninstall_command(&home, false);
+        std::fs::remove_dir_all(&home).unwrap();
+        let words: Vec<_> = kept
+            .trim_matches('"')
+            .split("\" \"")
+            .map(String::from)
+            .collect();
+        let script = home.join(r"uninstall\install.ps1");
+        assert_eq!(
+            parse(&words[1..]).unwrap(),
+            Start::Uninstall {
+                root: script.to_str().unwrap().into(),
+                parent: None
+            }
+        );
         assert_eq!(ask("--setup-progress later"), (Err(2), String::new()));
         assert_eq!(ask("--settings"), (Ok(()), String::new()));
     }

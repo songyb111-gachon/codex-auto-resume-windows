@@ -61,7 +61,12 @@ fn copied_script(parent: i32, beside: &Path, temp: &Path, home: &Path) -> Option
     kept(home, &home.join(SCRIPT))
 }
 
-fn copy(exe: &Path, home: &Path, temp: &Path) -> io::Result<()> {
+fn copy(
+    exe: &Path,
+    home: &Path,
+    temp: &Path,
+    launch: impl FnOnce(&Spawn) -> io::Result<()>,
+) -> io::Result<()> {
     let name = format!(
         "{PREFIX}{}",
         car_platform::random::token_hex(8).map_err(|_| io::ErrorKind::Other)?
@@ -79,9 +84,8 @@ fn copy(exe: &Path, home: &Path, temp: &Path) -> io::Result<()> {
     ])
     .with_program_quoted()
     .with_cwd(&folder.path);
-    let child = SystemStarter.launch(&start).map_err(io::Error::other)?;
+    launch(&start)?;
     folder.leave();
-    installer::allow_foreground(child.id());
     Ok(())
 }
 fn powershell(temp: &Path, run: pwsh::Run<'_>, vars: [(&str, OsString); 2]) -> io::Result<Spawn> {
@@ -122,20 +126,19 @@ fn tidy(folder: &Path, temp: &Path) {
         let _ = SystemStarter.launch(&s);
     }
 }
-fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -> i32 {
+/// The kept script's uninstall, for the installation at `home` and no other.
+fn plan(home: &Path, script: &Path, flow: &Flow) -> io::Result<Spawn> {
     let args = flow.switches(&[]);
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let plan = script
-        .to_str()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))
-        .and_then(|script| {
-            powershell(
-                &std::env::temp_dir(),
-                pwsh::Run::File(script, &words),
-                [(HOME, home.into()), (crate::progress::VARIABLE, "1".into())],
-            )
-        });
-    let plan = match plan {
+    let script = script.to_str().ok_or(io::ErrorKind::InvalidInput)?;
+    powershell(
+        &std::env::temp_dir(),
+        pwsh::Run::File(script, &words),
+        [(HOME, home.into()), (crate::progress::VARIABLE, "1".into())],
+    )
+}
+fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -> i32 {
+    let plan = match plan(home, script, flow) {
         Ok(plan) => plan,
         Err(error) => {
             updates.line(&crate::install::uninstall_error(&error));
@@ -181,33 +184,170 @@ pub fn refused() -> i32 {
     }
 }
 
+/// What the entry does to the PC. A test's only writes it down.
+trait Acts {
+    fn refuse(&mut self, home: &Path, where_: &str) -> i32;
+    fn start(&mut self, copy: &Spawn) -> io::Result<()>;
+    fn wait(&mut self, parent: u32);
+    /// The window's code, or nothing where it was closed before its run.
+    fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>>;
+    fn tidy(&mut self, folder: &Path, temp: &Path);
+}
+struct Windows;
+impl Acts for Windows {
+    fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
+        refuse(home, where_)
+    }
+    fn start(&mut self, copy: &Spawn) -> io::Result<()> {
+        let child = SystemStarter.launch(copy).map_err(io::Error::other)?;
+        installer::allow_foreground(child.id());
+        Ok(())
+    }
+    fn wait(&mut self, parent: u32) {
+        car_platform::setup::wait_parent(parent)
+    }
+    fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>> {
+        let w = window(home);
+        let (home, script) = (home.to_owned(), script.to_owned());
+        live::present(w, move |flow, updates| {
+            uninstall(&home, &script, &flow, updates)
+        })
+        .map(|end| end.code)
+        .map_err(|e| io::Error::other(e.to_string()))
+    }
+    fn tidy(&mut self, folder: &Path, temp: &Path) {
+        tidy(folder, temp)
+    }
+}
+
 /// The parsed --uninstall (script) or --uninstall-from (home, parent) entry.
 pub fn run(named: &str, parent: Option<i32>) -> i32 {
-    let Ok(exe) = std::env::current_exe() else {
-        return 1;
-    };
+    match std::env::current_exe() {
+        Ok(exe) => entry(&exe, named, parent, &std::env::temp_dir(), &mut Windows),
+        Err(_) => 1,
+    }
+}
+fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn Acts) -> i32 {
     let Some(beside) = exe.parent() else { return 1 };
-    let temp = std::env::temp_dir();
     let Some(parent) = parent else {
         if kept(beside, Path::new(named)).is_none() {
-            return refuse(beside, named);
+            return pc.refuse(beside, named);
         }
-        return match copy(&exe, beside, &temp) {
+        return match copy(exe, beside, temp, |spawn| pc.start(spawn)) {
             Ok(()) => 0,
-            Err(e) => refuse(beside, &e.to_string()),
+            Err(e) => pc.refuse(beside, &e.to_string()),
         };
     };
     let home = PathBuf::from(named);
-    let Some(script) = copied_script(parent, beside, &temp, &home) else {
-        return refuse(beside, named);
+    let Some(script) = copied_script(parent, beside, temp, &home) else {
+        return pc.refuse(&home, named);
     };
-    car_platform::setup::wait_parent(parent as u32);
-    let w = window(&home);
-    let result = live::present(w, move |flow, updates| {
-        uninstall(&home, &script, &flow, updates)
-    });
-    tidy(beside, &temp);
-    result.map_or(1, |end| end.code.unwrap_or(0))
+    pc.wait(parent as u32);
+    let code = pc.show(&home, &script);
+    pc.tidy(beside, temp);
+    code.map_or(1, |code| code.unwrap_or(0))
+}
+
+/// The two programs of one uninstall, from the command Windows keeps to the folder that goes last.
+#[test]
+fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
+    #[derive(Default)]
+    struct Told {
+        said: Vec<String>,
+        copy: Vec<String>,
+        blocked: bool,
+        code: Option<i32>,
+    }
+    impl Acts for Told {
+        fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
+            self.said
+                .push(format!("refuse {} {where_}", home.display()));
+            1
+        }
+        fn start(&mut self, copy: &Spawn) -> io::Result<()> {
+            if self.blocked {
+                return Err(io::Error::from_raw_os_error(5));
+            }
+            self.copy = copy.argv().to_vec();
+            let folder = Path::new(&copy.argv()[0]).parent().unwrap();
+            assert!(format!("{copy:?}").contains(&format!("cwd: Some({folder:?})")));
+            Ok(())
+        }
+        fn wait(&mut self, parent: u32) {
+            self.said.push(format!("wait {parent}"))
+        }
+        fn show(&mut self, _: &Path, script: &Path) -> io::Result<Option<i32>> {
+            self.said.push(format!("show {}", script.display()));
+            Ok(self.code)
+        }
+        fn tidy(&mut self, folder: &Path, _: &Path) {
+            self.said.push(format!("tidy {}", folder.display()))
+        }
+    }
+    let temp = Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-hand-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap();
+    let home = temp.path.join("home folder");
+    let (exe, script) = (home.join(crate::dashboard::PROGRAM), home.join(SCRIPT));
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    fs::write(&exe, b"program").unwrap();
+    fs::write(&script, b"").unwrap();
+    let place = home.to_str().unwrap();
+    let copies = || {
+        fs::read_dir(&temp.path)
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().file_name() != "home folder")
+            .count()
+    };
+
+    // A script that is not this installation's, or a copy Windows would not start: said, code 1, nothing left behind.
+    let mut pc = Told::default();
+    let other = temp.path.join("install.ps1");
+    let other = other.to_str().unwrap();
+    assert_eq!(entry(&exe, other, None, &temp.path, &mut pc), 1);
+    assert_eq!(pc.said, [format!("refuse {place} {other}")]);
+    let named = script.to_str().unwrap();
+    let mut pc = Told {
+        blocked: true,
+        ..Told::default()
+    };
+    assert_eq!(entry(&exe, named, None, &temp.path, &mut pc), 1);
+    assert!(pc.said[0].starts_with(&format!("refuse {place} ")) && pc.said[0].contains('5'));
+    assert_eq!(copies(), 0);
+
+    let mut pc = Told::default();
+    assert_eq!(entry(&exe, named, None, &temp.path, &mut pc), 0);
+    assert!(pc.said.is_empty());
+    let own = std::process::id().to_string();
+    assert_eq!(pc.copy[1..], ["--uninstall-from", place, &own]);
+    let copied = PathBuf::from(&pc.copy[0]);
+    assert_eq!(copied.file_name(), exe.file_name());
+    assert_eq!(fs::read(&copied).unwrap(), b"program");
+
+    // The copy, given just those words. It ends on the script's code, and on 0 where the person put it off.
+    let folder = copied.parent().unwrap().display();
+    for (code, ends) in [(Some(0), 0), (Some(14), 14), (Some(-2), -2), (None, 0)] {
+        let mut pc = Told {
+            code,
+            ..Told::default()
+        };
+        assert_eq!(entry(&copied, place, Some(71), &temp.path, &mut pc), ends);
+        let steps = [
+            "wait 71".to_owned(),
+            format!("show {named}"),
+            format!("tidy {folder}"),
+        ];
+        assert_eq!(pc.said, steps);
+    }
+    // Anywhere else, it is no copy, and the installation's own program never removes itself.
+    let mut pc = Told::default();
+    assert_eq!(entry(&exe, place, Some(71), &temp.path, &mut pc), 1);
+    assert_eq!(pc.said, [format!("refuse {place} {place}")]);
 }
 
 #[test]
@@ -286,23 +426,14 @@ fn only_the_kept_script_and_the_direct_copy_qualify() {
     assert!(!ours(&nested, &std::env::temp_dir()));
     assert!(!ours(&home.join("uninstall"), home));
     let w = Flow::new(Mode::Uninstall, crate::Facts::default());
-    let args = w.switches(&[]);
-    let words = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let plan = powershell(
-        home,
-        pwsh::Run::File(file.to_str().unwrap(), &words),
-        [(HOME, home.into()), (crate::progress::VARIABLE, "1".into())],
-    )
-    .unwrap();
+    let plan = plan(home, &file, &w).unwrap();
     assert_ne!(plan.flags() & 0x08000000, 0);
     assert!(plan.argv().ends_with(&[
         file.to_string_lossy().to_string(),
         "-Uninstall".into(),
         "-Silent".into()
     ]));
-    assert!(
-        plan.env()
-            .unwrap()
-            .contains(&(crate::progress::VARIABLE.into(), "1".into()))
-    );
+    let env = plan.env().unwrap();
+    assert!(env.contains(&(crate::progress::VARIABLE.into(), "1".into())));
+    assert!(env.contains(&(HOME.into(), home.into())));
 }
