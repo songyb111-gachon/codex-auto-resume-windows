@@ -9554,5 +9554,101 @@
   "standards_paths": {
     "docs/STANDARDS.md": "a0bd74275f46044f9744bb8a0cef129b5d036cf01b90af28f8ea69f5e0a38a3f",
     "docs/STANDARDS.ko.md": "db93c91f8800cb4b6e673b69ea341f1cd5ceada6a7995079c2b6af66505c3c55"
+  },
+  "source_scope_followup": {
+    "decision": "maintainer 2026-12-25: \"v0.6.26에서 고정한 테스트들 수정 필요한건 해도돼\"",
+    "baseline": "00d1b03353bcb842a9f8d52c721f72aa3de13e64",
+    "entries": {
+      "advanced/tests/test_advanced_hook_decl.py": {
+        "before": "1077caa8499b4273ab872ce84434d5875156bae0272da95a3705a78ffc1a978c",
+        "after": "53976eab5afb34a5d9fef69f836b311f40f01c8da40391afa04d947b0a2c1151",
+        "keeps": "Scans the same source trees for every spelling of a hook trust bypass."
+      },
+      "advanced/tests/test_advanced_page_standard.py": {
+        "before": "ab8bf6d2d2df6ac75e237e60a3b55898565f27fb4c930d00e544e553a9c98bb1",
+        "after": "d4e61a5377478836f335abaa166cd583b03de9b7c255209ac03b719aa76028f0",
+        "keeps": "Builds the standard window after removing only the advanced source tree."
+      },
+      "tests/editions.py": {
+        "before": "0ae39819319da54aec55703e8c39b6162718529b6c33e0170da6c259d6b0447c",
+        "after": "819e9bd339df582c83a01c12255f4121ce8d05612444de3aaa8de4e1815cc40c",
+        "keeps": "Edition fixtures copy the same core tree and add the advanced package only when requested."
+      },
+      "tests/test_chosen_runtime.py": {
+        "before": "fb50a137583211814acd8d50c89cd8f89a67f025fe95e5fd2846957d0a1eb0fa",
+        "after": "efa9dbc3c848c94adeaec00b9c9ff8791c80b12ce59f595a0cfa796dd14ed40e",
+        "keeps": "Scans the standard Python and window sources for the advanced Python selection feature."
+      },
+      "tests/test_edition_window.py": {
+        "before": "e2aee22decdd6b127036c1f3c0f4290349973aa176cc1ac27480477b5faa584c",
+        "after": "90bdf875cacfe8f8043eb15d3ec10d9a483d7c35d4c2df6c9784fb2e738e80ce",
+        "keeps": "Copies the same settings-window sources into a scratch checkout for the edition checks."
+      },
+      "tests/test_gui_v0623_days.py": {
+        "before": "836f948bee782d32e43448b4515722ace697de6aab2696eb79323ed2d9a4dd1b",
+        "after": "99f05c93594d6a96ed0397324ba062e2c477b40f36ba164870bdc8bdefbddbf9",
+        "keeps": "Keeps the one day-aware Python caller and scans the same picture-generator source, outside build output."
+      },
+      "tests/test_no_encoded_powershell.py": {
+        "before": "c6d9517f1bf1fae4b5bbc82f7160650268e9e89dfd62448c1185a32d348a448f",
+        "after": "9f1bab8d78ce136bff292bd41e4ed6376bf96c5219e6fd57b007766bf22073d5",
+        "keeps": "Scans the same shipped source languages for encoded PowerShell commands."
+      },
+      "tests/test_pinned_stills.py": {
+        "before": "b689cc90bbbd0d4a4f1f457a92f39d6d498f191ffd8dac88708495e24cc79361",
+        "after": "0880737eb41b5b119ad555dbbe13ddb19aca4e82264fcbb1d03ec9bab45c482d",
+        "keeps": "Checks the same source trees for readers of the removed title-bar frame tool."
+      },
+      "tests/test_privacy_claims.py": {
+        "before": "7c4e5df2ac7518ac5e1b76723bb2a57b67ab6ea968dda865159d7aae84213d8b",
+        "after": "5ad0cdaf3a35198f89c565fd0f96685fcbf2b4e49b6a8c099c0d195787da0d8d",
+        "keeps": "Checks the same runtime and shipped inputs for networking, listeners, and external hosts."
+      },
+      "tests/test_python315_lazy.py": {
+        "before": "239455d76d69ed34dbffb95299a14f6ad00f7139059400f77494478254dd1846",
+        "after": "a019620cc443b1f21ba5e616ac7aa5287413abb3f827ec7eb6aa1b01b973b990",
+        "keeps": "Checks both Python packages for imports that write into another module."
+      },
+      "tests/test_python315_ready.py": {
+        "before": "4749cede748f19b1a250a22c35d76dc49a8edf4dde1ef1de8496ee5794bd7e6f",
+        "after": "540d5005038a2b23bb99eaf90c2f63fc71775b80e98b47bc52f3f9d9ea23475e",
+        "keeps": "Checks the same Python source trees for APIs removed by Python 3.15."
+      },
+      "tests/test_repo_hygiene.py": {
+        "before": "403409b68119454b91acbc504265813451cdeae728394aefb5b82f45eea8c4d9",
+        "after": "ea415815a7d50d139f3b376af8f174574c9803fe5637a8c1f3760a32aef7ad2f",
+        "keeps": "Checks source references against the same named tests, outside generated build output."
+      },
+      "tests/test_reported_counts.py": {
+        "before": "f6765dd9dec1879f5654bc0a1f02373fffdb1d6e8c57df1582a69ba9bc12a20f",
+        "after": "1214757bed53fc9da58e450a6f79f4cb56f4afb350fc5f7ffcecf9a3e28820b3",
+        "keeps": "Reads the same shipped paths to check that returned counts are not used as an address."
+      },
+      "tests/test_settings_size.py": {
+        "before": "1d1e97822afb7ef67e372921efa205bf972c80bba218a883bcf888f921e0b3a1",
+        "after": "0972bbefb1ed047bece46471e33334e9f3183c71bc7184ffb25d36b5e6680dd5",
+        "keeps": "Reads the same C# settings bound and compares it to the Python limit."
+      },
+      "tests/test_surface_properties.py": {
+        "before": "80dd14e6a5d71110944e1aaaaecea361d89b7951cd23e11a8fa119aee75aaec5",
+        "after": "b6da3e263bcfff73ec26707ef9762bdc40ae3076cf11f7a69055a603f4d9a417",
+        "keeps": "Reads the same shipped Python, scripts and window sources for each surface assertion."
+      },
+      "tests/test_tooling_round2.py": {
+        "before": "0e9a2b3036ee15fa98f2c8d514b9f055e4a3523ec46eaa60b88062f627eaafc6",
+        "after": "f3e0319238e56110471cc612206e3a3ca78b6d9fffe2976b76985e3184f8f40d",
+        "keeps": "Mutates the same window source that is listed in the stamp fixture and still requires the stale stamp to fail."
+      },
+      "tests/test_typeface.py": {
+        "before": "2a593100fad0c5abbd8c85c4da79757a3bd268852c3c549e2d4debbe3dac882a",
+        "after": "03ba3c9d66f367d6b8a4f340b0c75a3e131d65665d6e6fd9e8634e413f528a5c",
+        "keeps": "Checks the same shipped roots for bundled font files."
+      },
+      "tests/test_unread_keys_removed.py": {
+        "before": "65ab6ed546b0bb98246a4cc3d383526b976079df1406e7958d612f609513bd89",
+        "after": "c58dc20f62a3a9ff9ec8ec821a99a15c8e8e8fdeade2ff4534f2208f847aaa74",
+        "keeps": "Checks the same core and GUI sources for the removed keys."
+      }
+    }
   }
 }

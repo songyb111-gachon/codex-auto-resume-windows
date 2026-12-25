@@ -25,6 +25,8 @@ import re
 import sys
 import tempfile
 import unittest
+
+import source_tree
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,8 +137,8 @@ class NoTitleBarTests(unittest.TestCase):
         self.assertFalse((ROOT / "build" / "window_frame.py").exists())
         self.assertFalse((ROOT / "build" / "frame").exists())
         readers = []
-        for folder in ("build", "gui", "scripts", "src", "advanced"):
-            for path in (ROOT / folder).rglob("*"):
+        for folder in ("build", "src/gui", "scripts", "src", "src/advanced"):
+            for path in source_tree.sources(ROOT, folder):
                 if path.suffix in (".py", ".cs", ".ps1") and "window_frame" in path.read_text(encoding="utf-8", errors="replace"):
                     readers.append(path.relative_to(ROOT).as_posix())
         self.assertEqual(readers, [])

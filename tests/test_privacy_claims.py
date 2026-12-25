@@ -155,6 +155,9 @@ HISTORICAL = ("docs/CHANGELOG.md", "docs/DEVELOPMENT.md")
 
 
 def tracked(pattern: str):
+    if pattern == "src/*":
+        # Core includes the entry script. The C# and advanced trees have their own patterns.
+        return [ROOT / name for name in srcscan.tracked() if (ROOT / name).is_file()]
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", pattern],
                              capture_output=True, text=True, encoding="utf-8").stdout
     return [ROOT / name for name in listing.split() if (ROOT / name).is_file()]

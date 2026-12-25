@@ -324,7 +324,7 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
     tag = ("rust" if rust else "python") + ("-" + fault if fault else "")
     report = scratch / (tag + ".json")
     counts = scratch / (tag + "-counts.txt")
-    paths = ["src", os.path.join("advanced", "src")] if edition == "advanced" else ["src"]
+    paths = ["src", os.path.join("src", "advanced", "src")] if edition == "advanced" else ["src"]
     base = dict(os.environ, PYTHONPATH=os.pathsep.join(paths))
     for name in ("CODEX_AR_CORE", "CODEX_AR_EDITION", "CAR_COREPROXY_FAULT", "CODEX_AR_COREPROXY_COUNT",
                  "CODEX_AR_COREPROXY"):

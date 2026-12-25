@@ -17,6 +17,8 @@ import tempfile
 import types
 import unittest
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ADVANCED = os.environ.get("CODEX_AR_EDITION") == "advanced"
@@ -152,7 +154,7 @@ class NothingRegistersAcrossModulesTests(unittest.TestCase):
     def test_no_module_writes_into_another_as_it_is_imported(self):
         found = []
         for tree_name in ("src", "src/advanced/src"):
-            for path in sorted((ROOT / tree_name).rglob("*.py")):
+            for path in sorted(source_tree.sources(ROOT, tree_name, "*.py")):
                 for line, name in self.top_level_writes(ast.parse(path.read_bytes())):
                     found.append("%s:%d through %s" % (path.relative_to(ROOT).as_posix(), line, name))
         self.assertEqual(found, [], "with every import lazy this runs only if something else happens to touch the module")

@@ -80,7 +80,7 @@ class StandardWindowTests(unittest.TestCase):
         file, byte for byte."""
         bare = self.work / "bare"
         shutil.copytree(self.root, bare, ignore=shutil.ignore_patterns("build"))
-        shutil.rmtree(bare / "advanced")
+        shutil.rmtree(bare / "src" / "advanced")
         (bare / "build").mkdir()
         for name in ("make_gui.ps1", "normalize_pe.py", "gui_stamp.py"):
             shutil.copyfile(self.root / "build" / name, bare / "build" / name)

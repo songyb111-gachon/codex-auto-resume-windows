@@ -238,7 +238,7 @@ def proxy(work: Path, files: list) -> int:
 def kind_of(relative: str) -> tuple[str, str]:
     """(crate, part) of a repository-relative source path: part is product, test (tests/, benches/), example, or
     harness (car-harness, the diffs' own program); crate '' for a file outside the two workspaces."""
-    parts = relative.split("/")
+    parts = relative.removeprefix("src/").split("/")
     if parts[:2] == ["rust", "crates"] and len(parts) > 3:
         crate, rest = parts[2], parts[3:]
     elif parts[:3] == ["advanced", "rust", "crates"] and len(parts) > 4:

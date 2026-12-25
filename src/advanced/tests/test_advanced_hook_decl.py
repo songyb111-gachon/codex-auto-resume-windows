@@ -22,6 +22,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import advancedcase as ac  # noqa: E402
+import source_tree  # noqa: E402
 from codex_auto_resume import config  # noqa: E402
 from codex_auto_resume_advanced.control import hookplugin  # noqa: E402
 from codex_auto_resume_advanced.hook import format as hookformat  # noqa: E402
@@ -220,7 +221,7 @@ class NoBypassTests(unittest.TestCase):
         """Codex's own trust prompt gates the hook; the product never bypasses it or tells anyone how."""
         found = []
         for tree in ("src", "src/advanced/src", "src/gui", "src/advanced/gui", "build", "scripts", "skills", "src/advanced/skills"):
-            for path in sorted((ROOT / tree).rglob("*")):
+            for path in sorted(source_tree.sources(ROOT, tree)):
                 if path.is_file() and path.suffix in (".py", ".cs", ".ps1", ".json", ".md", ".cmd", ".txt", ".toml"):
                     text = path.read_text(encoding="utf-8", errors="replace").lower()
                     if "bypass-hook-trust" in text or "bypass_hook_trust" in text or "hook-trust-bypass" in text:

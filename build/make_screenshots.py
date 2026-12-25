@@ -2832,7 +2832,9 @@ def scratch_installation(workspace: Path, theme: str | None = None, design: str 
 
     home = workspace / "home"
     (home / "app").mkdir(parents=True)
-    shutil.copytree(ROOT / "src", home / "app" / "src")
+    # Only the Python core belongs in the simulated installation.
+    shutil.copytree(ROOT / "src", home / "app" / "src",
+                    ignore=lambda folder, names: {"advanced", "gui", "rust"} if Path(folder) == ROOT / "src" else set())
     # Bundling the frozen registry data, so the window's own bridge answers as the envelope does.
     shutil.copyfile(frozen_registry().FROZEN,
                     home / "app" / "src" / "codex_auto_resume" / "data" / "codex_compat.json")

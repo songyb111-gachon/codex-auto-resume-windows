@@ -1,5 +1,42 @@
 # Source folder migration rehearsal
 
+## Installer and build tools
+
+The December 25 decisions allow read-preserving changes to frozen tests and combine the build tools with `scripts/`. The first-stage `source_scope_followup` ledger pins the old and edited test bytes under the maintainer's exact words. The substantial migration implementation and its tests live under `tests/migration/`. The entry points in `scripts/` are small forwarders, so the implementation stays outside the shipped-source scans.
+
+Run from the moved source checkout after committing the first-stage scope changes. The unmoved input is a read-only checkout of the same source tip. A clean snapshot of `D:/car-v0629` avoids enumerating old temporary build directories during the comparison.
+
+```powershell
+python scripts/move_sources.py --step build-migrate --dry-run
+python scripts/move_sources.py --step build-migrate --unmoved D:/car-v0629
+```
+
+The dry run lists the renames and rewrites without applying them. The real command stages only the renames, leaves the rewrites unstaged, and checks format, packaging, Rust and source reads. To commit the stages apart, use this sequence. Run the two commits only after reviewing their respective diffs.
+
+```powershell
+$baseline = (git rev-parse HEAD).Trim()
+python scripts/move_sources.py --step build-move
+git diff --cached --stat
+# Commit just the staged renames.
+python scripts/move_sources.py --step build-rewrite --baseline $baseline
+python scripts/move_sources.py --step build-check --baseline $baseline --unmoved D:/car-v0629
+# Review, stage and commit the rewrite.
+```
+
+`build/setup/` goes to `src/setup/window/`, `build/install/` to `src/setup/python/`, and `build/rust_install/` to `src/setup/rust/`. All remaining tracked build tools go to `scripts/build/`. The `build/` output root, published scripts, installed archive paths and the published advanced compatibility data retain their addresses. A search of all 70 local release tags from `v0.6.5` through `v0.6.29-beta.2` found no literal published `main/build/` URL. The community workflows select the tool available in the main checkout they actually run. Historical `git show` paths keep the spelling of their revision.
+
+The scratch run staged 113 pure renames and replayed 452 unstaged edits, including updated rules, translation digests and the ledger's 175 frozen amendments for the second move. Its four archive lists matched exactly, with Python standard and advanced at 329 and 501 entries and Rust standard and advanced at 63 and 88. The installer sources, staged entries copied from build sources, and 475 distinct tracked inputs opened during archive staging matched. The configuration proof matched Git attributes for all 4,033 inputs, seven output ignore probes, 48 tracked Markdown files and the 18 Korean documents selected by promotion. The workflows have no push path filters, Dependabot targets the repository root, and the tree has no CODEOWNERS.
+
+The first-stage audit matched seventeen source-check groups against a clean checkout of the exact unmoved `D:/car-v0629` revision. In particular it retained `src/auto_resume.py`, restored the privacy, source, encoding and advanced hook scans, and kept the build-output directories out of disk walks. The audit ignores traceback line lookups and records the rollout scripts separately from shipped files. The ledger records 18 frozen amendments, including the stamp fixture's references to its relocated GUI sources. The interrupted branch contributed the scoped source readers and fixture fixes. Its tool deletions, ledger replacement and machine-local artifact were left out.
+
+The first-stage frozen gate replayed all ten original read audits and passed against all 984 frozen files. The 52-test run also passed the privacy and bare-host suites, the shipped-import check in `test_no_console_windows`, the standard spelling check in `test_edition`, and repository hygiene. The later stamp fixture passed its separate check. All 36 migration unit tests passed.
+
+Both moved Rust workspaces passed offline metadata, `cargo check --locked --offline --workspace --all-targets` and package-by-package format checks. The long scratch path exceeds Windows's command length when whole-workspace rustfmt passes every source in one call. `check_groundwork.py` passed for 18 standard crates and 3 advanced. The in-box C# compiler built the standard window and host and the advanced window from a source fixture that omits the optional Rust launcher build. Both setup executables compiled from the relocated setup sources and carried the fixture ZIP byte for byte.
+
+The diagnostic test runs exposed stale tooling fixtures and selectors, the release filter for the new tools directory, variable-based tool imports and reads, and the exact commands pinned by the community workflow privilege tests. The revised workflow checks pin the two same-checkout tool paths and the single Python invocation in each token-free step. Privacy scans filter `scripts/build/` only from the old `scripts/` selectors and keep the explicitly selected plugin JSON. The unread-keys scan keeps the build tools outside its shipped-source search. The platform diagnostic also failed on the unmoved checkout, where Windows returns different empty machine values through its two APIs.
+
+The moved structure run completed 433 tests with one skip, the workflow YAML parser check that requires PyYAML. The final 33-test rerun passed, including the 984-file frozen gate with all ten previously recorded read audits, the C# compile-list checks, and the community workflow privilege checks. All 25 selected audit groups have equal read sets for existing source files, including the C# compile-list check at 850 paths. The audit records the separately introduced tool sources and raw Git listings before later filters. The proof writes its comparisons and remaining enumeration inventory to `build/cache/build-layout-read-proof.json`. The final sample still had 994 unmeasured sites across 410 files, including tests, scripts and workflow inventory. A complete one-command run remains blocked on that coverage. The live release, generated GitHub branch views, installer execution, native child-process reads and GUI and picture checks still need their respective lanes.
+
 ## How to run it
 
 Use Python 3.14 and the pinned Rust toolchain from a clean bilingual checkout containing the tool. Run the preview first, then drop `--dry-run` to apply the move.

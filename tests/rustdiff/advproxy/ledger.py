@@ -754,7 +754,7 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     report = scratch / ("rust.json" if proxied else "python.json")
     counts = scratch / "counts.txt"
     environment = lane_environment(dict(os.environ, CODEX_AR_EDITION="advanced",
-                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("advanced", "src")))),
+                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("src", "advanced", "src")))),
                                    scratch / ("profile-rust" if proxied else "profile-python"))
     environment.pop("CODEX_AR_CORE", None)
     if proxied:

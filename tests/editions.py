@@ -27,6 +27,8 @@ import shutil
 import subprocess
 import sys
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 ADVANCED = ROOT / "src" / "advanced"
 ADVANCED_SRC = ADVANCED / "src"
@@ -50,7 +52,13 @@ def overlay(where, *, package=True, replace=None) -> Path:
     `package=False` leaves the package out. `replace` maps a file of the package to the text it
     holds instead, which is how a test builds one that is damaged in a known way."""
     src = Path(where) / "src"
-    shutil.copytree(ROOT / "src", src, ignore=_SKIP)
+    def skip(folder, names):
+        ignored = _SKIP(folder, names)
+        if Path(folder) == ROOT / "src":
+            ignored.update(source_tree.NESTED)
+        return ignored
+
+    shutil.copytree(ROOT / "src", src, ignore=skip)
     if package:
         shutil.copytree(ADVANCED_SRC / PACKAGE, src / PACKAGE, ignore=_SKIP)
         for name, text in (replace or {}).items():

@@ -157,18 +157,17 @@ class NamedTestFileTests(unittest.TestCase):
     SUFFIXES = {".py", ".cs", ".js", ".ps1"}
 
     def test_every_test_file_the_code_names_is_there(self):
+        import source_tree
+
         missing, named = [], 0
         for base in self.SOURCES:
             source = ROOT / base
-            for path in ([source] if source.is_file() else sorted(source.rglob("*"))):
+            for path in ([source] if source.is_file() else sorted(source_tree.sources(ROOT, base))):
                 if path.suffix not in self.SUFFIXES or "__pycache__" in path.parts or not path.is_file():
                     continue
                 for found in self.NAMED.finditer(path.read_text(encoding="utf-8", errors="replace")):
                     named += 1
                     name = found.group(1)
-                    if (path.relative_to(ROOT).as_posix() in ("scripts/move_sources.py", "scripts/migration_gate.py")
-                            and name.startswith("advanced/")):
-                        name = "src/" + name  # migration rules name the historical location
                     if not ((ROOT / name).is_file() or (ROOT / "src" / "advanced" / name).is_file()):
                         missing.append("%s names %s" % (path.relative_to(ROOT).as_posix(), name))
         self.assertGreater(named, 50, "the scan found almost no names, so an empty list proves nothing")

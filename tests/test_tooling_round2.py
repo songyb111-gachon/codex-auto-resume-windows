@@ -194,9 +194,9 @@ class StampedBuildTests(unittest.TestCase):
         files = {
             ".codex-plugin/plugin.json": json.dumps({"version": "9.9.9", "author": {"name": "Someone"},
                                                      "interface": {"displayName": "Example"}}),
-            "src/gui/window.sources": "# the window\n[window]\ngui/A.cs  # first\n\ngui/B.cs\n",
+            "src/gui/window.sources": "# the window\n[window]\nsrc/gui/A.cs  # first\n\nsrc/gui/B.cs\n",
             "src/advanced/gui/window.sources": "src/advanced/gui/Overlay.cs\n",
-            "gui/A.cs": "class A {}", "gui/B.cs": "class B {}", "src/advanced/gui/Overlay.cs": "class O {}",
+            "src/gui/A.cs": "class A {}", "src/gui/B.cs": "class B {}", "src/advanced/gui/Overlay.cs": "class O {}",
             "src/gui/app.manifest": "<manifest/>", "assets/codex-auto-resume.ico": "icon",
             "build/make_gui.ps1": "script", "build/normalize_pe.py": "normalize",
         }

@@ -19,8 +19,10 @@ from pathlib import Path
 import re
 import unittest
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
-TREES = ("src", "src/advanced/src", "scripts", "build/install", "gui")
+TREES = ("src", "src/advanced/src", "scripts", "build/install", "src/gui")
 SUFFIXES = {".py", ".ps1", ".psm1", ".psd1", ".cmd", ".bat", ".cs", ".js", ".vbs"}
 
 SWITCH = re.compile(r"(?i)(?<![\w-])-(?:en(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?|ec)(?![\w-])")
@@ -32,10 +34,7 @@ CHECKS = (("the encoded-command switch", SWITCH), ("-e and base64", SHORT), ("ba
 
 def shipped_files():
     for tree in TREES:
-        base = ROOT / tree
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*")):
+        for path in sorted(source_tree.sources(ROOT, tree)):
             if path.is_file() and path.suffix.lower() in SUFFIXES and "__pycache__" not in path.parts:
                 yield path
 

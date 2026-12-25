@@ -24,6 +24,8 @@ import tempfile
 import unittest
 import unittest.mock
 
+import source_tree
+
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
@@ -123,9 +125,9 @@ class PersianFaceTests(unittest.TestCase):
 
     def test_no_font_file_is_bundled_or_shipped(self):
         fonts = (".ttf", ".otf", ".woff", ".woff2", ".ttc")
-        for tree in ("src", "assets", "src/advanced/src", "gui"):
+        for tree in ("src", "assets", "src/advanced/src", "src/gui"):
             with self.subTest(tree=tree):
-                self.assertEqual([path.relative_to(ROOT).as_posix() for path in (ROOT / tree).rglob("*")
+                self.assertEqual([path.relative_to(ROOT).as_posix() for path in source_tree.sources(ROOT, tree)
                                   if path.suffix.lower() in fonts], [])
         self.assertFalse((ROOT / "assets" / "fonts").exists())
         source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")

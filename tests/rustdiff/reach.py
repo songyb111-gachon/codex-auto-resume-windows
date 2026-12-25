@@ -165,9 +165,11 @@ class Reach:
             return found
         normal = _norm(filename) if filename and not filename.startswith("<") else ""
         found = None
-        for folder, _ in self.product:
+        for folder, tree in self.product:
             if normal.startswith(folder):
                 relative = normal[len(folder):].replace(os.sep, "/")
+                if tree == "src" and relative.startswith(("advanced/", "gui/", "rust/")):
+                    continue  # The advanced package has its own root. Its tests and Rust tools are not product code.
                 if relative.endswith(".py"):
                     parts = relative[:-3].split("/")
                     if parts[-1] == "__init__":

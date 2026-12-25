@@ -39,11 +39,15 @@ POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 def shipped(*globs):
     """Every tracked file under those globs. Tracked, so a build output or a scratch file
     that happens to be in the tree is not mistaken for something that ships."""
-    listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", *globs],
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
-    if listing.returncode != 0:
-        return []
-    return [ROOT / name for name in listing.stdout.split() if (ROOT / name).is_file()]
+    # Include the GUI only when explicitly requested, even though it now lives under src/.
+    names = list(srcscan.tracked()) if "src/*" in globs else []
+    other = [pattern for pattern in globs if pattern != "src/*"]
+    if other:
+        listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", *other],
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True)
+        names.extend(listing.stdout.splitlines())
+    return [ROOT / name for name in names if (ROOT / name).is_file()]
 
 
 class HomeLockTests(unittest.TestCase):

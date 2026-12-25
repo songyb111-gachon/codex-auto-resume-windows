@@ -196,7 +196,7 @@ class PointTests(unittest.TestCase):
 
 def copy_window(target: Path) -> Path:
     """What build/make_gui.ps1 reads to build the window, copied as it is."""
-    shutil.copytree(ROOT / "src" / "gui", target / "gui")
+    shutil.copytree(ROOT / "src" / "gui", target / "src" / "gui")
     for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
                  "build/normalize_pe.py", "build/gui_stamp.py", "src/advanced/gui/window.sources"):
         (target / name).parent.mkdir(parents=True, exist_ok=True)

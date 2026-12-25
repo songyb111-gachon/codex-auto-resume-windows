@@ -20,6 +20,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import source_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
@@ -360,8 +362,8 @@ class LauncherTests(unittest.TestCase):
 class StandardEditionTests(unittest.TestCase):
     def test_the_standard_tree_holds_none_of_the_feature(self):
         """Only the record's reader is core's: the fetch, the verification, the card and the words are the advanced edition's."""
-        for pattern in ("src/**/*.py", "scripts/*.py", "src/gui/*.cs"):
-            for path in ROOT.glob(pattern):
+        for paths in (source_tree.sources(ROOT, "src", "*.py"), ROOT.glob("scripts/*.py"), ROOT.glob("src/gui/*.cs")):
+            for path in paths:
                 text = path.read_text(encoding="utf-8", errors="replace")
                 with self.subTest(str(path.relative_to(ROOT))):
                     for word in ("python_choice", "pythonorg", "embed-amd64.zip" if "bootstrap" not in path.name else "python_choice",

@@ -17,6 +17,8 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+
+import source_tree
 from unittest import mock
 
 from codex_auto_resume import compat
@@ -180,7 +182,7 @@ class KeptApartTests(unittest.TestCase):
 
     def test_nothing_shipped_names_the_counts_as_an_address(self):
         for folder in ("src", "scripts"):
-            for path in (ROOT / folder).rglob("*"):
+            for path in source_tree.sources(ROOT, folder):
                 if path.suffix in (".py", ".ps1", ".js", ".json", ".cs") and path.is_file():
                     text = path.read_text(encoding="utf-8", errors="replace")
                     with self.subTest(str(path.relative_to(ROOT))):

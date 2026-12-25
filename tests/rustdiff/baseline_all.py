@@ -470,7 +470,7 @@ def build_abort(target: Path, say=lambda text: print(text, flush=True)) -> dict:
     variable: no profile of the tree changes. {"standard": dir, "advanced": dir} of the built files."""
     out = {}
     for edition, folder in (("standard", "rust"), ("advanced", os.path.join("advanced", "rust"))):
-        workspace = ROOT / folder
+        workspace = ROOT / "src" / folder
         into = Path(target) / edition
         environment = safe_environment()
         environment.update(CARGO_TARGET_DIR=str(into), CARGO_PROFILE_RELEASE_PANIC="abort", CARGO_BUILD_JOBS="4")
@@ -579,7 +579,7 @@ def build_release(recorder: Recorder) -> None:
     for folder in ("rust", os.path.join("advanced", "rust")):
         recorder.step("cargo build --release --locked in %s" % folder)
         done = subprocess.run([git_bash(), "-c", ". tools/rustflags.sh release && cargo build --release --locked"],
-                              cwd=str(ROOT / folder), env=safe_environment(), capture_output=True, encoding="utf-8",
+                              cwd=str(ROOT / "src" / folder), env=safe_environment(), capture_output=True, encoding="utf-8",
                               errors="replace", creationflags=common.NO_WINDOW, stdin=subprocess.DEVNULL, timeout=3 * 3600)
         if done.returncode != 0:
             raise SystemExit("the build of %s failed:\n%s" % (folder, (done.stdout + done.stderr)[-2000:]))
