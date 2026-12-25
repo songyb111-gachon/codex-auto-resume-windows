@@ -1,7 +1,11 @@
 //! The complete calls in one tick, excluding the clock read that constructs the engine.
 mod r6_world;
-use car_machine::json::Value;
+use car_engine::Source;
+use car_engine::caught::Caught;
+use car_machine::json::{Map, Value};
+use car_machine::pyval::Py;
 use r6_world::{NOW, World, record};
+use std::collections::BTreeSet;
 
 fn tick(name: &str, expected: &str) {
     let world = World {
@@ -42,11 +46,7 @@ fn waiting() {
         usage_checks_asked get.other usage_check_taken",
     )
 }
-#[test]
-fn sending() {
-    tick(
-        "sending",
-        "clock usage_checks_asked records.first projection clock clock records.watch records.observe \
+const SENDING: &str = "clock usage_checks_asked records.first projection clock clock records.watch records.observe \
         prune settings set_kinds records.due taken taken clock settings corroborates latest_failures \
         passed_over log.failed_turns_seen records.due clock settings thread_enabled engine_state \
         home_lock others_in_flight latest detect projection clock app_identity loaded session_holder \
@@ -55,8 +55,11 @@ fn sending() {
         get clock settings thread_enabled latest detect projection clock foreign_queued \
         marker_presence home_lock unchanged log.queue_submission_started send submission_guard clock \
         launch get clock clock clock update log.queued log.continuation_submitted notice.starting \
-        clock usage_checks_asked get.other usage_check_taken",
-    )
+        clock usage_checks_asked get.other usage_check_taken";
+
+#[test]
+fn sending() {
+    tick("sending", SENDING)
 }
 #[test]
 fn paused() {
@@ -126,4 +129,100 @@ fn adopted_policy_and_direct_edits_are_both_seen_at_the_next_tick() {
         .insert("observe_only".into(), Value::Bool(false));
     engine.tick().unwrap();
     assert!(world.calls.take().iter().any(|s| s == "send"));
+}
+
+// The same sending world with a second source. Only the first look differs.
+struct Batched(World);
+struct Readings<'a>(&'a World, std::slice::Iter<'a, String>);
+impl Iterator for Readings<'_> {
+    type Item = Py<Map>;
+    fn next(&mut self) -> Option<Self::Item> {
+        let id = self.1.next()?;
+        self.0.calls.borrow_mut().push(format!("item.{id}"));
+        let mut answer = Map::new();
+        answer.insert("fresh".into(), Value::Bool(true));
+        Some(Ok(answer))
+    }
+}
+impl Drop for Readings<'_> {
+    fn drop(&mut self) {
+        self.0.calls.borrow_mut().push("drop".into());
+    }
+}
+macro_rules! forward {
+    ($(fn $name:ident(&self $(,$arg:ident:$ty:ty)*) -> $out:ty;)+) => {
+        $(fn $name(&self $(,$arg:$ty)*) -> $out {self.0.$name($($arg),*)})+
+    };
+}
+impl car_scheduler::Source for Batched {
+    forward! {
+        fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
+        fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
+        fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map>;
+        fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>>;
+        fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64>;
+    }
+}
+
+impl Source for Batched {
+    forward! {
+        fn latest(&self, thread_id: &str) -> Py<Option<Map>>;
+        fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map>;
+        fn latest_failures(&self, since: f64, needs_you: &[&str], admissible: bool, shapes: bool) -> Py<Vec<Map>>;
+        fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
+        fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+        fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+        fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
+        fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
+        fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
+        fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map>;
+        fn project_key(&self, thread_id: &str) -> Py<Option<String>>;
+        fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Py<Map>;
+        fn stalled_turns(&self, since: f64, quiet_seconds: f64, now: f64) -> Py<Vec<Map>>;
+        fn activity(&self, threads: &[String], now: f64, booted: &Value) -> Py<Map>;
+        fn newer_than_engine(&self, thread_id: &str, kinds: &BTreeSet<String>, engine_version: &Value) -> Py<bool>;
+        fn taken(&self, thread_id: &str, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) -> Py<bool>;
+
+        fn detect(&self, row: &Value) -> Py<Option<Map>>;
+        fn admissible(&self, row: &Value) -> Py<Option<Map>>;
+        fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>>;
+    }
+
+    fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
+        self.0.set_kinds(kinds, widened);
+    }
+    fn corroborates(&self) -> bool {
+        self.0.corroborates()
+    }
+    fn projection(&self, id: &str) -> Py<Map> {
+        self.0.projection(id)
+    }
+    fn projections<'a>(&'a self, ids: &'a [String]) -> Box<dyn Iterator<Item = Py<Map>> + 'a> {
+        self.0.calls.borrow_mut().push("make".into());
+        Box::new(Readings(&self.0, ids.iter()))
+    }
+}
+
+#[test]
+fn only_the_first_look_uses_the_batch_and_it_ends_before_watch() {
+    let world = World {
+        extra_first: [Value::from("z"), Value::Null, Value::from("z")]
+            .map(r6_world::for_thread)
+            .into(),
+        ..World::default()
+    };
+    let mut due = record();
+    due.insert("next_retry_at".into(), Value::Float(NOW));
+    world.current.replace(Some(due));
+    let mut engine = world.engine();
+    let source: Caught<dyn Source> = Caught(Box::new(Batched(world.clone())));
+    engine.source = Box::new(source);
+    world.calls.borrow_mut().clear();
+    engine.tick().unwrap();
+    let expected = SENDING.replacen(
+        "projection clock",
+        "make item. clock item.fixture-thread clock item.z clock drop",
+        1,
+    );
+    assert_eq!(world.calls.borrow().join(" "), expected);
 }

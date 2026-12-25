@@ -371,8 +371,17 @@ impl Engine {
         self.for_open_kept(&rows);
         let threads: std::collections::BTreeSet<String> =
             rows.iter().map(|row| s(row, "thread_id")).collect();
-        for thread in threads {
-            self.projection_now(&thread);
+        if threads.len() < 2 {
+            if let Some(id) = threads.first() {
+                self.projection_now(id);
+            }
+        } else {
+            // Only this first look can share rows. Fold before asking for
+            // the next item and drop the iterator before watch begins.
+            let ids: Vec<_> = threads.into_iter().collect();
+            for (id, reading) in ids.iter().zip(self.source.projections(&ids)) {
+                self.lags.fold(id, &reading, self.clock.as_ref());
+            }
         }
         Ok(())
     }

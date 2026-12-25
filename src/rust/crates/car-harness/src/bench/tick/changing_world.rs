@@ -31,6 +31,7 @@ fn answer<T>(result: &Py<T>, convert: impl FnOnce(&T) -> Value) -> Value {
 }
 
 pub(super) struct World {
+    writers: super::Writers,
     action: String,
     root: PathBuf,
     store: Rc<Store>,
@@ -51,6 +52,7 @@ impl World {
         store: Rc<Store>,
         clock: f64,
         threads: &std::collections::HashSet<String>,
+        writers: super::Writers,
     ) -> Result<Rc<Self>, String> {
         let mut threads: Vec<_> = threads.iter().cloned().collect();
         threads.sort();
@@ -59,6 +61,7 @@ impl World {
         }
         let events_before = store.events(None, None, 500).map_err(err)?.len();
         Ok(Rc::new(Self {
+            writers,
             action: action.to_owned(),
             root: root.to_owned(),
             store,
@@ -104,8 +107,9 @@ impl World {
                 } else {
                     "replacement.sqlite"
                 });
+                self.writers.checkpoint(&history)?;
                 std::fs::copy(&history, &next).map_err(err)?;
-                let db = car_store::session::connect(&next).map_err(err)?;
+                let db = self.writers.connection(&next)?;
                 db.execute("UPDATE thread_history_projection_state SET next_rollout_byte_offset=-1 WHERE thread_id=?", [second]).map_err(err)?;
                 db.execute(
                     "UPDATE thread_turns SET status='completed' WHERE thread_id=?",
@@ -114,12 +118,15 @@ impl World {
                 .map_err(err)?;
                 drop(db);
                 if self.action == "replacement" {
+                    self.writers.close(&history);
+                    self.writers.close(&next);
                     std::fs::rename(&history, home.join("replaced.sqlite")).map_err(err)?;
                     std::fs::rename(&next, &history).map_err(err)?;
+                    self.writers.hold(&history)?;
                 }
             }
             "column" | "table" => {
-                let db = car_store::session::connect(&history).map_err(err)?;
+                let db = self.writers.connection(&history)?;
                 let sql = if self.action == "column" {
                     "ALTER TABLE thread_turns DROP COLUMN error_json"
                 } else {
@@ -130,14 +137,14 @@ impl World {
             "split" => {
                 let split = rollout.with_file_name(format!("rollout-{second}_{SPLIT}.jsonl"));
                 std::fs::copy(&rollout, &split).map_err(err)?;
-                let db = car_store::session::connect(&state).map_err(err)?;
+                let db = self.writers.connection(&state)?;
                 db.execute(
                     "UPDATE threads SET rollout_path=? WHERE id=?",
                     [split.to_string_lossy().as_ref(), second],
                 )
                 .map_err(err)?;
                 drop(db);
-                let db = car_store::session::connect(&history).map_err(err)?;
+                let db = self.writers.connection(&history)?;
                 for table in [
                     "thread_turns",
                     "thread_items",
@@ -154,7 +161,7 @@ impl World {
                 let other = home
                     .join("sessions")
                     .join(format!("rollout-{}.jsonl", self.first));
-                let db = car_store::session::connect(&state).map_err(err)?;
+                let db = self.writers.connection(&state)?;
                 db.execute(
                     "UPDATE threads SET rollout_path=? WHERE id=?",
                     [other.to_string_lossy().as_ref(), second],

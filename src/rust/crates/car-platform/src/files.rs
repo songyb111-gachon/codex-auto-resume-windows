@@ -11,14 +11,16 @@ use std::path::Path;
 
 use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    GetFileInformationByHandle, MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MoveFileExW,
-    OPEN_EXISTING,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, MOVE_FILE_FLAGS,
+    MOVEFILE_REPLACE_EXISTING, MoveFileExW, OPEN_EXISTING,
 };
 use windows::core::PCWSTR;
 
 use crate::paths::wide_file;
 use crate::win::Handle;
+
+mod mapped;
+pub use mapped::{mapped_header, regular_identity};
 
 /// `CreateFileW(name, FILE_READ_ATTRIBUTES, every share, NULL, OPEN_EXISTING, flags, NULL)`: the file, owned (closed
 /// when dropped), or the call's error. `name` NUL-terminated.
@@ -43,10 +45,7 @@ pub(crate) fn open_attributes(name: &[u16], flags: u32) -> windows::core::Result
 pub(crate) fn information(path: &Path) -> Option<BY_HANDLE_FILE_INFORMATION> {
     let name = wide_file(path);
     let handle = open_attributes(&name, FILE_FLAG_BACKUP_SEMANTICS.0).ok()??;
-    let mut found = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: the handle is open and the structure is this frame's.
-    unsafe { GetFileInformationByHandle(handle.raw(), &mut found) }.ok()?;
-    Some(found)
+    mapped::inspect(handle.raw(), None)
 }
 
 fn move_file(from: &Path, to: &Path, flags: MOVE_FILE_FLAGS) -> std::io::Result<()> {
@@ -78,9 +77,12 @@ pub fn file_index(path: &Path) -> Option<u128> {
 /// `(os.stat(path).st_dev, os.stat(path).st_ino)` as `os.path.samefile` compares them (store/ledger.py `_same_file`):
 /// the volume's serial number and the file index, links followed. None where `stat` would raise OSError.
 pub fn file_identity(path: &Path) -> Option<(u32, u64)> {
-    let found = information(path)?;
-    Some((
+    information(path).map(identity)
+}
+
+fn identity(found: BY_HANDLE_FILE_INFORMATION) -> (u32, u64) {
+    (
         found.dwVolumeSerialNumber,
         (u64::from(found.nFileIndexHigh) << 32) | u64::from(found.nFileIndexLow),
-    ))
+    )
 }

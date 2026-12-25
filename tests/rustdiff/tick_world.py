@@ -28,6 +28,9 @@ WORLD_SCRIPT = r'''
 import sqlite3, shutil
 
 scenario = sys.argv[5]
+wal = "--wal" in sys.argv[6:]
+if wal:
+    start_writers()
 action = scenario.removesuffix("-after-failures")
 late = action != scenario
 fixture = json.loads((folder / "fixture.json").read_text(encoding="utf-8"))
@@ -42,12 +45,13 @@ split_id = "0a1b2c3d-0000-7000-8000-00000000000a"
 
 
 def sql(path, statement, params=()):
-    db = sqlite3.connect(path)
+    db = (writers.get(path) or hold(path)) if wal else sqlite3.connect(path)
     try:
         db.execute(statement, params)
         db.commit()
     finally:
-        db.close()
+        if not wal:
+            db.close()
 
 
 def change():
@@ -57,12 +61,19 @@ def change():
     rollout = home / "sessions" / f"rollout-{second}.jsonl"
     if action in ("generation", "replacement"):
         next_path = home / ("thread_history_2.sqlite" if action == "generation" else "replacement.sqlite")
+        if wal and writers[history].execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+            raise RuntimeError("fixture checkpoint busy")
         shutil.copyfile(history, next_path)
         sql(next_path, "UPDATE thread_history_projection_state SET next_rollout_byte_offset=-1 WHERE thread_id=?", (second,))
         sql(next_path, "UPDATE thread_turns SET status='completed' WHERE thread_id=?", (second,))
         if action == "replacement":
+            if wal:
+                writers.pop(history).close()
+                writers.pop(next_path).close()
             history.rename(home / "replaced.sqlite")
             next_path.rename(history)
+            if wal:
+                hold(history)
     elif action == "column":
         sql(history, "ALTER TABLE thread_turns DROP COLUMN error_json")
     elif action == "table":
@@ -158,14 +169,17 @@ events = [[row.get(k) for k in event_fields] for row in store.events(limit=500)[
 print(json.dumps({"trace": trace, "records": records, "events": events, "enabled": store.settings()["enabled"],
                   "calls": backend.calls, "sends": backend.sends}))
 store.close()
+close_writers()
 '''
 
 
-def measure_worlds(exe: Path, fixture_dir: Path, tag: str = bench.REFERENCE, collect_orders: bool = False) -> dict:
+def measure_worlds(exe: Path, fixture_dir: Path, tag: str = bench.REFERENCE, collect_orders: bool = False,
+                   wal: bool = False) -> dict:
     """One fresh copy per engine and action, with exactly one in-tick mutation."""
     prefix, separator, _ = bench.SCRIPT.partition('\nif mode == "make":')
     if not separator:
         raise RuntimeError("reference benchmark setup anchor moved")
+    journal = ["--wal"] if wal else []
     observations = {}
     for action in SCENARIOS:
         with tempfile.TemporaryDirectory(prefix="car-v0629-tick-world-") as scratch:
@@ -174,7 +188,7 @@ def measure_worlds(exe: Path, fixture_dir: Path, tag: str = bench.REFERENCE, col
             profile.mkdir()
             env = bench.environment(profile, bench.ROOT / "src")
             env.update(TEMP=str(root), TMP=str(root))
-            done = subprocess.run([str(exe), "bench", "tick", "--fixtures", str(fixture_dir), "--changing-world", action],
+            done = subprocess.run([str(exe), "bench", "tick", "--fixtures", str(fixture_dir), "--changing-world", action, *journal],
                                   env=env, capture_output=True, creationflags=bench.NO_WINDOW, timeout=120, check=True)
             lines = [line[6:] for line in done.stdout.decode("utf-8").splitlines() if line.startswith("WORLD ")]
             if len(lines) != 1:
@@ -187,7 +201,7 @@ def measure_worlds(exe: Path, fixture_dir: Path, tag: str = bench.REFERENCE, col
                 work = root / f"work-{attempt}"
                 bench.copy_fixture(fixture_dir / "records-2", work)
                 bench.rebase_rollouts(work, 2)
-                python = bench.run_reference(tag, root, "world", work, action, script=prefix + WORLD_SCRIPT)
+                python = bench.run_reference(tag, root, "world", work, action, *journal, script=prefix + WORLD_SCRIPT)
                 first = next(item[1] for item in python["trace"] if item[0] == "projection")
                 if first in reference and reference[first] != python:
                     raise RuntimeError(f"same reference projection order gave different observations: {action}")
@@ -204,12 +218,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--harness", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="write observed answers to this explicitly named file")
+    parser.add_argument("--wal", action="store_true", help="keep live Codex WAL writers in both worlds")
     args = parser.parse_args()
     bench.refpython.select("bundled")
     with tempfile.TemporaryDirectory(prefix="car-v0629-tick-corpus-") as scratch:
         fixtures = Path(scratch) / "fixtures"
         bench.make_fixtures(fixtures, (2,), bench.REFERENCE)
-        observations = measure_worlds(args.harness.resolve(), fixtures, collect_orders=True)
+        observations = measure_worlds(args.harness.resolve(), fixtures, collect_orders=True, wal=args.wal)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     lines = ["  " + json.dumps(action) + ": " + json.dumps(value, ensure_ascii=False, separators=(",", ":"))
              for action, value in observations.items()]
