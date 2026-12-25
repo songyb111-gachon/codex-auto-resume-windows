@@ -29,7 +29,7 @@ fn live_ends_at_report_catchup_change_or_age() {
 }
 #[test]
 fn refresh_is_once_or_refused_before_a_call() {
-    let d = Data::new();
+    let mut d = Data::new();
     let w = Words {
         locale: "en",
         data: &d,
@@ -54,12 +54,31 @@ fn refresh_is_once_or_refused_before_a_call() {
     out.clear();
     c.finish(&w, Err(crate::bridge::Error::Lost), &mut reads, &mut out);
     assert_eq!(c.note, w.s("diag.compat_failed"));
-    assert_eq!(out.len(), 4);
-    for (e, r) in out.iter().zip(READS) {
-        assert!(matches!(e,Effect::Call(_,call,Work::Read) if call==&Call::read(r.command())));
-        reads.reply(&d, r.command(), golden(r.command()));
-        assert!(reads.get(&d, r).is_some());
+    assert!(matches!(out.as_slice(), [Effect::Supplements]));
+    assert_eq!(d.drain(), [(Read::Strings, Call::read("strings"))]);
+    d.page = "diagnostics".into();
+    d.diagnostics();
+    d.f5();
+    let batch = d.drain();
+    assert_eq!(batch.len(), 5);
+    for ((read, call), r) in batch.into_iter().zip([
+        Read::Plugin,
+        Read::Access,
+        Read::Host,
+        Read::Compatibility,
+        Read::Dashboard,
+    ]) {
+        assert_eq!((read, call), (r, Call::read(r.command())));
+        d.complete(r, golden(r.command()), 0);
+        if r != Read::Dashboard {
+            assert!(reads.get(&d, r).is_some());
+        }
     }
+    assert_eq!(d.diagnostic_generation, 1);
+    assert_eq!(
+        reads.get(&d, Read::Compatibility),
+        d.results.get(&Read::Compatibility)
+    );
 }
 #[test]
 fn reports_local_counts_and_route_do_not_grade_the_registry() {

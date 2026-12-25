@@ -2,14 +2,44 @@ use super::*;
 /// The UIA callbacks take short immutable borrows. The event receiver never
 /// calls into Windows and never borrows the page or an open dialog.
 pub(super) struct Scene {
+    pub(super) providers: RefCell<car_ui::list::providers::Providers>,
     pub(super) shell: Shell,
     pub(super) router: Router,
     pub(super) clock: Rc<Clock>,
     pub(super) hero: Hero,
 }
+pub(super) fn resolve(
+    providers: &RefCell<car_ui::list::providers::Providers>,
+    tree: &mut car_ui::tree::Tree,
+    clock: &Clock,
+    request: access::Request,
+) -> Option<(
+    car_ui::tree::NodeId,
+    access::Act,
+    Option<car_ui::list::providers::Part>,
+)> {
+    use car_ui::{list::List, tree::NodeId};
+    if let Some((owner, part)) = providers.borrow().target(request.key) {
+        let id = NodeId::of(owner);
+        return tree
+            .holds(id)
+            .then(|| (id, request.act, Some(part.clone())));
+    }
+    let id = NodeId::of(request.key);
+    if tree.get::<List>(id).is_some() {
+        return Some((id, request.act, None));
+    }
+    access::perform(tree, clock, request).map(|(id, a)| (id, a, None))
+}
 impl Scene {
     pub(super) fn read(&self) -> (Vec<access::Node<'_>>, Option<access::Key>) {
-        access::read(&self.shell.tree, &self.clock, TITLE, self.router.focus)
+        self.providers.borrow_mut().read(
+            &self.shell.tree,
+            &self.clock,
+            TITLE,
+            self.router.focus,
+            self.shell.room.flow,
+        )
     }
     pub(super) fn focus_page(&mut self, name: &str, by: By) {
         if let Some(i) = self.shell.names.iter().position(|&n| n == name) {
@@ -23,14 +53,32 @@ impl Scene {
     pub(super) fn invoke(
         &mut self,
         request: access::Request,
-        book: &mut Book,
+        surface: &mut Surface<'_>,
         data: &Data,
     ) -> Option<Action> {
-        let (id, act) = access::perform(&mut self.shell.tree, &self.clock, request)?;
+        let (id, act, part) = resolve(&self.providers, &mut self.shell.tree, &self.clock, request)?;
         if let Some(key) = self.shell.nodes.key(id)
             && !self.shell.nodes.buttons.contains(&id)
         {
-            book.send(Message::Access(key, act.clone()), data);
+            let sh = &mut self.shell;
+            surface.book.perform(
+                Message::Access(key, act.clone(), part.clone()),
+                &mut crate::page::View {
+                    tree: &mut sh.tree,
+                    host: sh.page,
+                    nodes: &mut sh.nodes,
+                    data,
+                    locale: surface.locale,
+                    theme: surface.skin.theme(),
+                    clock: &self.clock,
+                    room: surface.room,
+                    measure: crate::page::measure(&surface.setter, surface.room),
+                    plug: surface.plug,
+                },
+            );
+            if part.is_some() && (act != access::Act::Focus || key == "pending.menu") {
+                return None;
+            }
         }
         self.router
             .accessible(&mut self.shell, &self.clock, id, act)

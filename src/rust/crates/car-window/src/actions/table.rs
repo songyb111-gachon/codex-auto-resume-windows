@@ -425,6 +425,17 @@ impl Table {
             }
         });
     }
+    pub fn perform(&mut self, v: &mut View<'_>, a: Act, p: &Target) -> Option<Hit> {
+        let id = v.nodes.id(LIST)?;
+        let place = at(v, id);
+        let mut hit = None;
+        v.tree.change::<List>(id, |l| {
+            hit = l.perform(place, Some(p), a);
+            Some(Change::Look)
+        });
+        self.remember(v);
+        hit
+    }
     pub fn update(&mut self, v: &mut View<'_>) {
         let id = v.nodes.id(LIST).unwrap();
         let place = at(v, id);
@@ -510,7 +521,8 @@ impl Mouse {
                     return (true, Some(hit));
                 }
                 self.held = true;
-                self.repeat = at.clock.now() + car_ui::scroll::held_after(1);
+                self.repeat = at.clock.now()
+                    + car_ui::scroll::held_after(car_platform::ui::popup::keyboard_delay());
                 Input::Down(p)
             }
             Event::Pointer(Pointer::Up {
@@ -536,7 +548,7 @@ impl Mouse {
                 ..
             }) if at.rect.contains(p) => {
                 return (
-                    l.wheel(at, (notches * 120.).round() as i32, Wheel::Lines(3), across),
+                    l.wheel(at, (notches * 120.).round() as i32, Wheel::system(), across),
                     None,
                 );
             }

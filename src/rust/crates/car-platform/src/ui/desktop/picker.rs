@@ -6,8 +6,8 @@ use windows::{
         System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree},
         UI::{
             Shell::{
-                FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog,
-                SIGDN_FILESYSPATH,
+                Common::COMDLG_FILTERSPEC, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
+                FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH,
             },
             WindowsAndMessaging::{IDOK, IDYES, MB_OK, MB_YESNO, MessageBoxW},
         },
@@ -77,6 +77,16 @@ impl Native {
                     let mut opts = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
                     if folder {
                         opts |= FOS_PICKFOLDERS
+                    }
+                    // DashboardMaintenance.ExportDiagnostics rejects existing paths
+                    // itself. Never offer to replace a file on its behalf.
+                    if save_as.as_ref().is_some_and(|name| name.ends_with(".json")) && !folder {
+                        opts &= !FOS_OVERWRITEPROMPT;
+                        dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                            pszName: windows::core::w!("JSON (*.json)"),
+                            pszSpec: windows::core::w!("*.json"),
+                        }])?;
+                        dialog.SetDefaultExtension(windows::core::w!("json"))?;
                     }
                     dialog.SetOptions(opts)?;
                     if let Some(name) = save_as {

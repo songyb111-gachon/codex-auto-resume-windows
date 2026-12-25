@@ -242,10 +242,11 @@ impl Layout<'_> {
                 data.word(self.locale, "note.reopen_pending"),
                 Role::Body,
                 Token::Secondary,
-            );
+            )
+            .note(6);
             let nx = card.x + px(18.);
-            let nw = rx - px(17.) - nx;
-            let nh = if self.note {
+            let nw = (rx - px(9.) - px(8.) - nx).max(0);
+            let nh = if self.note && nw > 0 {
                 up(note.height(m, dpi.dips(nw)))
             } else {
                 0

@@ -169,3 +169,78 @@ pub fn native_menu(owner: &Window, items: &[Entry], at: (i32, i32), rtl: bool) -
     let id = unsafe { TrackPopupMenu(menu.0, flags, at.0, at.1, None, owner.handle(), None) };
     (id.0 > 0).then_some(id.0 as usize)
 }
+
+/// A frame press still goes to Windows. The owner dismisses its transient
+/// layers on the next pass, without reentering the page in a window procedure.
+pub fn dismissal(window: &Window) -> Rc<Cell<bool>> {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let changed = Rc::new(Cell::new(false));
+    let flag = changed.clone();
+    window.answer_with(Box::new(move |message, w, _| {
+        if matches!(
+            message,
+            WM_MOVE
+                | WM_SIZE
+                | WM_NCLBUTTONDOWN
+                | WM_NCRBUTTONDOWN
+                | WM_NCMBUTTONDOWN
+                | WM_NCXBUTTONDOWN
+                | WM_CANCELMODE
+                | WM_DPICHANGED
+                | WM_DISPLAYCHANGE
+                | WM_SETTINGCHANGE
+        ) || message == WM_ACTIVATEAPP && w.0 == 0
+        {
+            flag.set(true);
+        }
+        None
+    }));
+    changed
+}
+
+pub fn origin(window: &Window) -> (i32, i32) {
+    use windows::Win32::{Foundation::POINT, Graphics::Gdi::ClientToScreen};
+    let mut point = POINT::default();
+    // SAFETY: the borrowed window owns the handle and point is writable.
+    unsafe {
+        let _ = ClientToScreen(window.handle(), &mut point);
+    }
+    (point.x, point.y)
+}
+
+pub fn double_click(dpi: u32) -> (u32, i32, i32) {
+    use windows::Win32::UI::{
+        HiDpi::GetSystemMetricsForDpi, Input::KeyboardAndMouse::GetDoubleClickTime,
+    };
+    // SAFETY: read-only scalar queries, with no pointer arguments.
+    unsafe {
+        (
+            GetDoubleClickTime(),
+            GetSystemMetricsForDpi(SM_CXDOUBLECLK, dpi),
+            GetSystemMetricsForDpi(SM_CYDOUBLECLK, dpi),
+        )
+    }
+}
+
+pub fn keyboard_delay() -> u32 {
+    preference(SPI_GETKEYBOARDDELAY, 1)
+}
+
+pub fn wheel_lines() -> u32 {
+    preference(SPI_GETWHEELSCROLLLINES, 3)
+}
+
+fn preference(which: SYSTEM_PARAMETERS_INFO_ACTION, default: u32) -> u32 {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let mut lines = default;
+    // SAFETY: SPI_GETWHEELSCROLLLINES writes one DWORD, including WHEEL_PAGESCROLL.
+    unsafe {
+        let _ = SystemParametersInfoW(
+            which,
+            0,
+            Some(std::ptr::addr_of_mut!(lines).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    lines
+}

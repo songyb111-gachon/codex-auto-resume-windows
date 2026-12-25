@@ -92,6 +92,7 @@ fn the_generators_readers_take_what_a_rust_program_answers_twice_the_same() {
             .args(["-X", "utf8"])
             .arg(script)
             .arg(program())
+            .arg(program().with_file_name("dashboard_job.exe"))
             .arg(&folder.0)
             .creation_flags(NO_WINDOW)
             .output()

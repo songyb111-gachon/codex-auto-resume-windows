@@ -220,7 +220,8 @@ impl<'a> Said<'a> {
             )
     }
 
-    fn into_owned(self) -> Said<'static> {
+    /// Virtual entries can originate in a briefly borrowed control.
+    pub fn into_owned(self) -> Said<'static> {
         let owned = |text: Cow<'_, str>| Cow::Owned(text.into_owned());
         Said {
             role: self.role,

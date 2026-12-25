@@ -59,6 +59,11 @@ pub use backdrop::{Backdrop, Paint};
 
 /// Something that is seen: a label, a card, a button. What holds others draws under them.
 pub trait Widget: Any {
+    /// A wrapped combo shares its highlight with the owner and its providers.
+    fn menus(&self, _visit: &mut dyn FnMut(&crate::menu::Menu, Rect)) {}
+    fn combo(&self) -> Option<crate::combo::Shared> {
+        None
+    }
     /// The words a screen reader says for it, as they were given.
     fn name(&self) -> &str {
         ""
@@ -681,17 +686,5 @@ struct Found {
     moving: Vec<NodeId>,
 }
 
-#[test]
-fn a_page_clips_the_lift_only_while_it_overflows() {
-    let mut page = Node::new(None, Style::of(Kind::Page), None);
-    for (extent, clips) in [(691, false), (692, false), (693, true), (692, false)] {
-        page.page.as_mut().unwrap().set_extents(
-            Extents {
-                viewport: 692,
-                extent,
-            },
-            1.5,
-        );
-        assert_eq!(page.clips_children(), clips);
-    }
-}
+#[cfg(test)]
+mod viewport;

@@ -324,7 +324,7 @@ impl Router {
                         p.wheel(
                             clock,
                             (120. * notches) as i32,
-                            car_ui::scroll::Wheel::Lines(3),
+                            car_ui::scroll::Wheel::system(),
                         )
                     });
                 }

@@ -22,6 +22,7 @@ soak-probe = []
 # (car-bin's tests/headless_imports.rs reads their import tables).
 # W0e: `ui::access`, the UI Automation providers, is part of it.
 ui = [
+    "windows/Win32_UI_Shell_Common",
     "dep:windows-core",
     "dep:windows-numerics",
     "windows/Win32_Graphics_Direct2D",

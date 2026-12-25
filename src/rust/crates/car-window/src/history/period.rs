@@ -87,9 +87,8 @@ use car_ui::{
     dialog::{Answer, AnswerButton, Dialog, Prompt},
     edit::{Clicks, TextField},
     layout::Place,
-    scroll::Wheel,
 };
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, rc::Rc};
 
 // The period control keeps DashboardData's 76 DIP slot. All editing,
 // stepping, measuring the height and painting still belong to Number.
@@ -158,8 +157,7 @@ pub(super) struct Editor {
     reason: String,
     count: i64,
     focus: Option<NodeId>,
-    started: std::time::Instant,
-    clock: Clock,
+    clock: Rc<Clock>,
 }
 
 fn day_list(name: String, mut days: Vec<String>, chosen: String) -> Combo {
@@ -365,8 +363,7 @@ pub(super) fn ask(w: &Words<'_>, f: &Filter) -> (State, Effect) {
                 reason,
                 count,
                 focus: None,
-                started: std::time::Instant::now(),
-                clock,
+                clock: Rc::new(clock),
             };
             editor.choose(&mut d, range as usize);
             editor.sync(&mut d);
@@ -438,8 +435,53 @@ impl Editor {
         }
         self.focus = d.focus
     }
+    pub fn access(&mut self, s: &Session, r: &crate::page::DialogAction) -> bool {
+        use car_ui::access::Act;
+        self.clock = s.clock();
+        s.with_dialog(|d| {
+            if let Some(i) = (0..3).find(|&i| self.fields.id(i) == r.id) {
+                let result = self.fields.combo(i).perform(
+                    &self.clock,
+                    r.act.clone(),
+                    r.part.clone().and_then(crate::page::choice),
+                );
+                if result == Some(Pick::Opened) {
+                    self.fields.arrange(&mut d.tree, d.room, i)
+                }
+                if matches!(
+                    result,
+                    Some(Pick::Opened | Pick::Changed(_) | Pick::Picked(_))
+                ) {
+                    self.choose(d, usize::from(i > 0))
+                }
+                d.tree.mark(r.id);
+                return r.act != Act::Focus;
+            }
+            if let Some(i) = self.cards.iter().position(|(id, _)| *id == r.id)
+                && matches!(r.act, Act::Choose | Act::Press)
+            {
+                self.choose(d, i);
+                d.focus(&self.clock, r.id, By::Keyboard);
+                return true;
+            }
+            if self.number == r.id
+                && let Act::Set(n) = r.act
+                && n.is_finite()
+            {
+                self.count = (n.round() as i64).clamp(1, 999);
+                d.tree.change::<Spin>(r.id, |spin| {
+                    spin.0.set(self.count);
+                    Some(Change::Look)
+                });
+                self.choose(d, 0);
+                return true;
+            }
+            false
+        })
+        .unwrap_or(false)
+    }
     pub fn route(&mut self, s: &Session, e: Option<&Event>) {
-        self.clock.tick(self.started.elapsed());
+        self.clock = s.clock();
         let window = s.with_window(|w| w.number());
         s.with_dialog(|d| {
             self.sync(d);
@@ -551,12 +593,7 @@ impl Editor {
                         _ => true,
                     }
                 {
-                    let clicks = Clicks {
-                        wheel: Wheel::Lines(3),
-                        interval: Duration::from_millis(500),
-                        width: 4.,
-                        height: 4.,
-                    };
+                    let clicks = Clicks::system(at.scale);
                     let before = n.editor().value().to_owned();
                     let _ = n
                         .editor()

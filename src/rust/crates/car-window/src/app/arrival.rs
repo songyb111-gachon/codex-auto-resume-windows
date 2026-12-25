@@ -345,6 +345,7 @@ fn opening_and_pill_drive_the_mounted_light_only_when_motion_is_allowed() {
         let clock = Rc::new(Clock::new(motion));
         let shell = surface.build(&data, &clock, &hero);
         let mut s = Scene {
+            providers: Default::default(),
             shell,
             clock,
             hero,

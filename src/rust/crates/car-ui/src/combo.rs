@@ -132,7 +132,10 @@ pub enum Command {
     Letter(char),
     Outside,
 }
+pub type Shared = std::rc::Rc<RefCell<Combo>>;
 pub struct Combo {
+    /// Client origin for an owned list. Offscreen jobs composite in the tree.
+    pub owner: Option<(i32, i32)>,
     name: String,
     items: Vec<String>,
     ids: Vec<String>,
@@ -164,6 +167,7 @@ impl Combo {
             items,
             pick_only_last: false,
             locale: String::new(),
+            owner: None,
             screen: None,
             highlight: 0,
             keyboard: false,
@@ -331,6 +335,7 @@ impl Combo {
         if self.open || !self.touch.is_ready() || self.items.is_empty() {
             return None;
         }
+        self.owner = None;
         self.open = true;
         self.changed(clock);
         self.hover = None;

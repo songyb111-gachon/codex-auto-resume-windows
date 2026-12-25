@@ -134,13 +134,7 @@ impl Follow {
         false
     }
 
-    pub fn start(
-        &mut self,
-        window: &Window,
-        scene: &Scene,
-        data: &Data,
-        plug: &dyn WindowPlug,
-    ) -> Option<Replacement> {
+    fn remember_window(&mut self, window: &Window, scene: &Scene, data: &Data) {
         let stance = window.stance();
         if stance == Stance::Normal {
             let bounds = window.place();
@@ -158,16 +152,10 @@ impl Follow {
                 self.next.bounds = Some(bounds);
             }
         }
-        self.check.minimized = stance == Stance::Minimised;
-        self.check.disabled = !window.enabled();
-        self.check.busy = data.busy.waiting() || data.busy.starting;
-        if !self.needed() {
-            return None;
-        }
         self.next.maximized = stance == Stance::Maximised;
         self.next.page = Some(data.page.clone());
         self.next.section = Some(data.section.clone());
-        self.next.generation = self.check.next(self.first);
+
         self.next.focus = scene.router.focus.and_then(|id| {
             let shell = &scene.shell;
             if let Some(i) = shell.tabs.iter().position(|&t| t == id) {
@@ -188,6 +176,45 @@ impl Follow {
                 None
             }
         });
+    }
+    pub fn record(
+        &mut self,
+        window: &Window,
+        scene: &Scene,
+        data: &Data,
+        plug: &dyn WindowPlug,
+    ) -> String {
+        self.remember_window(window, scene, data);
+        let mut next = self.next.clone();
+        next.generation = self.check.next(false);
+        next.arguments(&plug.reopen_arguments(&next), false, false)
+            .join(" ")
+    }
+    pub fn deferred_note(&self) -> bool {
+        self.scale
+            .is_some_and(|(a, b)| self.check.scale(a, b) == Decision::AfterSave)
+            || self.pending
+                && self
+                    .target
+                    .as_ref()
+                    .is_some_and(|t| self.check.look(t, self.first) == Decision::AfterSave)
+    }
+
+    pub fn start(
+        &mut self,
+        window: &Window,
+        scene: &Scene,
+        data: &Data,
+        plug: &dyn WindowPlug,
+    ) -> Option<Replacement> {
+        self.remember_window(window, scene, data);
+        self.check.minimized = window.stance() == Stance::Minimised;
+        self.check.disabled = !window.enabled();
+        self.check.busy = data.busy.waiting() || data.busy.starting;
+        if !self.needed() {
+            return None;
+        }
+        self.next.generation = self.check.next(self.first);
         let exe = std::env::current_exe().ok()?;
         let path = exe.to_str()?.to_owned();
         let mut args = vec![path.clone()];
@@ -272,8 +299,10 @@ mod tests {
         );
         f.text_changed(1., 1.5);
         f.edits(true);
+        assert!(f.deferred_note());
         assert!(!f.needed());
         f.edits(false);
+        assert!(!f.deferred_note());
         f.check.disabled = true;
         assert!(!f.needed());
         f.check.disabled = false;

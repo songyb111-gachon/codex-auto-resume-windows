@@ -35,7 +35,16 @@ mod render;
 #[path = "pending/tests.rs"]
 mod tests;
 use explain::{Checks, Gates};
-use menu::Popup;
+pub(crate) use menu::Popup;
+pub(crate) fn menus(t: &car_ui::tree::Tree) -> Option<Rc<RefCell<Popup>>> {
+    let mut found = None;
+    t.walk(|s| {
+        if let Some(layer) = t.get::<Layer>(s.id) {
+            found = Some(layer.0.clone())
+        }
+    });
+    found
+}
 const BUTTONS: [(Key, Action, Key); 6] = [
     ("pending.retry", Action::Retry, "action.retry_now"),
     (
@@ -70,6 +79,16 @@ struct Pending {
 }
 struct Layer(Rc<RefCell<Popup>>);
 impl Widget for Layer {
+    fn menus(&self, visit: &mut dyn FnMut(&car_ui::menu::Menu, Rect)) {
+        let popup = self.0.borrow();
+        if popup.target.is_some() && popup.native.is_none() {
+            for (m, r) in &popup.levels {
+                if m.is_open() {
+                    visit(m, *r)
+                }
+            }
+        }
+    }
     fn overhang(&self) -> f32 {
         self.0.borrow().overhang()
     }
@@ -241,7 +260,10 @@ impl Pending {
             return;
         }
         // A contrast SoftMenu needs the native owner. Never route an invisible menu.
-        if v.theme.is_contrast() || !actions::real(m) || text(m, "thread_id").is_none() {
+        if (v.theme.is_contrast() && v.nodes.origin.is_none())
+            || !actions::real(m)
+            || text(m, "thread_id").is_none()
+        {
             return;
         }
         let point = match e {
@@ -251,6 +273,50 @@ impl Pending {
         let p = point.unwrap_or_else(|| render::anchor(v, k));
         *self.popup.borrow_mut() = Popup::open(v, m, p, point.is_none());
         v.tree.mark(v.nodes.id("pending.menu").unwrap())
+    }
+    fn handle_hit(
+        &mut self,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+        old: Option<String>,
+        hit: Option<Hit>,
+        e: &Event,
+    ) {
+        let hit = if let Some(Hit::Open(k)) = hit {
+            let id = v.nodes.id(LIST).unwrap();
+            let at = table::at(v, id);
+            let mut target = None;
+            v.tree.change::<List>(id, |l| {
+                table::select(l, at, Some(&k));
+                target = l.context(at, car_ui::list::Context::Menu);
+                Some(Change::Look)
+            });
+            self.list.remember(v);
+            target
+        } else {
+            hit
+        };
+        if old != self.list.selected {
+            self.actions.selected();
+            self.dirty = true
+        }
+        match hit {
+            Some(Hit::Toggle(k)) => {
+                let row = self.list.row(&k).map(|r| r.record().to_row());
+                self.actions.start(
+                    Action::Switch,
+                    row,
+                    false,
+                    &Words {
+                        locale: v.locale,
+                        data: v.data,
+                    },
+                    out,
+                )
+            }
+            Some(Hit::Menu(k)) => self.menu(v, &k, e),
+            _ => {}
+        }
     }
     fn popup_input(&mut self, e: &Event, v: &mut View<'_>, out: &mut Vec<Effect>) -> bool {
         let mut pop = self.popup.borrow_mut();
@@ -291,6 +357,24 @@ impl Pending {
     }
 }
 impl Page for Pending {
+    fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
+        match m {
+            Message::Access(LIST, a, Some(p)) => {
+                let old = self.list.selected.clone();
+                let hit = self.list.perform(v, a, &p);
+                self.handle_hit(v, out, old, hit, &Event::Beat)
+            }
+            Message::Access(
+                "pending.menu",
+                a,
+                Some(car_ui::list::providers::Part::Entry(level, i)),
+            ) => {
+                self.popup.borrow_mut().requested = Some((level, i, a));
+                self.popup_input(&Event::Beat, v, out);
+            }
+            _ => self.receive(m, v.data, out),
+        }
+    }
     fn build(&mut self, v: &mut View<'_>) {
         self.locale = v.locale.into();
         self.revision = None;
@@ -487,27 +571,7 @@ impl Page for Pending {
         }
         let old = self.list.selected.clone();
         let (used, hit) = self.list.input(v, e, true, out);
-        if old != self.list.selected {
-            self.actions.selected();
-            self.dirty = true
-        }
-        match hit {
-            Some(Hit::Toggle(k)) => {
-                let row = self.list.row(&k).map(|r| r.record().to_row());
-                self.actions.start(
-                    Action::Switch,
-                    row,
-                    false,
-                    &Words {
-                        locale: v.locale,
-                        data: v.data,
-                    },
-                    out,
-                )
-            }
-            Some(Hit::Menu(k)) => self.menu(v, &k, e),
-            _ => {}
-        }
+        self.handle_hit(v, out, old, hit, e);
         used
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
@@ -527,7 +591,7 @@ impl Page for Pending {
                         .start(*action, self.list.chosen(), self.any(), &w, out);
                 }
             }
-            Message::Access(LIST, act) => self.list.access.push(act),
+            Message::Access(LIST, act, None) => self.list.access.push(act),
             Message::Reply(..) | Message::Answered(..) => {
                 self.actions.receive(m, &w, out);
                 self.dirty = true

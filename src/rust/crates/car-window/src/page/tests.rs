@@ -304,3 +304,67 @@ fn edition_cards_own_their_controls_question_and_late_reply() {
     assert!(!data.busy.reading_card());
     assert_eq!(data.page, "history")
 }
+
+#[test]
+fn hidden_worker_holds_busy_and_ticks_until_its_completion() {
+    struct Worker(bool);
+    impl Page for Worker {
+        fn build(&mut self, _: &mut View<'_>) {}
+        fn working(&self) -> bool {
+            self.0
+        }
+        fn receive(&mut self, m: Message, _: &Data, out: &mut Vec<Effect>) {
+            if matches!(m, Message::Tick) && self.0 {
+                self.0 = false;
+                out.push(Effect::Supplements)
+            }
+        }
+    }
+    let mut book = Book::default();
+    let mut d = Data::default();
+    book.pages.insert("diagnostics", Box::new(Worker(true)));
+    book.current = Some("overview");
+    book.flush(&mut d, 0);
+    book.flush(&mut d, 1);
+    assert!(d.busy.waiting());
+    book.send(Message::Tick, &d);
+    book.flush(&mut d, 2);
+    assert!(!d.busy.waiting());
+    assert_eq!(d.drain().len(), 4);
+    assert!(d.loading(Read::Compatibility));
+}
+#[test]
+fn update_supplies_the_look_before_another_poll_without_replacing_the_editors() {
+    let mut book = Book::default();
+    let mut d = Data::default();
+    let sent = |book: &mut Book, d: &mut Data, tag| {
+        book.effects.push_back((
+            "settings",
+            Effect::Call(tag, Call::read("update"), Work::Action),
+        ));
+        book.flush(d, 0);
+        let (Read::Page(id), _) = d.drain().pop().unwrap() else {
+            panic!()
+        };
+        id
+    };
+    assert_eq!(sent(&mut book, &mut d, "save"), 1);
+    book.reply(1, crate::data::tests::golden("update"), &mut d);
+    assert!(
+        book.look_changed
+            && d.observed
+                .as_ref()
+                .unwrap()
+                .contains_key("interface_language")
+    );
+    assert!(d.settings.is_none() && d.drain().is_empty());
+    book.look_changed = false;
+    assert_eq!(sent(&mut book, &mut d, "save"), 2);
+    book.reply(2, Err(crate::bridge::Error::Lost), &mut d);
+    assert!(!book.look_changed);
+    for tag in ["homes.write", "homes.toggle"] {
+        let id = sent(&mut book, &mut d, tag);
+        book.reply(id, crate::data::tests::golden("update"), &mut d);
+        assert!(std::mem::take(&mut book.look_changed));
+    }
+}

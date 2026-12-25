@@ -411,3 +411,57 @@ fn tick_rewrites_only_the_countdown_until_a_new_read() {
         assert!(d.drain().is_empty());
     })
 }
+
+#[test]
+fn virtual_menu_entry_uses_the_opening_row_once() {
+    use car_ui::{
+        access::Act,
+        list::providers::{Part as Target, Providers},
+    };
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row(0), row(1)]);
+        let mut b = Book::default();
+        let mut s = mount(layout, &d, &mut b);
+        s.nodes.focused = s.nodes.id(LIST);
+        let mut routes = Providers::default();
+        let list = s.nodes.id(LIST).unwrap().key();
+        let (nodes, _) = routes.read(&s.tree, layout.clock, "", s.nodes.focused, s.room.flow);
+        assert!(
+            nodes
+                .iter()
+                .any(|n| matches!(routes.target(n.key),Some((id,Target::Cell(_, _))) if id==list))
+        );
+        for act in [Act::Choose, Act::Focus] {
+            b.perform(
+                Message::Access(LIST, act, Some(Target::Row("1".into()))),
+                &mut view(&mut s, &d, layout),
+            );
+        }
+        assert!(b.input(&key(93), Some(LIST), &mut view(&mut s, &d, layout)));
+        for depth in 0..2 {
+            let (nodes, _) = routes.read(&s.tree, layout.clock, "", s.nodes.focused, s.room.flow);
+            let choices = nodes
+                .iter()
+                .filter_map(|n| routes.target(n.key))
+                .filter(|(_, p)| **p == Target::Entry(depth, 0))
+                .collect::<Vec<_>>();
+            assert_eq!(choices.len(), 1);
+            let (owner, part) = choices[0];
+            assert_eq!(owner, s.nodes.id("pending.menu").unwrap().key());
+            let mut v = view(&mut s, &d, layout);
+            b.perform(
+                Message::Access("pending.menu", Act::Press, Some(part.clone())),
+                &mut v,
+            );
+        }
+        b.flush(&mut d, 0);
+        let calls = d.drain();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].1.command, "postpone");
+        assert_eq!(
+            calls[0].1.argument,
+            r#"{"interruption_id":"1","thread_id":"t1","preset":"30_minutes"}"#
+        );
+    })
+}

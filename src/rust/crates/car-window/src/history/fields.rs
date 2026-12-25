@@ -23,6 +23,9 @@ struct Face {
     name: String,
 }
 impl Widget for Face {
+    fn combo(&self) -> Option<Shared> {
+        Some(self.combo.clone())
+    }
     fn name(&self) -> &str {
         &self.name
     }
@@ -58,6 +61,9 @@ impl Widget for Drops {
     fn paint(&self, p: &Paint<'_, '_>, _: Rect) {
         for f in &self.fields {
             let c = f.borrow();
+            if c.owner.is_some() {
+                continue;
+            }
             let Some(drop) = c.position() else { continue };
             let (alpha, rise) = c.frame(p.clock);
             if alpha == 0 {
@@ -272,7 +278,7 @@ impl Fields {
                 across: false,
                 ..
             }) if opened.is_some() => {
-                c.wheel((notches * 120.).round() as i32, Wheel::Lines(3));
+                c.wheel((notches * 120.).round() as i32, Wheel::system());
                 None
             }
             Event::Pointer(

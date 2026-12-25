@@ -42,6 +42,15 @@ pub enum Wheel {
     Page,
 }
 
+impl Wheel {
+    pub fn system() -> Self {
+        match car_platform::ui::popup::wheel_lines() {
+            u32::MAX => Self::Page,
+            n => Self::Lines(n),
+        }
+    }
+}
+
 /// What shows of what there is, in pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Extents {

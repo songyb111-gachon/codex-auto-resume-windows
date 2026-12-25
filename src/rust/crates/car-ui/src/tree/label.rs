@@ -18,6 +18,7 @@ pub struct Label {
     fit: Fit,
     align: Align,
     surface: bool,
+    note_lines: Option<usize>,
     arrival: Option<(f64, f32)>,
 }
 
@@ -30,6 +31,7 @@ impl Label {
             fit: Fit::Words,
             align: Align::Start,
             surface: false,
+            note_lines: None,
             arrival: None,
         }
     }
@@ -47,6 +49,14 @@ impl Label {
     pub fn one_line(self) -> Label {
         Label {
             fit: Fit::Ellipsis,
+            ..self
+        }
+    }
+
+    /// A polite live note. Only the picture is shortened, never its name.
+    pub fn note(self, lines: usize) -> Label {
+        Label {
+            note_lines: Some(lines.max(1)),
             ..self
         }
     }
@@ -89,6 +99,14 @@ impl Widget for Label {
         &self.text
     }
 
+    fn said(&self) -> car_platform::ui::access::Said<'_> {
+        use car_platform::ui::access::{Live, Role, Said};
+        let mut s = Said::new(Role::Text, self.name());
+        if self.note_lines.is_some() {
+            s.live = Live::Polite
+        }
+        s
+    }
     fn ink(&self, skin: &Skin) -> Option<Colour> {
         Some(skin.colour(self.token))
     }
@@ -117,9 +135,15 @@ impl Widget for Label {
             let (before, after) = padding(line.line(), with.scale);
             width - before - after + HAIR
         };
-        with.measure
+        let h = with
+            .measure
             .extent(&self.text, &self.setting(with.text, room))
-            .height
+            .height;
+        if let Some(lines) = self.note_lines {
+            h.min(with.measure.extent("Ag", &Setting::line(style)).height * lines as f32)
+        } else {
+            h
+        }
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
@@ -177,6 +201,15 @@ impl Label {
         } else {
             at
         };
+        if self.note_lines.is_some() && words.extent().height > rect.h + HAIR {
+            let setting = self.setting(with.text, room);
+            if let Some(short) = periods(&self.text, |s| {
+                laid_to_fit(with, s, &setting).filter(|p| p.extent().height <= rect.h + HAIR)
+            }) {
+                with.painter.clipped(bounds, |p| p.text(&short, at, colour));
+                return;
+            }
+        }
         // WinForms LineLabel uses DT_END_ELLIPSIS (three periods). A
         // DirectWrite trimming sign is a single glyph with a different advance
         // and drops a space before the dots. Preserve the spoken text.

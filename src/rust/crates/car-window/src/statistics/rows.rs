@@ -55,31 +55,13 @@ pub(crate) fn pair(v: &mut View<'_>, parent: Id) -> Id {
         }),
     )
 }
-// Classic adds a mark inside the shared card edge. Skin owns its clipping,
-// mirrored placement and suppression in the other designs and high contrast.
-struct MarkedCard;
-impl Widget for MarkedCard {
-    fn ground(&self, skin: &car_ui::paint::Skin) -> Option<car_platform::ui::Colour> {
-        Card.ground(skin)
-    }
-    fn paint(&self, p: &car_ui::tree::Paint<'_, '_>, at: Rect) {
-        Card.paint(p, at);
-        p.skin.accent_bar(
-            p.painter,
-            at,
-            car_ui::theme::Corner::Card,
-            p.skin.colour(Token::Accent),
-            p.flow,
-        )
-    }
-}
 pub(crate) fn card(v: &mut View<'_>, parent: Id, key: Key) -> Id {
     let id = v
         .tree
         .add(
             parent,
             column(0.).pad(Edges::of(16., 18.)),
-            Some(Box::new(MarkedCard)),
+            Some(Box::new(Card)),
         )
         .unwrap();
     v.nodes.name(key, id);

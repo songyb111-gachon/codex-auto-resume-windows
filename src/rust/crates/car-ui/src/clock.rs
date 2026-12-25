@@ -138,6 +138,10 @@ impl Clock {
         self.light.set(Some(at));
     }
 
+    pub(crate) fn light_pinned(&self) -> bool {
+        self.light.get().is_some()
+    }
+
     pub fn now(&self) -> Duration {
         self.now.get()
     }

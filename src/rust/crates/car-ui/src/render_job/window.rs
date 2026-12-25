@@ -347,7 +347,7 @@ fn draw(
 ) -> Result<(), String> {
     let mut settings = Job::read(job)?;
     writer.scale = settings.scale;
-    let drawing = Drawing::new().map_err(|error| because("Windows cannot draw", error))?;
+    let drawing = Drawing::for_job().map_err(|error| because("Windows cannot draw", error))?;
     let mut skin = Skin::new(&drawing, settings.theme.clone());
     let mut open: Option<Open> = None;
     let mut before: Option<Frame<'_>> = None;

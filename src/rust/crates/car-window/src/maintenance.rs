@@ -116,6 +116,12 @@ pub(crate) struct Maintenance {
     progress: f64,
 }
 impl Maintenance {
+    pub fn installing(&self) -> bool {
+        self.installing.is_some()
+    }
+    pub fn working(&self) -> bool {
+        self.worker.is_some()
+    }
     pub fn busy(&self) -> bool {
         self.worker.is_some() || self.live.is_some() || self.installing.is_some() || self.waiting
     }
@@ -141,7 +147,10 @@ impl Maintenance {
                 "diag.update_installing"
             }))
         }
-        self.worker = Some(self.launch.unwrap_or(worker::launch)(job))
+        self.worker = Some(match self.launch {
+            Some(fake) => fake(job),
+            None => worker::launch(job, w.data.completed.clone()),
+        })
     }
     pub fn receive(
         &mut self,
@@ -215,7 +224,6 @@ impl Maintenance {
                     out.push(Effect::AfterChange)
                 }
             }
-            Message::Reply(k, a) => reads.reply(w.data, k, a),
             Message::Tick | Message::Shown if !self.waiting => self.poll(w, compat, reads, out),
             _ => {}
         }
@@ -346,10 +354,8 @@ impl Maintenance {
                             tell(w, result.installer_words(w), out)
                         }
                         if result.outcome == "handover" {
-                            // The shell has no close/open-once effect yet. Do not start
-                            // a second Dashboard while the current one is still here.
                             self.fact(w.field("diag.update_installed", "version", &result.latest));
-                            tell(w, w.s("diag.update_reopen"), out)
+                            out.push(Effect::Finish(crate::page::Finish::HandedOver))
                         } else {
                             self.fact(result.fact(w))
                         }
