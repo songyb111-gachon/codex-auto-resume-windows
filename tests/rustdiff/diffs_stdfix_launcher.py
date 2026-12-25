@@ -25,8 +25,8 @@ import unittest
 from rustdiff import core, diffs, diffs_watcher_launcher as base, intended, reference
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RECORD: list = []

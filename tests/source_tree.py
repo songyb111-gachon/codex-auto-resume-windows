@@ -1,18 +1,21 @@
-"""Disk scans that include core source, including untracked files and the entry script.
+"""Source scopes for tests that scan files on disk, including untracked sources.
 
-The other source trees have their own scopes. Prune them before descending
-so a core scan never walks Cargo build output or the advanced test fixtures.
+The core scope includes the Python entry script. The advanced edition, GUI,
+Rust workspace and setup sources are separate scopes. Pruning them at the
+root keeps core scans out of compiler output and advanced test fixtures.
 """
 from pathlib import Path
 
 NESTED = {"advanced", "gui", "rust", "setup"}
 BUILD_OUTPUTS = {"advanced", "cache", "dist", "stage"}
+BUILD_SOURCES = ("scripts/build", "src/setup/window", "src/setup/python", "src/setup/rust")
 SEPARATE = {"src": NESTED, "scripts": {"build"}, "build": BUILD_OUTPUTS}
 
 
 def sources(root: Path, tree: str, pattern: str = "*"):
+    """Yield matching paths in a source scope. The build scope includes the installer sources."""
     if tree == "build" and (root / "scripts/build").is_dir():
-        for source in ("scripts/build", "src/setup/window", "src/setup/python", "src/setup/rust"):
+        for source in BUILD_SOURCES:
             yield from sources(root, source, pattern)
         return
     base = root / tree

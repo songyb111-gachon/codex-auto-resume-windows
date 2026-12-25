@@ -44,8 +44,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 EDITION = "advanced"
 PACKAGE = "codex_auto_resume_advanced"

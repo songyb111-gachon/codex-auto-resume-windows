@@ -26,8 +26,8 @@ import unittest
 from rustdiff import reference
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
-from move_sources import revision_path
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+from older_layout import revision_path
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ADVANCED = ROOT / "src" / "advanced" / "rust"
 MANIFEST = ADVANCED / "crates" / "car-adv" / "Cargo.toml"

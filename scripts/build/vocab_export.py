@@ -340,8 +340,8 @@ def export(repo: Path, ref: str, advanced: bool) -> tuple[str, dict, dict | None
     try:
         trees = ("src/codex_auto_resume",)
         if advanced:
-            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-            from move_sources import revision_path
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from older_layout import revision_path
             trees += (revision_path(repo, commit, "advanced/src", missing_ok=True),)
         try:
             extract(repo, commit, trees, scratch / "tree")
