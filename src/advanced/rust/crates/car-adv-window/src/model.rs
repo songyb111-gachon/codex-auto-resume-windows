@@ -7,6 +7,14 @@ use car_window::{
 };
 use std::collections::{HashMap, HashSet};
 
+// The bridge takes the language preference (including "system").
+// Keep the resolved locale for layout, embedded values and clocks.
+pub fn preference(d: &car_window::data::Data) -> Option<String> {
+    d.words
+        .as_ref()
+        .and_then(|s| string(&s.preference))
+        .map(String::from)
+}
 pub fn maps<'a>(m: &'a Map, k: &str) -> impl Iterator<Item = &'a Map> {
     items(m, k).iter().filter_map(|v| {
         if let Value::Object(o) = v {
@@ -65,6 +73,7 @@ pub fn kept(row: &Map) -> bool {
 #[derive(Default)]
 pub struct Catalog {
     pub locale: String,
+    pub preference: Option<String>,
     pub words: Map,
     pub list: Map,
     pub open: String,
@@ -149,8 +158,9 @@ impl Catalog {
         if let Some(id) = id {
             args.insert("capability".into(), id.into());
         }
-        if !self.locale.is_empty() {
-            args.insert("locale".into(), self.locale.clone().into());
+        let locale = self.preference.as_ref().unwrap_or(&self.locale);
+        if !locale.is_empty() {
+            args.insert("locale".into(), locale.clone().into());
         }
         args
     }

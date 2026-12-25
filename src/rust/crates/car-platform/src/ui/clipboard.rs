@@ -3,6 +3,8 @@ use windows::Win32::{
     Foundation::*,
     System::{DataExchange::*, Memory::*},
 };
+mod private;
+pub use private::put_private;
 const UNICODE: u32 = 13;
 
 pub trait Clipboard {

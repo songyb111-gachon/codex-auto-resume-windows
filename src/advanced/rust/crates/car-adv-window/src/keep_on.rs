@@ -180,7 +180,14 @@ impl Catalog {
         if !matches!(get(m, "stored"), "" | "off")
             && (yes(m, "keep_on") || notice == "engine_changed")
         {
-            line(v, p, self.w(&format!("kept.{notice}")), Token::Accent);
+            prose(
+                v,
+                p,
+                self.w(&format!("kept.{notice}")),
+                Token::Accent,
+                8.,
+                0.,
+            );
         }
     }
     pub fn waiting(&self, v: &mut View<'_>, p: NodeId, m: &Map) {

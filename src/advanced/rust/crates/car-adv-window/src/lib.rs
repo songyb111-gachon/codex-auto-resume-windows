@@ -59,6 +59,9 @@ fn thread_id(s: &str) -> bool {
         })
 }
 impl WindowPlug for Advanced {
+    fn split_page(&self, page: &str) -> bool {
+        page == "advanced"
+    }
     fn render_state(&self, name: &str) -> bool {
         name == "advanced"
     }

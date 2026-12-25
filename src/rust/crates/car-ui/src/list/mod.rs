@@ -1,5 +1,6 @@
 //! SoftList and SoftListHost. The page supplies the pinned native header height in
 //! DIPs (SoftList.cs:1276) and the measured column samples once per data change.
+mod chips;
 mod columns;
 mod pending;
 mod walk;
@@ -67,6 +68,8 @@ pub enum Event {
 pub struct List {
     name: String,
     pub locale: String,
+    /// Place chips from the physical left of their subitem, even in a mirrored list.
+    pub left_chips: bool,
     /// Windows average character width (DIPs), and native incremental search timeout.
     pub char_width: f32,
     pub search_timeout: std::time::Duration,
@@ -110,6 +113,7 @@ impl List {
         Self {
             name: name.into(),
             locale: String::new(),
+            left_chips: false,
             char_width: 1.,
             search_timeout: std::time::Duration::from_secs(1),
             search: String::new(),

@@ -243,6 +243,7 @@ impl Page for Overview {
     fn build(&mut self, v: &mut View<'_>) {
         let c = &mut self.warm.c;
         c.locale = v.locale.into();
+        c.preference = preference(v.data);
         if let Some(flag) = v.plug.shared_flag("feed") {
             self.warm.feed = flag;
         }
@@ -250,6 +251,14 @@ impl Page for Overview {
             c.words = v.plug.catalog().unwrap_or_default()
         }
         v.plug.adopt_catalog(v.locale, &c.words);
+        // A hidden extension leaves no gutter below the Overview grid.
+        // Keep the host mounted for the next snapshot or fleet reply.
+        if self.feed.is_none()
+            && !(self.on && self.fleet.is_some())
+            && let Some(root) = v.tree.holder(v.host)
+        {
+            v.tree.set_style(root, column(0.));
+        }
         if c.words.is_empty() {
             return;
         }

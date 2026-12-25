@@ -7,6 +7,7 @@ use car_window::{
     page::{Effect, Key, View},
 };
 
+pub const COPY: Key = "api.private";
 #[derive(Default)]
 pub struct Remote {
     pub host: Option<String>,
@@ -178,7 +179,8 @@ impl Features {
         if !c.row().is_some_and(standing) {
             return;
         }
-        if k == "remote.pair"
+        if c.open == "telegram_remote"
+            && k == "remote.pair"
             && let Some(m) = c.cards.get("advanced-remote-pair-state")
         {
             if yes(m, "token_saved") {
@@ -186,6 +188,9 @@ impl Features {
             } else if c.rows().any(|m| get(m, "id") == "push_notices") {
                 self.open("push_notices".into(), out);
             }
+            return;
+        }
+        if c.open != "local_api" {
             return;
         }
         let Some(m) = c.cards.get("advanced-api") else {
@@ -214,7 +219,12 @@ impl Features {
                 )]);
                 let options = hosts(m);
                 if k == "api.copy"
-                    && let Some(host) = self.remote.host.as_ref().or(options.first())
+                    && let Some(host) = self
+                        .remote
+                        .host
+                        .as_ref()
+                        .filter(|h| h.as_str() == "127.0.0.1" || options.contains(h))
+                        .or(options.first())
                     && options.contains(host)
                 {
                     args.insert("host".into(), Value::from(host.clone()));
@@ -228,12 +238,13 @@ impl Features {
         let done = yes(r, "done");
         let token = yes(args, "copy_token");
         let copied = done
+            && matches!(cmd, COPY | "advanced-api-token-new")
             && self.remote.private_copy.is_some_and(|copy| {
                 text(r, if token { "copy_token" } else { "copy_url" })
                     .filter(|s| !s.is_empty())
                     .is_some_and(copy)
             });
-        if cmd == "advanced-api" {
+        if cmd == COPY {
             if copied {
                 self.note = self.c.w(if token {
                     "done.api_token_copied"
@@ -280,14 +291,98 @@ impl Catalog {
 #[test]
 fn no_private_clipboard_never_requests_a_copy() {
     let mut f = crate::tests::loaded();
-    f.c.select("early_reset".into());
+    f.c.adopt(crate::tests::map(
+        r#"{"done":true,"capabilities":[{"id":"local_api","state":"armed"}]}"#,
+    ));
     f.c.cards.insert(
         "advanced-api",
         crate::tests::map(r#"{"token_saved":true,"state":"running"}"#),
     );
     let mut out = vec![];
+    f.remote_action("api.copy", &mut out);
     f.remote_action("api.copy_token", &mut out);
     assert!(out.is_empty());
     f.remote_action("api.new_token", &mut out);
     assert!(matches!(out.as_slice(), [Effect::Ask(..)]));
+}
+
+#[cfg(test)]
+mod copies {
+    use super::*;
+    use crate::tests::{english, map};
+    use car_surface::wire::Reply;
+    use car_window::{
+        data::Data,
+        page::{Message, Page, Work},
+    };
+    use std::cell::RefCell;
+    thread_local! {static COPIES:RefCell<Vec<String>>=const{RefCell::new(Vec::new())};}
+    fn record(s: &str) -> bool {
+        COPIES.with_borrow_mut(|v| v.push(s.into()));
+        true
+    }
+    fn api() -> Features {
+        let mut f = Features::default();
+        f.c.words = english();
+        f.c.adopt(map(
+            r#"{"done":true,"capabilities":[{"id":"local_api","state":"armed"}]}"#,
+        ));
+        f.c.cards.insert("advanced-api", map(r#"{"done":true,"state":"running","token_saved":true,"lan":true,"lan_urls":["http://192.0.2.1:1"]}"#));
+        f.remote.private_copy = Some(record);
+        f
+    }
+    fn send(f: &mut Features, m: Message) -> Vec<Effect> {
+        let mut out = vec![];
+        f.receive(m, &Data::default(), &mut out);
+        out
+    }
+    fn receive(f: &mut Features, tag: Key, result: &str) -> Vec<Effect> {
+        send(
+            f,
+            Message::Reply(tag, Ok(Reply::Ok(fields([("result", map(result).into())])))),
+        )
+    }
+    fn request(f: &mut Features, key: Key, expected: &str) {
+        let out = send(f, Message::Press(key));
+        let [Effect::Call(COPY, call, Work::Action)] = out.as_slice() else {
+            panic!("no copy request")
+        };
+        assert_eq!(call.command, "advanced-api");
+        assert_eq!(call.argument, expected);
+    }
+    #[test]
+    fn only_a_successful_matching_copy_reaches_the_private_writer_once() {
+        let mut f = api();
+        f.card_read("advanced-api", Map::new(), &mut vec![]);
+        request(&mut f, "api.copy_token", r#"{"copy_token":true}"#);
+        let status = r#"{"done":true,"state":"running","token_saved":true,"copy_token":"ignored","copy_url":"ignored"}"#;
+        receive(&mut f, "advanced-api", status);
+        let card = &f.c.cards["advanced-api"];
+        assert!(!card.contains_key("copy_token") && !card.contains_key("copy_url"));
+        let answer = r#"{"done":true,"copy_token":"sample","copy_url":"other"}"#;
+        receive(&mut f, COPY, answer);
+        receive(&mut f, COPY, answer);
+        assert_eq!(f.note, f.c.w("done.api_token_copied"));
+        request(&mut f, "api.copy", r#"{"copy":true}"#);
+        receive(&mut f, COPY, r#"{"done":false,"copy_url":"refused"}"#);
+        COPIES.with_borrow_mut(|v| assert_eq!(std::mem::take(v), ["sample"]));
+    }
+    #[test]
+    fn address_uses_only_a_current_host_and_reports_a_failed_writer() {
+        let mut f = api();
+        request(&mut f, "api.copy", r#"{"copy":true,"host":"192.0.2.1"}"#);
+        receive(&mut f, COPY, r#"{"done":true,"copy_url":"address"}"#);
+        assert_eq!(f.note, f.c.w("done.api_copied"));
+        COPIES.with_borrow_mut(|v| assert_eq!(std::mem::take(v), ["address"]));
+        f.remote_pick(1);
+        f.remote.private_copy = Some(|_| false);
+        request(&mut f, "api.copy", r#"{"copy":true}"#);
+        let effects = receive(&mut f, COPY, r#"{"done":true,"copy_url":"address"}"#);
+        assert!(effects.iter().any(|e| matches!(e, Effect::Ask(..))));
+        f.c.cards
+            .get_mut("advanced-api")
+            .unwrap()
+            .insert("state".into(), "stopped".into());
+        assert!(send(&mut f, Message::Press("api.copy_token")).is_empty());
+    }
 }
