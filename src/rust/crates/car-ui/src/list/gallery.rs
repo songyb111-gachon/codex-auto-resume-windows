@@ -508,3 +508,77 @@ fn the_field_owns_the_list_even_when_it_is_closed() {
     assert_eq!(closed[2].said.chosen, Some(access::Chosen::No));
     assert_eq!(p.read(&tree, &clock, "", Some(root), flow).0.len(), 2);
 }
+
+/// SoftList.cs OnDrawItem: a row's hairline is one line across the row, whatever cell it is under and whichever way the
+/// row reads. Windows' own answer for a mirrored cell left gaps in it.
+#[test]
+fn a_rows_hairline_crosses_the_whole_row_in_both_directions() {
+    let drawing = Drawing::new().unwrap();
+    let clock = Clock::new(Motion::Nothing);
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    for lang in ["en", "ar"] {
+        let flow = Flow::of(lang);
+        let reading = if flow == Flow::RightToLeft {
+            Reading::RightToLeft
+        } else {
+            Reading::LeftToRight
+        };
+        let setter = Typesetter::new(&drawing, lang, reading);
+        for scale in [1., 1.5, 2.] {
+            setter.set_scale(scale);
+            let rect = Rect::new(0., 0., 300., 110.);
+            let at = Where {
+                clock: &clock,
+                rect,
+                flow,
+                scale,
+            };
+            let list = list(at);
+            let v = list.view(at);
+            let width = (300. * scale) as u32;
+            let mut target = Bitmap::new(
+                &drawing,
+                width,
+                (110. * scale) as u32,
+                scale,
+                Ground::Opaque,
+            )
+            .unwrap();
+            target
+                .draw(|p| {
+                    let ground = skin.colour(Token::Canvas);
+                    p.clear(ground);
+                    list.paint(
+                        &Paint {
+                            painter: p,
+                            skin: &skin,
+                            setter: &setter,
+                            clock: &clock,
+                            flow,
+                            text: Default::default(),
+                            ground,
+                        },
+                        rect,
+                    );
+                })
+                .unwrap();
+            let bytes = target.pixels().unwrap();
+            let px = |v: f32| (v * scale).round_ties_even() as usize;
+            let line = skin.colour(Token::Line);
+            // The first two rows: the chosen one and one that is not.
+            for row in 0..2 {
+                let area = v.cell(row, v.body);
+                assert_eq!((area.x, area.w), (v.body.x, v.body.w));
+                let y = px(area.end_y()) - 1;
+                for x in px(area.x)..px(area.end_x()) {
+                    let i = 4 * (y * width as usize + x);
+                    assert_eq!(
+                        Colour::rgb(bytes[i + 2], bytes[i + 1], bytes[i]),
+                        line,
+                        "{lang} {scale} row {row} at {x}, {y}"
+                    );
+                }
+            }
+        }
+    }
+}

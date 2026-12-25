@@ -182,7 +182,7 @@ fn open(
     );
     let mut hero = heading(&locale, &data, plug);
     if probe.is_none() {
-        preferences::local_version(root, &mut hero);
+        preferences::local_version(root, &data, &locale, &mut hero);
     }
     let shell = surface.build(&data, &clock, &hero);
     window.set_caption(shell.header.caption.clone());

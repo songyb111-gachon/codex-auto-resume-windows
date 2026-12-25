@@ -477,6 +477,10 @@ fn a_six_line_note_is_announced_in_full() {
 
 #[path = "hidden_scene.rs"]
 mod hidden_scene;
+#[path = "pill_tests.rs"]
+mod pill;
+#[path = "save_tests.rs"]
+mod save;
 fn with_settings_scene(run: impl FnOnce(&mut super::Surface<'_>, &mut super::Scene, &mut Data)) {
     let drawing = Drawing::new().unwrap();
     let clock = std::rc::Rc::new(Clock::new(Motion::Nothing));
