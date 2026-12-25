@@ -325,17 +325,73 @@ fn spin(tree: &mut Tree, p: Id, name: String, value: i64, max: i64, step: i64, w
 }
 #[derive(Default)]
 pub struct Routing {
+    owner: isize,
+    pub live: bool,
     down: Option<Id>,
     last: Option<Id>,
     accept: Option<Id>,
     press: Option<Id>,
 }
 impl Settings {
+    pub fn access_editor(&mut self, key: Key, s: &Session, r: &crate::page::DialogAction) -> bool {
+        use car_ui::access::Act;
+        if !matches!(key, "own" | "homes.alias") || r.act == Act::Focus {
+            return false;
+        }
+        let clock = s.clock();
+        s.with_dialog(|d| {
+            let id = r.id;
+            if let Some(f) = d.tree.get::<dropdown::Field>(id) {
+                let result = f.combo.borrow_mut().perform(
+                    &clock,
+                    r.act.clone(),
+                    r.part.clone().and_then(crate::page::choice),
+                );
+                if result == Some(car_ui::combo::Event::Opened) {
+                    let mut layer = None;
+                    d.tree.walk(|n| {
+                        if let Some(l) = d.tree.get::<dropdown::Layer>(n.id) {
+                            layer = Some(l.clone())
+                        }
+                    });
+                    if let Some(l) = layer {
+                        l.show(&mut d.tree, id, d.room)
+                    }
+                }
+                d.tree.mark(id)
+            } else if d.tree.get::<Editor>(id).is_some() {
+                d.tree.change::<Editor>(id, |e| {
+                    let _ = e.perform(r.act.clone());
+                    Some(Change::Look)
+                })
+            } else if d.tree.get::<Number>(id).is_some() {
+                d.tree.change::<Number>(id, |n| {
+                    if let Act::Set(x) = r.act
+                        && x.is_finite()
+                    {
+                        return n.set(x.round() as i64);
+                    }
+                    Some(Change::Look)
+                });
+            } else if d.tree.get::<Spoken<Check>>(id).is_some()
+                && matches!(r.act, Act::Press | Act::Toggle)
+            {
+                d.tree
+                    .change::<Spoken<Check>>(id, |b| b.0.set_on(&clock, !b.0.is_on()));
+            } else {
+                return false;
+            }
+            self.dialog_input(key, d, None, &clock);
+            true
+        })
+        .unwrap_or(false)
+    }
     pub fn route_dialog(&mut self, key: Key, session: &Session, event: Option<&Event>) {
         if !matches!(key, "own" | "homes.alias") {
             return;
         }
-        let clock = Clock::new(car_ui::clock::Motion::Nothing);
+        let clock = session.clock();
+        self.routing.owner = session.with_window(|w| w.number()).unwrap_or_default();
         session.with_dialog(|d| self.dialog_input(key, d, event, &clock));
         if let Some(id) = self.routing.press.take() {
             session.press(id)
@@ -383,7 +439,7 @@ impl Settings {
                 if d.tree.get::<dropdown::Field>(id).is_some() {
                     layer.feed(&mut d.tree, id, d.room, clock, e, input);
                 } else if d.tree.get::<Editor>(id).is_some() || d.tree.get::<Number>(id).is_some() {
-                    input::editor(&mut d.tree, id, clock, d.room, e, input);
+                    input::editor(&mut d.tree, id, clock, d.room, e, input, routing.owner);
                 } else if let Some(i) = input {
                     let (_, toggle) = input::feed(&mut d.tree, id, clock, d.room, i);
                     if toggle {

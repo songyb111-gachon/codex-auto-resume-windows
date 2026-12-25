@@ -1,8 +1,8 @@
 """The picture generators' own readers, on what a Rust program answers to their jobs (tests/render_jobs.rs runs this).
 
-`readers.py <program> <folder>` gives the program the window's job through scripts/build/motion_window.py `render`, with replies the
+`readers.py <host> <dashboard> <folder>` gives the program the window's job through scripts/build/motion_window.py `render`, with replies the
 wire goldens and the catalogs hold, and reads the frames with its `pictures`; the stills with scripts/build/make_screenshots.py
-`read_png`; and a session of the host's job with scripts/build/surface_render.py `Session`. It draws no picture of the product, opens no
+`read_png`; and a session of the host's job with scripts/build/surface_render.py `Session`. It opens no
 window, and reads nothing of an installation. The last line it prints says how much it read.
 """
 from __future__ import annotations
@@ -27,23 +27,28 @@ CORNER = 21
 
 
 def replies(locale: str, paused: bool = False) -> list:
-    golden = json.loads((ROOT / "tests" / "golden" / "bridge" / "dashboard.json").read_text(encoding="utf-8"))
-    dashboard = golden["cases"][0]["reply"]
-    dashboard["status"]["enabled"] = not paused
     strings = {"ok": True, "locale": locale, "strings": dict(l10n.catalog(locale))}
-    return [{"command": "strings", "argument": None, "reply": strings},
-            {"command": "dashboard", "argument": None, "reply": dashboard}]
+    results = [{"command": "strings", "argument": None, "reply": strings}]
+    for command in ("describe", "settings", "dashboard", "status", "plugin-copy", "state-access", "host-app", "compatibility"):
+        golden = ROOT / "tests" / "golden" / "bridge" / (command + ".json")
+        reply = json.loads(golden.read_text(encoding="utf-8"))["cases"][0]["reply"]
+        if command == "dashboard":
+            reply["status"]["enabled"] = not paused
+        elif command == "status":
+            reply["enabled"] = not paused
+        results.append({"command": command, "argument": None, "reply": reply})
+    return results
 
 
 def frames() -> list:
     """A pointer that comes to a button and presses it, the pause it asks for, a page that scrolls, another language."""
     still = {"locale": "en", "page": "overview"}
-    over = dict(still, hover="action.pause")
+    over = dict(still, hover="overview.toggle")
     paused = dict(still, variant="paused")
-    states = [(0, still), (100, over), (180, over), (400, over), (440, dict(over, pressed="action.pause")),
-              (520, dict(over, pressed="action.pause")), (600, dict(paused, answered="pause")), (900, paused)]
-    states += [(1000 + 40 * step, dict(paused, scroll={"notches": 1, "glide_ms": 40 * step})) for step in range(5)]
-    states += [(1300, dict(still, page="test")), (1400, dict(still, locale="ko")), (1500, dict(still, locale="ar"))]
+    states = [(0, still), (100, over), (180, over), (400, over), (440, dict(over, pressed="overview.toggle")),
+              (520, dict(over, pressed="overview.toggle")), (600, dict(paused, answered="pause")), (900, paused)]
+    states += [(1000 + 40 * step, dict(paused, page="diagnostics", scroll={"notches": 1, "glide_ms": 40 * step})) for step in range(5)]
+    states += [(1300, dict(still, page="pending")), (1400, dict(still, locale="ko")), (1500, dict(still, locale="ar"))]
     # The lights stand while the button is told from everything else, and go on after.
     return [dict(state, index=index, moment=moment, light=0 if index < 6 else moment)
             for index, (moment, state) in enumerate(states)]
@@ -53,7 +58,7 @@ def job(out: Path, theme: str) -> dict:
     forms = {locale: {"answers": replies(locale)} for locale in LOCALES}
     forms["en-paused"] = {"answers": replies("en", paused=True)}
     return {"out": str(out), "theme": theme, "design": "soft", "scale": SCALE, "forms": forms,
-            "targets": ["action.pause", "action.resume", "nav.pending", "nobody"], "outer": [], "chrome": {},
+            "targets": ["action.pause", "action.resume", "page.pending", "action.export", "nobody"], "outer": [], "chrome": {},
             "still": {"corner": "squircle", "dpi": 144}, "frames": frames() if theme == "light" else frames()[:6]}
 
 
@@ -76,11 +81,11 @@ def read_window(program: Path, folder: Path, theme: str) -> int:
     assert read[4][0] != read[5][0], "a press glides"
     if theme == "light":
         assert "action.resume" in read[7][1] and "action.pause" not in read[7][1], read[7][1]
-        tops = [read[index][1]["action.resume"][1] for index in range(8, 13)]
+        tops = [read[index][1]["action.export"][1] for index in range(8, 13)]
         assert tops == sorted(tops, reverse=True) and tops[0] > tops[-1], tops
         # Another page is as large a picture, and a language read from the right has its first button at the right.
         assert "action.pause" not in read[13][1]
-        english, arabic = read[0][1]["nav.pending"], read[15][1]["nav.pending"]
+        english, arabic = read[0][1]["page.pending"], read[15][1]["page.pending"]
         assert english[0] < width / 2 < arabic[0], (english, arabic)
     for index, (rgb, _bounds) in read.items():
         assert len(rgb) == width * height * 3
@@ -134,9 +139,10 @@ def read_session(program: Path) -> int:
 
 
 def main() -> int:
-    program, folder = Path(sys.argv[1]), Path(sys.argv[2])
+    host, program, folder = map(Path, sys.argv[1:])
+    assert program.is_file(), "build car-window --example dashboard_job alongside car-ui --example window_jobs"
     drawn = sum(read_window(program, folder, theme) for theme in ("light", "dark"))
-    print("read %d frames and %d surfaces" % (drawn, read_session(program)))
+    print("read %d frames and %d surfaces" % (drawn, read_session(host)))
     return 0
 
 

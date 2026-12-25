@@ -372,13 +372,11 @@ pub(crate) struct Timeline {
     journal: Rc<RefCell<Option<Journal>>>,
     list: Rc<Cell<Option<NodeId>>>,
     mouse: table::Mouse,
-    started: Option<std::time::Instant>,
     maximise: String,
 }
 impl Timeline {
     pub fn open(&mut self, row: &Map, result: &Map, w: &Words<'_>, out: &mut Vec<Effect>) {
         self.mouse = Default::default();
-        self.started = Some(std::time::Instant::now());
         let mut j = Journal::read(row, result, w);
         j.maximise = self.maximise.clone();
         self.journal = Rc::new(RefCell::new(Some(j)));
@@ -407,10 +405,7 @@ impl Timeline {
     }
     pub fn dialog(&mut self, s: &Session, e: Option<&Event>) {
         let Some(id) = self.list.get() else { return };
-        let clock = Clock::new(Motion::Nothing);
-        if let Some(started) = self.started {
-            clock.tick(started.elapsed())
-        }
+        let clock = s.clock();
         let beat = Event::Beat;
         let e = e.or_else(|| self.mouse.due(&clock).then_some(&beat));
         s.with_dialog(|d| {

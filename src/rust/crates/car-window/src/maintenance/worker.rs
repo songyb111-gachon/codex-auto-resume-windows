@@ -49,7 +49,10 @@ pub(super) fn logs() -> Result<(), String> {
     }
     Ok(())
 }
-pub(super) fn launch(job: Job) -> Receiver<Event> {
+pub(super) fn launch(
+    job: Job,
+    complete: Option<car_platform::ui::r#loop::Sender<crate::page::Key>>,
+) -> Receiver<Event> {
     let (tx, rx) = mpsc::channel();
     let _ = thread("dashboard maintenance", move || {
         let Some(root) = home() else { return };
@@ -57,7 +60,11 @@ pub(super) fn launch(job: Job) -> Receiver<Event> {
             Job::Repair => Event::Repaired(repair(&root)),
             _ => Event::Checked(update(&root, &job, &tx)),
         };
-        let _ = tx.send(event);
+        if tx.send(event).is_ok()
+            && let Some(complete) = complete
+        {
+            let _ = complete.send("diagnostics");
+        }
     });
     rx
 }

@@ -254,7 +254,7 @@ impl Gates {
                 across: false,
                 ..
             }) if r.contains(at) => {
-                return b.wheel(clock, (notches * 120.).round() as i32, Wheel::Lines(3));
+                return b.wheel(clock, (notches * 120.).round() as i32, Wheel::system());
             }
             Event::Pointer(Pointer::Down {
                 at,

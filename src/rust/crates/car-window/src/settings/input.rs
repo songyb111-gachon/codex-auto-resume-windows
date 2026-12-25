@@ -10,7 +10,6 @@ use car_ui::{
     edit::{Clicks, Reply as EditReply},
     tree::{Room, Tree},
 };
-use std::time::Duration;
 
 #[derive(Default)]
 pub struct State {
@@ -46,7 +45,7 @@ fn sections(v: &mut View<'_>, event: &Event, input: Option<Input>, out: &mut Vec
         && v.tree.rect(id).contains(*at)
     {
         v.tree.scroll(id, |p| {
-            p.wheel(v.clock, (120. * notches) as i32, Wheel::Lines(3))
+            p.wheel(v.clock, (120. * notches) as i32, Wheel::system())
         });
         return true;
     }
@@ -167,17 +166,13 @@ pub fn editor(
     room: Room,
     e: &Event,
     input: Option<Input>,
+    owner: isize,
 ) -> bool {
-    let clicks = Clicks {
-        wheel: car_ui::scroll::Wheel::Lines(3),
-        interval: Duration::from_millis(500),
-        width: 4.,
-        height: 4.,
-    };
+    let clicks = Clicks::system(room.scale);
     let mut taken = false;
     let mut route = |edit: &mut Editor| {
         taken = matches!(
-            edit.route(e, clock, &clicks, &mut System(0)),
+            edit.route(e, clock, &clicks, &mut System(owner)),
             Ok(EditReply::Taken)
         );
         taken.then_some(Change::Look)
@@ -398,7 +393,7 @@ impl Settings {
             return used;
         }
         if v.tree.get::<Editor>(id).is_some() || v.tree.get::<Number>(id).is_some() {
-            let taken = editor(v.tree, id, v.clock, v.room, e, input);
+            let taken = editor(v.tree, id, v.clock, v.room, e, input, v.nodes.owner);
             if let Some(edit) = v.tree.get::<Editor>(id)
                 && let Some(c) = &mut self.continuation
             {

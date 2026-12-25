@@ -345,6 +345,16 @@ pub struct Drawing(Rc<Factories>);
 
 impl Drawing {
     pub fn new() -> Drawn<Drawing> {
+        Self::make(DWRITE_FACTORY_TYPE_SHARED)
+    }
+
+    /// Window picture jobs have no live display and must not share glyphs or
+    /// rendering state with a previous job or another client of DirectWrite.
+    pub fn for_job() -> Drawn<Drawing> {
+        Self::make(windows::Win32::Graphics::DirectWrite::DWRITE_FACTORY_TYPE_ISOLATED)
+    }
+
+    fn make(kind: windows::Win32::Graphics::DirectWrite::DWRITE_FACTORY_TYPE) -> Drawn<Drawing> {
         let apartment = Apartment::enter()?;
         // SAFETY: a single-threaded factory asked for on the thread that will use it; no option block is passed.
         let d2d =
@@ -367,9 +377,9 @@ impl Drawing {
             )
         }
         .step("CreateStrokeStyle")?;
-        // SAFETY: a plain request for the shared factory.
-        let dwrite = unsafe { DWriteCreateFactory::<IDWriteFactory1>(DWRITE_FACTORY_TYPE_SHARED) }
-            .step("DWriteCreateFactory")?;
+        // SAFETY: a plain request for the selected DirectWrite factory.
+        let dwrite =
+            unsafe { DWriteCreateFactory::<IDWriteFactory1>(kind) }.step("DWriteCreateFactory")?;
         // SAFETY: COM is initialised on this thread (`apartment`); a class of Windows' own, in process.
         let wic = unsafe {
             CoCreateInstance::<_, IWICImagingFactory>(

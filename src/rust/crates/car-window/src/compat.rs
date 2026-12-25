@@ -172,7 +172,7 @@ impl Compatibility {
         );
         match view {
             Some(m) if yes(m, "live") => self.accept(m.clone()),
-            Some(m) => reads.set(w.data, Read::Compatibility, Some(m.clone())),
+            Some(m) => reads.refreshed = Some((w.data.diagnostic_generation, m.clone())),
             None => reads.reread(w.data, out),
         }
     }
@@ -187,62 +187,25 @@ impl Compatibility {
 
 // The shared F5 effect also fetches a dashboard. The C# refresh instead
 // asks just the supplements, even if its owner is no longer on screen.
-const READS: [Read; 4] = [Read::Plugin, Read::Access, Read::Host, Read::Compatibility];
 #[derive(Default)]
 pub(crate) struct Supplements {
-    overrides: std::collections::HashMap<Read, (Option<Map>, Option<Map>)>,
-    pending: bool,
-    loading: bool,
+    refreshed: Option<(u64, Map)>,
 }
 impl Supplements {
-    pub fn reread(&mut self, d: &Data, out: &mut Vec<Effect>) {
-        if self.pending || d.loading(Read::Compatibility) {
-            return;
+    pub fn reread(&self, d: &Data, out: &mut Vec<Effect>) {
+        if !d.loading(Read::Compatibility) {
+            out.push(Effect::Supplements)
         }
-        self.pending = true;
-        for r in READS {
-            out.push(Effect::Call(
-                r.command(),
-                Call::read(r.command()),
-                Work::Read,
-            ))
-        }
-    }
-    fn set(&mut self, d: &Data, r: Read, value: Option<Map>) {
-        self.overrides
-            .insert(r, (d.results.get(&r).cloned(), value));
-    }
-    pub fn reply(&mut self, d: &Data, k: &str, answer: Answer) {
-        if let Some(r) = READS.into_iter().find(|r| r.command() == k) {
-            if r == Read::Compatibility {
-                self.pending = false
-            }
-            let value = match answer {
-                Ok(Reply::Ok(mut m)) => m
-                    .shift_remove(if r == Read::Compatibility {
-                        "compatibility"
-                    } else {
-                        "result"
-                    })
-                    .and_then(|v| v.into_object().ok()),
-                _ => None,
-            };
-            self.set(d, r, value)
-        }
-    }
-    pub fn follow(&mut self, d: &Data) {
-        let loading = d.loading(Read::Compatibility);
-        if self.loading && !loading {
-            self.overrides.clear()
-        }
-        self.loading = loading;
-        self.overrides
-            .retain(|r, (base, _)| base.as_ref() == d.results.get(r));
     }
     pub fn get<'a>(&'a self, d: &'a Data, r: Read) -> Option<&'a Map> {
-        match self.overrides.get(&r) {
-            Some((_, v)) => v.as_ref(),
-            None => d.results.get(&r),
+        // A completed shared read wins even if its value is unchanged and
+        // the page was hidden for the whole round trip.
+        if r == Read::Compatibility
+            && let Some((at, view)) = &self.refreshed
+            && *at == d.diagnostic_generation
+        {
+            return Some(view);
         }
+        d.results.get(&r)
     }
 }

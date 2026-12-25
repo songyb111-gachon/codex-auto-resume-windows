@@ -19,11 +19,13 @@ enum Kind {
     Native(mpsc::Receiver<desktop::Picked>, Box<dyn std::any::Any>),
     Own {
         session: Rc<Session>,
+        floats: Box<super::floating::Floating>,
         mail: Rc<RefCell<Mail>>,
         canvas: Box<Canvas>,
         down: Option<car_ui::tree::NodeId>,
         hover: Option<car_ui::tree::NodeId>,
         reader: Rc<access::Access>,
+        providers: Rc<RefCell<car_ui::list::providers::Providers>>,
     },
 }
 impl Host {
@@ -76,6 +78,12 @@ impl Host {
                             s.clock.clone(),
                             focus,
                         )?;
+                        session.queue_input();
+                        if key == "own" {
+                            session.review_answers();
+                        }
+                        let floats =
+                            Box::new(session.with_window(super::floating::Floating::new).unwrap());
                         let canvas = session
                             .with_window(|w| {
                                 Canvas::new(
@@ -90,13 +98,22 @@ impl Host {
                             .unwrap();
                         let weak = Rc::downgrade(&session);
                         let clock = s.clock.clone();
+                        let providers =
+                            Rc::new(RefCell::new(car_ui::list::providers::Providers::default()));
+                        let routes = providers.clone();
                         let reader = session
                             .with_window(|window| {
                                 desktop::listen(window, surface.locale, move |a, w, l| {
                                     weak.upgrade()?
                                         .with_dialog(|d| {
                                             a.get_object(w, l, || {
-                                                access::read(&d.tree, &clock, d.name(), d.focus)
+                                                routes.borrow_mut().read(
+                                                    &d.tree,
+                                                    &clock,
+                                                    d.name(),
+                                                    d.focus,
+                                                    d.room.flow,
+                                                )
                                             })
                                         })
                                         .flatten()
@@ -105,8 +122,10 @@ impl Host {
                             .unwrap()?;
                         Kind::Own {
                             reader,
+                            providers,
                             hover: None,
                             session,
+                            floats,
                             mail,
                             canvas: Box::new(canvas),
                             down: None,
@@ -140,31 +159,110 @@ impl Host {
             },
             Kind::Own {
                 session,
+                floats,
                 mail,
                 canvas,
                 down,
                 hover,
                 reader,
+                providers,
             } => {
                 surface
                     .book
                     .dialog(live.page, live.key, session, None, data);
-                let events = std::mem::take(&mut mail.borrow_mut().0);
+                let mut events = std::mem::take(&mut mail.borrow_mut().0);
+                session.with_window(|w| events.extend(floats.events(w, w.dpi().scale())));
                 for event in events {
                     let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
+                    if session.checking()
+                        && matches!(event, Event::Key(_) | Event::Pointer(_) | Event::Text(_))
+                    {
+                        continue;
+                    }
+                    let (outside, opened) = session
+                        .with_dialog(|d| {
+                            (
+                                super::floating::outside(&mut d.tree, &s.clock, &event),
+                                super::floating::combo(&d.tree).is_some(),
+                            )
+                        })
+                        .unwrap_or_default();
+                    if outside || (!opened && session.dispatch(&event)) {
+                        continue;
+                    }
                     surface
                         .book
                         .dialog(live.page, live.key, session, Some(&event), data);
+                    if opened {
+                        match &event {
+                            Event::Key(k) if k.code == 9 => {
+                                session.dispatch(&event);
+                                continue;
+                            }
+                            Event::Key(_) | Event::Text(_) => continue,
+                            Event::Pointer(p) => {
+                                match p {
+                                    Pointer::Down { .. } => {
+                                        session.with_window(|w| capture(w, mail, true));
+                                    }
+                                    Pointer::Up { .. } => {
+                                        session.with_window(|w| capture(w, mail, false));
+                                        *down = None;
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
+                            _ => {}
+                        }
+                    }
                     observe(session, &s.clock, hover, *down, &event);
                     match event {
                         Event::Woken => {
                             for request in reader.take_requests() {
-                                if let Some((id, act)) = session
+                                if let Some((id, act, part)) = session
                                     .with_dialog(|d| {
-                                        access::perform(&mut d.tree, &s.clock, request)
+                                        super::scene::resolve(
+                                            providers,
+                                            &mut d.tree,
+                                            &s.clock,
+                                            request,
+                                        )
                                     })
                                     .flatten()
                                 {
+                                    if session.checking() {
+                                        continue;
+                                    }
+                                    let r = crate::page::DialogAction {
+                                        id,
+                                        act: act.clone(),
+                                        part,
+                                    };
+                                    if surface.book.dialog_access(live.page, live.key, session, &r)
+                                    {
+                                        continue;
+                                    }
+                                    if session.with_dialog(|d| {
+                                        if d.tree.get::<car_ui::list::List>(id).is_none() {
+                                            return false;
+                                        }
+                                        let at = car_ui::controls::Where {
+                                            clock: &s.clock,
+                                            rect: d.tree.rect(id),
+                                            scale: d.room.scale,
+                                            flow: d.room.flow,
+                                        };
+                                        d.tree.change::<car_ui::list::List>(id, |list| {
+                                            list.perform(at, r.part.as_ref(), act.clone());
+                                            Some(Change::Look)
+                                        });
+                                        true
+                                    }) == Some(true)
+                                        && act != access::Act::Focus
+                                    {
+                                        continue;
+                                    }
                                     match act {
                                         access::Act::Focus => {
                                             session.with_dialog(|d| {
@@ -185,13 +283,13 @@ impl Host {
                             ..
                         }) => {
                             *down = session.with_dialog(|d| d.tree.at(at)).flatten();
-                            session.with_window(|w| w.capture(true));
+                            session.with_window(|w| capture(w, mail, true));
                         }
                         Event::Pointer(Pointer::Up {
                             at,
                             press: Press::Left,
                         }) => {
-                            session.with_window(|w| w.capture(false));
+                            session.with_window(|w| capture(w, mail, false));
                             if let Some(id) = down.take()
                                 && session.with_dialog(|d| d.tree.at(at)) == Some(Some(id))
                             {
@@ -236,6 +334,50 @@ impl Host {
                     live.focus = session.restore(&s.shell.tree);
                     ResultOf::Dialog(answer, session.checked())
                 } else {
+                    if live.key == "own" {
+                        // A validation refusal may wrap to another line. Keep the existing
+                        // tree, selection and editor while giving the note its measured height.
+                        if let Some((room, caption)) = session
+                            .with_dialog(|d| -> Drawn<_> {
+                                if !d.tree.is_stale(d.room) {
+                                    return Ok(None);
+                                }
+                                let mut room = d.room;
+                                let m = measure(&surface.setter, room);
+                                room.height = d.tree.tall(room.width, m);
+                                let title = d.name().to_owned();
+                                d.arrange(&surface.setter, m, room, &title)?;
+                                Ok(Some((room, d.caption())))
+                            })
+                            .transpose()?
+                            .flatten()
+                        {
+                            session.with_window(|w| {
+                                let size = (
+                                    room.width as f32 / room.scale,
+                                    room.height as f32 / room.scale,
+                                );
+                                w.set_sizes(Sizes::new(size, size));
+                                let mut area = w.place();
+                                area.y = (area.y + (area.h - room.height) / 2)
+                                    .min((work.y + work.h) - room.height)
+                                    .max(work.y);
+                                area.h = room.height;
+                                w.move_to(area);
+                                w.set_caption(caption)
+                            });
+                            canvas.resize(room.width as u32, room.height as u32, room.scale);
+                        }
+                    }
+                    session
+                        .with_window(|w| {
+                            session
+                                .with_dialog(|d| {
+                                    floats.update(w, surface, drawing, &s.clock, &d.tree, d.room)
+                                })
+                                .transpose()
+                        })
+                        .transpose()?;
                     let shown = session
                         .with_dialog(|d| {
                             d.tree.settle(&s.clock);
@@ -264,7 +406,16 @@ impl Host {
                     }
                     session.show()?;
                     session.with_dialog(|d| {
-                        reader.update(|| access::read(&d.tree, &s.clock, d.name(), d.focus))
+                        if reader.is_asked() || floats.active() {
+                            let (nodes, focus) = providers.borrow_mut().read(
+                                &d.tree,
+                                &s.clock,
+                                d.name(),
+                                d.focus,
+                                d.room.flow,
+                            );
+                            providers.borrow_mut().publish(reader, &nodes, focus)
+                        }
                     });
                     return Ok(());
                 }
@@ -383,7 +534,7 @@ fn observe(
                         p.wheel(
                             clock,
                             (120. * notches) as i32,
-                            car_ui::scroll::Wheel::Lines(3),
+                            car_ui::scroll::Wheel::system(),
                         )
                     });
                     break;

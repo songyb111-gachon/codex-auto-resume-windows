@@ -36,6 +36,9 @@ impl Field {
     }
 }
 impl Widget for Field {
+    fn combo(&self) -> Option<Shared> {
+        Some(self.combo.clone())
+    }
     fn name(&self) -> &str {
         &self.title
     }
@@ -65,7 +68,7 @@ impl Widget for Field {
             && self.combo.borrow().is_open()
         {
             let rect = w.painter.pixels(r);
-            if rect != was {
+            if rect != was && self.combo.borrow().owner.is_none() {
                 self.arrange(room, rect);
             }
         }
@@ -129,6 +132,9 @@ impl Widget for Layer {
         let layer = self.0.borrow();
         let Some((_, c)) = layer.as_ref() else { return };
         let c = c.borrow();
+        if c.owner.is_some() {
+            return;
+        }
         let Some(d) = c.position() else { return };
         let (alpha, rise) = self.1.get().unwrap_or_else(|| c.frame(w.clock));
         if alpha == 0 {
@@ -223,7 +229,7 @@ impl Layer {
                 across: false,
                 ..
             }) if c.is_open() => {
-                c.wheel((notches * 120.) as i32, car_ui::scroll::Wheel::Lines(3));
+                c.wheel((notches * 120.) as i32, car_ui::scroll::Wheel::system());
                 None
             }
             Event::Key(k) if k.down && k.code == 115 => c.command(clock, Command::F4),
@@ -260,7 +266,7 @@ impl Layer {
                     if matches!(i, Input::Down(_)) && !rect.contains(pt) {
                         c.close(clock, false)
                     } else {
-                        c.pointer(
+                        c.pointer_at(
                             clock,
                             room.flow,
                             match i {
@@ -268,6 +274,10 @@ impl Layer {
                                 Input::Up(_) => Input::Up(pt),
                                 _ => Input::Move(pt),
                             },
+                            (
+                                (p.x * room.scale).round() as i32,
+                                (p.y * room.scale).round() as i32,
+                            ),
                         )
                     }
                 } else {

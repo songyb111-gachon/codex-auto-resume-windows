@@ -179,14 +179,25 @@ fn live_once_four_reads_then_offer_install_status_and_dashboard() {
     let live = || Message::Reply("live", golden("compatibility"));
     let list = p.send(live());
     assert!(!p.work.checking);
-    assert_eq!(list.len(), 5);
-    for (effect, k) in list
-        .iter()
-        .zip(["plugin-copy", "state-access", "host-app", "compatibility"])
+    assert!(matches!(
+        &list[..],
+        [Effect::Supplements, Effect::Ask("update", _)]
+    ));
+    let mut data = Data::new();
+    assert_eq!(
+        data.drain(),
+        [(crate::data::Read::Strings, Call::read("strings"))]
+    );
+    data.diagnostics();
+    let calls = data.drain();
+    assert_eq!(calls.len(), 4);
+    for ((_, call), k) in
+        calls
+            .into_iter()
+            .zip(["plugin-copy", "state-access", "host-app", "compatibility"])
     {
-        assert!(matches!(effect,Effect::Call(_,c,Work::Read) if c==&Call::read(k)))
+        assert_eq!(call, Call::read(k));
     }
-    assert!(matches!(list[4], Effect::Ask("update", _)));
     assert!(p.send(live()).is_empty());
     assert!(matches!(
         &p.send(answer("update", true))[..],

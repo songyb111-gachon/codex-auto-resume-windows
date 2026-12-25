@@ -388,6 +388,8 @@ impl Settings {
                     if own.apply(&a, &mut self.model) {
                         self.rebuild = true;
                         out.push(Effect::Focus(own.key));
+                    } else if self.routing.live {
+                        self.own = Some(own)
                     } else {
                         self.routing = dialogs::Routing::default();
                         out.push(dialogs::own(&w, &own));
@@ -400,6 +402,34 @@ impl Settings {
     }
 }
 impl Page for Settings {
+    fn dialog_access(
+        &mut self,
+        key: Key,
+        s: &car_ui::dialog::Session,
+        r: &crate::page::DialogAction,
+    ) -> bool {
+        self.access_editor(key, s, r)
+    }
+    fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
+        if let Message::Access(k, a, Some(part)) = m {
+            if let Some(id) = v.nodes.id(k)
+                && v.nodes.stops.contains(&id)
+                && let Some(f) = v.tree.get::<dropdown::Field>(id)
+            {
+                use car_ui::combo::Event::{Changed, Picked};
+                let answer = f
+                    .combo
+                    .borrow_mut()
+                    .perform(v.clock, a, crate::page::choice(part));
+                if let Some(Picked(i) | Changed(i)) = answer {
+                    self.pick(k, i, v.data, out)
+                }
+                v.tree.mark(id);
+            }
+        } else {
+            self.receive(m, v.data, out)
+        }
+    }
     fn build(&mut self, v: &mut View<'_>) {
         self.locale = v.locale.into();
         self.rows = Rows::default();
@@ -437,7 +467,7 @@ impl Page for Settings {
         }
         match m {
             Message::Press(k) => self.press(k, d, out),
-            Message::Access(k, a) => self.access(k, a, d, out),
+            Message::Access(k, a, None) => self.access(k, a, d, out),
             Message::Reply(k, a) => self.reply(k, a, d, out),
             Message::Answered(k, r) => {
                 let accept = matches!(r, ResultOf::Dialog(Outcome::Accept, _));
@@ -454,6 +484,7 @@ impl Page for Settings {
                     ),
                     "homes.alias" => self.homes.answered(accept, out),
                     "own" => {
+                        self.routing.live = false;
                         if accept {
                             if let Some(own) = &mut self.own {
                                 own.check(out)
@@ -484,9 +515,57 @@ impl Page for Settings {
         k: Key,
         session: &car_ui::dialog::Session,
         e: Option<&Event>,
-        _: &Data,
-        _: &mut Vec<Effect>,
+        data: &Data,
+        out: &mut Vec<Effect>,
     ) {
+        if k == "own" {
+            self.routing.live = true;
+            // Keep the request latched if a different action owns the bridge.
+            if session.checking() && data.busy.waiting() {
+                return;
+            }
+            if session.requested()
+                && let Some(own) = &mut self.own
+            {
+                own.check(out)
+            }
+            if session.checking() {
+                match &self.own {
+                    None => session.reviewed(true),
+                    Some(o) if o.checking => return,
+                    Some(o) => {
+                        let w = Words {
+                            locale: &self.locale,
+                            data,
+                        };
+                        let refusal = w.field("own.refused", "hint", &o.hint);
+                        session.with_dialog(|d| {
+                            use car_ui::tree::{Change, Label, Widget};
+                            let mut hint = None;
+                            d.tree.walk(|n| {
+                                if d.tree
+                                    .get::<Label>(n.id)
+                                    .is_some_and(|l| l.name() == o.hint)
+                                {
+                                    hint = Some(n.id)
+                                }
+                            });
+                            if let Some(id) = hint {
+                                d.tree.change::<Label>(id, |l| {
+                                    *l = Label::new(
+                                        refusal,
+                                        car_ui::theme::Role::Body,
+                                        car_ui::theme::Token::Danger,
+                                    );
+                                    Some(Change::Size)
+                                });
+                            }
+                        });
+                        session.reviewed(false)
+                    }
+                }
+            }
+        }
         self.route_dialog(k, session, e)
     }
     fn input(

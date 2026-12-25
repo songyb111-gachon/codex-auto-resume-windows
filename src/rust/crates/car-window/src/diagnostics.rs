@@ -112,13 +112,22 @@ impl Parts {
     }
 }
 impl Page for Diagnostics {
+    fn installation(&self) -> crate::page::Installation {
+        if self.maintenance.installing() {
+            crate::page::Installation::Running
+        } else {
+            crate::page::Installation::Idle
+        }
+    }
+    fn working(&self) -> bool {
+        self.maintenance.working()
+    }
     fn build(&mut self, v: &mut View<'_>) {
         self.locale = v.locale.to_owned();
         self.parts = Some(Parts::build(v, &mut self.compat))
     }
     fn update(&mut self, v: &mut View<'_>) {
         let parts = self.parts.as_mut().unwrap();
-        self.reads.follow(v.data);
         self.compat.update(
             v,
             self.reads.get(v.data, Read::Compatibility),

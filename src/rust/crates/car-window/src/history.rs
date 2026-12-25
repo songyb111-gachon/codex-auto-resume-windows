@@ -306,6 +306,31 @@ impl History {
     }
 }
 impl Page for History {
+    fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
+        match m {
+            Message::Access(LIST, a, Some(p)) => {
+                if let Some(Hit::Heading(i)) = self.list.perform(v, a, &p) {
+                    self.order.click(i);
+                    self.reload = true;
+                    self.reveal = true
+                }
+                self.dirty = true;
+            }
+            Message::Access(k, a, Some(p)) => {
+                if let Some(i) = FILTERS.iter().position(|&key| key == k) {
+                    let event = self
+                        .fields
+                        .combo(i)
+                        .perform(v.clock, a, crate::page::choice(p));
+                    if let Some(event) = event {
+                        self.pick(v, i, event, out)
+                    }
+                    v.tree.mark(self.fields.id(i))
+                }
+            }
+            _ => self.receive(m, v.data, out),
+        }
+    }
     fn build(&mut self, v: &mut View<'_>) {
         self.locale = v.locale.into();
         let root = table::body(v);
@@ -428,8 +453,8 @@ impl Page for History {
                     out.push(Effect::Focus(FILTERS[3]))
                 }
             }
-            Message::Access(LIST, act) => self.list.access.push(act),
-            Message::Access(k, act) => {
+            Message::Access(LIST, act, None) => self.list.access.push(act),
+            Message::Access(k, act, None) => {
                 if let Some(i) = FILTERS.iter().position(|&key| key == k) {
                     self.access.push((i, act))
                 }
@@ -472,6 +497,13 @@ impl Page for History {
         }
         self.dirty |= hit.is_some();
         used
+    }
+    fn dialog_access(&mut self, key: Key, s: &Session, r: &crate::page::DialogAction) -> bool {
+        key == "period"
+            && self
+                .period
+                .as_ref()
+                .is_some_and(|p| p.borrow_mut().as_mut().is_some_and(|p| p.access(s, r)))
     }
     fn dialog(&mut self, key: Key, s: &Session, e: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {
         if key == "period"

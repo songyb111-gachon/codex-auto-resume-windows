@@ -391,3 +391,42 @@ fn sorting_reveals_the_selection_and_a_refresh_keeps_the_order() {
         assert!(d.drain().is_empty());
     })
 }
+
+#[test]
+fn wrapped_drop_has_one_provider_per_choice_and_keeps_the_same_key() {
+    use car_ui::{
+        access::Act,
+        list::providers::{Part as Target, Providers},
+    };
+    matrix(false, |layout, _, _| {
+        let d = data("history");
+        let mut b = Book::default();
+        let mut s = mount(layout, &d, &mut b);
+        let key = FILTERS[3];
+        let id = s.nodes.id(key).unwrap();
+        s.nodes.focused = Some(id);
+        b.perform(
+            Message::Access(key, Act::Open, None),
+            &mut view(&mut s, &d, layout),
+        );
+        b.update(&mut view(&mut s, &d, layout));
+        let mut routes = Providers::default();
+        let mut last = None;
+        for _ in 0..2 {
+            let (nodes, focus) = routes.read(&s.tree, layout.clock, "", Some(id), s.room.flow);
+            let chosen=nodes.iter().filter(|n|matches!(routes.target(n.key),Some((owner,Target::Choice(1))) if owner==id.key())).map(|n|n.key).collect::<Vec<_>>();
+            assert_eq!(chosen.len(), 1);
+            assert!(
+                matches!(routes.target(focus.unwrap()),Some((owner,Target::Choice(_))) if owner==id.key())
+            );
+            assert_eq!(*last.get_or_insert(chosen[0]), chosen[0]);
+        }
+        b.perform(
+            Message::Access(key, Act::Press, Some(Target::Choice(1))),
+            &mut view(&mut s, &d, layout),
+        );
+        let (nodes, _) = routes.read(&s.tree, layout.clock, "", Some(id), s.room.flow);
+        assert!(routes.target(last.unwrap()).is_none());
+        assert_eq!(nodes.iter().filter(|n| n.key == id.key()).count(), 1);
+    })
+}

@@ -11,8 +11,12 @@ use car_ui::{
 };
 
 #[derive(Default)]
-pub(super) struct Popup {
-    levels: Vec<(Menu, Rect)>,
+pub(crate) struct Popup {
+    pub(crate) requested: Option<(usize, usize, car_ui::access::Act)>,
+    pub(crate) native: Option<(Menu, (i32, i32))>,
+    pub(crate) answer: Option<Option<menu::Action>>,
+    external: bool,
+    pub(crate) levels: Vec<(Menu, Rect)>,
     commands: Vec<Action>,
     pub target: Option<Map>,
     reach: f32,
@@ -24,6 +28,9 @@ impl Widget for Popup {
         self.reach
     }
     fn paint(&self, p: &Paint<'_, '_>, _: Rect) {
+        if self.external {
+            return;
+        }
         for (menu, rect) in &self.levels {
             let (alpha, rise) = self
                 .still
@@ -124,6 +131,22 @@ impl Popup {
         let size = (px(width), px(menu.height(&v.measure, width)));
         let area = Pixels::new(0, 0, v.room.width, v.room.height);
         let anchor = Pixels::new(px(anchor.x), px(anchor.y), px(anchor.w), px(anchor.h));
+        let area = if let Some((x, y)) = v.nodes.origin {
+            menu.delay = car_platform::ui::tray::layer::delay();
+            let screens = car_platform::ui::screen::Screens::now();
+            screens
+                .of(Pixels::new(
+                    anchor.x + x,
+                    anchor.y + y,
+                    anchor.w.max(1),
+                    anchor.h.max(1),
+                ))
+                .map_or(area, |m| {
+                    Pixels::new(m.work.x - x, m.work.y - y, m.work.w, m.work.h)
+                })
+        } else {
+            area
+        };
         let p = if parent {
             menu.beside(area, anchor, size, v.room.flow, s)
         } else {
@@ -158,8 +181,22 @@ impl Popup {
             &mut commands,
         );
         let level = Self::level(v, entries, Rect::new(p.x, p.y, 0., 0.), false, keys);
+        let mut levels = vec![level];
+        let native = v
+            .nodes
+            .origin
+            .filter(|_| v.theme.is_contrast())
+            .map(|(x, y)| {
+                let s = v.room.scale;
+                (
+                    levels.pop().unwrap().0,
+                    (x + (p.x * s).round() as i32, y + (p.y * s).round() as i32),
+                )
+            });
         Self {
-            levels: vec![level],
+            external: v.nodes.origin.is_some(),
+            native,
+            levels,
             commands,
             target: Some(r.clone()),
             reach: v.room.height.max(v.room.width) as f32 / v.room.scale,
@@ -207,6 +244,7 @@ impl Popup {
         for (m, _) in &mut self.levels {
             m.close(v.clock);
         }
+        self.native = None;
         self.target = None;
     }
     pub fn highlight(&mut self, v: &View<'_>, index: usize) {
@@ -221,6 +259,16 @@ impl Popup {
     pub fn route(&mut self, v: &View<'_>, e: &Event) -> (bool, Option<Action>) {
         if self.target.is_none() {
             return (false, None);
+        }
+        if let Some(reply) = self.answer.take() {
+            if let Some(menu::Action::Command(id)) = reply {
+                return (true, self.commands.get(id as usize).copied());
+            }
+            self.close(v);
+            return (true, None);
+        }
+        if self.levels.is_empty() {
+            return (true, None);
         }
         let input = match *e {
             Event::Pointer(Pointer::Moved(p)) => Input::Move(p),
@@ -252,7 +300,9 @@ impl Popup {
             Event::Key(_) | Event::Menu(_) | Event::Pointer(_) => return (true, None),
             _ => return (false, None),
         };
+        let request = self.requested.take();
         let level = match input {
+            _ if request.is_some() => request.as_ref().unwrap().0,
             Input::Move(p) | Input::Down(p) | Input::Up(p) => {
                 let hit = self.levels.iter().rposition(|(_, r)| r.contains(p));
                 if hit.is_none() && matches!(input, Input::Down(_)) {
@@ -264,7 +314,9 @@ impl Popup {
             Input::Held if matches!(e, Event::Beat) => 0,
             _ => self.levels.len() - 1,
         };
-        let (menu, rect) = &mut self.levels[level];
+        let Some((menu, rect)) = self.levels.get_mut(level) else {
+            return (true, None);
+        };
         let at = Where {
             rect: *rect,
             clock: v.clock,
@@ -272,6 +324,11 @@ impl Popup {
             scale: v.room.scale,
         };
         let reply = match *e {
+            _ if request.is_some() => {
+                let (_, i, a) = request.unwrap();
+                menu.perform(v.clock, i, a)
+            }
+            Event::Beat => menu.rested(v.clock),
             Event::Text(c) | Event::SystemChar(c) => menu.mnemonic(v.clock, c),
             _ => menu.handle(at, input),
         };

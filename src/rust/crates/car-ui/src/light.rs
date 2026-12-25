@@ -309,7 +309,7 @@ impl Light {
         let state = self.state.name();
         let still = clock.motion() != Motion::All;
         let (shared, asked) = clock.asks(|| clock.glow(state, design));
-        if !asked && glow_moves(Some(state), still) {
+        if clock.light_pinned() || (!asked && glow_moves(Some(state), still)) {
             // A picture's clock: the breath is where the picture says.
             return shared;
         }

@@ -92,6 +92,8 @@ pub struct Session {
     answer: Cell<Option<Outcome>>,
     saved: Cell<Option<NodeId>>,
     clock: Rc<Clock>,
+    queued: Cell<bool>,
+    review: Cell<Review>,
     fade: RefCell<Fade>,
     fading: Cell<bool>,
     first: Cell<bool>,
@@ -130,6 +132,8 @@ impl Session {
             answer: Cell::new(None),
             saved: Cell::new(saved),
             clock,
+            queued: Cell::default(),
+            review: Cell::new(Review::Direct),
             fade: RefCell::default(),
             fading: Cell::new(fading),
             first: Cell::new(true),
@@ -175,6 +179,9 @@ impl Session {
         Some(f(&mut *self.question.try_borrow_mut().ok()?))
     }
     fn send(&self, event: Action) {
+        if self.checking() && matches!(event, Action::Close) {
+            return;
+        }
         transition(&self.state, &self.answer, &self.windows, event);
     }
     pub fn take(&self, id: Ticket) -> Option<Outcome> {
@@ -265,6 +272,9 @@ impl Session {
         }
         self.send(Action::Return);
         if let Some(Some(out)) = self.with_dialog(f) {
+            if out == Outcome::Accept && Review::intercept(&self.review) {
+                return;
+            }
             self.send(match out {
                 Outcome::Accept => Action::Accept,
                 Outcome::Cancel => Action::Close,
@@ -304,38 +314,7 @@ impl Observer for Session {
         self.fading.get() && self.state.get().visible && !self.state.get().hidden
     }
     fn input(&self, event: &car_platform::ui::window::Event) -> bool {
-        use car_platform::ui::window::Event;
-        match event {
-            Event::Key(k)
-                if !k.held.alt && !k.held.control && matches!(k.code, 9 | 13 | 27 | 32) =>
-            {
-                if k.code == 13
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus
-                            .and_then(|id| d.tree.get::<Editor>(id))
-                            .is_some_and(|e| e.field().multiline() && e.field().writable())
-                    })
-                {
-                    return false;
-                }
-                if k.code == 32
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus.is_none_or(|id| {
-                            Some(id) != d.choice && d.tree.get::<AnswerButton>(id).is_none()
-                        })
-                    })
-                {
-                    return false;
-                }
-                self.key(*k);
-                true
-            }
-            Event::SystemChar(c) | Event::Text(c) if !c.is_control() => {
-                self.route(|d| d.character(*c, matches!(event, Event::SystemChar(_))));
-                self.state.get().ended
-            }
-            _ => false,
-        }
+        !self.queued.get() && self.dispatch(event)
     }
     fn notify(&self, owner: bool, event: Signal) {
         use Action::*;
@@ -391,6 +370,107 @@ impl Observer for Session {
             } else if let Some(pair) = self.pair() {
                 pair.hide();
             }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Review {
+    Direct,
+    Ready,
+    Asked,
+    Checking,
+}
+impl Review {
+    fn intercept(state: &Cell<Self>) -> bool {
+        if state.get() == Self::Ready {
+            state.set(Self::Asked)
+        }
+        state.get() != Self::Direct
+    }
+    fn request(state: &Cell<Self>) -> bool {
+        if state.get() != Self::Asked {
+            return false;
+        }
+        state.set(Self::Checking);
+        true
+    }
+    fn complete(state: &Cell<Self>, accepted: bool) -> bool {
+        if state.get() != Self::Checking {
+            return false;
+        }
+        state.set(Self::Ready);
+        accepted
+    }
+}
+#[test]
+fn refusal_leaves_the_review_live_and_each_attempt_asks_once() {
+    let r = Cell::new(Review::Direct);
+    assert!(!Review::intercept(&r));
+    r.set(Review::Ready);
+    for accept in [false, true] {
+        assert!(Review::intercept(&r));
+        assert!(Review::request(&r));
+        assert!(Review::intercept(&r));
+        assert!(!Review::request(&r));
+        assert_eq!(Review::complete(&r, accept), accept);
+        assert!(!Review::complete(&r, true));
+    }
+}
+impl Session {
+    /// Ordered owners let page input precede default keys on the same loop.
+    pub fn queue_input(&self) {
+        self.queued.set(true)
+    }
+    pub fn clock(&self) -> Rc<Clock> {
+        self.clock.clone()
+    }
+    pub fn review_answers(&self) {
+        self.review.set(Review::Ready)
+    }
+    pub fn checking(&self) -> bool {
+        matches!(self.review.get(), Review::Asked | Review::Checking)
+    }
+    pub fn requested(&self) -> bool {
+        Review::request(&self.review)
+    }
+    pub fn reviewed(&self, accepted: bool) {
+        if Review::complete(&self.review, accepted) {
+            self.send(Action::Accept)
+        }
+    }
+    pub fn dispatch(&self, event: &car_platform::ui::window::Event) -> bool {
+        use car_platform::ui::window::Event;
+        match event {
+            Event::Key(k)
+                if !k.held.alt && !k.held.control && matches!(k.code, 9 | 13 | 27 | 32) =>
+            {
+                if k.code == 13
+                    && self.question.try_borrow().is_ok_and(|d| {
+                        d.focus
+                            .and_then(|id| d.tree.get::<Editor>(id))
+                            .is_some_and(|e| e.field().multiline() && e.field().writable())
+                    })
+                {
+                    return false;
+                }
+                if k.code == 32
+                    && self.question.try_borrow().is_ok_and(|d| {
+                        d.focus.is_none_or(|id| {
+                            Some(id) != d.choice && d.tree.get::<AnswerButton>(id).is_none()
+                        })
+                    })
+                {
+                    return false;
+                }
+                self.key(*k);
+                true
+            }
+            Event::SystemChar(c) | Event::Text(c) if !c.is_control() => {
+                self.route(|d| d.character(*c, matches!(event, Event::SystemChar(_))));
+                self.state.get().ended
+            }
+            _ => false,
         }
     }
 }

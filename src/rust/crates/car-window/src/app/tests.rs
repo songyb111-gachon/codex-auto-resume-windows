@@ -448,3 +448,29 @@ fn dashboard_and_overview_follow_the_windows_device_measurements() {
         assert_eq!((px(bar.y), px(bar.w), px(bar.h)), (204, 18, 422));
     }
 }
+
+#[test]
+fn a_six_line_note_is_announced_in_full() {
+    use car_ui::{
+        theme::{Role, Token},
+        tree::{Label, Widget},
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let room = Room {
+        scale: 1.5,
+        width: 1200,
+        height: 630,
+        flow: Flow::LeftToRight,
+    };
+    let m = crate::page::measure(&setter, room);
+    let words = word("en", "note.reopen_pending").repeat(9);
+    let note = Label::new(&words, Role::Body, Token::Secondary);
+    let tall = note.height(&m, 160.);
+    let line = Label::new("Ag", Role::Body, Token::Ink).height(&m, 160.);
+    let note = note.note(6);
+    assert!(tall > note.height(&m, 160.));
+    assert_eq!(note.height(&m, 160.), 6. * line);
+    assert_eq!(note.said().name, words);
+    assert_eq!(note.said().live, car_ui::access::Live::Polite);
+}

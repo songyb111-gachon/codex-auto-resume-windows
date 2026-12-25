@@ -138,6 +138,8 @@ impl Counts {
 
 #[derive(Default)]
 pub struct Data {
+    /// The live shell's mailbox only. Offline pictures and tests have none.
+    pub(crate) completed: Option<car_platform::ui::r#loop::Sender<crate::page::Key>>,
     pub now: f64,
     pub still_shift: Option<f64>,
     pub start_hold: bool,
@@ -168,6 +170,7 @@ pub struct Data {
     pub snapshot_revision: u64,
     pub stats_wait: bool,
     pub compat_wait: bool,
+    pub diagnostic_generation: u64,
     ticks: u64,
     stamp: u64,
     editors: bool,
@@ -328,12 +331,16 @@ impl Data {
     fn supplement(&mut self) {
         match self.page.as_str() {
             "statistics" => self.ask(Read::Statistics),
-            "diagnostics" if !self.loading(Read::Compatibility) => {
-                for r in [Read::Plugin, Read::Access, Read::Host, Read::Compatibility] {
-                    self.ask(r)
-                }
-            }
+            "diagnostics" => self.diagnostics(),
             _ => {}
+        }
+    }
+    pub(crate) fn diagnostics(&mut self) {
+        if self.loading(Read::Compatibility) {
+            return;
+        }
+        for r in [Read::Plugin, Read::Access, Read::Host, Read::Compatibility] {
+            self.ask(r)
         }
     }
     pub fn period(&mut self, days: Option<u32>) {
@@ -534,6 +541,7 @@ impl Data {
                     "result"
                 };
                 if r == Read::Compatibility {
+                    self.diagnostic_generation = self.diagnostic_generation.wrapping_add(1);
                     self.compat_wait = false
                 }
                 if r == Read::Statistics {

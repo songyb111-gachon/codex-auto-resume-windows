@@ -2,9 +2,11 @@
 #[cfg(test)]
 mod tests;
 
+mod floating;
 mod input;
 mod preferences;
 mod replacement;
+pub mod update;
 
 use crate::{
     bridge::{Answer, Client, Process},
@@ -92,50 +94,8 @@ pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
     }
 }
 
-#[derive(Default)]
-struct Mail(VecDeque<Event>);
-impl Receiver for Mail {
-    fn event(&mut self, _: Id, event: Event) {
-        self.0.push_back(event)
-    }
-}
-
-fn stamp(root: &Path) -> u64 {
-    let Ok(m) = root.join("config/settings.json").metadata() else {
-        return 0;
-    };
-    m.modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| {
-            (d.as_nanos() as u64 / 100)
-                .wrapping_mul(31)
-                .wrapping_add(m.len())
-        })
-}
-
-fn opening(work: Pixels, dpi: Dpi, request: &Request) -> Pixels {
-    let min = (dpi.pixels(800.).min(work.w), dpi.pixels(420.).min(work.h));
-    if let Some(at) = request.bounds {
-        return reopen::place(at, work, min, request.frame);
-    }
-    let size = (dpi.pixels(1000.).min(work.w), dpi.pixels(618.).min(work.h));
-    let (x, y) = screen::centred(work, size, work);
-    Pixels::new(x, y, size.0, size.1)
-}
-
-fn seconds() -> f64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs_f64()
-}
-fn heading(locale: &str, data: &Data, plug: &dyn WindowPlug) -> Hero {
-    let mut h = Hero::read(locale, data, seconds());
-    plug.hero(&mut h);
-    h
-}
-
+mod opening;
+use opening::*;
 pub mod arrival;
 mod dialogs;
 mod scene;
@@ -228,6 +188,8 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         at.h as u32,
         dpi.scale(),
     );
+    let (complete, completed) = window.waker().channel();
+    data.completed = Some(complete);
     let (post, answers) = window.waker().channel::<(Read, Answer)>();
     data.extra_pages = plug.pages().iter().map(|p| p.name).collect();
     data.load(
@@ -242,7 +204,9 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     window.set_caption(shell.header.caption.clone());
     surface.book.send(Message::Shown, &data);
     let mut dialogs = dialogs::Host::default();
+    let mut floats = floating::Floating::new(&window);
     let mut initial = Scene {
+        providers: Default::default(),
         shell,
         clock,
         hero,
@@ -305,6 +269,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     let mut repaint = true;
     let mut rebuild = false;
     let mut note = surface.book.note();
+    let mut updates = update::Watch::new(root);
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
@@ -317,6 +282,9 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     loop {
         if let Going::Over(code) = events::pump() {
             return Ok(code);
+        }
+        if handoff.is_some() {
+            updates.poll(root, &mut surface.book, true, &data.page, String::new);
         }
         if let Some(next) = handoff.as_mut() {
             match next.poll() {
@@ -346,7 +314,10 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             monitor.work,
         )?;
         let mut actions = vec![];
-        let batch = std::mem::take(&mut mail.borrow_mut().0);
+        let mut batch = std::mem::take(&mut mail.borrow_mut().0);
+        state.borrow_mut().shell.nodes.owner = window.number();
+        state.borrow_mut().shell.nodes.origin = Some(ui::popup::origin(&window));
+        batch.extend(floats.events(&window, window.dpi().scale()));
         for event in batch {
             match event {
                 Event::Close | Event::EndSession => return Ok(0),
@@ -405,9 +376,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                         if !window.enabled() {
                             continue;
                         }
-                        if let Some(a) =
-                            state.borrow_mut().invoke(request, &mut surface.book, &data)
-                        {
+                        if let Some(a) = state.borrow_mut().invoke(request, &mut surface, &data) {
                             actions.push(a)
                         }
                     }
@@ -417,10 +386,16 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                     if let Event::Focus(on) = event {
                         data.active = on
                     }
-                    if !window.enabled() {
+                    if !window.enabled()
+                        && !matches!(event, Event::Focus(false) | Event::Uncaptured)
+                    {
                         continue;
                     }
                     let event = input::to_tree(event, surface.room.scale / window.dpi().scale());
+                    if floating::outside_scene(&mut state.borrow_mut(), &event) {
+                        repaint = true;
+                        continue;
+                    }
                     let target = {
                         let s = state.borrow();
                         let id = match &event {
@@ -446,12 +421,13 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                     }
                     let captured = state.borrow().router.capture.is_some();
                     if before != captured {
-                        window.capture(captured)
+                        capture(&window, &mail, captured)
                     }
                     repaint = true;
                 }
             }
         }
+        floating::native(&state, &window, &mut surface, &data);
         for a in actions {
             match a {
                 Action::Caption(b) => window.act(b),
@@ -482,6 +458,11 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             }
             if let Read::Page(id) = read {
                 surface.book.reply(id, answer, &mut data);
+                if std::mem::take(&mut surface.book.look_changed)
+                    && let Some(map) = &data.observed
+                {
+                    follow.observe(map, false, monitor);
+                }
                 continue;
             }
             data.complete(read, answer, ms);
@@ -506,19 +487,29 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                 data.editors_ready();
             }
         }
+        for page in completed.take() {
+            surface.book.deliver(page, Message::Tick, &data);
+            repaint = true;
+        }
         if now >= tick {
             surface.book.send(Message::Tick, &data)
         }
         surface.book.flush(&mut data, ms);
         if let Some(on) = surface.book.capture.take() {
-            window.capture(on)
+            capture(&window, &mail, on)
         }
         rebuild |= std::mem::take(&mut surface.book.rebuild);
+        if updates.poll(root, &mut surface.book, false, &data.page, || {
+            follow.record(&window, &state.borrow(), &data, plug)
+        }) {
+            return Ok(0);
+        }
+        follow.edits(surface.book.dirty());
+        surface.book.deferred_note = follow.deferred_note();
         if data.page == "settings" && surface.book.note() != note {
             note = surface.book.note();
             rebuild = true
         }
-        follow.edits(surface.book.dirty());
         if let Some(next) = follow.start(&window, &state.borrow(), &data, plug) {
             handoff = Some(next);
             hold = Some(window.hold_input());
@@ -568,7 +559,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             let caption = s.shell.header.caption.clone();
             drop(s);
             window.set_caption(caption);
-            window.capture(false);
+            capture(&window, &mail, false);
             s = state.borrow_mut();
             canvas.resize(
                 surface.room.width as u32,
@@ -603,6 +594,18 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             Cursor::Arrow
         };
         let visible = first || window.seen();
+        if visible {
+            floats.update(
+                &window,
+                &surface,
+                &drawing,
+                &s.clock,
+                &s.shell.tree,
+                surface.room,
+            )?;
+        } else {
+            floats.hide()
+        }
         let shown = if visible && repaint {
             repaint = false;
             Some(surface.paint(&mut canvas, &mut s)?)
@@ -640,7 +643,13 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                 }
             }
             let current = state.borrow();
-            access.update(|| current.read());
+            if access.is_asked() || floats.active() {
+                let (nodes, focus) = current.read();
+                current
+                    .providers
+                    .borrow_mut()
+                    .publish(&access, &nodes, focus);
+            }
         }
         if !mail.borrow().0.is_empty() {
             continue;
@@ -652,7 +661,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         if let Some(remaining) = held.filter(|t| !t.is_zero()) {
             wait = wait.min(remaining)
         }
-        if dialogs.active() || !surface.book.dialogs.is_empty() {
+        if floats.active() || dialogs.active() || !surface.book.dialogs.is_empty() {
             wait = wait.min(Duration::from_millis(16));
         }
         if let Some(delay) = tip_wait.filter(|d| !d.is_zero()) {

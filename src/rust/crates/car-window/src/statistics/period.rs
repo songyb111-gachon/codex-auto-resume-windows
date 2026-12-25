@@ -30,6 +30,9 @@ pub(super) struct Period {
 }
 struct Field(String, Rc<RefCell<Combo>>);
 impl Widget for Field {
+    fn combo(&self) -> Option<car_ui::combo::Shared> {
+        Some(self.1.clone())
+    }
     fn name(&self) -> &str {
         &self.0
     }
@@ -67,6 +70,9 @@ impl Widget for Drop {
     }
     fn paint(&self, p: &Paint<'_, '_>, _: Rect) {
         let c = self.0.borrow();
+        if c.owner.is_some() {
+            return;
+        }
         let Some(d) = c.position() else { return };
         let (alpha, rise) = c.frame(p.clock);
         if alpha == 0 {
@@ -199,6 +205,22 @@ impl Period {
         }
         v.tree.mark(v.host)
     }
+    pub fn perform(
+        &mut self,
+        a: Act,
+        item: Option<usize>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) {
+        let Some(c) = &self.combo else { return };
+        if let Some(Pick::Changed(i) | Pick::Picked(i)) = c.borrow_mut().perform(v.clock, a, item)
+            && self.choice != i
+        {
+            self.choice = i;
+            out.push(Effect::Period([Some(7), Some(30), None][i]));
+        }
+        v.tree.mark(v.host);
+    }
     pub fn input(&mut self, event: &Event, v: &mut View<'_>, out: &mut Vec<Effect>) -> bool {
         let id = self.field.unwrap();
         let at = where_at(v, id);
@@ -209,6 +231,12 @@ impl Period {
         let field = at.rect;
         let hit = |pt: Point| field.contains(pt) && v.tree.rect(v.host).contains(pt);
         let drop = c.position().filter(|_| open);
+        let cursor = |p: Point| {
+            (
+                (p.x * v.room.scale).round() as i32,
+                (p.y * v.room.scale).round() as i32,
+            )
+        };
         let local = |pt: Point| {
             let d = drop?;
             let pos = Point::new(
@@ -231,7 +259,7 @@ impl Period {
             }
             Event::Pointer(Pointer::Down { at: p, .. }) if open => {
                 if let Some(pt) = local(p) {
-                    c.pointer(clock, at.flow, Input::Down(pt))
+                    c.pointer_at(clock, at.flow, Input::Down(pt), cursor(p))
                 } else {
                     c.close(clock, false)
                 }
@@ -241,14 +269,14 @@ impl Period {
                 press: Press::Left,
             }) if open || hit(p) => {
                 if let Some(pt) = local(p) {
-                    c.pointer(clock, at.flow, Input::Up(pt))
+                    c.pointer_at(clock, at.flow, Input::Up(pt), cursor(p))
                 } else {
                     c.handle(at, Input::Up(p)).event
                 }
             }
             Event::Pointer(Pointer::Moved(p)) => {
                 if let Some(pt) = local(p) {
-                    c.pointer(clock, at.flow, Input::Move(pt))
+                    c.pointer_at(clock, at.flow, Input::Move(pt), cursor(p))
                 } else {
                     if open {
                         c.pointer(clock, at.flow, Input::Leave);
@@ -266,7 +294,7 @@ impl Period {
                 across: false,
                 ..
             }) if open => {
-                c.wheel((notches * 120.).round() as i32, Wheel::Lines(3));
+                c.wheel((notches * 120.).round() as i32, Wheel::system());
                 None
             }
             Event::Focus(false) | Event::Uncaptured => {

@@ -21,6 +21,8 @@ pub enum Part {
     Row(String),
     Cell(String, usize),
     Item(usize),
+    Menu(usize),
+    Entry(usize, usize),
     Drop,
     Choice(usize),
 }
@@ -244,48 +246,116 @@ impl Providers {
                     focused = picked
                 }
             } else if let Some(menu) = tree.get::<Menu>(id) {
-                for (i, (item, r)) in menu
-                    .items()
-                    .iter()
-                    .zip(menu.rows(at.rect, scale))
-                    .enumerate()
-                {
-                    let mut said = Said::new(
-                        if item.is_rule() {
-                            Role::Separator
-                        } else {
-                            Role::MenuItem
-                        },
-                        &item.label,
-                    );
-                    said.help = item.shortcut.as_str().into();
-                    if item.usable() {
-                        said.focus = Focus::Can;
-                        said.press = Some(Press)
-                    } else if !item.is_rule() {
-                        said.ready = Ready::No
-                    }
-                    if item.marked {
-                        said.checked = Some(Checked::On)
-                    }
-                    if !item.children.is_empty() {
-                        said.opened = Some(if menu.child() == Some(i) {
-                            Opened::Open
-                        } else {
-                            Opened::Closed
-                        })
-                    }
-                    let key = self.key(owner, Part::Item(i));
-                    if menu.current() == Some(i) {
-                        focused = Some(key)
-                    }
-                    nodes.push(node(key, owner, said, pixels(r, scale), clip))
+                self.menu_entries(menu, at, owner, None, clip, &mut nodes, &mut focused);
+            } else if let Some(c) = tree.widget(id).and_then(Widget::combo) {
+                let c = c.borrow();
+                let origin = c
+                    .position()
+                    .map_or((0, 0), |p| (p.card.x, p.card.y + c.frame(clock).1));
+                let mut entries = vec![];
+                let selected = self.append(&mut entries, owner, &c, clock, origin);
+                if focus == Some(id) && selected.is_some() {
+                    focused = selected
                 }
+                nodes.extend(entries.into_iter().map(|n| Node {
+                    said: n.said.into_owned(),
+                    ..n
+                }));
             }
         }
+        // A silent layer contributes just its open menus. No second
+        // accessible tree is attached to the non-activating picture.
+        tree.walk(|seen| {
+            let Some(widget) = seen.widget else { return };
+            let owner = seen.id.key();
+            let mut depth = 0;
+            let mut parent = tree.root().key();
+            widget.menus(&mut |menu, rect| {
+                let root = self.key(owner, Part::Menu(depth));
+                let rect = rect.moved(0., menu.frame(clock, scale).1 as f32 / scale);
+                let clip = pixels(rect, scale);
+                nodes.push(node(root, parent, Said::new(Role::Menu, ""), clip, clip));
+                self.menu_entries(
+                    menu,
+                    Where {
+                        clock,
+                        rect,
+                        scale,
+                        flow,
+                    },
+                    owner,
+                    Some((root, depth)),
+                    clip,
+                    &mut nodes,
+                    &mut focused,
+                );
+                depth += 1;
+                parent = root;
+            });
+        });
         self.old.clear();
         (nodes, focused)
     }
+    #[allow(clippy::too_many_arguments)]
+    fn menu_entries(
+        &mut self,
+        menu: &Menu,
+        at: Where<'_>,
+        owner: Key,
+        layer: Option<(Key, usize)>,
+        clip: Pixels,
+        nodes: &mut Vec<Node<'_>>,
+        focused: &mut Option<Key>,
+    ) {
+        let scale = at.scale;
+        for (i, (item, r)) in menu
+            .items()
+            .iter()
+            .zip(menu.rows(at.rect, scale))
+            .enumerate()
+        {
+            let mut said = Said::new(
+                if item.is_rule() {
+                    Role::Separator
+                } else {
+                    Role::MenuItem
+                },
+                &item.label,
+            );
+            said.help = item.shortcut.as_str().into();
+            if item.usable() {
+                said.focus = Focus::Can;
+                said.press = Some(Press)
+            } else if !item.is_rule() {
+                said.ready = Ready::No
+            }
+            if item.marked {
+                said.checked = Some(Checked::On)
+            }
+            if !item.children.is_empty() {
+                said.opened = Some(if menu.child() == Some(i) {
+                    Opened::Open
+                } else {
+                    Opened::Closed
+                })
+            }
+            let key = self.key(
+                owner,
+                layer.map_or(Part::Item(i), |(_, level)| Part::Entry(level, i)),
+            );
+            if menu.current() == Some(i) {
+                *focused = Some(key)
+            }
+            nodes.push(node(
+                key,
+                layer.map_or(owner, |(k, _)| k),
+                said.into_owned(),
+                pixels(r, scale),
+                clip,
+            ))
+        }
+    }
+
     /// Standalone projection for a probe. In the owner tree read() already
     /// includes the list beneath its field, even while collapsed.
     pub fn choices<'a>(

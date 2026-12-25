@@ -158,6 +158,34 @@ fn create_event(
     refuse_if_squatted(handle, existed).map_err(refused)
 }
 
+/// WindowReopen's passive listener shares the kernel owner and integrity
+/// checks. Opening an existing event must never reset an installer's signal.
+pub struct UpdateNotice(Handle);
+impl UpdateNotice {
+    pub fn listen(name: &str) -> Option<Self> {
+        let (made, existed) = win::create_event(true, false, Some(&wide(name)));
+        let handle = Handle::new(made.ok()?)?;
+        refuse_if_squatted(handle, existed).ok().map(Self)
+    }
+    pub fn raised(&self) -> bool {
+        win::wait(self.0.raw(), 0) == WAIT_OBJECT_0
+    }
+    pub fn install_running() -> bool {
+        let gate = KeptMutex::new(names::INSTALL_LOCK);
+        let Ok(handle) = gate.handle() else {
+            return false;
+        };
+        match win::wait(handle, 0) {
+            WAIT_TIMEOUT => true,
+            WAIT_ABANDONED | WAIT_OBJECT_0 => {
+                gate.give();
+                false
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Manual-reset named event so `stop` can wake the watcher without killing it.
 pub struct StopEvent {
     pub name: String,

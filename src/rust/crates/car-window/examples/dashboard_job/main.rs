@@ -111,7 +111,7 @@ fn ms(n: f64) -> Duration {
 }
 impl Window for Dashboard {
     fn open(&mut self, look: &Look, a: &Answers) -> Result<Stage, String> {
-        let drawing = Drawing::new().map_err(|e| e.to_string())?;
+        let drawing = Drawing::for_job().map_err(|e| e.to_string())?;
         let setter = Typesetter::new(
             &drawing,
             &look.locale,
@@ -181,6 +181,14 @@ impl Window for Dashboard {
         mem::swap(&mut stage.tree, &mut form.shell.tree);
         let result = form.put(look, f, clock, a, notes);
         stage.named = names(&form.shell);
+        if let Some(toggle) = form.shell.nodes.id("overview.toggle") {
+            let action = if form.data.enabled == Some(false) {
+                "action.resume"
+            } else {
+                "action.pause"
+            };
+            stage.named.push((action.into(), toggle));
+        }
         mem::swap(&mut stage.tree, &mut form.shell.tree);
         result.map(|_| false)
     }
