@@ -2,6 +2,7 @@
 
     python -X utf8 tests/fastcheck.py                                  every part, both editions: the table, then PASS or FAIL
     python -X utf8 tests/fastcheck.py --part days --edition advanced   one part alone (--list names them)
+    python -X utf8 tests/fastcheck.py --edition advanced --step repeat_engine   one step alone, or beside the parts asked for
     python -X utf8 tests/fastcheck.py --prove                          every fault planted in the real programs too (as many runs more)
 
 The parts, each with what it stands for in the 24-hour run:
@@ -16,8 +17,9 @@ The parts, each with what it stands for in the 24-hour run:
 
 Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
 One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep (default: a temporary folder, kept where something failed).
-Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`,
-in three jobs beside each other (tests/test_fastcheck_parts.py holds that they are the whole of it).
+Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites, but for the advanced
+engine's events, and those and the rest in rust.yml's `fast-check`, in three jobs beside each other (tests/test_fastcheck_parts.py
+holds that they are the whole of it).
 """
 from __future__ import annotations
 
@@ -76,7 +78,10 @@ def soak(edition: str, keep: Path, fault: str | None = None) -> Step:
                 build=["cargo", "build", "--release", "--locked", *crates, "--features", feature, "--target-dir", str(where)])
 
 
-def steps(parts, editions, keep: Path, prove: bool) -> list:
+def steps(parts, editions, keep: Path, prove: bool, named=()) -> list:
+    """The steps of `parts`, and of the other parts those `named`."""
+    if named:
+        return [step for step in steps(PARTS, editions, keep, prove) if step.part in parts or step.name in named]
     found = []
     for edition in editions:
         standard = edition == "standard"
@@ -171,6 +176,7 @@ def say(step: Step) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--part", action="append", choices=PARTS)
+    parser.add_argument("--step", action="append", default=[], help="one step by its name (--list), whatever its part")
     parser.add_argument("--edition", action="append", choices=EDITIONS)
     parser.add_argument("--prove", action="store_true", help="also run the real programs with each planted fault, which must be found")
     parser.add_argument("--list", action="store_true", help="what would run, and run nothing")
@@ -178,9 +184,12 @@ def main(argv=None) -> int:
     options = parser.parse_args(argv)
     if options.keep and ROOT in options.keep.resolve().parents:
         parser.error("--keep is a folder outside the repository")
-    parts, editions = options.part or PARTS, options.edition or EDITIONS
+    parts, editions = options.part or (() if options.step else PARTS), options.edition or EDITIONS
     keep = (options.keep or Path(tempfile.mkdtemp(prefix="car-fastcheck-"))).resolve()
-    every = steps(parts, editions, keep, options.prove)
+    every = steps(parts, editions, keep, options.prove, options.step)
+    unknown = set(options.step) - {step.name for step in every}
+    if unknown:
+        parser.error("no such step here: %s" % ", ".join(sorted(unknown)))
     if options.list:
         print("\n".join("%-8s %-9s %s" % (step.part, step.edition, " ".join(step.command)) for step in every))
         return 0

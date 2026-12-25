@@ -149,7 +149,15 @@ jobs:
         run: cargo fmt --check
 
       - name: cargo clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        # `--all-targets` passes over a test a plain `cargo test` leaves out (`test = false`): those are named
+        # (tests/test_fastcheck_parts.py).
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          if [ "${{ matrix.workspace }}" = rust ]; then
+            cargo clippy --locked -p car-harness --test repeat_days -- -D warnings
+          else
+            cargo clippy --locked -p car-adv --test repeat_days --test repeat_engine -- -D warnings
+          fi
 
       - name: cargo test
         # The four release-only checks run against the packed programs, in the package job.
@@ -609,10 +617,12 @@ jobs:
     # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's sixteen simulated days on the watcher's
     # own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
     # events, the light drawn. The fourth part, everything done again and again, runs where it always did: its Rust half in
-    # the `rust` job's cargo test, its window half in rust-core's suite.
+    # the `rust` job's cargo test, its window half in rust-core's suite. But for the advanced engine's events (repeat_engine):
+    # they took 48 minutes of that job's 60 (runs 51671199256, 51673363186), files opened and closed more than anything
+    # computed, so they run here since v0.6.29.
     # In three jobs since v0.6.29-beta.3: in one, sixteen days of each edition took 114 and 115 minutes, and twice more than
     # the 120 it may take (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
-    # it but `actions`, once (tests/test_fastcheck_parts.py).
+    # it but the rest of `actions`, once (tests/test_fastcheck_parts.py).
     runs-on: windows-latest
     timeout-minutes: 120
     strategy:
@@ -622,7 +632,7 @@ jobs:
         include:
           - {part: standard, runs: --edition standard --part past --part days --part real}
           - {part: advanced-days, runs: --edition advanced --part days}
-          - {part: advanced-rest, runs: --edition advanced --part past --part real}
+          - {part: advanced-rest, runs: --edition advanced --part past --part real --step repeat_engine}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

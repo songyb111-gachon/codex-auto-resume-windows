@@ -67,6 +67,13 @@ name = "repeat_host"
 path = "tests/repeat_host.rs"
 harness = false
 
+# The engine's events again and again, the edition's plug on (v0.6.29): it takes 48 of the rust job's 60 minutes on a runner,
+# so a plain `cargo test` leaves it, as the simulated days, to rust.yml's fast-check job (advanced-rest).
+[[test]]
+name = "repeat_engine"
+path = "tests/repeat_engine.rs"
+test = false
+
 # The simulated days (v0.6.28's fast check): minutes long and judged optimized, so a plain `cargo test` leaves them to
 # tests/fastcheck.py, which rust.yml's fast-check job runs (`--test repeat_days`).
 [[test]]
