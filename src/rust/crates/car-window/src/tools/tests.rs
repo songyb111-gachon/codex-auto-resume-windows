@@ -1,0 +1,306 @@
+use super::*;
+use crate::page::measure;
+use car_platform::ui::{Colour, Drawing, text::Reading};
+use car_ui::{
+    audit::{self, Checks},
+    dialog::{self, Outcome},
+    layout::Flow,
+    theme::{Appearance, Design, SystemColours, Theme},
+};
+use car_words::l10n;
+pub(crate) fn golden(name: &str, i: usize) -> (Map, Answer) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../tests/golden/bridge")
+        .join(format!("{name}.json"));
+    let file = json::from_slice(&std::fs::read(path).unwrap())
+        .unwrap()
+        .into_object()
+        .unwrap();
+    let Value::Array(cases) = &file["cases"] else {
+        panic!()
+    };
+    let Value::Object(m) = &cases[i] else {
+        panic!()
+    };
+    (
+        object(m, "argument").cloned().unwrap_or_default(),
+        Ok(Reply::read(m["reply"].clone()).unwrap()),
+    )
+}
+pub(crate) fn args(c: &Call) -> Map {
+    json::from_str(&c.argument).unwrap().into_object().unwrap()
+}
+pub(crate) fn row() -> Map {
+    let mut row = golden("once-words", 1).0;
+    row.insert("code".into(), "waiting_usage".into());
+    row
+}
+pub(crate) fn checks(d: &Dialog, setter: &Typesetter, skin: &Skin) -> Vec<String> {
+    let m = measure(setter, d.room);
+    let mut c = Checks::new(d.room.scale, d.room.flow);
+    c.track_limit(d.tree.pixels(d.tree.root()), (8192, 8192));
+    c.dialog(d, setter, m.text);
+    let stops = d.stops();
+    for back in [false, true] {
+        let mut order = vec![];
+        let mut id = None;
+        for _ in 0..=stops.len() {
+            id = dialog::tab(&stops, id, back);
+            if let Some(id) = id {
+                order.push(id)
+            }
+        }
+        c.walk(&d.tree, &order, back);
+    }
+    c.lines
+        .extend(audit::audit("tools", &d.tree, skin, m, d.room.flow));
+    c.lines
+}
+pub(crate) fn matrix(mut test: impl FnMut(&str, &Typesetter, Room, &Skin) -> Vec<String>) {
+    let drawing = Drawing::new().unwrap();
+    let contrast = Appearance::Contrast(SystemColours {
+        window: Colour::rgb(1, 2, 3),
+        window_text: Colour::rgb(251, 252, 253),
+        window_frame: Colour::rgb(11, 201, 13),
+        control: Colour::rgb(21, 22, 23),
+        grey_text: Colour::rgb(63, 242, 63),
+        highlight: Colour::rgb(26, 235, 255),
+        highlight_text: Colour::rgb(5, 1, 9),
+    });
+    let mut count = 0;
+    for &locale in l10n::LOCALES {
+        let flow = Flow::of(locale);
+        let setter = Typesetter::new(
+            &drawing,
+            locale,
+            if flow == Flow::RightToLeft {
+                Reading::RightToLeft
+            } else {
+                Reading::LeftToRight
+            },
+        );
+        for design in Design::ALL {
+            for appearance in [Appearance::Light, Appearance::Dark, contrast] {
+                let skin = Skin::new(&drawing, Theme::new(appearance, design, None));
+                for dpi in [1f32, 1.25, 1.5, 1.75, 2.] {
+                    for text in [1., 1.5] {
+                        let scale = dpi * text;
+                        let room = Room {
+                            width: (1000. * scale).round() as i32,
+                            height: (618. * scale).round() as i32,
+                            scale,
+                            flow,
+                        };
+                        let issues = test(locale, &setter, room, &skin);
+                        assert!(
+                            issues.is_empty(),
+                            "{locale} {design:?} dpi={dpi} text={text} {issues:?}"
+                        );
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(count, l10n::LOCALES.len() * 90)
+}
+pub(crate) fn build(p: &mut dyn Pane) -> Dialog {
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let room = Room {
+        width: 1000,
+        height: 618,
+        scale: 1.,
+        flow: Flow::default(),
+    };
+    p.build(&setter, measure(&setter, room), room, &skin)
+        .unwrap()
+}
+#[test]
+fn editing_dialogs_and_a_broken_close() {
+    let data = Data::default();
+    let row = row();
+    let mut fault = true;
+    matrix(|locale, setter, room, skin| {
+        let mut issues = vec![];
+        for (key, current) in [
+            ("message", "Carry on with the plan, please. {reason}"),
+            ("once_words", "Then run the tests, please. {reason}"),
+        ] {
+            let mut edit = Draft::new(
+                &Words {
+                    locale,
+                    data: &data,
+                },
+                key,
+                &row,
+            )
+            .unwrap();
+            edit.current = Some(current.into());
+            let m = measure(setter, room);
+            let mut d = edit.build(setter, m, room, skin).unwrap();
+            issues.extend(checks(&d, setter, skin));
+            assert!(
+                d.tree
+                    .get::<car_ui::edit::Editor>(d.focus.unwrap())
+                    .is_some()
+            );
+            assert!(d.default.is_none());
+            if fault {
+                d.tree.remove(d.close);
+                d.tree.arrange(room, m);
+                assert!(!checks(&d, setter, skin).is_empty());
+                fault = false;
+            }
+        }
+        issues
+    })
+}
+#[test]
+fn only_the_requested_waiting_row() {
+    let mut row = row();
+    let asked = format!(
+        "once_words:{}:{}",
+        text(&row, "interruption_id").unwrap(),
+        text(&row, "thread_id").unwrap()
+    );
+    assert!(requested(&asked, [&row], true).is_some());
+    assert!(requested(&asked, [&row], false).is_none());
+    assert!(requested(&asked.replace("1111", "2222"), [&row], true).is_none());
+    row.insert("cancel_requested".into(), true.into());
+    assert!(requested(&asked, [&row], true).is_none());
+    let asked = asked.replace("once_words", "message");
+    assert!(requested(&asked, [&row], true).is_some());
+    row.insert("demo".into(), true.into());
+    assert!(requested(&asked, [&row], true).is_none());
+    let mut tools = Tools::default();
+    let mut out = vec![];
+    tools.request("message", row.into(), &Data::default(), &mut out);
+    assert!(out.is_empty());
+}
+#[test]
+fn once_read_precedes_open_and_cancel_has_no_write() {
+    let mut tools = Tools::default();
+    let mut out = vec![];
+    let data = Data::default();
+    tools.request("once_words", row().into(), &data, &mut out);
+    let Effect::Call(tag, c, Work::Action) = out.pop().unwrap() else {
+        panic!()
+    };
+    assert_eq!(c.command, "once-words");
+    assert_eq!(args(&c), golden("once-words", 0).0);
+    tools.reply(tag, golden("once-words", 2).1, &mut out);
+    assert!(matches!(out.pop(), Some(Effect::Ask("once_words", _))));
+    tools.receive(
+        Message::Answered("once_words", ResultOf::Dialog(Outcome::Cancel, None)),
+        &data,
+        &mut out,
+    );
+    assert!(out.is_empty() && tools.active.is_none());
+}
+
+#[derive(Default)]
+pub(crate) struct Harness {
+    pub clip: String,
+    pub reads: std::collections::HashMap<Key, bool>,
+    pub saved: bool,
+    pub out: Vec<Effect>,
+    pub input: Input,
+    pub data: Data,
+}
+impl car_platform::ui::clipboard::Clipboard for CopySink<'_> {
+    fn available(&self) -> bool {
+        !self.0.is_empty()
+    }
+    fn put(&mut self, v: &str) -> bool {
+        v.clone_into(self.0);
+        true
+    }
+    fn get(&mut self) -> Option<String> {
+        Some(self.0.clone())
+    }
+}
+struct CopySink<'a>(&'a mut String);
+impl Harness {
+    pub fn step(
+        &mut self,
+        p: &mut dyn Pane,
+        d: &mut Dialog,
+        ms: u64,
+        click: Option<form::Id>,
+        answer: Option<(Key, Answer)>,
+    ) -> bool {
+        if let Some((k, _)) = answer {
+            assert_eq!(self.reads.remove(k), Some(true));
+            if k == "save" {
+                self.saved = false
+            }
+        }
+        let now = std::time::Duration::from_millis(ms);
+        self.input.clock.tick(now);
+        let mut t = Turn {
+            dialog: d,
+            data: &self.data,
+            out: &mut self.out,
+            event: None,
+            click,
+            now,
+            clip: &mut CopySink(&mut self.clip),
+            input: &self.input,
+            reply: answer,
+            reading: &mut self.reads,
+            saving: &mut self.saved,
+            close: false,
+            progress: None,
+            cursor: None,
+        };
+        p.turn(&mut t);
+        t.close
+    }
+    pub fn one(&mut self, key: Key) -> Call {
+        assert_eq!(self.out.len(), 1);
+        let Effect::Call(tag, c, _) = self.out.pop().unwrap() else {
+            panic!()
+        };
+        assert_eq!(key, tag);
+        c
+    }
+}
+
+#[test]
+fn taking_words_away_also_works_after_waiting() {
+    let mut tools = Tools::default();
+    let mut d = Data::default();
+    let mut out = vec![];
+    let mut row = row();
+    row.insert("code".into(), "sent".into());
+    row.insert("once_words".into(), true.into());
+    tools.request("remove-once-words", row.clone().into(), &d, &mut out);
+    let Effect::Call("remove", c, Work::Action) = out.pop().unwrap() else {
+        panic!()
+    };
+    let (fields, a) = golden("once-words", 6);
+    assert_eq!(args(&c), fields);
+    tools.reply("remove", a, &mut out);
+    assert_eq!(
+        take_pending_note(),
+        Some((
+            text(&row, "interruption_id").map(str::to_owned),
+            "once.removed"
+        ))
+    );
+    assert_eq!(take_pending_note(), None);
+    assert!(matches!(out.pop(), Some(Effect::AfterChange)));
+    row.insert("code".into(), "scheduled".into());
+    row.insert("postponed_until".into(), 5.into());
+    d.now = 5.;
+    tools.request("unpostpone", row.clone().into(), &d, &mut out);
+    assert!(out.is_empty());
+    d.now = 4.;
+    tools.request("unpostpone", row.into(), &d, &mut out);
+    assert!(matches!(
+        out.pop(),
+        Some(Effect::Call("unpostpone", _, Work::Action))
+    ));
+}
