@@ -269,15 +269,6 @@ pub fn watch_record<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         return correlate(host, row, first);
     }
     if state_of(row) == Some(RecordState::WithdrawnUnconfirmed) {
-        // A crash may separate the durable delete receipt from P14. Replay
-        // only the private session receipt, never the other move handlers.
-        if text_of(row, "last_error") == Some("session_expired")
-            && truthy(get(row, "withdraw_deleted"))
-            && session_owner(get(row, "gate_eval")).is_some()
-            && host.to_session(row)
-        {
-            host.moved(row, "session_withdrawn");
-        }
         return settle(host, row);
     }
     if truthy(get(row, "queue_id")) {
@@ -564,11 +555,7 @@ pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &
             FLAG_WITHDRAW_DELETED,
         )?;
         // P14 is told why (v0.6.15-beta): a tripwire reads not_delivered_on_open there.
-        let mut receipt = told(&reason);
-        if shown == "session_expired" && session_owner(get(row, "gate_eval")).is_some() {
-            receipt.insert("withdraw_deleted".into(), Value::Bool(true));
-        }
-        host.moved(&receipt, RecordState::WithdrawnUnconfirmed.as_str());
+        host.moved(&told(&reason), RecordState::WithdrawnUnconfirmed.as_str());
         host.log(
             Some(&thread),
             "withdrawn_unconfirmed",
@@ -706,6 +693,14 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
             next_retry_at: Some(now),
         };
         if host.watch_store().release_withdrawn(&key, now, &proofs)? {
+            // Only a settled take-back proves an Agents miss. The old row still has the
+            // receipt and the SDK of this submission, including after a watcher restart.
+            if text_of(row, "last_error") == Some("session_expired")
+                && session_owner(get(row, "gate_eval")).is_some()
+                && host.to_session(row)
+            {
+                host.moved(row, "session_withdrawn");
+            }
             host.moved(row, &target);
             host.log(Some(&thread), "released_after_withdrawal", reason);
             return Ok(());

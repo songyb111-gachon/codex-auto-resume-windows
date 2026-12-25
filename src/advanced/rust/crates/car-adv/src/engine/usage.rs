@@ -33,6 +33,9 @@ use crate::codex::session::Channel;
 use crate::state::scoped::Scoped;
 use crate::statement::Catalogs;
 
+#[cfg(test)]
+mod restart;
+
 // ------------------------------------------------------------------ what S7.2d's codes share
 
 /// What a code is given to reach its own view of the state, whenever it needs it.
@@ -176,6 +179,10 @@ pub struct TurnSeen {
 /// What the wrap-up and the stop read of Codex's own files: `Turns(home)` (`running(booted=booted_of(paths))`,
 /// `latest`, `between`) and core's `LocalSource(home)` with P19's widening while Recover every conversation is on.
 pub trait CodexReads: Send + Sync {
+    /// Bind both readers to the watcher's installation. Scripted readers keep their own world.
+    fn for_watcher(&self, _paths: &Paths) -> Option<Arc<dyn CodexReads>> {
+        None
+    }
     fn running(&self, home: &str, paths: &Paths) -> Result<Vec<String>, Raised>;
     fn latest(&self, home: &str, thread: &str) -> Result<Option<TurnSeen>, Raised>;
     fn between(
@@ -195,67 +202,8 @@ pub trait CodexReads: Send + Sync {
     ) -> Result<Option<Value>, Raised>;
 }
 
-/// The product's reads: car-adv's `codex::turns` and car-codex's `LocalSource`, over car-codex's `PolicyOs`.
-pub struct SystemCodex;
-
-fn turns_of(home: &str) -> crate::codex::turns::Turns {
-    crate::codex::turns::Turns::new(home, Arc::new(car_codex::system::PolicyOs))
-}
-
-fn turns_raise(_: crate::codex::turns::Failure) -> Raised {
-    Raised::new("TurnsUnavailable")
-}
-
-impl CodexReads for SystemCodex {
-    fn running(&self, home: &str, paths: &Paths) -> Result<Vec<String>, Raised> {
-        let booted = crate::codex::turns::booted_of(std::path::Path::new(&paths.state_dir));
-        turns_of(home).running(&booted).map_err(turns_raise)
-    }
-    fn latest(&self, home: &str, thread: &str) -> Result<Option<TurnSeen>, Raised> {
-        let found = turns_of(home)
-            .latest(&Value::from(thread))
-            .map_err(turns_raise)?;
-        Ok(found.map(|turn| TurnSeen {
-            status: turn.status,
-            ordinal: car_machine::json::Int::parse(&turn.ordinal.to_string())
-                .map_or(Value::Null, Value::Int),
-            turn_id: Value::from(turn.turn_id),
-        }))
-    }
-    fn between(
-        &self,
-        home: &str,
-        thread: &str,
-        after: &Value,
-        before: &Value,
-    ) -> Result<i64, Raised> {
-        turns_of(home)
-            .between(&Value::from(thread), after, before)
-            .map_err(turns_raise)
-    }
-    fn source(&self, home: &str) -> Result<(), Raised> {
-        car_codex::source::LocalSource::new(Arc::new(car_codex::system::PolicyOs), home, None)
-            .map(|_| ())
-            .map_err(|_| Raised::new("SourceError"))
-    }
-    fn source_latest(
-        &self,
-        home: &str,
-        thread: &str,
-        widened: bool,
-    ) -> Result<Option<Value>, Raised> {
-        let mut source =
-            car_codex::source::LocalSource::new(Arc::new(car_codex::system::PolicyOs), home, None)
-                .map_err(|_| Raised::new("SourceError"))?;
-        if widened {
-            source.widened.insert("every_desktop".to_owned());
-        }
-        source
-            .latest(thread)
-            .map(|found| found.map(Value::Object))
-            .map_err(|_| Raised::new("SourceError"))
-    }
-}
+mod reader;
+pub use reader::SystemCodex;
 
 /// What the meter asks of the backend it looks through: the app's pairing look and the engine's checks again.
 pub trait MeterBackend: Looked + Send {
@@ -326,6 +274,13 @@ pub fn backend_with(
 }
 
 impl World {
+    pub(super) fn for_watcher(mut self, paths: &Paths) -> Self {
+        if let Some(reader) = self.codex.for_watcher(paths) {
+            self.codex = reader;
+        }
+        self
+    }
+
     /// The installed world, or the product's defaults: the catalogs beside the executable, the C runtime's local
     /// clock, the process's environment, car-codex's reads, the live backend and sessions, and the saved accounts'
     /// switch of the product home ([`switched_at`]: the reference's `_switched_at(paths)` reads `Profiles(paths.home)`
@@ -357,7 +312,7 @@ impl World {
                     .map(str::to_owned)
                     .map_err(|_| ())
             }),
-            codex: Arc::new(SystemCodex),
+            codex: Arc::new(SystemCodex::default()),
             home: Arc::new(|paths: &Paths| {
                 let env = |name: &str| std::env::var(name).ok();
                 #[derive(Debug)]
@@ -1207,8 +1162,8 @@ pub struct UsageWrapUp {
 impl UsageWrapUp {
     pub fn new(paths: Paths, world: World) -> UsageWrapUp {
         UsageWrapUp {
+            world: world.for_watcher(&paths),
             paths,
-            world,
             home: None,
             bound: None,
             looked: None,

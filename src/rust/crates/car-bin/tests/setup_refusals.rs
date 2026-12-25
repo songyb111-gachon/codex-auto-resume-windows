@@ -148,6 +148,65 @@ fn an_uninstall_leaves_the_sign_in_choice_before_it_takes_the_start_away() {
     // Run again, it finds no value of its own and leaves the note as it is.
     assert_eq!(asked(&here, &["uninstall"]).0, 0);
     assert_eq!(std::fs::read(&note).unwrap(), b"on\r\n");
+    assert!(!home.join(".codex-auto-resume-removing").exists());
+}
+
+#[test]
+fn setup_recognizes_a_kept_removal_cut_before_powershell_resumes() {
+    let _one = held();
+    let place = guards("car-v0629-fixb3-removal");
+    let registry = registry();
+    let host = Knobs::new();
+    for choice in ["on", "off"] {
+        let home = fresh(&place, choice);
+        let words = home.to_string_lossy().into_owned();
+        let here = machine(
+            Arc::clone(&host),
+            Recording::new(),
+            car_watcher::api::null,
+            &[
+                (car_bin::setup::ENV_RUNTIME_HOME, &words),
+                (car_bin::setup::ENV_ENGLISH, "1"),
+                (car_platform::addremove::KEEP_ENTRY_ENV, "1"),
+            ],
+        );
+        assert_eq!(asked(&here, &["claim-home"]).0, 0);
+        let mut args = vec!["--home", &words, "--quiet", "install"];
+        if choice == "on" {
+            args.push("--startup");
+        }
+        assert_eq!(asked(&here, &args).0, 0);
+        std::fs::create_dir_all(home.join("app")).unwrap();
+        assert_eq!(
+            car_platform::startup::current_value(&registry)
+                .unwrap()
+                .is_some(),
+            choice == "on"
+        );
+        let note = home.join(".codex-auto-resume-removing");
+        assert!(!note.exists());
+        for attempt in 0..2 {
+            let (code, out, err) = asked(&here, &["uninstall"]);
+            assert_eq!(code, 0, "{out}{err}");
+            assert_eq!(
+                car_platform::startup::current_value(&registry).unwrap(),
+                None
+            );
+            // install.ps1 would see app and take the update path without this ordinary file.
+            assert!(home.join("app").is_dir());
+            assert!(note.is_file(), "setup would mistake {choice} for an update");
+            assert_eq!(
+                std::fs::read_to_string(home.join("config/sign-in-left.txt"))
+                    .unwrap()
+                    .trim(),
+                choice
+            );
+            if attempt == 0 {
+                std::fs::write(&note, b"already here").unwrap();
+            }
+        }
+        assert_eq!(std::fs::read(&note).unwrap(), b"already here");
+    }
 }
 
 #[test]

@@ -187,6 +187,7 @@ pub fn booted_of(state_dir: &Path) -> Value {
 pub struct Turns {
     pub home: String,
     pub os: SharedOs,
+    pub(crate) chains: Option<Arc<std::sync::Mutex<car_codex::chains::ChainMemory>>>,
 }
 
 fn text_param(text: &str) -> Param<'_> {
@@ -203,6 +204,7 @@ impl Turns {
         Turns {
             home: home.to_owned(),
             os,
+            chains: None,
         }
     }
 
@@ -213,7 +215,8 @@ impl Turns {
     /// `_core(ask, *arguments)`: `ask` of core's reader of this home. A home whose state database core does not read maps
     /// nothing.
     fn chain(&self, thread_id: &str) -> Read<Vec<(String, usize)>> {
-        let core = LocalSource::new(Arc::clone(&self.os), &self.home, None).map_err(raised)?;
+        let core = LocalSource::new(Arc::clone(&self.os), &self.home, self.chains.clone())
+            .map_err(raised)?;
         match core.resolve("state") {
             Ok(_) => {}
             Err(Error::Source(_)) => return Ok(vec![(thread_id.to_owned(), 0)]),
@@ -223,7 +226,8 @@ impl Turns {
     }
 
     fn owner_of(&self, turns_id: &str) -> Read<Option<String>> {
-        let core = LocalSource::new(Arc::clone(&self.os), &self.home, None).map_err(raised)?;
+        let core = LocalSource::new(Arc::clone(&self.os), &self.home, self.chains.clone())
+            .map_err(raised)?;
         match core.resolve("state") {
             Ok(_) => {}
             Err(Error::Source(_)) => return Ok(None),

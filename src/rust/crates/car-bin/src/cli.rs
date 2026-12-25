@@ -1740,7 +1740,6 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
     let app = App::new(machine, paths.clone(), None, None, false, false, "")?;
     let host = app.host();
     let mut removed: Vec<String> = Vec::new();
-    let mut foreign = None;
     let (_, looked) = car_control::lifecycle::stop_and_wait(host, app.state_dir(), 60, 0.25);
     let running = looked.unwrap_or_else(|| app.watcher_running());
     if running != Some(false) {
@@ -1752,25 +1751,12 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         io.say("uninstall aborted before removing anything; stop the watcher and retry");
         return Ok(EXIT_ERROR);
     }
-    match host.startup_read() {
-        Ok(None) => {}
-        Ok(Some(value)) => {
-            if car_platform::startup::belongs_to(&value, &paths.home) {
-                if args.get("keep_state").on() {
-                    crate::left::note_starts_at_sign_in(&paths);
-                }
-                if host
-                    .startup_uninstall()
-                    .map_err(|raised| CliError(raised.message))?
-                {
-                    removed.push("login autostart value".to_owned());
-                }
-            } else {
-                foreign = Some(value);
-            }
-        }
-        Err(raised) => io.say(&format!("warning: {}", raised.message)),
-    }
+    let keep_state = args.get("keep_state").on();
+    let keep_entry = machine
+        .env(car_platform::addremove::KEEP_ENTRY_ENV)
+        .is_some_and(|each| !each.is_empty());
+    let foreign =
+        crate::left::remove_startup(host, &paths, keep_state, keep_entry, io, &mut removed)?;
     let owner = match host.notification_identity_owner(&paths.home) {
         Ok(owner) => owner,
         Err(raised) => {
@@ -1814,17 +1800,13 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         Ok(_) => {}
         Err(raised) => io.say(&format!("warning: {}", raised.message)),
     }
-    if machine
-        .env(car_platform::addremove::KEEP_ENTRY_ENV)
-        .is_none_or(|each| each.is_empty())
-    {
+    if !keep_entry {
         match machine.outside.addremove_unregister(&paths.home) {
             Ok(true) => removed.push("entry in Add or remove programs".to_owned()),
             Ok(false) => {}
             Err(raised) => io.say(&format!("warning: {}", raised.message)),
         }
     }
-    let keep_state = args.get("keep_state").on();
     let keep_logs = args.get("keep_logs").on();
     let edition_state: Vec<String> = if car_config::paths::is_link(&paths.advanced_dir) {
         Vec::new()

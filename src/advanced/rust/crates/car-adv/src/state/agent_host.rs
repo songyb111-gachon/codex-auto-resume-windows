@@ -1,8 +1,8 @@
-//! #83. A miss is a confirmed take-back at the delivery deadline from the
+//! #83. A miss is a settled take-back after the delivery window from the
 //! same Agents process (PID, creation time and SDK) bound to the submitted
 //! claim. Selection, a changed or unknown holder and an uncertain delete
 //! prove nothing. The claim lives in the session gate vector, the receipt
-//! in the withdrawal row. P14 can replay it before settlement.
+//! in the withdrawal row. P14 reads it on release back to waiting.
 //!
 //! Only turning other_sessions off clears the private options. A known SDK
 //! waits for its own miss, an unidentified build cannot prove an update.
