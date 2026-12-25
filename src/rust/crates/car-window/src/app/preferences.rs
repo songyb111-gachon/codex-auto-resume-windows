@@ -84,6 +84,10 @@ impl Preferences {
         );
         Self::resolve(map, request, monitor, registry, contrast)
     }
+    pub(super) fn reduced(map: &Map) -> bool {
+        map.get("reduce_motion") == Some(&Value::Bool(true))
+            || string(map, "design") == Some("still")
+    }
     fn resolve(
         map: &Map,
         r: &Request,
@@ -92,8 +96,7 @@ impl Preferences {
         contrast: Option<SystemColours>,
     ) -> Self {
         let saved = string(map, "design");
-        let reduced =
-            map.get("reduce_motion") == Some(&Value::Bool(true)) || saved == Some("still");
+        let reduced = Self::reduced(map);
         let theme = r.theme.as_deref().or_else(|| string(map, "theme"));
         let design = r
             .design

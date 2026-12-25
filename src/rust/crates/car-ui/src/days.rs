@@ -448,12 +448,12 @@ impl Ambient {
         &mut self,
         clock: &Clock,
         mut quiet: Quiet,
-        day: bool,
+        active: bool,
         read: impl FnOnce() -> bool,
     ) -> Quiet {
         use std::time::Duration;
         let was = self.held;
-        if !day || Motion::of(quiet) != Motion::All {
+        if !active || Motion::of(quiet) != Motion::All {
             self.due = None;
             self.held = false;
         } else if self.due.is_none_or(|due| clock.now() >= due) {
@@ -471,7 +471,7 @@ impl Ambient {
         if was || self.held {
             let next = Motion::of(quiet);
             clock.set_motion(next);
-            if next == Motion::All && day {
+            if next == Motion::All && active {
                 clock.ask(Pace::Breath)
             }
         }

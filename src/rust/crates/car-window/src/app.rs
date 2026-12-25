@@ -218,15 +218,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         .and_then(|s| s.strip_prefix("page."))
         .unwrap_or(&data.page);
     initial.focus_page(target, By::Pointer);
-    if let Some(id) = request
-        .focus
-        .as_deref()
-        .and_then(|key| initial.shell.nodes.id(key))
-    {
-        initial
-            .router
-            .focus(&mut initial.shell, &initial.clock, id, By::Keyboard);
-    }
+    surface.initial_focus(&mut initial, request.focus.as_deref());
     if let Some([restore, save]) = initial.shell.footer
         && let Some(which @ ("restore" | "save")) = request.focus.as_deref()
     {
@@ -273,7 +265,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
-    let mut row = request.row.clone();
+    data.queued_row = request.row.clone();
     data.stuck = if let View::Stuck(family) = view {
         Some(family)
     } else {
@@ -365,7 +357,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                             rebuild = true
                         }
                         if ask.row.is_some() {
-                            row = ask.row;
+                            data.queued_row = ask.row;
                             data.after_change()
                         }
                     }
@@ -397,7 +389,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                         continue;
                     }
                     let target = {
-                        let s = state.borrow();
+                        let mut s = state.borrow_mut();
                         let id = match &event {
                             Event::Pointer(
                                 ui::window::Pointer::Down { at, .. }
@@ -406,7 +398,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                             ) => s.shell.tree.at(*at),
                             _ => s.router.focus,
                         };
-                        id.and_then(|id| s.shell.nodes.key(id))
+                        id.and_then(|id| s.shell.nodes.aim(id))
                     };
                     if surface.route(&mut state.borrow_mut(), &data, &event, target) {
                         repaint = true;
@@ -468,9 +460,6 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
             data.complete(read, answer, ms);
             if read == Read::Dashboard {
                 plug.snapshot(data.snapshot.as_ref());
-                if data.page == "pending" && data.snapshot.is_some() {
-                    data.row_request = row.take()
-                }
             }
             if read == Read::Observe
                 && let Some(map) = &data.observed
@@ -487,6 +476,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
                 data.editors_ready();
             }
         }
+        follow.motion(&mut quiet, &state.borrow().clock);
         for page in completed.take() {
             surface.book.deliver(page, Message::Tick, &data);
             repaint = true;
@@ -574,7 +564,8 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         }
         let arrival_wait = arrival.update(&mut s, &surface, &data);
         surface.contents(&mut s, &data);
-        repaint |= s.shell.tree.dirty();
+        let visible = first || window.seen();
+        repaint |= s.damage(visible);
         let tip_wait = s.shell.nodes.deadline(&s.clock);
         if tip_wait == Some(Duration::ZERO) {
             s.shell.tree.change_all(Change::Look);
@@ -593,7 +584,6 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         } else {
             Cursor::Arrow
         };
-        let visible = first || window.seen();
         if visible {
             floats.update(
                 &window,
@@ -654,7 +644,7 @@ fn open(root: &Path, request: Request, plug: &dyn WindowPlug, view: View) -> Dra
         if !mail.borrow().0.is_empty() {
             continue;
         }
-        let mut wait = tick.saturating_sub(start.elapsed());
+        let mut wait = data.wait(tick, start.elapsed());
         if let Some(deadline) = arrival_wait {
             wait = wait.min(deadline)
         }

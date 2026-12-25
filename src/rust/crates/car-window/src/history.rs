@@ -505,6 +505,11 @@ impl Page for History {
                 .as_ref()
                 .is_some_and(|p| p.borrow_mut().as_mut().is_some_and(|p| p.access(s, r)))
     }
+    fn prepare_dialog(&mut self, key: Key, plug: &dyn crate::plug::WindowPlug) {
+        if key == "timeline" {
+            self.actions.timeline.prepare(plug)
+        }
+    }
     fn dialog(&mut self, key: Key, s: &Session, e: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {
         if key == "period"
             && let Some(editor) = self.period.as_ref()

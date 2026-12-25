@@ -97,7 +97,7 @@ struct Settings {
     rebuild: bool,
     revision: Option<u64>,
     busy: bool,
-    options: Option<Map>,
+    power_generation: Option<u64>,
     suggestion: Option<Map>,
     saving: Option<save::Saving>,
     restoring: bool,
@@ -136,7 +136,7 @@ impl Settings {
             self.rebuild = true;
             self.revision = None;
             self.reload = None;
-            self.options = None;
+            self.power_generation = None;
             self.suggestion = None;
             self.power = power::Power::default();
             self.power.status(&Map::new());
@@ -162,12 +162,13 @@ impl Settings {
                     (power && d.section == "general") || (homes && d.section == "advanced");
             }
         }
-        if d.loading(Read::Power) {
-            self.options = None
-        } else if let Some(options) = d.results.get(&Read::Power)
-            && self.options.as_ref() != Some(options)
+        // Failed visits retain the cached answer. Only a fresh success can
+        // supersede a newer arm/disarm reread, even if its bytes match the cache.
+        if !d.loading(Read::Power)
+            && self.power_generation != Some(d.power_generation)
+            && let Some(options) = d.results.get(&Read::Power)
         {
-            self.options = Some(options.clone());
+            self.power_generation = Some(d.power_generation);
             self.power.options(options);
             self.rebuild |= d.section == "general"
         }
@@ -195,6 +196,11 @@ impl Settings {
         let Some(page) = v.nodes.scroll else { return };
         let switched = self.section != v.data.section;
         self.section.clone_from(&v.data.section);
+        let focus = v
+            .nodes
+            .focused
+            .filter(|_| !switched)
+            .and_then(|id| Some((v.nodes.key(id)?, self.rows.stays.get(&id).cloned())));
         self.rows.clear(v);
         self.input.reset();
         if switched {
@@ -231,6 +237,25 @@ impl Settings {
                 general::build(rows, v, stack, m);
                 self.power.build(rows, v, stack)
             }
+        }
+        if let Some((key, kind)) = focus {
+            let target = match kind {
+                Some(kind) => rows
+                    .stays
+                    .iter()
+                    .find_map(|(&id, k)| (*k == kind).then_some(id)),
+                None => v.nodes.id(key),
+            };
+            if let Some(id) = target.filter(|id| v.nodes.stops.contains(id)) {
+                v.nodes.focused = Some(id);
+            }
+        }
+    }
+    fn toggle_stay(&mut self, id: Id) {
+        if let Some(kind) = self.rows.stays.get(&id)
+            && self.model.allowed("notices_stay")
+        {
+            self.model.stay(kind);
         }
     }
     fn press(&mut self, k: Key, d: &Data, out: &mut Vec<Effect>) {
@@ -277,17 +302,7 @@ impl Settings {
                 self.homes.press(k, &w, out);
                 self.rebuild = true
             }
-            _ if STAY.contains(&k) => {
-                if let Some(f) = self.model.field("notices_stay")
-                    && let Some((_, kind)) = STAY
-                        .into_iter()
-                        .zip(list(f, "kinds"))
-                        .find(|(key, _)| *key == k)
-                {
-                    let selected = kind.to_owned();
-                    self.model.stay(&selected);
-                }
-            }
+
             _ if self.rows.styles.iter().any(|s| s.0 == k) => {
                 if let Some((_, style)) = self.rows.styles.iter().find(|s| s.0 == k)
                     && self.model.allowed("continuation_style")
@@ -411,7 +426,14 @@ impl Page for Settings {
         self.access_editor(key, s, r)
     }
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
-        if let Message::Access(k, a, Some(part)) = m {
+        if matches!(
+            m,
+            Message::Access(STAY, Act::Press | Act::Toggle | Act::Choose, None)
+        ) {
+            if let Some(id) = v.nodes.id(STAY) {
+                self.toggle_stay(id)
+            }
+        } else if let Message::Access(k, a, Some(part)) = m {
             if let Some(id) = v.nodes.id(k)
                 && v.nodes.stops.contains(&id)
                 && let Some(f) = v.tree.get::<dropdown::Field>(id)

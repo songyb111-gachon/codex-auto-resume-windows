@@ -81,6 +81,8 @@ pub enum Finish {
     OpenDashboard,
 }
 pub enum Effect {
+    Demo(Box<crate::data::Demo>),
+    DemoTick,
     Finish(Finish),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
@@ -92,7 +94,7 @@ pub enum Effect {
     Enabled(bool),
     /// Re-read just the status, or the settings after saving or restoring.
     Status,
-    Settings,
+    Settings(Vec<car_machine::json::Value>),
     /// An edit has moved mouse handling to the page, until release or Uncaptured.
     Capture(bool),
     Starting,
@@ -127,6 +129,7 @@ pub trait Page {
     }
     fn build(&mut self, view: &mut View<'_>);
     fn update(&mut self, _view: &mut View<'_>) {}
+    fn prepare_dialog(&mut self, _key: Key, _plug: &dyn WindowPlug) {}
     fn receive(&mut self, _message: Message, _data: &Data, _out: &mut Vec<Effect>) {}
     fn input(
         &mut self,
@@ -171,34 +174,8 @@ impl Page for Empty {
     fn build(&mut self, _: &mut View<'_>) {}
 }
 
-#[derive(Default)]
-pub struct Nodes {
-    pub owner: isize,
-    pub origin: Option<(i32, i32)>,
-    pub named: Vec<(Key, NodeId)>,
-    pub buttons: Vec<NodeId>,
-    pub stops: Vec<NodeId>,
-    pub focused: Option<NodeId>,
-    pub tips: HashMap<NodeId, Tip>,
-    pub scroll: Option<NodeId>,
-    pub extension: Option<NodeId>,
-    pub hover: Option<(NodeId, car_platform::ui::Point)>,
-}
-impl Nodes {
-    pub fn key(&self, id: NodeId) -> Option<Key> {
-        self.named.iter().find(|(_, node)| *node == id).map(|p| p.0)
-    }
-    pub fn id(&self, key: &str) -> Option<NodeId> {
-        self.named
-            .iter()
-            .find(|(name, _)| *name == key)
-            .map(|p| p.1)
-    }
-    pub fn name(&mut self, key: Key, id: NodeId) {
-        self.named.retain(|(k, n)| *k != key && *n != id);
-        self.named.push((key, id))
-    }
-}
+mod nodes;
+pub use nodes::Nodes;
 pub struct View<'a> {
     pub tree: &'a mut Tree,
     pub host: NodeId,
@@ -272,6 +249,7 @@ pub struct Book {
     effects: VecDeque<(Key, Effect)>,
     pub dialogs: VecDeque<(Key, Key, Ask)>,
     pub focus: Option<Key>,
+    pub(crate) reopen_focus: Option<String>,
     pub rebuild: bool,
     pub(crate) look_changed: bool,
     pub(crate) deferred_note: bool,
@@ -409,6 +387,14 @@ impl Book {
             .get_mut(page)
             .is_some_and(|p| p.dialog_access(key, s, r))
     }
+    /// A reply may belong to a page that is no longer mounted.
+    pub(crate) fn next_dialog(&mut self, plug: &dyn WindowPlug) -> Option<(Key, Key, Ask)> {
+        let (owner, key, ask) = self.dialogs.pop_front()?;
+        if let Some(page) = self.pages.get_mut(owner) {
+            page.prepare_dialog(key, plug);
+        }
+        Some((owner, key, ask))
+    }
     pub fn dialog(
         &mut self,
         page: Key,
@@ -481,6 +467,9 @@ impl Book {
     }
     pub fn send(&mut self, m: Message, d: &Data) {
         if matches!(m, Message::Tick) {
+            if d.demo.is_some() {
+                self.effects.push_back(("diagnostics", Effect::DemoTick));
+            }
             let mut hidden: Vec<_> = self
                 .pages
                 .iter()
@@ -550,6 +539,20 @@ impl Book {
             let mounted =
                 self.current == Some(k) || self.extension.is_some_and(|(name, _)| name == k);
             match e {
+                Effect::Tool("demo", _) => self
+                    .effects
+                    .push_front((k, Effect::Call("demo", Call::read("demo"), Work::Action))),
+                Effect::Demo(mut demo) => {
+                    d.snapshot_revision += 1;
+                    demo.select = Some(d.snapshot_revision);
+                    d.demo = Some(*demo);
+                    self.effects.push_front((k, Effect::Show("pending")));
+                }
+                Effect::DemoTick => {
+                    if d.demo_tick() {
+                        self.effects.push_front((k, Effect::Show("history")));
+                    }
+                }
                 Effect::Tool(key, payload) => {
                     self.pages
                         .entry("tools")
@@ -579,7 +582,10 @@ impl Book {
                     d.submit(Read::Page(self.next), c)
                 }
                 Effect::Status => d.ask(Read::Status),
-                Effect::Settings => d.ask(Read::Settings),
+                Effect::Settings(schema) => {
+                    d.schema = Some(schema);
+                    d.ask(Read::Settings)
+                }
                 Effect::Capture(on) if mounted => self.set_capture(k, on),
                 Effect::Enabled(value) => d.enabled = Some(value),
                 Effect::Starting => {
@@ -618,65 +624,3 @@ pub fn measure(setter: &Typesetter, room: Room) -> Measuring<'_> {
 }
 #[cfg(test)]
 mod tests;
-
-impl Nodes {
-    pub fn point(&mut self, e: &Event, tree: &Tree, c: &Clock) {
-        use car_platform::ui::window::Pointer;
-        let next = match e {
-            Event::Pointer(Pointer::Moved(at)) => tree
-                .at(*at)
-                .filter(|id| self.tips.contains_key(id))
-                .map(|id| (id, *at)),
-            Event::Pointer(Pointer::Left | Pointer::Down { .. } | Pointer::Wheel { .. })
-            | Event::Focus(false) => None,
-            _ => return,
-        };
-        if next.map(|x| x.0) != self.hover.map(|x| x.0) {
-            if let Some((id, _)) = self.hover.take()
-                && let Some(t) = self.tips.get_mut(&id)
-            {
-                t.leave(c);
-            }
-            if let Some((id, _)) = next {
-                self.tips.get_mut(&id).unwrap().enter(c, car_ui::tip::DELAY)
-            }
-            self.hover = next;
-        }
-    }
-    pub fn deadline(&self, c: &Clock) -> Option<Duration> {
-        self.tips
-            .get(&self.hover?.0)?
-            .deadline()
-            .map(|d| d.saturating_sub(c.now()))
-    }
-    pub fn tooltip(
-        &mut self,
-        c: &Clock,
-        room: Room,
-        setter: &Typesetter,
-    ) -> Option<(&Tip, car_platform::ui::Rect)> {
-        use car_platform::ui::{Pixels, Rect};
-        let (id, at) = self.hover?;
-        let tip = self.tips.get_mut(&id)?;
-        tip.tick(c);
-        if !tip.is_open() {
-            return None;
-        }
-        let s = room.scale;
-        let p = tip.place(
-            &measure(setter, room),
-            Pixels::new(0, 0, room.width, room.height),
-            ((at.x * s) as i32, (at.y * s) as i32),
-            room.flow,
-        );
-        Some((
-            tip,
-            Rect::new(
-                p.x as f32 / s,
-                p.y as f32 / s,
-                p.w as f32 / s,
-                p.h as f32 / s,
-            ),
-        ))
-    }
-}

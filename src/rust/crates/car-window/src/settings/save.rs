@@ -167,7 +167,7 @@ impl Settings {
             ))
         } else if let Some(Value::Array(schema)) = ok(a).and_then(|m| m.get("schema")) {
             self.reload = Some(schema.clone());
-            out.push(Effect::Settings)
+            out.push(Effect::Settings(schema.clone()))
         } else {
             self.failed("settings.load_failed", d, a, out)
         }

@@ -125,9 +125,26 @@ pub fn cut(picture: &mut Picture, theme: &Theme, corner: Cut, dpi: u32) -> bool 
 
 /// Run on the returned deadline even during Seen(false). A date change
 /// replaces both icons and invalidates the saved frame key.
+#[cfg(test)]
+#[test]
+fn mend_ordinary_day_saver_holds_both_light_and_mark() {
+    use crate::clock::Motion;
+    let mut mark = TaskbarMark::default();
+    let clock = Clock::new(Motion::All);
+    let q = mark.ambient(&clock, Quiet::default(), || true);
+    assert_eq!(clock.motion(), Motion::OnceOnly);
+    assert!(!mark::may_move(q, false, Some(32)));
+    clock.tick(Duration::from_secs(1));
+    mark.ambient(&clock, Quiet::default(), || false);
+    assert_eq!(clock.motion(), Motion::All);
+}
 #[derive(Default)]
 pub struct TaskbarMark(mark::Mark, crate::days::Icons, crate::days::Ambient);
 impl TaskbarMark {
+    fn ambient(&mut self, clock: &Clock, quiet: Quiet, read: impl FnOnce() -> bool) -> Quiet {
+        // The live status light and taskbar mark can move on every date.
+        self.2.follow(clock, quiet, true, read)
+    }
     pub fn follow(&mut self, state: crate::light::State) {
         self.0.follow(state);
     }
@@ -141,7 +158,7 @@ impl TaskbarMark {
     ) -> Option<Duration> {
         // The live shell reaches this even when a hold leaves nothing
         // to paint. Pictures and audits never ask the desktop.
-        let quiet = self.2.follow(clock, quiet, day.is_some(), || {
+        let quiet = self.ambient(clock, quiet, || {
             use car_platform::presence;
             presence::battery_saver() || presence::session_locked() == Some(true)
         });

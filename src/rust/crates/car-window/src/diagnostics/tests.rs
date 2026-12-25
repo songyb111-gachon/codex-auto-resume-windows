@@ -238,3 +238,51 @@ fn diagnostics_audit_all_catalogs_lights_designs_scales_and_changes() {
         assert!(s.tree.pixels(s.nodes.id("diag.memory_now").unwrap()).h > 0);
     });
 }
+
+#[test]
+fn mend_demo_visits_both_lists_and_retires() {
+    crate::actions::tests::matrix(false, |layout, _, _| {
+        use crate::actions::tests::{list, mount};
+        let mut d = start();
+        d.drain();
+        full(&mut d);
+        d.drain();
+        let mut book = Book::default();
+        let _ = mount(layout, &d, &mut book);
+        book.send(Message::Press("action.demo"), &d);
+        book.flush(&mut d, 0);
+        let (Read::Page(id), c) = d.drain().pop().expect("demo call") else {
+            panic!()
+        };
+        assert_eq!(c.command, "demo");
+        book.reply(id, golden("demo"), &mut d);
+        book.flush(&mut d, 0);
+        for (page, seconds) in [("pending", 0), ("history", 60), ("history", 60)] {
+            if seconds > 0 {
+                d.now += 60.;
+                book.send(Message::Tick, &d);
+                book.flush(&mut d, 0);
+            }
+            assert_eq!(d.page, page);
+            let s = mount(layout, &d, &mut book);
+            if d.now >= 1800000120. {
+                assert!(list(&s).rows().is_empty());
+                continue;
+            }
+            assert_eq!(
+                list(&s).selected().unwrap().cells[0],
+                d.word("en", "demo.conversation")
+            );
+            if page == "pending" {
+                let note = s
+                    .tree
+                    .get::<car_ui::tree::Label>(s.nodes.id("pending.note").unwrap())
+                    .unwrap();
+                assert!(note.name().contains(&d.word("en", "demo.no_card")));
+                book.send(Message::Press("pending.cancel_recovery"), &d);
+                book.flush(&mut d, 0);
+                assert!(book.dialogs.is_empty());
+            }
+        }
+    })
+}
