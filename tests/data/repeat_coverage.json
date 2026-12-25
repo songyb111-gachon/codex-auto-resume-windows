@@ -345,6 +345,11 @@
     "rust-thread: src/advanced/rust/crates/car-adv/src/surfaces.rs | bare | try_spawn_deep": "excluded: one at a time: an account switch is refused while another runs (switch_state)",
     "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | relay_thread | thread::spawn": "excluded: a launcher lives for one relay and ends",
     "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | answer | thread::spawn": "excluded: a launcher lives for one relay and ends",
+    "rust-thread: src/rust/crates/car-tray/src/icon.rs | build | try_spawn_deep": "excluded: one drawing of the icon's frames for a new size or day, one at a time, and it ends when they are drawn",
+    "rust-thread: src/rust/crates/car-tray/src/log.rs | start | try_spawn_deep": "excluded: the tray program's one log writer, once in a process",
+    "rust-thread: src/rust/crates/car-tray/src/main.rs | main | run_deep": "excluded: the program's own main, once in a process",
+    "rust-thread: src/rust/crates/car-tray/src/pump.rs | worker | try_spawn_deep": "excluded: each is one action for the core, ended by its answer",
+    "rust-thread: src/rust/crates/car-tray/src/pump.rs | drive | try_spawn_deep": "excluded: the tray program's one reader of the core's events, once in a process",
     "rust-thread: src/rust/crates/car-window/src/bridge.rs | start | thread::Builder::new": "excluded: the window's one owner of the pipe, once in a process",
     "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | thread::Builder::new": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit"
   }

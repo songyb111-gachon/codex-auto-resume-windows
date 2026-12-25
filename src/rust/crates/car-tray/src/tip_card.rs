@@ -1,0 +1,392 @@
+//! A pointer-transparent tip, its own second and the backstop for a missing
+//! shell POPUPCLOSE. Only a changed layout repaints the full picture.
+use crate::{
+    access,
+    halo::Halo,
+    icon::{self, Icon},
+    paint::{self, Canvas, dips},
+    plan::*,
+    scene, tip,
+    wire::{get, number, text},
+    words::{self, Parts, flag},
+};
+use car_machine::json::Value;
+use car_platform::ui::{
+    Drawn, Rect,
+    edge::layer::Picture,
+    screen::Monitor,
+    text::{Align, Fit, Setting},
+    tray::layer::{Input, Kind, Layer},
+};
+use car_ui::{
+    clock::{BREATH, Clock, Glide, Motion, PRESS, TRANSITION},
+    theme::{Corner, Design, Token},
+    tree::Paint,
+};
+use std::time::Duration;
+const SECOND: Duration = Duration::from_secs(1);
+const WATCH: Duration = Duration::from_millis(250);
+const FRAME: Duration = Duration::from_millis(16);
+
+fn label(canvas: &Canvas, p: &Paint<'_, '_>, r: Rect, item: &Value, rtl: bool) {
+    let align = match text(item, "align") {
+        "center" => Align::Centre,
+        a if (a == "right") == rtl => Align::Start,
+        _ => Align::End,
+    };
+    let token = match text(item, "colour") {
+        "accent" => Token::Accent,
+        "muted" => Token::Muted,
+        "warning" => Token::Warning,
+        _ => Token::Ink,
+    };
+    let setting = Setting {
+        style: canvas.font(text(item, "role")),
+        fit: if flag(item, "wrap") {
+            Fit::Words
+        } else {
+            Fit::Ellipsis
+        },
+        room: r.w.max(1.),
+        align,
+    };
+    match p.setter.paragraph(text(item, "text"), &setting) {
+        Ok(words) => p
+            .painter
+            .clipped(r, |b| b.text(&words, r.at(), p.skin.colour(token))),
+        Err(e) => p.painter.fail(e),
+    }
+}
+fn meter(p: &Paint<'_, '_>, r: Rect, item: &Value, edge: f32) {
+    let (skin, b) = (p.skin, p.painter);
+    let low = flag(item, "low");
+    skin.well(b, r, Corner::Round, false);
+    if low || skin.theme().is_contrast() {
+        skin.edge(
+            b,
+            r,
+            Corner::Round,
+            skin.colour(if low { Token::Warning } else { Token::Line }),
+            edge,
+        )
+    }
+    let fraction = number(get(item, "fraction"))
+        .unwrap_or_default()
+        .clamp(0., 1.) as f32;
+    if fraction > 0. {
+        let w = (fraction * r.w).max(r.h);
+        let x = if flag(item, "mirrored") {
+            r.end_x() - w
+        } else {
+            r.x
+        };
+        skin.fill(
+            b,
+            Rect { x, w, ..r },
+            Corner::Round,
+            skin.colour(if low { Token::Warning } else { Token::Accent }),
+        );
+    }
+}
+pub fn draw(canvas: &Canvas, plan: &Plan, p: &Paint<'_, '_>) {
+    let (b, skin) = (p.painter, p.skin);
+    let scale = b.scale();
+    let edge = scale.round_ties_even().max(1.) / scale;
+    let r = dips(plan.card, scale);
+    let contrast = skin.theme().is_contrast();
+    skin.fill(
+        b,
+        r,
+        Corner::Card,
+        if contrast {
+            skin.colour(Token::Surface)
+        } else {
+            p.ground
+        },
+    );
+    skin.edge(b, r, Corner::Card, skin.colour(Token::Line), edge);
+    if let Some(item) = plan.items.iter().find(|v| text(v, "kind") == "scene") {
+        scene::draw(canvas, p, plan, item)
+    }
+    for item in &plan.items {
+        let r = dips(rect(item, "rect"), scale);
+        match text(item, "kind") {
+            "chip" if !contrast => skin.fill(
+                b,
+                r,
+                Corner::Round,
+                skin.theme().tint(Token::Surface, Token::Accent),
+            ),
+            "meter" => meter(p, r, item, edge),
+            "text" => label(canvas, p, r, item, plan.rtl),
+            _ => {}
+        }
+    }
+}
+#[derive(PartialEq)]
+struct Content {
+    parts: Parts,
+    lit: &'static str,
+    day: Option<&'static str>,
+    locale: String,
+}
+impl Content {
+    fn read(icon: &Icon, canvas: &Canvas) -> Self {
+        let theme = canvas.skin.theme();
+        let day = if theme.is_contrast() || theme.design() == Design::Classic {
+            None
+        } else {
+            icon::day()
+        };
+        Self {
+            parts: icon.parts(),
+            lit: words::light(&icon.shown(), icon::now(), false),
+            locale: icon.content.locale.clone(),
+            day,
+        }
+    }
+}
+struct Frame {
+    content: Content,
+    plan: Plan,
+    picture: Picture,
+    halo: Halo,
+    origin: (i32, i32),
+}
+impl Frame {
+    fn new(
+        content: Content,
+        canvas: &Canvas,
+        clock: &Clock,
+        monitor: &Monitor,
+        anchor: BoxPx,
+    ) -> Drawn<Self> {
+        let plan = canvas.layout(monitor, None, |s| {
+            tip::layout(
+                &content.parts,
+                content.lit,
+                s,
+                &content.locale,
+                content.day,
+                canvas,
+            )
+        })?;
+        let origin = tip::place(&plan, edges(monitor.work), edges(monitor.whole), anchor);
+        let mut picture = canvas.paint(&plan, clock, |p| draw(canvas, &plan, p))?;
+        let halo = Halo::keep(&plan, &mut picture);
+        Ok(Self {
+            content,
+            plan,
+            picture,
+            halo,
+            origin,
+        })
+    }
+    fn notify(&self, layer: &Layer) {
+        layer.update(
+            vec![access::tip(
+                &self.plan,
+                &self.content.parts.joined(),
+                self.origin,
+            )],
+            None,
+        )
+    }
+}
+#[derive(Default)]
+struct Watch(Option<Duration>);
+impl Watch {
+    fn left(&mut self, now: Duration, away: bool) -> bool {
+        if !away {
+            self.0 = None;
+            return false;
+        }
+        now.saturating_sub(*self.0.get_or_insert(now)) >= SECOND
+    }
+}
+pub struct Tip {
+    layer: Layer,
+    monitor: Monitor,
+    anchor: BoxPx,
+    canvas: Canvas,
+    frame: Frame,
+    watch: Watch,
+    next_watch: Duration,
+    second: Duration,
+    next_light: Option<Duration>,
+    since: Duration,
+    alpha: Glide<f32>,
+    last: Option<u8>,
+    held: bool,
+    settings_changed: bool,
+    closing: bool,
+    done: bool,
+}
+impl Tip {
+    pub fn show(icon: &Icon, point: (i32, i32), clock: &Clock) -> Drawn<Self> {
+        let anchor = tip::anchor(icon.rect().map(edges), Some(point), Some(paint::pointer()))
+            .expect("a shell position");
+        let monitor = paint::screen(anchor)?;
+        let canvas = Canvas::new(&icon.content.locale, &icon.content.settings)?;
+        let content = Content::read(icon, &canvas);
+        let frame = Frame::new(content, &canvas, clock, &monitor, anchor)?;
+        let layer = Layer::new(Kind::Tip, "Codex Auto Resume", &icon.content.locale, false)?;
+        frame.notify(&layer);
+        let now = clock.now();
+        let mut alpha = Glide::at(0.);
+        alpha.go(clock, 1., TRANSITION);
+        let mut tip = Self {
+            layer,
+            monitor,
+            anchor,
+            canvas,
+            frame,
+            watch: Watch::default(),
+            next_watch: now + WATCH,
+            second: now + SECOND,
+            next_light: Some(now),
+            since: now,
+            alpha,
+            last: None,
+            held: icon.held(),
+            closing: false,
+            settings_changed: false,
+            done: false,
+        };
+        tip.push(clock)?;
+        Ok(tip)
+    }
+    pub fn follow_settings(&mut self) {
+        self.settings_changed = true
+    }
+    pub fn done(&self) -> bool {
+        self.done
+    }
+    pub fn hide(&mut self, clock: &Clock) {
+        if self.closing {
+            return;
+        }
+        self.closing = true;
+        self.next_light = None;
+        self.layer.closing(false);
+        self.alpha.go(clock, 0., PRESS);
+    }
+    fn push(&mut self, clock: &Clock) -> Drawn<()> {
+        let now = clock.now();
+        let alpha = (255. * self.alpha.value(clock)).round_ties_even() as u8;
+        if self.closing && alpha == 0 {
+            self.done = true;
+            return Ok(());
+        }
+        let redraw = self.next_light.is_some_and(|t| now >= t);
+        if redraw {
+            let animate = self.frame.halo.draw(
+                &mut self.frame.picture,
+                self.canvas.skin.theme(),
+                now.saturating_sub(self.since),
+                self.held || clock.motion() != Motion::All,
+            );
+            self.next_light = animate.then_some(now + BREATH)
+        }
+        if redraw || self.last != Some(alpha) {
+            self.layer
+                .show(&self.frame.picture, self.frame.origin, alpha)?;
+            self.last = Some(alpha)
+        }
+        Ok(())
+    }
+    fn refresh(&mut self, icon: &Icon, clock: &Clock, settings: bool) -> Drawn<()> {
+        let now = clock.now();
+        let changed = settings || self.frame.content.locale != icon.content.locale;
+        if changed {
+            self.canvas = Canvas::new(&icon.content.locale, &icon.content.settings)?;
+        }
+        let held = icon.held();
+        let content = Content::read(icon, &self.canvas);
+        if content.lit != self.frame.content.lit {
+            self.since = now
+        }
+        if changed || content != self.frame.content {
+            self.frame = Frame::new(content, &self.canvas, clock, &self.monitor, self.anchor)?;
+            self.frame.notify(&self.layer);
+            self.next_light = Some(now);
+        }
+        if held != self.held {
+            self.held = held;
+            self.next_light = Some(now)
+        }
+        self.second = now + SECOND;
+        Ok(())
+    }
+    pub fn tick(&mut self, icon: &Icon, clock: &Clock) -> Drawn<Option<Duration>> {
+        let now = clock.now();
+        let mut settings = std::mem::take(&mut self.settings_changed);
+        for event in self.layer.take() {
+            match event {
+                Input::Hide | Input::Dismiss => {
+                    self.done = true;
+                    return Ok(None);
+                }
+                Input::Settings => settings = true,
+                _ => {}
+            }
+        }
+        if !self.closing {
+            if settings || now >= self.second {
+                self.refresh(icon, clock, settings)?
+            }
+            if now >= self.next_watch {
+                self.next_watch = now + WATCH;
+                let (x, y) = self.frame.origin;
+                let [w, h] = self.frame.plan.size;
+                let away = tip::away(
+                    self.anchor,
+                    [x, y, x + w, y + h],
+                    paint::pointer(),
+                    self.frame.plan.scale,
+                );
+                if self.watch.left(now, away) {
+                    self.hide(clock)
+                }
+            }
+        }
+        self.push(clock)?;
+        if self.done {
+            return Ok(None);
+        }
+        if self.closing {
+            return Ok(Some(FRAME));
+        }
+        let mut wait = self.next_watch.min(self.second);
+        if let Some(t) = self.next_light {
+            wait = wait.min(t)
+        }
+        if self.alpha.moves(clock) {
+            wait = wait.min(now + FRAME)
+        }
+        Ok(Some(wait.saturating_sub(now)))
+    }
+}
+#[test]
+fn pointer_has_to_stay_away_for_a_whole_second() {
+    let mut watch = Watch::default();
+    let icon = [-100, 10, -80, 30];
+    let card = [-200, 40, -100, 150];
+    assert_eq!(
+        tip::anchor(Some(icon), Some((0, 0)), Some((-88, 20))),
+        Some(icon)
+    );
+    assert!(!tip::away(icon, card, (-60, 20), 1.5));
+    assert!(!tip::away(icon, card, (-150, 90), 1.));
+    assert!(tip::away(icon, card, (0, 0), 1.));
+    for (t, away, hide) in [
+        (0, true, false),
+        (750, true, false),
+        (1000, false, false),
+        (1250, true, false),
+        (2000, true, false),
+        (2250, true, true),
+    ] {
+        assert_eq!(watch.left(Duration::from_millis(t), away), hide)
+    }
+}

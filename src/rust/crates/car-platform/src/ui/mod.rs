@@ -23,6 +23,7 @@
 pub mod access;
 mod chords;
 pub mod clipboard;
+pub mod core_dll;
 pub mod desktop;
 pub mod device;
 pub mod dpi;
@@ -30,6 +31,7 @@ pub mod edge;
 pub mod edit_words;
 pub mod frame;
 mod graphics;
+pub mod host_window;
 pub mod ime;
 mod letters;
 pub mod r#loop;
@@ -42,6 +44,7 @@ mod shown;
 mod stamp;
 pub mod taskbar;
 pub mod text;
+pub mod tray;
 pub mod window;
 
 use std::fmt;
