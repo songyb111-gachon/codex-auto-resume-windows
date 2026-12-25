@@ -1,0 +1,184 @@
+use car_installer::{
+    input::{Response, Router},
+    native::typesetter,
+    view::{Layout, View},
+    window::{Action, Effect, Window},
+    *,
+};
+use car_platform::ui::{
+    Drawing,
+    clipboard::Clipboard,
+    window::{Event, Held, Key, Pointer, Press},
+};
+use car_ui::{
+    clock::Clock,
+    edit::Clicks,
+    layout::{Flow as Direction, Measuring},
+    scroll::Wheel,
+    theme::{Appearance, Design, TextSize, Theme},
+};
+use std::time::Duration;
+
+struct NoClipboard;
+impl Clipboard for NoClipboard {
+    fn available(&self) -> bool {
+        false
+    }
+    fn put(&mut self, _: &str) -> bool {
+        panic!()
+    }
+    fn get(&mut self) -> Option<String> {
+        panic!()
+    }
+}
+
+struct Input<'a> {
+    layout: Layout<'a>,
+    w: Window,
+    v: View,
+    router: Router,
+    clock: Clock,
+}
+impl Input<'_> {
+    fn event(&mut self, event: Event) -> Response {
+        let clicks = Clicks {
+            wheel: Wheel::Lines(3),
+            interval: Duration::from_millis(500),
+            width: 4.,
+            height: 4.,
+        };
+        let response = self
+            .router
+            .event(
+                &mut self.v,
+                &mut self.w,
+                &self.clock,
+                &event,
+                &clicks,
+                &mut NoClipboard,
+            )
+            .unwrap();
+        if response.layout {
+            self.v = self.layout.build(&self.w)
+        }
+        response
+    }
+    fn key(&mut self, code: u16, shift: bool) -> Effect {
+        let mut effect = Effect::None;
+        for down in [true, false] {
+            let r = self.event(Event::Key(Key {
+                code,
+                down,
+                again: false,
+                held: Held {
+                    shift,
+                    ..Default::default()
+                },
+            }));
+            if r.effect != Effect::None {
+                effect = r.effect
+            }
+        }
+        effect
+    }
+    fn click(&mut self, a: Action) -> Effect {
+        let at = self.v.tree.rect(self.v.node(a).unwrap()).centre();
+        let press = Press::Left;
+        let down = self.event(Event::Pointer(Pointer::Down {
+            at,
+            press,
+            twice: false,
+            held: Held::default(),
+        }));
+        assert_eq!(down.capture, Some(true));
+        let up = self.event(Event::Pointer(Pointer::Up { at, press }));
+        assert_eq!(up.capture, Some(false));
+        up.effect
+    }
+}
+
+#[test]
+fn forward_focus_tab_space_click_log_and_close() {
+    let drawing = Drawing::new().unwrap();
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    for locale in ["en", "ar"] {
+        let flow = Direction::of(locale);
+        let t = typesetter(&drawing, locale, flow);
+        let layout = Layout {
+            measure: Measuring {
+                measure: &t,
+                scale: 1.5,
+                text: TextSize::default(),
+            },
+            flow,
+            theme: &theme,
+            work_height: 0,
+            commands: Default::default(),
+        };
+        let w = Window::new(Flow::setup(Facts::default(), &[]), Words::new(locale));
+        let v = layout.build(&w);
+        for (button, id) in [v.caption.minimise, v.caption.maximise, v.caption.close]
+            .into_iter()
+            .zip(v.commands)
+        {
+            assert_eq!(button.unwrap().at, v.tree.pixels(id))
+        }
+        assert!(!v.caption.maximise.unwrap().on);
+        let mut user = Input {
+            w,
+            v,
+            layout,
+            router: Router::default(),
+            clock: Clock::at_moment(Duration::ZERO),
+        };
+        assert_eq!(user.w.focus, Some(Action::Forward));
+        user.click(Action::Language);
+        let field = user.v.node(Action::Language).unwrap();
+        let (nodes, focus) = user.v.read(&user.w, &user.clock);
+        let rows = nodes
+            .iter()
+            .filter(|n| n.parent == Some(field.key()))
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), car_words::l10n::OFFERED.len());
+        assert!(
+            rows.iter()
+                .any(|n| Some(n.key) == focus && !n.said.name.is_empty())
+        );
+        user.key(27, false);
+        assert!(
+            !user
+                .v
+                .tree
+                .get::<car_ui::combo::Combo>(field)
+                .unwrap()
+                .is_open()
+        );
+        user.key(115, false);
+        user.key(40, false);
+        user.key(27, false);
+        assert_eq!(user.w.words.0, locale);
+        user.key(9, true);
+        assert_eq!(user.w.focus, Some(Action::Guide));
+        assert_eq!(user.key(13, false), Effect::Guide);
+        user.key(9, true);
+        assert_eq!(user.w.focus, Some(Action::Forward));
+        user.key(13, false);
+        assert_eq!(user.w.page, Page::Options);
+        user.key(9, false);
+        assert_eq!(user.w.focus, Some(Action::SignIn));
+        user.key(32, false);
+        assert!(!user.w.flow.answers.sign_in);
+        assert_eq!(user.click(Action::Forward), Effect::Start);
+        assert_eq!(user.w.page, Page::Progress);
+        let toggle = user.v.node(Action::Toggle).unwrap();
+        let at = user.v.tree.pixels(toggle);
+        user.click(Action::Toggle);
+        assert!(user.v.node(Action::Log).is_none());
+        assert_eq!(user.v.tree.pixels(user.v.node(Action::Toggle).unwrap()), at);
+        user.key(13, false);
+        assert!(user.v.node(Action::Log).is_some());
+        assert_eq!(user.event(Event::Close).effect, Effect::None);
+        assert!(user.w.warning);
+        assert_eq!(user.event(Event::EndSession).effect, Effect::Closed);
+    }
+}

@@ -109,6 +109,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-installer"
+version = "0.0.0"
+dependencies = [
+ "car-brand",
+ "car-machine",
+ "car-platform",
+ "car-ui",
+ "car-words",
+]
+
+[[package]]
 name = "car-legacy"
 version = "0.0.0"
 dependencies = [
