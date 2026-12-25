@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use car_adv::arming::{
-    self, ArmRequest, Arming, CoreView, KeepRequest, Setup, States, engine_version,
+    self, ArmRequest, Arming, CoreView, KeepRequest, Lent, Memo, States, engine_version,
 };
 use car_adv::autocheck::Results;
 use car_adv::jsonx::{int, text, texts};
@@ -1316,7 +1316,7 @@ impl StatePort for FakeState {
         Ok(self.inner.borrow().samples.clone())
     }
 
-    fn aggregated(&self, samples: &[Value]) -> Value {
+    fn aggregated(&self, samples: &[Value]) -> StateResult<Value> {
         push(
             &self.log,
             vec![text("aggregated"), Value::Array(samples.to_vec())],
@@ -1331,10 +1331,10 @@ impl StatePort for FakeState {
                 _ => None,
             })
             .collect();
-        obj(vec![
+        Ok(obj(vec![
             ("count", int(samples.len() as i64)),
             ("tags", texts(&tags.into_iter().collect::<Vec<_>>())),
-        ])
+        ]))
     }
 
     fn tag_is_valid(&self, tag: &str) -> bool {
@@ -1477,6 +1477,7 @@ fn fault_class(fault: &StateFault) -> &'static str {
         StateFault::State => "StateError",
         StateFault::Stale => "StaleGeneration",
         StateFault::Refused(_) => "Refused",
+        StateFault::Other { class, .. } => class,
     }
 }
 
@@ -1700,9 +1701,9 @@ fn scenario(sc: &Map) -> Out {
 
     let setting =
         |env: &Shared, name: &'static str| -> Value { get(&env.borrow().value, name).clone() };
-    let view_closure = |name: &'static str, log_name: &'static str| -> arming::ViewFn {
+    let view_closure = |name: &'static str, log_name: &'static str| {
         let (env, log) = (Rc::clone(&env), Rc::clone(&log));
-        Box::new(move || {
+        move || {
             push(&log, vec![text(log_name)]);
             let found = setting(&env, name);
             match &found {
@@ -1712,18 +1713,18 @@ fn scenario(sc: &Map) -> Out {
                 }
                 _ => Ok(found),
             }
-        })
+        }
     };
-    let policy_closure: arming::PolicyFn = {
+    let policy_closure = {
         let (env, log) = (Rc::clone(&env), Rc::clone(&log));
-        Box::new(move || {
+        move || {
             push(&log, vec![text("policy")]);
             policy_of(&setting(&env, "policy"))
-        })
+        }
     };
-    let measured_closure: arming::MeasuredFn = {
+    let measured_closure = {
         let (env, log) = (Rc::clone(&env), Rc::clone(&log));
-        Box::new(move || {
+        move || {
             push(&log, vec![text("measured")]);
             let found = setting(&env, "measured");
             if raises(&found) {
@@ -1731,28 +1732,32 @@ fn scenario(sc: &Map) -> Out {
             } else {
                 Ok(table_of(&found))
             }
-        })
+        }
     };
-    let tick: arming::ClockFn = {
+    let tick = {
         let env = Rc::clone(&env);
-        Box::new(move || {
+        move || {
             let mut env = env.borrow_mut();
             env.clock += 1.0;
             env.clock
-        })
+        }
     };
-    let engine = Arming::new(
+    let view = view_closure("view", "view");
+    let live = view_closure("live", "live");
+    let memo = Memo::default();
+    let engine = Arming::over(
         state.port(),
         &edges,
         &registry,
         &catalogs,
-        Setup {
-            view: view_given.then(|| view_closure("view", "view")),
-            policy: policy_closure,
-            measured: measured_given.then_some(measured_closure),
-            clock: tick,
-            live: live_given.then(|| view_closure("live", "live")),
+        Lent {
+            view: view_given.then_some(&view),
+            policy: &policy_closure,
+            measured: measured_given.then_some(&measured_closure),
+            clock: &tick,
+            live: live_given.then_some(&live),
         },
+        &memo,
     );
     let run = Run {
         env: Rc::clone(&env),

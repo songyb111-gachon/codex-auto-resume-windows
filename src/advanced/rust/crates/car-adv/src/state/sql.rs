@@ -64,17 +64,16 @@ pub trait Elsewhere {
 }
 
 thread_local! {
-    /// The connections run elsewhere, by their SQLite handle, innermost last.
+    /// The connections run elsewhere, by the address of each borrowed Connection, innermost last.
     static ELSEWHERE: RefCell<Vec<(usize, Rc<dyn Elsewhere>)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn handle_of(connection: &Connection) -> usize {
-    // SAFETY: the handle is only compared, never dereferenced or closed here.
-    unsafe { connection.handle() as usize }
+fn key_of(connection: &Connection) -> usize {
+    std::ptr::from_ref(connection).addr()
 }
 
-/// `body` with every statement this module runs on `connection` (or on another `Connection` over its handle) run by
-/// `elsewhere` instead: the test seam above. Nothing of the product calls it.
+/// Run statements on this exact connection through `elsewhere` for the duration of `body`.
+/// The borrow keeps its address stable until the scope ends.
 pub fn run_elsewhere<R>(
     connection: &Connection,
     elsewhere: Rc<dyn Elsewhere>,
@@ -88,7 +87,7 @@ pub fn run_elsewhere<R>(
             });
         }
     }
-    let key = handle_of(connection);
+    let key = key_of(connection);
     ELSEWHERE.with(|all| all.borrow_mut().push((key, elsewhere)));
     let _leave = Leave;
     body()
@@ -100,7 +99,7 @@ fn elsewhere(connection: &Connection) -> Option<Rc<dyn Elsewhere>> {
         if all.is_empty() {
             return None;
         }
-        let key = handle_of(connection);
+        let key = key_of(connection);
         all.iter()
             .rev()
             .find(|(each, _)| *each == key)

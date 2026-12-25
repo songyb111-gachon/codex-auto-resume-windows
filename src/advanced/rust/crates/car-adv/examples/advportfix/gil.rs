@@ -97,9 +97,9 @@ impl Edges for NoEdges {
 struct CoreLedger<'a>(&'a rusqlite::Connection);
 
 impl Ledger for CoreLedger<'_> {
-    fn sqlite(&mut self) -> Option<*mut std::ffi::c_void> {
-        // SAFETY: the handle of a connection that outlives this call; the plug never closes it.
-        Some(unsafe { self.0.handle() }.cast())
+    fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
+        with(self.0);
+        true
     }
 }
 

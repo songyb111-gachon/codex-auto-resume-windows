@@ -11,24 +11,23 @@
 //! on the same answers. Nothing of core's file is written here, and no file is made: a path that is not there is no
 //! connection, as a ledger handed none.
 
-use std::ffi::c_void;
-
 use car_policy::plug::{Alternative, Ledger};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::Fault;
 
-/// The claim's file as car-adv's ledger reads it: SQLite's own handle of this process's connection to it.
+/// The claim's file as car-adv's ledger reads it: this process's connection to it.
 struct OnFile<'a> {
     connection: Option<&'a Connection>,
 }
 
 impl Ledger for OnFile<'_> {
-    fn sqlite(&mut self) -> Option<*mut c_void> {
-        // SAFETY: the connection is open for the whole call the ledger is asked in, and car-adv's
-        // `Connection::from_handle` never closes it.
-        self.connection
-            .map(|connection| unsafe { connection.handle() }.cast::<c_void>())
+    fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
+        let Some(connection) = self.connection else {
+            return false;
+        };
+        with(connection);
+        true
     }
 }
 

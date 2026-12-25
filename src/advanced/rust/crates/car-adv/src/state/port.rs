@@ -6,8 +6,7 @@
 //!
 //! The faults: the reference's `StateError` is [`StateFault::State`], `StaleGeneration` is `Stale` and `Refused(word)` is
 //! `Refused`; a class the state does not wrap (a `TypeError` from an unhashable wire value, SQLite's own error outside a
-//! transaction) is none of them, and in the reference it leaves `arming.py` untouched. A seam result cannot carry it, so it
-//! is raised as a panic carrying [`Raised`] (D15: caught at the boundary that turns an exception into an answer).
+//! transaction) is returned as `StateFault::Other`. The consumer chooses where to raise it.
 
 use std::collections::BTreeMap;
 
@@ -27,13 +26,7 @@ use crate::vocabulary::{
     PromptReason, Refusal, RuleReason, RuleState, SteerReason, WordingKey, parse,
 };
 
-/// What the state raised that is not a `StateError` (the exception's class and its text, carried by a panic), and D15's
-/// boundary for every host of `Arming` (the probes today; S7.3's surfaces and the watcher later): a host calls `Arming`
-/// inside car-machine's `caught::catch` and reads the payload with [`raised`] - a [`Raised`] is the exception the
-/// reference raises out of `arming.py` (its class and text, to be answered as that host answers that exception),
-/// anything else a panic of the port's own. The panics come after the state's call returned, outside any
-/// transaction, so the state is left as the reference leaves it. Both are car-machine's (`caught`), shared since
-/// Integration 7.
+/// The payload and reader used by hosts at their D15 boundaries.
 pub use car_machine::caught::{Raised, raised};
 
 /// An error of the state as `arming.py` meets it.
@@ -46,10 +39,10 @@ fn fault(error: Error) -> StateFault {
             }
             _ => StateFault::State,
         },
-        other => std::panic::panic_any(Raised {
+        other => StateFault::Other {
             class: other.class(),
             message: other.message(),
-        }),
+        },
     }
 }
 
@@ -540,15 +533,10 @@ impl StatePort for AdvancedState {
             .collect())
     }
 
-    fn aggregated(&self, samples: &[Value]) -> Value {
+    fn aggregated(&self, samples: &[Value]) -> StateResult<Value> {
         let rows: Vec<Row> = samples.iter().map(object).collect();
-        match choices::aggregated(&rows, DAY) {
-            Ok(shown) => Value::Array(shown.into_iter().map(Value::Object).collect()),
-            Err(error) => std::panic::panic_any(Raised {
-                class: error.class(),
-                message: error.message(),
-            }),
-        }
+        let shown = run(choices::aggregated(&rows, DAY))?;
+        Ok(Value::Array(shown.into_iter().map(Value::Object).collect()))
     }
 
     fn tag_is_valid(&self, tag: &str) -> bool {
@@ -567,6 +555,19 @@ mod tests {
         assert_eq!(seam::RULES_LIMIT, choices::RULES_LIMIT as i64);
         assert_eq!(seam::RECENT_DAYS, choices::RECENT_DAYS);
         assert_eq!(seam::DAY as f64, choices::DAY);
+    }
+
+    #[test]
+    fn a_raw_database_error_retains_its_class_and_message() {
+        let raw = super::Error::Sqlite(rusqlite::Error::InvalidQuery);
+        let message = raw.message();
+        assert_eq!(
+            super::fault(raw),
+            seam::StateFault::Other {
+                class: "OperationalError",
+                message
+            }
+        );
     }
 
     /// A host's boundary reads the exception a port panic carries, and nothing from any other panic.

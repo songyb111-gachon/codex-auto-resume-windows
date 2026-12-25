@@ -352,13 +352,12 @@ pub fn install() {
     }));
 }
 
-/// The ledger `Runtime::claim` is handed: the stand-in's own handle, whose statements the test's connection runs.
+/// The ledger `Runtime::claim` is handed: the stand-in's own connection, whose statements the test's connection runs.
 struct OnStandIn<'a>(&'a Connection);
 
 impl car_policy::plug::Ledger for OnStandIn<'_> {
-    fn sqlite(&mut self) -> Option<*mut std::ffi::c_void> {
-        // SAFETY: the stand-in is open for the whole call the ledger is asked in, and car-adv's
-        // `Connection::from_handle` never closes it.
-        Some(unsafe { self.0.handle() }.cast::<std::ffi::c_void>())
+    fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
+        with(self.0);
+        true
     }
 }

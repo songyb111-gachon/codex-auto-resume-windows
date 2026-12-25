@@ -3,10 +3,9 @@
 //!
 //! A claim asks the plug's ledger last, once every check of core's has granted it, on the claim's own connection and
 //! inside its transaction - so what the ledger counts is counted under the same lock as core's rows. It is asked under
-//! a savepoint that takes back whatever it wrote if it holds the claim (or its hook raised), through a handle that can
-//! `execute` and nothing else (and, for a plug built over the same SQLite, the raw `sqlite3*`, under the same
-//! authorizer), and under an authorizer that keeps core's schemas and the claim's transaction out of its reach. The
-//! standard edition's plug is never asked, so none of this runs there.
+//! a savepoint that takes back whatever it wrote if it holds the claim (or its hook raised). The plug may execute
+//! statements or borrow the connection during the call. Both run under the same authorizer, which protects core's
+//! schemas and the claim's transaction. The standard edition's plug is never asked.
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -386,10 +385,12 @@ impl Ledger for Handle<'_> {
         tuples(connection, statement, parameters).map_err(|error| ReadFailed(sqlite_class(&error)))
     }
 
-    fn sqlite(&mut self) -> Option<*mut c_void> {
-        // SAFETY: the handle is the claim's own connection, valid for this call, under the authorizer.
-        self.live
-            .map(|connection| unsafe { connection.handle() }.cast::<c_void>())
+    fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
+        let Some(connection) = self.live else {
+            return false;
+        };
+        with(connection);
+        true
     }
 }
 
@@ -481,6 +482,36 @@ mod attached_cache {
     use crate::session::{CACHE_SIZE_KIB, Links, Store};
 
     const NOW: f64 = 1_700_000_100.0;
+
+    #[test]
+    fn a_claim_lends_only_its_live_connection() {
+        let connection = Connection::open_in_memory().unwrap();
+        let savepoint = super::Savepoint::begin(&connection).unwrap();
+        let mut judge = super::Judge {
+            attached: Vec::new(),
+            links: &NoLinks,
+        };
+        {
+            let guard = super::Authorizer::install(&connection, &mut judge);
+            let mut handle = guard.handle();
+            let mut calls = 0;
+            assert!(handle.lend(&mut |lent| {
+                calls += 1;
+                let live = lent.downcast_ref::<Connection>().unwrap();
+                assert!(std::ptr::eq(live, &connection));
+                assert!(!live.is_autocommit());
+                assert!(live.execute_batch("RELEASE claim_ledger").is_err());
+            }));
+            assert_eq!(calls, 1);
+        }
+        savepoint.finish(false).unwrap();
+        // The actual handle cannot outlive its guard. Exercise the inactive representation separately.
+        let mut inactive = super::Handle {
+            live: None,
+            attached: &raw mut judge.attached,
+        };
+        assert!(!inactive.lend(&mut |_| panic!("claim ended")));
+    }
 
     struct NoLinks;
 

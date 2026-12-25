@@ -66,7 +66,7 @@ impl Runtime {
         if self.unreadable.get() {
             return Ok(Value::Str("unreadable".into()));
         }
-        let why = self.arming.why();
+        let why = self.arming().why();
         for definition in definitions {
             let word = match why.iter().find(|(id, _)| id == &definition.id) {
                 Some((_, word)) => word.clone(),

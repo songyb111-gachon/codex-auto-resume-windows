@@ -967,7 +967,7 @@ fn runtime_call(
                 let cell = runtime
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
-                let mut code = cell.borrow_mut();
+                let mut code = cell.try_borrow_mut().expect("already borrowed");
                 // seat proxy5a3: prompt_queue's `sender(record, backend)` and `watched_due(view)` as a test calls them
                 if let Some(found) = with_view(viewed.clone(), || {
                     ops_proxy5a3::code_call(
@@ -1440,6 +1440,7 @@ impl From<car_adv::seam::StateFault> for Fault {
         match fault {
             car_adv::seam::StateFault::State => Fault::class("StateError"),
             car_adv::seam::StateFault::Stale => Fault::class("StaleGeneration"),
+            car_adv::seam::StateFault::Other { class, message } => Fault::new(class, &message),
             car_adv::seam::StateFault::Refused(why) => Fault {
                 class: "Refused".to_owned(),
                 message: String::new(),

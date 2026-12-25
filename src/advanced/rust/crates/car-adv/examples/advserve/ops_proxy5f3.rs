@@ -278,7 +278,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 let cell = runtime
                     .code(&capability)
                     .map_err(|raised| Fault::class(&raised.class))?;
-                let mut code = cell.borrow_mut();
+                let mut code = cell.try_borrow_mut().expect("already borrowed");
                 match code.tick(&view) {
                     Ok(Said::Errand(errand)) => Ok(Some(errand)),
                     Ok(_) => Ok(None),

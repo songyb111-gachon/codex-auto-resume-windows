@@ -227,7 +227,7 @@ impl Binding {
 /// Every hook at a point defaults to a raise: the runtime asks a code only at the points its definition names, and a
 /// code that has no hook there is one that raises when asked (Python's AttributeError). Every optional hook defaults to
 /// `None`: the class defines none, and the runtime goes on as Python's `_own(code, name) is None` does.
-pub trait Code: std::any::Any {
+pub trait Code: std::any::Any + Send {
     // ------------------------------------------------------------------ the points (HOOKS)
     /// P2: records of the edition's own due now (a list), or DEFER.
     fn records(&mut self, _view: &dyn View) -> Spoke {
@@ -525,4 +525,60 @@ mod tests {
         made.sort();
         assert_eq!(ids, made);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn shipped_codes_can_move_between_threads() {
+    fn is_send<T: Code + Send>() {}
+    is_send::<crate::capabilities::report::ReportCode>();
+    is_send::<crate::capabilities::stophook::StopHook>();
+    is_send::<crate::control::codexstart::StartWithCodex>();
+    is_send::<crate::control::opencodex::OpenCodexButton>();
+    is_send::<crate::control::sendnow::SendNow>();
+    is_send::<crate::engine::account::AccountWatch>();
+    is_send::<crate::engine::admitted::StructuredRules>();
+    is_send::<crate::engine::admitted::UnknownFailureBudget>();
+    is_send::<crate::engine::admitted::CodexGaveUp>();
+    is_send::<crate::engine::admitted::SignInRetry>();
+    is_send::<crate::engine::analytics::UsageAnalytics>();
+    is_send::<crate::engine::anchor::WindowAnchor>();
+    is_send::<crate::engine::autoswitch::AutoSwitch>();
+    is_send::<crate::engine::capacity::CapacityRetry>();
+    is_send::<crate::engine::chat::CodexChat>();
+    is_send::<crate::engine::compact::CompactContinue>();
+    is_send::<crate::engine::credits::ResetCredit>();
+    is_send::<crate::engine::earlyreset::EarlyReset>();
+    is_send::<crate::engine::emptyreply::EmptyResponse>();
+    is_send::<crate::engine::everyconversation::EveryConversation>();
+    is_send::<crate::engine::fallback::ModelFallback>();
+    is_send::<crate::engine::feed::StatusFeed>();
+    is_send::<crate::engine::fleet::FleetView>();
+    is_send::<crate::engine::foropen::QueueForOpen>();
+    is_send::<crate::engine::goal::GoalContinuation>();
+    is_send::<crate::engine::headless::HeadlessRunCode>();
+    is_send::<crate::engine::keepgoing::KeepGoing>();
+    is_send::<crate::engine::markerfree::MarkerFreeContinuation>();
+    is_send::<crate::engine::oncemore::OnceMore>();
+    is_send::<crate::engine::opentarget::OpenTarget>();
+    is_send::<crate::engine::parallel::ParallelDispatch>();
+    is_send::<crate::engine::powertasks::PowerAfterTasks>();
+    is_send::<crate::engine::promptqueue::PromptQueue>();
+    is_send::<crate::engine::push::PushNotices>();
+    is_send::<crate::engine::remote::Resident>();
+    is_send::<crate::engine::remote::Widening>();
+    is_send::<crate::engine::resetmessage::ResetMessage>();
+    is_send::<crate::engine::resetmessage::LongMessages>();
+    is_send::<crate::engine::retries::RetrySettings>();
+    is_send::<crate::engine::sessions::OtherSessions>();
+    is_send::<crate::engine::silent::SilentContinuation>();
+    is_send::<crate::engine::steer::SteerSend>();
+    is_send::<crate::engine::subagent::SubagentParent>();
+    is_send::<crate::engine::supervise::CrashRestart>();
+    is_send::<crate::engine::updatecheck::IdleUpdateCheck>();
+    is_send::<crate::engine::usage::UsageMeter>();
+    is_send::<crate::engine::usage::UsageWrapUp>();
+    is_send::<crate::engine::usage::UsagePause>();
+    is_send::<crate::engine::usagestop::UsageStop>();
+    is_send::<crate::engine::wake::WakeForReset>();
 }

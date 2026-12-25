@@ -30,6 +30,29 @@ pub enum StateFault {
     State,
     Stale,
     Refused(Refusal),
+    /// A failure outside the StateError family, including a raw database exception.
+    Other {
+        class: &'static str,
+        message: String,
+    },
+}
+
+impl StateFault {
+    /// Restore the exception payload at the consumer boundary. Only Other escapes.
+    pub fn raise(self) -> ! {
+        let Self::Other { class, message } = self else {
+            unreachable!("the state family stays in the result")
+        };
+        std::panic::panic_any(car_machine::caught::Raised { class, message })
+    }
+
+    /// Keep the StateError family available for the caller's normal refusal handling.
+    pub fn or_raise<T>(result: StateResult<T>) -> StateResult<T> {
+        match result {
+            Err(other @ Self::Other { .. }) => other.raise(),
+            result => result,
+        }
+    }
 }
 
 pub type StateResult<T> = Result<T, StateFault>;
@@ -212,7 +235,7 @@ pub trait StatePort {
     /// The failure samples since `since`: each `{"tag": text or null, ...}`.
     fn failure_samples(&self, since: f64) -> StateResult<Vec<Value>>;
     /// `choices.aggregated(samples)`: what the Dashboard and a diagnostics export show of them.
-    fn aggregated(&self, samples: &[Value]) -> Value;
+    fn aggregated(&self, samples: &[Value]) -> StateResult<Value>;
     /// `choices.tag_problem(tag)` is `None`.
     fn tag_is_valid(&self, tag: &str) -> bool;
 }

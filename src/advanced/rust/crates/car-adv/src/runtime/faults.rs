@@ -1,7 +1,7 @@
 //! What a test made a state method raise, for the advanced proxy (seat S7.2a3): `patch.object(runtime.state, "arming",
 //! side_effect=StateError(...))` reaches car-adv's runtime as a name in [`Faults`], and every call the runtime and its
 //! `Arming` make of that method raises the state's fault instead (`StateError`) - what the reference meets when the
-//! test's mock raises. Empty in the product: [`Faulted`] then hands every call on unchanged.
+//! test's mock raises. In the product [`Faulted`] raises only exceptions outside the StateError family, before Arming can handle a refusal.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -121,12 +121,13 @@ pub fn install_replaced(replaced: Box<ReplacedCall>) {
 }
 
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.
-pub struct Faulted<'a> {
-    pub inner: &'a dyn StatePort,
-    pub faults: &'a Faults,
+/// Production owns the state through an Arc. A test may lend its scripted port instead.
+pub struct Faulted<P> {
+    pub inner: P,
+    pub faults: Arc<Faults>,
 }
 
-impl Faulted<'_> {
+impl<P> Faulted<P> {
     fn check(&self, method: &str) -> StateResult<()> {
         if self.faults.raises(method) {
             return Err(StateFault::State);
@@ -135,20 +136,24 @@ impl Faulted<'_> {
     }
 }
 
-impl StatePort for Faulted<'_> {
+impl<P> StatePort for Faulted<P>
+where
+    P: std::ops::Deref,
+    P::Target: StatePort,
+{
     fn arming(&self) -> StateResult<Vec<(String, ArmRow)>> {
         self.check("arming")?;
-        self.inner.arming()
+        StateFault::or_raise(self.inner.arming())
     }
 
     fn meta(&self) -> StateResult<Meta> {
         self.check("meta")?;
-        self.inner.meta()
+        StateFault::or_raise(self.inner.meta())
     }
 
     fn ever_moved(&self, capability: &str) -> StateResult<bool> {
         self.check("ever_moved")?;
-        self.inner.ever_moved(capability)
+        StateFault::or_raise(self.inner.ever_moved(capability))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -191,7 +196,7 @@ impl StatePort for Faulted<'_> {
                 keywords.push(("generation", Value::from(generation)));
             }
             keywords.push(("at", Value::Float(at)));
-            let answer = replaced("move", keywords)?;
+            let answer = StateFault::or_raise(replaced("move", keywords))?;
             let Value::Array(pair) = answer else {
                 return Err(StateFault::State);
             };
@@ -202,7 +207,7 @@ impl StatePort for Faulted<'_> {
             };
             return Ok((moved, after));
         }
-        self.inner.move_to(
+        StateFault::or_raise(self.inner.move_to(
             capability,
             state,
             actor,
@@ -212,7 +217,7 @@ impl StatePort for Faulted<'_> {
             warnings,
             generation,
             at,
-        )
+        ))
     }
 
     fn move_set(
@@ -224,12 +229,12 @@ impl StatePort for Faulted<'_> {
         keep: &[String],
     ) -> StateResult<(i64, i64)> {
         self.check("move_set")?;
-        self.inner.move_set(moves, actor, generation, at, keep)
+        StateFault::or_raise(self.inner.move_set(moves, actor, generation, at, keep))
     }
 
     fn all_off(&self, actor: Actor, reason: OffReason, at: f64) -> StateResult<(i64, i64)> {
         self.check("all_off")?;
-        self.inner.all_off(actor, reason, at)
+        StateFault::or_raise(self.inner.all_off(actor, reason, at))
     }
 
     fn set_keep_on(
@@ -242,18 +247,20 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<i64> {
         self.check("set_keep_on")?;
-        self.inner
-            .set_keep_on(capability, keep_on, send_again, actor, generation, at)
+        StateFault::or_raise(
+            self.inner
+                .set_keep_on(capability, keep_on, send_again, actor, generation, at),
+        )
     }
 
     fn send_again_off(&self, capability: &str, reason: OffReason, at: f64) -> StateResult<bool> {
         self.check("send_again_off")?;
-        self.inner.send_again_off(capability, reason, at)
+        StateFault::or_raise(self.inner.send_again_off(capability, reason, at))
     }
 
     fn note_kept(&self, capability: &str, reason: OffReason, at: f64) -> StateResult<bool> {
         self.check("note_kept")?;
-        self.inner.note_kept(capability, reason, at)
+        StateFault::or_raise(self.inner.note_kept(capability, reason, at))
     }
 
     fn set_global_hourly(
@@ -264,37 +271,37 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<i64> {
         self.check("set_global_hourly")?;
-        self.inner.set_global_hourly(value, generation, actor, at)
+        StateFault::or_raise(self.inner.set_global_hourly(value, generation, actor, at))
     }
 
     fn spends_since(&self, capability: &str, since: f64) -> StateResult<Vec<(String, Vec<f64>)>> {
         self.check("spends_since")?;
-        self.inner.spends_since(capability, since)
+        StateFault::or_raise(self.inner.spends_since(capability, since))
     }
 
     fn open_overrides(&self, kind: OverrideKind) -> StateResult<Vec<OverrideRow>> {
         self.check("open_overrides")?;
-        self.inner.open_overrides(kind)
+        StateFault::or_raise(self.inner.open_overrides(kind))
     }
 
     fn use_override(&self, key: &str, capability: &str, at: f64) -> StateResult<()> {
         self.check("use_override")?;
-        self.inner.use_override(key, capability, at)
+        StateFault::or_raise(self.inner.use_override(key, capability, at))
     }
 
     fn resent(&self, key: &str) -> StateResult<bool> {
         self.check("resent")?;
-        self.inner.resent(key)
+        StateFault::or_raise(self.inner.resent(key))
     }
 
     fn payers(&self, key: &str, claimed_at: Option<f64>) -> StateResult<Vec<(String, Vec<f64>)>> {
         self.check("payers")?;
-        self.inner.payers(key, claimed_at)
+        StateFault::or_raise(self.inner.payers(key, claimed_at))
     }
 
     fn reset_rules(&self) -> StateResult<Vec<ResetRule>> {
         self.check("reset_rules")?;
-        self.inner.reset_rules()
+        StateFault::or_raise(self.inner.reset_rules())
     }
 
     fn end_rule(
@@ -305,32 +312,32 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<()> {
         self.check("end_rule")?;
-        self.inner.end_rule(rule_id, state, reason, at)
+        StateFault::or_raise(self.inner.end_rule(rule_id, state, reason, at))
     }
 
     fn reading_has_credits(&self) -> StateResult<bool> {
         self.check("reading_has_credits")?;
-        self.inner.reading_has_credits()
+        StateFault::or_raise(self.inner.reading_has_credits())
     }
 
     fn clear_reading(&self) -> StateResult<()> {
         self.check("clear_reading")?;
-        self.inner.clear_reading()
+        StateFault::or_raise(self.inner.clear_reading())
     }
 
     fn end_prompts(&self, reason: PromptReason, at: f64) -> StateResult<()> {
         self.check("end_prompts")?;
-        self.inner.end_prompts(reason, at)
+        StateFault::or_raise(self.inner.end_prompts(reason, at))
     }
 
     fn end_requested_steers(&self, reason: SteerReason, at: f64) -> StateResult<()> {
         self.check("end_requested_steers")?;
-        self.inner.end_requested_steers(reason, at)
+        StateFault::or_raise(self.inner.end_requested_steers(reason, at))
     }
 
     fn continuations_pending(&self) -> StateResult<Vec<ContinuationRow>> {
         self.check("continuations_pending")?;
-        self.inner.continuations_pending()
+        StateFault::or_raise(self.inner.continuations_pending())
     }
 
     fn end_continuations(
@@ -340,17 +347,17 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<()> {
         self.check("end_continuations")?;
-        self.inner.end_continuations(reason, capability, at)
+        StateFault::or_raise(self.inner.end_continuations(reason, capability, at))
     }
 
     fn options(&self, capability: &str) -> StateResult<BTreeMap<OptionKey, i64>> {
         self.check("options")?;
-        self.inner.options(capability)
+        StateFault::or_raise(self.inner.options(capability))
     }
 
     fn wordings(&self, capability: &str) -> StateResult<BTreeMap<WordingKey, Option<String>>> {
         self.check("wordings")?;
-        self.inner.wordings(capability)
+        StateFault::or_raise(self.inner.wordings(capability))
     }
 
     fn set_option(
@@ -363,8 +370,10 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<i64> {
         self.check("set_option")?;
-        self.inner
-            .set_option(capability, key, value, generation, actor, at)
+        StateFault::or_raise(
+            self.inner
+                .set_option(capability, key, value, generation, actor, at),
+        )
     }
 
     fn set_wording(
@@ -377,8 +386,10 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<i64> {
         self.check("set_wording")?;
-        self.inner
-            .set_wording(capability, key, words, generation, actor, at)
+        StateFault::or_raise(
+            self.inner
+                .set_wording(capability, key, words, generation, actor, at),
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -393,8 +404,15 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<(Value, i64)> {
         self.check("add_rule")?;
-        self.inner
-            .add_rule(tag, status_from, status_to, category, generation, actor, at)
+        StateFault::or_raise(self.inner.add_rule(
+            tag,
+            status_from,
+            status_to,
+            category,
+            generation,
+            actor,
+            at,
+        ))
     }
 
     fn remove_rule(
@@ -405,26 +423,26 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<i64> {
         self.check("remove_rule")?;
-        self.inner.remove_rule(rule, generation, actor, at)
+        StateFault::or_raise(self.inner.remove_rule(rule, generation, actor, at))
     }
 
     fn rules(&self) -> StateResult<Vec<Value>> {
         self.check("rules")?;
-        self.inner.rules()
+        StateFault::or_raise(self.inner.rules())
     }
 
     fn rule_hits(&self, since: f64) -> StateResult<Vec<(Value, i64)>> {
         self.check("rule_hits")?;
-        self.inner.rule_hits(since)
+        StateFault::or_raise(self.inner.rule_hits(since))
     }
 
     fn failure_samples(&self, since: f64) -> StateResult<Vec<Value>> {
         self.check("failure_samples")?;
-        self.inner.failure_samples(since)
+        StateFault::or_raise(self.inner.failure_samples(since))
     }
 
-    fn aggregated(&self, samples: &[Value]) -> Value {
-        self.inner.aggregated(samples)
+    fn aggregated(&self, samples: &[Value]) -> StateResult<Value> {
+        StateFault::or_raise(self.inner.aggregated(samples))
     }
 
     fn tag_is_valid(&self, tag: &str) -> bool {
