@@ -4,7 +4,9 @@ use crate::{
     bridge::{Answer, Call},
     data::Data,
     display::{Words, object, text, yes},
-    page::{Ask, Effect, Installation, Key, Message, Page, ResultOf, VersionFact, View, Work},
+    page::{
+        Ask, Effect, Installation, Key, Message, Page, ResultOf, Setup, VersionFact, View, Work,
+    },
     prompts,
 };
 use car_machine::json::{self, Map, Value};
@@ -69,6 +71,10 @@ pub(crate) trait Pane {
         skin: &Skin,
     ) -> Drawn<Dialog>;
     fn turn(&mut self, t: &mut Turn<'_>);
+    /// What comes next is the setup window's, not a dialog of its own.
+    fn setup(&mut self) -> Option<Setup> {
+        None
+    }
     fn after(&mut self) -> Option<crate::versions::After> {
         None
     }
@@ -90,7 +96,6 @@ struct Active {
 // for a previous read of the same kind to finish on the shared pipe.
 #[derive(Default)]
 struct Tools {
-    takeover: bool,
     rendered: Option<Dialog>,
     active: Option<Active>,
     reading: std::collections::HashMap<Key, bool>,
@@ -279,9 +284,6 @@ impl Page for Tools {
     fn working(&self) -> bool {
         self.installation() != Installation::Idle
     }
-    fn dismiss_finish(&mut self) {
-        self.takeover = self.installation() == Installation::Finished;
-    }
     fn build(&mut self, _: &mut View<'_>) {}
     fn render(
         &mut self,
@@ -314,21 +316,17 @@ impl Page for Tools {
                 for live in self.reading.values_mut() {
                     *live = false
                 }
-                if std::mem::take(&mut self.takeover) {
-                    out.push(Effect::Version(VersionFact::Restore));
-                    return;
-                }
                 let before = active.pane.borrow().installation();
                 active.pane.borrow_mut().finish(a, d, out);
                 let now = active.pane.borrow().installation();
                 if now == Installation::Running && before == Installation::Idle {
                     out.push(Effect::Version(VersionFact::Installing));
                 }
+                if now == Installation::Idle && crate::versions::take_close() {
+                    out.push(Effect::Close);
+                    return;
+                }
                 if now == Installation::Idle && before != Installation::Idle {
-                    if crate::versions::take_close() {
-                        out.push(Effect::Finish(crate::page::Finish::HandedOver));
-                        return;
-                    }
                     out.push(Effect::Version(VersionFact::Restore));
                 }
                 if let Some(after) = active.pane.borrow_mut().after() {
@@ -344,12 +342,16 @@ impl Page for Tools {
                 }
                 if active.pane.borrow().reopen() {
                     let pane = active.pane.clone();
-                    out.push(Effect::Ask(
-                        key,
-                        Ask::Dialog(Box::new(move |s, m, r, skin| {
-                            pane.borrow_mut().build(s, m, r, skin)
-                        })),
-                    ));
+                    let setup = pane.borrow_mut().setup();
+                    out.push(match setup {
+                        Some(setup) => Effect::Setup(key, setup),
+                        None => Effect::Ask(
+                            key,
+                            Ask::Dialog(Box::new(move |s, m, r, skin| {
+                                pane.borrow_mut().build(s, m, r, skin)
+                            })),
+                        ),
+                    });
                     self.active = Some(Active {
                         tag: key,
                         pane: active.pane,
@@ -380,17 +382,10 @@ impl Page for Tools {
         let Some(active) = self.active.as_mut().filter(|x| x.tag == key) else {
             return;
         };
-        if self.takeover {
-            if let Some(close) = s.with_dialog(|d| d.close) {
-                s.press(close)
-            }
-            return;
-        }
         let Some(handle) = s.with_window(|w| w.number()) else {
             return;
         };
         let mut cursor = None;
-        let mut progress = None;
         let close = s
             .with_dialog(|dialog| {
                 let mut clip = System(handle);
@@ -410,11 +405,9 @@ impl Page for Tools {
                     saving: &mut self.saving,
                     close: false,
                     cursor: None,
-                    progress: None,
                 };
                 active.pane.borrow_mut().turn(&mut t);
                 cursor = t.cursor;
-                progress = t.progress;
                 if t.close {
                     Some(t.dialog.close)
                 } else if t.click.is_some()
@@ -428,9 +421,6 @@ impl Page for Tools {
             .flatten();
         if let Some(c) = cursor {
             s.with_window(|w| w.set_cursor(c));
-        }
-        if let Some(f) = progress {
-            s.advance(s.ticket, f)
         }
         if let Some(id) = close {
             s.press(id)

@@ -1,20 +1,19 @@
-//! Install another version. Each dialog owns one receiver. An answer can
-//! advance only the particular phase that asked for it.
+//! Install another version: the list and the question before it, and what is said after. The install itself runs in the
+//! setup window, which the shell shows over this one. An answer can advance only the particular phase that asked for it.
 mod parse;
-mod progress;
 mod render;
 pub(crate) use render::recorded;
 mod runner;
-mod setup;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod words;
 
 use crate::{
+    bootstrap::{End, Output, Request, page},
     data::Data,
     display::{Words, yes},
     hero::word,
-    page::{Effect, ResultOf},
+    page::{Effect, Ended, ResultOf, Setup},
     prompts,
     tools::{Pane, form::*, table::Table},
 };
@@ -29,8 +28,8 @@ use car_ui::{
     tree::{Change, Room},
 };
 use parse::{Catalog, Failure, Outcome, Pick, Release};
-use runner::{End, Event, Installed, Output, Request, Runner};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use runner::{Installed, Runner};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 pub(crate) use words::After;
 
 // The shell owns the Dashboard's lifetime. It consumes a successful
@@ -42,11 +41,6 @@ pub fn take_close() -> bool {
     CLOSE.take()
 }
 
-fn page(d: &Data) -> Option<String> {
-    (d.page != "overview"
-        && (crate::reopen::page(&d.page) || d.extra_pages.contains(&d.page.as_str())))
-    .then(|| d.page.clone())
-}
 pub(crate) fn open(locale: &str, d: &Data, out: &mut Vec<Effect>) -> Option<Versions> {
     if !d.busy.update() {
         return None;
@@ -135,7 +129,6 @@ enum Phase {
     Listing,
     Confirm,
     Installing,
-    Finished,
     Converted,
     Closed,
 }
@@ -143,8 +136,12 @@ pub(crate) struct Versions {
     locale: String,
     runner: Box<dyn Runner>,
     phase: Phase,
+    /// The list, once it was asked for.
+    rx: Option<Receiver<Output>>,
+    asked: bool,
+    /// The confirmed pick, until the shell takes it.
     request: Option<Request>,
-    rx: Option<Receiver<Event>>,
+    run: Option<Receiver<(Pick, Output)>>,
     picker: Option<Picker>,
     catalog: Option<Catalog>,
     chosen: Option<usize>,
@@ -152,8 +149,8 @@ pub(crate) struct Versions {
     accounts: bool,
     observe: bool,
     before: Option<(String, String)>,
-    run: progress::Run,
     result: Option<(Pick, Output)>,
+    ended: Option<Ended>,
     after: Option<After>,
 }
 impl Versions {
@@ -162,8 +159,10 @@ impl Versions {
             locale: locale.into(),
             runner,
             phase: Phase::Listing,
-            request: Some(Request::listing()),
             rx: None,
+            asked: false,
+            request: None,
+            run: None,
             picker: None,
             catalog: None,
             chosen: None,
@@ -171,8 +170,8 @@ impl Versions {
             accounts: false,
             observe: false,
             before: None,
-            run: progress::Run::default(),
             result: None,
+            ended: None,
             after: None,
         }
     }
@@ -311,17 +310,11 @@ impl Versions {
         )
     }
     fn receive(&mut self) -> Option<Output> {
-        let rx = self.rx.as_ref()?;
-        // Yield to input even if the child is still printing.
-        for _ in 0..128 {
-            match rx.try_recv() {
-                Ok(Event::Line(line)) => self.run.line(&line),
-                Ok(Event::End(output)) => return Some(output),
-                Err(TryRecvError::Disconnected) => return Some(Output::default()),
-                Err(TryRecvError::Empty) => break,
-            }
+        match self.rx.as_ref()?.try_recv() {
+            Ok(output) => Some(output),
+            Err(TryRecvError::Disconnected) => Some(Output::default()),
+            Err(TryRecvError::Empty) => None,
         }
-        None
     }
     fn choose(&mut self, t: &mut Turn<'_>, output: Option<Output>) {
         let p = self.picker.as_mut().unwrap();
@@ -370,32 +363,11 @@ impl Versions {
             }
         }
     }
-    fn ended(&mut self, output: Output) {
-        let expected = &self.selected().unwrap().package;
-        let done = match output.end {
-            End::Done(n) => parse::pick(&output.printed, n, expected),
-            End::Running => Pick {
-                outcome: Outcome::Running,
-                code: -2,
-                converted: None,
-            },
-            End::Incomplete | End::Failed => Pick {
-                outcome: if output.end == End::Incomplete {
-                    Outcome::Incomplete
-                } else {
-                    Outcome::Failed
-                },
-                code: -1,
-                converted: None,
-            },
-        };
-        self.result = Some((done, output))
-    }
-    fn report(&mut self, d: &Data, out: &mut Vec<Effect>) {
+    fn report(&mut self, ended: Ended, d: &Data, out: &mut Vec<Effect>) {
         let (pick, answer) = self.result.take().unwrap();
         match pick.outcome {
             Outcome::Installed => {
-                if self.runner.has_dashboard() && self.runner.open_dashboard(page(d).as_deref()) {
+                if ended.dashboard && self.runner.open_dashboard(page(d).as_deref()) {
                     CLOSE.set(true);
                     return;
                 }
@@ -412,11 +384,64 @@ impl Versions {
                     locale: &self.locale,
                     data: d,
                 };
-                let why = words::failure(&w, &pick, &answer.printed, &answer.errors, &self.run.log);
+                let why = words::failure(&w, &pick, &answer.printed, &answer.errors, &ended.log);
                 out.push(prompts::say(&self.locale, "report", why, None));
                 out.push(Effect::AfterChange);
             }
         }
+    }
+    /// The setup window has closed.
+    fn installed(&mut self, answer: ResultOf, d: &Data, out: &mut Vec<Effect>) {
+        let ResultOf::Setup(ended) = answer else {
+            // It could not be shown, so nothing was started.
+            let why = words::headline(-1);
+            out.push(prompts::say(
+                &self.locale,
+                "report",
+                word(&self.locale, why),
+                None,
+            ));
+            return;
+        };
+        if ended.taken {
+            return;
+        }
+        self.result = self.run.take().and_then(|run| run.try_recv().ok());
+        match &self.result {
+            Some((pick, _))
+                if pick.outcome == Outcome::Installed
+                    && pick.converted.is_some()
+                    && ended.dashboard
+                    && self.runner.has_dashboard() =>
+            {
+                self.ended = Some(ended);
+                self.phase = Phase::Converted;
+            }
+            Some(_) => self.report(ended, d, out),
+            None => {
+                out.push(prompts::say(
+                    &self.locale,
+                    "report",
+                    word(&self.locale, "diag.update_running"),
+                    None,
+                ));
+                out.push(Effect::AfterChange);
+            }
+        }
+    }
+}
+/// What the bootstrap's run came to, held to the release that was confirmed.
+fn judge(output: &Output, expected: &parse::Package) -> Pick {
+    let ended = |outcome, code| Pick {
+        outcome,
+        code,
+        converted: None,
+    };
+    match output.end {
+        End::Done(code) => parse::pick(&output.printed, code, expected),
+        End::Running => ended(Outcome::Running, car_installer::STILL_RUNNING),
+        End::Incomplete => ended(Outcome::Incomplete, car_installer::NOT_STARTED),
+        End::Failed => ended(Outcome::Failed, car_installer::NOT_STARTED),
     }
 }
 
@@ -425,7 +450,6 @@ impl Pane for Versions {
         use crate::page::Installation::*;
         match self.phase {
             Phase::Installing => Running,
-            Phase::Finished | Phase::Converted => Finished,
             _ => Idle,
         }
     }
@@ -439,23 +463,6 @@ impl Pane for Versions {
         match self.phase {
             Phase::Listing => self.listing(setter, m, room, skin),
             Phase::Confirm => self.confirm(setter, m, room, skin),
-            Phase::Installing | Phase::Finished => {
-                let data = Data::default();
-                let w = Words {
-                    locale: &self.locale,
-                    data: &data,
-                };
-                let done = self.result.as_ref().map(|(p, _)| {
-                    (
-                        p.code,
-                        self.catalog.as_ref().unwrap().rows[self.chosen.unwrap()]
-                            .package
-                            .version
-                            .as_str(),
-                    )
-                });
-                self.run.build(&w, setter, m, room, skin, done)
-            }
             Phase::Converted => {
                 let data = Data::default();
                 let w = Words {
@@ -476,36 +483,52 @@ impl Pane for Versions {
                     skin,
                 )
             }
-            Phase::Closed => unreachable!(),
+            // The setup window is the shell's to build.
+            Phase::Installing | Phase::Closed => unreachable!(),
         }
     }
     fn turn(&mut self, t: &mut Turn<'_>) {
-        if let Some(request) = self.request.take() {
+        if self.phase != Phase::Listing {
+            return;
+        }
+        if !std::mem::replace(&mut self.asked, true) {
             if let Some(p) = &self.picker {
                 p.wait(t, true)
             }
-            self.rx = Some(self.runner.begin(request));
+            self.rx = Some(self.runner.listing());
         }
         let output = self.receive();
         if output.is_some() {
             self.rx = None
         }
-        match self.phase {
-            Phase::Listing => self.choose(t, output),
-            Phase::Installing | Phase::Finished => {
-                self.run.turn(t, &self.locale);
-                if let Some(output) = output {
-                    self.ended(output);
-                    t.progress = Some(1.)
-                }
-            }
-            _ => {}
-        }
+        self.choose(t, output)
+    }
+    fn setup(&mut self) -> Option<Setup> {
+        let request = self.request.take()?;
+        let package = self.selected()?.package.clone();
+        let install = self.runner.install(request);
+        let (tx, rx) = mpsc::channel();
+        self.run = Some(rx);
+        Some(Setup::new(
+            &self.runner.root(),
+            &package.version.clone(),
+            car_installer::Edition::named(&package.edition),
+            move |window| {
+                let output = install(window);
+                let pick = judge(&output, &package);
+                let code = pick.code;
+                let _ = tx.send((pick, output));
+                code
+            },
+        ))
     }
     fn finish(&mut self, answer: ResultOf, d: &Data, out: &mut Vec<Effect>) {
         self.rx = None;
         self.picker = None;
         let phase = std::mem::replace(&mut self.phase, Phase::Closed);
+        if phase == Phase::Installing {
+            return self.installed(answer, d, out);
+        }
         let ResultOf::Dialog(action, checked) = answer else {
             return;
         };
@@ -531,35 +554,15 @@ impl Pane for Versions {
                 self.before = d
                     .dashboard_status()
                     .and_then(|s| words::watcher(s.as_map()));
-                let page = page(d);
-                self.request = Some(Request { flags, page });
+                self.request = Some(Request {
+                    flags,
+                    page: page(d),
+                });
                 self.phase = Phase::Installing;
             }
-            Phase::Installing if action == dialog::Outcome::Done && self.result.is_some() => {
-                if self.result.as_ref().unwrap().0.outcome == Outcome::Handover {
-                    self.report(d, out)
-                } else {
-                    self.phase = Phase::Finished
-                }
-            }
-            Phase::Finished
-                if self.result.as_ref().is_some_and(|(p, _)| {
-                    p.outcome == Outcome::Installed
-                        && p.converted.is_some()
-                        && self.runner.has_dashboard()
-                }) =>
-            {
-                self.phase = Phase::Converted;
-            }
-            Phase::Finished | Phase::Converted => self.report(d, out),
-            Phase::Installing => {
-                out.push(prompts::say(
-                    &self.locale,
-                    "report",
-                    word(&self.locale, "diag.update_running"),
-                    None,
-                ));
-                out.push(Effect::AfterChange);
+            Phase::Converted => {
+                let ended = self.ended.take().unwrap_or_default();
+                self.report(ended, d, out)
             }
             _ => {}
         }

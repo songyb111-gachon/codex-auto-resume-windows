@@ -3,7 +3,6 @@
 use crate::display::Words;
 use std::collections::HashSet;
 
-pub(super) const DELETE_SINCE: &str = "0.6.22-beta";
 const RETURN_SINCE: &str = "0.6.11-beta.2";
 
 pub(super) fn version(s: &str) -> Option<[u32; 5]> {
@@ -89,7 +88,7 @@ impl Release {
         accounts
             && self.has("edition")
             && self.package.edition == "standard"
-            && version(&self.package.version) >= version(DELETE_SINCE)
+            && version(&self.package.version) >= version(car_installer::DELETE_SINCE)
     }
     pub fn flags(&self, delete: bool) -> Option<Vec<String>> {
         if !self.offered() {

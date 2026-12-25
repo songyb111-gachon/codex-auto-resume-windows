@@ -1,7 +1,8 @@
-//! The program loop and the owned variant used by the Dashboard.
+//! The setup window at work: a program of its own (`present`), or over the Dashboard, whose loop turns it (`Live`).
 use crate::{
     Flow, Shortcut,
     carrier::{self, Carried},
+    dashboard,
     input::Response,
     look::{self, Look},
     native::Native,
@@ -10,14 +11,13 @@ use crate::{
 };
 use car_platform::{
     cmdline, kernel,
-    spawn::{Spawn, SystemStarter},
     ui::{
         Drawn, desktop,
         dpi::PerMonitor,
         installer,
         r#loop::{self as events, Going, Until},
         peer,
-        screen::Screens,
+        screen::{Monitor, Screens},
         taskbar,
         window::{
             Event, Id, Receiver, Show, Window as Handle,
@@ -30,13 +30,11 @@ use std::{
     cell::RefCell,
     collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
-    path::{Path, PathBuf},
+    path::PathBuf,
     rc::Rc,
     sync::mpsc,
     time::{Duration, Instant},
 };
-
-const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
 
 fn relaunch(
     inside: bool,
@@ -76,13 +74,13 @@ pub fn setup(archive: Carried<'static>, args: Vec<String>, outside: bool) -> i32
     if flow.upgrade() && flow.mode == crate::Mode::Install && !flow.maintaining {
         flow.notes = zip.notes(words.0);
     }
-    let result = present(Window::new(flow, words), None, move |answered, updates| {
+    let result = present(Window::new(flow, words), move |answered, updates| {
         archive.logged(&answered.switches(&refs(&args)), &mut |d| updates.tell(d))
     });
     match result {
         Ok(done) => {
             if done.dashboard {
-                open_dashboard(&root)
+                dashboard::open(&root, None);
             }
             done.code.unwrap_or(crate::CANCELLED)
         }
@@ -92,9 +90,6 @@ pub fn setup(archive: Carried<'static>, args: Vec<String>, outside: bool) -> i32
 
 fn refs(words: &[String]) -> Vec<&str> {
     words.iter().map(String::as_str).collect()
-}
-fn once(there: bool, hand: impl FnOnce() -> bool, starting: impl FnOnce() -> bool) -> bool {
-    there && !hand() && !starting()
 }
 #[test]
 fn a_live_packaged_ancestor_relaunches_the_window_once() {
@@ -133,29 +128,6 @@ fn a_live_packaged_ancestor_relaunches_the_window_once() {
             }),
             allowed
         );
-    }
-}
-
-#[test]
-fn dashboard_is_started_only_when_neither_open_nor_starting() {
-    assert!(!once(false, || panic!(), || panic!()));
-    assert!(!once(true, || true, || panic!()));
-    assert!(!once(true, || false, || true));
-    assert!(once(true, || false, || false));
-}
-fn open_dashboard(home: &Path) {
-    let exe = home.join(DASHBOARD);
-    let Some(name) = exe.to_str() else { return };
-    if !once(
-        exe.is_file(),
-        || peer::to_an_open_one(name, None, None),
-        || peer::runs_already(name),
-    ) {
-        return;
-    }
-    let start = Spawn::new([name]).with_program_quoted().with_cwd(home);
-    if let Ok(child) = SystemStarter.launch(&start) {
-        installer::allow_foreground(child.id())
     }
 }
 
@@ -245,7 +217,7 @@ impl Follow {
         }
         self.last = Some(now);
         let next = if running {
-            peer::shown_from(folder, DASHBOARD)
+            peer::shown_from(folder, dashboard::PROGRAM)
         } else {
             None
         };
@@ -263,14 +235,15 @@ impl Follow {
     }
 }
 
-struct Session<F> {
-    task: Option<F>,
+type Work = Box<dyn FnOnce(Flow, &Updates) -> i32 + Send>;
+struct Session {
+    task: Option<Work>,
     send: mpsc::Sender<Message>,
     answer: Option<mpsc::Sender<bool>>,
     root: PathBuf,
     run: Run,
 }
-impl<F: FnOnce(Flow, &Updates) -> i32 + Send + 'static> Session<F> {
+impl Session {
     fn effect(&mut self, n: &mut Native, effect: Effect) {
         match effect {
             Effect::Start => {
@@ -401,101 +374,168 @@ fn mouse(scale: f32) -> Clicks {
     }
 }
 pub struct Finished {
+    /// The run's code, or nothing where the window closed before one: put off, or the session ended.
     pub code: Option<i32>,
     pub dashboard: bool,
+    pub log: String,
 }
 
-pub fn present(
-    mut window: Window,
-    owner: Option<&Handle>,
-    work: impl FnOnce(Flow, &Updates) -> i32 + Send + 'static,
-) -> Drawn<Finished> {
-    let _aware = PerMonitor::enter();
-    let screens = Screens::now();
-    let bounds = owner.map(Handle::place).unwrap_or_else(desktop::pointer);
-    let Some(monitor) = screens.of(bounds) else {
-        return Ok(Finished {
-            code: Some(crate::NOT_STARTED),
-            dashboard: false,
+/// The Dashboard under its own setup window: that window's owner, held while it is up, and how it is drawn now.
+pub struct Over<'a> {
+    pub window: &'a Handle,
+    pub theme: car_ui::theme::Theme,
+    pub motion: car_ui::clock::Motion,
+    /// Windows' text size, as far as the Dashboard took it.
+    pub text: f32,
+}
+enum Dress {
+    Installed(Look),
+    Over(car_ui::theme::Theme, car_ui::clock::Motion, f32),
+}
+impl Dress {
+    fn on(&self, m: &Monitor) -> (car_ui::theme::Theme, car_ui::clock::Motion, f32) {
+        match self {
+            Self::Installed(look) => look.display(m),
+            Self::Over(theme, motion, text) => (theme.clone(), *motion, m.dpi.scale() * text),
+        }
+    }
+}
+
+/// The window while it is up. `turn` is one pass of whichever loop owns the thread. The owner is let go first, so that
+/// Windows activates it rather than another program's window, and the icons outlive the window that shows them.
+pub struct Live {
+    held: Option<Box<dyn std::any::Any>>,
+    native: Native,
+    _icons: Option<(taskbar::Icon, taskbar::Icon)>,
+    watch: Rc<installer::Watch>,
+    mail: Rc<RefCell<Mail>>,
+    parent: Rc<Parent>,
+    dress: Dress,
+    clicks: Clicks,
+    session: Session,
+    receive: mpsc::Receiver<Message>,
+    follow: Follow,
+    start: Instant,
+}
+impl Live {
+    /// Shown, and its run begun where it begins by itself. Nothing where there is no screen to show it on.
+    pub fn open(
+        mut window: Window,
+        over: Option<&Over<'_>>,
+        work: impl FnOnce(Flow, &Updates) -> i32 + Send + 'static,
+    ) -> Drawn<Option<Self>> {
+        let owner = over.map(|o| o.window);
+        let bounds = owner.map(Handle::place).unwrap_or_else(desktop::pointer);
+        let screens = Screens::now();
+        let Some(monitor) = screens.of(bounds) else {
+            return Ok(None);
+        };
+        let root = PathBuf::from(&window.flow.facts.home);
+        let dress = match over {
+            Some(o) => Dress::Over(o.theme.clone(), o.motion, o.text),
+            None => Dress::Installed(Look::read(&root)),
+        };
+        let (theme, motion, scale) = dress.on(monitor);
+        let mail = Rc::new(RefCell::new(Mail::default()));
+        let icons = taskbar::Icon::installed(&root.join("codex-auto-resume.ico"));
+        let parent = Rc::new(Parent::default());
+        window.modal = owner.is_some();
+        let held = owner.map(|o| {
+            let observer: Rc<dyn Observer> = parent.clone();
+            o.observe(&observer, true);
+            Box::new(o.hold_input()) as Box<dyn std::any::Any>
         });
-    };
-    let root = PathBuf::from(&window.flow.facts.home);
-    let look = Look::read(&root);
-    let (theme, motion, scale) = look.display(monitor);
-    let mut clicks = mouse(scale);
-    let mail = Rc::new(RefCell::new(Mail::default()));
-    let icons = taskbar::Icon::installed(&root.join("codex-auto-resume.ico"));
-    let parent = Rc::new(Parent::default());
-    let observer: Rc<dyn Observer> = parent.clone();
-    window.modal = owner.is_some();
-    let _held = owner.map(|o| {
-        o.observe(&observer, true);
-        o.hold_input()
-    });
-    let mut native = Native::prepare_for(
-        window,
-        &mail,
-        theme,
-        scale,
-        monitor.work,
-        motion,
-        (icons.as_ref(), owner),
-    )?;
-    let n = &mut native;
-    let watch = installer::Watch::attach(&n.handle);
-    let (send, receive) = mpsc::channel();
-    let mut session = Session {
-        task: Some(work),
-        send,
-        answer: None,
-        root,
-        run: Run::default(),
-    };
-    let mut follow = Follow::default();
-    let start = Instant::now();
-    let initial = n.show()?;
-    session.effect(n, initial);
-    n.handle.come_forward();
-    loop {
-        let s = n.scene.borrow();
-        if s.window.closed {
-            return Ok(Finished {
-                code: s.window.code,
-                dashboard: s.window.open_dashboard(),
-            });
+        let native = Native::prepare_for(
+            window,
+            &mail,
+            theme,
+            scale,
+            monitor.work,
+            motion,
+            (icons.as_ref(), owner),
+        )?;
+        let watch = installer::Watch::attach(&native.handle);
+        let (send, receive) = mpsc::channel();
+        let mut live = Self {
+            held,
+            native,
+            _icons: icons,
+            watch,
+            mail,
+            parent,
+            dress,
+            clicks: mouse(scale),
+            session: Session {
+                task: Some(Box::new(work)),
+                send,
+                answer: None,
+                root,
+                run: Run::default(),
+            },
+            receive,
+            follow: Follow::default(),
+            start: Instant::now(),
+        };
+        let initial = live.native.show()?;
+        live.session.effect(&mut live.native, initial);
+        live.native.handle.come_forward();
+        live.keep();
+        Ok(Some(live))
+    }
+    fn keep(&self) {
+        let s = self.native.scene.borrow();
+        self.watch
+            .keep_visible(s.window.running() || s.window.modal);
+    }
+    /// InstallerWindow.OwnRunEnded: the finished page is all that stands.
+    pub fn ended(&self) -> bool {
+        let s = self.native.scene.borrow();
+        !s.window.running() && s.window.code.is_some()
+    }
+    /// Closes that finished page, as another installation asks of the Dashboard. A run is never closed.
+    pub fn dismiss(&mut self) {
+        if self.ended() {
+            self.native.deliver(|w, _| w.close(Close::User));
         }
-        watch.keep_visible(s.window.running() || s.window.modal);
-        drop(s);
-        if let Going::Over(code) = events::pump() {
-            if owner.is_some() {
-                events::stop(code)
-            }
-            return Ok(Finished {
-                code: Some(code),
-                dashboard: false,
-            });
+    }
+    /// How long the thread may rest where nothing else wakes it.
+    pub fn rest(&self) -> Until<'static> {
+        let s = self.native.scene.borrow();
+        let wait = if s.window.running() {
+            crate::runner::HEAR_INTERVAL
+        } else {
+            Duration::from_millis(250)
+        };
+        match s.clock.take_pace() {
+            Pace::Frame => Until::Frame(&[]),
+            Pace::Breath => Until::Time(wait.min(car_ui::clock::BREATH)),
+            Pace::Still => Until::Time(wait),
         }
-        for why in parent.0.take() {
+    }
+    /// One pass, after the thread's messages were pumped. The window is gone from the screen once it answers.
+    pub fn turn(&mut self) -> Drawn<Option<Finished>> {
+        let n = &mut self.native;
+        for why in self.parent.0.take() {
             n.deliver(|w, _| w.close(why));
         }
-        let now = start.elapsed();
+        let now = self.start.elapsed();
         n.tick(now);
-        let batch = std::mem::take(&mut mail.borrow_mut().0);
+        let batch = std::mem::take(&mut self.mail.borrow_mut().0);
         for event in batch {
             if matches!(event, Event::Close) {
-                let why = match watch.take() {
+                let why = match self.watch.take() {
                     installer::Close::User => Close::User,
                     installer::Close::TaskManager => Close::TaskManager,
                     installer::Close::Owner => Close::Owner,
                 };
                 let effect = n.deliver(|w, _| w.close(why));
-                session.effect(n, effect);
+                self.session.effect(n, effect);
                 continue;
             }
             if matches!(event, Event::Scaled(_) | Event::Around(_))
                 && let Some(m) = Screens::now().of(n.handle.place())
             {
-                let (theme, motion, scale) = look.display(m);
+                let (theme, motion, scale) = self.dress.on(m);
                 {
                     let mut scene = n.scene.borrow_mut();
                     scene.clock.set_motion(motion);
@@ -508,37 +548,60 @@ pub fn present(
                         scene.skin.set_theme(theme);
                     }
                 }
-                clicks = mouse(scale);
+                self.clicks = mouse(scale);
                 n.refit(scale, m.work);
             }
-            let response = n.event(&event, &clicks)?;
-            session.respond(n, response, Some(&event))?;
+            let response = n.event(&event, &self.clicks)?;
+            self.session.respond(n, response, Some(&event))?;
         }
         for request in n.access.take_requests() {
             let response = n.request(request)?;
-            session.respond(n, response, None)?;
+            self.session.respond(n, response, None)?;
         }
-        session.turn(n, &receive);
-        follow.tick(n, now);
-        if n.scene.borrow().window.closed {
-            continue;
+        self.session.turn(n, &self.receive);
+        self.follow.tick(n, now);
+        self.keep();
+        let s = self.native.scene.borrow();
+        if s.window.closed {
+            let end = Finished {
+                code: s.window.code,
+                dashboard: s.window.open_dashboard(),
+                log: s.window.log.clone(),
+            };
+            drop(s);
+            self.held = None;
+            return Ok(Some(end));
         }
-        if n.handle.seen() {
-            n.paint()?;
-        }
-        let s = n.scene.borrow();
-        let wait = if s.window.running() {
-            crate::runner::HEAR_INTERVAL
-        } else {
-            Duration::from_millis(250)
-        };
-        let pace = s.clock.take_pace();
         drop(s);
-        events::rest(match pace {
-            Pace::Frame => Until::Frame(&[]),
-            Pace::Breath => Until::Time(wait.min(car_ui::clock::BREATH)),
-            Pace::Still => Until::Time(wait),
-        })
+        if self.native.handle.seen() {
+            self.native.paint()?;
+        }
+        Ok(None)
+    }
+}
+
+/// The window as a program of its own.
+pub fn present(
+    window: Window,
+    work: impl FnOnce(Flow, &Updates) -> i32 + Send + 'static,
+) -> Drawn<Finished> {
+    let _aware = PerMonitor::enter();
+    let over = |code| Finished {
+        code: Some(code),
+        dashboard: false,
+        log: String::new(),
+    };
+    let Some(mut live) = Live::open(window, None, work)? else {
+        return Ok(over(crate::NOT_STARTED));
+    };
+    loop {
+        if let Going::Over(code) = events::pump() {
+            return Ok(over(code));
+        }
+        if let Some(end) = live.turn()? {
+            return Ok(end);
+        }
+        events::rest(live.rest());
     }
 }
 

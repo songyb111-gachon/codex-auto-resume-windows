@@ -6,7 +6,8 @@ mod floating;
 mod input;
 mod preferences;
 mod replacement;
-pub mod update;
+mod setup;
+mod update;
 
 use crate::{
     bridge::{Answer, Client, Process},
@@ -15,7 +16,7 @@ use crate::{
     hero::Hero,
     plug::WindowPlug,
     reopen::{self, Request},
-    start::{self, Start, View},
+    start::{self, View},
 };
 use car_platform::{
     registry::WinRegistry,
@@ -185,6 +186,7 @@ fn open(
     window.set_caption(shell.header.caption.clone());
     surface.book.send(Message::Shown, &data);
     let mut dialogs = dialogs::Host::default();
+    let mut installs = setup::Host::default();
     let mut floats = floating::Floating::new(&window);
     let mut initial = Scene {
         providers: Default::default(),
@@ -251,7 +253,7 @@ fn open(
             return Ok(code);
         }
         if handoff.is_some() {
-            updates.poll(root, &mut surface.book, true, &data.page, String::new);
+            updates.poll(root, &mut surface.book, true, String::new);
         }
         if let Some(next) = handoff.as_mut() {
             match next.poll() {
@@ -275,7 +277,7 @@ fn open(
         // An external installer already waiting when Finish gets a click
         // must win before the pane attempts to start the new Dashboard.
         if surface.book.installation() == crate::page::Installation::Finished
-            && updates.poll(root, &mut surface.book, false, &data.page, || {
+            && updates.poll(root, &mut surface.book, false, || {
                 follow.record(&window, &state.borrow(), &data, plug)
             })
         {
@@ -290,6 +292,10 @@ fn open(
             monitor.work,
         )?;
         dialogs.edit_menu(&surface);
+        if !dialogs.active() {
+            let s = state.borrow();
+            installs.step(&window, &mut surface, &s.clock, factor, &data);
+        }
         let mut actions = vec![];
         let mut batch = std::mem::take(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();
@@ -297,6 +303,8 @@ fn open(
         batch.extend(floats.events(&window, window.dpi().scale()));
         for event in batch {
             match event {
+                // Not while its own run is up: the setup window was told, and says that it is still working.
+                Event::Close if installs.active() => {}
                 Event::Close | Event::EndSession => return Ok(0),
                 Event::Fault(_) => return Ok(1),
                 Event::Seen(seen) => {
@@ -482,7 +490,7 @@ fn open(
             capture(&window, &mail, on)
         }
         rebuild |= std::mem::take(&mut surface.book.rebuild);
-        if updates.poll(root, &mut surface.book, false, &data.page, || {
+        if updates.poll(root, &mut surface.book, false, || {
             follow.record(&window, &state.borrow(), &data, plug)
         }) {
             return Ok(0);
@@ -654,7 +662,12 @@ fn open(
         if let Some(remaining) = held.filter(|t| !t.is_zero()) {
             wait = wait.min(remaining)
         }
-        if floats.active() || dialogs.active() || !surface.book.dialogs.is_empty() {
+        if floats.active()
+            || dialogs.active()
+            || installs.active()
+            || !surface.book.dialogs.is_empty()
+            || surface.book.setup.is_some()
+        {
             wait = wait.min(Duration::from_millis(16));
         }
         if let Some(delay) = tip_wait.filter(|d| !d.is_zero()) {

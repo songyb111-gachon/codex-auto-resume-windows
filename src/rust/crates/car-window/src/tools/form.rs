@@ -152,7 +152,6 @@ pub(crate) struct Turn<'a> {
     pub saving: &'a mut bool,
     pub close: bool,
     pub cursor: Option<car_platform::ui::window::Cursor>,
-    pub progress: Option<f64>,
 }
 impl Turn<'_> {
     pub fn submit(&mut self, tag: Key, c: Call, work: Work) -> bool {

@@ -238,18 +238,6 @@ impl Lines {
     }
 }
 
-// Win32Exception.Message leaves off the numeric suffix and final stop.
-pub(crate) fn uninstall_error(error: &io::Error) -> String {
-    let text = error.to_string();
-    match error.raw_os_error() {
-        Some(code) => text
-            .strip_suffix(&format!(" (os error {code})"))
-            .unwrap_or(&text)
-            .trim_end_matches(|c: char| c <= ' ' || c == '.')
-            .to_owned(),
-        None => text,
-    }
-}
 pub(crate) fn uninstall(plan: &Spawn, out: &mut Output<'_>) -> i32 {
     uninstall_with(plan, out, &mut launch)
 }
@@ -257,7 +245,7 @@ fn uninstall_with(plan: &Spawn, out: &mut Output<'_>, start: &mut Launch<'_>) ->
     match pass(plan, Wait::Window, out, start) {
         Ok(code) => code,
         Err(SpawnError::Os(error)) => {
-            out.line(&uninstall_error(&error));
+            out.line(&crate::lines::windows(&error));
             crate::NOT_STARTED
         }
         Err(SpawnError::Timeout) => crate::NOT_STARTED,

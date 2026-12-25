@@ -1,23 +1,21 @@
-//! DashboardMaintenance. Questions and replies consume their tickets. The
-//! installer gets one separate consent after the verified download's notes.
+//! DashboardMaintenance. Questions and replies consume their tickets. An update runs in the setup window, which the shell
+//! shows over this one, and which asks once more with the verified download's notes.
 use crate::{
+    bootstrap::{self, Request},
     bridge::{Answer, Call, Mode},
     compat::{Compatibility, Supplements},
     display::{Words, object, text},
-    page::{Ask, Effect, Key, Message, ResultOf, Work},
+    page::{Ask, Effect, Ended, Key, Message, ResultOf, Setup, Work},
     prompts,
 };
 use car_machine::json::{self, Map, Options, Value};
 use car_platform::ui::desktop::{Native, Picked};
 use car_surface::wire::Reply;
-use car_ui::dialog::{Outcome, Session};
-use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use car_ui::dialog::Outcome;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 mod answer;
 mod dialogs;
-mod notes;
-mod progress;
-mod start;
 #[cfg(test)]
 mod tests;
 mod worker;
@@ -81,6 +79,7 @@ fn identity(m: &Map) -> Option<Identity> {
 struct Installing {
     before: Option<Identity>,
     version: String,
+    run: Receiver<Update>,
 }
 impl Installing {
     fn handover(&self, answer: &Answer) -> Key {
@@ -107,23 +106,24 @@ pub(crate) struct Maintenance {
     asking: Option<Key>,
     worker: Option<Receiver<Event>>,
     launch: Option<worker::Launch>,
+    /// Opens the installation's Dashboard on a page; a test's own.
+    dashboard: Option<fn(Option<&str>) -> bool>,
     repairing: bool,
     live: Option<Update>,
     offer: Option<Update>,
     installing: Option<Installing>,
-    notes: Option<Sender<bool>>,
-    waiting: bool,
-    progress: f64,
+    /// The setup window is up, or about to be.
+    shown: bool,
 }
 impl Maintenance {
     pub fn installing(&self) -> bool {
-        self.installing.is_some()
+        self.shown
     }
     pub fn working(&self) -> bool {
-        self.worker.is_some() || self.live.is_some()
+        self.worker.is_some() || self.live.is_some() || self.shown
     }
     pub fn busy(&self) -> bool {
-        self.worker.is_some() || self.live.is_some() || self.installing.is_some() || self.waiting
+        self.working() || self.installing.is_some()
     }
     pub fn blocks(&self) -> bool {
         self.busy() || self.asking.is_some()
@@ -139,13 +139,8 @@ impl Maintenance {
     fn begin(&mut self, job: Job, w: &Words<'_>) {
         self.repairing = job == Job::Repair;
         self.checking = job == Job::Check;
-        self.progress = 0.;
-        if !self.repairing {
-            self.fact(w.s(if self.checking {
-                "diag.update_asking"
-            } else {
-                "diag.update_installing"
-            }))
+        if self.checking {
+            self.fact(w.s("diag.update_asking"))
         }
         self.worker = Some(match self.launch {
             Some(fake) => fake(job),
@@ -187,7 +182,10 @@ impl Maintenance {
             Message::Press("action.check_updates") if w.data.busy.update() => {
                 self.begin(Job::Check, w)
             }
-            Message::Answered("install-wait", _) => self.waiting = false,
+            Message::Answered("install", answer) => {
+                self.shown = false;
+                self.ended(answer, w, compat, reads, out)
+            }
             Message::Answered(tag, result) if self.asking == Some(tag) => {
                 self.asking = None;
                 self.answered(tag, result, w, out)
@@ -224,7 +222,7 @@ impl Maintenance {
                     out.push(Effect::AfterChange)
                 }
             }
-            Message::Tick | Message::Shown if !self.waiting => self.poll(w, compat, reads, out),
+            Message::Tick | Message::Shown => self.poll(w, compat, reads, out),
             _ => {}
         }
     }
@@ -256,56 +254,91 @@ impl Maintenance {
                 if !w.data.busy.update() || refused(w, out) {
                     return;
                 }
-                let version = if preview {
+                let (version, request) = if preview {
                     let Some(v) = offer.preview else { return };
-                    v
+                    let request = Request::update(Some(&v), bootstrap::page(w.data));
+                    (v, request)
                 } else {
-                    offer.latest
+                    (offer.latest, Request::update(None, bootstrap::page(w.data)))
                 };
-                self.installing = Some(Installing {
-                    before: w.data.dashboard_status().and_then(|s| identity(s.as_map())),
-                    version: version.clone(),
-                });
-                self.begin(
-                    Job::Install {
-                        version,
-                        preview,
-                        locale: w.locale.to_string(),
-                    },
-                    w,
-                );
-                self.wait(w, out)
-            }
-            "notes" => {
-                if let Some(sender) = self.notes.take()
-                    && sender.send(yes).is_ok()
-                    && yes
-                {
-                    self.wait(w, out)
-                }
+                self.install(version, request, w, out)
             }
             _ => {}
         }
     }
-    fn wait(&mut self, w: &Words<'_>, out: &mut Vec<Effect>) {
-        self.waiting = true;
-        out.push(question(w, "install-wait", w.s("diag.update_installing")))
+    /// InstallUpdate, up to the window: who is watching now, the card, and the run that window's worker takes.
+    fn install(&mut self, version: String, request: Request, w: &Words<'_>, out: &mut Vec<Effect>) {
+        let Some(root) = bootstrap::home() else {
+            return;
+        };
+        let (tx, run) = mpsc::channel();
+        self.installing = Some(Installing {
+            before: w.data.dashboard_status().and_then(|s| identity(s.as_map())),
+            version: version.clone(),
+            run,
+        });
+        self.shown = true;
+        self.fact(w.s("diag.update_installing"));
+        let locale = w.locale.to_string();
+        let to = version.clone();
+        let here = root.clone();
+        out.push(Effect::Setup(
+            "install",
+            Setup::new(&root, &version, None, move |window| {
+                let result = worker::update(&here, &request, &to, &locale, window);
+                let code = result.ending();
+                let _ = tx.send(result);
+                code
+            }),
+        ))
     }
-    pub fn dialog(
+    /// InstallUpdate, once the window has closed.
+    fn ended(
         &mut self,
-        session: &Session,
+        answer: ResultOf,
         w: &Words<'_>,
         compat: &mut Compatibility,
         reads: &mut Supplements,
         out: &mut Vec<Effect>,
     ) {
-        self.poll(w, compat, reads, out);
-        if self.worker.is_none() || self.notes.is_some() {
-            // The completed download's modal gives way to Notes. Accepting
-            // starts the next modal on the same run and progress counter.
-            session.advance(session.ticket, 1.);
-        } else if self.progress > 0. {
-            session.advance(session.ticket, self.progress)
+        let Some(job) = &self.installing else { return };
+        let ResultOf::Setup(Ended {
+            dashboard, taken, ..
+        }) = answer
+        else {
+            // It could not be shown, so nothing was started: the release is still there to install.
+            let version = job.version.clone();
+            self.installing = None;
+            self.fact(w.field("diag.update_available", "version", &version));
+            return tell(w, w.s("installer.done.not_started"), out);
+        };
+        // Without a result the window closed before its run: the bootstrap may still be at work.
+        let result = job
+            .run
+            .try_recv()
+            .unwrap_or_else(|_| Update::other("running", String::new()));
+        // Closed for another installation, which this window answers now.
+        if taken || matches!(result.outcome, "later" | "handover-unfinished") {
+            self.installing = None;
+            return self.fact(result.fact(w));
+        }
+        let page = bootstrap::page(w.data);
+        if result.outcome == "handover"
+            || result.outcome == "installed" && dashboard && self.opened(page.as_deref())
+        {
+            let version = job.version.clone();
+            self.installing = None;
+            self.fact(w.field("diag.update_installed", "version", &version));
+            return out.push(Effect::Close);
+        }
+        self.checked(result, w, compat, reads, out)
+    }
+    fn opened(&self, page: Option<&str>) -> bool {
+        match self.dashboard {
+            Some(fake) => fake(page),
+            None => {
+                bootstrap::home().is_some_and(|root| car_installer::dashboard::open(&root, page))
+            }
         }
     }
     fn poll(
@@ -323,21 +356,6 @@ impl Maintenance {
                 Err(_) => Event::Checked(Update::other("failed", String::new())),
             };
             match event {
-                Event::Progress(at) => self.progress = at,
-                Event::Notes(body, sender) => {
-                    self.notes = Some(sender);
-                    self.ask(
-                        "notes",
-                        format!(
-                            "{}\r\n\r\n{}",
-                            w.s("installer.update.whats_new"),
-                            body.unwrap_or_else(|| w.s("installer.update.no_notes"))
-                        ),
-                        w,
-                        out,
-                    );
-                    break;
-                }
                 Event::Repaired(result) => {
                     self.worker = None;
                     self.repairing = false;
@@ -346,40 +364,37 @@ impl Maintenance {
                 }
                 Event::Checked(result) => {
                     self.worker = None;
-                    if self.installing.is_some()
-                        && matches!(result.outcome, "later" | "handover-unfinished" | "handover")
-                    {
-                        self.installing = None;
-                        if result.outcome == "handover-unfinished" {
-                            tell(w, result.installer_words(w), out)
-                        }
-                        if result.outcome == "handover" {
-                            self.fact(w.field("diag.update_installed", "version", &result.latest));
-                            out.push(Effect::Finish(crate::page::Finish::HandedOver))
-                        } else {
-                            self.fact(result.fact(w))
-                        }
-                    } else if result
-                        .compat
-                        .as_deref()
-                        .is_some_and(|s| s.starts_with("refreshed "))
-                    {
-                        self.live = Some(result);
-                        out.push(Effect::Call(
-                            "live",
-                            Call {
-                                argument: r#"{"live":true}"#.into(),
-                                mode: Mode::Once,
-                                ..Call::read("compatibility")
-                            },
-                            Work::Read,
-                        ))
-                    } else {
-                        self.finish(result, None, w, compat, reads, out)
-                    }
+                    self.checked(result, w, compat, reads, out)
                 }
             }
         }
+    }
+    /// The bootstrap's answer. One that refreshed the compatibility data is read back live before anything is said.
+    fn checked(
+        &mut self,
+        result: Update,
+        w: &Words<'_>,
+        compat: &mut Compatibility,
+        reads: &mut Supplements,
+        out: &mut Vec<Effect>,
+    ) {
+        if !result
+            .compat
+            .as_deref()
+            .is_some_and(|s| s.starts_with("refreshed "))
+        {
+            return self.finish(result, None, w, compat, reads, out);
+        }
+        self.live = Some(result);
+        out.push(Effect::Call(
+            "live",
+            Call {
+                argument: r#"{"live":true}"#.into(),
+                mode: Mode::Once,
+                ..Call::read("compatibility")
+            },
+            Work::Read,
+        ))
     }
     fn finish(
         &mut self,
@@ -401,8 +416,8 @@ impl Maintenance {
                 self.fact(w.field("diag.update_installed", "version", &job.version));
                 out.push(Effect::Call("installed", Call::read("status"), Work::Read))
             } else {
-                self.installing = None;
-                tell(w, result.installer_words(w), out)
+                // The setup window has said what happened, with its log.
+                self.installing = None
             }
         } else if result.outcome == "available" {
             let body = w

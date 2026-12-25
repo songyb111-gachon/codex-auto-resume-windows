@@ -1,4 +1,5 @@
 use super::*;
+use crate::bootstrap::tests::Window;
 use crate::tools::{
     table::{audit_list, place},
     tests::{Harness, build, checks, golden, matrix},
@@ -27,17 +28,44 @@ version: 0.6.2 advanced refused edition-first
 versions: listed 0.6.12-beta standard 0.6.13 v0.6.2 v0.6.11-alpha";
 const CHANGE: &str = "version: 0.6.22-beta standard offered older,prerelease,convert3,edition
 versions: listed 0.6.24 advanced - v0.6.2 v0.6.11-alpha";
-type Requests = Vec<(Request, Sender<Event>)>;
+type Requests = Vec<(Request, Sender<Output>)>;
 #[derive(Clone, Default)]
-struct Fake(Rc<RefCell<Requests>>);
+struct Fake {
+    listed: Rc<RefCell<Requests>>,
+    picked: Rc<RefCell<Vec<Request>>>,
+    /// What the next pick's bootstrap comes to.
+    run: Rc<RefCell<Option<Output>>>,
+    /// The pages the new Dashboard was asked for on, and whether it opens. None: it is not there.
+    opened: Rc<RefCell<Vec<String>>>,
+    opens: Option<bool>,
+}
 impl Runner for Fake {
+    fn root(&self) -> std::path::PathBuf {
+        r"D:\Example Folder".into()
+    }
     fn accounts(&self) -> bool {
         true
     }
-    fn begin(&self, r: Request) -> Receiver<Event> {
+    fn listing(&self) -> Receiver<Output> {
         let (tx, rx) = channel();
-        self.0.borrow_mut().push((r, tx));
+        self.listed.borrow_mut().push((Request::listing(), tx));
         rx
+    }
+    fn install(&self, request: Request) -> runner::Install {
+        self.picked.borrow_mut().push(request);
+        let output = self.run.take();
+        Box::new(move |window| {
+            window.line("Downloading v0.6.22-beta");
+            output.unwrap_or_default()
+        })
+    }
+    fn has_dashboard(&self) -> bool {
+        self.opens.is_some()
+    }
+    fn open_dashboard(&self, page: Option<&str>) -> bool {
+        let page = page.unwrap_or_default().to_owned();
+        self.opened.borrow_mut().push(page);
+        self.opens == Some(true)
     }
 }
 impl Fake {
@@ -45,17 +73,9 @@ impl Fake {
         Versions::new(locale, Box::new(self.clone()))
     }
     fn end(&self, code: i32, text: &str) {
-        self.0
-            .borrow()
-            .last()
-            .unwrap()
-            .1
-            .send(Event::End(Output {
-                end: End::Done(code),
-                printed: text.into(),
-                errors: String::new(),
-            }))
-            .unwrap();
+        let (_, tx) = self.listed.borrow_mut().pop().unwrap();
+        tx.send(done(End::Done(code), text)).unwrap();
+        self.listed.borrow_mut().push((Request::listing(), tx));
     }
     fn prepared(&self, h: &mut Harness) -> Versions {
         let mut p = self.new_picker("en");
@@ -69,6 +89,39 @@ impl Fake {
         p
     }
 }
+fn done(end: End, text: &str) -> Output {
+    Output {
+        end,
+        printed: text.into(),
+        errors: String::new(),
+    }
+}
+/// The confirmed pick as the shell runs it: the window's worker, then the window closed on its code.
+fn installed(p: &mut Versions, h: &mut Harness, dashboard: bool) -> i32 {
+    let setup = p.setup().unwrap();
+    assert!(p.setup().is_none() && p.installation() == crate::page::Installation::Running);
+    let code = (setup.work)(&Window::answering(true));
+    let ended = Ended {
+        code: Some(code),
+        dashboard,
+        ..Ended::default()
+    };
+    p.finish(ResultOf::Setup(ended), &h.data, &mut h.out);
+    assert!(p.installation() == crate::page::Installation::Idle);
+    code
+}
+/// A pick whose run has handed over, the window still to close.
+pub(crate) fn handed(h: &mut Harness) -> Versions {
+    let fake = Fake::default();
+    let mut p = fake.prepared(h);
+    p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+    *fake.run.borrow_mut() = Some(done(
+        End::Done(17),
+        "pick: offered older\npick: handover 0.6.22-beta standard 0",
+    ));
+    (p.setup().unwrap().work)(&Window::answering(true));
+    p
+}
 fn choose(h: &mut Harness, p: &mut Versions, d: &mut Dialog, i: usize) {
     let id = p.picker.as_ref().unwrap().table.id;
     let at = place(d, id, &h.input.clock);
@@ -80,14 +133,14 @@ fn choose(h: &mut Harness, p: &mut Versions, d: &mut Dialog, i: usize) {
     assert_eq!(p.chosen, Some(i));
 }
 #[test]
-fn picker_progress_confirmation_and_finish() {
+fn picker_and_confirmation() {
     matrix(|locale, setter, room, skin| {
         let mut h = Harness::default();
         let fake = Fake::default();
         let mut picker = fake.new_picker(locale);
         let m = crate::page::measure(setter, room);
         let mut d = picker.build(setter, m, room, skin).unwrap();
-        assert!(fake.0.borrow().is_empty());
+        assert!(fake.listed.borrow().is_empty());
         let mut issues = checks(&d, setter, skin);
         h.step(&mut picker, &mut d, 0, None, None);
         fake.end(0, LISTED);
@@ -104,18 +157,6 @@ fn picker_progress_confirmation_and_finish() {
         let d = picker.build(setter, m, room, skin).unwrap();
         assert_eq!(d.focus, d.cancel);
         issues.extend(checks(&d, setter, skin));
-        picker.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
-        let mut d = picker.build(setter, m, room, skin).unwrap();
-        issues.extend(checks(&d, setter, skin));
-        h.step(&mut picker, &mut d, 60, None, None);
-        picker.run.line("Downloading v0.6.11-alpha");
-        h.step(&mut picker, &mut d, 70, None, None);
-        issues.extend(checks(&d, setter, skin));
-        fake.end(15, "pick: refused state");
-        h.step(&mut picker, &mut d, 80, None, None);
-        picker.finish(ResultOf::Dialog(Action::Done, None), &h.data, &mut h.out);
-        let d = picker.build(setter, m, room, skin).unwrap();
-        issues.extend(checks(&d, setter, skin));
         issues
     });
 }
@@ -129,19 +170,14 @@ fn an_early_close_drops_only_its_listing_and_refusals_never_proceed() {
     assert!(d.default.is_none() && !d.stops().contains(&d.accept.unwrap()));
     h.step(&mut p, &mut d, 0, None, None);
     h.step(&mut p, &mut d, 35, None, None);
-    assert_eq!(fake.0.borrow().len(), 1);
-    assert_eq!(fake.0.borrow()[0].0.flags, ["-Versions"]);
+    assert_eq!(fake.listed.borrow().len(), 1);
+    assert_eq!(fake.listed.borrow()[0].0.flags, ["-Versions"]);
     p.finish(ResultOf::Dialog(Action::Cancel, None), &h.data, &mut h.out);
     assert!(!p.reopen());
     let mut p = fake.new_picker("en");
     let mut d = build(&mut p);
     h.step(&mut p, &mut d, 0, None, None);
-    assert!(
-        fake.0.borrow()[0]
-            .1
-            .send(Event::End(Output::default()))
-            .is_err()
-    );
+    assert!(fake.listed.borrow()[0].1.send(Output::default()).is_err());
     fake.end(0, LISTED);
     h.step(&mut p, &mut d, 10, None, None);
     for index in [2, 3, 5, 9, 10, 11, 12] {
@@ -150,10 +186,11 @@ fn an_early_close_drops_only_its_listing_and_refusals_never_proceed() {
     }
     p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
     assert!(!p.reopen() && h.out.is_empty());
-    assert_eq!(fake.0.borrow().len(), 2)
+    assert_eq!(fake.listed.borrow().len(), 2);
+    assert!(fake.picked.borrow().is_empty() && p.setup().is_none())
 }
 #[test]
-fn only_after_yes_a_single_pick_and_real_progress_to_the_finish() {
+fn only_after_yes_a_single_pick_in_the_setup_window() {
     let fake = Fake::default();
     let mut h = Harness::default();
     h.data.page = "diagnostics".into();
@@ -161,17 +198,21 @@ fn only_after_yes_a_single_pick_and_real_progress_to_the_finish() {
     let d = build(&mut p);
     assert_eq!(d.checked(), Some(false));
     assert_eq!(d.focus, d.cancel);
+    assert!(p.setup().is_none());
     p.finish(
         ResultOf::Dialog(Action::Accept, Some(true)),
         &h.data,
         &mut h.out,
     );
-    let mut d = build(&mut p);
-    assert!(d.progress.is_some());
-    let close = d.close;
-    assert!(!h.step(&mut p, &mut d, 0, Some(close), None));
+    *fake.run.borrow_mut() = Some(done(
+        End::Done(0),
+        "pick: offered older,prerelease,convert3,edition\npick: state converted 8 2 1 3 1\npick: installed 0.6.22-beta standard",
+    ));
+    let setup = p.setup().unwrap();
+    assert!(p.reopen() && p.setup().is_none());
+    let request = &fake.picked.borrow()[0];
     assert_eq!(
-        fake.0.borrow()[1].0.flags,
+        request.flags,
         [
             "-Pick",
             "0.6.22-beta",
@@ -181,26 +222,31 @@ fn only_after_yes_a_single_pick_and_real_progress_to_the_finish() {
             "-DeleteSavedAccounts"
         ]
     );
-    assert_eq!(fake.0.borrow()[1].0.page.as_deref(), Some("diagnostics"));
-    let line = |s: &str| fake.0.borrow()[1].1.send(Event::Line(s.into())).unwrap();
-    line("Downloading v0.6.22-beta");
-    line("progress: download 1/2");
-    h.step(&mut p, &mut d, 400, None, None);
-    assert!((p.run.at - 0.175).abs() < 1e-9);
-    assert!(!p.run.log.contains("progress:"));
-    assert!(!h.step(&mut p, &mut d, 500000, None, None));
-    assert!((p.run.at - 0.175).abs() < 1e-9);
-    fake.end(0,"pick: offered older,prerelease,convert3,edition\npick: state converted 8 2 1 3 1\npick: installed 0.6.22-beta standard");
-    h.step(&mut p, &mut d, 500200, None, None);
-    p.finish(ResultOf::Dialog(Action::Done, None), &h.data, &mut h.out);
-    let d = build(&mut p);
-    assert!(d.progress.is_none() && d.accept.is_some());
+    assert_eq!(request.page.as_deref(), Some("diagnostics"));
+    // An install of another version, never an update: it opens on its progress and asks nothing more.
+    let flow = &setup.flow;
+    assert!(flow.another && !flow.relay);
+    assert_eq!(
+        flow.pages(),
+        [car_installer::Page::Progress, car_installer::Page::Finish]
+    );
+    assert_eq!(flow.facts.version, "0.6.22-beta");
+    assert_eq!(flow.facts.edition, car_installer::Edition::Standard);
+    assert_eq!(flow.heading(), "installer.progress.another");
+    let window = Window::answering(true);
+    assert_eq!((setup.work)(&window), 0);
+    assert_eq!(window.heard(), ["Downloading v0.6.22-beta"]);
     assert!(p.after().is_none());
-    p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+    let ended = Ended {
+        code: Some(0),
+        dashboard: true,
+        ..Ended::default()
+    };
+    p.finish(ResultOf::Setup(ended), &h.data, &mut h.out);
     let a = p.after().unwrap();
     assert_eq!(a.converted, Some([8, 2, 1, 3, 1]));
     assert!(!p.reopen() && p.after().is_none() && h.out.is_empty());
-    assert_eq!(fake.0.borrow().len(), 2);
+    assert_eq!(fake.picked.borrow().len(), 1);
 }
 
 #[test]
@@ -214,7 +260,7 @@ fn not_now_managed_and_inside_never_start_a_pick() {
         &mut h.out,
     );
     assert!(!p.reopen() && h.out.is_empty());
-    assert_eq!(fake.0.borrow().len(), 1);
+    assert_eq!(fake.listed.borrow().len(), 1);
     h.data.busy.managed = true;
     assert!(open("en", &h.data, &mut h.out).is_none() && h.out.is_empty());
     h.data.busy.managed = false;
@@ -357,32 +403,6 @@ fn one_matching_terminal_answer_or_failure() {
     assert_eq!(pick("pick: unavailable", 12, package).outcome, Unavailable);
 }
 #[test]
-fn counted_progress_has_a_ceiling_and_keeps_the_step_that_earned_it() {
-    let mut run = progress::Run::default();
-    run.line("progress: download 2/2");
-    assert_eq!(run.at, 0.);
-    run.line("Downloading v0.6.22");
-    run.line("progress: download 2/2");
-    assert_eq!(run.at, 0.25);
-    run.line("Asking github.com which release is newest");
-    run.line("progress: download 1/2");
-    assert_eq!(run.at, 0.25);
-    run.line("Checking the installation");
-    run.line("progress: check 9/9");
-    assert_eq!(run.at, 0.99);
-    assert!(!run.log.contains("progress:"));
-    for s in [
-        "progress: A 1/1",
-        "progress: check 9/8",
-        "progress: check 0/0",
-        "progress: check +1/4",
-        "progress: check 2/2147483648",
-    ] {
-        run.line(s);
-        assert!(run.log.contains(s));
-    }
-}
-#[test]
 fn conversion_github_and_watcher_words() {
     let data = Data::default();
     let w = Words {
@@ -423,79 +443,84 @@ fn conversion_github_and_watcher_words() {
     }
 }
 
-struct Dashboard(Rc<RefCell<Vec<String>>>, bool);
-impl Runner for Dashboard {
-    fn begin(&self, _: Request) -> Receiver<Event> {
-        panic!("second install")
-    }
-    fn accounts(&self) -> bool {
-        false
-    }
-    fn has_dashboard(&self) -> bool {
-        true
-    }
-    fn open_dashboard(&self, page: Option<&str>) -> bool {
-        self.0.borrow_mut().push(page.unwrap_or_default().into());
-        self.1
-    }
-}
 #[test]
 fn conversion_precedes_the_new_dashboard_and_only_a_success_closes_the_old_one() {
+    const DONE: &str = "pick: offered older,prerelease,convert3,edition\npick: state converted 1 0 0 0 1\npick: installed 0.6.22-beta standard";
     for opened in [false, true] {
         let mut h = Harness::default();
         h.data.page = "diagnostics".into();
-        let mut p = Fake::default().prepared(&mut h);
+        let fake = Fake {
+            opens: Some(opened),
+            ..Fake::default()
+        };
+        let mut p = fake.prepared(&mut h);
         p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
-        let tried = Rc::new(RefCell::new(vec![]));
-        p.runner = Box::new(Dashboard(tried.clone(), opened));
-        p.request = None;
-        p.ended(Output{end:End::Done(0),printed:"pick: offered older,prerelease,convert3,edition\npick: state converted 1 0 0 0 1\npick: installed 0.6.22-beta standard".into(),errors:String::new()});
-        p.finish(ResultOf::Dialog(Action::Done, None), &h.data, &mut h.out);
-        assert_eq!(p.phase, Phase::Finished);
-        p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+        *fake.run.borrow_mut() = Some(done(End::Done(0), DONE));
+        assert_eq!(installed(&mut p, &mut h, true), 0);
         assert_eq!(p.phase, Phase::Converted);
-        assert!(tried.borrow().is_empty() && !take_close());
+        assert!(p.reopen() && p.setup().is_none());
+        assert!(fake.opened.borrow().is_empty() && !take_close());
         let _notice = build(&mut p);
         p.finish(ResultOf::Dialog(Action::Cancel, None), &h.data, &mut h.out);
-        assert_eq!(tried.borrow().as_slice(), ["diagnostics"]);
+        assert_eq!(fake.opened.borrow().as_slice(), ["diagnostics"]);
         assert_eq!(take_close(), opened);
         assert!(!take_close());
         assert_eq!(p.after().is_some(), !opened);
+    }
+    // The installer opened it already, or a person closed the page for another update: nothing is opened here.
+    for taken in [false, true] {
+        let mut h = Harness::default();
+        let fake = Fake {
+            opens: Some(true),
+            ..Fake::default()
+        };
+        let mut p = fake.prepared(&mut h);
+        p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+        *fake.run.borrow_mut() = Some(done(End::Done(0), DONE));
+        (p.setup().unwrap().work)(&Window::answering(true));
+        let ended = Ended {
+            code: Some(0),
+            dashboard: taken,
+            taken,
+            ..Ended::default()
+        };
+        p.finish(ResultOf::Setup(ended), &h.data, &mut h.out);
+        assert!(!p.reopen() && h.out.is_empty() && !take_close());
+        assert!(fake.opened.borrow().is_empty());
+        assert_eq!(p.after().is_some(), !taken);
     }
 }
 
 #[test]
 fn handover_failure_timeout_and_shutdown_each_have_one_ending() {
-    for (end, line, close, notice) in [
+    for (end, line, code, close, notice) in [
         (
             End::Done(17),
             "pick: offered older\npick: handover 0.6.22-beta standard 0",
+            car_installer::HANDED_OVER,
             true,
             false,
         ),
         (
             End::Done(17),
             "pick: offered older\npick: handover 0.6.22-beta standard 42",
+            42,
             false,
             false,
         ),
-        (End::Done(15), "pick: refused busy", false, true),
-        (End::Incomplete, "", false, true),
-        (End::Running, "", false, true),
-        (End::Failed, "", false, true),
+        (End::Done(15), "pick: refused busy", 15, false, true),
+        (End::Done(0), "pick: refused busy", 1, false, true),
+        (End::Incomplete, "", car_installer::NOT_STARTED, false, true),
+        (End::Running, "", car_installer::STILL_RUNNING, false, true),
+        (End::Failed, "", car_installer::NOT_STARTED, false, true),
     ] {
         let mut h = Harness::default();
-        let mut p = Fake::default().prepared(&mut h);
+        let fake = Fake::default();
+        let mut p = fake.prepared(&mut h);
         p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
-        p.ended(Output {
-            end,
-            printed: line.into(),
-            errors: String::new(),
-        });
-        p.finish(ResultOf::Dialog(Action::Done, None), &h.data, &mut h.out);
+        *fake.run.borrow_mut() = Some(done(end, line));
+        assert_eq!(installed(&mut p, &mut h, false), code);
         if !close {
-            assert_eq!(p.phase, Phase::Finished);
-            p.finish(ResultOf::Dialog(Action::Cancel, None), &h.data, &mut h.out);
             assert!(matches!(h.out.pop(), Some(Effect::AfterChange)));
             assert_eq!(
                 matches!(h.out.pop(), Some(Effect::Ask("report", _))),
@@ -505,12 +530,19 @@ fn handover_failure_timeout_and_shutdown_each_have_one_ending() {
         assert!(h.out.is_empty() && !p.reopen());
         assert_eq!(take_close(), close);
     }
-    let mut h = Harness::default();
-    let mut p = Fake::default().prepared(&mut h);
-    p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
-    p.finish(ResultOf::Dialog(Action::Cancel, None), &h.data, &mut h.out);
-    assert!(matches!(
-        h.out.as_slice(),
-        [Effect::Ask("report", _), Effect::AfterChange]
-    ));
+    // The window gone before its run ended says that it goes on; one that never opened says that nothing was started.
+    for (answer, refresh) in [
+        (ResultOf::Setup(Ended::default()), true),
+        (ResultOf::Unavailable, false),
+    ] {
+        let mut h = Harness::default();
+        let mut p = Fake::default().prepared(&mut h);
+        p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+        let _setup = p.setup().unwrap();
+        p.finish(answer, &h.data, &mut h.out);
+        assert_eq!(matches!(h.out.last(), Some(Effect::AfterChange)), refresh);
+        assert!(matches!(h.out[0], Effect::Ask("report", _)));
+        assert_eq!(h.out.len(), 1 + usize::from(refresh));
+        assert!(!p.reopen() && !take_close());
+    }
 }

@@ -1,13 +1,8 @@
 //! WindowReopen.WatchForUpdate. Observe the manual-reset event on the
 //! existing pump. Only the installer owns its signal and its reset.
 use super::*;
-use crate::page::{Finish, Installation};
-use car_platform::{
-    paths::sha256_hex,
-    spawn::{Spawn, SystemStarter},
-    sync::UpdateNotice,
-    ui::peer,
-};
+use crate::page::Installation;
+use car_platform::{paths::sha256_hex, sync::UpdateNotice};
 
 fn name(absolute: &str) -> String {
     let spelling = absolute
@@ -27,7 +22,6 @@ enum Decision {
     Unsaved,
     Reopen,
     Close,
-    OpenOnce,
 }
 
 #[derive(Default)]
@@ -44,7 +38,7 @@ impl Signal {
         other_install: impl FnOnce() -> bool,
         reopening: bool,
         dirty: bool,
-        finish: Option<Finish>,
+        close: bool,
     ) -> Decision {
         use Decision::*;
         let first = raised && !self.heard;
@@ -63,11 +57,7 @@ impl Signal {
             }
             return if dirty { Unsaved } else { Reopen };
         }
-        match finish {
-            Some(Finish::HandedOver) => Close,
-            Some(Finish::OpenDashboard) => OpenOnce,
-            None => Wait,
-        }
+        if close { Close } else { Wait }
     }
 }
 
@@ -91,12 +81,11 @@ impl Watch {
         root: &Path,
         book: &mut Book,
         reopening: bool,
-        page: &str,
         record: impl FnOnce() -> String,
     ) -> bool {
         let raised = self.event.as_ref().is_some_and(UpdateNotice::raised);
-        let finish = book.finished.take();
-        if !raised && !self.signal.heard && !self.signal.after_own && finish.is_none() {
+        let close = std::mem::take(&mut book.close);
+        if !raised && !self.signal.heard && !self.signal.after_own && !close {
             return false;
         }
         match self.signal.decide(
@@ -105,7 +94,7 @@ impl Watch {
             UpdateNotice::install_running,
             reopening,
             book.dirty(),
-            finish,
+            close,
         ) {
             Decision::Wait => false,
             Decision::DismissFinish => {
@@ -121,7 +110,6 @@ impl Watch {
                 true
             }
             Decision::Close => true,
-            Decision::OpenOnce => open_dashboard(root, page),
         }
     }
 }
@@ -143,39 +131,6 @@ fn write(root: &Path, unsaved: bool, text: &str) {
     }
 }
 
-fn once(
-    ask: impl FnOnce() -> bool,
-    running: impl FnOnce() -> bool,
-    launch: impl FnOnce() -> bool,
-) -> bool {
-    ask() || running() || launch()
-}
-
-/// HostApp.HandOver.OpenOnce. Also used by W4's explicit finish choice.
-/// A running peer may still be building and cannot yet answer CARP.
-pub fn open_dashboard(root: &Path, page: &str) -> bool {
-    let exe = root.join("CodexAutoResumeSettings.exe");
-    if !exe.is_file() {
-        return false;
-    }
-    let Some(path) = exe.to_str() else {
-        return false;
-    };
-    once(
-        || peer::to_an_open_one(path, None, None),
-        || peer::runs_already(path),
-        || {
-            let mut args = vec![path.to_owned()];
-            if reopen::page(page) {
-                args.push(format!("--page={page}"))
-            }
-            SystemStarter
-                .launch(&Spawn::new(args).with_cwd(root))
-                .is_ok()
-        },
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,18 +138,10 @@ mod tests {
     use Installation::*;
 
     #[test]
-    fn dashboard_not_opened_twice() {
-        assert!(once(|| true, || panic!(), || panic!()));
-        assert!(once(|| false, || true, || panic!()));
-        assert!(once(|| false, || false, || true));
-        assert!(!once(|| false, || false, || false));
-    }
-
-    #[test]
     fn unsaved_and_unanswered_wait_for_reset() {
         let mut s = Signal::default();
         let mut ask = |raised, own, reopening, dirty| {
-            s.decide(raised, own, || panic!(), reopening, dirty, None)
+            s.decide(raised, own, || panic!(), reopening, dirty, false)
         };
         assert_eq!(ask(true, Running, false, true), Wait);
         assert_eq!(ask(true, Idle, false, false), Wait);
@@ -211,54 +158,35 @@ mod tests {
     fn an_actual_install_may_dismiss_a_finished_page_and_answer_only_after_close() {
         for dirty in [true, false] {
             let mut s = Signal::default();
-            assert_eq!(s.decide(true, Finished, || false, false, dirty, None), Wait);
             assert_eq!(
-                s.decide(false, Finished, || panic!(), false, dirty, None),
+                s.decide(true, Finished, || false, false, dirty, false),
                 Wait
             );
             assert_eq!(
-                s.decide(true, Finished, || true, false, dirty, None),
+                s.decide(false, Finished, || panic!(), false, dirty, false),
+                Wait
+            );
+            assert_eq!(
+                s.decide(true, Finished, || true, false, dirty, false),
                 DismissFinish
             );
             assert_eq!(
-                s.decide(true, Finished, || panic!(), false, dirty, None),
+                s.decide(true, Finished, || panic!(), false, dirty, false),
                 Wait
             );
             assert_eq!(
-                s.decide(
-                    false,
-                    Idle,
-                    || panic!(),
-                    false,
-                    dirty,
-                    Some(Finish::OpenDashboard)
-                ),
+                s.decide(false, Idle, || panic!(), false, dirty, true),
                 if dirty { Unsaved } else { Reopen }
             );
-            assert_eq!(s.decide(false, Idle, || panic!(), false, false, None), Wait);
+            assert_eq!(
+                s.decide(false, Idle, || panic!(), false, false, false),
+                Wait
+            );
         }
         let mut s = Signal::default();
         assert_eq!(
-            s.decide(
-                false,
-                Idle,
-                || panic!(),
-                false,
-                false,
-                Some(Finish::HandedOver)
-            ),
+            s.decide(false, Idle, || panic!(), false, false, true),
             Close
-        );
-        assert_eq!(
-            s.decide(
-                false,
-                Idle,
-                || panic!(),
-                false,
-                false,
-                Some(Finish::OpenDashboard)
-            ),
-            OpenOnce
         );
     }
     #[test]
