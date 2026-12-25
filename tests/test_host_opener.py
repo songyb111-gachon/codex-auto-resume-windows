@@ -27,13 +27,13 @@ def code(text: str) -> str:
 
 
 def arm(text: str, start: str, end: str) -> str:
-    """The match arm of api.rs `Host::act` that begins with `start`, up to the arm that follows it (`end`)."""
+    """The match arm of api/act.rs `Watcher::act` that begins with `start`, up to the arm that follows it (`end`)."""
     at = text.index(start)
     return text[at:text.index(end, at)]
 
 
 def api() -> str:
-    return code((ROOT / "src" / "rust" / "crates" / "car-watcher" / "src" / "api.rs").read_text(encoding="utf-8"))
+    return code((ROOT / "src" / "rust" / "crates" / "car-watcher" / "src" / "api" / "act.rs").read_text(encoding="utf-8"))
 
 
 def member(type_name: str, name: str, source: str) -> str:
@@ -69,7 +69,7 @@ class PauseResumeTwinTests(unittest.TestCase):
     def test_the_watchers_toggle_changes_the_paused_state_and_starts_nothing(self):
         """The watcher's toggle (on_toggle(paused): paused -> resume, running -> pause) sets the enabled state to the drawn
         `paused` and does nothing else: no hand-over, no start."""
-        toggle = arm(api(), '"toggle" | "disarm_power" =>', '"popup" =>')
+        toggle = arm(api(), 'Act::Toggle(_) | Act::DisarmPower =>', 'Act::Popup(fields) =>')
         self.assertIn('let paused = fields.get("paused").is_some_and(car_machine::pyval::truthy); '
                       'control.set_enabled(paused).is_ok()', toggle)
         for never in ("dashboard", "hand_over", "start", "Spawn"):
@@ -87,7 +87,7 @@ class RowWiringTwinTests(unittest.TestCase):
                       '{ "row", new List<object> { action[1], action[2], action[3] } } }; }', fields)
         self.assertIn('if (kind == "dashboard") { name = HostActions.OpenDashboard; return new Dictionary<string, object> '
                       '{ { "page", "pending" }, { "row", null } }; }', fields)
-        opener = arm(api(), '"open_dashboard" | "open_chat" =>', '"notice_action" =>')
+        opener = arm(api(), 'Act::OpenDashboard(fields) | Act::OpenChat(fields) =>', 'Act::NoticeAction(fields) =>')
         self.assertIn('let row = fields.get("row").filter(|row| !matches!(row, Value::Null)); '
                       'crate::dashboard::open_dashboard(home, page, row)', opener)
         self.assertIn('Some(Value::Str(page)) => page.as_str(),', opener)
