@@ -25,6 +25,8 @@ use crate::object;
 use crate::policy::PlatformOs;
 
 mod changing_world;
+mod writers;
+use writers::Writers;
 
 /// How many ticks the allocation pass counts (the allocations of one tick are a steady number; a few are averaged).
 const ALLOCATION_TICKS: usize = 5;
@@ -268,7 +270,7 @@ fn engine_of(
     clock: f64,
     threads: HashSet<String>,
     stale: bool,
-    action: Option<&str>,
+    action: Option<(&str, Writers)>,
 ) -> Result<Ticking, String> {
     let options = car_store::Options {
         migrate: false,
@@ -296,7 +298,9 @@ fn engine_of(
     }
     let (calls, sends) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
     let world = action
-        .map(|action| changing_world::World::new(action, root, store.clone(), clock, &threads))
+        .map(|(action, writers)| {
+            changing_world::World::new(action, root, store.clone(), clock, &threads, writers)
+        })
         .transpose()?;
     let log_world = world.clone();
     let given = Given {
@@ -355,13 +359,14 @@ fn engine_of(
 }
 
 /// One fixture's row: its ticks timed, then a few counted.
-pub fn tick_row(fixture: &Path, plan: &Plan, stale: bool) -> Result<Row, String> {
+pub fn tick_row(fixture: &Path, plan: &Plan, stale: bool, wal: bool) -> Result<Row, String> {
     let found = read_fixture(fixture)?;
     let scratch = Scratch::new(found.records);
     let _ = std::fs::remove_dir_all(&scratch.0);
     copy_tree(fixture, &scratch.0)
         .map_err(|why| format!("copying {}: {why}", fixture.display()))?;
     rebase_rollouts(&scratch.0, &found, stale)?;
+    let _writers = Writers::open(&scratch.0, wal)?;
     let Ticking {
         mut engine,
         store,
@@ -445,7 +450,7 @@ pub fn tick_row(fixture: &Path, plan: &Plan, stale: bool) -> Result<Row, String>
 }
 
 /// The same fixture and product engine, with one change between two projection calls of one tick.
-fn world_row(fixture: &Path, action: &str) -> Result<(), String> {
+fn world_row(fixture: &Path, action: &str, wal: bool) -> Result<(), String> {
     let found = read_fixture(fixture)?;
     let scratch = Scratch::new(found.records);
     copy_tree(fixture, &scratch.0).map_err(|e| e.to_string())?;
@@ -455,7 +460,7 @@ fn world_row(fixture: &Path, action: &str) -> Result<(), String> {
         found.clock,
         found.threads.clone(),
         false,
-        Some(action),
+        Some((action, Writers::open(&scratch.0, wal)?)),
     )?;
     check_waiting(&ticking.store, &found)?;
     ticking
@@ -478,12 +483,13 @@ fn world_row(fixture: &Path, action: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `bench tick --fixtures DIR [--records ...]`: a row per size.
+/// `bench tick --fixtures DIR [--records ...] [--wal]`: a row per size.
 pub fn run(arguments: &[String]) -> Result<Vec<Row>, String> {
     let fixtures =
         PathBuf::from(flag(arguments, "--fixtures").ok_or("--fixtures DIR is required")?);
+    let wal = arguments.iter().any(|s| s == "--wal");
     if let Some(action) = flag(arguments, "--changing-world") {
-        world_row(&fixtures.join("records-2"), action)?;
+        world_row(&fixtures.join("records-2"), action, wal)?;
         return Ok(Vec::new());
     }
     let plan = Plan::read(arguments)?;
@@ -502,7 +508,7 @@ pub fn run(arguments: &[String]) -> Result<Vec<Row>, String> {
         if read_fixture(&folder)?.records != size {
             return Err("fixture record count differs from requested size".into());
         }
-        rows.push(tick_row(&folder, &plan, stale)?);
+        rows.push(tick_row(&folder, &plan, stale, wal)?);
     }
     Ok(rows)
 }

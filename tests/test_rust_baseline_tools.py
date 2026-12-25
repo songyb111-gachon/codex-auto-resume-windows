@@ -580,6 +580,12 @@ class TickFixtureGuards(Scratch):
 
 class TickChangingWorldTests(Scratch):
     def test_both_engines_keep_the_recorded_ordered_changing_world_observations(self):
+        self.check_worlds(wal=False)
+
+    def test_live_wal_keeps_the_same_changing_world_observations(self):
+        self.check_worlds(wal=True)
+
+    def check_worlds(self, wal):
         from rustdiff import refpython, tick_world
         exe = harness_binary()
         if exe is None:
@@ -591,7 +597,7 @@ class TickChangingWorldTests(Scratch):
         fixtures = self.base / "fixtures"
         bench_reference.make_fixtures(fixtures, (2,), bench_reference.REFERENCE)
         expected = json.loads(tick_world.CORPUS.read_text(encoding="utf-8"))
-        actual = tick_world.measure_worlds(exe, fixtures)
+        actual = tick_world.measure_worlds(exe, fixtures, wal=wal)
         self.assertEqual(set(actual), set(tick_world.SCENARIOS))
         for action in actual:
             with self.subTest(action=action, engine="rust"):

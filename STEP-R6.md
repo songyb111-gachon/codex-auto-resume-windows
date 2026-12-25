@@ -476,3 +476,175 @@ Leave the second read after a usage answer in place when borrowing records.
 Do not attribute the overall allocation count to policy alone. Keep the
 per-stage figures above for the next comparison. Steps 9 through 12 were
 outside this assignment.
+
+## Part three. WAL and the first look (A through D)
+
+The base was 8927bc7dd with steps 7 and 8 and a scalar first look. The
+launcher makes one commit. No change to the sender, the store or the
+advanced tree. Steps 9 through 12 remain separate.
+
+### A. A live WAL alongside the existing rollback fixtures
+
+The tick harness, bench_reference.py, tick_world.py and tick_time.py accept
+`--wal`. Only the final scratch copy after rebasing enters WAL mode. Both
+drivers hold writers on state_5, thread_history_1 and queue_1, check the
+returned mode and both sidecars, and commit the same user_version to start
+the log. Fixture setup is outside the counted tick. In-tick changes use
+the held connection. Generation and replacement checkpoint before copying.
+Replacement drops both writers for the rename and reopens the replacement.
+The harness uses its existing locked rusqlite dependency in the bench.
+
+Before changing the reader, TickChangingWorldTests matched all 14 frozen
+worlds in each mode, including the released reference's possible orders.
+The left sides of the WAL rows below are the new baseline.
+
+### B. What proves a detached row is still current
+
+In the bundled libsqlite3-sys 0.40.0 sqlite3/sqlite3.c, see the following.
+
+* 67150 and 67193-67205 define the index version and WalIndexHdr.
+  The layout at 67322 starts nBackfill at byte 96. walChecksumBytes at
+  67760 and walIndexWriteHdr at 67846-67858 compute the native checksum
+  and publish copy 1, barrier, copy 0.
+* walIndexTryHdr at 69544-69595 reads copy 0, barrier, copy 1, rejects a
+  mismatch, uninitialized header or bad checksum, and compares the whole
+  header with the saved one. walTryBeginRead at 69974 and 70036 goes
+  through walIndexReadHdr. See the checks after locking at 70099 and 70216.
+  walRestartHdr at 69106 changes salts. The commit path at 71209-71218
+  advances iChange and publishes the header.
+
+car-platform/src/files/mapped.rs reads both copies from a temporary
+read-only mapping with read, write and delete sharing. The handle used to
+inspect the file also identifies what was mapped. No references into
+shared memory, handles, views or SQLite locks survive a yield. In
+car-codex/src/source/batch.rs the WAL stamp compares the path, three
+file identities and all 48 bytes of the validated header. It ignores
+checkpoint bookkeeping, main-file mtime and frames beyond mxFrame.
+A short log, ambiguous version, missing, linked or unreadable component,
+journal, bad header or failed confinement check cannot authorize reuse.
+The existing rollback stamp still checks the main header, metadata,
+identity and absence of a rollback journal and WAL.
+
+The five initial WAL tests failed on the old reader at the stamp or
+prefetch assertions. The new tests prove prefetch actually happened and
+compare the next item with a fresh scalar reader. Insert, update, delete,
+spilled uncommitted frames, PASSIVE, TRUNCATE, restart with new salts,
+VACUUM, replacement, DELETE mode, back to WAL, exclusive mode and last
+close passed. Only spill and PASSIVE preserved the previous stamp in
+that table. Torn, missing, short, uninitialized and corrupt headers,
+unknown version pairs, a journal and hard links are also covered.
+The sandbox denied link creation in the extra hard-link test and in
+r5_review's existing junction setup. The six WAL tests and the junction
+test passed with link creation permitted in a worktree scratch folder.
+Mapping, replacement and last close worked under the sandbox itself.
+
+### C. Discovery
+
+A miss opens the already selected generation and still checks the schema
+and rediscovers the file after SQL. Two detached hits share one listing only at
+the adjacent history and final state checks after eligibility. Each file
+gets its own stamp. A miss goes through the ordinary path. The pair uses
+the same generation parser and first-on-tie comparison as the individual
+listings. The new test compares both choices with separate discoveries
+including ties, a non-ASCII digit and a generation beyond machine integers.
+tick_time.py counts the paired listing once under path.newest_generation.
+Before changing the engine, discoveries at N = 0, 1, 2, 10 were 2, 7, 11,
+43 in both modes. The batch, fixr5_reading and r5_commits tests passed
+again after combining the listings.
+
+### D. Step 6
+
+Both new consumer tests failed with the scalar loop, then all 17 tests in
+r6_tick_order and r6_seam_panics passed. Zero and one ID retain the scalar
+path. The first look alone folds multiple sorted distinct IDs one at a
+time, dropping the iterator before watch. The second recording source
+reproduced the trace in part two with 18 clock reads. Both later scalar
+projection calls remain, one before reservation and one before send.
+The item-two panic and short batch resume at b, even when dropping the
+iterator panics. An ordinary error still takes one clock reading. A
+construction panic starts at a. The scalar panic at the ID panic does
+not stop z. The full traces above from the withdrawn trial apply again.
+All 14 worlds matched the frozen corpus in each journal mode with the
+batch consumer active. Eleven change the world between two items taken
+from the batch. The three -after-failures controls keep the later hook
+after the failure listing, as specified by their recorded traces.
+
+### One tick with waiting records
+
+Each cell gives before / after. Same scratch fixtures and debug tick
+instrumentation on this machine, one warmup, one timed tick and a separate
+allocation tick. Counts exclude setup. No backend calls or sends.
+Opens count Codex SQLite connections. Discoveries count listings including
+the paired listing. Schema and data use the existing tick_time query split.
+
+| Mode | N | Opens | Discoveries | Schema | Data | Allocations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| WAL | 0 | 2 / 2 | 2 / 2 | 4 / 4 | 2 / 2 | 895 / 895 |
+| WAL | 1 | 6 / 6 | 7 / 7 | 9 / 9 | 7 / 7 | 4,627 / 4,898 |
+| WAL | 10 | 42 / 14 | 52 / 36 | 54 / 8 | 52 / 6 | 38,103 / 34,760 |
+| WAL | 100 | 402 / 106 | 502 / 310 | 504 / 12 | 502 / 10 | 372,762 / 324,192 |
+| WAL | 1,000 | 4,002 / 1,034 | 5,002 / 3,066 | 5,004 / 68 | 5,002 / 66 | 3,719,149 / 3,225,789 |
+| Rollback | 0 | 2 / 2 | 2 / 2 | 4 / 4 | 2 / 2 | 871 / 871 |
+| Rollback | 1 | 6 / 6 | 8 / 7 | 9 / 9 | 7 / 7 | 4,826 / 4,784 |
+| Rollback | 10 | 42 / 14 | 44 / 36 | 45 / 8 | 43 / 6 | 35,024 / 33,737 |
+| Rollback | 100 | 402 / 106 | 406 / 310 | 406 / 12 | 404 / 10 | 337,441 / 314,970 |
+| Rollback | 1,000 | 4,002 / 1,034 | 4,034 / 3,066 | 4,020 / 68 | 4,018 / 66 | 3,363,756 / 3,134,181 |
+
+The three gated counts never rose. WAL at one record used 271 more
+allocations, already present at C before adopting the engine batch. Store
+reads remained 3N+6. At N = 2 the new tick had six opens, 12 discoveries,
+eight schema and six data queries in each mode. As an indication only,
+the 1,000-record ticks took about 47.3 / 29.7 s for WAL and 34.8 / 19.6 s
+for rollback. Other builds were active. No timing threshold was used.
+
+### Checks on this part
+
+* The locked car-codex test targets ran in stages. After the junction
+  setup refusal, the remaining targets ran separately. batch (6),
+  fixr5_reading (6), fixr5_helper, r5_commits (5) and the r5_review
+  tests passed including the isolated junction rerun. The concurrent
+  tests covered all six journal modes.
+* Locked tests passed for car-engine (36), car-policy (53), car-watcher
+  join (7), car-harness lib (19) and several_homes (3). Standard fmt,
+  clippy for all targets with warnings denied, the engine soak-probe
+  build check and the locked advanced workspace check passed.
+* Release rediff_r6 against v0.6.26 passed 25 in 1349.436 s. The result
+  was 17 EQUAL, 8 INTENDED (23 cases), 0 DIFFER, 0 STALE. Its ordered
+  comparison passed in 18.635 s. This includes the panic comparisons.
+* test_rust_structure, test_rust_panic_boundaries, test_repeat_coverage
+  and test_rust_baseline_tools.{TickChangingWorldTests,TickProbeAnchorTests}
+  passed 88 tests in 183.589 s including both release world variants.
+  Groundwork and read-only ratchet passed. batch.rs is 590 lines,
+  car-platform has 526 unsafe lines and the engine has 246 Py< lines.
+  No I15 or ratchet baseline moved. The pre-existing suggestion to
+  lower the unrelated dispatch.rs pin from 764 to 759 remains.
+* The standalone Python WAL tick at N = 1 also completed with no backend
+  calls. On the final source the seven wal_tests including generation
+  pairing and all four r5_review tests passed with link creation permitted.
+  An ordinary sandbox rerun of r5_review again failed only at mklink /J.
+* The Rust worker ran all 15 tests/neutral.py modules in 726.702 s.
+  Of 456 tests, 455 passed and none skipped. The one failure was
+  test_engine.SingleInstanceTests.test_16_duplicate_watcher_process_is_refused.
+  At test_engine.py:1581 the sandbox returned named_object_squatted in
+  place of mutex_busy before App.run. Isolated Python and Rust runs both
+  reproduced it. With the same scratch paths outside the low-integrity
+  sandbox both passed. The exact mechanism was not investigated. Time
+  allowed only the isolated Python repeat, not a second full Python worker.
+* I made five separate changes to freshness.rs and restored the exact
+  bytes after each. only_the_first_look_uses_the_batch_and_it_ends_before_watch
+  caught reversing the IDs, omitting the empty ID, collecting the answers
+  eagerly, and using a batch in projection_now for later decisions.
+  the_first_look_folds_every_item_even_when_the_batch_breaks caught
+  ignoring an error instead of folding it. All 36 engine tests and fmt
+  passed again after restoration.
+* car-platform files_replace passed. The long-name test in bughunt_plat
+  passed file identity, then failed the sandbox ACL assertion read && set.
+  The isolated rerun with scratch ACL access passed the identity, settings
+  replacement and combined long-name tests (three tests).
+* The changed-file privacy scan, UTF-8 check and git diff --check passed.
+  The disposable instrumented workspace, fixtures and worker report
+  were removed. The earlier parts of STEP-R6.md remain intact.
+
+For the next part use the WAL column as the live-writer baseline. Retain
+the separate scalar reads at admission and immediately before submission.
+Do not extend the lifetime of a database handle or view across an item.

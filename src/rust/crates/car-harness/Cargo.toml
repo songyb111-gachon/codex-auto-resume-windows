@@ -36,6 +36,7 @@ name = "car-core-world"
 path = "src/bin/car-core-world.rs"
 
 [dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
 # D5: JSON is written by car-machine's Python-compatible writer.
 car-machine = { path = "../car-machine" }
 # S1.1: the leaf crates' calls (src/leaves/).
@@ -76,7 +77,6 @@ car-codex = { path = "../car-codex", features = ["soak-probe"] }
 car-engine = { path = "../car-engine", features = ["soak-probe"] }
 car-platform = { path = "../car-platform", features = ["soak-probe"] }
 car-store = { path = "../car-store", features = ["soak-probe"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
 
 [[test]]
 name = "repeat_host"

@@ -98,6 +98,37 @@ from codex_auto_resume.store import Store
 CLOCK = float(sys.argv[4])
 
 
+# Only the final, rebased copy ever enters WAL mode. Keep the desktop
+# connections alive through the measured ticks and the in-tick mutations.
+writers = {}
+
+
+def hold(path):
+    import sqlite3
+    db = sqlite3.connect(path)
+    if db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+        raise RuntimeError("fixture refused WAL")
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    db.execute(f"PRAGMA user_version={version}")
+    if not all(path.with_suffix(suffix).is_file() for suffix in (".sqlite-wal", ".sqlite-shm")):
+        raise RuntimeError("missing live WAL sidecars")
+    writers[path] = db
+    return db
+
+
+def start_writers():
+    for name in ("state_5.sqlite", "thread_history_1.sqlite", "queue_1.sqlite"):
+        path = folder / "codex-home" / name
+        if not path.is_file():
+            raise RuntimeError(f"missing fixture database {name}")
+        hold(path)
+
+
+def close_writers():
+    for db in writers.values():
+        db.close()
+
+
 class Counter:
     """codexsim's ids as a counter, so the two builds of one fixture are the same bytes."""
     def __init__(self):
@@ -182,6 +213,8 @@ if mode == "make":
 else:
     samples, warmup, budget = int(sys.argv[5]), int(sys.argv[6]), float(sys.argv[7])
     stale = bool(int(sys.argv[8]))
+    if "--wal" in sys.argv[9:]:
+        start_writers()
     fixture = json.loads((folder / "fixture.json").read_text(encoding="utf-8"))
     store, backend, engine, source = engine_of(folder, fixture["threads"])
     check_waiting(store, fixture)
@@ -216,6 +249,7 @@ else:
     found = {"records": fixture["records"], "nanoseconds": taken, "cpu_ns": cpu, "backend_calls": backend.calls / max(len(taken), 1),
              "waiting": waiting(store), "sends": backend.sends}
     store.close()
+    close_writers()
     print(json.dumps(found))
 '''
 
@@ -325,7 +359,7 @@ def copy_fixture(source: Path, destination: Path) -> None:
 
 
 def tick_rows(fixtures: Path, sizes, samples: int, warmup: int, tag: str, budget: float = 60.0,
-              stale: bool = False) -> list:
+              stale: bool = False, wal: bool = False) -> list:
     """One tick row per size, each from a copy of its fixture in a scratch folder."""
     if samples < 1:
         raise ValueError("--samples must be positive")
@@ -338,7 +372,8 @@ def tick_rows(fixtures: Path, sizes, samples: int, warmup: int, tag: str, budget
             work = Path(scratch) / "work"
             copy_fixture(source, work)
             rebase_rollouts(work, count, stale)
-            found = run_reference(tag, Path(scratch), "time", work, samples, warmup, budget, int(stale))
+            found = run_reference(tag, Path(scratch), "time", work, samples, warmup, budget, int(stale),
+                                  *(["--wal"] if wal else []))
         if found["sends"] or found["backend_calls"] or found["waiting"] != count or found["records"] != count:
             raise SystemExit("waiting fixture verification failed")
         print("CPU", "stale-path-control" if stale else "corrected", count, json.dumps(found["cpu_ns"]))
@@ -425,6 +460,7 @@ def main(argv=None) -> int:
             each.add_argument("--budget", type=float, default=60.0,
                               help="seconds a size may take (after three samples the run stops): a tick of 1,000 records is slow")
             each.add_argument("--json", default=None)
+            each.add_argument("--wal", action="store_true", help="hold live Codex WAL writers on the scratch copy")
             each.add_argument("--stale-path-control", action="store_true", help="reproduce the old copied-path refusal")
     each = sub.add_parser("compare")
     each.add_argument("reference_json")
@@ -441,7 +477,7 @@ def main(argv=None) -> int:
         return 0
     if args.command == "tick":
         rows = tick_rows(Path(args.fixtures), sizes_of(args.records), args.samples, args.warmup, tag, args.budget,
-                         args.stale_path_control)
+                         args.stale_path_control, args.wal)
     else:
         with tempfile.TemporaryDirectory(prefix="car-bench-smoke-") as scratch:
             make_fixtures(Path(scratch), (10,), tag)

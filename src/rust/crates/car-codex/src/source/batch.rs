@@ -21,13 +21,20 @@ impl LocalSource {
         ))
     }
 
-    fn open_checked(&self, kind: &str, wait: Duration) -> Result<Checked> {
+    fn open_checked(&self, kind: &str, wait: Duration, selected: Option<&str>) -> Result<Checked> {
         let spec = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
-        let Some(file) = self.discover(kind)? else {
-            return Err(self.missing(kind));
+        // A prefetch already chose its generation. Check that very file's
+        // schema here and still rediscover it after fetching the rows.
+        let discovered;
+        let file = match selected {
+            Some(path) => path,
+            None => {
+                discovered = self.discover(kind)?.ok_or_else(|| self.missing(kind))?;
+                &discovered
+            }
         };
         let checked = self
-            .check_file(&file, spec, wait)?
+            .check_file(file, spec, wait)?
             .ok_or_else(|| Self::unsupported(kind))?;
         if !winpath::same_path(&parent_of(&checked.path), &self.home) {
             return Err(Error::source(
@@ -136,7 +143,7 @@ impl<'a> ReadBatch<'a> {
         kind: &str,
         body: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {
-        self.read_within(sql::BUSY_TIMEOUT, kind, body)
+        self.read_within(sql::BUSY_TIMEOUT, kind, None, body)
     }
 
     /// `read`, waiting no longer than `wait` for a lock of Codex's.
@@ -144,6 +151,7 @@ impl<'a> ReadBatch<'a> {
         &mut self,
         wait: Duration,
         kind: &str,
+        selected: Option<&str>,
         body: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {
         let slot = &mut self.slots[DB_KINDS
@@ -156,7 +164,7 @@ impl<'a> ReadBatch<'a> {
                 held
             }
             None => {
-                let mut fresh = self.source.open_checked(kind, wait)?;
+                let mut fresh = self.source.open_checked(kind, wait, selected)?;
                 if self.reuse {
                     fresh.version = fresh.version();
                 }
@@ -188,9 +196,21 @@ impl<'a> ReadBatch<'a> {
 struct Stamp {
     path: String,
     id: (u32, u64),
-    modified: std::time::SystemTime,
-    length: u64,
-    header: [u8; 100],
+    version: Version,
+}
+
+#[derive(PartialEq)]
+enum Version {
+    Rollback {
+        modified: std::time::SystemTime,
+        length: u64,
+        header: [u8; 100],
+    },
+    Wal {
+        log: (u32, u64),
+        index: (u32, u64),
+        header: [u32; 12],
+    },
 }
 
 impl Stamp {
@@ -204,10 +224,14 @@ impl Stamp {
     }
 
     fn read(source: &LocalSource, kind: &str) -> Option<Self> {
-        use std::io::Read;
         let file = newest_generation(source.os(), &source.home, kind).ok()??;
-        let path = safe_path(source.os(), &file).ok()?;
-        if !winpath::same_path(&parent_of(&path), &source.home) || !winpath::same_path(&file, &path)
+        Self::at(source, &file)
+    }
+
+    fn at(source: &LocalSource, file: &str) -> Option<Self> {
+        use std::io::Read;
+        let path = safe_path(source.os(), file).ok()?;
+        if !winpath::same_path(&parent_of(&path), &source.home) || !winpath::same_path(file, &path)
         {
             return None;
         }
@@ -215,25 +239,82 @@ impl Stamp {
         let mut db = std::fs::File::open(&path).ok()?;
         let mut header = [0; 100];
         db.read_exact(&mut header).ok()?;
-        if header[18..20] != [1, 1] || header[24..28] != header[92..96] {
-            return None;
-        }
-        for suffix in ["-journal", "-wal"] {
-            if Path::new(&format!("{path}{suffix}")).try_exists().ok()? {
-                return None;
+        let version = match header[18..20] {
+            [1, 1] if header[24..28] == header[92..96] => {
+                for suffix in ["-journal", "-wal"] {
+                    if Path::new(&format!("{path}{suffix}")).try_exists().ok()? {
+                        return None;
+                    }
+                }
+                let meta = db.metadata().ok()?;
+                Version::Rollback {
+                    modified: meta.modified().ok()?,
+                    length: meta.len(),
+                    header,
+                }
             }
-        }
-        let meta = db.metadata().ok()?;
+            [2, 2] if &header[..16] == b"SQLite format 3\0" => {
+                if car_platform::files::regular_identity(Path::new(&path))? != id {
+                    return None;
+                }
+                Version::wal(&path)?
+            }
+            _ => return None,
+        };
         if file_identity(Path::new(&path))? != id {
             return None;
         }
-        Some(Self {
-            path,
-            id,
-            modified: meta.modified().ok()?,
-            length: meta.len(),
-            header,
-        })
+        Some(Self { path, id, version })
+    }
+}
+
+impl Version {
+    // SQLite's walIndexTryHdr compares the entire native-order WalIndexHdr,
+    // including mxFrame, iChange and the salts. The checkpoint fields starting
+    // at byte 96, the main file's mtime and uncommitted frames are not commits.
+    fn wal(path: &str) -> Option<Self> {
+        use car_platform::files::{mapped_header, regular_identity};
+        let wal = format!("{path}-wal");
+        let shm = format!("{path}-shm");
+        let log = regular_identity(Path::new(&wal))?;
+        let (index, [header, other]) = mapped_header(Path::new(&shm))?;
+        if header != other
+            || header[0] != 3_007_000
+            || header[3] & 255 != 1
+            || (header[3] >> 8) & 255 > 1
+        {
+            return None;
+        }
+        // Spilled frames past mxFrame do not matter. A log too short to
+        // contain even the last published frame cannot prove a snapshot.
+        let frames = u64::from(header[4]);
+        if frames != 0 {
+            let page = match header[3] >> 16 {
+                1 => 65_536,
+                n if n >= 512 && n.is_power_of_two() => u64::from(n),
+                _ => return None,
+            };
+            if std::fs::metadata(&wal).ok()?.len() < 32 + frames * (24 + page) {
+                return None;
+            }
+        }
+        // walChecksumBytes(nativeCksum=1), up to (but excluding) aCksum.
+        let (mut a, mut b) = (0u32, 0u32);
+        for pair in header[..10].as_chunks::<2>().0 {
+            a = a.wrapping_add(pair[0]).wrapping_add(b);
+            b = b.wrapping_add(pair[1]).wrapping_add(a);
+        }
+        if header[10..] != [a, b]
+            || regular_identity(Path::new(&shm))? != index
+            || regular_identity(Path::new(&wal))? != log
+            || std::fs::symlink_metadata(format!("{path}-journal"))
+                .err()?
+                .kind()
+                != std::io::ErrorKind::NotFound
+        {
+            return None;
+        }
+        Some(Self::Wal { log, index, header })
     }
 }
 
@@ -254,7 +335,57 @@ pub(super) struct Rows {
     table: bool,
 }
 
+/// The same generation and first-on-tie rules as newest_generation, for
+/// the two adjacent checks after eligibility. Never retain a listing.
+fn newest_pair(source: &LocalSource) -> Option<[String; 2]> {
+    use crate::paths::{generation, kind};
+    let kinds = [kind("history")?, kind("state")?];
+    let mut best: [Option<(String, String)>; 2] = [None, None];
+    for entry in std::fs::read_dir(&source.home).ok()? {
+        let name = entry.ok()?.file_name();
+        let name = name.to_string_lossy();
+        for (slot, spec) in best.iter_mut().zip(kinds) {
+            let Some(number) = generation(&name, spec) else {
+                continue;
+            };
+            let full = child(&source.home, &name);
+            if Path::new(&full).is_file()
+                && !source.os().is_symlink(Path::new(&full))
+                && slot
+                    .as_ref()
+                    .is_none_or(|(old, _)| (number.len(), &number) > (old.len(), old))
+            {
+                *slot = Some((number, full));
+            }
+        }
+    }
+    let [history, state] = best;
+    Some([history?.1, state?.1])
+}
+
 impl Rows {
+    /// Only two detached hits can share this listing. Check history first,
+    /// then the state path, just as for separate reads. A miss goes through
+    /// the ordinary read and rechecks state *after* any SQL or wait.
+    pub(super) fn cached_offsets(
+        &mut self,
+        source: &LocalSource,
+        id: &str,
+        state: &Self,
+    ) -> Option<(Vec<Row>, bool)> {
+        if !self.table || self.rows.get(id)?.len() > 1 {
+            return None;
+        }
+        let (history, threads) = (self.stamp.as_ref()?, state.stamp.as_ref()?);
+        let [history_file, state_file] = newest_pair(source)?;
+        if Stamp::at(source, &history_file).as_ref() != Some(history) {
+            self.clear();
+            return None;
+        }
+        let current = Stamp::at(source, &state_file).as_ref() == Some(threads);
+        Some((self.rows.remove(id)?, current))
+    }
+
     pub(super) fn clear(&mut self) {
         *self = Self::default();
     }
@@ -276,7 +407,7 @@ impl Rows {
         }
         self.clear();
         let before = Stamp::read(batch.source, kind);
-        // With no detached proof, fetch just this observation (including WAL).
+        // With no detached proof, fetch just this observation.
         let count = if before.is_some() { CHUNK } else { 1 };
         let mut keys = Vec::new();
         for key in ids.iter().take(count).filter(|k| is_uuid(k)) {
@@ -291,12 +422,17 @@ impl Rows {
         let statement = format!("WITH wanted(pos,key) AS (VALUES {values}) {select}");
         // The single read that follows a refusal waits for the lock: waiting here too would double it.
         let (table, found) = batch
-            .read_within(Duration::ZERO, kind, |db| {
-                if kind == "history" && !projection_table(db)? {
-                    return Ok((false, Vec::new()));
-                }
-                Ok((true, sql::query(db, &statement, &texts(&keys))?))
-            })
+            .read_within(
+                Duration::ZERO,
+                kind,
+                before.as_ref().map(|s| s.path.as_str()),
+                |db| {
+                    if kind == "history" && !projection_table(db)? {
+                        return Ok((false, Vec::new()));
+                    }
+                    Ok((true, sql::query(db, &statement, &texts(&keys))?))
+                },
+            )
             .ok()?;
         if before.is_some() && before != Stamp::read(batch.source, kind) {
             // Reacquire even the first input if discovery changed during the fetch.
@@ -386,6 +522,9 @@ impl Candidates {
         source.owner_from(id, turn, &rows)
     }
 }
+
+#[cfg(test)]
+mod wal_tests;
 
 #[cfg(test)]
 mod tests {

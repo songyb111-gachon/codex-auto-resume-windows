@@ -21,12 +21,16 @@ use car_policy::{
 use std::{cell::RefCell, collections::BTreeSet, path::Path, rc::Rc, sync::Arc};
 
 pub fn record() -> Row {
+    for_thread(Value::from("fixture-thread"))
+}
+
+pub fn for_thread(id: Value) -> Row {
     row(vec![
         (
             "interruption_id",
             Value::from("00000000000000000000000000000000000000000000000000000000000000a1"),
         ),
-        ("thread_id", Value::from("fixture-thread")),
+        ("thread_id", id),
         ("state", Value::from("waiting_retry")),
         ("category", Value::from("server_5xx")),
         ("marker", Value::from("[codex-auto-resume:00000000a1]")),
@@ -74,6 +78,7 @@ pub const NOW: f64 = 1_790_000_000.0;
 pub struct World {
     pub calls: Rc<RefCell<Vec<String>>>,
     pub current: Rc<RefCell<Option<Row>>>,
+    pub extra_first: Vec<Row>,
     pub explode: bool,
     pub paused: bool,
     pub odd_settings: bool,
@@ -205,10 +210,16 @@ impl car_scheduler::Store for World {
             "records_where"
         });
         assert_eq!(home_key, Some(""));
+        let extra = if states == [WAITING, WATCHED].concat() {
+            self.extra_first.as_slice()
+        } else {
+            &[]
+        };
         Ok(self
             .current
             .borrow()
             .iter()
+            .chain(extra)
             .filter(|row| states.contains(&s(row, "state").as_str()) && wanted(row))
             .cloned()
             .collect())

@@ -556,3 +556,43 @@ fn a_request_written_between_looks_is_seen_on_the_second() {
     second.unwrap();
     assert_eq!(calls.take(), ["thread_enabled", "keyed", "checked.14.5"]);
 }
+
+#[test]
+fn the_first_look_folds_every_item_even_when_the_batch_breaks() {
+    for (fault, order) in [
+        (Break::Make, "make a clock b clock panic clock z clock"),
+        (
+            Break::Item,
+            "make next0 clock next1 drop b clock panic clock z clock",
+        ),
+        (
+            Break::Short,
+            "make next0 clock next1 drop b clock panic clock z clock",
+        ),
+        (
+            Break::Error,
+            "make next0 clock next1 clock next2 clock next3 clock drop",
+        ),
+        (
+            Break::Drop,
+            "make next0 clock next1 clock next2 clock next3 clock drop",
+        ),
+    ] {
+        let world = World {
+            extra_first: ["z", "b", "a", "panic"]
+                .into_iter()
+                .map(|id| r6_world::for_thread(Value::from(id)))
+                .collect(),
+            ..World::default()
+        };
+        let mut engine = world.engine();
+        let source: Caught<dyn Source> = Caught(Box::new(Batch(fault, world.calls.clone())));
+        engine.source = Box::new(source);
+        world.calls.borrow_mut().clear();
+        engine.observe_projections().unwrap();
+        assert_eq!(
+            world.calls.borrow().join(" "),
+            format!("records.first {order}")
+        );
+    }
+}

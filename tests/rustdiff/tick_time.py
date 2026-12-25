@@ -176,6 +176,7 @@ def instrument(parse_spans=False, experimental_cache=False):
         group("car-codex/src/source/failed.rs", "codex", "latest_failures passed_over_with")
         group("car-codex/src/source/written.rs", "codex", "eligibility")
         group("car-codex/src/paths.rs", "path", "safe_path newest_generation")
+        spans("car-codex/src/source/batch.rs", {"newest_pair": '"path.newest_generation"'})
         spans("car-codex/src/sql.rs", {"connect": '"sql.connect"', "query": 'if sql.starts_with("PRAGMA") { "sql.schema_query" } else { "sql.data_query" }'})
         group("car-codex/src/rollout/mod.rs", "rollout", "confined rglob splits meta_id")
         group("car-codex/src/rollout/scan.rs", "rollout", "readline session_meta read_scan turn_end superseded_in turn_trigger")
@@ -352,6 +353,7 @@ def main():
     parser.add_argument("--samples", type=int, default=7)
     parser.add_argument("--warmup", type=int, default=2)
     parser.add_argument("--budget", type=float, default=3600)
+    parser.add_argument("--wal", action="store_true", help="measure ticks with live Codex WAL writers")
     parser.add_argument("--stale-paths", action="store_true")
     parser.add_argument("--compare", action="store_true", help="also measure stale baseline paths")
     parser.add_argument("--experimental-cache", action="store_true", help="separate experimental resolve-cache build")
@@ -403,7 +405,7 @@ def main():
                 modes += ["stale"]
             exe = str(target / "release/car-harness.exe")
             with args.log.open("wb") as log:
-                log.write(("META " + json.dumps({"base": git_head(), "taken_utc": now_utc(), "experimental_cache": args.experimental_cache}) + "\n").encode())
+                log.write(("META " + json.dumps({"base": git_head(), "taken_utc": now_utc(), "experimental_cache": args.experimental_cache, "wal": args.wal}) + "\n").encode())
                 for mode in modes:
                     world = root / mode
                     for count in sizes:
@@ -418,6 +420,8 @@ def main():
                     log.flush()
                     result_path = world / "report.json"
                     command = [exe, "bench", "tick", "--fixtures", str(world), "--records", args.sizes, "--samples", str(args.samples), "--warmup", str(args.warmup), "--budget", str(args.budget), "--json", str(result_path)]
+                    if args.wal:
+                        command.append("--wal")
                     if mode == "stale":
                         command.append("--stale-path-control")
                     subprocess.run(command, cwd=ROOT, env=run_env, stdout=log, check=True, creationflags=NO_WINDOW)

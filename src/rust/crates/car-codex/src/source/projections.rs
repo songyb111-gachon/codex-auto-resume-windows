@@ -41,20 +41,27 @@ impl LocalSource {
                     let (_, chain, _) = self.chain_from(id, file, why)?;
                     return self.project_current(id, chain.last().map_or(id, String::as_str));
                 }
-                let Some((table, offsets)) = history.get(&mut batch, "history", &ids[i..], OFFSETS)
-                else {
-                    batch.release(&["state", "history"]);
-                    return self.project_current(id, id);
+                let (offsets, current) = if let Some(hit) = history.cached_offsets(self, id, &state)
+                {
+                    hit
+                } else {
+                    let Some((table, offsets)) =
+                        history.get(&mut batch, "history", &ids[i..], OFFSETS)
+                    else {
+                        batch.release(&["state", "history"]);
+                        return self.project_current(id, id);
+                    };
+                    batch.release(&["history"]);
+                    if !table {
+                        return Ok((None, false, None));
+                    }
+                    if offsets.len() > 1 {
+                        batch.release(&["state"]);
+                        return self.project_current(id, id);
+                    }
+                    (offsets, state.current(self, "state"))
                 };
-                batch.release(&["history"]);
-                if !table {
-                    return Ok((None, false, None));
-                }
-                if offsets.len() > 1 {
-                    batch.release(&["state"]);
-                    return self.project_current(id, id);
-                }
-                let path = if state.current(self, "state") {
+                let path = if current {
                     rollout::confined(self.os(), &self.home, id, &row.value("rollout_path"))?
                 } else {
                     self.path_in(id, &mut batch)?
