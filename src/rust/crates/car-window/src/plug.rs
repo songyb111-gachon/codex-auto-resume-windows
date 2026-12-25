@@ -1,16 +1,16 @@
 //! The edition's partial methods. No second edition is linked by the standard program.
 use crate::{hero::Hero, pages::PageSpec, reopen::Request};
 use car_surface::wire::{Dashboard, PendingRow};
-use car_ui::tree::{NodeId, Tree};
+use car_ui::tree::Tree;
 
 pub enum ListKind {
     Pending,
     History,
 }
 pub trait ListExt {
-    fn build(&self, _tree: &mut Tree, _host: NodeId) {}
-    fn buttons(&self, _tree: &mut Tree, _host: NodeId) {}
-    fn update(&self, _tree: &mut Tree, _row: Option<&PendingRow>) {}
+    fn parts(&self) -> Option<PageSpec> {
+        None
+    }
     fn join(&self, _rows: &mut Vec<PendingRow>) {}
     fn cells(&self, _row: &PendingRow, _cells: &mut Vec<String>) {}
     fn open(&self, _row: &PendingRow) -> bool {
@@ -27,7 +27,9 @@ pub trait WindowPlug {
     fn built(&self, _tree: &mut Tree) {}
     fn snapshot(&self, _data: Option<&Dashboard>) {}
     fn usage_asked(&self) {}
-    fn overview_cards(&self, _tree: &mut Tree, _host: NodeId) {}
+    fn overview_cards(&self) -> Option<PageSpec> {
+        None
+    }
     /// Supply the edition label even before the first status names it.
     fn hero(&self, _hero: &mut Hero) {}
     fn usage_note(&self, _note: &mut String) {}

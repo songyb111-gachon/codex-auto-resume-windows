@@ -1,12 +1,12 @@
 //! Each builder gets the empty host below the tab strip. It owns its subtree.
-use car_ui::tree::{NodeId, Tree};
+use crate::page::Page;
 
-pub type Build = fn(&mut Tree, NodeId, &crate::data::Data);
+pub type Create = fn() -> Box<dyn Page>;
 #[derive(Clone, Copy)]
 pub struct PageSpec {
     pub name: &'static str,
     pub tab: &'static str,
-    pub build: Build,
+    pub create: Create,
 }
 
 #[path = "diagnostics.rs"]
@@ -26,32 +26,32 @@ pub const STANDARD: [PageSpec; 6] = [
     PageSpec {
         name: "overview",
         tab: "nav.overview",
-        build: overview::build,
+        create: overview::create,
     },
     PageSpec {
         name: "pending",
         tab: "nav.pending",
-        build: pending::build,
+        create: pending::create,
     },
     PageSpec {
         name: "history",
         tab: "nav.history",
-        build: history::build,
+        create: history::create,
     },
     PageSpec {
         name: "statistics",
         tab: "nav.statistics",
-        build: statistics::build,
+        create: statistics::create,
     },
     PageSpec {
         name: "diagnostics",
         tab: "nav.diagnostics",
-        build: diagnostics::build,
+        create: diagnostics::create,
     },
     PageSpec {
         name: "settings",
         tab: "nav.settings",
-        build: settings::build,
+        create: settings::create,
     },
 ];
 

@@ -1,12 +1,23 @@
 //! Dashboard and Settings. All commands go through the bridge.
 #![forbid(unsafe_code)]
 
+pub mod actions;
 pub mod app;
 pub mod bridge;
+pub mod compat;
 pub mod data;
+pub mod day;
+pub mod display;
 pub mod header;
 pub mod hero;
+pub mod maintenance;
+pub mod own_report;
+pub mod page;
 pub mod pages;
 pub mod plug;
+pub mod prompts;
 pub mod reopen;
 pub mod start;
+pub mod timeline;
+pub mod tools;
+pub mod versions;

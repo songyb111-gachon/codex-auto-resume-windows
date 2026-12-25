@@ -350,7 +350,8 @@
     "rust-thread: src/rust/crates/car-tray/src/main.rs | main | run_deep": "excluded: the program's own main, once in a process",
     "rust-thread: src/rust/crates/car-tray/src/pump.rs | worker | try_spawn_deep": "excluded: each is one action for the core, ended by its answer",
     "rust-thread: src/rust/crates/car-tray/src/pump.rs | drive | try_spawn_deep": "excluded: the tray program's one reader of the core's events, once in a process",
-    "rust-thread: src/rust/crates/car-window/src/bridge.rs | start | thread::Builder::new": "excluded: the window's one owner of the pipe, once in a process",
-    "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | thread::Builder::new": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit"
+    "rust-thread: src/rust/crates/car-window/src/app/dialogs.rs | step | try_spawn_deep": "excluded: one for each file or message prompt of Windows' own, one at a time, and it ends with the answer",
+    "rust-thread: src/rust/crates/car-window/src/bridge.rs | start | try_spawn_deep": "excluded: the window's one owner of the pipe, once in a process",
+    "rust-thread: src/rust/crates/car-window/src/bridge/process.rs | worker | try_spawn_deep": "excluded: one for each helper process and it ends as that process does; the window keeps one helper, and a call of its own ends by its time limit"
   }
 }

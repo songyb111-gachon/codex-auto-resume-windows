@@ -39,13 +39,11 @@ impl Process {
 }
 
 fn worker(name: &str, body: impl FnOnce() + Send + 'static) -> Result<(), Error> {
-    std::thread::Builder::new()
-        .name(name.into())
-        .spawn(move || {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
-        })
-        .map(|_| ())
-        .map_err(|_| Error::Start)
+    car_machine::stack::try_spawn_deep(name, move || {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
+    })
+    .map(|_| ())
+    .map_err(|_| Error::Start)
 }
 
 #[test]

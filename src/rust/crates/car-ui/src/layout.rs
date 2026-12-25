@@ -16,6 +16,7 @@ use crate::scroll::{Extents, GUTTER, TRACK_MARGIN, TRACK_WIDTH};
 use crate::theme::TextSize;
 use crate::tree::{NodeId, Tree};
 
+mod pairs;
 mod share;
 
 pub use share::shares;
@@ -126,6 +127,8 @@ pub enum Kind {
     /// It holds nothing: its widget says how large it is.
     #[default]
     Leaf,
+    /// Two equal columns. Rows share height up to the tallest need plus comfort.
+    Pairs { gap: f32, comfort: f32 },
     /// Side by side, from the start. What is too much is taken from those that can be narrower.
     Row { gap: f32, place: Place },
     /// One under the other.
@@ -291,6 +294,10 @@ impl<'a> Pass<'a> {
                 let least = self.up(widths.least);
                 (least, self.up(widths.ideal).max(least))
             }
+            Kind::Pairs { gap, .. } => (
+                2 * widest(|each| each.0) + self.near(gap),
+                2 * widest(|each| each.1) + self.near(gap),
+            ),
             Kind::Row { gap, .. } => (
                 whole(|each| each.0) + gaps(gap),
                 whole(|each| each.1) + gaps(gap),
@@ -422,6 +429,10 @@ impl<'a> Pass<'a> {
                     .map_or(0.0, |widget| widget.height(&self.measuring, dips));
                 self.up(tall)
             }
+            Kind::Pairs { gap, .. } => {
+                self.pair_needs(&children, room, gap).iter().sum::<i32>()
+                    + self.between(gap, children.len().div_ceil(2))
+            }
             Kind::Row { gap, .. } => {
                 let widths = self.row(&children, gap, room);
                 self.tallest(children.iter().copied().zip(widths))
@@ -511,6 +522,7 @@ impl<'a> Pass<'a> {
         let children = self.tree.shown_children(id);
         match style.kind {
             Kind::Leaf => {}
+            Kind::Pairs { gap, comfort } => self.place_pairs(&children, inner, gap, comfort),
             Kind::Row { gap, place } => {
                 let widths = self.row(&children, gap, inner.w);
                 let line = children.into_iter().zip(widths).collect();

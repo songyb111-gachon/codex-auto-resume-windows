@@ -430,11 +430,9 @@ impl Client {
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         let owner = Owner::new(io, tx.clone(), stop.clone());
-        std::thread::Builder::new()
-            .name("bridge".into())
-            .spawn(move || {
-                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| owner.run(rx)));
-            })?;
+        car_machine::stack::try_spawn_deep("bridge", move || {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| owner.run(rx)));
+        })?;
         Ok(Self { tx, stop })
     }
     /// The callback posts a result to the window's Waker, never touches the tree.

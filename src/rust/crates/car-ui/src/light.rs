@@ -173,6 +173,7 @@ pub struct Light {
 /// Something that goes from its start to its end once.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Once {
+    pinned: Option<Duration>,
     began: Duration,
     /// On its way as long as that is, so that the clock hears of it.
     way: Glide<f32>,
@@ -181,6 +182,7 @@ struct Once {
 impl Once {
     fn over() -> Once {
         Once {
+            pinned: None,
             began: Duration::ZERO,
             way: Glide::at(1.0),
         }
@@ -198,6 +200,9 @@ impl Once {
 
     /// How many milliseconds in it is, while it is on its way.
     fn at(&self, clock: &Clock) -> Option<f64> {
+        if let Some(at) = self.pinned {
+            return Some(millis(at));
+        }
         self.way.moves(clock).then(|| {
             self.way.value(clock);
             millis(clock.now().saturating_sub(self.began))
@@ -259,6 +264,16 @@ impl Light {
     /// One arc round the light, then two rings from it, once: an answer to a press on it.
     pub fn sweep(&mut self, clock: &Clock) -> Option<Change> {
         self.sweep.start(clock, SWEEP)
+    }
+
+    /// WindowRender.RenderSweep supplies elapsed time even on an arrived frame.
+    pub fn pin_sweep(&mut self, elapsed: Option<Duration>) -> Option<Change> {
+        let at = elapsed.filter(|v| *v < SWEEP);
+        if self.sweep.pinned == at {
+            return None;
+        }
+        self.sweep.pinned = at;
+        Some(Change::Look)
     }
 
     pub fn sweeps(&self, clock: &Clock) -> bool {

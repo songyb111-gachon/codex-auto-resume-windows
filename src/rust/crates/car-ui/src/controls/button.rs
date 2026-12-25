@@ -57,6 +57,12 @@ impl Button {
         }
     }
 
+    pub fn set_weight(&mut self, weight: Weight) -> Option<Change> {
+        (self.weight != weight).then(|| {
+            self.weight = weight;
+            Change::Look
+        })
+    }
     pub fn set_text(&mut self, text: &str) -> Option<Change> {
         self.words.set(text)
     }

@@ -12,10 +12,12 @@ use car_surface::wire::{Dashboard, Part, PendingRow, Reply, StatusSnapshot, Stri
 use std::collections::{HashMap, HashSet};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Read {
+    Page(u64),
+    Recovered(u64),
     Strings,
     Describe,
     Settings,
@@ -36,11 +38,12 @@ pub enum Read {
 impl Read {
     pub fn command(self) -> &'static str {
         match self {
+            Self::Page(_) => unreachable!("page supplies its call"),
             Self::Strings => "strings",
             Self::Describe => "describe",
             Self::Settings | Self::Observe => "settings",
             Self::Dashboard => "dashboard",
-            Self::Statistics => "statistics",
+            Self::Statistics | Self::Recovered(_) => "statistics",
             Self::Plugin => "plugin-copy",
             Self::Access => "state-access",
             Self::Host => "host-app",
@@ -135,8 +138,14 @@ impl Counts {
 
 #[derive(Default)]
 pub struct Data {
+    pub now: f64,
+    pub still_shift: Option<f64>,
+    pub start_hold: bool,
+    pub start_detail: Option<&'static str>,
+    pub(crate) next_detail: Option<&'static str>,
     pub stuck: Option<String>,
     pub row_request: Option<String>,
+    pub extra_pages: Vec<crate::page::Key>,
     pub page: String,
     pub section: String,
     pub busy: Busy,
@@ -148,6 +157,7 @@ pub struct Data {
     pub(crate) settings_error: Option<String>,
     pub(crate) separate_status: bool,
     pub snapshot: Option<Dashboard>,
+    retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
     pub enabled: Option<bool>,
     pub results: HashMap<Read, Map>,
@@ -155,6 +165,7 @@ pub struct Data {
     pub active: bool,
     pub unseen: (bool, bool),
     pub snapshot_wait: bool,
+    pub snapshot_revision: u64,
     pub stats_wait: bool,
     pub compat_wait: bool,
     ticks: u64,
@@ -173,6 +184,35 @@ pub struct Data {
 }
 
 impl Data {
+    /// Use only the adopted catalog. A late answer in another language waits for reopen.
+    pub fn lookup(&self, locale: &str, key: &str) -> Option<String> {
+        self.words
+            .as_ref()
+            .filter(|w| w.language.as_str() == Some(locale))
+            .and_then(|w| crate::display::text(&w.strings, key))
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or_else(|| car_words::l10n::text(key, locale, &[]))
+    }
+    pub fn word(&self, locale: &str, key: &str) -> String {
+        self.lookup(locale, key).unwrap_or_default()
+    }
+    /// RenderClock re-applies the already recorded snapshot at each new time.
+    pub fn frame_time(&mut self, now: f64) {
+        if self.now == now {
+            return;
+        }
+        self.now = now;
+        if let Some(Dashboard {
+            status: Part::Got(s),
+            ..
+        }) = &self.snapshot
+        {
+            self.separate_status = false;
+            self.status = StatusSnapshot::read(Value::Object(s.as_map().clone()));
+        }
+        self.snapshot_revision += 1;
+    }
     pub fn new() -> Self {
         let mut data = Self {
             page: "overview".into(),
@@ -190,7 +230,10 @@ impl Data {
     pub fn loading(&self, read: Read) -> bool {
         self.loading.contains(&read)
     }
-    fn ask(&mut self, r: Read) {
+    pub(crate) fn submit(&mut self, r: Read, c: Call) {
+        self.out.push((r, c))
+    }
+    pub(crate) fn ask(&mut self, r: Read) {
         if !self.loading.insert(r)
             && !matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host)
         {
@@ -219,7 +262,7 @@ impl Data {
         self.show(page, now)
     }
     pub fn show(&mut self, page: &str, now: u64) {
-        self.page = if PAGES.contains(&page) {
+        self.page = if PAGES.contains(&page) || self.extra_pages.contains(&page) {
             page
         } else {
             "overview"
@@ -352,10 +395,28 @@ impl Data {
             matches!(status.unconfirmed_unseen(), Lax::Typed(true)),
         )
     }
+    /// ApplySnapshot writes the Now and usage facts only for a dashboard status.
+    /// Standalone status answers can change the header but never replace these facts.
+    pub fn dashboard_status(&self) -> Option<&StatusSnapshot> {
+        match &self.snapshot.as_ref()?.status {
+            Part::Got(status) => Some(status),
+            Part::Failed(_) => self.retained_facts.as_ref(),
+        }
+    }
     fn apply(&mut self, reply: Option<Map>, now: u64) {
+        self.snapshot_revision += 1;
         self.snapshot_wait = false;
+        self.start_detail = None;
         self.settings_error = None;
-        self.snapshot = reply.and_then(|m| Dashboard::read(Value::Object(m)));
+        let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
+        if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
+            if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
+                self.retained_facts = Some(status);
+            }
+        } else {
+            self.retained_facts = None;
+        }
+        self.snapshot = next;
         let Some(dash) = &self.snapshot else {
             self.enabled = None;
             self.status = None;
@@ -446,7 +507,10 @@ impl Data {
                     }
                 }
                 if r == Read::Status {
+                    self.snapshot_revision += 1;
                     self.separate_status = true;
+                    self.start_hold = false;
+                    self.start_detail = self.next_detail.take();
                     self.settings_error = None;
                     self.status = status
                 }
