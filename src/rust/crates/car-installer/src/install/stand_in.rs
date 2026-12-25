@@ -179,7 +179,7 @@ fn uninstall_logs_the_launch_refusal() {
 fn refused_after_answers_returns_only_this_claim() {
     let dir = unpacked();
     let file = dir.path.join(".setup-claim");
-    let token = "0123456789abcdef0123456789abcdef";
+    let ours = "0123456789abcdef0123456789abcdef";
     let other = "fedcba9876543210fedcba9876543210";
     for (replaced, result, keep) in [
         (false, None, false),
@@ -190,10 +190,10 @@ fn refused_after_answers_returns_only_this_claim() {
         let mut out = Output::silent(&|_, _| {});
         let code = install_with(&dir.path, &[], &mut out, &dir.path, &mut |_, mode, send| {
             if mode == Wait::Answers {
-                fs::write(&file, token).unwrap();
+                fs::write(&file, ours).unwrap();
                 send(
                     false,
-                    format!("{HEADER}\n{}\ncore\n{token}\n", dir.path.display()).as_bytes(),
+                    format!("{HEADER}\n{}\ncore\n{ours}\n", dir.path.display()).as_bytes(),
                 );
                 return Ok(0);
             }
