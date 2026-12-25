@@ -535,7 +535,7 @@ impl Page for Features {
             self.poll_accounts(d.now, out);
         }
         match m {
-            Message::Access(k, a) if !d.busy.waiting() => self.access(k, a, d.now, out),
+            Message::Access(k, a, _) if !d.busy.waiting() => self.access(k, a, d.now, out),
             Message::Answered("report.save", r) => self.save_report(r, out),
             Message::Answered("analytics.csv", r) => self.save_csv(r, out),
             Message::Answered("fleet.pick", r) => self.picked_folder(r, out),

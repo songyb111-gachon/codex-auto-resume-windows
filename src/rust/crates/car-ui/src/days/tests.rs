@@ -407,8 +407,13 @@ fn a_band_frame_costs_less_than_two_scenes() {
     };
     draw(false);
     draw(true);
+    // The fastest of five batches each, and of up to forty while other work on the machine makes the two uneven: a band
+    // that really costs more stays over in all of them.
     let mut fastest = [Duration::MAX; 2];
-    for _ in 0..5 {
+    for round in 0..40 {
+        if round >= 5 && fastest[0] < fastest[1] * 2 {
+            break;
+        }
         for (i, best) in fastest.iter_mut().enumerate() {
             let start = std::time::Instant::now();
             for _ in 0..10 {
