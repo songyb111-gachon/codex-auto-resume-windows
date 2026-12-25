@@ -64,17 +64,25 @@ pub(super) fn capture(w: &Window, mail: &RefCell<Mail>, on: bool) {
 }
 
 pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
-    let request = match start::parse_with(args, |a, r| plug.argument(a, r)) {
-        Err(_) => return 2,
-        Ok(Start::Window(request)) => request,
-        Ok(Start::Uninstall { .. } | Start::Progress(_)) => return 1, // car-installer (W4)
+    // Every window of this program, the setup window's too, is one button in the taskbar.
+    desktop::identify("CodexAutoResume.Settings");
+    let request = match start::first(
+        args,
+        |a, r| plug.argument(a, r),
+        |named| match named {
+            Some((path, parent)) => car_installer::remove::run(path, parent),
+            None => car_installer::remove::refused(),
+        },
+        car_installer::handover::run,
+    ) {
+        Ok(request) => request,
+        Err(code) => return code,
     };
     let Ok(exe) = std::env::current_exe() else {
         return 1;
     };
     let Some(root) = exe.parent() else { return 1 };
     let _aware = PerMonitor::enter();
-    desktop::identify("CodexAutoResume.Settings");
     if let Some(ask) = start::hand_over(args, &request, false)
         && start::ask_peer(&exe, &ask)
     {

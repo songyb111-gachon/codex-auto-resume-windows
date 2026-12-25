@@ -15,7 +15,7 @@ use crate::{
     hero::Hero,
     plug::WindowPlug,
     reopen::{self, Request},
-    start::{self, Start, View},
+    start::{self, View},
 };
 use car_platform::{
     registry::WinRegistry,

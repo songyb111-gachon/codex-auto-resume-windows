@@ -173,6 +173,14 @@ fn refuse(home: &Path, where_: &str) -> i32 {
     1
 }
 
+/// `--uninstall` or `--uninstall-from` with words it is never given.
+pub fn refused() -> i32 {
+    match std::env::current_exe() {
+        Ok(exe) => refuse(exe.parent().unwrap_or(Path::new("")), ""),
+        Err(_) => 1,
+    }
+}
+
 /// The parsed --uninstall (script) or --uninstall-from (home, parent) entry.
 pub fn run(named: &str, parent: Option<i32>) -> i32 {
     let Ok(exe) = std::env::current_exe() else {

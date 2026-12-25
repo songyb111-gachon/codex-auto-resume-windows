@@ -106,8 +106,10 @@ STANDARD_GRAPH = {
     "car-ui": {"car-brand", "car-platform", "car-words"},
     # W4a uses machine JSON, catalog words and the shared Windows drawing stack, below car-window.
     "car-installer": {"car-brand", "car-machine", "car-platform", "car-ui", "car-words"},
-    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words.
-    "car-window": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
+    # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
+    # car-installer's.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",

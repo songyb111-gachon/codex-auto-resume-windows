@@ -52,17 +52,25 @@ fn small(file: &Path) -> Option<Vec<u8>> {
 pub fn version(app: &Path) -> String {
     crate::version(&fs::read_to_string(app.join(".codex-plugin/plugin.json")).unwrap_or_default())
 }
-pub fn facts(root: &Path, edition: Edition, to: String) -> Facts {
+/// The installation as it stands, which is all a run that is already decided needs: the Dashboard's own and a handover.
+/// The records an interrupted run left are the setup program's to read, before it asks anything (`facts`).
+pub fn installed(root: &Path, edition: Edition, to: String) -> Facts {
     let app = root.join("app");
-    let config = root.join("config");
-    let mut facts = Facts {
+    Facts {
         home: root.to_string_lossy().into_owned(),
         edition,
         version: to,
         installed: app.is_dir().then(|| self::edition(&app)),
         from: version(&app),
-        accounts: accounts(root),
         ..Default::default()
+    }
+}
+pub fn facts(root: &Path, edition: Edition, to: String) -> Facts {
+    let app = root.join("app");
+    let config = root.join("config");
+    let mut facts = Facts {
+        accounts: accounts(root),
+        ..installed(root, edition, to)
     };
     const PENDING: &str = ".codex-auto-resume-installing";
     let pending = fs::read(root.join(PENDING))

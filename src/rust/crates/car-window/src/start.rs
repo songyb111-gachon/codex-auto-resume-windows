@@ -58,8 +58,13 @@ pub fn core(root: &Path) -> PathBuf {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Start {
-    // W4 car-installer takes these before rendering or looking for a peer.
-    Uninstall { root: String, parent: Option<i32> },
+    // car-installer takes these before anything is drawn, read or asked of a peer (`first`).
+    Uninstall {
+        root: String,
+        parent: Option<i32>,
+    },
+    /// `--uninstall` or `--uninstall-from` with words it is never given: said in the uninstall's own window.
+    NotUninstall,
     Progress(String),
     Window(Request),
 }
@@ -83,11 +88,15 @@ pub fn parse_with(
             });
         }
         [a, root, pid] if a == "--uninstall-from" && pid.bytes().all(|b| b.is_ascii_digit()) => {
-            let parent = pid.parse().map_err(|_| Unknown(pid.clone()))?;
-            return Ok(Start::Uninstall {
-                root: root.clone(),
-                parent: Some(parent),
-            });
+            return Ok(pid
+                .parse()
+                .map_or(Start::NotUninstall, |parent| Start::Uninstall {
+                    root: root.clone(),
+                    parent: Some(parent),
+                }));
+        }
+        [a, ..] if a == "--uninstall" || a == "--uninstall-from" => {
+            return Ok(Start::NotUninstall);
         }
         [a, mode]
             if a == "--setup-progress"
@@ -108,6 +117,24 @@ pub fn parse_with(
         request.page = Some("pending".into());
     }
     Ok(Start::Window(request))
+}
+
+/// The three entries that are the setup program's window and no Dashboard, each ending with its own code, before the
+/// installed core is looked for: an uninstall runs beside an installation it is about to remove, and a handover beside
+/// one that is not there yet. Everything else is the Dashboard's to open.
+pub fn first(
+    args: &[String],
+    edition: impl FnMut(&str, &mut Request) -> bool,
+    remove: impl FnOnce(Option<(&str, Option<i32>)>) -> i32,
+    progress: impl FnOnce(&str) -> i32,
+) -> Result<Request, i32> {
+    match parse_with(args, edition) {
+        Ok(Start::Window(request)) => Ok(request),
+        Ok(Start::Uninstall { root, parent }) => Err(remove(Some((&root, parent)))),
+        Ok(Start::NotUninstall) => Err(remove(None)),
+        Ok(Start::Progress(kind)) => Err(progress(&kind)),
+        Err(_) => Err(2),
+    }
 }
 
 pub fn hand_over(args: &[String], request: &Request, capture: bool) -> Option<peer::Request> {
@@ -212,13 +239,58 @@ mod tests {
         ));
         for bad in [
             "--setup-progress x",
-            "--uninstall-from root -1",
             "--settings --new",
             "--after-update --new",
-            "--uninstall root --new",
         ] {
             assert!(parse(&args(bad)).is_err());
         }
+    }
+    /// SettingsRemove.IsAsked and InstallerHandover.IsAsked: the first word decides, the rest is the refusal's.
+    #[test]
+    fn uninstall_and_handover_answer_with_the_setup_windows_code() {
+        let ask = |line: &str| {
+            let told = std::cell::RefCell::new(String::new());
+            let code = first(
+                &args(line),
+                |_, _| false,
+                |named| {
+                    told.replace(format!("remove {named:?}"));
+                    31
+                },
+                |kind| {
+                    told.replace(format!("progress {kind}"));
+                    32
+                },
+            );
+            (code.map(|_| ()), told.into_inner())
+        };
+        let removing = |s: &str| (Err(31), format!("remove {s}"));
+        assert_eq!(
+            ask("--uninstall script"),
+            removing(r#"Some(("script", None))"#)
+        );
+        assert_eq!(
+            ask("--uninstall-from home 10"),
+            removing(r#"Some(("home", Some(10)))"#)
+        );
+        for bad in [
+            "--uninstall",
+            "--uninstall root --new",
+            "--uninstall-from root",
+            "--uninstall-from root -1",
+            "--uninstall-from root 2147483648",
+            "--uninstall-from root 1 2",
+        ] {
+            assert_eq!(ask(bad), removing("None"), "{bad}");
+        }
+        for kind in ["update", "another", "install"] {
+            assert_eq!(
+                ask(&format!("--setup-progress {kind}")),
+                (Err(32), format!("progress {kind}"))
+            );
+        }
+        assert_eq!(ask("--setup-progress later"), (Err(2), String::new()));
+        assert_eq!(ask("--settings"), (Ok(()), String::new()));
     }
     #[test]
     fn only_complete_requests_are_handed_over() {
