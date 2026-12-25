@@ -123,10 +123,11 @@ impl Engine {
         quiet_until: Option<f64>,
     ) -> Py<Option<Row>> {
         let key = s(&row, "interruption_id");
-        let asked = match self.store.usage_checks_asked(now) {
-            Ok(asked) => get(&asked, &key).clone(),
-            Err(_) => Value::Null,
-        };
+        // A request can arrive after the tick's initial listing.
+        let asked = self
+            .store
+            .usage_check_asked(&key, now)
+            .unwrap_or(Value::Null);
         if matches!(asked, Value::Null) {
             return Ok(Some(row));
         }
@@ -167,11 +168,11 @@ impl Engine {
         vector: Option<&Vector>,
         asked: &Value,
     ) -> Py<Option<String>> {
-        let settings = self.store.settings()?;
+        let settings = self.store.session()?;
         let stopped = usage_read_stopped(
-            truthy(get(&settings, "enabled")) && !self.managed.disable_auto_resume,
+            settings.enabled && !self.managed.disable_auto_resume,
             self.store.thread_enabled(&s(row, "thread_id"))?,
-            self.observing(&settings),
+            self.observing_of(&settings),
             quiet_until.is_some(),
         );
         if let Some(stopped) = stopped {
@@ -379,7 +380,7 @@ impl Engine {
     // ------------------------------------------------------------ sleep and the network (v0.6.11)
     /// `offline()`: whether Windows reports no internet, asked only while Wait for an internet connection is on.
     pub fn offline(&self) -> bool {
-        if !power::waits_for_network(&self.values()) {
+        if !power::waits_for_network(&self.policy()) {
             return false;
         }
         matches!((self.connectivity)(), Ok(Value::Bool(false)))
@@ -418,7 +419,7 @@ impl Engine {
     /// `woke` is when it woke: what falls due from there on, the PC awake again, waits for nobody.
     pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Py<i64> {
         self.woken();
-        let Some(threshold) = power::sleep_threshold(&self.values()) else {
+        let Some(threshold) = power::sleep_threshold(&self.policy()) else {
             return Ok(0);
         };
         if slept == 0.0 || slept < threshold as f64 {

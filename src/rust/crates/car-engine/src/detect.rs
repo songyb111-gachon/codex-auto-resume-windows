@@ -128,23 +128,29 @@ impl Engine {
 
     /// `detection_since(settings)`: where the look-back window opens (A16).
     pub fn detection_since(&self, settings: &Row) -> Py<f64> {
-        let armed = py::num(get(settings, "armed_at"))?;
+        self.since_armed(get(settings, "armed_at"))
+    }
+
+    fn since_armed(&self, at: &Value) -> Py<f64> {
+        let armed = py::num(at)?;
         Ok(0.0_f64.max(armed - self.options.detection_lookback_seconds))
     }
 
     /// `not_taken_up(record)`: why a failure the history brought is still not taken up, or None.
     pub fn not_taken_up(&self, record: &Map) -> Py<Option<Why>> {
-        if !self.store.thread_enabled(&s(record, "thread_id"))? {
-            return Ok(Some((CONVERSATION_OFF.into(), Value::Null)));
+        let enabled = self.store.thread_enabled(&s(record, "thread_id"))?;
+        Ok(self.refusal(record, enabled))
+    }
+
+    fn refusal(&self, record: &Map, enabled: bool) -> Option<Why> {
+        if !enabled {
+            return Some((CONVERSATION_OFF.into(), Value::Null));
         }
         let category = get(record, "category");
         if !self.recovers(text(category).unwrap_or_default()) {
-            return Ok(Some((
-                CATEGORY_OFF.into(),
-                Value::from(skips::kind(category)),
-            )));
+            return Some((CATEGORY_OFF.into(), Value::from(skips::kind(category))));
         }
-        Ok(None)
+        None
     }
 
     /// `_skip(thread_id, turn_id, reason, kind)`: one line for a failed turn not taken up, once per turn and reason.
@@ -285,12 +291,12 @@ impl Engine {
 
     /// `collect()`: register every failure Codex's history brings that this product recovers.
     pub fn collect(&mut self) -> Py<()> {
-        let settings = self.store.settings()?;
-        if !truthy(get(&settings, "enabled")) {
+        let settings = self.store.session()?;
+        if !settings.enabled {
             return Ok(());
         }
-        let since = self.detection_since(&settings)?;
-        let values = self.values();
+        let since = self.since_armed(&settings.armed_at)?;
+        let values = self.policy();
         // v0.6.11: the same read also brings the failures a needs-you notice is raised for, only while one is on.
         let kinds = needsyou::kinds(&values);
         // v0.6.27 beta (NU6): and every failure classified unknown with its error's shape, for the ones whose tag this
@@ -301,11 +307,11 @@ impl Engine {
         let wanted = wanted_kinds(&kinds, corroborates);
         // v0.6.14: and, while the edition's plug wants P17, the failures it may take up and every error's shape.
         let asking = self.plug.wants(Point::Admission)
-            && !self.observing(&settings)
+            && !self.observing_of(&settings)
             && !self.managed.disable_auto_resume;
         // Seat nufix (REVIEW-nu NUR-2): no live usage reading - in the product an app-server start - where v0.6.26 reads
         // none: Observe only, the usage-limit category switched off, the administrator's disable.
-        let quiet = self.observing(&settings)
+        let quiet = self.observing_of(&settings)
             || !self.recovers(USAGE_LIMIT)
             || self.managed.disable_auto_resume;
         // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
@@ -445,14 +451,15 @@ impl Engine {
     ) -> Py<()> {
         let thread = s(record, "thread_id");
         let key = s(record, "interruption_id");
-        let why = self.not_taken_up(record)?;
+        let facts = crate::storeview::admission(self.store.as_ref(), &key, &thread)?;
+        let why = self.refusal(record, facts.thread_enabled);
         if let Some((reason, kind)) = &why
             && reason == CONVERSATION_OFF
         {
             self.skip(&thread, get(record, "turn_id"), reason, kind);
             return Ok(());
         }
-        if self.store.get(&key)?.is_some() {
+        if facts.record.is_some() {
             return Ok(());
         }
         let category = s(record, "category");
@@ -576,7 +583,7 @@ impl Engine {
         // And what the two guards keep of it, each only while it is on (engine/guard.rs).
         let facts = self.detected_facts(&thread);
         if matches!(hold, Value::Null)
-            && guards::over(&self.values(), get(&facts, "context_tokens"))
+            && guards::over(&self.policy(), get(&facts, "context_tokens"))
         {
             hold = Value::from(guards::CONTEXT_HOLD);
         }

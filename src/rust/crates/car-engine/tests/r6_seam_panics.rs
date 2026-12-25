@@ -229,6 +229,10 @@ enum Break {
     Drop,
     Error,
     Store,
+    Lookup,
+    Off,
+    Known,
+    Request,
 }
 
 struct Batch(Break, Rc<RefCell<Vec<String>>>);
@@ -262,13 +266,22 @@ impl Drop for Items<'_> {
 }
 impl car_scheduler::Store for Batch {
     unused! {
-        fn get(&self, interruption_id: &str) -> Py<Option<Row>>;
         fn update(&self, interruption_id: &str, changes: &Row, at: Option<f64>, event: Option<&str>, flags: i64) -> Py<()>;
-        fn thread_enabled(&self, thread_id: &str) -> Py<bool>;
-        fn settings(&self) -> Py<Row>;
         fn correlate(&self, interruption_id: &str, recovery_turn_id: &str, now: f64, options: &Correlate) -> Py<bool>;
         fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool>;
         fn records_where(&self, states: &[&str], home_key: Option<&str>, wanted: &mut dyn FnMut(&Row) -> bool) -> Py<Vec<Row>>;
+    }
+
+    fn settings(&self) -> Py<Row> {
+        World::default().settings()
+    }
+    fn get(&self, _: &str) -> Py<Option<Row>> {
+        self.1.borrow_mut().push("get".into());
+        Err("LookupError")
+    }
+    fn thread_enabled(&self, _: &str) -> Py<bool> {
+        self.1.borrow_mut().push("thread_enabled".into());
+        Ok(self.0 != Break::Off)
     }
 
     fn record(&self, _: &InterruptionId) -> Result<Option<Record>, Fault> {
@@ -312,15 +325,36 @@ impl Store for Batch {
 
     fn record_facts(&self, _: &str, _: &str) -> Option<Py<RecordFacts>> {
         assert!(self.0 != Break::Store);
+        self.1.borrow_mut().push("record_facts".into());
+        if self.0 == Break::Known {
+            return Some(Ok(RecordFacts {
+                record: Some(r6_world::record()),
+                thread_enabled: true,
+            }));
+        }
         Some(Err("SnapshotError"))
     }
-    fn usage_check_asked(&self, _: &str, _: f64) -> Py<Value> {
+    fn usage_check_done(&self, _: &str, at: f64, _: f64) -> bool {
+        self.1.borrow_mut().push(format!("checked.{at}"));
+        true
+    }
+    fn usage_check_asked(&self, key: &str, _: f64) -> Py<Value> {
+        if self.0 == Break::Request {
+            self.1.borrow_mut().push("keyed".into());
+            // The record's test key names its own scratch request.
+            return Ok(std::fs::read_to_string(key)
+                .map(|s| Value::Float(s.parse().unwrap()))
+                .unwrap_or(Value::Null));
+        }
         assert!(self.0 != Break::Store);
         Err("RequestError")
     }
     fn session(&self) -> Py<Session> {
         assert!(self.0 != Break::Store);
-        Err("SettingsError")
+        if self.0 == Break::Error {
+            return Err("SettingsError");
+        }
+        World::default().session()
     }
 }
 
@@ -407,7 +441,9 @@ fn failed_batches_resume_at_the_current_id_and_never_replay() {
                 "make next0 next1 next2 next3 drop",
             ),
             Break::Drop => ([None; 4], "make next0 next1 next2 next3 drop"),
-            Break::Store => unreachable!(),
+            Break::Store | Break::Lookup | Break::Off | Break::Known | Break::Request => {
+                unreachable!()
+            }
         };
         assert_eq!(answers, expected);
         assert_eq!(calls.borrow().join(" "), order);
@@ -465,4 +501,58 @@ fn new_store_calls_keep_their_errors_and_catch_panics() {
             Some(expected_fault("records"))
         );
     }
+}
+
+#[test]
+fn admission_retries_a_failed_snapshot_in_scalar_order_and_keeps_the_scalar_error() {
+    for (fault, expected, order) in [
+        (
+            Break::Lookup,
+            Err("LookupError"),
+            "record_facts thread_enabled get",
+        ),
+        (Break::Off, Ok(()), "record_facts thread_enabled"),
+        (Break::Known, Ok(()), "record_facts"),
+    ] {
+        let mut engine = World {
+            listed: true,
+            ..World::default()
+        }
+        .engine();
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let store: Caught<dyn Store> = Caught(Box::new(Batch(fault, calls.clone())));
+        engine.store = Box::new(store);
+        assert_eq!(engine.collect(), expected);
+        assert_eq!(calls.borrow().join(" "), order);
+    }
+}
+
+#[test]
+fn a_request_written_between_looks_is_seen_on_the_second() {
+    let mut engine = World::default().engine();
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let store: Caught<dyn Store> = Caught(Box::new(Batch(Break::Request, calls.clone())));
+    engine.store = Box::new(store);
+    let mut row = r6_world::record();
+    let path = std::env::temp_dir().join(format!("car-v0629-r6-request-{}", std::process::id()));
+    assert!(!path.exists());
+    row.insert(
+        "interruption_id".into(),
+        Value::from(path.to_str().unwrap()),
+    );
+    row.insert("category".into(), Value::from("usage_limit"));
+    row.insert("state".into(), Value::from("waiting_reset"));
+    row.insert("reset_at".into(), Value::Float(r6_world::NOW + 3600.0));
+    row.insert("next_retry_at".into(), Value::Float(r6_world::NOW + 3600.0));
+    engine.attempt(&row).unwrap();
+    assert_eq!(calls.take(), ["thread_enabled", "keyed"]);
+    use std::io::Write;
+    std::fs::File::create_new(&path)
+        .unwrap()
+        .write_all(b"14.5")
+        .unwrap();
+    let second = engine.attempt(&row);
+    std::fs::remove_file(&path).unwrap();
+    second.unwrap();
+    assert_eq!(calls.take(), ["thread_enabled", "keyed", "checked.14.5"]);
 }

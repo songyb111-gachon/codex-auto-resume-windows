@@ -231,3 +231,248 @@ mutation hook between items. The accepted 3N+6 store transactions are a target
 for a later step. No per-tick transaction, allocation, latency or memory improvement
 is claimed here. The bench at 0, 1, 10, 100 and 1000 belongs with the consumer.
 The workspace-wide, release, long-run and CI checks remain with integration.
+
+## Part two starting at c79e57459
+
+The launcher groups steps 7 and 8. Step 6 was tried and withdrawn under the
+explicit fallback in this brief. The following results distinguish that candidate
+from the code left in the tree.
+
+### 6. First look candidate withdrawn
+
+Kept the scalar path for zero or one conversation. For longer inputs the first
+look zipped the sorted unique IDs with the held iterator, folding each answer
+before asking for the next. The code that checks a send stayed scalar.
+Two new tests failed on the base, then passed on the candidate. In the sending
+trace above, a second source and extra first-look rows (null ID, z twice)
+replaced only the first `projection clock` by
+
+```text
+make item. clock item.fixture-thread clock item.z clock drop
+```
+
+The next clock and records.watch followed the drop. The two later
+`projection clock` pairs remained after latest/detect, one before reservation
+and one before send. There were 18 clock reads instead of 16 for two more IDs.
+For IDs a, b, panic, z the consumer tests recorded the following after records.first.
+
+```text
+panic on item 2 and drop, or short
+make next0 clock next1 drop b clock panic clock z clock
+ordinary error on item 2, or panic on drop only
+make next0 clock next1 clock next2 clock next3 clock drop
+panic making the batch
+make a clock b clock panic clock z clock
+```
+
+The scalar read of panic itself panicked. All four IDs were still folded.
+Engine 33, policy 53 and watcher join 7 passed. The debug harness passed
+TickChangingWorldTests for all 14 worlds. ChangingSource called the change hook
+when taking item one, before taking item two. The focused rediff_r6 run of
+inputs and panics gave 11 EQUAL, 1 INTENDED, 0 DIFFER and 0 STALE in 28.055 s.
+The independent ordered readings comparison passed in 13.421 s.
+
+| N | SQLite opens scalar / candidate | Generation discoveries scalar / candidate | Schema queries scalar / candidate |
+| ---: | ---: | ---: | ---: |
+| 0 | 2 / 2 | 2 / 2 | 4 / 4 |
+| 1 | 6 / 6 | 8 / 8 | 9 / 9 |
+| 10 | 42 / 14 | 44 / 48 | 45 / 8 |
+| 100 | 402 / 106 | 406 / 414 | 406 / 12 |
+| 1000 | 4002 / 1034 | 4034 / 4098 | 4020 / 68 |
+
+These are the debug tick counters for the same scratch fixtures. The release
+baseline gave the same counts. Discoveries rose by four per chunk of up to
+64 IDs. In car-codex/src/source/batch.rs, Rows::get takes stamps on either
+side of fetching each of state and history, and Rows::current checks detached
+rows. Stamp::read calls newest_generation. Those checks protect against
+changes between observations. I left them intact. Comparing only with the
+older T0 would conceal a regression against this merged base. I removed
+the candidate and its two dependent tests together. The original scalar
+tests, panic table, adapter tests and forwarding hook remain. No speedup
+from batching is claimed in the final tree.
+
+### 7. Admission and one request at a time
+
+`storeview::admission` takes one store snapshot per valid admission.
+A declined snapshot or an error goes through thread_enabled and then get only
+with consent. The standalone not_taken_up still asks for consent alone.
+The category decision is shared. Registration still reads the record again.
+In freshness.rs, asked_usage reads one request by key at the point of use.
+A read error still means no request. The initial listing and the conditional
+end-of-tick cleanup for outstanding requests have not moved.
+
+Two new tests failed first, then passed. The admission test sees LookupError
+from get after a snapshot error, the disabled branch stops at thread_enabled,
+and the known branch calls record_facts alone. The second test writes its
+own request file between attempts, with the full-map method unavailable.
+The second attempt sees 14.5. The real adapter's join test also replaces a
+request with a rescan and checks absent, unreadable, linked and case variants.
+
+* Engine 33, policy 53, watcher join 7, all 14 changing worlds, and
+  test_retry_now_usage, test_retry_now_usage_review and test_rescan_usage
+  (25 on each engine) passed.
+* The focused debug rediff_r6 covered both corpora, inputs, records and panics.
+  Each corpus matched all 81 scenarios and 1023 steps, including 63 sends.
+  The plug corpus had 2430 questions. In 240.220 s the comparison found
+  12 EQUAL, 3 INTENDED (13 cases), 0 DIFFER, 0 STALE. The direct ordered
+  readings comparison passed in 15.725 s.
+* At N = 0, 1, 10, 100, 1000 the intermediate debug tick had 6, 9, 36, 306,
+  3006 reads and 18, 30, 138, 1218, 12018 store statement executions.
+  Whole-request-map calls were 1 at each size, single-key calls N. Allocations
+  before step 8 were 883, 4844, 35096, 338053 and 3369768. The snapshot and
+  keyed read together cost 23 more allocations per record than the scalar
+  debug base, before the policy and session savings.
+
+These counts concern the stationary waiting fixtures. A real failure may
+require scalar retries. A nonempty entry map still needs the final comparison
+for cleanup. car-store's existing keyed reader may open a directory to verify
+readability or the exact spelling of a present filename. The count of one
+is the whole-map call count, not a guarantee of one OS directory open under
+all inputs.
+
+### 8. Session and policy
+
+The paused branch, collect, attempt_once, not_served, allowed and for_open_rests
+ask session at the original settings boundary. The scheduler's row-based
+observing and the session-based observing_of share the policy switch.
+The default store still asks settings at those exact positions. All six
+scalar call lists and their clock counts from part one stand unchanged.
+
+The R4 Settings type is exported as car_policy::settings::Settings. apply_policy
+reads it once and consumes its map before the administrator's clamp, retaining
+the raw values for the policy functions. The proxy and harness also directly
+assign Engine.policy_values, including in several_homes.rs. To keep that API,
+tick moves the map into one Value for tick_once. The policy and map borrowers
+read that object. The map goes back before usage cleanup on success, error or
+unwind. Outside that scope policy() returns an owned Cow when a Value is needed,
+so direct edits cannot leave an old policy in use. The extra quiet-hour sources
+are borrowed. The launch guard still checks the time and reads no store settings.
+
+Tests cover map restoration on each exit, an adopted observe-only policy,
+a direct change before the next tick, and standalone attempts. An initial
+test run exposed recursion in the standalone map accessor. It now returns the
+public map directly and the rerun passed.
+
+### Paired tick measurements
+
+The first measurement used the merged release build in a private copy with
+the tick_time.py probe. The comparison below used two matching debug builds
+of that copy, one saved with the original scalar engine and one after step 8.
+They ran consecutively on this PC with the same v0.6.26 bench_reference
+fixtures, rebased copies, one warm-up, one measured tick and one separate
+allocation tick per size. Every fixture kept N waiting records and issued
+zero backend questions and sends. The instrumented copy added spans around
+settings and usage methods and at the four statement.query sites of
+car-store/src/value.rs. This includes cached record reads and per-ID record
+selection that counting just rows and tuples misses. No production counter
+or baseline was added.
+
+Each pair is before / after. Opens are Codex SQLite connections. Discoveries
+are newest_generation calls. Schema and data are the sql.query probe counts.
+Reads are store BEGINs. Statements are store executions including BEGIN and
+COMMIT. Settings counts settings or settings_facts. Listings count the
+whole-map API. The last column is allocated bytes, not retained memory.
+
+| N | Opens | Discoveries | Schema | Data | Reads | Statements | Settings | Listings | Allocations | Bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2 / 2 | 2 / 2 | 4 / 4 | 2 / 2 | 6 / 6 | 18 / 18 | 2 / 2 | 1 / 1 | 883 / 871 | 99,639 / 71,647 |
+| 1 | 6 / 6 | 8 / 8 | 9 / 9 | 7 / 7 | 10 / 9 | 32 / 30 | 3 / 3 | 2 / 1 | 4,821 / 4,826 | 468,038 / 427,836 |
+| 10 | 42 / 42 | 44 / 44 | 45 / 45 | 43 / 43 | 46 / 36 | 158 / 138 | 12 / 12 | 11 / 1 | 34,866 / 35,024 | 3,420,143 / 3,270,101 |
+| 100 | 402 / 402 | 406 / 406 | 406 / 406 | 404 / 404 | 406 / 306 | 1,418 / 1,218 | 102 / 102 | 101 / 1 | 335,753 / 337,441 | 33,094,573 / 31,846,581 |
+| 1000 | 4,002 / 4,002 | 4,034 / 4,034 | 4,020 / 4,020 | 4,018 / 4,018 | 4,006 / 3,006 | 14,018 / 12,018 | 1,002 / 1,002 | 1,001 / 1 | 3,346,768 / 3,363,756 | 330,383,110 / 318,160,118 |
+
+* The current base already includes R5. For comparison the earlier
+  t0-counts.json has opens 104 / 1004 / 10004, discoveries 52 / 502 / 5002,
+  schema 64 / 604 / 6004 and reads 46 / 406 / 4006 at 10 / 100 / 1000.
+  Its allocation counts are 58,050 / 565,953 / 5,644,834.
+* Reads fell from 4N+6 to 3N+6, store executions from 14N+18 to 12N+18.
+  Settings stayed N+2. Step 8 saved 6N+12 allocations against step 7.
+  Overall allocations **rose by 17N minus 12** against this merged base.
+  This misses the no-increase goal at nonzero N. Allocated bytes fell at
+  every size, by 12,222,992 at 1000. Recheck after record borrowing in step 9.
+* As a timing remark only, the two 1000-record ticks took 19.02 and 16.86 s.
+  These are single instrumented samples on a shared build machine.
+
+### Advanced handoff to R8 and R9
+
+I measured a first advanced look in a disposable tick harness with the real
+AdvancedPlug. The scratch wiring followed car-adv/tests/armed/plugged.rs and
+explicitly told the plug the fixture's Codex home. Only usage_meter and its
+dependent usage_analytics were armed. An attempt to arm analytics alone was
+refused because it requires the meter. The clock and waiting-reset fixtures
+were the bench's, one conversation and one session file per kept record.
+No repeat suite ran. No advanced source in the checkout changed.
+
+The existing tick probe counted pyfile opens by basename. In the copy only,
+I used its span counter at the analytics link check, metadata read, session
+header read and direct payload open, and at the core projection stat.
+
+| Kept | Distinct session files opened | Analytics link stats + metadata stats | Projection stats | Analytics header / payload opens | All pyfile opens | Session opens including direct payload |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 1 + 1 | 1 | 1 / 1 | 14 | 6 |
+| 20 | 20 | 20 + 20 | 20 | 20 / 20 | 109 | 120 |
+| 200 | 200 | 200 + 200 | 200 | 115 / 115 | 924 | 1030 |
+
+The path histogram had nine plugin.json reads in each look. At 200, pyfile
+opened 115 session files five times and 85 four times. Direct payload opens
+are additional. Analytics examined metadata for the entire directory even
+though it read content for just 115 files. That number is specific to this
+run. Analytics checks its byte budget and a two-second deadline. These counters
+cover the named operations, not every OS call or every capability configuration.
+
+### Part two proofs and limits
+
+I introduced these five breaks separately and restored the exact source
+bytes after each failure. The final tests used the restored files.
+
+| Deliberate change | Test that failed |
+| --- | --- |
+| Expose a failed snapshot directly | admission_retries_a_failed_snapshot_in_scalar_order_and_keeps_the_scalar_error |
+| Read a disabled conversation's record | admission_retries_a_failed_snapshot_in_scalar_order_and_keeps_the_scalar_error |
+| Consult the entire request map on each attempt | a_request_written_between_looks_is_seen_on_the_second |
+| Discard the policy on exit | usage_cleanup_also_runs_on_error_and_before_resuming_a_panic |
+| Ignore the policy's observe-only switch | adopted_policy_and_direct_edits_are_both_seen_at_the_next_tick |
+
+* Final locked tests passed for car-engine (34), car-policy (53), watcher
+  join (7), car-harness lib (19) and several_homes (3). Standard workspace
+  fmt, clippy for all targets with warnings denied, the soak-probe engine
+  check and the advanced workspace's locked check passed.
+* The full release rediff_r6 passed 25 in 999.849 s. There were 17 EQUAL,
+  8 INTENDED (23 cases), 0 DIFFER and 0 STALE. The separate ordered
+  comparison passed in 13.415 s. Corpus 81/1023, walks 60/5153, plug
+  corpus 81/1023, plug walks 40/3429 and scripted plug paths 63/878
+  matched the reference. Under the time limit I used the focused debug
+  comparisons documented above at 6 and 7, then the full run at 8.
+* test_rust_structure, test_rust_panic_boundaries, test_repeat_coverage
+  and test_rust_baseline_tools.TickChangingWorldTests passed 86 tests,
+  including the 14 worlds on the final release build. The earlier CLI size
+  issue is gone on the merged base. detect.rs is 697 lines. dispatch.rs
+  is 759 lines at both ends, below its existing pin of 764. The standard
+  and advanced dependency check and read-only ratchet passed. The engine
+  has 246 lines containing Py<. No baseline, lock file or I15 pin changed.
+* test_retry_now_usage, test_retry_now_usage_review and test_rescan_usage
+  passed again on both engines after step 8, 25 each.
+
+* The two scenario workers ran all 15 modules in tests/neutral.py. Python
+  took 493.509 s and Rust 599.340 s. Both reported 456 IDs, 455 passes,
+  one failure and no skips. scripts/test_parts.py --compare found 0 different.
+  Both failed test_engine.SingleInstanceTests.test_16_duplicate_watcher_process_is_refused.
+  The first assertion at tests/test_engine.py:1581 expected mutex_busy and
+  received named_object_squatted before App.run. This also happened in
+  part one. The cause is unconfirmed. The frozen scenario was not changed.
+* The disposable instrumented workspace, fixtures and comparison files
+  were removed. The original part of this report remains byte-for-byte
+  intact. The changed files passed the privacy and encoding checks and
+  git diff --check.
+
+### Next part
+
+Start from the scalar first look. R5 needs a way to reduce generation
+discoveries without losing the safeguards on detached rows before adopting
+the step 6 change. The scheduled admission checks and final send checks
+continue to read independently. The map move is scoped to tick_once, so
+standalone calls, including the proxy, still see their current public map.
+Leave the second read after a usage answer in place when borrowing records.
+Do not attribute the overall allocation count to policy alone. Keep the
+per-stage figures above for the next comparison. Steps 9 through 12 were
+outside this assignment.

@@ -102,12 +102,12 @@ impl Engine {
         let poll = self.options.state_poll_seconds;
         let key = s(&row, "interruption_id");
         let thread = s(&row, "thread_id");
-        let settings = self.store.settings()?;
+        let settings = self.store.session()?;
         let consent = gate_consent(
-            truthy(get(&settings, "enabled")),
+            settings.enabled,
             self.store.thread_enabled(&thread)?,
             truthy(get(&row, "cancel_requested")),
-            self.observing(&settings),
+            self.observing_of(&settings),
             get(&row, "hold"),
         );
         let mut vector = Vector::default();
@@ -482,7 +482,7 @@ impl Engine {
         }
         // The text is decided before the claim, not after it: a failure building it has to happen while the record is
         // still merely waiting. Nothing about the text can change what is allowed.
-        let message = match self.continuation_for(&current, &self.values(), limits) {
+        let message = match self.continuation_for(&current, &self.policy(), limits) {
             Ok(message) => message,
             Err(_) => {
                 self.log(Some(&thread), "continuation_text_fallback", Value::Null);

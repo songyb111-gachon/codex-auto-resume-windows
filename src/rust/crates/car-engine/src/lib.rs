@@ -135,6 +135,7 @@ pub struct Engine {
     pub open_store: bool,
     pub once_words: Option<Box<dyn OnceWords>>,
     pub policy_values: Map,
+    tick_policy: Value,
     pub managed: Managed,
     pub options: Options,
     /// v0.6.26: whether this tick's detection could read Codex's history (None: it did not try).
@@ -234,7 +235,7 @@ impl Engine {
             ("records_flying", self.records_flying.len()),
             ("back_refused", self.back_refused.len()),
             ("records_noted", self.records_noted.len()),
-            ("policy_values", self.policy_values.len()),
+            ("policy_values", self.policy_map().len()),
         ]
     }
 }
@@ -294,6 +295,7 @@ impl Engine {
                 .once_words
                 .map(|words| Box::new(caught::Caught(words)) as Box<dyn OnceWords>),
             policy_values: car_policy::settings::defaults(),
+            tick_policy: Value::Null,
             managed: Managed::default(),
             options,
             detection_failed: None,
@@ -366,7 +368,13 @@ impl Engine {
         let before = self.store.usage_checks_asked(now).unwrap_or_default();
         // `try: self._tick() finally: self._usage_checks_left(before)`: run however the tick ends, a panic included,
         // which then goes on to the caller as the exception would.
+        // Lend one value to all the looks. Restore the public map before
+        // cleanup even when a seam unwinds, so the next tick sees edits.
+        self.tick_policy = Value::Object(std::mem::take(&mut self.policy_values));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.tick_once()));
+        if let Value::Object(map) = std::mem::replace(&mut self.tick_policy, Value::Null) {
+            self.policy_values = map;
+        }
         self.usage_checks_left(&before);
         match result {
             Ok(result) => result,
@@ -391,8 +399,8 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.store.settings()?;
-        if !py::truthy(py::get(&settings, "enabled")) || self.managed.disable_auto_resume {
+        let settings = self.store.session()?;
+        if !settings.enabled || self.managed.disable_auto_resume {
             if !self.off_told {
                 self.off_told = true;
                 self.log(None, RECOVERY_OFF, Value::Null);

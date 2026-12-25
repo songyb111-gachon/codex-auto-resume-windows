@@ -78,6 +78,7 @@ pub struct World {
     pub paused: bool,
     pub odd_settings: bool,
     pub failed: bool,
+    pub listed: bool,
     pub settings_error: bool,
     pub panic_in_listing: bool,
 }
@@ -392,6 +393,8 @@ impl Source for World {
         self.note("latest_failures");
         if self.failed {
             Err("OSError")
+        } else if self.listed {
+            Ok(vec![record()])
         } else {
             Ok(Vec::new())
         }

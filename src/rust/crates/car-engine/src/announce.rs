@@ -169,7 +169,7 @@ impl Engine {
         if text(&self.tier(&s(row, "thread_id"))?) != Some("objection_window") {
             return Ok(false);
         }
-        let minutes = py::num(get(&self.policy_values, "objection_minutes"))?;
+        let minutes = py::num(get(self.policy_map(), "objection_minutes"))?;
         let until = now + 60.0 * minutes;
         if self
             .store

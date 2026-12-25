@@ -3,6 +3,7 @@
 //! The settings a person chose are re-read at the moment of sending rather than at the moment of failing, so a style or
 //! a language changed while a recovery waits applies to that recovery.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::hold_for_tier;
@@ -13,7 +14,7 @@ use car_policy::classify::{ladder, projects, quiet};
 use car_policy::settings::{self as policy, managed};
 
 use crate::py::{self, get, truthy};
-use crate::{Engine, Row};
+use crate::{Engine, Row, Session};
 
 /// Bounded exponential backoff for proven "queue process never started" failures.
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
@@ -214,13 +215,13 @@ impl Engine {
     /// `apply_policy(values, managed)`: adopt the user's configurable policy - and, from v0.6.11, an administrator's
     /// policy keys, applied after the coercion, so they can only hold back.
     pub fn apply_policy(&mut self, values: &Value, managed: Option<managed::Managed>) {
-        let own = policy::coerce(self.os.as_ref(), values);
+        let own = policy::Settings::read(self.os.as_ref(), values).into_map();
         self.managed = managed.unwrap_or_default();
         let values = managed::clamp(&own, &self.managed);
         self.more_quiet = if self.managed.quiet_hours.is_empty() {
             Vec::new()
         } else {
-            managed::quiet_sources(&Value::Object(own.clone()), &self.managed)
+            managed::quiet_sources(&Value::Object(own), &self.managed)
         };
         self.options.max_recovery_attempts = get(&values, "max_recovery_attempts").clone();
         self.options.max_no_progress = get(&values, "max_no_progress").clone();
@@ -243,9 +244,20 @@ impl Engine {
         self.policy_values = values;
     }
 
-    /// The policy values as a `dict` value, for the functions that take one.
-    pub fn values(&self) -> Value {
-        Value::Object(self.policy_values.clone())
+    /// The proxy and standalone callers can replace the public map between
+    /// calls. During a tick the engine owns that same map as a single value.
+    pub(crate) fn policy(&self) -> Cow<'_, Value> {
+        match &self.tick_policy {
+            Value::Object(_) => Cow::Borrowed(&self.tick_policy),
+            _ => Cow::Owned(Value::Object(self.policy_values.clone())),
+        }
+    }
+
+    pub(crate) fn policy_map(&self) -> &Map {
+        match &self.tick_policy {
+            Value::Object(map) => map,
+            _ => &self.policy_values,
+        }
     }
 
     /// `limits()`.
@@ -355,16 +367,13 @@ impl Engine {
     /// `quiet_until(now)`: the end of the quiet hours `now` falls in, or None.
     pub fn quiet_until(&self, now: f64) -> Py<Option<f64>> {
         let now = Value::Float(now);
-        if self.more_quiet.is_empty() {
-            return quiet::quiet_until(&now, &self.values(), self.local.as_ref());
-        }
-        let mut ends = Vec::new();
-        for source in std::iter::once(self.values()).chain(self.more_quiet.iter().cloned()) {
-            if let Some(end) = quiet::quiet_until(&now, &source, self.local.as_ref())? {
-                ends.push(end);
+        let mut until = quiet::quiet_until(&now, &self.policy(), self.local.as_ref())?;
+        for source in &self.more_quiet {
+            if let Some(end) = quiet::quiet_until(&now, source, self.local.as_ref())? {
+                until = Some(until.map_or(end, |prior| prior.max(end)));
             }
         }
-        Ok(ends.into_iter().reduce(f64::max))
+        Ok(until)
     }
 
     /// The last look at quiet hours before a launch, taken inside the store's write lock beside the consent read there
@@ -378,8 +387,9 @@ impl Engine {
     /// further than `most`. A window starts and ends on a minute, so the time outside one is walked a minute at a time
     /// and the time inside one in a single step: a day outside is 1,440 looks at most, however long ago `from` is.
     pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Py<f64> {
-        let sources: Vec<Value> = std::iter::once(self.values())
-            .chain(self.more_quiet.iter().cloned())
+        let values = self.policy();
+        let sources: Vec<&Value> = std::iter::once(values.as_ref())
+            .chain(&self.more_quiet)
             .filter(|source| quiet::window(source).is_some())
             .collect();
         if sources.is_empty() {
@@ -407,29 +417,37 @@ impl Engine {
     /// `errand_held()`: what holds back the one write of P8's errand beyond the store's guard.
     pub fn errand_held(&self) -> Py<bool> {
         Ok(self.managed.disable_auto_resume
-            || truthy(get(&self.policy_values, "observe_only"))
+            || truthy(get(self.policy_map(), "observe_only"))
             || self.quiet_until(self.now())?.is_some())
     }
 
     /// `tier(thread_id)`: the tier a conversation has: its own, or the default's.
     pub fn tier(&self, thread_id: &str) -> Py<Value> {
         let own = self.store.thread_tier(thread_id)?;
-        Ok(policy::tier_of(&self.values(), &own))
+        Ok(policy::tier_of(&self.policy(), &own))
     }
 
     /// `allowed(row)`: consent, as the last look before a send asks it again.
     pub fn allowed(&self, row: &Row) -> Py<bool> {
-        let settings = self.store.settings()?;
-        Ok(truthy(get(&settings, "enabled"))
+        let settings = self.store.session()?;
+        Ok(settings.enabled
             && self.store.thread_enabled(&py::s(row, "thread_id"))?
             && !truthy(get(row, "cancel_requested"))
-            && !self.observing(&settings)
+            && !self.observing_of(&settings)
             && matches!(get(row, "hold"), Value::Null))
     }
 
     /// `observing(settings)`: Observe only - the state's switch, or the setting it is written from.
     pub fn observing(&self, settings: &Row) -> bool {
-        truthy(get(settings, "observe_only")) || truthy(get(&self.policy_values, "observe_only"))
+        self.observing_with(truthy(get(settings, "observe_only")))
+    }
+
+    pub(crate) fn observing_of(&self, settings: &Session) -> bool {
+        self.observing_with(settings.observe_only)
+    }
+
+    fn observing_with(&self, observe_only: bool) -> bool {
+        observe_only || truthy(get(self.policy_map(), "observe_only"))
     }
 
     /// `observes(row, vector)`: a record whose consent was refused only for Observe only.
@@ -439,8 +457,8 @@ impl Engine {
 
     /// `admission(thread_id, now)`: the hold an interruption of this conversation is detected with (v0.6.11).
     pub fn admission(&mut self, thread_id: &str, now: f64) -> Py<Value> {
-        let values = self.values();
-        if py::text(get(&self.policy_values, "new_conversation_policy")) == Some("notify_only") {
+        let values = self.policy();
+        if py::text(get(self.policy_map(), "new_conversation_policy")) == Some("notify_only") {
             self.store
                 .enrol_conversation(thread_id, "notify_only", now)?;
         }

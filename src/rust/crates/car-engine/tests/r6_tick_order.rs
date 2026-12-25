@@ -18,7 +18,9 @@ fn tick(name: &str, expected: &str) {
     let mut engine = world.engine();
     engine.retiring = name == "retiring";
     world.calls.borrow_mut().clear();
+    let policy = engine.policy_values.clone();
     engine.tick().unwrap();
+    assert_eq!(engine.policy_values, policy);
     assert_eq!(world.calls.borrow().join(" "), expected);
 }
 #[test]
@@ -92,7 +94,9 @@ fn usage_cleanup_also_runs_on_error_and_before_resuming_a_panic() {
             ..World::default()
         };
         let mut engine = world.engine();
+        let policy = engine.policy_values.clone();
         let result = car_machine::caught::catch(|| engine.tick());
+        assert_eq!(engine.policy_values, policy);
         if panic_in_listing {
             assert!(result.is_err());
         } else {
@@ -106,4 +110,20 @@ fn usage_cleanup_also_runs_on_error_and_before_resuming_a_panic() {
                 .ends_with("clock usage_checks_asked get.other usage_check_taken")
         );
     }
+}
+
+#[test]
+fn adopted_policy_and_direct_edits_are_both_seen_at_the_next_tick() {
+    let world = World::default();
+    world.current.replace(Some(record()));
+    let mut engine = world.engine();
+    let policy = car_engine::py::row(vec![("observe_only", Value::Bool(true))]);
+    engine.apply_policy(&Value::Object(policy), None);
+    engine.tick().unwrap();
+    assert!(!world.calls.take().iter().any(|s| s == "send"));
+    engine
+        .policy_values
+        .insert("observe_only".into(), Value::Bool(false));
+    engine.tick().unwrap();
+    assert!(world.calls.take().iter().any(|s| s == "send"));
 }
