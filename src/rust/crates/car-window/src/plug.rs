@@ -24,6 +24,33 @@ pub trait WindowPlug {
     fn pages(&self) -> &[PageSpec] {
         &[]
     }
+    /// A validated, one-shot selection for a page created by a plain function pointer.
+    fn take_target(&self, _page: &str) -> Option<String> {
+        None
+    }
+    /// A tab whose words arrive in a separate edition catalog.
+    fn adopt_catalog(&self, _locale: &str, _words: &car_machine::json::Map) {}
+    fn catalog(&self) -> Option<car_machine::json::Map> {
+        None
+    }
+    fn diagnostics_cards(&self) -> Option<PageSpec> {
+        None
+    }
+    /// Drain a read requested by a list during View::update.
+    fn take_read(&self) -> Option<crate::bridge::Call> {
+        None
+    }
+    fn tab_text(&self, _key: &str) -> Option<String> {
+        None
+    }
+    /// Per-window signals shared between independently mounted page instances.
+    fn shared_flag(&self, _key: &str) -> Option<std::rc::Rc<std::cell::Cell<bool>>> {
+        None
+    }
+    /// Keep the current window while an edition operation is outstanding.
+    fn hold_reopen(&self) -> bool {
+        false
+    }
     fn built(&self, _tree: &mut Tree) {}
     fn snapshot(&self, _data: Option<&Dashboard>) {}
     fn usage_asked(&self) {}

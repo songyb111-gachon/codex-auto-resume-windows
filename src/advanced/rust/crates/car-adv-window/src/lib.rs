@@ -1,0 +1,204 @@
+//! The edition's Dashboard. The only path to the core is the shell's bridge.
+#![forbid(unsafe_code)]
+use car_window::{pages::PageSpec, plug::WindowPlug, reopen::Request};
+use std::cell::RefCell;
+
+mod account;
+mod accounts;
+mod analytics;
+mod arm;
+#[cfg(test)]
+mod audit;
+mod courier;
+mod dropdown;
+mod fleet;
+mod frame;
+mod input;
+mod keep_on;
+mod meter;
+mod model;
+mod remote;
+mod render;
+mod report;
+mod status;
+mod switch;
+mod usage;
+mod wrap;
+use car_machine::json::Map;
+mod options;
+mod page;
+mod rules;
+#[cfg(test)]
+mod tests;
+
+#[derive(Default)]
+pub struct Advanced {
+    capability: RefCell<Option<String>>,
+    chat: RefCell<Option<String>>,
+    words: RefCell<model::Catalog>,
+    early: RefCell<Option<Map>>,
+    asked: std::cell::Cell<bool>,
+    feed: std::rc::Rc<std::cell::Cell<bool>>,
+    holding: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+const PAGES: &[PageSpec] = &[PageSpec {
+    name: "advanced",
+    tab: "page.nav",
+    create: page::create,
+}];
+
+fn thread_id(s: &str) -> bool {
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_digit() || matches!(b, b'a'..=b'f')
+            }
+        })
+}
+impl WindowPlug for Advanced {
+    fn render_state(&self, name: &str) -> bool {
+        name == "advanced"
+    }
+    fn pages(&self) -> &[PageSpec] {
+        PAGES
+    }
+    fn adopt_catalog(&self, locale: &str, words: &Map) {
+        if !words.is_empty() {
+            let mut c = self.words.borrow_mut();
+            c.locale = locale.into();
+            c.words.clone_from(words);
+        }
+    }
+    fn catalog(&self) -> Option<Map> {
+        let c = self.words.borrow();
+        (!c.words.is_empty()).then(|| c.words.clone())
+    }
+    fn snapshot(&self, data: Option<&car_surface::wire::Dashboard>) {
+        self.applied(data)
+    }
+    fn shared_flag(&self, key: &str) -> Option<std::rc::Rc<std::cell::Cell<bool>>> {
+        match key {
+            "feed" => Some(self.feed.clone()),
+            "report" => Some(self.holding.clone()),
+            _ => None,
+        }
+    }
+    fn hold_reopen(&self) -> bool {
+        self.holding.get()
+    }
+    fn usage_asked(&self) {
+        self.asked.set(self.early.borrow().is_some())
+    }
+    fn usage_note(&self, note: &mut String) {
+        if let Some(m) = self.early.borrow().as_ref() {
+            note.push_str(&self.words.borrow().early_text(m))
+        }
+    }
+    fn take_read(&self) -> Option<car_window::bridge::Call> {
+        self.asked.replace(false).then(|| car_window::bridge::Call {
+            command: "advanced-early-check".into(),
+            argument: "{}".into(),
+            mode: car_window::bridge::Mode::Edition { action: false },
+        })
+    }
+    fn overview_cards(&self) -> Option<PageSpec> {
+        Some(fleet::OVERVIEW)
+    }
+    fn diagnostics_cards(&self) -> Option<PageSpec> {
+        Some(status::PROOF)
+    }
+    fn tab_text(&self, key: &str) -> Option<String> {
+        (key == "page.nav").then(|| {
+            car_window::display::text(&self.words.borrow().words, key)
+                .unwrap_or("Advanced features")
+                .into()
+        })
+    }
+    fn take_target(&self, page: &str) -> Option<String> {
+        match page {
+            "advanced" => self.capability.take(),
+            "chat" => self.chat.take(),
+            _ => None,
+        }
+    }
+    fn argument(&self, arg: &str, r: &mut Request) -> bool {
+        match arg.split_once('=') {
+            Some(("--page", p @ ("advanced" | "chat"))) => r.page = Some(p.into()),
+            Some(("--focus", "page.advanced")) => r.focus = Some("page.advanced".into()),
+            Some(("--capability", id)) => {
+                if (1..=64).contains(&id.len())
+                    && id.as_bytes()[0].is_ascii_lowercase()
+                    && id.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                {
+                    self.capability.replace(Some(id.into()));
+                }
+            }
+            Some(("--chat", id)) => {
+                if thread_id(id) {
+                    self.chat.replace(Some(id.into()));
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+    fn reopen_arguments(&self, r: &Request) -> Vec<String> {
+        let mut args = vec![];
+        if let Some(p @ ("advanced" | "chat")) = r.page.as_deref() {
+            args.push(format!("--page={p}"));
+        }
+        if r.focus.as_deref() == Some("page.advanced") {
+            args.push("--focus=page.advanced".into());
+        }
+        args
+    }
+}
+
+#[cfg(test)]
+mod arguments {
+    use super::*;
+    use car_window::start::{Start, parse_with};
+    #[test]
+    fn validated_targets_are_one_shot_and_never_reopened() {
+        let plug = Advanced::default();
+        let parse = |args: Vec<String>| parse_with(&args, |s, r| plug.argument(s, r));
+        let Start::Window(req) = parse(
+            [
+                "--page=advanced",
+                "--focus=page.advanced",
+                "--capability=usage_wrap_up",
+                "--capability=_bad",
+                "--capability=A",
+                "--capability=a1",
+                "--chat=12345678-abcd-1111-2222-123456789abc",
+                "--chat=oops",
+            ]
+            .map(String::from)
+            .to_vec(),
+        )
+        .unwrap() else {
+            panic!()
+        };
+        assert_eq!(
+            plug.take_target("advanced").as_deref(),
+            Some("usage_wrap_up")
+        );
+        assert!(plug.take_target("advanced").is_none());
+        assert!(plug.take_target("chat").is_some());
+        assert_eq!(plug.pages()[0].name, "advanced");
+        let args = req.arguments(&plug.reopen_arguments(&req), false, false);
+        assert!(
+            !args
+                .iter()
+                .any(|s| s.starts_with("--capability") || s.starts_with("--chat"))
+        );
+        let Start::Window(again) = parse(args).unwrap() else {
+            panic!()
+        };
+        assert_eq!((again.page, again.focus), (req.page, req.focus));
+        assert!(parse(vec!["--unknown".into()]).is_err());
+    }
+}
