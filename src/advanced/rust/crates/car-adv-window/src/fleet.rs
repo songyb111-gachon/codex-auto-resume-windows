@@ -241,6 +241,7 @@ pub const OVERVIEW: PageSpec = PageSpec {
 };
 impl Page for Overview {
     fn build(&mut self, v: &mut View<'_>) {
+        self.warm.shared = crate::lists::shared(v);
         let c = &mut self.warm.c;
         c.locale = v.locale.into();
         if let Some(flag) = v.plug.shared_flag("feed") {
@@ -268,6 +269,7 @@ impl Page for Overview {
                 if matches!(msg, Message::Shown) || self.revision != d.snapshot_revision =>
             {
                 self.revision = d.snapshot_revision;
+                self.warm.counts(out);
                 let badge = status(d);
                 if self.warm.c.words.is_empty()
                     || self.warm.c.list.is_empty()

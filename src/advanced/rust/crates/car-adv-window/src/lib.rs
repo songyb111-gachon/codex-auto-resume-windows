@@ -28,11 +28,42 @@ use car_machine::json::Map;
 mod options;
 mod page;
 mod rules;
+// The shell indexes controls by &'static str. Cover every task the bridge
+// can offer (powertasks.LIMIT) without retaining user ids as keys.
+const ROW_SLOTS: usize = 200;
+macro_rules! slots {
+    ($prefix:literal) => {
+        slots!($prefix; 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199)
+    };
+    ($prefix:literal; $($n:literal),*) => {
+        [$(concat!($prefix, stringify!($n))),*]
+    };
+}
+mod chat;
+mod chat_page;
+mod compose;
+mod editor;
+mod examples;
+mod find;
+mod follow;
+mod power_tasks;
+mod resets;
+mod scenes;
+mod schedule;
+mod work;
+
+mod joined;
+mod lists;
+mod runs;
 #[cfg(test)]
 mod tests;
+mod watch;
+#[cfg(test)]
+mod work_tests;
 
 #[derive(Default)]
 pub struct Advanced {
+    lists: lists::Lists,
     capability: RefCell<Option<String>>,
     chat: RefCell<Option<String>>,
     words: RefCell<model::Catalog>,
@@ -42,11 +73,14 @@ pub struct Advanced {
     holding: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
-const PAGES: &[PageSpec] = &[PageSpec {
-    name: "advanced",
-    tab: "page.nav",
-    create: page::create,
-}];
+const PAGES: &[PageSpec] = &[
+    PageSpec {
+        name: "advanced",
+        tab: "page.nav",
+        create: page::create,
+    },
+    chat_page::PAGE,
+];
 
 fn thread_id(s: &str) -> bool {
     s.len() == 36
@@ -60,7 +94,16 @@ fn thread_id(s: &str) -> bool {
 }
 impl WindowPlug for Advanced {
     fn render_state(&self, name: &str) -> bool {
-        name == "advanced"
+        matches!(name, "advanced" | "chat")
+    }
+    fn tab_visible(&self, page: &str) -> bool {
+        page != "chat" || chat::armed(&self.lists.shared.borrow().c)
+    }
+    fn hold_tab(&self, page: &str) -> bool {
+        page == "chat" && !self.lists.shared.borrow().known
+    }
+    fn hero(&self, h: &mut car_window::hero::Hero) {
+        chat::hero(&self.lists.shared.borrow(), h)
     }
     fn pages(&self) -> &[PageSpec] {
         PAGES
@@ -70,6 +113,9 @@ impl WindowPlug for Advanced {
             let mut c = self.words.borrow_mut();
             c.locale = locale.into();
             c.words.clone_from(words);
+            let mut state = self.lists.shared.borrow_mut();
+            state.c.locale = locale.into();
+            state.c.words.clone_from(words);
         }
     }
     fn catalog(&self) -> Option<Map> {
@@ -77,7 +123,25 @@ impl WindowPlug for Advanced {
         (!c.words.is_empty()).then(|| c.words.clone())
     }
     fn snapshot(&self, data: Option<&car_surface::wire::Dashboard>) {
-        self.applied(data)
+        self.applied(data);
+        self.lists.snapshot(data);
+    }
+    fn page_state(&self) -> Option<std::rc::Rc<dyn std::any::Any>> {
+        Some(self.lists.shared.clone())
+    }
+    fn list_ext(&self, list: car_window::plug::ListKind) -> Option<&dyn car_window::plug::ListExt> {
+        Some(self.lists.extension(list))
+    }
+    fn timeline_line(&self, row: &car_surface::wire::PendingRow, line: &mut String) {
+        let m = row.record().to_row();
+        if model::get(m, "code") == "withdraw" && model::get(m, "reason") == "channel_not_taken" {
+            let word = self.words.borrow().w("timeline.channel_not_taken");
+            *line = if word.is_empty() {
+                "Taken back: Codex did not take the continuation in time. It is sent the ordinary way once nothing ran.".into()
+            } else {
+                word
+            };
+        }
     }
     fn shared_flag(&self, key: &str) -> Option<std::rc::Rc<std::cell::Cell<bool>>> {
         match key {
@@ -111,6 +175,13 @@ impl WindowPlug for Advanced {
         Some(status::PROOF)
     }
     fn tab_text(&self, key: &str) -> Option<String> {
+        if key == "page.chat.nav" {
+            return Some(
+                car_window::display::text(&self.words.borrow().words, key)
+                    .unwrap_or("Chat")
+                    .into(),
+            );
+        }
         (key == "page.nav").then(|| {
             car_window::display::text(&self.words.borrow().words, key)
                 .unwrap_or("Advanced features")

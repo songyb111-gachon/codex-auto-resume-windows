@@ -393,6 +393,17 @@ impl Features {
                 caption(v, about, get(f, "title").into());
                 line(v, about, get(f, "text").into(), Token::Ink);
             }
+            if crate::scenes::scenes(
+                c,
+                &car_window::display::Words {
+                    locale: v.locale,
+                    data: v.data,
+                },
+            )
+            .is_some()
+            {
+                crate::keep_on::button(v, about, "examples", &c.w("example.button"), true);
+            }
             let names = c.names(&ids(m, "requires"));
             if !names.is_empty() {
                 line(
@@ -435,14 +446,22 @@ impl Features {
         }
         self.limits(v, limits);
         c.waiting(v, p, m);
+        c.runs_card(v, p, m);
+        if id == "codex_chat" && get(m, "state") == "armed" {
+            let panel = card(v, p, c.w("chat.title"));
+            crate::keep_on::button(v, panel, "chat.open", &c.w("chat.open"), true)
+        }
+        self.special_cards(v, p, m);
         self.courier_card(v, p);
         self.analytics_card(v, p);
         c.account(v, p);
+        self.power_card(v, p, m);
         self.saved_accounts(v, p, m);
         self.fleet_card(v, p, m);
         self.remote_card(v, p, m);
         self.options(v, p);
         self.rules(v, p, m);
+        c.watch_card(v, p, m);
     }
     pub fn list_input(
         &mut self,
