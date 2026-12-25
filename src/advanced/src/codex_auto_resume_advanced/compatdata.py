@@ -24,7 +24,7 @@ read it is judged whole and adopted into config/compat-advanced.json (ADOPTED) o
 higher sequence than what is adopted; then the download is removed, whatever it was. (A test can hand `bundled` a
 baseline of its own; an installation has none.)
 
-The trust rules (`overlay`), each held by advanced/tests/test_advanced_compat_data.py:
+The trust rules (`overlay`), each held by src/advanced/tests/test_advanced_compat_data.py:
 
 1. a fail in this build's own table (measured.MEASURED) always wins: data never turns it into a pass;
 2. only the entry for the EXACT engine in force counts; every other engine's is passed over;

@@ -1589,8 +1589,7 @@ fn edition_changed(
     Ok(())
 }
 
-/// Registers what an installation needs and starts no recovery, so settings that cannot be read do not stop it (E5): an
-/// update over a damaged settings.json is finished, as v0.6.28's was, and the watcher waits for a good read by itself.
+/// Starts no recovery, so settings that cannot be read do not stop it (E5): an update over a damaged file is finished.
 fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     let opened = app.open_state()?;
