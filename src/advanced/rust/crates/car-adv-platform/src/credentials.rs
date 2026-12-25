@@ -10,10 +10,9 @@
 
 use std::sync::Arc;
 
+use car_adv_machine::contracts::{Membership, Tokens};
 use car_machine::json::Value;
 use car_platform::credman::{Backend, CredError, Windows};
-
-use crate::registry::Registry;
 
 /// `TARGET_PREFIX`.
 pub const TARGET_PREFIX: &str = "CodexAutoResume/advanced/";
@@ -51,18 +50,18 @@ pub fn name_shape(name: &str) -> bool {
 
 /// `Secrets(registry, backend)`.
 pub struct Secrets<'a> {
-    pub registry: &'a Registry,
+    pub registry: &'a dyn Membership,
     backend: Arc<dyn Backend>,
 }
 
 impl<'a> Secrets<'a> {
     /// A store over the caller's backend (a test's `credman::Memory`).
-    pub fn new(registry: &'a Registry, backend: Arc<dyn Backend>) -> Secrets<'a> {
+    pub fn new(registry: &'a dyn Membership, backend: Arc<dyn Backend>) -> Secrets<'a> {
         Secrets { registry, backend }
     }
 
     /// `Secrets(registry)`: over the real Credential Manager. Production entry points only.
-    pub fn windows(registry: &'a Registry) -> Secrets<'a> {
+    pub fn windows(registry: &'a dyn Membership) -> Secrets<'a> {
         Secrets::new(
             registry,
             Arc::new(Windows {
@@ -73,7 +72,7 @@ impl<'a> Secrets<'a> {
 
     /// `target(capability, name)`: the one name a capability's secret is kept under.
     pub fn target(&self, capability: &str, name: &Value) -> Result<String, SecretError> {
-        if self.registry.get(capability).is_none() {
+        if !self.registry.contains_capability(capability) {
             return Err(SecretError("unknown capability"));
         }
         match name {
@@ -113,7 +112,7 @@ impl<'a> Secrets<'a> {
 /// `secrets.token_hex`, from the operating system's random source (the state's `Tokens`, at the entry points).
 pub struct SystemTokens;
 
-impl crate::state::seam::Tokens for SystemTokens {
+impl Tokens for SystemTokens {
     fn hex(&self, count: usize) -> String {
         // os.urandom raising ends the reference's call; here a refusal panics, caught at its boundary (D15).
         car_platform::random::token_hex(count).expect("the system's random source")
@@ -125,9 +124,51 @@ mod tests {
     use super::*;
     use car_platform::credman::Memory;
 
+    struct Known;
+
+    impl Membership for Known {
+        fn contains_capability(&self, id: &str) -> bool {
+            id == "account_switch"
+        }
+    }
+
+    struct Unreachable;
+
+    impl Backend for Unreachable {
+        fn read(&self, _: &str) -> Result<Option<String>, CredError> {
+            panic!("read before validation")
+        }
+
+        fn write(&self, _: &str, _: &str) -> Result<(), CredError> {
+            panic!("write before validation")
+        }
+
+        fn delete(&self, _: &str) -> Result<bool, CredError> {
+            panic!("delete before validation")
+        }
+    }
+
+    #[test]
+    fn invalid_targets_never_reach_the_backend() {
+        let secrets = Secrets::new(&Known, Arc::new(Unreachable));
+        for (id, name, why) in [
+            ("nobody", "salt", "unknown capability"),
+            ("nobody", "INVALID", "unknown capability"),
+            ("account_switch", "INVALID", "invalid secret name"),
+        ] {
+            let name = Value::from(name);
+            assert_eq!(secrets.read(id, &name), Err(SecretError(why)));
+            assert_eq!(
+                secrets.write(id, &name, &Value::from("value")),
+                Err(SecretError(why))
+            );
+            assert_eq!(secrets.delete(id, &name), Err(SecretError(why)));
+        }
+    }
+
     #[test]
     fn a_secret_is_kept_under_its_capability_and_name_alone() {
-        let registry = Registry::new(crate::registry::definitions()).expect("registry");
+        let registry = Known;
         let secrets = Secrets::new(&registry, Arc::new(Memory::default()));
         let name = Value::Str("salt".into());
         let target = secrets.target("account_switch", &name);

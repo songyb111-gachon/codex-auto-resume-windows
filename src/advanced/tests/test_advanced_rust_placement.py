@@ -55,7 +55,7 @@ PLACED = {
     # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
     "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
-    "compat_views": POLICY, "seam": POLICY,
+    "compat_views": POLICY, "seam": POLICY, "assessment": POLICY,
     # the foundations: Python's JSON and time, and the shared borrow guard
     "contracts": MACHINE, "turn": MACHINE, "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE,
     # tables generated from the tag at build time, beside the module each feeds
@@ -88,6 +88,7 @@ PLACED = {
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
     "arming_nur_tests": POLICY,
+    "registry_beta_tests": POLICY,
     # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
@@ -127,9 +128,7 @@ PORT_EDGES = {
     (CONTROL, TOOLING): "surfaces and product::surfaces run the card's measurement (measure, product::measuring) "
                         "themselves; in the Python only the engine's runtime imports measure",
     (HOOK, PLATFORM): "product::hook (the Stop hook's live hands) reads credentials' Credential Manager",
-    (PLATFORM, POLICY): "credentials' Secrets take the registry (`Secrets(registry, backend)`), as the reference's "
-                        "credentials.py is handed it",
-    (PLATFORM, STORE): "credentials read the state's accounts seam (state::seam)",
+    (PLATFORM, MACHINE): "credentials borrow membership and implement the shared token contract",
     (TOOLING, HOOK): "product::measuring's Stop-hook hand writes hook::format's line (M4's note)",
 }
 
@@ -138,7 +137,7 @@ SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::
 
 
 # Only extracted responsibilities move. Live composition stays with the engine.
-EXTRACTED = {MACHINE: "car-adv-machine"}
+EXTRACTED = {MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform"}
 COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
 
 

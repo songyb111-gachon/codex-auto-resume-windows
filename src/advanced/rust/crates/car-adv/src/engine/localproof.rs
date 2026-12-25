@@ -48,7 +48,9 @@ use car_machine::json::{Map, Value};
 
 use crate::jsonx::{int, maybe_text, object, text};
 use crate::measured::Table;
-use crate::vocabulary::{Measurement, Verdict};
+use crate::vocabulary::Measurement;
+#[cfg(test)]
+use crate::vocabulary::Verdict;
 
 /// The file's name, in the installation's advanced folder (the purge takes it with the folder's other files).
 pub const FILE: &str = "localproof.json";
@@ -585,53 +587,7 @@ impl Proofs {
 
 // ------------------------------------------------------------------------------------------------- the maintainer's rules
 
-/// How the measurement that narrows a route stands for the engine in force, as the narrowing reads it (Q-B).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Standing {
-    /// A PASS made on the engine in force: v0.6.26's wide route.
-    Pass,
-    /// A FAIL made on the engine in force, or a FAIL where the engine in force cannot be told: narrow, always.
-    FailHere,
-    /// A FAIL made on another engine: v0.6.26 narrowed on it; under Q-B it is unsettled.
-    FailElsewhere,
-    /// No record, a PASS made elsewhere, a blocked one: unsettled.
-    Unsettled,
-}
-
-impl Standing {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Standing::Pass => "pass",
-            Standing::FailHere => "fail_here",
-            Standing::FailElsewhere => "fail_elsewhere",
-            Standing::Unsettled => "unsettled",
-        }
-    }
-
-    /// What v0.6.26's `arming.verdict` answers for the same table and engine ("pass", "fail" or None).
-    pub fn tag_verdict(self) -> Option<&'static str> {
-        match self {
-            Standing::Pass => Some("pass"),
-            Standing::FailHere | Standing::FailElsewhere => Some("fail"),
-            Standing::Unsettled => None,
-        }
-    }
-}
-
-/// The C1 helper (NARROW-TRY-DESIGN section 3): how `measurement` stands for `engine` in `table` (the build's table with
-/// the data in force laid over it, as `Edges::table_for` gives it). The automatic check is not read: v0.6.26's narrowing
-/// (`arming.verdict`) never reads it, so reading it here would narrow where the tag does not.
-pub fn standing(measurement: Measurement, engine: Option<&str>, table: &Table) -> Standing {
-    let Some((verdict, measured_on)) = table.get(&measurement) else {
-        return Standing::Unsettled;
-    };
-    match (verdict, engine) {
-        (Verdict::Fail, Some(engine)) if engine != measured_on => Standing::FailElsewhere,
-        (Verdict::Fail, _) => Standing::FailHere,
-        (Verdict::Pass, Some(engine)) if engine == measured_on => Standing::Pass,
-        _ => Standing::Unsettled,
-    }
-}
+pub use crate::assessment::{Standing, standing};
 
 /// Why a route is wide or narrow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

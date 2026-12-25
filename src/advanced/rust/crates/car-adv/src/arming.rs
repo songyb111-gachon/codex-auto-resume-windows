@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use car_machine::json::Value;
 use car_policy::plug::Point;
 
-use crate::autocheck::{self, Results, Settled};
+use crate::assessment::{self, Results, Settled};
 use crate::jsonx::{int, maybe_int, maybe_text, object, text, texts};
 use crate::kept::Kept;
 use crate::measured::Table;
@@ -64,7 +64,7 @@ pub const TRIPPING: [(ArmingWarning, OffReason); 5] = [
 #[derive(Clone, Debug, PartialEq)]
 pub struct LocalStanding {
     pub engine: Option<String>,
-    pub standing: crate::engine::localproof::Standing,
+    pub standing: assessment::Standing,
     /// The local evidence read; None where the file is there but cannot be read (a missing file is the empty one).
     pub seen: Option<crate::engine::localproof::Proofs>,
 }
@@ -180,7 +180,7 @@ pub fn warnings_for_beta(
     let version = engine_version(view);
     let mut found: BTreeSet<ArmingWarning> = BTreeSet::new();
     for measurement in rests_on_beta(definition, parts, beta) {
-        match autocheck::settled(measurement, version.as_deref(), measured, checked) {
+        match assessment::settled(measurement, version.as_deref(), measured, checked) {
             Settled::Failed => {
                 found.insert(ArmingWarning::MeasurementFailed);
                 if checked.get(&measurement) == Some(&AutoResult::Fail) {
@@ -267,7 +267,7 @@ pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64)
     let Some(Value::Object(record)) = record else {
         return Reacknowledge::Pending;
     };
-    if record.get("revision") != Some(&Value::from(crate::autocheck::REVISION)) {
+    if record.get("revision") != Some(&Value::from(crate::assessment::REVISION)) {
         return Reacknowledge::Pending;
     }
     match record.get("engine") {
@@ -292,7 +292,7 @@ pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64)
                 _ => None,
             };
             match tried {
-                Some(at) if (0.0..crate::autocheck::AT_MOST_EVERY).contains(&(now - at)) => {
+                Some(at) if (0.0..crate::assessment::AT_MOST_EVERY).contains(&(now - at)) => {
                     Reacknowledge::Pending
                 }
                 _ => Reacknowledge::Off,
@@ -942,7 +942,7 @@ impl<'a> Arming<'a> {
         let table = self.table(&view);
         let engine = engine_version(&view);
         Some(LocalStanding {
-            standing: crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
+            standing: assessment::standing(measurement, engine.as_deref(), &table),
             engine,
             seen,
         })
@@ -1002,7 +1002,7 @@ impl<'a> Arming<'a> {
                 &own_checked
             }
         };
-        let (word, earlier) = autocheck::grade(
+        let (word, earlier) = assessment::grade(
             &rests_on_beta(definition, true, self.edges.goal_try()),
             version.as_deref(),
             table,
@@ -2543,8 +2543,8 @@ impl<'a> Arming<'a> {
             return None;
         }
         let version = engine_version(view);
-        let word = crate::engine::goal::m2b_word(version.as_deref(), table, checked);
-        let (crate::engine::goal::M2bWord::Unsettled, Some(engine)) = (word, version) else {
+        let word = assessment::m2b_word(version.as_deref(), table, checked);
+        let (assessment::M2bWord::Unsettled, Some(engine)) = (word, version) else {
             return Some(Value::Null);
         };
         let results = self

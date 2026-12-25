@@ -14,6 +14,7 @@ version = "0.0.0"
 dependencies = [
  "car-adv-host",
  "car-adv-machine",
+ "car-adv-platform",
  "car-brand",
  "car-codex",
  "car-config",
@@ -62,6 +63,15 @@ name = "car-adv-machine"
 version = "0.0.0"
 dependencies = [
  "car-machine",
+]
+
+[[package]]
+name = "car-adv-platform"
+version = "0.0.0"
+dependencies = [
+ "car-adv-machine",
+ "car-machine",
+ "car-platform",
 ]
 
 [[package]]

@@ -30,6 +30,22 @@ pub fn owned(items: &[&str]) -> Vec<String> {
     items.iter().map(|each| (*each).to_owned()).collect()
 }
 
+/// `SENDING`: the points whose answer, if not a restriction, leads to a send of the record it was given, and which
+/// argument the record is.
+pub fn sending(point: Point) -> Option<usize> {
+    match point {
+        Point::Gates => Some(1),
+        Point::Text
+        | Point::Sender
+        | Point::Schedule
+        | Point::Outcome
+        | Point::Delivery
+        | Point::Unloaded
+        | Point::Admission => Some(0),
+        _ => None,
+    }
+}
+
 /// `CAPABILITY_POINTS`: the points a capability's code may answer at - all but the plug's own: the claim ledger, the surfaces
 /// and the moves core tells of.
 pub fn capability_points() -> BTreeSet<Point> {
@@ -227,55 +243,8 @@ impl CapabilityDef {
 }
 
 #[cfg(test)]
-mod beta_tests {
-    use super::*;
-
-    fn goal() -> CapabilityDef {
-        definitions()
-            .into_iter()
-            .find(|each| each.id == "goal_continuation")
-            .expect("goal_continuation ships")
-    }
-
-    #[test]
-    fn goal_continuation_s_try_rests_on_m2b_as_a_part_only_where_the_world_can_try() {
-        let goal = goal();
-        assert_eq!(
-            goal.narrowed_by,
-            Vec::<Measurement>::new(),
-            "the tag's definition"
-        );
-        assert_eq!(goal.measurements, vec![Measurement::M2]);
-        assert_eq!(goal.narrowed(false), Vec::<Measurement>::new());
-        assert_eq!(goal.narrowed(true), vec![Measurement::M2b]);
-        for other in definitions()
-            .iter()
-            .filter(|each| each.id != "goal_continuation")
-        {
-            assert_eq!(other.narrowed(true), other.narrowed_by, "{}", other.id);
-        }
-        assert!(problems(&goal).is_empty());
-    }
-
-    #[test]
-    fn goal_continuation_journals_what_a_try_came_to_and_nothing_else_gained_a_code() {
-        let goal = goal();
-        assert!(goal.codes.is_empty(), "the tag's definition");
-        for word in ["tried", "worked", "did_not", "unknown", "taken_back"] {
-            assert!(code_shape(word));
-            assert_eq!(goal.code(word), Some(format!("goal.{word}")));
-        }
-        assert_eq!(goal.code("expired"), None);
-        assert_eq!(goal.code(""), None);
-        for other in definitions()
-            .iter()
-            .filter(|each| each.id != "goal_continuation")
-        {
-            assert_eq!(other.code("taken_back"), None, "{}", other.id);
-            assert_eq!(other.code("tried"), None, "{}", other.id);
-        }
-    }
-}
+#[path = "registry_beta_tests.rs"]
+mod beta_tests;
 
 fn count(value: i64) -> bool {
     value >= 1
@@ -416,7 +385,7 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
     // sends nothing) agree.
     let a_point_sends = points
         .iter()
-        .any(|point| *point != Point::Gates && crate::runtime::sending(*point).is_some());
+        .any(|point| *point != Point::Gates && sending(*point).is_some());
     if (definition.sends == Some(false) && a_point_sends)
         || (definition.sends == Some(true) && action)
     {
@@ -431,6 +400,12 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
 pub struct Registry {
     pub definitions: Vec<CapabilityDef>,
     by_id: HashMap<String, usize>,
+}
+
+impl car_adv_machine::contracts::Membership for Registry {
+    fn contains_capability(&self, id: &str) -> bool {
+        self.get(id).is_some()
+    }
 }
 
 impl Registry {

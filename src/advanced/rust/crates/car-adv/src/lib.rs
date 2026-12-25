@@ -27,6 +27,7 @@
 
 pub mod arming;
 pub mod asked;
+pub mod assessment;
 pub mod autocheck;
 pub mod capabilities;
 pub mod codex;
@@ -34,7 +35,6 @@ pub mod compat_views;
 pub mod compatdata;
 pub mod control;
 pub mod courier;
-pub mod credentials;
 pub mod engine;
 pub mod evidence;
 pub mod hook;
@@ -65,9 +65,9 @@ pub mod surfaces;
 #[rustfmt::skip]
 mod statement_gen;
 pub mod watchlog;
-pub mod win;
 
 use car_adv_machine::kept;
 #[cfg(test)]
 use car_adv_machine::reference as vocabulary_gen;
 pub use car_adv_machine::{jsonx, pytime, vocabulary};
+pub use car_adv_platform::{credentials, win};
