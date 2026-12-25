@@ -7,7 +7,7 @@ core judges whether a conversation is a person's own by (codex/eligibility.row_p
 a person's thread source, paginated) - and nothing else: not its title, its first message, its folder, its rollout. The
 name is core's own label (codex/labels), a single short line or nothing, and a conversation with none is left out: there
 would be nothing to find it by. Newest first by the column Codex keeps its last change in, else by the order it was
-written. Every statement this module runs is one of `STATEMENTS` below, which src/advanced/tests/test_advanced_conversations.py
+written. Every statement this module runs is one of `STATEMENTS` below, which advanced/tests/test_advanced_conversations.py
 holds to that.
 
 The file is found and opened as every read of Codex's databases here is (codex/turns.connect): the newest generation,

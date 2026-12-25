@@ -101,7 +101,7 @@ _REFUSALS = (("CommandExecutionApprovalDecision", "decline"), ("FileChangeApprov
              ("ReviewDecision", "denied"), ("McpServerElicitationAction", "decline"),
              ("TurnStatus", "completed"), ("TurnStatus", "interrupted"), ("TurnStatus", "failed"))
 
-# Every measurement, once (src/advanced/tests/test_advanced_autocheck.py). A measurement missing here would be NONE anyway,
+# Every measurement, once (advanced/tests/test_advanced_autocheck.py). A measurement missing here would be NONE anyway,
 # but a new one has to be looked at, as every list of this edition's words has to be.
 CHECKS = {
     Measurement.M1: Row(), Measurement.M2B: Row(), Measurement.M3: Row(), Measurement.M5: Row(),

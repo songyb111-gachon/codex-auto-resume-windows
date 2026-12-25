@@ -11,7 +11,7 @@ The ids are those of the reconciled standards, BASIS below: the edition frame 0.
 families A-J, and family K, each numbered from 1 without gaps. The file is public from v0.6.11:
 docs/STANDARDS.md at the repository's root - with a Korean twin on dev; main, English only, has
 none - where each rule says how it is held and which tests hold it. It is not in either edition's
-archive, so nothing here reads it at run time; src/advanced/tests/test_advanced_registry.py does, and
+archive, so nothing here reads it at run time; advanced/tests/test_advanced_registry.py does, and
 requires exactly these ids, family by family, and that every test the file names is in the
 repository. A new
 standard takes the next number in its family and is a new count here, in the same commit

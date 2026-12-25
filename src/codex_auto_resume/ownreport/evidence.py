@@ -16,7 +16,7 @@ client id a marker-free continuation is queued under, the gate words only an edi
 logs (runtime/app.py, imported only when a report is written: it is the composition root). What
 a report leaves out is told in closed codes (`Unplaced`), never in a sentence. How the project
 counts a report it is sent - worked, failed, neither, or both at once - is `graded`, the one rule
-scripts/build/community_report.py counts filed reports by too.
+build/community_report.py counts filed reports by too.
 
 Nothing here opens a file: reading.py reads, and hands this what it read.
 """
@@ -36,7 +36,7 @@ from codex_auto_resume.domain import gates, ids
 from codex_auto_resume.domain import vocabulary as words
 from codex_auto_resume.domain.compat_vocabulary import Capability, ResolutionReason
 
-# The receiving side's limit (scripts/build/community_report.py MAX_RECORDS), which it refuses past.
+# The receiving side's limit (build/community_report.py MAX_RECORDS), which it refuses past.
 MAX_RECORDS = 500
 TIME = "%Y-%m-%dT%H:%M:%SZ"
 OTHER = "other"                                  # a word the report may not carry, as the reporter writes it
@@ -53,7 +53,7 @@ ENGINE = re.compile(r"engine (codex-cli \d[0-9A-Za-z.\-]*?)[\s;,)]")
 ENGINE_LOG_BEFORE_0_6_5 = "accepted because `codex queue` still offers"
 
 # The product's own words, which a record may carry; any other becomes OTHER (as the receiving side
-# reads them, scripts/build/community_report.py).
+# reads them, build/community_report.py).
 CATEGORIES = frozenset(str(word) for word in words.FailureCategory)
 STATES = frozenset(str(word) for word in words.RecordState)
 # Every reason the product writes, app_server_unmatched (#58's follow-up) among them: codex-compat-reporter 1.5.5 names it, so

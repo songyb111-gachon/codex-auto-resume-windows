@@ -39,9 +39,9 @@ COUNTING = ("a version is worked when at least one delivered record ended recove
             "worked and failed at once")
 NOTE = ("Written on this PC from its own records and sent nowhere: counts, states and times, with no conversation "
         "text, identifiers, paths or names. progress_items are null: the Dashboard does not read Codex's history.")
-MAX_BYTES = 1_000_000                            # the receiving side's limit (scripts/build/community_report.py)
+MAX_BYTES = 1_000_000                            # the receiving side's limit (build/community_report.py)
 ISO = re.compile(r"\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\Z")
-# Four digits, as the receiving side takes (scripts/build/community_report.PRODUCT); the update check's rule is another's
+# Four digits, as the receiving side takes (build/community_report.PRODUCT); the update check's rule is another's
 # (domain/ids.PRODUCT_RELEASE; tests/test_rule_copies.py pins the difference).
 PRODUCT_VERSION = re.compile(r"\A\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta)(?:\.\d{1,3})?)?\Z")
 WINDOWS = re.compile(r"\A10\.0\.\d{5}\Z")
@@ -93,7 +93,7 @@ def windows_version():
 
 def encode(document) -> bytes:
     """The bytes a report is: two-space JSON, ASCII, one newline at the end - the reporter's, and
-    the project's own (scripts/build/community_report.py encode)."""
+    the project's own (build/community_report.py encode)."""
     return (json.dumps(document, indent=2, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii")
 
 

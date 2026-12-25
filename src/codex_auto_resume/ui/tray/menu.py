@@ -3,7 +3,7 @@
 What it offers is one list, `menu_items`, and both ways of showing it are built from that list
 alone, so they cannot offer different things. Since v0.6.20 (the maintainer, 2026-11-01) the menu is
 drawn in the product's own design by the popup's renderer (ui/popup/menuwindow.py), as the window's
-menus are (src/gui/SoftMenu.cs). Windows' own menu (TrackPopupMenu), which it was until then, stays as
+menus are (gui/SoftMenu.cs). Windows' own menu (TrackPopupMenu), which it was until then, stays as
 the fallback, in exactly these cases:
 
 * the icon has no window and message loop of its own - a menu asked for before the icon started,

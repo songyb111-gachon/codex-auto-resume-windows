@@ -1,7 +1,7 @@
 """The icon's right-click menu as the popup draws it (v0.6.20): where each item goes, where it opens, which key reaches what.
 
 Until v0.6.20 the menu was Windows' own (TrackPopupMenu), asked to be dark when the popup was. The maintainer asked for it
-in the product's design (2026-11-01), as the window's menus have been since v0.6.18 (src/gui/SoftMenu.cs): a card of the
+in the product's design (2026-11-01), as the window's menus have been since v0.6.18 (gui/SoftMenu.cs): a card of the
 cards' material - their ground, radius, hairline and in dark their one-pixel top light - lifted by the cards' own
 shadow, which falls outside the card over whatever is behind it. The item in hand rises into a raised pill with the
 control's lift, its words in the ink; an item that cannot be used is in the muted ink; the chosen one of a set is a dot

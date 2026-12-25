@@ -7,7 +7,7 @@ manifest's brand colour and the panel's accent agreed, and neither agreed with t
 
 So the palette lives here, in the package, and everything else is generated from it or
 tested against it. The C# window cannot import Python, so its colours are *generated*
-into `src/gui/Brand.cs` and a test regenerates and compares. Everything else imports.
+into `gui/Brand.cs` and a test regenerates and compares. Everything else imports.
 
 ## The idea
 

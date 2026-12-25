@@ -3,7 +3,7 @@
 One content-free value, read and never written: `TextScaleFactor` under
 HKCU\\Software\\Microsoft\\Accessibility, a percentage from 100 to 225 that Windows writes when the
 slider moves. The notification-area popup, its card and the panel in Codex draw at it, as the
-Dashboard does (src/gui/SoftTheme.cs, TextScale), so all four are one size. Nothing there - the slider
+Dashboard does (gui/SoftTheme.cs, TextScale), so all four are one size. Nothing there - the slider
 never moved - or anything outside the range is 1: the size everything had before.
 """
 from __future__ import annotations

@@ -132,7 +132,7 @@ def _src_paths() -> str:
     the core beside it, so a WMI-started pythonw with no PYTHONPATH can reach them."""
     import codex_auto_resume
 
-    advanced_src = Path(__file__).resolve().parents[2]        # src/advanced/src
+    advanced_src = Path(__file__).resolve().parents[2]        # advanced/src
     core_src = Path(codex_auto_resume.__file__).resolve().parents[1]
     return os.pathsep.join(dict.fromkeys((str(advanced_src), str(core_src))))
 

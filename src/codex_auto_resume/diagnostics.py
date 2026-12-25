@@ -39,7 +39,7 @@ from .settings import is_custom_text
 
 LOG_LINES = 300
 
-# What the file hides. src/rust/crates/car-control/src/diagnostics/ is the same rule, and
+# What the file hides. rust/crates/car-control/src/diagnostics/ is the same rule, and
 # tests/data/redaction_table.json holds the two to each other. Every search below is bounded or never
 # reads a character twice, so a line of any length is read in one pass.
 _BLANK = r"\x00-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"

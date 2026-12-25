@@ -55,7 +55,7 @@ LOCALES = tuple(Locale)
 DEFAULT = "en"
 # Languages with a complete catalog that a release does not offer. From v0.6.11 to v0.6.20 this held
 # Arabic and Hebrew, written right to left, until every surface mirrored fully: the popup, the card and
-# the panel from v0.6.11, the Dashboard, its dialogs and the setup window from v0.6.20 (src/gui/SoftMirror.cs),
+# the panel from v0.6.11, the Dashboard, its dialogs and the setup window from v0.6.20 (gui/SoftMirror.cs),
 # each held by its tests to be its left-to-right self mirrored (tests/test_right_to_left.py,
 # tests/test_gui_mirrored_window.py). A language here is listed by no picker, reached from no Windows
 # language and read as English when stored; none is now.

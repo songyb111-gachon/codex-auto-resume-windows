@@ -28,7 +28,7 @@ from .errors import ControlError
 
 # A line as logbook's formatter writes it: its time, then the message. Anything else is not read.
 LOG_LINE = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] ([^\r\n]{1,2000})\Z")
-# The pictures' pin for `host_app` (v0.6.17): set to "outside" only by scripts/build/make_screenshots.py's capture, for the
+# The pictures' pin for `host_app` (v0.6.17): set to "outside" only by build/make_screenshots.py's capture, for the
 # window it photographs and the bridge that window starts, so the captured Diagnostics page says what the offscreen
 # render and the envelope say (their own process pins kernel.host_app) on every machine and inside any host app -
 # the pictures are made from inside Claude desktop. Any other value, or none, is the live walk.

@@ -6,7 +6,7 @@ Where: this plugin's roots and no other file - the installation's own (`<home>/a
 and each advanced copy Codex keeps of this plugin (`<CODEX_HOME>/plugins/cache/<marketplace>/<plugin>/<version>`), as
 the format names them (hook/format.py, FORMAT.roots). Never Codex's config.toml, never another plugin's files, never
 a path that leaves its root or runs through a link. Codex's own hook-trust prompt gates what is written; nothing here
-bypasses it, and nothing in this edition names a way to (src/advanced/tests/test_advanced_hook_decl.py).
+bypasses it, and nothing in this edition names a way to (advanced/tests/test_advanced_hook_decl.py).
 
 When: `follow` makes the files match the capability's stored state - written while it is on (at arming, and again at
 each tick while on, so a Repair that replaced the plugin's files gets it back), removed when it is off (a person's

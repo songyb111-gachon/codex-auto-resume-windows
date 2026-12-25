@@ -5,7 +5,7 @@ writes around it, held to the project's rules before anyone reads it.
 The format is the maintainer's own (`codex-auto-resume-compat-evidence/1`), and the keys come in
 the order the reporter writes them (its `build`), so the two programs write the same file of the
 same records but for who wrote it: `recorded_by` and `reporter` name this product, its version as
-the tool's, as scripts/build/community_report.py takes a report the product wrote itself. The rule and the
+the tool's, as build/community_report.py takes a report the product wrote itself. The rule and the
 note are the reporter's sentences, word for word; the project replaces every sentence with its own
 when it files a report anyway.
 

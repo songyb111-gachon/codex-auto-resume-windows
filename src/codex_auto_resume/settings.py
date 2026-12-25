@@ -29,7 +29,7 @@ from .domain.vocabulary import (Design, ImportanceTier, NewConversationPolicy, N
 CONFIG_VERSION = 2
 # The most a settings file may hold (v0.6.23, audit K1; 256 KiB, which 28 Korean messages passed, each character then a
 # 6-byte escape), from the limits (tests/test_settings_size.py, every field at its most): this version writes 0.9 MB at
-# most (UTF-8, `save`), an earlier one 1.8 MB (escaped) - 4 MiB holds each twice over; src/gui/SoftTheme.cs has the same.
+# most (UTF-8, `save`), an earlier one 1.8 MB (escaped) - 4 MiB holds each twice over; gui/SoftTheme.cs has the same.
 MAX_SETTINGS_BYTES = 4 * 1024 * 1024
 CODEX_EXE_MAX = 32767           # v0.6.23: the longest Codex path, the longest Windows takes, so every field has a most
 
@@ -639,7 +639,7 @@ def save(path: Path, values: dict) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
     # mkstemp + replace: a reader never observes a half-written file, and a pre-planted
     # symlink at a predictable temp name cannot be followed.
-    # v0.6.23: as UTF-8, which every reader takes (read, src/gui/*.cs), and never a file the next read refuses (K1).
+    # v0.6.23: as UTF-8, which every reader takes (read, gui/*.cs), and never a file the next read refuses (K1).
     data = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False, ensure_ascii=False).encode("utf-8")
     if len(data) > MAX_SETTINGS_BYTES:
         raise SettingsError("the settings would be %d bytes, past the %d allowed" % (len(data), MAX_SETTINGS_BYTES))

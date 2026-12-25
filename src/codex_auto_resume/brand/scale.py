@@ -15,7 +15,7 @@ RADII = {"card": 16, "control": 11, "chip": 999, "small": 7, "check": 5}
 # corner of radius R begins (1 + this) * R from its vertex instead of R; the radii above are unchanged.
 CORNER_SMOOTHING = 0.6
 # v0.6.24 (stage 1, surface E): whether the Dashboard window cuts its own outer corner - the card's radius, smoothed as
-# the cards are - instead of Windows' round one (src/gui/SoftWindowShape.cs). On from v0.6.24-beta at the maintainer's word
+# the cards are - instead of Windows' round one (gui/SoftWindowShape.cs). On from v0.6.24-beta at the maintainer's word
 # (2026-11-16), before the live measurement M-CORNER (plans/v0624-stage1-design.md 5.4), which still runs before the
 # final. Off, the window is exactly as without it.
 WINDOW_SQUIRCLE = True
@@ -102,7 +102,7 @@ LAYOUT = {
     "focus_offset": 2,
     "hairline": 1,
     # v0.6.24: the window's own caption buttons - minimise, maximise, close - in its first card, where Windows' title bar
-    # was (src/gui/SoftChrome.cs): each a body this big, this far apart, its glyph in a box this big with corners this round,
+    # was (gui/SoftChrome.cs): each a body this big, this far apart, its glyph in a box this big with corners this round,
     # the group this far in from the card's top and outer edge. The glyph's stroke is CAPTION_STROKE.
     "caption_button_w": 34,
     "caption_button_h": 26,

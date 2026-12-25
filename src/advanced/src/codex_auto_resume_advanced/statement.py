@@ -59,7 +59,7 @@ def warning_key(warning) -> str:
 
 WARNING_KEYS = (WARNING_TITLE_KEY, WARNING_NOTE_KEY) + tuple(warning_key(word) for word in ArmingWarning)
 
-# The Dashboard's Advanced features page (src/advanced/gui/AdvancedPage.cs): its own words, each
+# The Dashboard's Advanced features page (advanced/gui/AdvancedPage.cs): its own words, each
 # capability's name (`name.<id>`) and the three states' words, handed over whole by the bridge's
 # advanced-words (`words`). The window's catalog is core's, so a word of this page lives here and
 # nowhere in core, and the standard edition carries none of them.
@@ -122,7 +122,7 @@ PAGE_KEYS = tuple(PAGE_PREFIX + name for name in (
     # v0.6.16-beta.3: a message a watched capability would have sent.
     "watchlog.answer.records",
     "watchlog.answer.other",
-    # v0.6.14: the reset actions (src/advanced/gui/AdvancedResets.cs) - the rules of a reset credit and of a message at a
+    # v0.6.14: the reset actions (advanced/gui/AdvancedResets.cs) - the rules of a reset credit and of a message at a
     # reset, the form they are added with, each word a rule's state and reason can be said in, the questions, notes
     # and refusals - and Longer reset messages' words in place of the limits. (Pending's Scheduled group's title went with
     # it: the rules are rows of Pending's one list from v0.6.19.)
@@ -145,7 +145,7 @@ RESETS_KEYS = tuple(RESETS_PREFIX + name for name in (
     "message.button", "credit.note", "message.note", "go_on", "cancel", "reading.unknown", "reading",
     "reading.no_expiry", "reading.last", "count", "unproven", "unproven_failed", "ask.note_failed"))
 PAGE_KEYS = PAGE_KEYS + RESETS_KEYS
-# The compatibility report's card on that page (src/advanced/gui/AdvancedReport.cs): its own words, one for each
+# The compatibility report's card on that page (advanced/gui/AdvancedReport.cs): its own words, one for each
 # write sending makes (vocabulary.ReportWrite), one for each reason it has to be sent on the web (WebReason) and
 # one for each word it refuses with (ReportRefusal) - so a word the flow can answer with is one the page can say.
 REPORT_PREFIX = PAGE_PREFIX + "report."
@@ -158,7 +158,7 @@ REPORT_KEYS = (tuple(REPORT_PREFIX + name for name in (
     + tuple(REPORT_PREFIX + "web." + str(reason) for reason in WebReason)
     + tuple(REPORT_PREFIX + "refused." + str(code) for code in ReportRefusal))
 PAGE_KEYS = PAGE_KEYS + REPORT_KEYS
-# Keep going's card and the prompt queue's, on the page and Pending (v0.6.15-beta: src/advanced/gui/AdvancedKeepGoing.cs,
+# Keep going's card and the prompt queue's, on the page and Pending (v0.6.15-beta: advanced/gui/AdvancedKeepGoing.cs,
 # AdvancedQueue.cs).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "keep.title", "keep.none", "keep.count", "keep.button", "keep.line",
@@ -171,7 +171,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "done.prompt_added", "refused.prompt_refused", "refused.queue_full", "refused.dependency_unknown",))
 # Steer the running turn (v0.6.20, issue #50 - steer_send): the editor's When choice, its warning and its button, what a
 # steer refused at once says, and History's row for a steer - its kind, its states, the words sent and what each outcome
-# and each refusal means (src/advanced/gui/AdvancedEditor.cs, AdvancedSchedule.cs; vocabulary.SteerState, SteerReason).
+# and each refusal means (advanced/gui/AdvancedEditor.cs, AdvancedSchedule.cs; vocabulary.SteerState, SteerReason).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "editor.when.steer", "editor.steer.warning", "editor.steer.send", "done.steer_sent", "refused.no_turn_running",
     "refused.steer_waiting", "refused.steer_full",
@@ -189,13 +189,13 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "tripped.not_dispatched_by_session", "kept.not_dispatched_by_session", "tripped.refused_by_codex",
     "kept.refused_by_codex",
-    # The turns run here, each with its Stop (src/advanced/gui/AdvancedRuns.cs).
+    # The turns run here, each with its Stop (advanced/gui/AdvancedRuns.cs).
     "runs.title", "runs.none", "runs.until", "runs.stopping", "runs.stop", "runs.conversation", "confirm.run_stop",
     "done.run_stop",
     # What Pending and History say beside a row this edition had a hand in (AdvancedRuns.cs, CellsWritten).
     "row.kind.cli", "row.kind.ide", "row.compact", "row.model_not_restored",
     "row.silent"))
-# Chat with a conversation (v0.6.19, src/advanced/gui/AdvancedChat.cs): its tab, its card, a message's states, the limit it
+# Chat with a conversation (v0.6.19, advanced/gui/AdvancedChat.cs): its tab, its card, a message's states, the limit it
 # waits for, and where a click on a notice goes while it is on.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "chat.nav", "chat.title", "chat.open", "chat.none", "chat.unread", "chat.you", "chat.codex", "chat.counts",
@@ -229,7 +229,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "refused.option_order", "warn.stop_before_words"))
 # usage_analytics (v0.6.20): how many days its card shows (OptionKey.ANALYTICS_DAYS).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in ("option.analytics_days",))
-# Its cards (src/advanced/gui/AdvancedAnalytics.cs): the pace of each window (since v0.6.24 final what is left of it), the
+# Its cards (advanced/gui/AdvancedAnalytics.cs): the pace of each window (since v0.6.24 final what is left of it), the
 # tokens of each project and the total, the conversations under a project, the narrower route's note, and Save as CSV....
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + "analytics." + name for name in (
     "pace", "left", "change", "eta", "not_enough", "resets", "no_reading", "tokens", "lifetime_only", "behind",
@@ -243,43 +243,43 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "anchor.fixed", "anchor.needs_occasion", "anchor.retrying", "anchor.stopped", "crash.unsupervised"))
 # open_to_send's two choices (v0.6.19, #50): how long the PC has been idle first, and Also start Codex (a switch).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in ("option.open_idle_minutes", "option.open_start_codex"))
-# The prompt queue's editor (v0.6.19, #50: src/advanced/gui/AdvancedEditor.cs): Schedule a message..., Edit..., the dialog's
+# The prompt queue's editor (v0.6.19, #50: advanced/gui/AdvancedEditor.cs): Schedule a message..., Edit..., the dialog's
 # titles, its send mode, Save and return, and what it says.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "scheduled.add", "queue.edit", "editor.title_new", "editor.title_edit",
     "editor.mode", "editor.mode.wait", "editor.mode.queue", "editor.mode.after_turn", "editor.save", "done.prompt_saved",
     "refused.prompt_moved"))
-# Find a conversation (v0.6.20, #50: src/advanced/gui/AdvancedFind.cs): the button beside a conversation picker, the dialog it opens
+# Find a conversation (v0.6.20, #50: advanced/gui/AdvancedFind.cs): the button beside a conversation picker, the dialog it opens
 # with its search box and its list, and what it says when nothing matches or the list could not be read.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "find.button", "find.title", "find.search", "find.use", "find.none", "find.failed"))
-# A delivered message followed through (v0.6.20, #50: src/advanced/gui/AdvancedFollow.cs): History's Follow through..., the
+# A delivered message followed through (v0.6.20, #50: advanced/gui/AdvancedFollow.cs): History's Follow through..., the
 # dialog's title, its rows - sent, delivered, each cut-off, the reset waited for, where the recovery stands - how the work
 # ended, how the turn was tied to the message, a series' last occurrence, and the line for an answer that did not come.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + "follow." + name for name in (
     "button", "title", "failed", "sent", "delivered_turn", "delivered", "cut", "reset", "recovery", "end.still_running",
     "end.finished", "end.waiting", "end.recovering", "end.recovered", "end.ended", "end.unknown", "link.exact", "link.time",
     "link.ambiguous", "link.no_record", "link.not_found", "series"))
-# Pictures in a scheduled message (v0.6.20, #50 item 1: src/advanced/gui/AdvancedEditor.cs, AdvancedSchedule.cs): the editor's
+# Pictures in a scheduled message (v0.6.20, #50 item 1: advanced/gui/AdvancedEditor.cs, AdvancedSchedule.cs): the editor's
 # block - its caption, Add a picture..., the line on what it takes, each thumbnail's name and Remove - the count a row
 # says, and each word the bridge refuses a picture with.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "editor.images", "editor.images.add", "editor.images.help", "editor.images.kept", "editor.images.remove", "editor.images.picture",
     "queue.images", "refused.image_refused", "refused.image_too_large", "refused.images_full",
     "refused.images_unavailable"))
-# Pending's one list (v0.6.19, #50; the maintainer's decision of 2026-10-24: src/advanced/gui/AdvancedSchedule.cs): the Kind of a
+# Pending's one list (v0.6.19, #50; the maintainer's decision of 2026-10-24: advanced/gui/AdvancedSchedule.cs): the Kind of a
 # message's and a rule's row, what a message does while a turn runs, History's completed messages and Delete completed,
 # and the prompt queue's card pointing to Pending. The tab strip's words went with the strip.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "pending.kind.message", "pending.kind.rule", "pending.rule.held", "confirm.clear_both",
     "confirm.clear", "done.cleared", "done.cleared_kept", "scheduled.state.delivered",
     "scheduled.state.handed_over", "scheduled.mode.wait", "scheduled.mode.queue", "queue.moved"))
-# See an example (v0.6.20, the maintainer's decision of 2026-10-29: src/advanced/gui/AdvancedExamples.cs): the button at the end of a
+# See an example (v0.6.20, the maintainer's decision of 2026-10-29: advanced/gui/AdvancedExamples.cs): the button at the end of a
 # capability's About this feature card, and the view it opens - its title, its note that the sample is made up, and its two
 # panes' captions.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "example.button", "example.title", "example.before", "example.after", "example.note"))
-# early_reset on Pending (v0.6.19, #50: src/advanced/gui/AdvancedEarly.cs): what Why it is waiting says of its last reading. Its
+# early_reset on Pending (v0.6.19, #50: advanced/gui/AdvancedEarly.cs): what Why it is waiting says of its last reading. Its
 # line's Check now and settings button went with the line (the maintainer's decision of 2026-10-24), and their words.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "early.none", "early.available_first", "early.lifted", "early.limited", "early.unknown", "early.not_read"))
@@ -343,7 +343,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "feed.outage",
     "option.feed_minutes",
 ))
-# The Codex account card (v0.6.20, account_switch: src/advanced/gui/AdvancedAccount.cs): the account signed in, how to switch in
+# The Codex account card (v0.6.20, account_switch: advanced/gui/AdvancedAccount.cs): the account signed in, how to switch in
 # Codex, the button that runs Codex's own sign-out and sign-in, its question, its wait, how it ended and its refusals.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "account.title", "account.signed_in", "account.signed_in_only", "account.api_key", "account.plan_other",
@@ -351,7 +351,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "account.button_help", "confirm.account_switch", "account.result.signed_in", "account.result.cancelled",
     "account.result.timed_out", "account.result.failed", "refused.switch_unmeasured", "refused.switch_running"))
 # v0.6.20 final: the restart after a sign-in - its question, why it waits, its buttons, its wait, how it ended, and its
-# question and refusals (src/advanced/gui/AdvancedAccount.cs, control/account.restart).
+# question and refusals (advanced/gui/AdvancedAccount.cs, control/account.restart).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "account.restart.ask", "account.restart.needed", "account.restart.help", "account.restart.busy",
     "account.restart.button", "account.restart.not_now", "account.restart.restarting", "account.restart.result.restarted",
@@ -359,7 +359,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "account.restart.result.not_started", "account.restart.result.failed", "confirm.account_restart",
     "refused.restart_running", "refused.nothing_to_restart"))
 # v0.6.20 (power_after_tasks, Discussion #57): the tasks the power action waits for, or the form they are picked with
-# (src/advanced/gui/AdvancedPowerTasks.cs).
+# (advanced/gui/AdvancedPowerTasks.cs).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "powertasks.title", "powertasks.help", "powertasks.none", "powertasks.failed", "powertasks.interrupted",
     "powertasks.button", "powertasks.off", "powertasks.line", "powertasks.end.running", "powertasks.end.completed",
@@ -367,14 +367,14 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "done.power_after_tasks", "refused.power_no_turn", "refused.power_refused"))
 # v0.6.22 (account_auto_switch): the saved accounts, their state words, the line for a sign-in kept outside a file,
 # Add an account..., Save the account in use, Delete and Delete all, their questions and what came of them
-# (src/advanced/gui/AdvancedAccounts.cs, control/autoswitch.py).
+# (advanced/gui/AdvancedAccounts.cs, control/autoswitch.py).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "accounts.title", "accounts.help", "accounts.not_file", "accounts.none", "accounts.state.ready",
     "accounts.state.exhausted", "accounts.state.needs_sign_in", "accounts.state.damaged", "accounts.added",
     "accounts.not_added", "accounts.add", "accounts.save", "accounts.delete", "accounts.delete_all",
     "confirm.accounts_add", "confirm.accounts_delete", "confirm.accounts_delete_all", "done.accounts_saved",
     "done.accounts_deleted", "refused.accounts_not_saved",
-    # v0.6.22 final: the usage meters under each row, the line under them and Read usage (src/advanced/gui/AdvancedMeter.cs).
+    # v0.6.22 final: the usage meters under each row, the line under them and Read usage (advanced/gui/AdvancedMeter.cs).
     "accounts.read", "accounts.read_wait", "accounts.reading", "accounts.read_held", "accounts.read_unknown",
     "accounts.in_use", "accounts.five_hour", "accounts.weekly", "accounts.percent", "accounts.meter", "accounts.not_read",
     "accounts.unread", "accounts.read_at", "accounts.candidate", "accounts.candidate_none",
@@ -390,7 +390,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     # place of the day's send limits, which never bind its stops (R3).
     "accounts.switch_unverified", "pause_limits",
 ))
-# v0.6.23 (python_choice): the Python version card (src/advanced/gui/AdvancedPythons.cs, control/pythons.py).
+# v0.6.23 (python_choice): the Python version card (advanced/gui/AdvancedPythons.cs, control/pythons.py).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + "python." + name for name in (
     "title", "help", "in_use", "in_use_none", "bundled", "chosen", "check", "checking", "version", "preview", "use", "current", "back",
     "none", "downloading", "verifying", "restarting", "done", "next_start", "done_back",
@@ -402,13 +402,13 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + "python." + name for name in (
     "no_package")) + tuple(PAGE_PREFIX + name for name in (
     "confirm.python_use", "confirm.python_back", "refused.python_busy"))
 # v0.6.22 (fleet_view): the Overview's Other PCs list, its columns and state words, how the folder stands, and the card
-# this PC's name and folder are chosen on (src/advanced/gui/AdvancedFleet.cs, control/fleet.py).
+# this PC's name and folder are chosen on (advanced/gui/AdvancedFleet.cs, control/fleet.py).
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + "fleet." + name for name in (
     "title", "col.pc", "col.state", "col.waiting", "col.next", "col.written", "state.running", "state.stopped",
     "state.paused", "state.observing", "state.not_seen", "state.clock", "stand.none", "stand.unset", "stand.missing",
     "stand.held", "stand.late", "stand.not_ours", "stand.refused", "ignored", "card", "help", "alias", "alias_help",
     "folder", "no_folder", "pick", "save", "saved", "off_note", "refused_alias"))
-# v0.6.22 (local_api, local_api_actions): the loopback API's card (src/advanced/gui/AdvancedRemote.cs), the words of its web view
+# v0.6.22 (local_api, local_api_actions): the loopback API's card (advanced/gui/AdvancedRemote.cs), the words of its web view
 # (courier/page.py) and of the example.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "option.api_port", "api.card", "api.address", "api.token_kept", "api.no_token", "api.lan", "api.copy", "api.new_token",
@@ -417,7 +417,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "api.title", "api.watcher", "api.recovery", "api.pending", "api.next_check", "api.ask_token", "api.refused",
     "api.word.running", "api.word.stopped", "api.word.on", "api.word.paused", "api.word.observe_only",
     "api.example.cancelled", "api.example.lan"))
-# v0.6.22 (telegram_remote, telegram_continue): the remote card (src/advanced/gui/AdvancedRemote.cs), the answers the paired chat
+# v0.6.22 (telegram_remote, telegram_continue): the remote card (advanced/gui/AdvancedRemote.cs), the answers the paired chat
 # is sent (courier/telegram.py), and the tripwire of five wrong codes.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "remote.card", "remote.paired", "remote.not_paired", "remote.commands", "remote.command.status", "remote.command.list",

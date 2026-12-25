@@ -39,7 +39,7 @@ def animates(state, since_entered_ms=0, *, reduced=False) -> bool:
 # it never moves and snaps back. With motion reduced, in High Contrast, while the window is hidden
 # and on the frame that opens it, a change is simply drawn in its new place.
 # v0.6.23 (second round): what opens - the popup, the icon's menu, a row's menu - fades in over brand's transition and rises
-# into place from SPACING xs below it, on brand's curve, as the window's menu does (src/gui/SoftMenu.cs SoftMenuLayer.Tick); a menu
+# into place from SPACING xs below it, on brand's curve, as the window's menu does (gui/SoftMenu.cs SoftMenuLayer.Tick); a menu
 # closed fades out from where it was in brand's press time (SoftLayerFade). With motion held each is simply there and gone.
 GLIDE_FRAME_MS = 16          # a one-shot glide's frames (an opening, a button's face): the card's own (notice_card.FRAME_MS)
 
@@ -62,7 +62,7 @@ def closing(elapsed_ms, alpha) -> tuple:
 
 
 # v0.6.23 (second round): a button's face glides between what its states look like - at rest, under the pointer, pressed, busy -
-# as the window's buttons do (src/gui/SoftFields.cs, SoftSurfaceGlide): a press and its release in brand's press time, the rest in
+# as the window's buttons do (gui/SoftFields.cs, SoftSurfaceGlide): a press and its release in brand's press time, the rest in
 # its transition, from whatever it showed, so a change that turns back half way leaves from where it is. A face is
 # (started_ms, (fill, edge) it left from, length_ms); its shadow swaps at once, as the window's does.
 def face_state(item, hover, pressed) -> str:

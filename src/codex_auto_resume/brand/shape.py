@@ -13,7 +13,7 @@ until the budget is balanced"), so a radius of half the side - a pill - is a pla
 switches, progress bars, badges and every ring stay round. Classic and Plain keep circular corners
 (design_smoothing): Plain is Windows 11's look, Classic v0.6.2's.
 
-This module is the geometry, and nothing else: the window draws it from `src/gui/SoftShape.cs` (the same
+This module is the geometry, and nothing else: the window draws it from `gui/SoftShape.cs` (the same
 numbers, held to these by tests/test_squircle_parity.py), the popup and the notification card from
 `ui/popup/gdiplus.py`, `ui/popup/elevation.py` and `notice_card.py`. Pure, and tested on any platform.
 

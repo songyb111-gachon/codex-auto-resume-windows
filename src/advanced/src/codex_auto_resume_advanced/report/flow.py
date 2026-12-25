@@ -142,7 +142,7 @@ class Flow:
         self.sleep = sleep
         # The process's clock as it is when asked, not as it was when this module was imported: a default of
         # time.time is bound once, at import, so a process whose clock is set later (the pictures' pinned one,
-        # scripts/build/advanced_shots.py) would stamp its reports with whichever clock imported this module first.
+        # build/advanced_shots.py) would stamp its reports with whichever clock imported this module first.
         self.clock = clock if clock is not None else (lambda: time.time())
         self.product_version = product_version
         self.windows = windows

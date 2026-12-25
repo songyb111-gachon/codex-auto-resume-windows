@@ -19,7 +19,7 @@ time a capability's state is read (arming.py), so a policy that is lifted leaves
 capability where the person had put it.
 
 The key is opened for reading only, here and nowhere else in this edition
-(src/advanced/tests/test_advanced_arming.py reads the package for a registry write). The reader is a
+(advanced/tests/test_advanced_arming.py reads the package for a registry write). The reader is a
 function a test hands in; the default one is Windows'.
 """
 from __future__ import annotations

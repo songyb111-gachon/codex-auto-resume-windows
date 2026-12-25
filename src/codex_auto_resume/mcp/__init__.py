@@ -17,7 +17,7 @@ has always carried - the page Codex receives did not change by one byte.
 Being Python was what made those lines shipped, scanned and read for free, so as files each of
 those is said instead: `tests/srcscan.py` lists them beside the modules, so every rule about
 where a word may live reads them; `tests/test_repo_hygiene.py` reads `.css` and `.js` as text;
-`scripts/build/make_release.py` refuses to build a payload without them; and every test that held the
+`build/make_release.py` refuses to build a payload without them; and every test that held the
 panel to something still reads it through `panel._STYLE` and `panel._SCRIPT`, which have not
 moved.
 """

@@ -42,7 +42,7 @@ TIERS = tuple(machine.IMPORTANCE_TIERS)
 
 # v0.6.23 (the maintainer, 2026-11-11: "대시보드 창 띄우기"): the row menu's writing items open the Dashboard on Pending with
 # that row and its own dialog there - one dialog, none in the popup. The dialogs it can be asked for, by the names its
-# start argument and its open request take (ui/tray/dashboard.py ROW_DIALOGS, src/gui/WindowReopen.cs RowDialogs).
+# start argument and its open request take (ui/tray/dashboard.py ROW_DIALOGS, gui/WindowReopen.cs RowDialogs).
 ROW_DIALOGS = ("message", "once_words")
 
 
@@ -232,7 +232,7 @@ def task_item(row, strings, now, keep=None) -> dict:
         # v0.6.11: what its row menu is drawn from - whether it still waits, whether it waits for a
         # person, and its conversation's own tier (None: Settings').
         "waiting": is_waiting(row) and not row.get("cancel_requested"),
-        # Let it continue, by the Dashboard's rule (src/gui/DashboardData.cs CanRelease): held, not ended, and not cancelled.
+        # Let it continue, by the Dashboard's rule (gui/DashboardData.cs CanRelease): held, not ended, and not cancelled.
         "held": row.get("hold") is not None and not row.get("terminal") and not row.get("cancel_requested"),
         "tier": row.get("tier"),
         # And whether a person postponed it to a time still ahead, which Don't postpone takes away.
@@ -249,7 +249,7 @@ def row_menu(task, strings, default_tier) -> list:
     interruption and conversation, as the switch does, and the control layer refuses it if the row
     no longer is that record. Pure, so what is offered can be read without a window.
 
-    v0.6.23 (the maintainer, 2026-11-11): what the Dashboard's Pending row menu offers (src/gui/DashboardActions.cs FillRowMenu),
+    v0.6.23 (the maintainer, 2026-11-11): what the Dashboard's Pending row menu offers (gui/DashboardActions.cs FillRowMenu),
     in its order and by its rules - after a line, Message for this conversation..., Add words for this time... (Change
     words for this time... when it has some; offered while it waits, as Postpone is) and, only when it has some, Remove
     words for this time. The two that write open the Dashboard's own dialog for this row (a "dashboard_row" action);

@@ -19,7 +19,7 @@ above it.
     dashboard   opening the settings window
 
 Four of them call Windows: `win32`, and `menu`, `animation` and `icon` through it. The other
-seven do not, which is why `scripts/build/make_screenshots.py` can draw the icon's every frame with no
+seven do not, which is why `build/make_screenshots.py` can draw the icon's every frame with no
 icon, no window and no shell - `motion` holds both the arithmetic and the pixels for exactly
 that reason. `dashboard` starts a process and is the only file here that does.
 

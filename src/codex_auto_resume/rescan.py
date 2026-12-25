@@ -37,7 +37,7 @@ from .domain import ids
 from .engine import Engine
 from .store.actions import RECHECKED, RETIRED, UNRESOLVED
 
-# The longest the records are judged for, well under the Dashboard's wait for a bridge answer (src/gui/Dashboard.cs,
+# The longest the records are judged for, well under the Dashboard's wait for a bridge answer (gui/Dashboard.cs,
 # 30 s): a record not reached by then is unresolved.
 SECONDS = 20.0
 # Why a record is unresolved, as the answer says it.

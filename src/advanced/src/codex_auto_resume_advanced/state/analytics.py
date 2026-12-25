@@ -9,7 +9,7 @@
 
 Numbers, ids, digests and closed words only (D2). The journal's pruning pass bounds all three (state/journal.py): 90
 days, the samples 20,000 rows at most. Nothing core decides, and no gate of this edition, reads any of it
-(src/advanced/tests/test_advanced_analytics.py holds that by the source): the card on the Advanced features page and its CSV
+(advanced/tests/test_advanced_analytics.py holds that by the source): the card on the Advanced features page and its CSV
 are its only readers (control/analytics.py).
 """
 from __future__ import annotations

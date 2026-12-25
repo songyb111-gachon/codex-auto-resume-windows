@@ -6,7 +6,7 @@ The empty-response recovery (engine/emptyreply.py) and keep going (engine/keepgo
 item it left alone, counted per `item_type` (no content column); keep going stops on a finished plan, read by
 `plan_statuses`, whose one statement selects only `json_extract(step.value, '$.status')` over the newest plan
 item's steps - never a step's words. Every statement this module runs is one of `STATEMENTS` below, which
-src/advanced/tests/test_advanced_codex_reads.py holds to that.
+advanced/tests/test_advanced_codex_reads.py holds to that.
 
 v0.6.16-beta.3: a conversation Codex split (issue #30) is read as core reads it - every id its turns are recorded
 under, in order, from core's own `turn_chain` (codex/history.py), and a later id's turn after every earlier id's
