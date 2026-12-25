@@ -205,27 +205,30 @@ impl Gates {
         r: Rect,
         flow: car_ui::layout::Flow,
     ) -> (Rect, f32, Label) {
-        let line = m.measure.font_height(Role::Body.style(m.text)) + 12.;
+        let s = m.scale;
+        let exact = |d: f32| (d * s).round_ties_even() / s;
+        let line = m.measure.font_height(Role::Body.style(m.text)) + exact(12.);
         let label = Label::new(&self.checks.body, Role::Body, Token::Secondary);
         let rows = self.checks.rows.len() as f32 * line;
-        let s = m.scale;
         let height = |width| {
             rows + if self.checks.body.is_empty() {
                 0.
             } else {
-                (if rows > 0. { 8. } else { 0. }) + label.height(&m, width)
+                (if rows > 0. { exact(8.) } else { 0. }) + label.height(&m, width)
             }
         };
-        let mut width = (r.w - 6.).max(1.);
+        let mut width = (r.w - exact(6.)).max(1.);
         let bar = height(width) > r.h;
         let place = |x, y, w, h| flow.place(Rect::new(x, y, w, h), r.w).moved(r.x, r.y);
         self.track.set(if bar {
-            width = (width - scroll::GUTTER).max(1.);
+            width = (width - exact(scroll::GUTTER)).max(1.);
+            let margin = exact(scroll::TRACK_MARGIN);
+            let track = exact(scroll::TRACK_WIDTH);
             place(
-                r.w - scroll::TRACK_WIDTH - scroll::TRACK_MARGIN,
-                scroll::TRACK_MARGIN,
-                scroll::TRACK_WIDTH,
-                (r.h - 2. * scroll::TRACK_MARGIN).max(0.),
+                r.w - track - margin,
+                margin,
+                track,
+                (r.h - 2. * margin).max(0.),
             )
         } else {
             Rect::default()
@@ -233,7 +236,7 @@ impl Gates {
         self.scroll.borrow_mut().set_extents(
             Extents {
                 viewport: (r.h * s).round() as i32,
-                extent: (height(width) * s).ceil() as i32,
+                extent: m.up(height(width)),
             },
             s,
         );
@@ -305,6 +308,7 @@ impl Widget for Gates {
         let (inner, h, note) = self.arrange(m, r, p.flow);
         let mut bar = self.scroll.borrow_mut();
         let mut y = r.y - bar.offset(p.clock) as f32 / s;
+        let gap = (8. * s).round_ties_even() / s;
         p.painter.clipped(r, |_| {
             for (i, (name, word, tone)) in self.checks.rows.iter().enumerate() {
                 if i > 0 {
@@ -314,23 +318,25 @@ impl Widget for Gates {
                     )
                 }
                 let chip = Chip::new(word, *tone);
-                let cw = chip.widths(&m).ideal.min(inner.w);
+                let cw = chip.widths(&m).ideal;
                 let label = Label::new(name, Role::Body, Token::Ink).one_line();
-                let area = |x, width, height| {
+                let area = |x, width| {
                     p.flow
-                        .place(Rect::new(x, 0., width, height), inner.w)
-                        .moved(inner.x, y + (h - height) / 2.)
+                        .place(Rect::new(x, 0., width, h), inner.w)
+                        .moved(inner.x, y)
                 };
-                label.paint(
+                label.paint_cell(
                     p,
-                    area(0., (inner.w - cw - 8.).max(0.), label.height(&m, inner.w)),
+                    area(0., (inner.w - cw - gap).max(0.)),
+                    p.skin.colour(Token::Ink),
                 );
-                chip.paint(p, area(inner.w - cw, cw, chip.height(&m, cw)));
+                let cell = area((inner.w - cw).max(0.), cw);
+                chip.paint(p, chip.in_cell(&m, cell, p.flow));
                 y += h;
             }
             if !self.checks.body.is_empty() {
                 if !self.checks.rows.is_empty() {
-                    y += 8.
+                    y += gap
                 }
                 note.paint(p, Rect::new(inner.x, y, inner.w, note.height(&m, inner.w)))
             }

@@ -92,7 +92,7 @@ pub(super) fn fixed(width: f32) -> Style {
     Style::default().least(width, 0.).widest(width)
 }
 pub(super) fn width(c: &Combo, m: Measuring<'_>, least: f32) -> f32 {
-    least.max(c.widths(&m).ideal.ceil() + 4.)
+    least.max(c.choice_width(&m))
 }
 impl Fields {
     pub fn add(&mut self, tree: &mut Tree, row: NodeId, c: Combo, width: f32) -> NodeId {

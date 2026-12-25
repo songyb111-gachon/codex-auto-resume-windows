@@ -1,11 +1,8 @@
 use super::*;
-use crate::controls::{
-    curve, middle,
-    words::{Margin, Words},
-};
+use crate::controls::{chip::Chip, curve, middle};
 use crate::scroll::{TRACK_MARGIN, TRACK_WIDTH};
 use crate::theme::{Role, mix};
-use car_platform::ui::text::Align;
+use crate::tree::Label;
 use car_platform::ui::{Colour, Outline, Piece};
 
 pub(super) struct View {
@@ -52,6 +49,16 @@ impl View {
     }
 }
 impl List {
+    /// SoftList.Pinned uses the header's text line, which can be a pixel taller
+    /// than Font.Height. The native margin is four DIPs in the dashboard frames.
+    pub fn header_height(m: &Measuring<'_>) -> f32 {
+        let line = m.measure.extent(
+            "Ag",
+            &car_platform::ui::text::Setting::line(Role::Body.style(m.text)),
+        );
+        m.up(line.height) as f32 / m.scale + exact(4., m.scale)
+    }
+
     pub(super) fn view(&self, at: Where<'_>) -> View {
         let Where {
             rect,
@@ -179,33 +186,14 @@ impl List {
             )
         };
         let text = |name: &str, r: Rect, ink: Colour| {
-            Words::new(name, Role::Body, Align::Start, Margin::Kept).draw_line(
-                w,
-                r,
-                Role::Body,
-                ink,
-            )
+            Label::new(name, Role::Body, Token::Ink)
+                .one_line()
+                .paint_cell(w, r, ink)
         };
         for (column, &head) in self.columns.iter().zip(&v.heads) {
             line(head);
             let arrow = if let Some(down) = column.descending {
-                let size = d(7.);
-                let half = middle(size, 0., s);
-                let x = if w.flow == Flow::RightToLeft {
-                    head.x + d(4.)
-                } else {
-                    head.end_x() - d(4.) - size
-                };
-                let y = head.y + middle(head.h, half, s);
-                let (base, tip) = if down { (y, y + half) } else { (y + half, y) };
-                let arrow = Outline {
-                    start: Point::new(x, base),
-                    pieces: vec![
-                        Piece::Line(Point::new(x + size, base)),
-                        Piece::Line(Point::new(x + half, tip)),
-                    ],
-                    closed: true,
-                };
+                let arrow = sort_arrow(head, w.flow, s, down);
                 if let Some(path) = curve(w, &arrow) {
                     p.fill_shape(&path, secondary)
                 }
@@ -277,30 +265,13 @@ impl List {
                         && let Some(tone) = row.chip
                     {
                         if !name.is_empty() {
-                            let words = Words::new(name, Role::Body, Align::Centre, Margin::None);
-                            let line = words.line(&measuring, Role::Body);
-                            let width = chip_width(line.width, cell.w, s);
-                            let h = line.height + d(6.);
-                            let r = w
-                                .flow
-                                .place(Rect::new(0., middle(cell.h, h, s), width, h), cell.w)
-                                .moved(cell.x, cell.y);
                             let ink = if hc && selected {
                                 Token::OnAccent
                             } else {
                                 tone
                             };
-                            w.skin.fill(
-                                p,
-                                r,
-                                crate::theme::Corner::Round,
-                                if hc {
-                                    ground
-                                } else {
-                                    theme.tint(Token::Surface, tone)
-                                },
-                            );
-                            words.draw_line(&local, r, Role::Body, colour(ink));
+                            let chip = Chip::new(name, ink);
+                            chip.paint(&local, chip.in_cell(&measuring, cell, w.flow));
                         }
                     } else {
                         text(
@@ -358,6 +329,52 @@ impl List {
         });
     }
 }
+// DashboardData.DrawSortArrow leaves GDI+ at PixelOffsetMode.Default.
+// Integer polygon vertices there are pixel centres, unlike the row rules.
+fn sort_arrow(head: Rect, flow: Flow, s: f32, down: bool) -> Outline {
+    let size = exact(7., s);
+    let half = middle(size, 0., s);
+    let x = if flow == Flow::RightToLeft {
+        head.x + exact(4., s)
+    } else {
+        head.end_x() - exact(4., s) - size
+    } + 0.5 / s;
+    let y = head.y + middle(head.h, half, s) + 0.5 / s;
+    let (base, tip) = if down { (y, y + half) } else { (y + half, y) };
+    Outline {
+        start: Point::new(x, base),
+        pieces: vec![
+            Piece::Line(Point::new(x + size, base)),
+            Piece::Line(Point::new(x + half, tip)),
+        ],
+        closed: true,
+    }
+}
+
+#[test]
+fn the_sort_polygon_starts_at_pixel_centres_in_both_directions() {
+    for (x, flow) in [(937., Flow::LeftToRight), (304., Flow::RightToLeft)] {
+        let head = Rect::new(x / 1.5, 200., 259. / 1.5, 31. / 1.5);
+        for down in [true, false] {
+            let a = sort_arrow(head, flow, 1.5, down);
+            let left = if flow == Flow::LeftToRight {
+                1180.5
+            } else {
+                310.5
+            };
+            let pt = |p: Point| ((p.x * 3.).round() as i32, (p.y * 3.).round() as i32);
+            let base = if down { 627 } else { 637 };
+            let x = (left * 2.) as i32;
+            assert_eq!(pt(a.start), (x, base));
+            let [Piece::Line(end), Piece::Line(tip)] = a.pieces[..] else {
+                panic!()
+            };
+            assert_eq!(pt(end), (x + 20, base));
+            assert_eq!(pt(tip), (x + 10, if down { 637 } else { 627 }));
+        }
+    }
+}
+
 impl Widget for List {
     fn name(&self) -> &str {
         &self.name
@@ -399,16 +416,4 @@ impl Widget for List {
             self.bars.borrow_mut()[i].draw(w, w.painter.pixels(bar), card, i == 1);
         }
     }
-}
-
-fn chip_width(text: f32, room: f32, s: f32) -> f32 {
-    let layout = &car_brand::checkbox::LAYOUT;
-    (text + exact(2. * layout.at("chip_pad_x").f() as f32, s))
-        .min(room.max(exact(layout.at("count_min_width").f() as f32, s)))
-}
-#[test]
-fn list_font_without_margins() {
-    // Dashboard.cs:3683-3688, SoftTheme.cs:1197-1201,1219-1236, Brand.cs:155-157.
-    assert_eq!(chip_width(35., 10., 1.), 24.);
-    assert_eq!(chip_width(35., 60., 1.), 35. + 2. * 9.);
 }

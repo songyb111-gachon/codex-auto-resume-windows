@@ -111,8 +111,12 @@ impl Pending {
             Style::default(),
             Some(Box::new(Label::new(&title, Role::Title, Token::Ink))),
         );
-        v.tree.add(card, Style::default().least(0., 6.), None);
+        // MakeCard's heading and Value have separate margins. Each Pad rounds
+        // independently, even when the line for the last check is empty.
+        v.tree.add(card, Style::default().least(0., 10.), None);
+        v.tree.add(card, Style::default().least(0., 3.), None);
         label(v, card, "pending.as_of", Style::default());
+        v.tree.add(card, Style::default().least(0., 3.), None);
         let gates = v
             .tree
             .add(

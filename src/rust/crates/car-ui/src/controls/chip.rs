@@ -6,10 +6,10 @@ use car_platform::ui::Rect;
 use car_platform::ui::text::{Align, Fit, Setting};
 
 use super::{
-    Access, Kind, Value, exact,
+    Access, Kind, Value, exact, middle,
     words::{Margin, Words},
 };
-use crate::layout::{Measuring, Widths};
+use crate::layout::{Flow, Measuring, Widths};
 use crate::theme::{Corner, Role, Token};
 use crate::tree::{Change, Paint, Widget};
 
@@ -40,6 +40,24 @@ impl Chip {
     pub fn access(&self) -> Access<'_> {
         Access::shown(Kind::Text, self.words.text(), Value::None)
     }
+
+    /// Soft.ChipSize and Soft.Chip. The measured line includes the TextRenderer
+    /// overhang. NoPadding applies when centring the ink in the finished pill.
+    pub fn in_cell(&self, m: &Measuring<'_>, cell: Rect, flow: Flow) -> Rect {
+        let line = self.words.line(m, Role::Chip);
+        let width = chip_width(line.width, cell.w, m.scale);
+        let height = line.height + exact(ROOM, m.scale);
+        flow.place(
+            Rect::new(0., middle(cell.h, height, m.scale), width, height),
+            cell.w,
+        )
+        .moved(cell.x, cell.y)
+    }
+}
+
+fn chip_width(text: f32, room: f32, s: f32) -> f32 {
+    (text + exact(2. * LAYOUT.at("chip_pad_x").f() as f32, s))
+        .min(room.max(exact(LAYOUT.at("count_min_width").f() as f32, s)))
 }
 
 impl Widget for Chip {
@@ -51,8 +69,8 @@ impl Widget for Chip {
         if self.words.is_empty() {
             return Widths::default();
         }
-        let pad = exact(2.0 * LAYOUT.at("chip_pad_x").f() as f32, with.scale);
-        let ideal = self.words.widths(with).ideal + pad;
+        let line = self.words.line(with, Role::Chip);
+        let ideal = chip_width(line.width, f32::INFINITY, with.scale);
         let least = exact(LAYOUT.at("count_min_width").f() as f32, with.scale);
         Widths {
             least: least.min(ideal),
@@ -64,8 +82,7 @@ impl Widget for Chip {
         if self.words.is_empty() {
             return 0.0;
         }
-        let line = self.words.extent(with, f32::INFINITY).height;
-        (line * with.scale - 1e-3).ceil() / with.scale + exact(ROOM, with.scale)
+        self.words.line(with, Role::Chip).height + exact(ROOM, with.scale)
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
@@ -85,6 +102,13 @@ impl Widget for Chip {
             ..self.words.setting(with.text, rect.w)
         };
         self.words
-            .write(with, rect, &setting, theme.colour(self.tone));
+            .write_cell(with, rect, &setting, theme.colour(self.tone));
     }
+}
+
+#[test]
+fn list_font_without_margins() {
+    // Dashboard.cs:3683-3688, SoftTheme.cs:1197-1201,1219-1236, Brand.cs:155-157.
+    assert_eq!(chip_width(35., 10., 1.), 24.);
+    assert_eq!(chip_width(35., 60., 1.), 35. + 2. * 9.);
 }

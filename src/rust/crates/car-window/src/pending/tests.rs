@@ -92,6 +92,69 @@ fn loading_failure_and_empty_are_distinct_and_bad_ground_fails() {
 fn row(i: usize) -> PendingRow {
     PendingRow::read(Value::Object(map(&format!(r#"{{"interruption_id":"{i}","thread_id":"t{i}","code":"scheduled","eligible_at":1800000020,"recovery_attempts":19,"attempt_limit":6}}"#)))).unwrap()
 }
+
+#[test]
+fn measured_pending_rows_gates_and_menu_keep_their_device_positions() {
+    use car_platform::ui::Pixels;
+    use car_ui::{layout::Flow, render_job::Misses};
+    measured(|layout| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row(0), row(1)]);
+        let mut book = Book::default();
+        let mut s = mount(layout, &d, &mut book);
+        let rtl = layout.room.flow == Flow::RightToLeft;
+        let at = |s: &crate::header::Shell, name| {
+            let mut p = s.tree.pixels(s.nodes.id(name).unwrap());
+            if rtl {
+                p.x = 1500 - p.x - p.w;
+            }
+            p
+        };
+        assert_eq!(at(&s, LIST), Pixels::new(36, 221, 1021, 599));
+        assert_eq!(at(&s, "pending.as_of").y, 282);
+        assert_eq!(at(&s, "pending.gates"), Pixels::new(1117, 311, 330, 497));
+        let mut gates = Gates::default();
+        gates.checks.rows = vec![("check".into(), "ready".into(), Token::Success); 13];
+        let r = s.tree.rect(s.nodes.id("pending.gates").unwrap());
+        let (body, h, _) = gates.arrange(layout.measure, r, layout.room.flow);
+        let px = |d: f32| (d * 1.5).round() as i32;
+        let track = gates.track.get();
+        assert_eq!((px(body.w), px(h), px(body.y + h)), (294, 42, 353));
+        assert_eq!(px(track.x), if rtl { 57 } else { 1425 });
+        assert_eq!((px(track.y), px(track.w), px(track.h)), (315, 18, 489));
+
+        let misses = Misses::default();
+        let answers = Answers::read(&"[]".parse().unwrap(), &misses);
+        let mut notes = vec![];
+        for frame in [
+            r#"{"selected":{"pending":1},"menu":{"at":"task.0"}}"#,
+            r#"{"busy":true}"#,
+            r#"{"dialog":{"kind":"timeline"}}"#,
+        ] {
+            book.render(
+                Frame(&frame.parse().unwrap()),
+                &mut view(&mut s, &d, layout),
+                &answers,
+                &mut notes,
+            );
+            s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+            assert_eq!(at(&s, "task.0"), Pixels::new(36, 252, 1021, 52));
+            assert_eq!(at(&s, "task.1").y, 304);
+            assert_eq!(at(&s, "pending.gates").y, 311);
+            if frame.contains("menu") {
+                // The card starts at the physical row centre. Its pad and the
+                // first item's margin are independent of the reading direction.
+                let p = s.tree.pixels(s.nodes.id("menu.0").unwrap());
+                assert_eq!(p.x, if rtl { 959 } else { 552 });
+                assert_eq!((p.y, p.h), (286, 36));
+            } else {
+                assert!(list(&s).selected().is_none());
+            }
+        }
+        assert!(misses.all().is_empty());
+        assert!(s.nodes.id("dialog.window").is_none());
+    });
+}
 #[test]
 fn selection_focus_top_and_cancel_follow_identity_across_refresh_and_remount() {
     matrix(false, |layout, _, _| {

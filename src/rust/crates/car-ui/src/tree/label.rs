@@ -123,8 +123,19 @@ impl Widget for Label {
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
+        self.paint_at(with, rect, with.skin.colour(self.token), false)
+    }
+}
+
+impl Label {
+    /// DrawCell and DrawHeader choose ink per row. Keep the control's three
+    /// periods and leave the odd pixel below a vertically centred line.
+    pub fn paint_cell(&self, with: &Paint<'_, '_>, rect: Rect, ink: Colour) {
+        self.paint_at(with, rect, ink, true)
+    }
+
+    fn paint_at(&self, with: &Paint<'_, '_>, rect: Rect, colour: Colour, cell: bool) {
         let bounds = rect;
-        let colour = with.skin.colour(self.token);
         let (rect, colour) = if let Some((share, offset)) = self.arrival {
             if share <= 0. {
                 return;
@@ -159,6 +170,12 @@ impl Widget for Label {
         };
         let Some(words) = laid(&self.setting(with.text, room)) else {
             return;
+        };
+        let at = if cell {
+            let dy = crate::controls::middle(rect.h, words.extent().height, with.painter.scale());
+            Point::new(at.x, at.y + dy)
+        } else {
+            at
         };
         // WinForms LineLabel uses DT_END_ELLIPSIS (three periods). A
         // DirectWrite trimming sign is a single glyph with a different advance
