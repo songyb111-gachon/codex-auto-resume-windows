@@ -19,6 +19,7 @@ use car_window::{
     data::Data,
     display::{object, text},
     page::{Ask, Effect, Nodes, Page, View, measure},
+    plug::WindowPlug,
 };
 use car_words::l10n;
 use std::path::Path;
@@ -138,6 +139,22 @@ fn state(words: &Map, id: &str) -> Features {
         c.cards.insert(cmd, object(&kept, cmd).unwrap().clone());
     }
     for (cmd, content) in [
+        (
+            "advanced-resets",
+            r#"{"done":true,"count_unproven":true,"reading":{"credits":3},"families":[{"minutes":300,"open_full":true},{"minutes":10080}],"rules":[{"state":"ready","capability":"reset_credit","reason":"ask_first","minutes":300,"rule_id":2},{"state":"held","capability":"reset_message","rule_id":1,"words":"Example","minutes":10080}]}"#,
+        ),
+        (
+            "advanced-keep-going",
+            r#"{"done":true,"count_capped":true,"rows":[{"thread_id":"example","state":"on","used":1,"allowed":3}]}"#,
+        ),
+        (
+            "advanced-prompts",
+            r#"{"done":true,"after_turn_unproven":true}"#,
+        ),
+        (
+            "advanced-power-tasks",
+            r#"{"done":true,"running":[{"thread_id":"example","name":"Example"}]}"#,
+        ),
         (
             "advanced-courier",
             r#"{"events":1,"channels":[{"channel":"ntfy","saved":true},{"channel":"webhook","saved":true},{"channel":"telegram","saved":true},{"channel":"email","saved":true}],"telegram":{"token_saved":true},"event_order":["usage_limit_detected","recovered","failed","needs_you","stopped_unexpectedly","restarted","update_offered"]}"#,
@@ -265,9 +282,8 @@ fn words(locale: &str) -> Map {
     ));
     map(&std::fs::read_to_string(path).unwrap())
 }
-fn matrix(all_states: bool) {
-    let drawing = Drawing::new().unwrap();
-    let contrast = Appearance::Contrast(SystemColours {
+fn high_contrast() -> Appearance {
+    Appearance::Contrast(SystemColours {
         window: Colour::rgb(1, 2, 3),
         window_text: Colour::rgb(251, 252, 253),
         window_frame: Colour::rgb(11, 201, 13),
@@ -275,7 +291,11 @@ fn matrix(all_states: bool) {
         grey_text: Colour::rgb(63, 242, 63),
         highlight: Colour::rgb(26, 235, 255),
         highlight_text: Colour::rgb(5, 1, 9),
-    });
+    })
+}
+fn matrix(all_states: bool) {
+    let drawing = Drawing::new().unwrap();
+    let contrast = high_contrast();
     let mut total = 0;
     for &locale in l10n::LOCALES {
         let w = words(locale);
@@ -316,6 +336,11 @@ fn matrix(all_states: bool) {
                         };
                         setter.set_scale(scale);
                         if all_states {
+                            for variant in 0..6 {
+                                if look == (variant + pair) % 9 {
+                                    chat_layout(&w, locale, room, &skin, &setter, variant);
+                                }
+                            }
                             for (n, id) in ids.iter().enumerate() {
                                 if look == (n + pair) % 9 || look == 0 && pair == 0 {
                                     check(state(&w, id), locale, room, &skin, &setter);
@@ -330,6 +355,7 @@ fn matrix(all_states: bool) {
                                 &skin,
                                 &setter,
                             );
+                            chat_layout(&w, locale, room, &skin, &setter, pair);
                             total += 1;
                         }
                     }
@@ -351,4 +377,289 @@ fn each_card_and_unread_in_both_directions() {
 #[test]
 fn every_language_design_light_scale_text() {
     matrix(false)
+}
+
+#[test]
+fn example_pairs_and_work_dialogs() {
+    let drawing = Drawing::new().unwrap();
+    for (language, &locale) in l10n::LOCALES
+        .iter()
+        .chain(["en", "ar", "ko"].iter())
+        .enumerate()
+    {
+        let flow = Flow::of(locale);
+        let setter = Typesetter::new(
+            &drawing,
+            locale,
+            if flow == Flow::RightToLeft {
+                Reading::RightToLeft
+            } else {
+                Reading::LeftToRight
+            },
+        );
+        let words = words(locale);
+        let mut c = Catalog {
+            words: words.clone(),
+            locale: locale.into(),
+            ..Default::default()
+        };
+        c.adopt(map(r#"{"done":true,"capabilities":[{"id":"prompt_queue","state":"armed"},{"id":"steer_send","state":"armed"}]}"#));
+        let mut data = Data::default();
+        data.now = 1800000000.;
+        let reference = language >= l10n::LOCALES.len();
+        for pair in 0..if reference { 1 } else { 10 } {
+            let mut effects = vec![];
+            for id in words
+                .keys()
+                .filter_map(|k| k.as_str()?.strip_prefix("name."))
+            {
+                c.open = id.into();
+                if let Some(e) = crate::examples::Examples::default().ask(&c, &data) {
+                    effects.push(e)
+                }
+            }
+            assert_eq!(effects.len(), 50);
+            let prompts = map(r#"{"done":true,"after_turn_unproven":true}"#);
+            effects.push(
+                crate::find::Sheet::find(
+                    &c,
+                    &map(r#"{"done":true,"conversations":[{"thread_id":"one","name":"A"}]}"#),
+                )
+                .ask(&c, "find"),
+            );
+            effects.push(
+                c.follow(
+                    &data,
+                    &map(r#"{"done":true,"link":"exact","end":"recovered"}"#),
+                    "A",
+                )
+                .ask(&c, "follow"),
+            );
+            for trigger in ["steer", "after_turn", "day", "week", "at_time"] {
+                let ed = crate::editor::Editor::open(
+                    &c,
+                    &prompts,
+                    vec![("one".into(), "A".into())],
+                    None,
+                    &mut effects,
+                )
+                .unwrap();
+                ed.draft.borrow_mut().trigger = trigger.into()
+            }
+            effects.push(crate::find::Sheet::find(&c, &Map::new()).ask(&c, "find"));
+            effects.push(c.follow(&data, &Map::new(), "A").ask(&c, "follow"));
+            let row = map(
+                r#"{"prompt_id":1,"state":"waiting","thread_id":"one","words":"Example","trigger":"at_time","images":[{"id":"one"},{"id":"two"}]}"#,
+            );
+            crate::editor::Editor::open(&c, &prompts, vec![], Some(&row), &mut effects).unwrap();
+            assert_eq!(effects.len(), 60);
+            for (index, effect) in effects.into_iter().enumerate() {
+                let Effect::Ask(key, Ask::Dialog(make)) = effect else {
+                    panic!()
+                };
+                // Keep the three original reference cases, then rotate the full
+                // catalog through the same design, light, DPI and text pairs.
+                let n = if reference {
+                    0
+                } else {
+                    10 * ((language + index + pair) % 9) + pair
+                };
+                let scale: f32 = [1., 1.25, 1.5, 1.75, 2.][n / 2 % 5] * [1., 1.5][n % 2];
+                setter.set_scale(scale);
+                let design = Design::ALL[n / 30];
+                let appearance = [Appearance::Light, Appearance::Dark, high_contrast()][n / 10 % 3];
+                let skin = Skin::new(&drawing, Theme::new(appearance, design, None));
+                let room = Room {
+                    width: ((if locale == "ar" { 640. } else { 960. }) * scale).round_ties_even()
+                        as i32,
+                    height: (780. * scale).round_ties_even() as i32,
+                    scale,
+                    flow,
+                };
+                let m = measure(&setter, room);
+                let mut d = make(&setter, m, room, &skin).unwrap();
+                assert!(
+                    d.room.height > 0 && d.room.width > 0 && !d.name().is_empty(),
+                    "{key}"
+                );
+                assert!(d.tree.holds(d.body) && d.tree.holds(d.card));
+                // Inspect both the actual viewport and the full content, including
+                // controls which initially stand below the fold.
+                let ground = d.tree.holder(d.card).unwrap();
+                let at = d.tree.pixels(ground);
+                assert!(at.y + at.h <= d.room.height && at.h > 0);
+                if let Some(page) = d.tree.page(ground) {
+                    let extents = page.extents();
+                    assert_eq!(extents.viewport, at.h);
+                    if extents.overflows() {
+                        let mut full = d.room;
+                        full.height += extents.extent - extents.viewport;
+                        let title = d.name().to_string();
+                        d.arrange(&setter, m, full, &title).unwrap();
+                        assert!(!d.tree.page(ground).unwrap().extents().overflows());
+                    }
+                }
+                let mut checks = Checks::new(room.scale, flow);
+                checks.dialog(&d, &setter, m.text);
+                checks
+                    .lines
+                    .extend(audit::audit(key, &d.tree, &skin, m, flow));
+                assert!(
+                    checks.lines.is_empty(),
+                    "{locale} {index} {key} {n} {:?}",
+                    checks.lines
+                );
+                if key == "compose" {
+                    assert!(d.accept.is_some());
+                    if index == 59 {
+                        assert_eq!(d.default, d.accept)
+                    } else {
+                        assert!(d.default.is_none())
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn chat_layout(
+    words: &Map,
+    locale: &str,
+    room: Room,
+    skin: &Skin,
+    setter: &Typesetter,
+    variant: usize,
+) {
+    let plug = Advanced::default();
+    plug.adopt_catalog(locale, words);
+    let mut data = Data::default();
+    data.page = "chat".into();
+    let mut chat = crate::chat::Chat::default();
+    let list = if variant == 0 {
+        "{}"
+    } else if variant == 1 {
+        r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"off"}]}"#
+    } else {
+        r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"armed"}]}"#
+    };
+    plug.lists
+        .shared
+        .borrow_mut()
+        .adopt("advanced-list", &map(list), &data);
+    if variant > 2 {
+        chat.thread = Some("example-thread".into())
+    }
+    if variant > 3 {
+        let mut r = map(
+            r#"{"done":true,"words_limit":200,"turns":[{"status":"inProgress","messages":[{"from":"you","words":"Example"},{"from":"codex","words":"Example"}],"counts":{"commands":2,"files":1}}],"messages":[{"state":"waiting"},{"state":"in_flight"},{"reason":"not_taken"}]}"#,
+        );
+        if variant.is_multiple_of(2) {
+            r.insert("limit".into(), map(r#"{"full":true}"#).into());
+        }
+        chat.view = Some(r)
+    }
+    let clock = Clock::new(Motion::Nothing);
+    let mut tree = Tree::new(Style::default(), None);
+    let host = tree.root();
+    let mut nodes = Nodes::default();
+    let m = measure(setter, room);
+    let mut v = View {
+        tree: &mut tree,
+        host,
+        nodes: &mut nodes,
+        data: &data,
+        locale,
+        theme: skin.theme(),
+        clock: &clock,
+        room,
+        measure: m,
+        plug: &plug,
+    };
+    chat.build(&mut v);
+    chat.update(&mut v);
+    tree.arrange(room, m);
+    let page = nodes.scroll.unwrap();
+    let dims = tree.page(page).unwrap().extents();
+    if dims.overflows() {
+        tree.arrange(
+            Room {
+                height: room.height + dims.extent - dims.viewport,
+                ..room
+            },
+            m,
+        )
+    }
+    for &id in &nodes.stops {
+        assert!(nodes.key(id).is_some())
+    }
+    assert_eq!(nodes.id("chat.send").is_some(), variant > 3);
+    let lines = audit::audit("chat", &tree, skin, m, room.flow);
+    assert!(lines.is_empty(), "{locale} {variant} {lines:?}");
+}
+
+#[test]
+fn timeline_fallback_and_row_overlays_in_every_catalog() {
+    use car_surface::wire::PendingRow;
+    use car_window::plug::ListKind;
+    let plug = Advanced::default();
+    let row = PendingRow::read(
+        map(r#"{"interruption_id":"x","code":"withdraw","reason":"channel_not_taken"}"#).into(),
+    )
+    .unwrap();
+    let other = PendingRow::read(map(r#"{"code":"withdraw","reason":"other"}"#).into()).unwrap();
+    let mut detail = String::new();
+    plug.timeline_line(&row, &mut detail);
+    assert_eq!(detail, get(&words("en"), "page.timeline.channel_not_taken"));
+    plug.lists.shared.borrow_mut().status = map(
+        r#"{"kinds":{"x":"agent_host"},"agent_host_held":["x"],"vscode_required":["x"],"compacting":["x"],"model_not_restored":["x"],"silent":["x"]}"#,
+    );
+    for &locale in l10n::LOCALES {
+        let catalog = words(locale);
+        plug.adopt_catalog(locale, &catalog);
+        plug.timeline_line(&row, &mut detail);
+        plug.timeline_line(&other, &mut detail);
+        assert_eq!(detail, get(&catalog, "page.timeline.channel_not_taken"));
+        let w = |k: &str| {
+            let s = get(&catalog, &format!("page.{k}"));
+            assert!(!s.is_empty(), "{locale} {k}");
+            s.to_owned()
+        };
+        for (list, first, last) in [
+            (
+                ListKind::Pending,
+                w("row.agent_host_held"),
+                vec![w("row.compact"), w("row.model_not_restored")],
+            ),
+            (
+                ListKind::History,
+                "B".into(),
+                vec![w("row.model_not_restored"), w("row.silent")],
+            ),
+        ] {
+            let mut cells = vec!["A".into(), "B".into(), "C".into()];
+            plug.list_ext(list).unwrap().cells(&row, &mut cells);
+            assert_eq!(
+                cells,
+                [
+                    format!("A · {}", w("row.kind.agent_host")),
+                    format!("{first} · {}", last.join(" · ")),
+                    "C".into()
+                ]
+            );
+        }
+        for key in [
+            "refused.not_on",
+            "chat.you",
+            "chat.codex",
+            "chat.sending",
+            "chat.sent",
+            "chat.limit",
+            "chat.not_taken",
+            "confirm.chat",
+            "chat.send",
+            "chat.cancel",
+        ] {
+            w(key);
+        }
+    }
 }

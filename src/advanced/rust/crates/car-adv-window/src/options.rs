@@ -318,6 +318,7 @@ impl Features {
             Act::Press | Act::Toggle | Act::Choose => {
                 self.courier_option(k, out);
                 self.choose(k, None, out);
+                self.power_action(k, out);
                 self.profile_action(k, now, out);
             }
             _ => {}
@@ -405,6 +406,7 @@ impl Features {
                 i,
             );
             if r.event.is_some() {
+                self.power_action(slot, out);
                 self.profile_action(slot, v.data.now, out)
             }
             return r.taken || r.event.is_some();
@@ -439,6 +441,7 @@ impl Features {
                 if slot == "courier.port" {
                     self.courier.port587 = index == 1;
                 }
+                self.draft.pick(slot, index);
                 self.pick_rule(slot, index);
                 self.choose(slot, Some(index), out);
                 out.push(Effect::Rebuild);
@@ -448,6 +451,7 @@ impl Features {
         if toggle && let Some(i) = input {
             let r = controls::tell::<Toggle>(v.tree, id, v.clock, v.room.flow, i);
             if r.event.is_some() {
+                self.power_action(slot, out);
                 self.courier_option(slot, out);
                 self.choose(slot, None, out)
             }

@@ -22,6 +22,10 @@ pub fn create() -> Box<dyn Page> {
 #[derive(Default)]
 pub(crate) struct Features {
     pub c: Catalog,
+    pub draft: crate::work::Draft,
+    pub examples: crate::examples::Examples,
+    pub editor: Option<crate::editor::Editor>,
+    pub shared: Option<crate::lists::Shared>,
     pub feed: std::rc::Rc<std::cell::Cell<bool>>,
     pub hold: std::rc::Rc<std::cell::Cell<bool>>,
     pub report: crate::report::Report,
@@ -103,6 +107,7 @@ impl Features {
         }
         self.fields.edits.retain(|key, _| {
             key.starts_with("wrap_custom_")
+                || *key == "message.words"
                 || key.starts_with("fleet.")
                 || matches!(*key, "report.login" | "report.word")
         });
@@ -121,6 +126,16 @@ impl Features {
             self.arm(arm, d, out)
         }
     }
+    pub fn counts(&mut self, out: &mut Vec<Effect>) {
+        if self
+            .shared
+            .as_ref()
+            .is_some_and(|s| s.borrow_mut().counts_changed())
+        {
+            self.card_read("advanced-resets", Map::new(), out);
+            self.card_read("advanced-prompts", Map::new(), out);
+        }
+    }
     fn more(&mut self) {
         let c = &self.c;
         let Some(m) = c.row() else { return };
@@ -135,36 +150,7 @@ impl Features {
         if get(m, "kind") != "action" {
             self.queue.push_back(("advanced-watch-log", c.capability()));
         }
-        if matches!(
-            c.open.as_str(),
-            crate::account::ACCOUNT | crate::account::AUTO
-        ) {
-            self.queue.push_back(("advanced-accounts", Map::new()));
-            if c.open == crate::account::ACCOUNT && standing(m) {
-                self.queue.push_back(("advanced-account", Map::new()));
-            }
-        }
-        if standing(m) {
-            match c.open.as_str() {
-                "local_api" => self.queue.push_back(("advanced-api", Map::new())),
-                "telegram_remote" => self
-                    .queue
-                    .push_back(("advanced-remote-pair-state", Map::new())),
-                _ => {}
-            }
-        }
-        if c.open == "push_notices" {
-            self.queue.push_back(("advanced-courier", Map::new()));
-        }
-        if c.open == "fleet_view" {
-            self.queue.push_back(("advanced-fleet", Map::new()));
-        }
-        if c.open == "usage_analytics" {
-            self.queue.push_back(("advanced-analytics", Map::new()));
-        }
-        if c.open == "usage_wrap_up" {
-            self.queue.push_back(("advanced-wordings", c.capability()));
-        }
+        c.tail(m, &mut self.queue);
     }
     pub fn tell(&self, body: String, out: &mut Vec<Effect>) {
         if !self.reconnecting {
@@ -278,6 +264,7 @@ impl Features {
                 "advanced-rule-add" => {
                     self.fields.edits.retain(|key, _| {
                         key.starts_with("wrap_custom_")
+                            || *key == "message.words"
                             || key.starts_with("fleet.")
                             || matches!(*key, "report.login" | "report.word")
                     });
@@ -294,6 +281,7 @@ impl Features {
                     "name",
                     name,
                 ),
+                "advanced-headless-stop" => c.w("done.run_stop"),
                 "advanced-send-now" => c.w("done.send_now"),
                 "advanced-wording" => {
                     self.fields.edits.remove(get(&args, "key"));
@@ -352,6 +340,22 @@ impl Features {
         }
     }
     fn reply(&mut self, cmd: Key, a: Answer, d: &Data, out: &mut Vec<Effect>) {
+        if cmd == "schedule.listing" {
+            if let Some(s) = &self.shared {
+                s.borrow_mut()
+                    .adopt("advanced-prompts", &crate::schedule::result(a), d)
+            }
+            return;
+        }
+        if cmd == "power-disarm" {
+            if matches!(a, Ok(Reply::Ok(_))) {
+                self.note = self.c.w("done.reset_cancelled");
+            } else {
+                prompts::report(&self.c.locale, &a, out);
+            }
+            self.card_read("advanced-power-tasks", Map::new(), out);
+            return;
+        }
         if cmd == "advanced-feed-refresh" {
             return;
         }
@@ -383,7 +387,7 @@ impl Features {
             let (_, args) = self.action.take().unwrap();
             if cmd.starts_with("advanced-report-") {
                 self.report_started(cmd, &r, d.now)
-            } else {
+            } else if !self.special_done(cmd, &r, out) {
                 self.changed(cmd, args, &r, out);
             }
             out.push(Effect::Rebuild);
@@ -393,6 +397,21 @@ impl Features {
             return;
         }
         self.reading = None;
+        if let Some(s) = &self.shared {
+            s.borrow_mut().adopt(cmd, &r, d)
+        }
+        if cmd == "advanced-conversations" {
+            if self.owner == self.c.open {
+                let sheet = crate::find::Sheet::find(&self.c, &r);
+                out.push(sheet.ask(&self.c, "reset.find"));
+                self.draft.find = Some(sheet);
+            }
+            self.next(d, out);
+            return;
+        }
+        if cmd == "advanced-power-tasks" && car_window::display::object(&r, "armed").is_some() {
+            self.draft.ticks.clear()
+        }
         let done = yes(&r, "done");
         let mut rebuild = true;
         match cmd {
@@ -408,6 +427,7 @@ impl Features {
             "advanced-list" => {
                 rebuild = self.c.list != r;
                 self.c.adopt(r);
+                self.on_listing(out);
                 if self
                     .c
                     .rows()
@@ -483,6 +503,7 @@ impl Page for Features {
         }
     }
     fn build(&mut self, v: &mut View<'_>) {
+        self.shared = crate::lists::shared(v);
         self.c.locale = v.locale.into();
         if let Some(feed) = v.plug.shared_flag("feed") {
             self.feed = feed;
@@ -496,6 +517,13 @@ impl Page for Features {
         if self.c.words.is_empty() {
             self.c.words = v.plug.catalog().unwrap_or_default();
         }
+        if self
+            .shared
+            .as_ref()
+            .is_some_and(|s| std::mem::take(&mut s.borrow_mut().chat_note))
+        {
+            self.note = self.c.w("done.chat")
+        }
         self.reveal = true;
         self.fields.reset();
         v.plug.adopt_catalog(v.locale, &self.c.words);
@@ -503,7 +531,8 @@ impl Page for Features {
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.sync_fields(v);
-        self.update_frame(v)
+        self.update_frame(v);
+        self.reset_update(v)
     }
     fn input(
         &mut self,
@@ -522,6 +551,19 @@ impl Page for Features {
         _: &Data,
         _: &mut Vec<Effect>,
     ) {
+        if let Some(editor) = &mut self.editor {
+            editor.route(key, s, e)
+        }
+        if key == "examples"
+            && let Some(e) = e
+        {
+            self.examples.route(s, e)
+        }
+        if key == "reset.find"
+            && let Some(f) = &mut self.draft.find
+        {
+            f.route(s, e)
+        }
         if key == "custom"
             && let Some(c) = self.custom.as_mut()
         {
@@ -529,6 +571,20 @@ impl Page for Features {
         }
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
+        if let Some(editor) = &mut self.editor
+            && matches!(&m,Message::Answered(k,_)|Message::Reply(k,_) if crate::editor::Editor::handles(k))
+        {
+            match editor.receive(m, &self.c, self.shared.as_ref(), d, out) {
+                crate::editor::Finish::Open => {}
+                crate::editor::Finish::Closed => self.editor = None,
+                crate::editor::Finish::Saved(note) => {
+                    self.note = note;
+                    self.editor = None;
+                    self.refresh(out)
+                }
+            }
+            return;
+        }
         if matches!(m, Message::Tick) && !d.busy.waiting() {
             self.poll_report(d.now, out);
             self.hourly(d.now, out);
@@ -539,23 +595,22 @@ impl Page for Features {
             Message::Answered("report.save", r) => self.save_report(r, out),
             Message::Answered("analytics.csv", r) => self.save_csv(r, out),
             Message::Answered("fleet.pick", r) => self.picked_folder(r, out),
+            Message::Answered("reset.find", r) => self.found(r, out),
             Message::Answered("custom", r) => self.custom_done(r, out),
-            Message::Shown => {
+            Message::Shown | Message::Tick
+                if matches!(m, Message::Shown) || self.revision != d.snapshot_revision =>
+            {
                 self.revision = d.snapshot_revision;
+                self.counts(out);
                 self.refresh(out);
                 if matches!(
                     self.c.open.as_str(),
-                    "send_now" | "window_anchor" | "crash_restart"
-                ) {
-                    out.push(Effect::Rebuild)
-                }
-            }
-            Message::Tick if self.revision != d.snapshot_revision => {
-                self.revision = d.snapshot_revision;
-                self.refresh(out);
-                if matches!(
-                    self.c.open.as_str(),
-                    "send_now" | "window_anchor" | "crash_restart"
+                    "send_now"
+                        | "window_anchor"
+                        | "crash_restart"
+                        | "headless_run"
+                        | "compact_continue"
+                        | "model_fallback"
                 ) {
                     out.push(Effect::Rebuild)
                 }
@@ -594,6 +649,7 @@ impl Page for Features {
                 self.account_action(k, out);
                 self.profile_action(k, d.now, out);
                 self.save_words(k, out);
+                self.work_press(k, d, out);
                 self.kept_action(k, d, out);
             }
             Message::Answered("advanced.confirm", r) => {

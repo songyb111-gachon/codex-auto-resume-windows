@@ -200,7 +200,7 @@ pub const PROOF: PageSpec = PageSpec {
 };
 impl Page for Proof {
     fn build(&mut self, v: &mut View<'_>) {
-        let Some(m) = status(v.data).and_then(|a| object(a, "local_proof")) else {
+        let Some(status) = status(v.data) else {
             return;
         };
         let Some(words) = v.plug.catalog() else {
@@ -210,6 +210,18 @@ impl Page for Proof {
             locale: v.locale.into(),
             words,
             ..Default::default()
+        };
+        if let Some(goals) = object(status, "goal_tries") {
+            let lines = c.goals(v.data, goals);
+            if !lines.is_empty() {
+                let p = card(v, v.host, c.w("diagnostics.goal_tries.title"));
+                for s in lines {
+                    line(v, p, s, Token::Ink)
+                }
+            }
+        }
+        let Some(m) = object(status, "local_proof") else {
+            return;
         };
         let lines = c.proof(v.data, m);
         if lines.is_empty() {

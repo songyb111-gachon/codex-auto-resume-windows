@@ -21,6 +21,17 @@ pub trait ListExt {
     }
 }
 pub trait WindowPlug {
+    /// State owned by this window, shared by the edition's page factories only.
+    fn page_state(&self) -> Option<std::rc::Rc<dyn std::any::Any>> {
+        None
+    }
+    /// Pages can be registered for reopening before their tab is offered.
+    fn tab_visible(&self, _page: &str) -> bool {
+        true
+    }
+    fn hold_tab(&self, _page: &str) -> bool {
+        false
+    }
     fn pages(&self) -> &[PageSpec] {
         &[]
     }
