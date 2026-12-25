@@ -53,8 +53,10 @@ fn refusal(reply: Option<String>) -> Option<String> {
         .then(|| format!("car_start refused ({})", shown("error", "no reason")))
 }
 pub fn run(args: &[String]) -> i32 {
-    // W3c: render first, probe second. Neither may fall into a live start.
-    if std::env::var_os("CODEX_AR_RENDER_PLAN").is_some_and(|p| !p.is_empty()) || !watcher(args) {
+    if let Some(code) = crate::render::asked(args) {
+        return code;
+    }
+    if !watcher(args) {
         return 2;
     }
     let Ok(image) = std::env::current_exe() else {
@@ -75,7 +77,7 @@ pub fn run(args: &[String]) -> i32 {
         },
         |core| {
             pump::run(Arc::new(core), &image, &home, |actions| {
-                Box::new(crate::surfaces::Host::new(actions))
+                Box::new(crate::surfaces::Host::new(actions).with(Box::new(crate::surfaces::Live)))
             })
         },
     )

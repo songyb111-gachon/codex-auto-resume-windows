@@ -138,6 +138,25 @@ fn make(items: &[Entry]) -> windows::core::Result<Owned> {
         Ok(parent)
     }
 }
+pub(super) fn native_row(
+    owner: windows::Win32::Foundation::HWND,
+    items: &[Entry],
+    at: (i32, i32),
+    rtl: bool,
+) -> Option<u32> {
+    let menu = make(items).ok()?;
+    let mut flags = TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY;
+    if rtl {
+        flags |= TPM_LAYOUTRTL | TPM_RIGHTALIGN
+    }
+    // SAFETY: Layer owns this HWND throughout the synchronous tracking call.
+    let id = unsafe {
+        let chosen = TrackPopupMenu(menu.0, flags, at.0, at.1, None, owner, None);
+        let _ = PostMessageW(Some(owner), WM_NULL, Default::default(), Default::default());
+        chosen
+    };
+    (id.0 > 0).then_some(id.0 as u32)
+}
 /// A native menu owns drawing, metrics, capture and accessibility during
 /// its modal loop. Call with the window receiver released.
 pub fn native_menu(owner: &Window, items: &[Entry], at: (i32, i32), rtl: bool) -> Option<usize> {

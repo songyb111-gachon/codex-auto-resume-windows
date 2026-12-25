@@ -16,6 +16,8 @@ pub enum Kind {
     Menu,
     Child,
     Tip,
+    Popup,
+    Card,
 }
 #[derive(Debug, PartialEq, Eq)]
 pub enum Input {
@@ -27,6 +29,10 @@ pub enum Input {
         down: bool,
     },
     Key(u32),
+    BackTab,
+    Context,
+    ContextAt(i32, i32),
+    Screen,
     Letter(char),
     Dismiss,
     Lost {
@@ -46,6 +52,8 @@ struct State {
     tree: RefCell<Tree>,
     shown: Cell<bool>,
     closing: Cell<bool>,
+    body: Cell<Option<Pixels>>,
+    plain: RefCell<Option<plain::Plain>>,
 }
 
 fn input(msg: u32, w: usize, l: isize, owner: Option<HWND>) -> Option<Input> {
@@ -74,11 +82,32 @@ fn input(msg: u32, w: usize, l: isize, owner: Option<HWND>) -> Option<Input> {
 }
 thread_local! { static WINDOWS:RefCell<Vec<Rc<State>>>=const{RefCell::new(Vec::new())}; }
 
+fn popup_key(key: usize, flags: isize, shift: impl Fn() -> bool) -> Option<Input> {
+    match key {
+        13 | 32 if flags & (1 << 30) != 0 => None,
+        9 if shift() => Some(Input::BackTab),
+        0x5d => Some(Input::Context),
+        0x79 if shift() => Some(Input::Context),
+        _ => Some(Input::Key(key as u32)),
+    }
+}
 unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     car_machine::caught::catch(|| {
         let found = WINDOWS.with_borrow(|all| all.iter().find(|s| s.hwnd == hwnd).cloned());
         if let Some(s) = found {
             match msg {
+                WM_PAINT if s.plain.borrow().is_some() => {
+                    plain::Plain::paint(hwnd, &s.plain);
+                    return LRESULT(0);
+                }
+                WM_NCHITTEST
+                    if s.body.get().is_some_and(|r| {
+                        let (x, y) = (l.0 as i16 as i32, (l.0 >> 16) as i16 as i32);
+                        x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h
+                    }) =>
+                {
+                    return LRESULT(-1);
+                }
                 WM_GETOBJECT => {
                     if let Some(a) = &s.access
                         && let Some(v) = a.get_object(w.0, l.0, || s.tree.borrow().clone())
@@ -87,7 +116,9 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                     }
                 }
                 WM_NCHITTEST if s.kind == Kind::Tip || s.closing.get() => return LRESULT(-1),
-                WM_MOUSEACTIVATE if s.kind != Kind::Menu => return LRESULT(3),
+                WM_MOUSEACTIVATE if !matches!(s.kind, Kind::Menu | Kind::Popup) => {
+                    return LRESULT(3);
+                }
                 // The first lay may move to a different monitor from the
                 // creation point. No visible tip needs hiding at that time.
                 WM_DPICHANGED if !s.shown.get() => return LRESULT(0),
@@ -104,7 +135,27 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 }
                 _ => {}
             }
-            if let Some(event) = input(msg, w.0, l.0, s.owner) {
+            let event = match (s.kind, msg) {
+                (Kind::Popup, WM_KEYDOWN) => popup_key(w.0, l.0, shift_down),
+                (Kind::Popup, WM_CONTEXTMENU) if l.0 as i32 == -1 => Some(Input::Context),
+                (Kind::Popup, WM_CONTEXTMENU) => Some(Input::ContextAt(
+                    l.0 as i16 as i32,
+                    (l.0 >> 16) as i16 as i32,
+                )),
+                (Kind::Popup | Kind::Card, WM_DPICHANGED | WM_DISPLAYCHANGE) => Some(Input::Screen),
+                (Kind::Popup, WM_ACTIVATE)
+                    if w.0 as u16 == 0
+                        && WINDOWS.with_borrow(|all| {
+                            all.iter().any(|other| {
+                                other.hwnd.0 as isize == l.0 && other.kind == Kind::Menu
+                            })
+                        }) =>
+                {
+                    return LRESULT(0);
+                }
+                _ => input(msg, w.0, l.0, s.owner),
+            };
+            if let Some(event) = event {
                 let mut queue = s.messages.borrow_mut();
                 if matches!(event, Input::Move(_)) && matches!(queue.back(), Some(Input::Move(_))) {
                     queue.pop_back();
@@ -117,6 +168,12 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
         unsafe { DefWindowProcW(hwnd, msg, w, l) }
     })
     .unwrap_or_default()
+}
+
+fn shift_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_SHIFT};
+    // SAFETY: query of a virtual key on this thread.
+    unsafe { GetKeyState(VK_SHIFT.0.into()) < 0 }
 }
 
 pub fn delay() -> std::time::Duration {
@@ -152,6 +209,11 @@ impl Layer {
     pub fn new(kind: Kind, title: &str, language: &str, remember_front: bool) -> Drawn<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         let class_type = if kind == Kind::Tip { "Tip" } else { "Menu" };
+        let class_type = match kind {
+            Kind::Popup => "Popup",
+            Kind::Card => "Card",
+            _ => class_type,
+        };
         let name = HSTRING::from(format!(
             "CodexAutoResume{class_type}-{}-{}",
             std::process::id(),
@@ -175,7 +237,7 @@ impl Layer {
             }
             let registration = Class { name, instance };
             let mut style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-            if kind != Kind::Menu {
+            if !matches!(kind, Kind::Menu | Kind::Popup) {
                 style |= WS_EX_NOACTIVATE
             }
             if kind == Kind::Tip {
@@ -208,6 +270,8 @@ impl Layer {
                 tree: RefCell::default(),
                 shown: Cell::new(false),
                 closing: Cell::new(false),
+                body: Cell::new(None),
+                plain: RefCell::default(),
             });
             WINDOWS.with_borrow_mut(|all| all.push(state.clone()));
             Ok(Self {
@@ -215,6 +279,19 @@ impl Layer {
                 _class: registration,
             })
         }
+    }
+    /// The shadow is part of the same picture but is never a hit target.
+    pub fn body(&self, screen: Pixels) {
+        self.state.body.set(Some(screen))
+    }
+    pub fn row_menu(
+        &self,
+        entries: &[crate::ui::popup::Entry],
+        at: (i32, i32),
+        rtl: bool,
+    ) -> Option<u32> {
+        let _dpi = PerMonitor::enter();
+        crate::ui::popup::native_row(self.state.hwnd, entries, at, rtl)
     }
     pub fn take(&self) -> VecDeque<Input> {
         self.state.messages.take()
@@ -240,6 +317,7 @@ impl Layer {
             if let Some(root) = nodes.first() {
                 let k = root.key;
                 let event = match (s.kind, opening) {
+                    (Kind::Popup | Kind::Card, _) => return,
                     (Kind::Tip, true) => Popup::TipOpened(k),
                     (Kind::Tip, false) => Popup::TipClosed(k),
                     (_, true) => Popup::MenuOpened(k),
@@ -253,14 +331,38 @@ impl Layer {
         let _dpi = PerMonitor::enter();
         let s = &self.state;
         picture.lay(s.hwnd, at, alpha)?;
+        self.reveal()
+    }
+    /// Only the popup has the plain window path.
+    pub fn plain_popup(
+        &self,
+        picture: &mut Picture,
+        at: (i32, i32),
+        canvas: crate::ui::Colour,
+        dark: bool,
+    ) -> Drawn<()> {
+        let _dpi = PerMonitor::enter();
+        let s = &self.state;
+        if s.kind != Kind::Popup {
+            return Err(crate::ui::DrawError {
+                step: "plain popup",
+                code: 0,
+            });
+        }
+        s.body.set(None);
+        plain::Plain::put(s.hwnd, &s.plain, picture, at, canvas, dark)?;
+        self.reveal()
+    }
+    fn reveal(&self) -> Drawn<()> {
+        let s = &self.state;
         if !s.shown.replace(true) {
             // SAFETY: first picture in place. Only the root takes focus.
             unsafe {
-                if s.kind == Kind::Menu {
+                if matches!(s.kind, Kind::Menu | Kind::Popup) {
                     let _ = ShowWindow(s.hwnd, SW_SHOW);
                     let _ = SetForegroundWindow(s.hwnd);
                     let _ = SetFocus(Some(s.hwnd));
-                    if GetForegroundWindow() != s.hwnd {
+                    if s.kind == Kind::Menu && GetForegroundWindow() != s.hwnd {
                         s.shown.set(false);
                         return Err(crate::ui::DrawError {
                             step: "SetForegroundWindow",
@@ -306,6 +408,16 @@ impl Drop for Layer {
 mod tests {
     use super::*;
     #[test]
+    fn repeated_activations_are_ignored_but_traversal_and_context_work() {
+        for key in [13, 32] {
+            assert_eq!(popup_key(key, 0, || false), Some(Input::Key(key as u32)));
+            assert_eq!(popup_key(key, 1 << 30, || false), None);
+        }
+        assert_eq!(popup_key(9, 1 << 30, || true), Some(Input::BackTab));
+        assert_eq!(popup_key(0x79, 0, || true), Some(Input::Context));
+        assert_eq!(popup_key(0x5d, 0, || false), Some(Input::Context));
+    }
+    #[test]
     fn negative_points_cancel_and_resume_are_preserved() {
         assert_eq!(
             input(WM_RBUTTONUP, 0, 0xfffe_ffff, None),
@@ -321,8 +433,33 @@ mod tests {
     }
     #[test]
     #[ignore = "hidden layered HWNDs only, under gui_lock"]
+    fn retained_provider_loses_its_card_window_on_close() {
+        destroyed(Kind::Card)
+    }
+    #[test]
+    #[ignore = "hidden layered HWNDs only, under gui_lock"]
+    fn closing_a_popup_leaves_no_window_for_windows_to_restore() {
+        destroyed(Kind::Popup)
+    }
+    fn destroyed(kind: Kind) {
+        let layer = Layer::new(kind, "Example", "en", false).unwrap();
+        let state = layer.state.clone();
+        let access = state.access.as_ref().unwrap();
+        drop(layer);
+        assert_eq!(
+            access.get_object(0, -25, || -> (Vec<Node<'static>>, Option<Key>) {
+                panic!("read closed layer")
+            }),
+            None
+        );
+        assert!(!WINDOWS.with_borrow(|all| all.iter().any(|s| s.hwnd == state.hwnd)));
+        // SAFETY: query only, a destroyed handle must not be a window.
+        assert!(!unsafe { IsWindow(Some(state.hwnd)) }.as_bool());
+    }
+    #[test]
+    #[ignore = "hidden layered HWNDs only, under gui_lock"]
     fn layers_start_hidden_and_drop_their_classes() {
-        for k in [Kind::Menu, Kind::Child, Kind::Tip] {
+        for k in [Kind::Menu, Kind::Child, Kind::Tip, Kind::Popup, Kind::Card] {
             let layer = Layer::new(k, "Example", "en", false).unwrap();
             assert!(!layer.state.shown.get());
         }

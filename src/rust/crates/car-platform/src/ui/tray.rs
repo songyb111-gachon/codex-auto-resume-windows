@@ -23,7 +23,9 @@ use windows::{
 };
 pub mod layer;
 mod native;
+pub mod notice;
 mod placement;
+mod plain;
 pub use placement::Placement;
 
 const CALLBACK: u32 = WM_APP + 1;

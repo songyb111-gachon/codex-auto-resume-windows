@@ -43,15 +43,20 @@ pub fn dips(r: BoxPx, s: f32) -> Rect {
     )
 }
 fn style(role: &str, dense: bool) -> Style {
-    let token = if matches!(role, "small" | "chip") {
+    let token = if matches!(role, "small" | "chip" | "label") {
         "small"
     } else {
         "body"
     };
-    let base = car_brand::tables_gen::TYPE.at(token).f() as f32;
+    let token = if role == "value" { "heading" } else { token };
+    let base = if role == "title" {
+        15.
+    } else {
+        car_brand::tables_gen::TYPE.at(token).f() as f32
+    };
     Style {
         size: base + if dense && base <= 12. { 1. } else { 0. },
-        weight: if matches!(role, "name" | "chip") {
+        weight: if matches!(role, "name" | "chip" | "title" | "value" | "button") {
             Weight::Strong
         } else {
             Weight::Regular
@@ -104,6 +109,7 @@ pub struct Canvas {
     pub drawing: Drawing,
     pub skin: Skin,
     setter: Typesetter,
+    left: Option<Typesetter>,
     dense: bool,
     text_scale: f64,
 }
@@ -112,6 +118,19 @@ impl Canvas {
         let reg = WinRegistry::current_user();
         let appearance = appearance(settings);
         let design = Design::named(text(settings, "design")).unwrap_or_default();
+        Self::fixed(
+            locale,
+            appearance,
+            design,
+            car_platform::registry_reads::text_size(&reg),
+        )
+    }
+    pub(crate) fn fixed(
+        locale: &str,
+        appearance: Appearance,
+        design: Design,
+        text_scale: f64,
+    ) -> Drawn<Self> {
         let drawing = Drawing::new()?;
         let reading = if car_words::l10n::right_to_left(locale) {
             Reading::RightToLeft
@@ -121,10 +140,24 @@ impl Canvas {
         Ok(Self {
             skin: Skin::new(&drawing, Theme::new(appearance, design, None)),
             setter: Typesetter::new(&drawing, locale, reading),
+            left: matches!(reading, Reading::RightToLeft)
+                .then(|| Typesetter::new(&drawing, locale, Reading::LeftToRight)),
             drawing,
             dense: matches!(locale, "ko" | "ja" | "zh-CN" | "zh-TW"),
-            text_scale: car_platform::registry_reads::text_size(&reg),
+            text_scale,
         })
+    }
+    pub fn left(&self) -> &Typesetter {
+        self.left.as_ref().unwrap_or(&self.setter)
+    }
+    pub fn set_scale(&self, s: f64) {
+        if let Some(left) = &self.left {
+            left.set_scale(s as f32)
+        }
+        self.setter.set_scale(s as f32)
+    }
+    pub fn text_scale(&self) -> f64 {
+        self.text_scale
     }
     pub fn font(&self, role: &str) -> Style {
         style(role, self.dense)
@@ -136,7 +169,7 @@ impl Canvas {
         make: impl Fn(f64) -> Plan,
     ) -> Drawn<Plan> {
         let scale = fixed.unwrap_or(f64::from(m.dpi.dots()) / 96.);
-        self.setter.set_scale(scale as f32);
+        self.set_scale(scale);
         let mut plan = make(scale);
         if fixed.is_none() && self.text_scale > 1. {
             let card = pixels(plan.card);
@@ -145,13 +178,13 @@ impl Canvas {
                 .min(f64::from(m.work.w) / f64::from(card.w))
                 .min(f64::from(m.work.h) / f64::from(card.h));
             if fit > 1. {
-                self.setter.set_scale((scale * fit) as f32);
+                self.set_scale(scale * fit);
                 plan = make(scale * fit)
             }
         }
         self.check(plan)
     }
-    fn check<T>(&self, v: T) -> Drawn<T> {
+    pub(crate) fn check<T>(&self, v: T) -> Drawn<T> {
         match self.setter.take_failed() {
             Some(e) => Err(e),
             None => Ok(v),

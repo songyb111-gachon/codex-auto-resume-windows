@@ -234,6 +234,62 @@ fn deep(mask: &Mask, x: isize, y: isize) -> bool {
         .all(|(dx, dy)| mask.coverage(x + dx, y + dy) >= 1.0)
 }
 
+/// A shadow whose extent and ink come from the notification surface.
+pub struct Floating {
+    pub shift: (f64, f64),
+    pub blur: f64,
+    pub colour: Colour,
+    pub alpha: f64,
+}
+impl super::Skin {
+    /// A floating surface already has its own outer shadow.
+    pub fn inner_edge(
+        &self,
+        painter: &Painter<'_>,
+        rect: car_platform::ui::Rect,
+        corner: crate::theme::Corner,
+        recipe: Recipe,
+    ) {
+        self.shadows(
+            painter,
+            rect,
+            corner,
+            Cast {
+                recipe,
+                side: Side::In,
+                lights: true,
+            },
+        )
+    }
+    /// Reuse the normal corner cache and Gaussian on a floating surface.
+    /// The bounds and radius are pixels. The recipe lengths are DIPs.
+    pub fn floating(&self, painter: &Painter<'_>, bounds: Pixels, radius: f64, shadow: Floating) {
+        let scale = f64::from(painter.scale());
+        let offset = |v: f64| (v * scale * EIGHTHS).round() as i32;
+        let key = Key {
+            side: Side::Out,
+            colour: shadow.colour,
+            alpha: (shadow.alpha * 65536.).round() as u32,
+            sigma: (shadow.blur * scale * FINE / 2.).round() as u32,
+            offset: (offset(shadow.shift.0), offset(shadow.shift.1)),
+            radius: (radius * FINE).round() as u32,
+            smoothing: (self.theme().smoothing() * FINE).round() as u32,
+            size: (0, 0),
+        };
+        if let Some(stamp) = self.depth.stamp(key, (bounds.w, bounds.h)) {
+            let p = pad(&key) as i32;
+            painter.stamp(
+                &stamp,
+                Pixels::new(
+                    bounds.x - p,
+                    bounds.y - p,
+                    bounds.w + 2 * p,
+                    bounds.h + 2 * p,
+                ),
+            )
+        }
+    }
+}
 impl Depth {
     fn stamp(&self, mut key: Key, size: (i32, i32)) -> Option<Rc<Stamp>> {
         let (wide, high) = (usize::try_from(size.0).ok()?, usize::try_from(size.1).ok()?);

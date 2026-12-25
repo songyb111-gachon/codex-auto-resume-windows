@@ -52,10 +52,7 @@ impl Halo {
             y: pos("cy"),
             radius: STATUS_DOT.at("popup").f(),
         };
-        let extent = scale
-            * (light::glow_extent(dot.radius)
-                .max(dot.radius + GLOW.at("arc_gap").f() + GLOW.at("arc_width").f()))
-            + 1.;
+        let extent = pos("radius").max(pos("sweep_reach")) + 2. * scale + 2.;
         let start = (dot.y - extent).floor() as usize;
         let end = ((dot.y + extent).ceil() as usize).min(plan.size[1] as usize);
         let stride = plan.size[0] as usize * 4;
@@ -80,6 +77,16 @@ impl Halo {
         )
         .ok()
         .flatten();
+        self.frame(picture, theme, glow);
+        light::glow_moves(state, still)
+    }
+    pub fn rows(&self) -> [i32; 2] {
+        [
+            self.start as i32,
+            (self.start + self.base.len() / self.stride) as i32,
+        ]
+    }
+    pub fn frame(&self, picture: &mut Picture, theme: &Theme, glow: Option<light::Glow>) {
         let colour = self.state.colour(theme);
         let stops = light::glow_stops(self.dot.radius);
         let (alpha, dim, reach) = if let Some(g) = glow.as_ref().filter(|_| !theme.is_contrast()) {
@@ -127,7 +134,6 @@ impl Halo {
                 }
             }
         }
-        light::glow_moves(state, still)
     }
 }
 #[test]

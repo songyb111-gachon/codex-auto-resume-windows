@@ -14,7 +14,7 @@ use car_platform::ui::{
 };
 use car_ui::{paint::shape::outline, theme::Corner, tree::Paint};
 
-fn colour(hex: &str) -> Colour {
+pub(crate) fn colour(hex: &str) -> Colour {
     let n = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or_default();
     Colour::rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
 }
@@ -98,6 +98,9 @@ fn piece(c: &Canvas, p: &Painter<'_>, shape: Shape, unit: f32, at: impl Fn(f32, 
 }
 
 pub fn draw(canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Value) {
+    draw_at(canvas, paint, plan, item, 0.)
+}
+pub fn draw_at(canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Value, ms: f64) {
     let p = paint.painter;
     let s = p.scale();
     let band = dips(rect(item, "rect"), s);
@@ -121,7 +124,7 @@ pub fn draw(canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Value) {
             let band_width = SPECK_BAND.f() as f32 * unit;
             let mut offset = 0.;
             while offset < band.w {
-                for v in speck_frame(look, 0., None).unwrap_or_default() {
+                for v in speck_frame(look, ms, None).unwrap_or_default() {
                     piece(canvas, p, v, unit, |x, y| {
                         Point::new(
                             if flipped {
@@ -141,7 +144,7 @@ pub fn draw(canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Value) {
                 } else {
                     band.end_y() - SCENE_HEIGHT.f() as f32 * unit
                 };
-                for v in scene_frame(look, 0.).unwrap_or_default() {
+                for v in scene_frame(look, ms).unwrap_or_default() {
                     piece(canvas, p, v, unit, |x, y| {
                         let dx = (SCENE_WIDTH.f() as f32 - x) * unit;
                         Point::new(

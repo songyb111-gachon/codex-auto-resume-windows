@@ -34,7 +34,7 @@ pub fn native(entries: &[Value]) -> Vec<Entry> {
             checked: flag(v, "checked"),
             rule: matches!(v, Value::Null),
             command: number(get(v, "id")).unwrap_or_default() as usize,
-            children: vec![],
+            children: native(list(get(v, "items"))),
         })
         .collect()
 }
