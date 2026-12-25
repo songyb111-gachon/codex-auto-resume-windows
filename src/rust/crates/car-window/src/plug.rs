@@ -51,6 +51,10 @@ pub trait WindowPlug {
     fn take_read(&self) -> Option<crate::bridge::Call> {
         None
     }
+    /// Place a split page flush with the tab strip and trailing edge.
+    fn split_page(&self, _page: &str) -> bool {
+        false
+    }
     fn tab_text(&self, _key: &str) -> Option<String> {
         None
     }

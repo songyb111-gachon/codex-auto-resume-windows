@@ -5,31 +5,9 @@ use car_ui::{
     theme::{Appearance, Design, Theme},
 };
 fn replies() -> Json {
-    let mut list = Vec::new();
-    for command in [
-        "strings",
-        "describe",
-        "settings",
-        "status",
-        "dashboard",
-        "statistics",
-        "plugin-copy",
-        "state-access",
-        "host-app",
-        "compatibility",
-        "power-action",
-        "home-suggestion",
-    ] {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../../tests/golden/bridge")
-            .join(format!("{command}.json"));
-        let file: Json = std::fs::read_to_string(path).unwrap().parse().unwrap();
-        let mut entry = Json::Null;
-        entry["command"] = command.into();
-        entry["reply"] = file["cases"][0]["reply"].clone();
-        list.push(entry);
-    }
-    Json::Array(list)
+    canned::replies(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tests/golden/bridge"),
+    )
 }
 #[test]
 fn the_actual_tree_takes_the_job_without_drawing_a_picture() {

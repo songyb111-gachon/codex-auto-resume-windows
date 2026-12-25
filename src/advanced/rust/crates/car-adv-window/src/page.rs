@@ -17,7 +17,9 @@ use car_window::{
 use std::collections::VecDeque;
 
 pub fn create() -> Box<dyn Page> {
-    Box::<Features>::default()
+    let mut f = Box::<Features>::default();
+    f.remote.private_copy = Some(car_platform::ui::clipboard::put_private);
+    f
 }
 #[derive(Default)]
 pub(crate) struct Features {
@@ -187,13 +189,24 @@ impl Features {
         if self.action.is_some() {
             return;
         }
-        self.action = Some((key, crate::courier::retained(key, &args)));
-        out.push(call(key, args, true));
+        // Book coalesces pending calls by tag. A status read must never
+        // take a copy reply or cause the copy request to be discarded.
+        let retained = crate::courier::retained(key, &args);
+        let mut request = call(key, args, true);
+        let mut tag = key;
+        if key == "advanced-api"
+            && let Effect::Call(k, _, _) = &mut request
+        {
+            tag = crate::remote::COPY;
+            *k = tag;
+        }
+        self.action = Some((tag, retained));
+        out.push(request);
     }
     fn changed(&mut self, cmd: Key, args: Map, result: &Map, out: &mut Vec<Effect>) {
         if matches!(
             cmd,
-            "advanced-api" | "advanced-api-token-new" | "advanced-remote-pair-start"
+            crate::remote::COPY | "advanced-api-token-new" | "advanced-remote-pair-start"
         ) {
             return self.remote_reply(cmd, &args, result, out);
         }
@@ -393,6 +406,11 @@ impl Features {
             out.push(Effect::Rebuild);
             return;
         }
+        if cmd == "advanced-api" {
+            // Never retain a private field, even in a malformed status answer.
+            r.shift_remove("copy_url");
+            r.shift_remove("copy_token");
+        }
         if self.reading != Some(cmd) {
             return;
         }
@@ -505,6 +523,7 @@ impl Page for Features {
     fn build(&mut self, v: &mut View<'_>) {
         self.shared = crate::lists::shared(v);
         self.c.locale = v.locale.into();
+        self.c.preference = preference(v.data);
         if let Some(feed) = v.plug.shared_flag("feed") {
             self.feed = feed;
         }

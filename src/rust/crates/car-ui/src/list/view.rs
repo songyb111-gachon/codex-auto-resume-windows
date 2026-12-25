@@ -271,7 +271,7 @@ impl List {
                                 tone
                             };
                             let chip = Chip::new(name, ink);
-                            chip.paint(&local, chip.in_cell(&measuring, cell, w.flow));
+                            chip.paint(&local, self.chip_box(&chip, &measuring, cell, w.flow));
                         }
                     } else {
                         text(

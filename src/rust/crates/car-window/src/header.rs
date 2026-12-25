@@ -145,7 +145,13 @@ impl Layout<'_> {
             .collect::<Vec<_>>();
         let mut strip = pages
             .iter()
-            .map(|p| Tab::new(data.word(self.locale, p.tab), Stand::Strip))
+            .map(|p| {
+                Tab::new(
+                    plug.tab_text(p.tab)
+                        .unwrap_or_else(|| data.word(self.locale, p.tab)),
+                    Stand::Strip,
+                )
+            })
             .collect::<Vec<_>>();
         let mut pill = Pill::new(&hero.version, hero.edition.as_deref());
         let known = !hero.version.is_empty();
@@ -298,6 +304,14 @@ impl Layout<'_> {
                 }),
             );
             Pixels::new(0, y + height, room.width, (bottom - y - height).max(0))
+        } else if plug.split_page(&data.page) {
+            // A split view owns its top gutter and the scrollbar at the far edge.
+            Pixels::new(
+                px(16.),
+                y + height,
+                room.width - px(16.),
+                (bottom - y - height - px(17.)).max(0),
+            )
         } else {
             let page_y = y + height + top_pad;
             Pixels::new(

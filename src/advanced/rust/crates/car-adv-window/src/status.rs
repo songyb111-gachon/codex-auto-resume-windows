@@ -74,6 +74,7 @@ impl Catalog {
     pub fn log_query(&self) -> Option<&'static str> {
         match self.open.as_str() {
             "window_anchor" => Some("window anchor"),
+            "power_after_tasks" => Some("power action"),
             "idle_update_check" => Some("weekly update check"),
             _ => None,
         }
