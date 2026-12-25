@@ -1,0 +1,287 @@
+//! Keep the painted view alive with its targets. A snapshot can arrive
+//! between a button press and its release, even before either is dispatched.
+use crate::{plan::*, surfaces::Open, wire::*, words::flag};
+use car_machine::json::Value;
+use car_surface::wire::{NotReady, PopupField, PopupView};
+use std::time::Duration;
+
+#[derive(Default)]
+pub(super) struct Gate {
+    pub visible: bool,
+    pub keyboard: bool,
+    pub pending: Option<Duration>,
+    hidden: Option<Duration>,
+    double: Option<Duration>,
+    key: Option<Duration>,
+    pub count: u64,
+}
+impl Gate {
+    pub fn open(&mut self, why: Open, now: Duration) {
+        let recent = |at: Option<Duration>, ms| {
+            at.and_then(|t| now.checked_sub(t))
+                .is_some_and(|d| d < Duration::from_millis(ms))
+        };
+        let active = self.visible || self.pending.is_some();
+        match why {
+            Open::Select { keyboard } => {
+                if keyboard && recent(self.key.replace(now), 300) {
+                    return;
+                }
+                if recent(self.double, 600) {
+                    if active {
+                        return;
+                    }
+                } else if active {
+                    self.hide(now);
+                    return;
+                } else if recent(self.hidden, 500) {
+                    return;
+                }
+                self.keyboard = keyboard;
+            }
+            Open::Double => {
+                self.double = Some(now);
+                if active {
+                    return;
+                }
+                self.keyboard = false
+            }
+            Open::Show => self.keyboard = false,
+        }
+        self.pending = Some(now + Duration::from_millis(300));
+    }
+    pub fn hide(&mut self, now: Duration) {
+        self.pending = None;
+        if self.visible {
+            self.hidden = Some(now)
+        }
+        self.visible = false;
+    }
+    pub fn present(&mut self, field: Option<&PopupField>, now: Duration) -> bool {
+        let (Some(at), Some(f)) = (self.pending, field) else {
+            return false;
+        };
+        // Even after the first timeout, never invent a view or draw an empty map.
+        if f.view.is_none() || (now < at && f.ready() == Err(NotReady::NeverRead)) {
+            return false;
+        }
+        self.pending = None;
+        self.visible = true;
+        self.count += 1;
+        true
+    }
+}
+pub(crate) fn next(order: &[Value], current: Option<&Value>, back: bool) -> Option<Value> {
+    let n = order.len();
+    if n == 0 {
+        return None;
+    }
+    let index = match current.and_then(|v| order.iter().position(|i| i == v)) {
+        Some(i) => {
+            if back {
+                (i + n - 1) % n
+            } else {
+                (i + 1) % n
+            }
+        }
+        None => {
+            if back {
+                n - 1
+            } else {
+                0
+            }
+        }
+    };
+    Some(order[index].clone())
+}
+#[derive(Default)]
+pub(super) struct Press {
+    pub down: Option<Value>,
+}
+impl Press {
+    pub fn release(&mut self, hit: Option<Value>) -> Option<Value> {
+        self.down.take().filter(|k| Some(k) == hit.as_ref())
+    }
+}
+pub(super) fn action_for(view: &PopupView, target: &Value) -> Option<Vec<Value>> {
+    match list(target) {
+        [k, id] if k == &Value::from("check") => {
+            let t = view
+                .tasks()?
+                .iter()
+                .find(|t| get(t, "interruption_id") == id)?;
+            if flag(t, "busy") {
+                return None;
+            }
+            Some(vec![
+                "recovery".into(),
+                id.clone(),
+                get(t, "thread_id").clone(),
+                (!flag(t, "checked")).into(),
+            ])
+        }
+        [k] if k == &Value::from("toggle") && view.toggle_busy() != Some(true) => {
+            Some(vec!["enabled".into(), view.paused()?.into()])
+        }
+        [k] if k == &Value::from("dashboard") => Some(vec!["dashboard".into()]),
+        _ => None,
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Busy {
+    Toggle,
+    Check(Value),
+    Row(Value),
+}
+pub(super) struct Call {
+    pub kind: String,
+    pub action: Action,
+    pub key: Option<Busy>,
+}
+pub(super) fn fields(parts: &[Value]) -> Option<Call> {
+    use PopupCall::*;
+    let (Value::Str(s), args) = parts.split_first()? else {
+        return None;
+    };
+    let kind = s.as_str()?;
+    let mut key = None;
+    let action = match (kind, args) {
+        ("dashboard", []) => Action::Dashboard {
+            page: "pending".into(),
+            row: Value::Null,
+        },
+        ("dashboard_row", [Value::Str(dialog), _, _])
+            if matches!(dialog.as_str(), Some("message" | "once_words")) =>
+        {
+            Action::Dashboard {
+                page: "pending".into(),
+                row: Value::Array(args.to_vec()),
+            }
+        }
+        _ => {
+            let call = match kind {
+                "enabled" => {
+                    key = Some(Busy::Toggle);
+                    SetEnabled
+                }
+                "recovery" => {
+                    key = Some(Busy::Check(args.first()?.clone()));
+                    SetInterruptionRecovery
+                }
+                k => {
+                    key = Some(Busy::Row(args.first()?.clone()));
+                    match k {
+                        "postpone" => Postpone,
+                        "unpostpone" => Unpostpone,
+                        "release" => ReleaseHold,
+                        "tier" => SetThreadTier,
+                        "project" => SetProjectRule,
+                        "unsay" => SetOnceWords,
+                        _ => return None,
+                    }
+                }
+            };
+            Action::Popup(call, Value::Array(args.to_vec()))
+        }
+    };
+    Some(Call {
+        kind: kind.into(),
+        action,
+        key,
+    })
+}
+
+#[derive(Default)]
+pub(super) struct Model {
+    pub field: Option<PopupField>,
+    busy: Vec<(Busy, bool)>,
+}
+impl Model {
+    pub fn snapshot(&mut self, v: &Value) -> bool {
+        let Some(field) = PopupField::read(v.clone()) else {
+            return false;
+        };
+        self.busy.retain(|(_, answered)| !*answered);
+        self.field = Some(field);
+        true
+    }
+    pub fn begin(&mut self, parts: &[Value]) -> Option<Call> {
+        let call = fields(parts)?;
+        if let Some(key) = &call.key {
+            if self.busy.iter().any(|(k, _)| k == key) {
+                return None;
+            }
+            self.busy.push((key.clone(), false))
+        }
+        Some(call)
+    }
+    pub fn finish(&mut self, key: Option<Busy>, kind: &str, reply: &Value) -> Option<String> {
+        if let Some(k) = key
+            && let Some((_, answered)) = self.busy.iter_mut().find(|(b, _)| *b == k)
+        {
+            *answered = true
+        }
+        if flag(reply, "ok") {
+            None
+        } else {
+            let e = get(reply, "error");
+            let reason = if e == &Value::Null {
+                "RuntimeError".into()
+            } else {
+                car_machine::pytext::py_str(e)
+            };
+            Some(format!("tray popup {kind} failed ({reason})"))
+        }
+    }
+    pub fn overlay(&self, day: Option<&str>, aside: Option<&str>) -> Option<PopupView> {
+        let field = self.field.as_ref()?;
+        let source = field.view.as_ref()?;
+        let mut vm = Value::Object(source.as_map().clone());
+        if let Some(day) = day {
+            set(&mut vm, "scene", day)
+        }
+        if let Some(aside) = aside {
+            set(&mut vm, "state_text", aside)
+        }
+        for (key, _) in &self.busy {
+            match key {
+                Busy::Toggle => set(&mut vm, "toggle_busy", true),
+                Busy::Check(id) => {
+                    if let Value::Object(m) = &mut vm
+                        && let Some(Value::Array(tasks)) = m.get_mut("tasks")
+                    {
+                        for t in tasks {
+                            if get(t, "interruption_id") == id {
+                                set(t, "busy", true)
+                            }
+                        }
+                    }
+                }
+                Busy::Row(_) => {}
+            }
+        }
+        PopupView::read(vm)
+    }
+}
+#[derive(Default)]
+pub(super) struct Aside {
+    animated: bool,
+    presses: car_brand::days::PressRun,
+    start: Option<u64>,
+}
+impl Aside {
+    pub fn press(&mut self, ms: u64, held: bool) {
+        if self.presses.press(car_brand::data::Num::I(ms as i64)) {
+            self.animated = !held;
+            self.start = Some(ms + if held { 0 } else { 850 })
+        }
+    }
+    pub fn shown(&self, ms: u64) -> bool {
+        self.start
+            .is_some_and(|start| (start..start + 4150).contains(&ms))
+    }
+    pub fn sweep(&self, ms: u64) -> Option<u64> {
+        let start = self.start?;
+        (self.animated && ms < start + 1050).then(|| ms + 850 - start)
+    }
+}

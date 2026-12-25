@@ -1,4 +1,4 @@
-//! HostSurfaces and TrayIcon. W3b supplies the popup and card constructors.
+//! HostSurfaces and TrayIcon.
 //! Neither the icon nor an individual view runs a second event loop.
 use crate::{
     icon::{self, Content, Icon, Input},
@@ -39,6 +39,15 @@ pub trait Popup {
 pub trait Cards {
     fn show(&mut self, notice: &Value, icon: &Icon);
     fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration>;
+}
+pub(crate) struct Live;
+impl Factory for Live {
+    fn popup(&self, c: &Content, a: Actions) -> Drawn<Box<dyn Popup>> {
+        Ok(Box::new(crate::popup::Window::new(c, a)))
+    }
+    fn cards(&self, _: &Content, actions: Actions) -> Drawn<Box<dyn Cards>> {
+        Ok(Box::new(crate::cards::Stack::new(actions)))
+    }
 }
 pub trait Factory {
     fn popup(&self, content: &Content, actions: Actions) -> Drawn<Box<dyn Popup>>;

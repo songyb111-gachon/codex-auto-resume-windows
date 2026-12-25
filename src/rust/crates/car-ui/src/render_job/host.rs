@@ -32,6 +32,10 @@ pub const FORMAT: &str = "car-surface-job/1";
 
 /// The surfaces a program draws.
 pub trait Surfaces {
+    /// Named roles, ink bearings and font metrics for surface plans whose
+    /// measurements cannot be distinguished by style alone.
+    fn recorded(&mut self, _table: &Json) {}
+
     /// The plan of one case, laid out with `measure`.
     fn plan(&mut self, case: &Json, measure: &dyn Measure) -> Result<Json, String>;
 
@@ -200,6 +204,12 @@ fn cases(job: &Json, surfaces: &mut dyn Surfaces) -> (i32, Json) {
         .map(|case| {
             let name = case["table"].as_str().unwrap_or_default();
             let table = Table::read(job["tables"].get(name).unwrap_or(&none));
+            let recorded = if case["surface"] == "paint" {
+                case["of"]["table"].as_str().unwrap_or(name)
+            } else {
+                name
+            };
+            surfaces.recorded(job["tables"].get(recorded).unwrap_or(&none));
             let made = surfaces.plan(case, &table);
             // A plan made with a size nobody measured is no plan.
             match made.and_then(|plan| table.unknown().map_or(Ok(plan), Err)) {
@@ -321,6 +331,9 @@ pub struct Drawn<S> {
 }
 
 /// High contrast's colours in a picture: those of no machine's own theme, black on white.
+pub fn fixed_contrast() -> SystemColours {
+    CONTRAST
+}
 const CONTRAST: SystemColours = {
     use car_platform::ui::Colour;
     const BLACK: Colour = Colour::rgb(0, 0, 0);

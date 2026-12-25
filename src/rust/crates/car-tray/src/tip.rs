@@ -43,7 +43,14 @@ pub fn away(icon: BoxPx, card: BoxPx, point: (i32, i32), scale: f64) -> bool {
     let d = round(16. * scale);
     !contains([l - d, t - d, r + d, b + d], point) && !contains(card, point)
 }
-fn label(rect: BoxPx, role: &str, s: &str, colour: &str, wrap: bool, align: &str) -> Value {
+pub(crate) fn label(
+    rect: BoxPx,
+    role: &str,
+    s: &str,
+    colour: &str,
+    wrap: bool,
+    align: &str,
+) -> Value {
     object([
         ("kind", "text".into()),
         ("rect", array(rect)),

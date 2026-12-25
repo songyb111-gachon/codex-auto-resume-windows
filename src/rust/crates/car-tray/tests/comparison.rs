@@ -11,6 +11,56 @@ use car_ui::{
     menu::{Menu, Reply},
 };
 use std::collections::HashMap;
+#[test]
+fn popup_and_card_every_recorded_view() {
+    let mut tables = HashMap::new();
+    let mut seen = 0;
+    let mut cards = 0;
+    for row in include_str!("popup.jsonl").lines().map(decode) {
+        if !text(&row, "name").is_empty() {
+            tables.insert(text(&row, "name").to_owned(), get(&row, "table").clone());
+            continue;
+        }
+        if text(&row, "surface") == "card" {
+            let got = car_tray::card::layout(
+                get(&row, "vm"),
+                number(get(&row, "scale")).unwrap(),
+                &Table(&tables[text(&row, "table")]),
+            )
+            .unwrap();
+            assert_eq!(
+                &got,
+                get(get(&row, "expected"), "plan"),
+                "{}",
+                text(&row, "id")
+            );
+            cards += 1;
+            continue;
+        }
+        if text(&row, "surface") != "popup" {
+            continue;
+        }
+        let vm = car_surface::wire::PopupView::read(get(&row, "vm").clone()).unwrap();
+        let got = car_tray::popup::layout::layout(
+            &vm,
+            number(get(&row, "scale")).unwrap(),
+            text(&row, "locale"),
+            &Table(&tables[text(&row, "table")]),
+        )
+        .json();
+        let want = get(&row, "expected");
+        for (i, (a, b)) in list(get(&got, "items"))
+            .iter()
+            .zip(list(get(want, "items")))
+            .enumerate()
+        {
+            assert_eq!(a, b, "{} item {i}", text(&row, "id"))
+        }
+        assert_eq!(&got, want, "{}", text(&row, "id"));
+        seen += 1;
+    }
+    assert_eq!((seen, cards), (120, 120))
+}
 struct Table<'a>(&'a Value);
 fn s(v: &Value) -> &str {
     if let Value::Str(s) = v {

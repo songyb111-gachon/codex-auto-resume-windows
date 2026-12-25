@@ -9,7 +9,7 @@ fn key(index: usize) -> Key {
 pub fn index(k: Key) -> Option<usize> {
     k.0.checked_sub(2).and_then(|n| n.try_into().ok())
 }
-fn node(k: Key, role: Role, name: &str, r: BoxPx, origin: (i32, i32)) -> Node<'static> {
+pub(crate) fn node(k: Key, role: Role, name: &str, r: BoxPx, origin: (i32, i32)) -> Node<'static> {
     let mut at = pixels(r);
     at.x += origin.0;
     at.y += origin.1;
