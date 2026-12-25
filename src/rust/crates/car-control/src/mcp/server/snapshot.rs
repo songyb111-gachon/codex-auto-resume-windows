@@ -11,9 +11,11 @@ impl Server<'_> {
     /// in the closed words. v0.6.26 refused the whole panel then, so the page that explains a pending upgrade was the
     /// one thing nobody could see.
     pub(super) fn snapshot(&self) -> Out<Value> {
-        let settings = self.control.get_settings()?;
-        self.set_language(&settings);
-        let status = self.status()?;
+        let facts = self
+            .control
+            .observe_configured(|settings| self.set_language(settings))?;
+        let settings = facts.settings.clone();
+        let status = self.status_from(facts)?;
         let schema = Value::Array(self.control.describe_settings());
         let (pending, unread) = match self.control.list_pending(false, None) {
             Ok(rows) => (rows, None),

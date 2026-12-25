@@ -167,16 +167,11 @@ impl Health {
             log("writing the status file for other tools after every tick");
         }
         self.writing = Some(true);
-        let settings = store.settings()?;
+        let settings = store.settings_facts()?;
         let heartbeat = store.watcher_status()?.unwrap_or_default();
-        let enabled = match settings.get("enabled") {
-            None => return Err(failed("KeyError")),
-            Some(found) => pyval::truthy(found),
-        };
-        let stored = Value::Object(settings);
-        let observe_only =
-            pyval::truthy(pyval::get(&stored, "observe_only").unwrap_or(&Value::Null))
-                || pyval::truthy(pyval::get(values, "observe_only").unwrap_or(&Value::Null));
+        let enabled = settings.enabled;
+        let observe_only = settings.observe_only
+            || pyval::truthy(pyval::get(values, "observe_only").unwrap_or(&Value::Null));
         let rows = Value::Array(store.pending()?.into_iter().map(Value::Object).collect());
         let reading = heartbeat.get("usage").cloned().unwrap_or(Value::Null);
         let content = statusfile::content(

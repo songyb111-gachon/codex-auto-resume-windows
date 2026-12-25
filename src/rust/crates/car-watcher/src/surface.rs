@@ -18,6 +18,7 @@ use car_codex::source::LocalSource;
 use car_control::{Control, Failure};
 use car_machine::json::{Map, Value};
 use car_surface::popup::model::{self, Ctx, PopupModel};
+use car_surface::popup::view::Readiness;
 use car_surface::seam::{PopupControl, Raised};
 
 /// ui/tray/menu.py `POWER_OFF_WORDS`' keys: the armed actions the icon's menu offers to take back.
@@ -267,11 +268,17 @@ pub fn tray_view(
     shared.read(control, now);
     let field = shared.field(now);
     shared.snapshot = Some(snapshot.clone());
-    Some(field)
+    Some(Value::Object(field.map))
 }
 
 fn outcome(verdict: &str, payload: Value) -> [Value; 2] {
     [Value::from(verdict), payload]
+}
+
+/// Readiness stays beside the ordered event payload while the C# host reads it.
+pub struct Field {
+    pub map: Map,
+    pub readiness: Readiness,
 }
 
 impl Shared {
@@ -282,18 +289,27 @@ impl Shared {
     }
 
     /// The popup's read: `perform(("read",), control, source=names)`, its outcome applied.
-    pub fn read(&mut self, control: &dyn PopupControl, now: f64) {
+    pub fn read(&mut self, control: &dyn PopupControl, _now: f64) {
         let action = [Value::from("read")];
         let (verdict, payload) = model::perform(&action, control, None, None);
-        let _ = self
-            .model
-            .apply_outcome(&action, &outcome(&verdict, payload), now);
+        // perform has already checked each row and the status, including mapping-like inputs.
+        if verdict == "ok"
+            && let Value::Object(mut payload) = payload
+            && let Some(Value::Array(rows)) = payload.shift_remove("rows")
+            && let Some(Value::Object(status)) = payload.shift_remove("status")
+        {
+            if self.model.apply_read(rows, status).is_err() {
+                self.model.read_failed = true;
+            }
+        } else {
+            self.model.read_failed = true;
+        }
         self.model.wants_read = false;
         self.read = true;
     }
 
     /// The snapshot's `popup` field: `{view, menus: [[id, row_menu]], read, attention}`.
-    pub fn field(&mut self, now: f64) -> Value {
+    pub fn field(&mut self, now: f64) -> Field {
         let clock = car_platform::localclock::Crt;
         let ctx = Ctx {
             current: &self.language.clone(),
@@ -329,7 +345,10 @@ impl Shared {
             "attention".into(),
             Value::Bool(self.model.attention().unwrap_or(false)),
         );
-        Value::Object(field)
+        Field {
+            map: field,
+            readiness: self.model.readiness(),
+        }
     }
 
     /// A click: `popup {call, args}` -> `(kind, *args)`, begun (a second of the same is refused, as `begin` refuses
@@ -538,9 +557,7 @@ mod tests {
             locale: "en".into(),
             letters: String::new(),
         });
-        let Value::Object(field) = shared.field(1_700_000_000.0) else {
-            panic!("an object");
-        };
+        let field = shared.field(1_700_000_000.0).map;
         let keys: Vec<&str> = field.keys().filter_map(|key| key.as_str()).collect();
         assert_eq!(keys, ["view", "menus", "read", "attention"]);
         assert_eq!(field.get("read"), Some(&Value::Bool(false)));
@@ -552,12 +569,16 @@ mod tests {
         entered: std::sync::mpsc::Sender<()>,
         release: Mutex<std::sync::mpsc::Receiver<()>>,
         reads: std::sync::atomic::AtomicUsize,
+        rows: Option<Vec<Value>>,
     }
 
     impl PopupControl for SlowWrite {
         fn list_pending(&self, _source: Option<&Value>) -> Result<Value, Raised> {
             self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Ok(Value::Array(Vec::new()))
+            self.rows
+                .clone()
+                .map(Value::Array)
+                .ok_or_else(|| raised(Failure::Other("StoreError".into())))
         }
         fn get_status(&self) -> Result<Value, Raised> {
             self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -606,6 +627,8 @@ mod tests {
         }
     }
 
+    mod readiness;
+
     /// REVRACE F3: while a click's action waits on a store write holding the popup, the watch loop's turn at it
     /// (`update_tray`) gives up at once and reads nothing; once the click is done, the turn reads, draws and keeps the
     /// tick's snapshot.
@@ -618,12 +641,14 @@ mod tests {
             entered,
             release: Mutex::new(held_until),
             reads: std::sync::atomic::AtomicUsize::new(0),
+            rows: Some(Vec::new()),
         };
         let (unused, _) = std::sync::mpsc::channel();
         let tick = SlowWrite {
             entered: unused,
             release: Mutex::new(std::sync::mpsc::channel().1),
             reads: std::sync::atomic::AtomicUsize::new(0),
+            rows: Some(Vec::new()),
         };
         let mut snapshot = Map::new();
         snapshot.insert("tick".into(), Value::from(1));

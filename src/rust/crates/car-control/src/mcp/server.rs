@@ -619,7 +619,11 @@ impl<'a> Server<'a> {
 
     /// `_status()`: the shared status, with the Compatibility Registry's summary under `watcher`.
     fn status(&self) -> Out<Value> {
-        let status = self.control.get_status()?;
+        self.status_from(self.control.observe()?)
+    }
+
+    fn status_from(&self, facts: crate::status::Observed) -> Out<Value> {
+        let mut status = self.control.render_status(facts)?;
         let empty = Map::new();
         let settings = match field(&status, "settings") {
             Some(Value::Object(map)) => map,
@@ -635,15 +639,13 @@ impl<'a> Server<'a> {
                 self.control.worked_here(&view).to_value(),
             );
         }
-        let Value::Object(mut status) = status else {
-            return Ok(status);
-        };
-        if let (Some(Value::Object(watcher)), Some(summary)) = (status.get("watcher"), summary) {
-            let mut watcher = watcher.clone();
+        if let Value::Object(fields) = &mut status
+            && let (Some(Value::Object(watcher)), Some(summary)) =
+                (fields.get_mut("watcher"), summary)
+        {
             watcher.insert(Str::from("compatibility"), summary);
-            status.insert(Str::from("watcher"), Value::Object(watcher));
         }
-        Ok(Value::Object(status))
+        Ok(status)
     }
 }
 

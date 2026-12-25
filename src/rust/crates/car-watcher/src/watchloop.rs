@@ -340,13 +340,10 @@ fn with_wake(
 }
 
 /// `_poll_interval(store, poll)`: a transient store read here must NOT end the watcher.
-fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
+pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
     let interval = match poll.filter(|poll| *poll != 0) {
         Some(poll) => Ok(poll),
-        None => guarded(|| {
-            let settings = store.settings()?;
-            poll_seconds(settings.get("poll_seconds"))
-        }),
+        None => guarded(|| Ok(store.settings_facts()?.poll_seconds)),
     };
     let interval = interval.unwrap_or_else(|failed| {
         world.record_failure("poll interval read", &failed);
@@ -355,8 +352,8 @@ fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64
     interval.clamp(MIN_POLL, MAX_POLL)
 }
 
-/// `int(store.settings()["poll_seconds"])`.
-fn poll_seconds(found: Option<&Value>) -> Res<i64> {
+/// Python integer conversion for unvalidated seam inputs. Persisted settings are already checked.
+pub fn poll_seconds(found: Option<&Value>) -> Res<i64> {
     match found {
         None => Err(Failed::new("KeyError", "poll_seconds")),
         Some(Value::Bool(flag)) => Ok(i64::from(*flag)),
@@ -539,12 +536,7 @@ fn keep_awake(
     let result = guarded(|| {
         // Off (the default): `after` only lets go, so no settings row is read for it.
         let paused = car_policy::classify::power::keep_awake(&values) != "off"
-            && (!car_machine::pyval::truthy(
-                store
-                    .settings()?
-                    .get("enabled")
-                    .ok_or_else(|| Failed::new("KeyError", "enabled"))?,
-            ) || managed.disable_auto_resume);
+            && (!store.settings_facts()?.enabled || managed.disable_auto_resume);
         waking.after(store, &values, ok, paused, &log)
     });
     match result {
@@ -721,12 +713,7 @@ fn tick_body(
         }));
         world.compatibility_tick();
     }
-    let settings = store.settings()?;
-    let enabled = car_machine::pyval::truthy(
-        settings
-            .get("enabled")
-            .ok_or_else(|| Failed::new("KeyError", "enabled"))?,
-    );
+    let enabled = store.settings_facts()?.enabled;
     if Some(enabled) != *last_enabled {
         world.info(&format!(
             "auto-resume is {}",

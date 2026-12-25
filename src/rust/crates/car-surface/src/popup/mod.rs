@@ -4,6 +4,7 @@
 
 pub mod model;
 pub mod placement;
+pub mod view;
 pub mod words;
 
 /// The popup's width in device-independent pixels at 96 DPI: the card and 12 px around it (`layout.WIDTH`).

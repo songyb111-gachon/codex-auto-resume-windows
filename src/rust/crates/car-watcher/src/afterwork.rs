@@ -704,13 +704,10 @@ impl AfterWork {
 
     /// `_paused(store, settings, managed)`: step 5 - recovery paused, or Observe only.
     fn paused(store: &Store, settings: &Value, managed: &Managed) -> Res<bool> {
-        let stored = store.settings()?;
-        let enabled = stored
-            .get("enabled")
-            .ok_or_else(|| Failed::new("KeyError", "enabled"))?;
-        Ok(!pyval::truthy(enabled)
+        let stored = store.settings_facts()?;
+        Ok(!stored.enabled
             || managed.disable_auto_resume
-            || pyval::truthy(stored.get("observe_only").unwrap_or(&Value::Null))
+            || stored.observe_only
             || matches!(field(settings, "observe_only"), Value::Bool(true)))
     }
 }

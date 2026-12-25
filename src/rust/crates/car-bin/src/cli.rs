@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use car_config::Paths;
+use car_config::{Paths, Which};
 use car_control::host::{Event, Host};
 use car_control::{Control, Failure};
 use car_machine::json::{Map, Options, Str, Value, to_string};
@@ -237,7 +237,7 @@ impl App {
         // Keep display, stop and uninstall available (E5). A command that would act on
         // these settings must first have a good read.
         let (stored, settings_error) =
-            match car_policy::settings::read(&*os, Path::new(&paths.settings_file)) {
+            match car_policy::settings::read(&*os, paths.path(Which::SettingsFile)) {
                 Ok(values) => (values, None),
                 Err(error) => (
                     car_policy::settings::defaults(),
@@ -316,7 +316,7 @@ impl App {
     }
 
     pub fn state_dir(&self) -> PathBuf {
-        PathBuf::from(&self.paths.state_dir)
+        self.paths.path(Which::StateDir).to_path_buf()
     }
 
     /// `app.watcher_running()`.
@@ -524,7 +524,7 @@ fn cmd_enable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
             .map_err(|raised| CliError(raised.message()))?;
         app.settings = car_policy::settings::update(
             &*os,
-            Path::new(&app.paths.settings_file),
+            app.paths.path(Which::SettingsFile),
             &Value::Object(changes),
         )
         .map_err(|error| {
@@ -804,7 +804,7 @@ fn cmd_logs(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -
     let paths = machine.paths(global.home).map_err(CliError)?;
     let count = args.get("lines").int().unwrap_or(0);
     let count = i64::try_from(count).unwrap_or(if count < 0 { i64::MIN } else { i64::MAX });
-    for line in car_config::logbook::tail(Path::new(&paths.log_file), count) {
+    for line in car_config::logbook::tail(paths.path(Which::LogFile), count) {
         io.say(&line);
     }
     Ok(EXIT_OK)
@@ -1166,12 +1166,12 @@ fn view_field(view: &Value, name: &str) -> Value {
 fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     let store = app.open_store()?;
-    let settings = store.settings().map_err(store_error)?;
+    let settings = store.settings_facts().map_err(store_error)?;
     let counts = store.status_counts().map_err(store_error)?;
     let pending = store.pending().map_err(store_error)?;
     drop(store);
     let running = app.watcher_running();
-    let enabled = pyval::truthy(get(&settings, "enabled"));
+    let enabled = settings.enabled;
     io.say(&format!(
         "auto-resume      : {}",
         if enabled { "ENABLED" } else { "disabled" }
@@ -1179,7 +1179,7 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     if enabled {
         io.say(&format!(
             "enabled since    : {}",
-            app.format_local(get(&settings, "armed_at"))
+            app.format_local(&settings.armed_at)
         ));
     }
     io.say(&format!(
@@ -1262,7 +1262,8 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     ));
     io.say(&format!(
         "state file       : {}",
-        Path::new(&app.paths.state_dir)
+        app.paths
+            .path(Which::StateDir)
             .join("state.sqlite")
             .display()
     ));
@@ -1539,10 +1540,11 @@ fn quote_all(argv: &[String]) -> String {
 
 /// `_what_the_entry_opens(paths)`.
 pub fn what_the_entry_opens(paths: &Paths) -> crate::seam::Opens {
-    let icon = Path::new(&paths.icon_file)
+    let icon = paths
+        .path(Which::IconFile)
         .is_file()
         .then(|| paths.icon_file.clone());
-    let window = Path::new(&paths.home).join("CodexAutoResumeSettings.exe");
+    let window = paths.path(Which::Home).join("CodexAutoResumeSettings.exe");
     if window.is_file() {
         return crate::seam::Opens {
             target: window.to_string_lossy().into_owned(),
@@ -1552,7 +1554,8 @@ pub fn what_the_entry_opens(paths: &Paths) -> crate::seam::Opens {
         };
     }
     // No settings window: the Start-menu entry runs `status`, as the reference's does, through the Rust core.
-    let core = Path::new(&paths.home)
+    let core = paths
+        .path(Which::Home)
         .join("app")
         .join("bin")
         .join("codex-auto-resume.exe");
@@ -1594,9 +1597,7 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     let app = app_of(machine, global)?;
     let opened = app.open_state()?;
     let enabled = match &opened {
-        Opened::Store(store) => {
-            pyval::truthy(get(&store.settings().map_err(store_error)?, "enabled"))
-        }
+        Opened::Store(store) => store.settings_facts().map_err(store_error)?.enabled,
         Opened::Legacy(store) => {
             pyval::truthy(get(&store.settings().map_err(store_error)?, "enabled"))
         }
@@ -1639,7 +1640,9 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     }
     let notifications = app.settings.get("notifications").is_none_or(pyval::truthy);
     if notifications {
-        let icon = Path::new(&app.paths.icon_file)
+        let icon = app
+            .paths
+            .path(Which::IconFile)
             .is_file()
             .then(|| app.paths.icon_file.clone());
         let registered = machine
@@ -1717,7 +1720,9 @@ pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32, edition: &str) {
     if !paths.confined(&parent) {
         return;
     }
-    let temporary = Path::new(&paths.state_dir).join(format!("edition-left.{pid}.tmp"));
+    let temporary = paths
+        .path(Which::StateDir)
+        .join(format!("edition-left.{pid}.tmp"));
     let written = std::fs::write(&temporary, format!("{edition}\r\n"))
         .and_then(|_| std::fs::rename(&temporary, Path::new(target)));
     if written.is_err() {

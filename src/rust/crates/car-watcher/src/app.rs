@@ -17,7 +17,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use car_config::Paths;
+use car_config::{Paths, Which};
 use car_machine::json::{Map, Value};
 use car_policy::settings::managed::{self, Managed};
 use car_policy::settings::os::Os;
@@ -324,7 +324,7 @@ impl App {
 
     /// `_read_settings()`: the stored settings, or None while the file is there and cannot be read (said once).
     fn read_settings(&mut self) -> Option<Map> {
-        match car_policy::settings::read_stamped(&*self.os, Path::new(&self.paths.settings_file)) {
+        match car_policy::settings::read_stamped(&*self.os, self.paths.path(Which::SettingsFile)) {
             Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => {
                 if !self.settings_unread {
                     self.settings_unread = true;
@@ -596,7 +596,7 @@ impl World for App {
         let mut options = car_store::Options::new(Arc::new(Probe));
         options.migrate = true;
         options.check = true;
-        let store = Store::open_with(Path::new(&self.paths.state_dir), options)?;
+        let store = Store::open_with(self.paths.path(Which::StateDir), options)?;
         let from = store.migrated_from;
         Ok((Rc::new(store), from))
     }
@@ -631,7 +631,7 @@ impl World for App {
         // v0.6.11: the policy keys are asked every tick, the way the file's stamp is, and a Pause one holds is made
         // good before the tick whatever else changed.
         let held = self.host.managed();
-        let now = car_policy::settings::stamp(Path::new(&self.paths.settings_file)).ok();
+        let now = car_policy::settings::stamp(self.paths.path(Which::SettingsFile)).ok();
         let reread = now.is_none() || self.settings_unread || now != self.settings_stamp;
         if !reread && held == self.managed {
             if let Some(store) = engine.and_then(|reload| reload.store) {
@@ -694,7 +694,7 @@ impl World for App {
             let mut popup = crate::surface::held(&self.popup);
             popup.adopt(&catalog);
             if let Some(last) = popup.snapshot.clone() {
-                let field = popup.field(crate::clock::wall());
+                let field = Value::Object(popup.field(crate::clock::wall()).map);
                 self.events.queue_snapshot(Value::Object(last), field);
             }
         }
@@ -787,7 +787,7 @@ impl World for App {
         {
             return false;
         }
-        let icon = if Path::new(&self.paths.icon_file).is_file() {
+        let icon = if self.paths.path(Which::IconFile).is_file() {
             self.paths.icon_file.clone()
         } else {
             Path::new(&self.project_root)
@@ -822,8 +822,7 @@ impl World for App {
     }
     fn update_tray(&mut self, store: &Store, blocked: bool) {
         let _ = crate::fail::guarded(|| {
-            let snapshot = car_surface::tray::model::snapshot_from(&StoreTray(store))
-                .map_err(|class| Failed::new(class, ""))?;
+            let snapshot = StoreTray(store).snapshot()?;
             let mut snapshot = match snapshot {
                 Value::Object(map) => map,
                 _ => Map::new(),
@@ -864,8 +863,7 @@ impl World for App {
             if self.plug.is_null() {
                 return Ok(());
             }
-            let snapshot = car_surface::tray::model::snapshot_from(&StoreTray(store))
-                .map_err(|class| Failed::new(class, ""))?;
+            let snapshot = StoreTray(store).snapshot()?;
             let added = self
                 .plug
                 .surface(car_policy::plug::Surface::Tray, &snapshot);
@@ -924,7 +922,7 @@ impl App {
     /// fails is recorded and changes nothing that is sent.
     fn observe_only(&self, store: &Store) {
         let result = crate::fail::guarded(|| {
-            let (file, known) = (Path::new(&self.paths.settings_file), &self.settings);
+            let (file, known) = (self.paths.path(Which::SettingsFile), &self.settings);
             car_policy::settings::observed(&*self.os, file, &self.managed, known, |on| {
                 store.set_observe_only(on)
             })?;
@@ -941,12 +939,7 @@ impl App {
             return;
         }
         let result = crate::fail::guarded(|| {
-            let enabled = store
-                .settings()?
-                .get("enabled")
-                .cloned()
-                .unwrap_or(Value::Null);
-            if car_machine::pyval::truthy(&enabled) {
+            if store.settings_facts()?.enabled {
                 store.set_enabled(false, crate::clock::wall())?;
                 self.info(
                     "auto-resume paused: an administrator's policy key says so (DisableAutoResume)",

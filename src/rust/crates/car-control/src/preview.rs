@@ -57,7 +57,7 @@ impl Control {
         let os = self.host.os();
         let mut values = self.get_settings()?;
         let mut refusal: Option<Refusal> = None;
-        if !matches!(changes, Value::Null) {
+        let attempts = if !matches!(changes, Value::Null) {
             let Value::Object(changes) = changes else {
                 return refuse("changes must be an object", "request_failed");
             };
@@ -116,8 +116,16 @@ impl Control {
                     values.insert(name.clone(), value.clone());
                 }
             }
-            values = settings::coerce(&*os, &Value::Object(values));
-        }
+            let coerced = settings::Settings::read(&*os, &Value::Object(values));
+            let attempts = coerced.max_recovery_attempts().to_value();
+            values = coerced.into_map();
+            attempts
+        } else {
+            values
+                .get("max_recovery_attempts")
+                .cloned()
+                .unwrap_or(Value::Null)
+        };
         let moment = self.host.now();
         let has_reset = reasons::has_reset_time(category).map_err(other_class)?;
         let mut sample = Map::new();
@@ -136,13 +144,7 @@ impl Control {
         }
         let row = Value::Object(sample);
         let mut limit = Map::new();
-        limit.insert(
-            Str::from("max_recovery_attempts"),
-            values
-                .get("max_recovery_attempts")
-                .cloned()
-                .unwrap_or(Value::Null),
-        );
+        limit.insert(Str::from("max_recovery_attempts"), attempts);
         let limits = Value::Object(limit);
         let values = Value::Object(values);
         let host = &*self.host;

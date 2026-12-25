@@ -24,6 +24,7 @@ impl Plug for Questions {
 }
 
 struct Make {
+    prepare: fn(&Store),
     build: Option<&'static str>,
     tick: Option<&'static str>,
     store: Rc<RefCell<Weak<Store>>>,
@@ -37,6 +38,7 @@ impl EngineMaker for Make {
         _: &Managed,
         _: Arc<Guarded>,
     ) -> Res<Box<dyn TickEngine>> {
+        (self.prepare)(store);
         *self.store.borrow_mut() = Rc::downgrade(store);
         if let Some(word) = self.build {
             return Err(Failed::new(word, "detail"));
@@ -106,6 +108,17 @@ pub fn check(
     tick: Option<&'static str>,
     verify: impl FnOnce(i32, &str, &[Surface]),
 ) {
+    check_with(test, build, tick, |_| {}, |_| {}, verify)
+}
+
+pub fn check_with(
+    test: &str,
+    build: Option<&'static str>,
+    tick: Option<&'static str>,
+    before: fn(&mut App),
+    prepare: fn(&Store),
+    verify: impl FnOnce(i32, &str, &[Surface]),
+) {
     const CHILD: &str = "CAR_R7_TICK_CHILD";
     if std::env::var(CHILD).as_deref() != Ok(test) {
         let root = std::env::temp_dir().join(format!("car-v0629-r7-{}-{test}", std::process::id()));
@@ -165,6 +178,7 @@ pub fn check(
         host: Arc::new(car_control::host::SystemHost::new(&project_root)),
         project_root,
         maker: Box::new(Make {
+            prepare,
             build,
             tick,
             store: store.clone(),
@@ -172,6 +186,7 @@ pub fn check(
         plug: Arc::new(Guarded::new(Box::new(Questions(calls.clone())))),
         popup: car_watcher::surface::new_popup(),
     });
+    before(&mut app);
     let mut state = Loop::new();
     let code = watchloop::run(&mut app, &mut state, false, None);
     let log = std::fs::read_to_string(&app.paths.log_file).unwrap();

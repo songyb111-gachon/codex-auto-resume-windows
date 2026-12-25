@@ -20,12 +20,23 @@ impl car_surface::seam::TrayStore for StoreTray<'_> {
     }
     fn settings(&self) -> car_machine::pyval::Py<Value> {
         Ok(Value::Object(
-            self.0.settings().map_err(|error| error.class())?,
+            self.0
+                .settings_facts()
+                .map_err(|error| error.class())?
+                .into_row(),
         ))
     }
     fn failure_marks(&self) -> car_machine::pyval::Py<Value> {
         Ok(Value::Object(
             self.0.failure_marks().map_err(|error| error.class())?,
         ))
+    }
+}
+
+impl StoreTray<'_> {
+    pub(super) fn snapshot(&self) -> Res<Value> {
+        car_surface::tray::model::Counts::read(self)
+            .map(|counts| counts.to_value())
+            .map_err(|class| Failed::new(class, ""))
     }
 }

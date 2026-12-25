@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use car_config::Paths;
+use car_config::{Paths, Which};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::plug::Guarded;
@@ -62,7 +62,7 @@ impl Control {
     }
 
     pub fn state_dir(&self) -> PathBuf {
-        PathBuf::from(&self.paths.state_dir)
+        self.paths.path(Which::StateDir).to_path_buf()
     }
 
     // ------------------------------------------------------------------------------------------ state.py
@@ -99,7 +99,7 @@ impl Control {
 
     // ------------------------------------------------------------------------------------------ policy.py
     pub fn settings_path(&self) -> PathBuf {
-        PathBuf::from(&self.paths.settings_file)
+        self.paths.path(Which::SettingsFile).to_path_buf()
     }
 
     /// `managed()`: the policy keys in force now.

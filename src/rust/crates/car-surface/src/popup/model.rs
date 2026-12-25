@@ -850,15 +850,19 @@ pub fn perform(
             }
         };
         let dict = |value: Value| -> Result<Value, Raised> {
-            py::dict(&value).map(Value::Object).map_err(raised)
+            match value {
+                Value::Object(_) => Ok(value),
+                _ => py::dict(&value).map(Value::Object).map_err(raised),
+            }
         };
         let is = |name: &str| pyval::is(&kind, name);
         if is("read") {
             let rows = control.list_pending(source)?;
-            let mut listed = Vec::new();
-            for row in py::items(&rows).map_err(raised)? {
-                listed.push(dict(row)?);
-            }
+            let rows = match rows {
+                Value::Array(rows) => rows,
+                other => py::items(&other).map_err(raised)?,
+            };
+            let listed = rows.into_iter().map(dict).collect::<Result<Vec<_>, _>>()?;
             let status = dict(control.get_status()?)?;
             return Ok(Some(object([
                 ("rows", Value::Array(listed)),
@@ -1049,11 +1053,10 @@ impl PopupModel {
         } else {
             Value::Null
         };
-        let status = self.status.clone().unwrap_or(Value::Null);
         let mut vm = view_model(
             ctx,
             self.rows.as_deref(),
-            &status,
+            self.status.as_ref().unwrap_or(&Value::Null),
             &self.strings,
             now,
             notice,
@@ -1162,22 +1165,7 @@ impl PopupModel {
         let is = |name: &str| pyval::is(&kind, name);
         if is("read") {
             if pyval::is(&verdict, "ok") {
-                let rows = match &payload {
-                    Value::Object(map) => map.get("rows").ok_or("KeyError")?,
-                    _ => return Err("TypeError"),
-                };
-                let mut copied = Vec::new();
-                for row in py::items(rows)? {
-                    copied.push(Value::Object(py::dict(&row)?));
-                }
-                // The rows are taken before the status is read, as the reference's two assignments are.
-                self.rows = Some(copied);
-                let status = match &payload {
-                    Value::Object(map) => map.get("status").ok_or("KeyError")?,
-                    _ => return Err("TypeError"),
-                };
-                self.status = Some(Value::Object(py::dict(status)?));
-                self.read_failed = false;
+                self.apply_payload(payload)?;
             } else {
                 self.read_failed = true;
             }

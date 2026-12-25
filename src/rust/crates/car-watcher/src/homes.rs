@@ -410,11 +410,12 @@ impl Homes {
             let Some(key) = key.as_str() else {
                 continue;
             };
-            let Some(row) = store.get(key)? else {
+            let id = car_machine::domain::newtypes::InterruptionId::new(key.into());
+            let Some(row) = store.record(&id)? else {
                 continue; // no recovery of any home: the default engine takes it
             };
-            let home = match row.get("home_key") {
-                Some(Value::Str(home)) => home.as_str().unwrap_or_default(),
+            let home = match row.field("home_key") {
+                Value::Str(home) => home.as_str().unwrap_or_default(),
                 _ => "",
             };
             if !home.is_empty() && self.runs.iter().all(|run| run.key != home) {
