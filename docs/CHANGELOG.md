@@ -33,10 +33,10 @@ history, armed choices and waiting recoveries.
   recovery as a rate limit or a server error.
 - **Setup recovers from more interruptions.** Installing again after a removal that was cut off starts the watcher and keeps your choice
   about sign-in. A copy of the uninstaller that was cut off halfway no longer blocks the next installation.
-- **Setup and removal leave your own files alone.** If you keep a script of your own at `uninstall\install.ps1`, setup names it and stops
-  before it writes. Removing the saved data leaves files that only look like the app's backups.
+- **A first installation leaves your own script alone.** If the folder you name for the app holds a script of yours at
+  `uninstall\install.ps1`, setup names it and stops before it writes. Before, the name alone made it look like the app's.
 - **The diagnostics file hides one more kind of path.** Windows' internal form of a path (`\??\...`) is removed to its end, spaces
-  included, and the error message after it stays readable.
+  included. The error message after a quoted path stays readable.
 - **Usage windows read right in Spanish, Brazilian Portuguese and German.** One hour, minute or day no longer takes the plural.
 
 ### Advanced edition
@@ -46,7 +46,8 @@ history, armed choices and waiting recoveries.
   conversation too. When another window takes the conversation over, the message left for the first one is taken back. Closing the windows, or a cancelled try, no longer counts as a
   failure, and Pending says a window is open only when it holds the conversation. This is still **not measured on a real Agents window**.
   ([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83))
-- **The record of your other PCs has no gaps.** An entry that could not be written is tried again, without repeating those already saved.
+- **The record of your other PCs is written again when it fails.** An entry that could not be saved is tried again at the next check, without
+  repeating those already there.
 
 ### For developers
 

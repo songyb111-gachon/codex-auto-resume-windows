@@ -118,11 +118,11 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
         # Every run of the three v0.6.26 commands is the Rust payload's (--rust); the size budget is rust_release.py's own.
         for script in ("make_release", "edition_audit", "legacy_bootstraps"):
             with self.subTest(script=script):
-                runs = re.findall(r"(?m)^\s+run: python build/%s\.py(.*)$" % script, self.text)
+                runs = re.findall(r"(?m)^\s+run: python scripts/build/%s\.py(.*)$" % script, self.text)
                 self.assertEqual(len(runs), 2 if script == "make_release" else 1, runs)
                 for rest in runs:
                     self.assertIn(" --rust ", rest + " ")
-        self.assertEqual(re.findall(r"(?m)^\s+run: (python build/rust_[a-z_]+\.py[^\n]*)", self.text),
+        self.assertEqual(re.findall(r"(?m)^\s+run: (python scripts/build/rust_[a-z_]+\.py[^\n]*)", self.text),
                          ['python scripts/build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist'])
 
     def test_the_audit_is_the_rust_payloads_with_its_rebuild_and_the_setup_programs(self):

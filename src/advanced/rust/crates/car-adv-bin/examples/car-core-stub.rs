@@ -62,10 +62,7 @@ fn advanced_plug(paths: &car_config::Paths) -> car_policy::plug::Guarded {
         Ok("installation") => {
             // The installation is the core's (the repository, or the overlay the shim made): `plug_in` takes the
             // package only where it sits beside the core's in `src`, and is NULL elsewhere.
-            let installation = advanced_root()
-                .parent()
-                .map(Path::to_path_buf)
-                .unwrap_or_default();
+            let installation = corestub::project_root();
             if !car_policy::plug::edition::beside(&installation.join("src")) {
                 return car_policy::plug::Guarded::null();
             }
@@ -99,6 +96,5 @@ fn main() {
             unsafe { std::env::set_var(name, "1") };
         }
     }
-    // src/advanced/rust/target/release/examples/car-core-stub.exe: the repository is six folders up.
     corestub::main_with(advanced_plugs);
 }

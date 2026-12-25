@@ -508,4 +508,11 @@ fn unreadable_policy_does_not_enable_recovery_or_prevent_a_pause() {
     let run = |command: &str| cli(&standard, &["--quiet", "--home", &text(&home), command]);
     assert_ne!(run("enable").0, 0);
     assert_eq!(run("disable").0, 0);
+    // An update runs `install` alone over what is there: a damaged file must not leave it half done.
+    assert_eq!(run("install").0, 0);
+    assert_eq!(
+        std::fs::read(home.join("config/settings.json")).unwrap(),
+        b"{",
+        "the damaged file is the person's to mend, not ours to replace"
+    );
 }
