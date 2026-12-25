@@ -662,8 +662,8 @@
         "12a0bed14",
         "25ee706fd",
         "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4", "6376882ba", "1949fd67d", "5995547d7"],
-      "sha256": "64d5dd8dc80f2545ab0bd4efd57f8eda50b4a64f7cabc9af2117f0b52b958443",
-      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact",
+      "sha256": "822fb82324eedf1b9997477cb93adcf2f7f4ca183db362c97098407b4e559a1b",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact v0.6.29-beta.2 joins the shipped tags too.",
       "moved": "Checks the same runtime and shipped inputs for networking, listeners, and external hosts. Keeps the same source inventory and prevents the standard roots from granting an exception to the advanced package. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_remote_debug_off.py": {
@@ -3894,8 +3894,8 @@
         "keeps": "paths"
       },
       "advanced/tests/test_advanced_shots.py": {
-        "sha256": "9705d5a4041433ae14a518f474d5e58af0d1f7db15eeba9186eac7ebccd3da86",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+        "sha256": "45a4f63acbb75028f8d5faf3185b0fc8d417a143705b805f398b27c6180be90b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. The scratch picture's folder is made first: a fresh checkout has no build/."
       },
       "advanced/tests/test_advanced_sign_in.py": {
         "sha256": "3ee1e49df08657d5e310dd4088fc65c404a6c8901d8f321cc854ba644f9b19b0",
@@ -4079,7 +4079,7 @@
       },
       "tests/test_community_advanced_records.py": {
         "sha256": "30faf2579d6b1f1e940eefb0027941dfa2233d99d9b5e28e8145943c45fb7514",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Its stand-in build leaves the tools under scripts/build out of the archive, as it left build/ out."
       },
       "tests/test_community_report.py": {
         "sha256": "b38d312b19598812c464fbe4451342c8da62dd757a5560ada86003dfacb051ce",
@@ -4102,7 +4102,7 @@
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_edition_audit.py": {
-        "sha256": "c397477ac079886fa16a9a1e5c0f72cd0223d6880a1a7c2f6d44f22136c0ebca",
+        "sha256": "f2c518106d91484134b0c290340bf1f07d472c28ca6cf9002b258c725ee3a8e5",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_edition_bootstrap.py": {
