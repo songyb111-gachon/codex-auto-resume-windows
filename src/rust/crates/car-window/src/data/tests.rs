@@ -9,7 +9,7 @@ fn good(s: &str) -> Answer {
 fn commands(d: &mut Data) -> Vec<Read> {
     d.drain().into_iter().map(|(r, _)| r).collect()
 }
-fn golden(file: &str) -> Answer {
+pub(crate) fn golden(file: &str) -> Answer {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../tests/golden/bridge")
         .join(format!("{file}.json"));

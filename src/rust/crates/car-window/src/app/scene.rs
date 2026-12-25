@@ -1,0 +1,205 @@
+use super::*;
+/// The UIA callbacks take short immutable borrows. The event receiver never
+/// calls into Windows and never borrows the page or an open dialog.
+pub(super) struct Scene {
+    pub(super) shell: Shell,
+    pub(super) router: Router,
+    pub(super) clock: Rc<Clock>,
+    pub(super) hero: Hero,
+}
+impl Scene {
+    pub(super) fn read(&self) -> (Vec<access::Node<'_>>, Option<access::Key>) {
+        access::read(&self.shell.tree, &self.clock, TITLE, self.router.focus)
+    }
+    pub(super) fn focus_page(&mut self, name: &str, by: By) {
+        if let Some(i) = self.shell.names.iter().position(|&n| n == name) {
+            let id = self.shell.tabs[i];
+            self.router.focus(&mut self.shell, &self.clock, id, by);
+        }
+    }
+    pub(super) fn input(&mut self, event: Event, page: &str) -> Option<Action> {
+        self.router.route(&mut self.shell, &self.clock, event, page)
+    }
+    pub(super) fn invoke(
+        &mut self,
+        request: access::Request,
+        book: &mut Book,
+        data: &Data,
+    ) -> Option<Action> {
+        let (id, act) = access::perform(&mut self.shell.tree, &self.clock, request)?;
+        if let Some(key) = self.shell.nodes.key(id)
+            && !self.shell.nodes.buttons.contains(&id)
+        {
+            book.send(Message::Access(key, act.clone()), data);
+        }
+        self.router
+            .accessible(&mut self.shell, &self.clock, id, act)
+    }
+    pub(super) fn update(&mut self, hero: Hero) {
+        if self.hero == hero {
+            return;
+        }
+        let s = &mut self.shell;
+        s.tree.change::<Spoken<Light>>(s.light, |l| {
+            l.0.set(&self.clock, &hero.headline, hero.light)
+        });
+        for (id, text) in s.labels.into_iter().zip([&hero.headline, &hero.detail]) {
+            s.tree.change::<Label>(id, |l| l.set_text(text))
+        }
+        self.hero = hero;
+    }
+}
+
+pub(super) struct Surface<'a> {
+    pub(super) book: crate::page::Book,
+    pub(super) locale: &'a str,
+    pub(super) plug: &'a dyn WindowPlug,
+    pub(super) skin: Skin,
+    pub(super) setter: Typesetter,
+    pub(super) room: Room,
+    pub(super) commands: [String; 3],
+}
+impl Surface<'_> {
+    pub(super) fn build(&mut self, data: &Data, clock: &Clock, hero: &Hero) -> Shell {
+        Layout {
+            locale: self.locale,
+            room: self.room,
+            measure: Measuring {
+                measure: &self.setter,
+                text: TextSize::default(),
+                scale: self.room.scale,
+            },
+            theme: self.skin.theme(),
+            clock,
+            commands: self.commands.clone(),
+            dirty: self.book.dirty(),
+            note: self.book.note(),
+        }
+        .mount(data, hero, self.plug, &mut self.book)
+    }
+    pub(super) fn rebuild(&mut self, s: &mut Scene, data: &Data, hero: Hero) {
+        self.book.remember(&s.shell, s.router.focus);
+        let mut next = self.build(data, &s.clock, &hero);
+        // Retain the previous selection curve across a switch.
+        if next.room == s.shell.room {
+            for (i, &id) in next.tabs.iter().enumerate() {
+                if let Some(old) = s.shell.tree.get::<Spoken<Tab>>(s.shell.tabs[i]) {
+                    next.tree.change::<Spoken<Tab>>(id, |tab| {
+                        tab.0 = old.0.clone();
+                        tab.0.set_chosen(&s.clock, next.names[i] == data.page)
+                    });
+                }
+            }
+        }
+        if let Some(old) = s.shell.tree.get::<Spoken<Light>>(s.shell.light) {
+            next.tree.change::<Spoken<Light>>(next.light, |l| {
+                l.0 = old.0.clone();
+                l.0.set(&s.clock, &hero.headline, hero.light);
+                Some(Change::Look)
+            });
+        }
+        s.shell = next;
+        s.router = Router::default();
+        s.hero = hero;
+        s.focus_page(&data.page, By::Pointer);
+    }
+    pub(super) fn route(
+        &mut self,
+        s: &mut Scene,
+        data: &Data,
+        event: &Event,
+        target: Option<crate::page::Key>,
+    ) -> bool {
+        let sh = &mut s.shell;
+        let before = sh.nodes.hover;
+        sh.nodes.point(event, &sh.tree, &s.clock);
+        if sh.nodes.hover != before {
+            sh.tree.change_all(Change::Look)
+        }
+        self.book.input(
+            event,
+            target,
+            &mut crate::page::View {
+                tree: &mut sh.tree,
+                host: sh.page,
+                nodes: &mut sh.nodes,
+                data,
+                locale: self.locale,
+                theme: self.skin.theme(),
+                clock: &s.clock,
+                room: self.room,
+                measure: crate::page::measure(&self.setter, self.room),
+                plug: self.plug,
+            },
+        )
+    }
+    pub(super) fn contents(&mut self, s: &mut Scene, data: &Data) {
+        let shell = &mut s.shell;
+        shell.nodes.focused = s.router.focus;
+        let measure = crate::page::measure(&self.setter, self.room);
+        self.book.update(&mut crate::page::View {
+            tree: &mut shell.tree,
+            host: shell.page,
+            nodes: &mut shell.nodes,
+            data,
+            locale: self.locale,
+            theme: self.skin.theme(),
+            clock: &s.clock,
+            room: self.room,
+            measure,
+            plug: self.plug,
+        });
+        if let Some([_, save]) = shell.footer {
+            use car_ui::controls::button::{Button, Weight};
+            let weight = if self.book.dirty() {
+                Weight::Primary
+            } else {
+                Weight::Plain
+            };
+            shell
+                .tree
+                .change::<Spoken<Button>>(save, |b| b.0.set_weight(weight));
+        }
+        if shell.tree.is_stale(self.room) {
+            shell.tree.arrange_slots(self.room, measure, &shell.slots);
+        }
+        if s.router
+            .focus
+            .is_some_and(|id| shell.nodes.buttons.contains(&id) && !shell.nodes.stops.contains(&id))
+            && let Some(&id) = shell.nodes.stops.first()
+        {
+            s.router.focus(shell, &s.clock, id, By::Keyboard);
+        }
+        if let Some(id) = self.book.focus.take().and_then(|k| shell.nodes.id(k)) {
+            s.router.focus(shell, &s.clock, id, By::Keyboard);
+        }
+    }
+    pub(super) fn paint(&self, canvas: &mut Canvas, s: &mut Scene) -> Drawn<Shown> {
+        let tip = s.shell.nodes.tooltip(&s.clock, self.room, &self.setter);
+        let tree = &mut s.shell.tree;
+        if tip.is_some() {
+            tree.change_all(Change::Look)
+        }
+        tree.settle(&s.clock);
+        let areas = tree.take_dirty();
+        let ground = self.skin.colour(Token::Canvas);
+        canvas.draw(s.clock.now(), &areas, &mut |p, area| {
+            p.fill(area, ground);
+            let paint = Paint {
+                painter: p,
+                skin: &self.skin,
+                setter: &self.setter,
+                clock: &s.clock,
+                flow: self.room.flow,
+                text: TextSize::default(),
+                ground,
+            };
+            tree.paint(&paint, area);
+            crate::day::paint(&paint, s.shell.hero, s.shell.pill.map(|id| tree.rect(id)));
+            if let Some((face, at)) = tip {
+                use car_ui::tree::Widget;
+                face.paint(&paint, at);
+            }
+        })
+    }
+}

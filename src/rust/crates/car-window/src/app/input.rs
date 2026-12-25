@@ -22,6 +22,7 @@ pub enum Action {
     Caption(frame::Button),
     Page(&'static str),
     Refresh,
+    Content(crate::page::Key),
     Pill,
     Restore,
     Save,
@@ -79,6 +80,9 @@ fn action(s: &Shell, id: NodeId) -> Option<Action> {
     if s.pill == Some(id) {
         return Some(Action::Pill);
     }
+    if s.nodes.buttons.contains(&id) {
+        return Some(Action::Content(s.nodes.key(id)?));
+    }
     let [restore, save] = s.footer?;
     if id == restore {
         Some(Action::Restore)
@@ -97,7 +101,9 @@ fn tell(s: &mut Shell, id: NodeId, clock: &Clock, input: Input) -> Option<Action
                 .is_some()
         }
         Action::Page(_) => handle::<Tab>(s, id, clock, input),
-        Action::Save | Action::Restore => handle::<Button>(s, id, clock, input),
+        Action::Save | Action::Restore | Action::Content(_) => {
+            handle::<Button>(s, id, clock, input)
+        }
         Action::Pill => handle::<Pill>(s, id, clock, input),
         Action::Refresh => false,
     };
@@ -137,13 +143,20 @@ impl BusyHold {
 
 impl Router {
     pub fn focus(&mut self, s: &mut Shell, clock: &Clock, id: NodeId, by: By) {
-        if !s.tabs.contains(&id) && !s.footer.is_some_and(|f| f.contains(&id)) {
+        if !s.tabs.contains(&id)
+            && !s.nodes.stops.contains(&id)
+            && !s.footer.is_some_and(|f| f.contains(&id))
+        {
             return;
         }
         if let Some(was) = self.focus.replace(id)
             && was != id
         {
             tell(s, was, clock, Input::Blur);
+        }
+        s.nodes.focused = Some(id);
+        if by == By::Keyboard {
+            car_ui::access::show(&mut s.tree, clock, id)
         }
         tell(s, id, clock, Input::Focus(by));
     }
@@ -167,6 +180,13 @@ impl Router {
         if k.down && k.code == 0x74 {
             return Some(Action::Refresh);
         }
+        if k.down
+            && matches!(k.code, 33 | 34)
+            && let Some(id) = s.nodes.scroll
+        {
+            s.tree.scroll(id, |p| p.page(clock, k.code == 33, false));
+            return None;
+        }
         if k.down && k.code == 9 {
             let index = s.names.iter().position(|n| *n == current).unwrap_or(0);
             if k.held.control {
@@ -178,6 +198,7 @@ impl Router {
                 .tabs
                 .iter()
                 .copied()
+                .chain(s.nodes.stops.iter().copied())
                 .chain(s.footer.into_iter().flatten())
                 .collect::<Vec<_>>();
             let len = stops.len();
@@ -218,6 +239,64 @@ impl Router {
             },
         )
     }
+    fn bar(&mut self, s: &mut Shell, clock: &Clock, e: &Event) -> bool {
+        let Some(id) = s.nodes.scroll else {
+            return false;
+        };
+        let held = self.capture == Some(id);
+        if held
+            && matches!(
+                e,
+                Event::Uncaptured
+                    | Event::Focus(false)
+                    | Event::Pointer(Pointer::Up {
+                        press: Press::Left,
+                        ..
+                    })
+            )
+        {
+            self.capture = None;
+            s.tree.scroll(id, |p| p.release(false));
+            return true;
+        }
+        let Some(track) = s.tree.track(id) else {
+            return false;
+        };
+        let (at, down) = match e {
+            Event::Pointer(Pointer::Down {
+                at,
+                press: Press::Left,
+                ..
+            }) => (*at, true),
+            Event::Pointer(Pointer::Moved(at)) => (*at, false),
+            Event::Pointer(Pointer::Left) if self.hover == Some(id) => {
+                s.tree.scroll(id, |p| p.release(false));
+                self.hover = None;
+                return false;
+            }
+            _ => return false,
+        };
+        let over = track.contains(at);
+        let px = |v: f32| (v * s.room.scale).round_ties_even() as i32;
+        let (len, y) = (px(track.h), px(at.y - track.y));
+        if down && over {
+            self.capture = Some(id);
+            s.tree.scroll(id, |p| p.press(clock, len, y));
+            return true;
+        }
+        if !down && (held || over || self.hover == Some(id)) {
+            s.tree.scroll(id, |p| p.point(len, y, over));
+            if over || held {
+                if let Some(old) = self.hover.replace(id)
+                    && old != id
+                {
+                    tell(s, old, clock, Input::Leave);
+                }
+                return true;
+            }
+        }
+        false
+    }
     pub fn route(
         &mut self,
         s: &mut Shell,
@@ -225,12 +304,30 @@ impl Router {
         event: Event,
         current: &str,
     ) -> Option<Action> {
+        if self.bar(s, clock, &event) {
+            return None;
+        }
         match event {
             Event::Key(k) => return self.key(s, clock, k, current),
             Event::Caption(button, look) => {
                 let id = s.captions[COMMANDS.iter().position(|&b| b == button)?];
                 s.tree
                     .change::<CaptionButton>(id, |c| c.non_client(clock, look));
+            }
+            Event::Pointer(Pointer::Wheel {
+                notches,
+                across: false,
+                ..
+            }) => {
+                if let Some(id) = s.nodes.scroll {
+                    s.tree.scroll(id, |p| {
+                        p.wheel(
+                            clock,
+                            (120. * notches) as i32,
+                            car_ui::scroll::Wheel::Lines(3),
+                        )
+                    });
+                }
             }
             Event::Pointer(Pointer::Moved(at)) => {
                 let next = self

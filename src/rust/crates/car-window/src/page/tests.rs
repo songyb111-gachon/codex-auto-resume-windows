@@ -1,0 +1,306 @@
+use super::*;
+use crate::{header::Layout, hero::Hero, plug::WindowPlug};
+use car_platform::ui::{Drawing, text::Reading};
+use car_ui::{
+    clock::Motion,
+    dialog::{Outcome, Queue},
+    layout::{Flow, Kind},
+    theme::{Appearance, Design},
+};
+struct Sample {
+    draft: String,
+    selection: usize,
+}
+impl Page for Sample {
+    fn build(&mut self, v: &mut View<'_>) {
+        v.tree.set_style(v.host, Style::of(Kind::Page));
+        v.nodes.scroll = Some(v.host);
+        let panel = v
+            .tree
+            .add(
+                v.host,
+                Style::of(Kind::Column {
+                    gap: 0.,
+                    place: Default::default(),
+                })
+                .least(1., 1300.),
+                None,
+            )
+            .unwrap();
+        v.button(panel, "open", "Open", Weight::Plain);
+        let id = v
+            .tree
+            .add(
+                panel,
+                Style::default(),
+                Some(Box::new(Label::new(
+                    "",
+                    car_ui::theme::Role::Body,
+                    car_ui::theme::Token::Ink,
+                ))),
+            )
+            .unwrap();
+        v.nodes.name("draft", id);
+    }
+    fn update(&mut self, v: &mut View<'_>) {
+        let text = format!("{} {} {}", self.selection, self.draft, v.data.active);
+        v.tree
+            .change::<Label>(v.nodes.id("draft").unwrap(), |l| l.set_text(&text));
+    }
+    fn receive(&mut self, m: Message, _: &Data, out: &mut Vec<Effect>) {
+        match m {
+            Message::Press("open") => {
+                self.selection = 3;
+                self.draft = "unfinished".into();
+                out.push(Effect::Ask(
+                    "question",
+                    Ask::Windows(Native::Message {
+                        title: "test".into(),
+                        text: "test".into(),
+                        question: true,
+                    }),
+                ))
+            }
+            Message::Answered("question", ResultOf::Dialog(Outcome::Accept, _)) => {
+                out.push(Effect::Call("store", Call::read("enabled"), Work::Action))
+            }
+            Message::Reply("store", _) => out.push(Effect::AfterChange),
+            _ => {}
+        }
+    }
+}
+struct Plug;
+impl WindowPlug for Plug {
+    fn pages(&self) -> &[PageSpec] {
+        &[PageSpec {
+            name: "test",
+            tab: "nav.pending",
+            create: || {
+                Box::new(Sample {
+                    draft: String::new(),
+                    selection: 0,
+                })
+            },
+        }]
+    }
+}
+#[test]
+fn content_survives_reads_and_remount_and_a_question_answers_once() {
+    use car_ui::tree::Widget;
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let clock = Clock::new(Motion::Nothing);
+    let room = Room {
+        width: 1000,
+        height: 618,
+        scale: 1.,
+        flow: Flow::LeftToRight,
+    };
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let layout = Layout {
+        locale: "en",
+        room,
+        measure: measure(&setter, room),
+        theme: &theme,
+        clock: &clock,
+        commands: Default::default(),
+        dirty: false,
+        note: false,
+    };
+    let mut data = Data::new();
+    data.drain();
+    data.page = "test".into();
+    let mut book = Book::default();
+    let hero = Hero::read("en", &data, 0.);
+    let mut shell = layout.mount(&data, &hero, &Plug, &mut book);
+    let focus = shell.nodes.id("open").unwrap();
+    book.send(Message::Press("open"), &data);
+    book.flush(&mut data, 0);
+    let (page, key, ask) = book.dialogs.pop_front().unwrap();
+    let mut fake = Queue::default();
+    let ticket = fake.ask(ask, Some(focus)).unwrap();
+    fake.minimise(true);
+    assert!(!fake.visible());
+    assert_eq!(fake.restore(&shell.tree), None);
+    data.active = true;
+    shell.tree.scroll(shell.page, |p| p.jump(100));
+    book.update(&mut View {
+        tree: &mut shell.tree,
+        host: shell.page,
+        nodes: &mut shell.nodes,
+        data: &data,
+        locale: "en",
+        theme: &theme,
+        clock: &clock,
+        room,
+        measure: layout.measure,
+        plug: &Plug,
+    });
+    fake.minimise(false);
+    assert!(fake.visible());
+    assert!(fake.finish(ticket));
+    assert!(!fake.finish(ticket));
+    assert_eq!(fake.restore(&shell.tree), Some(focus));
+    book.remember(&shell, Some(focus));
+    let shell = layout.mount(&data, &hero, &Plug, &mut book);
+    assert_eq!(book.focus, Some("open"));
+    assert_eq!(shell.tree.page(shell.page).unwrap().target(), 100);
+    assert_eq!(
+        shell
+            .tree
+            .get::<Label>(shell.nodes.id("draft").unwrap())
+            .unwrap()
+            .name(),
+        "3 unfinished true"
+    );
+    book.deliver(
+        page,
+        Message::Answered(key, ResultOf::Dialog(Outcome::Accept, None)),
+        &data,
+    );
+    book.flush(&mut data, 0);
+    assert!(data.busy.waiting());
+    let (Read::Page(id), call) = data.drain().pop().unwrap() else {
+        panic!()
+    };
+    assert_eq!(call.command, "enabled");
+    book.reply(id, Err(crate::bridge::Error::Closed), &mut data);
+    book.flush(&mut data, 0);
+    assert!(!data.busy.waiting());
+    assert_eq!(data.drain()[0].0, Read::Dashboard);
+}
+
+struct Cards;
+struct Extra;
+impl WindowPlug for Cards {
+    fn overview_cards(&self) -> Option<PageSpec> {
+        Some(PageSpec {
+            name: "cards",
+            tab: "",
+            create: || Box::new(Extra),
+        })
+    }
+}
+impl Page for Extra {
+    fn input(
+        &mut self,
+        event: &Event,
+        key: Option<Key>,
+        v: &mut View<'_>,
+        e: &mut Vec<Effect>,
+    ) -> bool {
+        assert_eq!(Some(v.host), v.nodes.extension);
+        match event {
+            Event::Pointer(_) if key == Some("extra.press") => {
+                e.push(Effect::Capture(true));
+                e.push(Effect::Focus("extra.press"));
+            }
+            Event::Uncaptured => e.push(Effect::Rebuild),
+            _ => return false,
+        }
+        true
+    }
+    fn build(&mut self, v: &mut View<'_>) {
+        v.button(
+            v.host,
+            "extra.press",
+            &v.word("action.resume"),
+            Weight::Plain,
+        );
+    }
+    fn receive(&mut self, m: Message, _: &Data, e: &mut Vec<Effect>) {
+        match m {
+            Message::Press("extra.press") => e.push(crate::prompts::say(
+                "en",
+                "extra.ask",
+                crate::hero::word("en", "confirm.resume"),
+                Some(&crate::hero::word("en", "action.resume")),
+            )),
+            Message::Answered("extra.ask", ResultOf::Dialog(Outcome::Accept, _)) => {
+                e.push(Effect::Call("extra.read", Call::read("status"), Work::Card))
+            }
+            Message::Reply("extra.read", _) => e.push(Effect::Show("history")),
+            _ => {}
+        }
+    }
+}
+#[test]
+fn edition_cards_own_their_controls_question_and_late_reply() {
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let clock = Clock::new(Motion::Nothing);
+    let room = Room {
+        width: 1000,
+        height: 618,
+        scale: 1.,
+        flow: Flow::LeftToRight,
+    };
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let layout = Layout {
+        locale: "en",
+        room,
+        measure: measure(&setter, room),
+        theme: skin.theme(),
+        clock: &clock,
+        commands: Default::default(),
+        dirty: false,
+        note: false,
+    };
+    let mut data = Data::new();
+    data.drain();
+    let mut book = Book::default();
+    let hero = Hero::read("en", &data, 0.);
+    let mut shell = layout.mount(&data, &hero, &Cards, &mut book);
+    let extra = shell.nodes.id("extra.press").unwrap();
+    assert_eq!(shell.tree.holder(extra), shell.nodes.extension);
+    let mut v = View {
+        tree: &mut shell.tree,
+        nodes: &mut shell.nodes,
+        host: shell.page,
+        data: &data,
+        locale: "en",
+        theme: skin.theme(),
+        clock: &clock,
+        room,
+        measure: layout.measure,
+        plug: &Cards,
+    };
+    let moved = Event::Pointer(car_platform::ui::window::Pointer::Moved(
+        car_platform::ui::Point::new(1., 1.),
+    ));
+    assert!(book.input(&moved, Some("extra.press"), &mut v));
+    assert_eq!(book.capture.take(), Some(true));
+    assert!(book.input(&Event::Uncaptured, None, &mut v));
+    assert_eq!(book.capture.take(), Some(false));
+    assert!(!book.input(&Event::Uncaptured, None, &mut v));
+    book.flush(&mut data, 0);
+    assert_eq!(book.focus.take(), Some("extra.press"));
+    assert!(std::mem::take(&mut book.rebuild));
+    book.send(Message::Press("extra.press"), &data);
+    book.flush(&mut data, 0);
+    let Some((owner, key, Ask::Dialog(make))) = book.dialogs.pop_front() else {
+        panic!()
+    };
+    assert_eq!(owner, "cards");
+    let dialog = make(&setter, layout.measure, room, &skin).unwrap();
+    assert!(dialog.accept.is_some() && dialog.cancel.is_some());
+    assert_eq!(dialog.focus, dialog.accept);
+    book.deliver(
+        owner,
+        Message::Answered(key, ResultOf::Dialog(Outcome::Accept, None)),
+        &data,
+    );
+    book.flush(&mut data, 0);
+    let (Read::Page(id), call) = data.drain().pop().unwrap() else {
+        panic!()
+    };
+    assert_eq!(call, Call::read("status"));
+    assert!(data.busy.reading_card() && !data.busy.waiting());
+    data.page = "pending".into();
+    let _other = layout.mount(&data, &hero, &Cards, &mut book);
+    assert_eq!(book.current(), Some("pending"));
+    book.reply(id, crate::data::tests::golden("status"), &mut data);
+    book.flush(&mut data, 0);
+    assert!(!data.busy.reading_card());
+    assert_eq!(data.page, "history")
+}

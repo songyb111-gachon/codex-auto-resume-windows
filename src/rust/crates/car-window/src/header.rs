@@ -1,11 +1,6 @@
 //! SettingsApp.BuildHeader / BuildFooter / FitVersionPill. Every slot is
 //! logical until Tree applies the one mirror to chrome and page together.
-use crate::{
-    data::Data,
-    hero::{Hero, word},
-    pages::{PageSpec, STANDARD},
-    plug::WindowPlug,
-};
+use crate::{data::Data, hero::Hero, pages::STANDARD, plug::WindowPlug};
 use car_platform::ui::{
     Colour, Pixels, Rect,
     dpi::Dpi,
@@ -27,7 +22,7 @@ use car_ui::{
     tree::{Label, NodeId, Paint, Room, Tree, Widget},
 };
 
-struct Card;
+pub struct Card;
 impl Widget for Card {
     fn ground(&self, skin: &Skin) -> Option<Colour> {
         Some(skin.colour(Token::Card))
@@ -53,6 +48,8 @@ pub struct Shell {
     pub names: Vec<&'static str>,
     pub pill: Option<NodeId>,
     pub page: NodeId,
+    pub nodes: crate::page::Nodes,
+    pub slots: Vec<(NodeId, Pixels)>,
     pub footer: Option<[NodeId; 2]>,
     pub light: NodeId,
     pub labels: [NodeId; 2],
@@ -88,6 +85,15 @@ impl Builder {
 
 impl Layout<'_> {
     pub fn build(&self, data: &Data, hero: &Hero, plug: &dyn WindowPlug) -> Shell {
+        self.mount(data, hero, plug, &mut crate::page::Book::default())
+    }
+    pub fn mount(
+        &self,
+        data: &Data,
+        hero: &Hero,
+        plug: &dyn WindowPlug,
+        book: &mut crate::page::Book,
+    ) -> Shell {
         let room = self.room;
         let m = &self.measure;
         m.measure.set_scale(room.scale);
@@ -116,7 +122,7 @@ impl Layout<'_> {
             .collect::<Vec<_>>();
         let mut strip = pages
             .iter()
-            .map(|p| Tab::new(word(self.locale, p.tab), Stand::Strip))
+            .map(|p| Tab::new(data.word(self.locale, p.tab), Stand::Strip))
             .collect::<Vec<_>>();
         let mut pill = Pill::new(&hero.version, hero.edition.as_deref());
         let known = !hero.version.is_empty();
@@ -166,7 +172,7 @@ impl Layout<'_> {
         let nav = builder.put(
             root,
             Pixels::new(start, y, end - start, height),
-            Strip(word(self.locale, "nav.settings")),
+            Strip(data.word(self.locale, "nav.settings")),
         );
         let mut tabs = Vec::new();
         let mut x = start;
@@ -186,14 +192,11 @@ impl Layout<'_> {
             )
         });
         let page = builder.tree.add(root, Style::default(), None).unwrap();
-        if let Some(PageSpec { build, .. }) = pages.iter().find(|p| p.name == data.page) {
-            build(&mut builder.tree, page, data)
-        }
         let mut bottom = room.height;
         let footer = (data.page == "settings").then(|| {
-            let restore = Button::new(word(self.locale, "action.restore"), Weight::Plain);
+            let restore = Button::new(data.word(self.locale, "action.restore"), Weight::Plain);
             let save = Button::new(
-                word(self.locale, "action.save"),
+                data.word(self.locale, "action.save"),
                 if self.dirty {
                     Weight::Primary
                 } else {
@@ -208,7 +211,7 @@ impl Layout<'_> {
                 .height(m, dpi.dips(sw))
                 .max(restore.height(m, dpi.dips(rw))));
             let note = Label::new(
-                word(self.locale, "note.reopen_pending"),
+                data.word(self.locale, "note.reopen_pending"),
                 Role::Body,
                 Token::Secondary,
             );
@@ -243,6 +246,24 @@ impl Layout<'_> {
             ),
         ));
         let mut tree = builder.tree;
+        let mut nodes = crate::page::Nodes::default();
+        if let Some(spec) = pages.iter().find(|p| p.name == data.page) {
+            book.mount(
+                *spec,
+                &mut crate::page::View {
+                    tree: &mut tree,
+                    host: page,
+                    nodes: &mut nodes,
+                    data,
+                    locale: self.locale,
+                    theme: self.theme,
+                    clock: self.clock,
+                    room,
+                    measure: *m,
+                    plug,
+                },
+            );
+        }
         plug.built(&mut tree);
         tree.arrange_slots(room, *m, &builder.slots);
         h.light = tree.pixels(light);
@@ -266,7 +287,9 @@ impl Layout<'_> {
             .chain([page])
             .map(|id| tree.pixels(id))
             .collect();
-        Shell {
+        let mut shell = Shell {
+            nodes,
+            slots: builder.slots,
             tree,
             hero: card,
             header: h,
@@ -280,7 +303,9 @@ impl Layout<'_> {
             labels,
             room,
             pill_in_header,
-        }
+        };
+        book.restore(&mut shell);
+        shell
     }
 }
 

@@ -274,3 +274,6 @@ fn shell(path: &str, args: &str, dir: &str) -> windows::core::Result<bool> {
             .is_ok())
     }
 }
+
+mod picker;
+pub use picker::{Native, Picked};

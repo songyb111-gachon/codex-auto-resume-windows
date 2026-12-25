@@ -180,7 +180,23 @@ pub fn taskbar(data: &Data, now: f64) -> State {
 
 impl Hero {
     pub fn read(locale: &str, data: &Data, now: f64) -> Self {
-        let text = |key: &str| word(locale, key);
+        let mut hero = Self::status(locale, data, now);
+        if (data.busy.waiting() || data.busy.reading_card())
+            && !matches!(hero.light, State::Idle | State::Attention)
+        {
+            hero.light = State::Checking;
+        }
+        if data.start_hold {
+            hero.headline = data.word(locale, "start.working");
+            hero.detail = data.word(locale, "start.waiting");
+            hero.light = State::Checking;
+        } else if let Some(key) = data.start_detail {
+            hero.detail = data.word(locale, key);
+        }
+        hero
+    }
+    pub(crate) fn status(locale: &str, data: &Data, now: f64) -> Self {
+        let text = |key: &str| data.word(locale, key);
         let Some(status) = data
             .status
             .as_ref()
@@ -230,13 +246,6 @@ impl Hero {
             (State::Paused, "status.recovery_paused")
         } else {
             (activity(status, rows, count, now), "status.recovery_on")
-        };
-        let light = if (data.busy.waiting() || data.busy.reading_card())
-            && !matches!(light, State::Idle | State::Attention)
-        {
-            State::Checking
-        } else {
-            light
         };
         let pending = match count {
             0 => text("status.pending_none"),
@@ -337,5 +346,179 @@ mod tests {
             show("{}", "[]", true).headline,
             word("en", "status.unknown")
         );
+    }
+}
+
+#[cfg(test)]
+mod priority {
+    use super::*;
+    use crate::data::Read;
+    use car_machine::json;
+    use car_surface::wire::Reply;
+    #[test]
+    fn attention_precedes_pause_and_work_and_idle_precedes_attention() {
+        for (extra, overlays, cause) in [
+            (
+                r#""upgrade_pending":true,"watcher":{"ticking":false}"#,
+                "held",
+                "diag.upgrade_pending",
+            ),
+            (
+                r#""watcher":{"ticking":false,"engine_state":"incompatible"}"#,
+                "held",
+                "status.not_responding",
+            ),
+            (
+                r#""watcher":{"engine_state":"incompatible"}"#,
+                "codex_changed",
+                "overlay.compatibility_blocked",
+            ),
+            (
+                r#""watcher":{"engine_state":"failed_here"}"#,
+                "held",
+                "overlay.compatibility_failed_here",
+            ),
+            (
+                r#""watcher":{"self_check":{"blocked":"recovery_blocked:usage_protocol"}}"#,
+                "held",
+                "overlay.codex_changed",
+            ),
+            (
+                r#""watcher":{"self_check":{"blocked":"detection_blocked:history_unreadable"}}"#,
+                "held",
+                "overlay.codex_changed",
+            ),
+            (
+                r#""watcher":{}"#,
+                "app_server_unmatched",
+                "overlay.app_server_unmatched",
+            ),
+            (
+                r#""watcher":{}"#,
+                "watcher_not_ticking",
+                "status.not_responding",
+            ),
+            (r#""watcher":{}"#, "held", "popup.held"),
+            (
+                r#""watcher":{}"#,
+                "engine_unavailable",
+                "status.recovery_idle",
+            ),
+        ] {
+            let s = format!(
+                r#"{{"ok":true,"status":{{"watcher_running":true,"enabled":false,"pending":1,{extra}}},"pending":[{{"code":"waiting_usage","overlays":["held","{overlays}"]}}],"history":[],"week":{{}}}}"#
+            );
+            let mut data = Data::new();
+            data.complete(
+                Read::Dashboard,
+                Ok(Reply::read(json::from_str(&s).unwrap()).unwrap()),
+                0,
+            );
+            assert_eq!(data.counts().unwrap().waiting, 1);
+            let idle = overlays == "engine_unavailable";
+            for busy in [false, true] {
+                data.busy.change(false, busy);
+                let h = Hero::read("en", &data, 5.);
+                assert_eq!(h.light, if idle { State::Idle } else { State::Attention });
+                assert_eq!(
+                    h.headline,
+                    word(
+                        "en",
+                        if idle {
+                            "status.not_running"
+                        } else {
+                            "status.paused"
+                        }
+                    )
+                );
+                assert_eq!(
+                    h.detail,
+                    format!(
+                        "{}   ·   {}",
+                        word("en", cause),
+                        word("en", "status.pending_one")
+                    )
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn all_released_light_vectors_and_each_catalog_headline() {
+    use crate::display::{items, number, text, yes};
+    use car_machine::json::{self, Map};
+    use car_surface::wire::Reply;
+    let table = json::from_slice(include_bytes!(
+        "../../../../../tests/data/light_states.json"
+    ))
+    .unwrap()
+    .into_object()
+    .unwrap();
+    let now = number(&table, "now");
+    let vectors = items(&table, "vectors");
+    assert!(!vectors.is_empty());
+    for vector in vectors {
+        let Value::Object(v) = vector else { panic!() };
+        let name = text(v, "name").unwrap();
+        let mut data = Data::new();
+        let status = &v["status"];
+        if status != &Value::Null {
+            let mut map = Map::new();
+            map.insert("ok".into(), true.into());
+            map.insert("status".into(), status.clone());
+            if v["rows"] == Value::Null {
+                map.insert("pending_error".into(), "unavailable".into());
+            } else {
+                map.insert("pending".into(), v["rows"].clone());
+            }
+            map.insert("history".into(), Value::Array(vec![]));
+            map.insert("week".into(), Value::Object(Map::new()));
+            data.complete(
+                crate::data::Read::Dashboard,
+                Ok(Reply::read(Value::Object(map)).unwrap()),
+                0,
+            );
+            assert!(data.snapshot.is_some(), "{name}");
+        }
+        let light = text(v, "light").unwrap();
+        let word_state = text(v, "word").unwrap();
+        if let Some(tray) = text(v, "taskbar") {
+            assert_eq!(taskbar(&data, now).name(), tray, "{name}")
+        }
+        for &locale in l10n::LOCALES {
+            let h = Hero::read(locale, &data, now);
+            assert_eq!(h.light.name(), light, "{name}");
+            assert_eq!(
+                if h.light == State::Idle {
+                    "attention"
+                } else {
+                    h.light.name()
+                },
+                word_state,
+                "{name}"
+            );
+            let Value::Object(status) = status else {
+                continue;
+            };
+            let key = if matches!(status.get("watcher_running"), None | Some(Value::Null)) {
+                "status.unknown"
+            } else if light == "idle" {
+                "status.not_running"
+            } else if yes(status, "enabled") {
+                "status.watching"
+            } else {
+                "status.paused"
+            };
+            assert_eq!(h.headline, word(locale, key), "{locale} {name}");
+            let (why, pending) = h.detail.split_once("   ·   ").unwrap();
+            assert!(!why.is_empty() && !pending.is_empty(), "{locale} {name}");
+            if light == "idle" {
+                assert_eq!(why, word(locale, "status.recovery_idle"))
+            }
+            if light == "attention" {
+                assert_ne!(why, word(locale, "status.recovery_on"))
+            }
+        }
     }
 }

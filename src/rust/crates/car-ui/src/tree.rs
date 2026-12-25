@@ -410,6 +410,11 @@ impl Tree {
         self.arrange_slots(room, measuring, &[]);
     }
 
+    /// Natural height at a supplied device width, for the page audit and width-sensitive columns.
+    pub fn needed(&self, id: NodeId, width: i32, measuring: Measuring<'_>) -> i32 {
+        Pass::new(self, measuring).height(id, width)
+    }
+
     /// Arrange a window whose chrome already supplied exact pixel rectangles.
     /// A leaf container leaves placement of its children to these slots.
     /// Give each such child once, in logical coordinates before mirroring.
@@ -509,6 +514,11 @@ impl Tree {
         page.extents()
             .overflows()
             .then(|| self.dips(track(node.placed.at, self.room.scale, self.room.flow)))
+    }
+
+    /// Has an input, read or animation invalidated any part of the surface?
+    pub fn dirty(&self) -> bool {
+        !self.dirty.is_empty()
     }
 
     /// What has to be drawn again since this was last called.

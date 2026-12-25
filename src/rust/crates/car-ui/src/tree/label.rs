@@ -18,6 +18,7 @@ pub struct Label {
     fit: Fit,
     align: Align,
     surface: bool,
+    arrival: Option<(f64, f32)>,
 }
 
 impl Label {
@@ -29,6 +30,7 @@ impl Label {
             fit: Fit::Words,
             align: Align::Start,
             surface: false,
+            arrival: None,
         }
     }
 
@@ -51,6 +53,15 @@ impl Label {
 
     pub fn align(self, align: Align) -> Label {
         Label { align, ..self }
+    }
+
+    /// Fraction of ink shown and remaining downward offset, in DIPs.
+    pub fn arrival(&mut self, arrival: Option<(f64, f32)>) -> Option<Change> {
+        if self.arrival == arrival {
+            return None;
+        }
+        self.arrival = arrival;
+        Some(Change::Look)
     }
 
     pub fn set_text(&mut self, text: &str) -> Option<Change> {
@@ -113,6 +124,20 @@ impl Widget for Label {
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
         let colour = with.skin.colour(self.token);
+        let (rect, colour) = if let Some((share, offset)) = self.arrival {
+            if share <= 0. {
+                return;
+            }
+            (
+                Rect {
+                    y: rect.y + offset,
+                    ..rect
+                },
+                crate::theme::mix(with.ground, colour, share),
+            )
+        } else {
+            (rect, colour)
+        };
         let laid = |setting: &Setting| {
             with.setter
                 .paragraph(&self.text, setting)

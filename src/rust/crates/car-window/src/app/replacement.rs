@@ -39,6 +39,7 @@ pub(super) struct Follow {
     target: Option<Look>,
     first: bool,
     pending: bool,
+    scale: Option<(f64, f64)>,
 }
 
 impl Follow {
@@ -57,6 +58,7 @@ impl Follow {
             target: None,
             first: false,
             pending: false,
+            scale: None,
         }
     }
 
@@ -97,7 +99,25 @@ impl Follow {
         self.pending = true;
     }
 
+    pub fn text_changed(&mut self, from: f32, to: f32) {
+        self.scale = Some((from.into(), to.into()));
+    }
     fn needed(&mut self) -> bool {
+        if let Some((drawn, now)) = self.scale {
+            match self.check.scale(drawn, now) {
+                Decision::Defer | Decision::AfterSave => return false,
+                Decision::Reopen => {
+                    self.first = false;
+                    self.next.bounds = self
+                        .next
+                        .bounds
+                        .map(|b| reopen::scaled(b, (0, 0), drawn, now));
+                    self.scale = None;
+                    return true;
+                }
+                _ => self.scale = None,
+            }
+        }
         let Some(target) = &self.target else {
             return false;
         };
@@ -140,7 +160,7 @@ impl Follow {
         }
         self.check.minimized = stance == Stance::Minimised;
         self.check.disabled = !window.enabled();
-        self.check.busy = data.busy.waiting();
+        self.check.busy = data.busy.waiting() || data.busy.starting;
         if !self.needed() {
             return None;
         }
@@ -152,6 +172,9 @@ impl Follow {
             let shell = &scene.shell;
             if let Some(i) = shell.tabs.iter().position(|&t| t == id) {
                 return Some(format!("page.{}", shell.names[i]));
+            }
+            if let Some(name) = shell.nodes.key(id).filter(|k| reopen::focus(k)) {
+                return Some(name.to_owned());
             }
             if id == shell.captions[2] {
                 return Some("close".into());
@@ -183,6 +206,9 @@ impl Follow {
         })
     }
 
+    pub fn edits(&mut self, dirty: bool) {
+        self.check.dirty = dirty
+    }
     pub fn resume(&mut self) {
         self.check.declined = self.target.clone();
     }
@@ -235,6 +261,43 @@ mod tests {
         assert!(f.needed());
     }
 
+    #[test]
+    fn text_size_waits_for_both_the_edit_and_the_dialog() {
+        let theme = Theme::new(Appearance::Dark, Design::Classic, None);
+        let mut f = Follow::new(
+            &Request::default(),
+            &theme,
+            Pixels::new(3, 4, 800, 420),
+            &Data::new(),
+        );
+        f.text_changed(1., 1.5);
+        f.edits(true);
+        assert!(!f.needed());
+        f.edits(false);
+        f.check.disabled = true;
+        assert!(!f.needed());
+        f.check.disabled = false;
+        assert!(f.needed());
+        assert_eq!(f.next.bounds, Some(Pixels::new(3, 4, 1200, 630)));
+        assert!(!f.needed())
+    }
+    #[test]
+    fn late_english_adopts_preference_and_other_words_wait_for_their_locale() {
+        let theme = Theme::new(Appearance::Dark, Design::Classic, None);
+        let mut d = Data::new();
+        let mut f = Follow::new(&Request::default(), &theme, Pixels::new(0, 0, 800, 420), &d);
+        d.complete(Read::Strings, crate::data::tests::golden("strings"), 1);
+        let words = d.words.as_mut().unwrap();
+        words
+            .strings
+            .insert("status.loading".into(), "fixture".into());
+        f.late_words(&d);
+        assert_eq!(d.word("en", "status.loading"), "fixture");
+        assert_ne!(d.word("ko", "status.loading"), "fixture");
+        f.remember(&Map::new(), true, &theme);
+        assert!(!f.needed());
+        assert!(!f.check.late);
+    }
     #[test]
     fn a_late_non_english_answer_gets_one_extra_chance() {
         let light = Theme::new(Appearance::Light, Design::Soft, None);
