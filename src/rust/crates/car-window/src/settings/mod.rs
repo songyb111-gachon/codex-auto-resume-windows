@@ -1,4 +1,517 @@
-use crate::page::{Empty, Page};
+//! Dashboard Settings. The window keeps one model across visits, but only
+//! the selected section owns live controls. No editor owns a bridge or timer.
+use crate::{
+    bridge::{Answer, Call},
+    data::{Data, Read},
+    display::{Words, items, number, object, text, yes},
+    page::{Ask, Effect, Key, Label, Message, Page, ResultOf, View, Work},
+    prompts,
+    reopen::SECTIONS,
+};
+use car_machine::json::{Map, Value};
+use car_platform::ui::window::{Event, Pointer, Press};
+use car_surface::wire::Reply;
+use car_ui::{
+    access::Act,
+    chrome::Spoken,
+    clock::Clock,
+    controls::{Ability, Control, Input, button::Weight},
+    dialog::Outcome,
+    edit::{Editor, TextField},
+    layout::{Edges, Kind, Place, Style},
+    theme::{Role, Token},
+    tree::{Change, NodeId as Id, Widget},
+};
+mod advanced;
+mod appearance;
+#[cfg(test)]
+mod audit;
+mod continuation;
+mod dialogs;
+mod dropdown;
+mod general;
+mod homes;
+mod input;
+#[cfg(test)]
+mod interaction;
+mod model;
+mod own;
+mod power;
+mod recovery;
+mod render;
+mod rows;
+mod save;
+#[cfg(test)]
+mod tests;
+use continuation::{Continuation, GLOBAL, LOCAL};
+use model::*;
+use rows::*;
+
 pub fn create() -> Box<dyn Page> {
-    Box::new(Empty)
+    Box::<Settings>::default()
+}
+fn words<'a>(v: &View<'a>) -> Words<'a> {
+    Words {
+        locale: v.locale,
+        data: v.data,
+    }
+}
+fn ok(a: &Answer) -> Option<&Map> {
+    if let Ok(Reply::Ok(m)) = a {
+        Some(m)
+    } else {
+        None
+    }
+}
+fn error(a: &Answer) -> String {
+    if let Ok(Reply::Refused(r)) = a {
+        r.error.as_str().unwrap_or_default().to_owned()
+    } else {
+        String::new()
+    }
+}
+fn call(tag: Key, command: Key, argument: String, work: Work) -> Effect {
+    Effect::Call(
+        tag,
+        Call {
+            argument,
+            ..Call::read(command)
+        },
+        work,
+    )
+}
+#[derive(Default)]
+struct Settings {
+    locale: String,
+    section: String,
+    rows: Rows,
+    model: Model,
+    continuation: Option<Continuation>,
+    power: power::Power,
+    homes: homes::Homes,
+    own: Option<own::Own>,
+    routing: dialogs::Routing,
+    input: input::State,
+    ready: bool,
+    preview_changed: bool,
+    rebuild: bool,
+    revision: Option<u64>,
+    busy: bool,
+    options: Option<Map>,
+    suggestion: Option<Map>,
+    saving: Option<save::Saving>,
+    restoring: bool,
+    confirming_restore: bool,
+    reload: Option<Vec<Value>>,
+    rendered: Option<(Key, String)>,
+    face: Option<(Id, bool)>,
+    appearing: std::time::Duration,
+}
+impl Settings {
+    fn sync(&mut self, d: &Data) {
+        if self.reload.is_some() && !d.loading(Read::Settings) && d.settings_failed {
+            self.restoring = false;
+            self.reload = None;
+        }
+        if (!self.ready || self.reload.is_some())
+            && !d.loading(Read::Settings)
+            && let (Some(schema), Some(settings)) = (
+                self.reload.as_ref().or(d.schema.as_ref()),
+                d.settings.as_ref(),
+            )
+        {
+            self.model = Model::load(schema, settings);
+            if self.reload.is_some() {
+                self.model.observed = d.observed.clone();
+            }
+            self.continuation = Some(Continuation::new(
+                &self.model,
+                &Words {
+                    locale: &self.locale,
+                    data: d,
+                },
+            ));
+            self.ready = true;
+            self.restoring = false;
+            self.rebuild = true;
+            self.revision = None;
+            self.reload = None;
+            self.options = None;
+            self.suggestion = None;
+            self.power = power::Power::default();
+            self.power.status(&Map::new());
+            self.homes = homes::Homes::default();
+        }
+        if !self.ready {
+            return;
+        }
+        if let Some(current) = &d.observed
+            && self.model.observed.as_ref() != Some(current)
+        {
+            let was = self.model.get("panel_theme").to_owned();
+            self.model.observe(current);
+            self.rebuild |= was != self.model.get("panel_theme") && d.section == "appearance"
+        }
+        if self.revision != Some(d.snapshot_revision) {
+            self.revision = Some(d.snapshot_revision);
+            if let Some(status) = d.status.as_ref().map(|s| s.as_map()) {
+                self.model.know(status);
+                let power = self.power.status(status);
+                let homes = self.homes.status(status);
+                self.rebuild |=
+                    (power && d.section == "general") || (homes && d.section == "advanced");
+            }
+        }
+        if d.loading(Read::Power) {
+            self.options = None
+        } else if let Some(options) = d.results.get(&Read::Power)
+            && self.options.as_ref() != Some(options)
+        {
+            self.options = Some(options.clone());
+            self.power.options(options);
+            self.rebuild |= d.section == "general"
+        }
+        if d.loading(Read::Homes) {
+            self.suggestion = None
+        } else if let Some(suggestion) = d.results.get(&Read::Homes)
+            && self.suggestion.as_ref() != Some(suggestion)
+        {
+            self.suggestion = Some(suggestion.clone());
+            self.homes.suggest(suggestion);
+            self.rebuild |= d.section == "advanced"
+        }
+        if let Some(c) = &mut self.continuation
+            && c.read.as_ref() != d.results.get(&Read::Preview(0))
+        {
+            c.read = d.results.get(&Read::Preview(0)).cloned();
+            self.preview_changed = true
+        }
+        if self.busy != d.busy.waiting() {
+            self.busy = d.busy.waiting();
+            self.rebuild |= matches!(d.section.as_str(), "general" | "advanced");
+        }
+    }
+    fn layout(&mut self, v: &mut View<'_>) {
+        let Some(page) = v.nodes.scroll else { return };
+        let switched = self.section != v.data.section;
+        self.section.clone_from(&v.data.section);
+        self.rows.clear(v);
+        self.input.reset();
+        if switched {
+            v.tree.scroll(page, |s| s.jump(0));
+            for (name, key) in SECTIONS.into_iter().zip(NAV) {
+                if let Some(id) = v.nodes.id(key) {
+                    v.tree
+                        .change::<Spoken<car_ui::controls::tab::Tab>>(id, |tab| {
+                            tab.0.set_chosen(v.clock, self.section == name)
+                        });
+                }
+            }
+        }
+        self.rebuild = false;
+        // Keep the gutter even on short sections. The shell owns the outer margin.
+        let width = (v.room.width as f32 / v.room.scale - 33. - NAV_WIDTH - car_ui::scroll::GUTTER)
+            .max(160.);
+        let stack = group(
+            v,
+            page,
+            column(14.).widest(width).pad(pad(CARD_INSET, 0., 0.)),
+        );
+        self.rows.body = Some(stack);
+        if !self.ready {
+            if !v.data.settings_failed {
+                line(v, stack, v.word("status.loading"), Token::Secondary);
+            }
+            return;
+        }
+        let m = &self.model;
+        let rows = &mut self.rows;
+        match self.section.as_str() {
+            "recovery" => recovery::build(rows, v, stack, m),
+            "continuation" => self.continuation.as_ref().unwrap().build(rows, v, stack, m),
+            "appearance" => appearance::build(rows, v, stack, m),
+            "advanced" => {
+                advanced::build(rows, v, stack, m);
+                self.homes.build(v, stack)
+            }
+            _ => {
+                general::build(rows, v, stack, m);
+                self.power.build(rows, v, stack)
+            }
+        }
+    }
+    fn press(&mut self, k: Key, d: &Data, out: &mut Vec<Effect>) {
+        if let Some(index) = NAV.iter().position(|key| *key == k) {
+            out.push(Effect::Section(SECTIONS[index]));
+            out.push(Effect::Focus(k));
+            self.section.clear();
+            return;
+        }
+        let w = Words {
+            locale: &self.locale,
+            data: d,
+        };
+        match k {
+            "save" => self.save(d, out),
+            "restore" => self.restore(d, out),
+            power::SWITCH => self.power.press(&w, out),
+            "power.logs" => out.push(Effect::Tool("logs", Value::from("power action"))),
+            "setting.__startup" => self.model.startup = !self.model.startup,
+            "clear.global" | "clear.reason" => {
+                if let Some(c) = &mut self.continuation {
+                    let key = if k == "clear.global" { GLOBAL } else { LOCAL };
+                    let name = if key == GLOBAL {
+                        "custom_message".into()
+                    } else {
+                        format!("custom_message_{}", c.reason)
+                    };
+                    if !self.model.allowed(&name) {
+                        return;
+                    }
+                    if key == GLOBAL {
+                        c.global.load("")
+                    } else {
+                        c.local.load("")
+                    }
+                    c.commit(&mut self.model);
+                    c.schedule(&self.model, out);
+                    out.push(Effect::Focus(key));
+                    self.rebuild = true
+                }
+            }
+            _ if k.starts_with("homes.") => {
+                self.routing = dialogs::Routing::default();
+                self.homes.press(k, &w, out);
+                self.rebuild = true
+            }
+            _ if STAY.contains(&k) => {
+                if let Some(f) = self.model.field("notices_stay")
+                    && let Some((_, kind)) = STAY
+                        .into_iter()
+                        .zip(list(f, "kinds"))
+                        .find(|(key, _)| *key == k)
+                {
+                    let selected = kind.to_owned();
+                    self.model.stay(&selected);
+                }
+            }
+            _ if self.rows.styles.iter().any(|s| s.0 == k) => {
+                if let Some((_, style)) = self.rows.styles.iter().find(|s| s.0 == k)
+                    && self.model.allowed("continuation_style")
+                {
+                    self.model.set("continuation_style", style.clone().into());
+                    self.continuation
+                        .as_mut()
+                        .unwrap()
+                        .schedule(&self.model, out);
+                    self.rebuild = true;
+                    out.push(Effect::Focus(k))
+                }
+            }
+            _ => {
+                if let Some(name) = self.rows.names.get(k)
+                    && matches!(self.model.values.get(name.as_str()), Some(Value::Bool(_)))
+                {
+                    self.model.set(name, (!self.model.on(name)).into());
+                    self.rebuild |= matches!(name.as_str(), "notifications" | "notify_needs_you");
+                    if self.rebuild {
+                        out.push(Effect::Focus(k))
+                    }
+                } else {
+                    prompts::watcher(&self.locale, &Message::Press(k), d, out)
+                }
+            }
+        }
+    }
+    fn pick(&mut self, k: Key, i: usize, d: &Data, out: &mut Vec<Effect>) {
+        let Some(value) = self.rows.combos.get(k).and_then(|options| options.get(i)) else {
+            return;
+        };
+        if let Some(i) = power::FIELDS.iter().position(|key| *key == k) {
+            self.power.pick(i, value);
+            return;
+        }
+        let Some(c) = &mut self.continuation else {
+            return;
+        };
+        match k {
+            continuation::REASON => {
+                c.switch(value);
+                self.rebuild = true
+            }
+            continuation::PREVIEW => c.preview = value.clone(),
+            _ => {
+                let Some(name) = self.rows.names.get(k).filter(|n| self.model.allowed(n)) else {
+                    return;
+                };
+                if value == own::CUSTOM {
+                    let w = Words {
+                        locale: &self.locale,
+                        data: d,
+                    };
+                    if self.own.is_none()
+                        && let Some(own) = own::Own::new(&self.model, &w, k, name)
+                    {
+                        out.push(dialogs::own(&w, &own));
+                        self.own = Some(own);
+                        self.routing = dialogs::Routing::default()
+                    }
+                    return;
+                }
+                self.model.set(name, value.clone().into());
+                if !matches!(
+                    name.as_str(),
+                    "interface_language" | "continuation_language" | "custom_message_mode"
+                ) {
+                    return;
+                }
+                self.rebuild = name == "custom_message_mode";
+            }
+        }
+        c.schedule(&self.model, out);
+        if self.rebuild {
+            out.push(Effect::Focus(k))
+        }
+    }
+    fn reply(&mut self, k: Key, a: Answer, d: &Data, out: &mut Vec<Effect>) {
+        let w = Words {
+            locale: &self.locale,
+            data: d,
+        };
+        match k {
+            "save" | "startup.read" | "startup" => self.saved(k, &a, d, out),
+            "defaults" | "restore.describe" => self.restored(k, &a, d, out),
+            "power-arm" | "power-disarm" => self.power.finish(&w, &a, out),
+            "power-action" => {
+                self.power.reread(&a);
+                self.rebuild = true
+            }
+            "homes.write" | "homes.toggle" | "home-dismiss" | "home-suggestion" => {
+                self.homes.reply(k, &a, d, out);
+                self.rebuild = true
+            }
+            "check-setting" => {
+                if let Some(mut own) = self.own.take() {
+                    if own.apply(&a, &mut self.model) {
+                        self.rebuild = true;
+                        out.push(Effect::Focus(own.key));
+                    } else {
+                        self.routing = dialogs::Routing::default();
+                        out.push(dialogs::own(&w, &own));
+                        self.own = Some(own)
+                    }
+                }
+            }
+            _ => prompts::watcher(&self.locale, &Message::Reply(k, a), d, out),
+        }
+    }
+}
+impl Page for Settings {
+    fn build(&mut self, v: &mut View<'_>) {
+        self.locale = v.locale.into();
+        self.rows = Rows::default();
+        self.face = None;
+        frame(v, &v.data.section);
+        put(v, v.host, Style::default(), self.rows.layer.clone());
+        self.rebuild = true;
+    }
+    fn update(&mut self, v: &mut View<'_>) {
+        self.sync(v.data);
+        if self.rebuild || self.section != v.data.section {
+            self.layout(v);
+        }
+        if self.preview_changed
+            && self.section == "continuation"
+            && let Some(c) = &self.continuation
+        {
+            continuation::refresh(v, c.read.as_ref());
+            self.preview_changed = false
+        }
+        self.update_controls(v);
+    }
+    fn dirty(&self) -> bool {
+        self.ready && self.model.dirty()
+    }
+    fn reopen_note(&self) -> bool {
+        self.dirty() && self.model.note
+    }
+    fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
+        self.sync(d);
+        if let Some(c) = &mut self.continuation
+            && c.pending
+        {
+            c.schedule(&self.model, out)
+        }
+        match m {
+            Message::Press(k) => self.press(k, d, out),
+            Message::Access(k, a) => self.access(k, a, d, out),
+            Message::Reply(k, a) => self.reply(k, a, d, out),
+            Message::Answered(k, r) => {
+                let accept = matches!(r, ResultOf::Dialog(Outcome::Accept, _));
+                match k {
+                    "restore" => self.confirm_restore(accept, out),
+                    "power.confirm" => self.power.answer(accept, out),
+                    "homes.pick" => self.homes.picked(
+                        r,
+                        &Words {
+                            locale: &self.locale,
+                            data: d,
+                        },
+                        out,
+                    ),
+                    "homes.alias" => self.homes.answered(accept, out),
+                    "own" => {
+                        if accept {
+                            if let Some(own) = &mut self.own {
+                                own.check(out)
+                            }
+                        } else if let Some(own) = self.own.take() {
+                            out.push(Effect::Focus(own.key));
+                            self.rebuild = true
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+        if self.power.held && !d.loading(Read::Power) && !self.power.reading {
+            self.power.held = false;
+            self.power.press(
+                &Words {
+                    locale: &self.locale,
+                    data: d,
+                },
+                out,
+            );
+        }
+    }
+    fn dialog(
+        &mut self,
+        k: Key,
+        session: &car_ui::dialog::Session,
+        e: Option<&Event>,
+        _: &Data,
+        _: &mut Vec<Effect>,
+    ) {
+        self.route_dialog(k, session, e)
+    }
+    fn input(
+        &mut self,
+        e: &Event,
+        k: Option<Key>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) -> bool {
+        self.route(e, k, v, out)
+    }
+    fn render(
+        &mut self,
+        f: car_ui::render_job::window::Frame<'_>,
+        v: &mut View<'_>,
+        a: &car_ui::render_job::Answers,
+        notes: &mut Vec<String>,
+    ) {
+        self.frame(f, v, a, notes)
+    }
 }
