@@ -5,7 +5,7 @@
 //! core, the setup program, the MCP launcher (seat gate2twin's, first) and the link program (Integration 16, seat
 //! relsmoke's alpha blocker). The writer is version_resource.rs, shared with car-host, car-legacy and the other
 //! edition's crates; read back from the built programs by tests/mcp_launcher_image.rs and, through Windows' own reader,
-//! tests/test_rust_version_resources.py, tests/test_rust_launcher_twins.py and build/rust_smoke_archive.py.
+//! tests/test_rust_version_resources.py, tests/test_rust_launcher_twins.py and scripts/build/rust_smoke_archive.py.
 use std::path::PathBuf;
 
 include!("version_resource.rs");

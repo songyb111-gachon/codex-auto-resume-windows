@@ -4,7 +4,7 @@ The release run's build job used to pack the Python archive with scripts/build/m
 core, so the job builds both Rust workspaces as rust.yml's package job does (the pinned toolchain, tools/rustflags.sh
 release, --locked), packs both editions with scripts/build/rust_release.py and their one-file setup programs with it, holds both to
 tests/data/rust_release_budget.json, and proves them with scripts/build/rust_edition_audit.py ((e)'s rebuild and (h) included) and
-build/rust_legacy_bootstraps.py. The archives keep the names, folder and sidecars the publish job reads.
+scripts/build/rust_legacy_bootstraps.py. The archives keep the names, folder and sidecars the publish job reads.
 
 The commands stay v0.6.26's (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): make_release.py,
 edition_audit.py and legacy_bootstraps.py, each with --rust, which hands the rest of its line to the rust_*.py module beside

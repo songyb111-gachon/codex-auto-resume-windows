@@ -218,7 +218,7 @@ class WorkflowTests(unittest.TestCase):
         self.text = WORKFLOW.read_text(encoding="utf-8")
 
     def test_the_build_reads_the_title_from_the_changelog_beside_the_notes(self):
-        self.assertRegex(self.text, r'python build/release_notes\.py "\$env:VERSION" --title --output '
+        self.assertRegex(self.text, r'python scripts/build/release_notes\.py "\$env:VERSION" --title --output '
                                     r'build/dist/release-title\.txt')
         self.assertIn('--output build/dist/release-notes.md', self.text)
 

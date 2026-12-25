@@ -184,7 +184,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", build)
 
     def test_dev_runs_the_same_scan_on_the_package_job(self):
-        self.assertEqual(len(re.findall(r"run: python build/defender_scan\.py --dist build/dist/rust\n", self.text("rust.yml"))), 1)
+        self.assertEqual(len(re.findall(r"run: python scripts/build/defender_scan\.py --dist build/dist/rust\n", self.text("rust.yml"))), 1)
 
 
 if __name__ == "__main__":

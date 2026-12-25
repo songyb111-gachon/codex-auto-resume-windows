@@ -14,7 +14,7 @@
 //
 // Every JSON value arrives as Json.Parse gives it (src/gui/WindowJson.cs): an object is a Dictionary<string, object>.
 // This file is not part of the settings window: it is compiled by tests/test_host_contract.py alone and, from S6.2b,
-// into the host through gui/host.sources.
+// into the host through src/gui/host.sources.
 using System.Collections.Generic;
 
 namespace CodexAutoResume

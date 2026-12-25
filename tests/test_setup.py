@@ -1,4 +1,4 @@
-"""The one-file installers: scripts/build/make_setup.py and build/setup/Setup.cs.
+"""The one-file installers: scripts/build/make_setup.py and src/setup/window/Setup.cs.
 
 Each release ships CodexAutoResume-Setup-v<version>.exe and CodexAutoResume-Advanced-Setup-v<version>.exe: the
 edition's release ZIP, byte for byte, inside a small program that unpacks it into a new folder of its own and

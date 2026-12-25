@@ -7,7 +7,7 @@ The release flow is Python tooling and workflow files, with no Rust behind it, s
 this holds is the port rule for the part that did change: the release notes the script writes with no `--repository` are the
 tag's, byte for byte, for every entry of the tag's changelog (the public repository's links as ever), and the files that carry
 the repository are listed as they changed since the tag. In order: the scope files that differ between the tag and this tree
-(`git diff --stat`), then the notes of every entry of the tag's `docs/CHANGELOG.md` made by the tag's `scripts/build/release_notes.py` and by
+(`git diff --stat`), then the notes of every entry of the tag's `docs/CHANGELOG.md` made by the tag's `build/release_notes.py` and by
 this tree's, compared; then `tests/test_private_release.py` and the modules that read the workflows, standard lane. Exit 0 only when every notes text is equal and the tests pass.
 
 A changed file is listed, not judged: the comparison and the tests say whether the flow still equals it.
@@ -23,7 +23,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCOPE = [".github/workflows", "scripts/build/release_notes.py", "scripts/build/make_release.py", "scripts/build/make_setup.py", "scripts/release.json",
+SCOPE = [".github/workflows", "build", "scripts/build/release_notes.py", "scripts/build/make_release.py", "scripts/build/make_setup.py", "scripts/release.json",
          "scripts/bootstrap.ps1"]
 MODULES = ["test_private_release", "test_release_notes_bound", "test_build_tooling_audit", "test_workflow_privilege",
            "test_convergence"]
@@ -35,9 +35,9 @@ def git(*args):
                           creationflags=NO_WINDOW)
 
 
-def notes_function(source: str):
-    """`notes` of a scripts/build/release_notes.py's text, run as the file it was (its imports and its root are this tree's build/ folder)."""
-    path = ROOT / "scripts" / "build" / "release_notes.py"
+def notes_function(source: str, folder: str = "scripts/build"):
+    """`notes` of a release_notes.py's text, run as the file it was in `folder` (its root is this tree, its imports this tree's tools)."""
+    path = ROOT / folder / "release_notes.py"
     namespace = {"__name__": "release_notes_compared", "__file__": str(path)}
     exec(compile(source, str(path), "exec"), namespace)
     return namespace["notes"]
@@ -70,10 +70,10 @@ def main(argv=None) -> int:
     old_script = git("show", "%s:build/release_notes.py" % tag)
     old_log = git("show", "%s:docs/CHANGELOG.md" % tag)
     if old_script.returncode != 0 or old_log.returncode != 0:
-        print("%s has no scripts/build/release_notes.py or docs/CHANGELOG.md: %s" % (tag, (old_script.stderr or old_log.stderr).strip()))
+        print("%s has no build/release_notes.py or docs/CHANGELOG.md: %s" % (tag, (old_script.stderr or old_log.stderr).strip()))
         return 2
     sys.path[:0] = [str(ROOT / "scripts" / "build")]
-    old = notes_function(old_script.stdout)
+    old = notes_function(old_script.stdout, "build")
     new = notes_function((ROOT / "scripts" / "build" / "release_notes.py").read_text(encoding="utf-8"))
     versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)" + chr(92) + "b", old_log.stdout)
     results = {version: (made(old, old_log.stdout, version), made(new, old_log.stdout, version)) for version in versions}

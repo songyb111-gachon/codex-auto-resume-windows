@@ -7418,7 +7418,7 @@ the harness rebuilt each time; the others by reverse-applying the fix):
 
 * **S7.3d2 / the integration**: car-adv `surfaces::World.windows_languages` -> `car_platform::languages::preferred_ui_languages`
   (`pub fn preferred_ui_languages() -> Vec<String>`; the algorithm `pub fn preferred_from(ask: Ask) -> Vec<String>`), then
-  widen tests/test_rust_windows_languages.py's `CRATES` to advanced/rust. Merging with portfixa: courier/api.rs,
+  widen tests/test_rust_windows_languages.py's `CRATES` to src/advanced/rust. Merging with portfixa: courier/api.rs,
   engine/updatecheck.rs (`thread_start` only) and hook/handler.rs carry this seat's thread starts (rustfmt re-indented the
   bodies); keep both sides, and the starts deep (test_rust_deep_threads names any ordinary one).
 * **P5 / the next installer seat**: b3 :138, exactly as written above.
@@ -24795,7 +24795,7 @@ pair's reference standard; the standard stand-in taking thread/queue/add; the gu
 the words read by the code page.
 
 For the 24-hour pair: `python -X utf8 tests/rustdiff/soak.py --edition advanced --engine rust --paired --hours 24 --report-dir <folder
-outside the repository>`, after `cargo build --release --locked -p car-adv-host` and `-p car-adv-bin` in advanced/rust.
+outside the repository>`, after `cargo build --release --locked -p car-adv-host` and `-p car-adv-bin` in src/advanced/rust.
 
 ## Seat memdiag: what the watcher host's C# side kept (branch `car-v0627-memdiag`, from dev `3c2457b24`, 2026-12-16)
 

@@ -9,7 +9,7 @@
 // reads them. It starts the installer through Setup.cs alone, and once it has finished, if the person left
 // "Open the Dashboard" on, the Dashboard of the installation it has just made, by its full path.
 //
-// C# 5 only: compiled by the in-box csc with Setup.cs (build/make_setup.py).
+// C# 5 only: compiled by the in-box csc with Setup.cs (scripts/build/make_setup.py).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -78,7 +78,7 @@ namespace CodexAutoResumeSetup
                 }, arguments, font);
             // In front when it opens: a window this program relaunched outside another app's view is created by the
             // shell or the WMI service, which do not give it the foreground (HostApp.Relaunch). Not a window
-            // build/capture_window.ps1 started, which stays where it opened - the capture refuses a picture whose caption
+            // scripts/build/capture_window.ps1 started, which stays where it opened - the capture refuses a picture whose caption
             // is active (2026-10-20, the install motion's still) - as the Dashboard's reopen does (SettingsApp).
             if (Soft.StillReady == null) HostApp.BringToFront(window);
             Application.Run(window);
@@ -92,7 +92,7 @@ namespace CodexAutoResumeSetup
         /// sign-in (GetDpiForSystem) on every monitor - the manifest says per-monitor v2, so Windows never stretches it -
         /// twice too big on a 100% monitor beside a 200% laptop, half size the other way, and too small on a screen whose
         /// scaling was raised without signing out. Now as the uninstall window (src/gui/SettingsRemove.cs Look) and the
-        /// installer's pictures at a pinned scale (build/motion/InstallerRender.cs) are drawn: every size at that scale,
+        /// installer's pictures at a pinned scale (scripts/build/motion/InstallerRender.cs) are drawn: every size at that scale,
         /// the fonts in points that much larger than Windows makes them (FontFactor).
         internal static Font AdoptScale(double monitor, double read, Size work)
         {
@@ -264,7 +264,7 @@ namespace CodexAutoResume
         internal static double DisplayScale { get { return displayScale; } }
 
         /// How much larger the controls' steps in points are drawn than Windows draws points (SettingsForm.FontFactor in
-        /// src/gui/SettingsApp.cs): 1, but in a picture drawn at a pinned scale (build/motion/InstallerRender.cs, v0.6.20).
+        /// src/gui/SettingsApp.cs): 1, but in a picture drawn at a pinned scale (scripts/build/motion/InstallerRender.cs, v0.6.20).
         internal static float FontFactor = 1f;
 
         /// Whether this is such a picture (SettingsForm.RenderPinned in src/gui/WindowRender.cs): never in the setup program.
@@ -526,7 +526,7 @@ namespace CodexAutoResume
         }
 
         // The pages, then a finish of each kind. Added one by one: a constant array would give the program a class
-        // with a random name (build/normalize_pe.py).
+        // with a random name (scripts/build/normalize_pe.py).
         private static List<int> Endings()
         {
             var endings = new List<int>();

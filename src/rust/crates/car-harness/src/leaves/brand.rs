@@ -1,6 +1,6 @@
 //! car-brand's calls: the palette and its arithmetic, the scale and the designs, the motion curve, the shadows, the
 //! check box, the status light, the mark's rasteriser, the corner's shape, the special days, the icon's motion, the
-//! panel's CSS and gui/Brand.cs.
+//! panel's CSS and src/gui/Brand.cs.
 //!
 //! A theme, a design or a state the Python compares with `==` and finds nothing for may be any value; one it looks
 //! up in a dict raises TypeError when it cannot be hashed. Both are read here as Python reads them.

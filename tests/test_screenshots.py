@@ -182,7 +182,7 @@ class ManifestTests(unittest.TestCase):
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_EDITION"}
         environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
         code = ("import json, sys; sys.path.insert(0, %r); import make_screenshots as m; "
-                "inputs = m.render_inputs(); print(); print(json.dumps(inputs))" % str(ROOT / "build"))
+                "inputs = m.render_inputs(); print(); print(json.dumps(inputs))" % str(ROOT / "scripts" / "build"))
         done = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, cwd=str(ROOT),
                               env=environment, timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-3000:])
@@ -2688,7 +2688,7 @@ class FasterRunTests(unittest.TestCase):
         with patch.object(g, "WINDOW_TURNS", name), patch.object(g, "WINDOWS_AT_ONCE", count):
             try:
                 for _turn in range(count):
-                    holder = subprocess.Popen([sys.executable, "-c", takes, str(ROOT / "build"), name, str(count)],
+                    holder = subprocess.Popen([sys.executable, "-c", takes, str(ROOT / "scripts" / "build"), name, str(count)],
                                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace",
                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                     holders.append(holder)
@@ -2767,7 +2767,7 @@ class FasterRunTests(unittest.TestCase):
                % waits)
         with tempfile.TemporaryDirectory() as scratch:
             marks = Path(scratch)
-            generator_run = subprocess.Popen([sys.executable, "-c", run, str(ROOT / "build"), str(marks)],
+            generator_run = subprocess.Popen([sys.executable, "-c", run, str(ROOT / "scripts" / "build"), str(marks)],
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:

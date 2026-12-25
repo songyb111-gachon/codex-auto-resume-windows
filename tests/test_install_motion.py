@@ -1,4 +1,4 @@
-"""The install motion pictures' plans (build/motion/install-*.json) and their generator (scripts/build/make_install_motion.py).
+"""The install motion pictures' plans (scripts/build/motion/install-*.json) and their generator (scripts/build/make_install_motion.py).
 
 A plan says, on one clock, what a person does in the setup program's window and what the installer prints: these hold
 its shape and pacing to the README motion's rhythm, its pages to a first installation's in the window's order, its

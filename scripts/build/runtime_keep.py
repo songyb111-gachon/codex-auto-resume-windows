@@ -3,7 +3,7 @@
     python scripts/build/runtime_keep.py <python-X.Y.Z-embed-amd64.zip> --python X.Y.Z --sha256 <digest> --out <file>
 
 Not shipped, and never run by a build: a person runs it on the day the bundled Python moves (docs/DEVELOPMENT.md says what
-else changes that day), reads what it prints and copies its file over build/runtime_keep.json. It writes only --out.
+else changes that day), reads what it prints and copies its file over scripts/build/runtime_keep.json. It writes only --out.
 
 What it can decide, it decides from the runtime itself:
   files     the committed list, each pythonXY name renamed for this version;

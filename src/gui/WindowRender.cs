@@ -13,7 +13,7 @@
 // itself into a bitmap; only what changed since the frame before is written. v0.6.26 (audit-apng M3-M7): the row menu,
 // a drop-down's list and a dialog fade in at the frame's moment of their opening, the menu and the list fade out, a
 // drop-down with its list open looks open, and Retry now's answer is taken as the window takes it. v0.6.26 (audit-apng
-// M6): a frame that carries its moment on the picture's clock (`moment`, build/motion_window.frame_state) is drawn with
+// M6): a frame that carries its moment on the picture's clock (`moment`, scripts/build/motion_window.frame_state) is drawn with
 // every glide at that moment - a control's hover and press, the current tab, the busy look, the light's colour - each
 // begun by the control's own change at the frame it began at and drawn at each frame after on the picture's clock
 // (Transition.RenderMs), never the wall clock's.
@@ -400,8 +400,8 @@ namespace CodexAutoResume
         private string renderComboField;
 
         /// v0.6.22: how far the window's clock has gone on from the moment it is told it is (Soft.StillNow), in seconds:
-        /// the frame's `clock` (build/motion_window.frame_state - the last tick of the window's own one-second clock at
-        /// or before the frame's moment on the picture's clock, build/motion_plan.clock_at). Every countdown and age the
+        /// the frame's `clock` (scripts/build/motion_window.frame_state - the last tick of the window's own one-second clock at
+        /// or before the frame's moment on the picture's clock, scripts/build/motion_plan.clock_at). Every countdown and age the
         /// window works out from now (Now) is read that much later, so they move on as the picture plays; a frame without
         /// one, and every window a person opens, is at the pinned moment itself. Set only here.
         private static double renderClock;
@@ -474,7 +474,7 @@ namespace CodexAutoResume
         /// v0.6.24: the light's sweep `ms` into it - as the window opens and as the light turns on (SweepLight, and Shown for
         /// the opening's) - and the line under the headline coming in as it ends (AsideLabel.Arrive(AsideAfterMs)): each drawn
         /// by its own painter at that moment (HaloDot.StillSweepMs, AsideLabel.ArriveAt), for a frame `sweep` ms after the
-        /// sweep began (build/motion_window.frame_state); -1 - no sweep - for every other frame. The window's own sweep never
+        /// sweep began (scripts/build/motion_window.frame_state); -1 - no sweep - for every other frame. The window's own sweep never
         /// plays in a render (LightSweepsShown).
         private void RenderSweep(double ms)
         {

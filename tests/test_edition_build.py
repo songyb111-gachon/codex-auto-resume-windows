@@ -313,7 +313,7 @@ class WindowBuildScriptTests(unittest.TestCase):
         self.assertIn("if ($Edition -eq 'advanced') { $Out = Join-Path $Out 'advanced' }", self.script)
         self.assertEqual(builder.BUILT / "advanced", ROOT / "build" / "advanced")
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-        self.assertIn("build/advanced/", ignored)
+        self.assertIn("/build/", ignored)
 
     def test_it_compiles_no_launcher_and_places_cargos_since_the_rust_core(self):
         """v0.6.27: the MCP launcher is car-bin's Rust one (D18), so make_gui.ps1 compiles the window (and the host) alone;

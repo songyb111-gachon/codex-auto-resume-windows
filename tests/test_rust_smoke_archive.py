@@ -32,7 +32,7 @@ from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
+BUILD = ROOT / "scripts" / "build"
 SCRIPT = BUILD / "rust_smoke_archive.py"
 if str(BUILD) not in sys.path:
     sys.path.insert(0, str(BUILD))

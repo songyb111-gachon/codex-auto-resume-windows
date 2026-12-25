@@ -17,7 +17,7 @@ __pycache__/
 venv/
 env/
 
-# Release build products, regenerated from source by scripts/build/make_release.py and build/make_gui.ps1.
+# Release build products, regenerated from source by scripts/build/make_release.py and scripts/build/make_gui.ps1.
 /build/
 
 # Scratch work from other local sessions.

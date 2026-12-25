@@ -14,7 +14,7 @@ import zipfile
 import languages
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD = ROOT / "build"
+BUILD = ROOT / "scripts" / "build"
 
 
 def load(name):

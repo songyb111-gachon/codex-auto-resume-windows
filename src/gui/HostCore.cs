@@ -23,7 +23,7 @@
 //
 // The DLL is loaded by full path from the host's own folder before any import binds (P6-DESIGN 1.6, the host's Main,
 // S6.2b); these imports then resolve to that module. This file is not part of the settings window: it is compiled by
-// tests/test_host_contract.py alone and, from S6.2b, into the host through gui/host.sources.
+// tests/test_host_contract.py alone and, from S6.2b, into the host through src/gui/host.sources.
 using System;
 using System.Runtime.InteropServices;
 using System.Text;

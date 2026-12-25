@@ -1,4 +1,4 @@
-"""The winget manifests of both editions: build/winget_manifests.py.
+"""The winget manifests of both editions: scripts/build/winget_manifests.py.
 
 It writes the multi-file manifest the maintainer submits to microsoft/winget-pkgs - version, installer, the en-US
 default locale and a ko-KR locale - for the standard and the advanced edition. Held here, against a sample
@@ -278,7 +278,7 @@ class InstallerPointTests(Made):
             self.assertFalse(data.startswith(b"\xef\xbb\xbf"))
             self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
             text = data.decode("utf-8")
-            self.assertTrue(text.startswith("# Created using build/winget_manifests.py\r\n"))
+            self.assertTrue(text.startswith("# Created using scripts/build/winget_manifests.py\r\n"))
             self.assertIn("# yaml-language-server: $schema=https://aka.ms/winget-manifest.", text)
             for line in text.split("\r\n"):
                 if line and not line.startswith(("#", "- ")) and ":" in line and not line.endswith(":"):

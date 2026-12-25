@@ -6,7 +6,7 @@
 // card_shadows, card_radius), stamp_shadows with its kept images, cut_card, _over, still_pad and card_still (offscreen, for
 // the pictures and the tests), update (one UpdateLayeredWindowIndirect, only the dirty rows) and CardLayers (the shadow
 // window and the card window's pushes, stands and shows). The window's side of it (PopupCard: _redraw, _push, _plain and
-// the plain window's corner, frame and class shadow) is the popup window's, gui/PopupWindow.cs.
+// the plain window's corner, frame and class shadow) is the popup window's, src/gui/PopupWindow.cs.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

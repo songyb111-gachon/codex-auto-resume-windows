@@ -321,7 +321,7 @@ compiler, the same Python build and, from v0.6.27, the same Rust toolchain and M
 the same source produces the same archive, byte for
 byte, and a rebuild of a tag can be compared with the published digest. How far that has
 been verified is set out below. It applies only to a tag whose source contains
-`scripts/build/normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
+`normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
 relies on:
 
 - **The executables.** The in-box C# compiler has no `/deterministic` switch, and two builds
@@ -369,7 +369,7 @@ compiler, which is why `make_gui.ps1` prints it, and on the Python that writes t
 
 ### Rebuilding a tag and comparing digests
 
-For a tag whose source contains `scripts/build/normalize_pe.py`, start from a fresh clone, so
+For a tag whose source contains `normalize_pe.py`, start from a fresh clone, so
 `.gitattributes` decides the line endings rather than an old checkout, and build with the
 Python line that tag's release workflow used - 3.14 from v0.6.19-beta.3 on, 3.13 before it. For
 v0.6.27 or later, build the two Rust workspaces first and the archives with `--rust`, as
@@ -380,8 +380,8 @@ show; for an older tag:
 ```powershell
 git clone --branch v<version> --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-python scripts/build/make_release.py
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+python build/make_release.py
 Get-Content .\build\dist\CodexAutoResume-v<version>-win-x64.zip.sha256
 ```
 
@@ -393,7 +393,7 @@ and compare the files inside the two archives;
 [`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)
 has a snippet that does that without extracting either. If every file matches and the
 archive digest still differs, look at the Python and zlib that wrote the archive. A tag
-whose source has no `scripts/build/normalize_pe.py` predates all of this - that is every release
+whose source has no `normalize_pe.py` predates all of this - that is every release
 from v0.5.0 through v0.5.7 - and its executables will not match.
 
 ### After a release is published: pin its digest
@@ -1026,6 +1026,25 @@ To read it by release instead:
 - for every release, including the older ones, the changelog entry links the commits it
   contains, and `git log --oneline v0.6.3..v0.6.4` shows the same range in a clone;
 - `git tag` lists the releases themselves.
+
+The sources stood in other folders up to v0.6.29-beta.2, and a tag keeps them where they were:
+
+| Up to v0.6.29-beta.2 | Since |
+| --- | --- |
+| `gui/` | `src/gui/` |
+| `rust/` | `src/rust/` |
+| `advanced/` | `src/advanced/` |
+| `build/` | `scripts/build/` |
+| `build/setup/` | `src/setup/window/` |
+| `build/install/` | `src/setup/python/` |
+| `build/rust_install/` | `src/setup/rust/` |
+
+The records `rust/*.md` are in `docs/rust/`. Commits that only rename did it, so `git log --follow <file>` and `git blame`
+read through the move. `scripts/build/older_layout.py` is what the tools and tests use to find a file in an older tag.
+
+Three files keep the address installed copies fetch them from on `main`, and never move:
+`advanced/compat/codex_compat_advanced.json`, `scripts/bootstrap.ps1` and `scripts/release.json`. The folder `build/` holds
+only what a build writes, and Git ignores it.
 
 Nothing about the history is rewritten to make it shorter: the published tags, the digests
 pinned beside them and anybody's existing clone all point at these commits.

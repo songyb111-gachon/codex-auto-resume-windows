@@ -47,9 +47,9 @@ pub fn project_root() -> PathBuf {
 }
 
 /// [`project_root`] for the program at `exe`. A program built in a source tree's cargo workspace
-/// (`<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
+/// (`<tree>\src\rust\target\...` or `<tree>\src\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
 /// package) answers `<tree>`, as v0.6.26's `config.PROJECT_ROOT` was the source tree there: its version is the tree's
-/// manifest, never "unknown", and its advanced package is found in `<tree>\advanced\src` ([`package_src`]) - seat
+/// manifest, never "unknown", and its advanced package is found in `<tree>\src\advanced\src` ([`package_src`]) - seat
 /// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `src\advanced\rust\target\release` found no plug and
 /// recorded `product_version` "unknown". Every other program answers its folder's parent, as before.
 pub fn project_root_of(exe: &Path) -> PathBuf {

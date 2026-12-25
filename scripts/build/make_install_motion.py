@@ -36,7 +36,7 @@ M9 - before, the key named a still that never existed and both pictures were fra
 (scripts/build/motion_apng.py), and recorded with what they were made from in assets/install-motion.json.
 
 Before any picture the window is held to the stills (FIDELITY: the Welcome page of a first installation): the client
-area drawn offscreen must be the still's (build/motion_fidelity.compare). A still that fails stops the run; with no
+area drawn offscreen must be the still's (scripts/build/motion_fidelity.compare). A still that fails stops the run; with no
 still at all there is no frame to put the window in, and only `--client-only` draws (a proof, never the documentation's
 picture). Since v0.6.20 the still is drawn too, offscreen (`--still`): the Welcome page at the pinned scale - the whole
 window, its caption its own since v0.6.24 - with its corners cut as scripts/build/capture_window.ps1 cuts them - the captured

@@ -1,6 +1,6 @@
 """The README's notification card and tray popup stand side by side, each over a taskbar strip: the strips look one height.
 
-Both motion plans draw the strip the same height in pixels (build/motion/card-*.json and popup-*.json, "taskbar" "height"),
+Both motion plans draw the strip the same height in pixels (scripts/build/motion/card-*.json and popup-*.json, "taskbar" "height"),
 but the two pictures are not the same width, and the README shows each at a width of its own. The card was shown at half its
 pixels and the popup at less, so the popup's strip looked thinner than the card's beside it (the maintainer, 2026-12-14). The
 strip each <img> shows is the plan's height scaled by the shown width over the picture's width; the two must agree.

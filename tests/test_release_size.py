@@ -186,7 +186,7 @@ class TrimTests(unittest.TestCase):
         make = builder()
         make.ROOT = self.work / "root"
         make.PYTHON_VERSION, make.PYTHON_SHA256 = "9.9.9", "ab" * 32
-        (make.ROOT / "build").mkdir(parents=True, exist_ok=True)
+        (make.ROOT / "scripts" / "build").mkdir(parents=True, exist_ok=True)
         (make.ROOT / "scripts" / "build" / "runtime_keep.json").write_text(json.dumps(keep), encoding="utf-8")
         return make
 
@@ -352,7 +352,7 @@ class TrimmedCheckBuildTests(unittest.TestCase):
         (src / "car_app" / "__init__.py").write_text("import json\n", encoding="utf-8")
         (self.stage / "payload" / "app" / "scripts").mkdir()
         root = self.work / "root"
-        (root / "build").mkdir(parents=True)
+        (root / "scripts" / "build").mkdir(parents=True)
         shutil.copyfile(ROOT / "scripts" / "build" / "runtime_check.py", root / "scripts" / "build" / "runtime_check.py")
         (root / "scripts" / "build" / "smoke_archive.py").write_text("import json\n", encoding="utf-8")
         (root / "scripts" / "build" / "runtime_keep.json").write_text(json.dumps(

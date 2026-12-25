@@ -141,10 +141,10 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         log = self._git("show", "%s:docs/CHANGELOG.md" % self.TAG)
         if script.returncode != 0 or log.returncode != 0:
             self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
-        # The tag's script, run as the file it was: its imports and its root are this tree's build/ folder.
-        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "scripts" / "build" / "release_notes.py")}
+        # The tag's script, run as the file it was, in build/: its root is this tree, its imports this tree's tools.
+        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
-        exec(compile(script.stdout, str(ROOT / "scripts" / "build" / "release_notes.py"), "exec"), namespace)
+        exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
         current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
         self.assertGreater(len(versions), 50)

@@ -70,7 +70,7 @@ v0.6.10까지의 릴리스에는 표준판 압축 파일만 있습니다.
 `scripts/release.json`은 설치 마법사가 아니라 압축 파일의 다이제스트를 고정하므로, 압축 파일 목록의
 3단계에 해당하는 것은 여기에 없습니다. 설치 마법사를 그 고정값에 이어 주는 것은 그 안에 담긴 압축
 파일입니다. 그 태그를 체크아웃하고, 공개된 압축 파일과 설치 마법사, 설치 마법사의 `.sha256`을 `build/dist`에 둔 채
-`python scripts/build/make_setup.py --check`를 실행하면, 설치 마법사에서 압축 파일을 꺼내 옆의 압축 파일과 바이트
+`python scripts/build/make_setup.py --check`(태그에 `scripts/build/`가 없다면 `build/make_setup.py`)를 실행하면, 설치 마법사에서 압축 파일을 꺼내 옆의 압축 파일과 바이트
 단위로 비교하고, 그 압축 파일로 설치 마법사를 다시 빌드해 둘을 비교합니다
 ([릴리스를 직접 다시 빌드하기](#릴리스를-직접-다시-빌드하기) 참고). 그러고 나면 압축 파일 자신의
 다이제스트가 3단계에서 비교하는 바로 그 값입니다. 고급판의 두 파일이라면 `--edition advanced`를 붙입니다.
@@ -197,7 +197,7 @@ v0.5.0과 v0.5.1은 `sha256` 고정 표보다 먼저 나왔으므로 항목이 �
 | 릴리스 페이지의 다이제스트 | 같은 것. 다만 워크플로가 아니라 GitHub가 계산한 값입니다. | 같습니다. |
 | `main`의 `release.json`에 고정된 다이제스트 | 공개 후 관리자가 기록한 바로 그 파일이라는 것. 릴리스 파일이 아니라 저장소 이력 속의 커밋이라는 별도의 경로로 기록됩니다. 바꾸려면 `main`에 커밋이 하나 더 필요하고, 쓰기 권한이 있는 누군가가 force-push로 이력을 다시 쓰지 않는 한 그 커밋은 이력에 보입니다. `main`은 force push와 삭제를 거부하지만(2026-10-10부터의 저장소 규칙 집합) 관리자가 그것을 풀 수는 있고, 그러면 이력이 아니라 저장소 설정에 보입니다. | 그 파일이 태그된 소스에서 빌드되었다는 것. 관리자는 공개된 파일에서 다이제스트를 가져왔습니다. |
 | 4단계의 옵션을 붙인 `gh attestation verify` | 이 저장소에서 그 태그에 대해 실행된 릴리스 워크플로가 그 파일을 빌드했다는 것. 태그 push로 공개된 압축 파일이라면 attestation에 적힌 커밋에서 빌드되었습니다. 예전의 단일 작업 워크플로는 태그에 대해 수동으로 실행해, `plugin.json`에 그 버전이 적힌 다른 ref를 빌드한 경우에도 공개할 수 있었고, 어떤 이벤트가 그 실행을 시작했는지는 attestation에 기록됩니다. | 그 커밋에 원하는 내용이 들어 있는지. |
-| 직접 다시 빌드하기 | 태그에 `scripts/build/normalize_pe.py`가 들어 있는 릴리스라면, 그 바이트가 태그된 소스에서 나온다는 것. | v0.5.0부터 여덟 개 릴리스에는 어느 것에도 쓸 수 없습니다. 그 태그 중 어디에도 그 파일이 없기 때문입니다. 아래의 [한계](#다시-빌드해서-지금-알-수-있는-것과-없는-것)를 보세요. |
+| 직접 다시 빌드하기 | 태그에 `normalize_pe.py`가 들어 있는 릴리스라면, 그 바이트가 태그된 소스에서 나온다는 것. | v0.5.0부터 여덟 개 릴리스에는 어느 것에도 쓸 수 없습니다. 그 태그 중 어디에도 그 파일이 없기 때문입니다. 아래의 [한계](#다시-빌드해서-지금-알-수-있는-것과-없는-것)를 보세요. |
 
 ## 플러그인 경로가 대신 확인하는 것
 
@@ -290,14 +290,17 @@ v0.6.3은 기본값 하나를 일부러 바꿉니다. 작업을 이어 가려고
 
 ## 릴리스를 직접 다시 빌드하기
 
-다시 빌드하기는 공개된 압축 파일을 그 태그의 소스가 만들어 내는 것과 비교합니다. 일치할 수 있는 것은 태그에 `scripts/build/normalize_pe.py`가 들어 있는
-릴리스뿐이고, v0.5.0부터 여덟 개 릴리스 중에는 그런 것이 없습니다. 재현 가능한 빌드 - `scripts/build/normalize_pe.py`, CRLF 체크아웃, 릴리스
+다시 빌드하기는 공개된 압축 파일을 그 태그의 소스가 만들어 내는 것과 비교합니다. 일치할 수 있는 것은 태그에 `normalize_pe.py`가 들어 있는
+릴리스뿐이고, v0.5.0부터 여덟 개 릴리스 중에는 그런 것이 없습니다. 재현 가능한 빌드 - `normalize_pe.py`, CRLF 체크아웃, 릴리스
 워크플로의 두 번째 빌드 - 는 v0.6.0에서 새로 들어왔습니다. v0.5.0부터 v0.5.7까지 여덟 개
 릴리스의 모든 압축 파일은 예전의 단일 작업(job) 릴리스 워크플로가 빌드했습니다. 그 워크플로는 action을 고정된 커밋이 아니라 움직이는 태그로 참조했고, 그 실행
 파일에는 어떤 재빌드로도 재현되지 않는 빌드 시각과 무작위 GUID가 찍혀 있습니다. 그런 릴리스에는 위의 다이제스트 확인이 적용되고, attestation 확인은
 v0.5.4부터 적용됩니다(v0.5.0과 v0.5.1에는 고정된 다이제스트가 없습니다).
 
-태그에 `scripts/build/normalize_pe.py`가 있는 릴리스라면 다음이 필요합니다. v0.6.26 이후로는 제품을 Rust로도
+빌드 도구는 `scripts/build/`에, Rust 작업 공간은 `src/rust/`와 `src/advanced/rust/`에 있습니다. `scripts/build/` 폴더가
+없는 태그는 폴더를 옮기기 전의 것이라, 도구는 `build/`에, 작업 공간은 `rust/`와 `advanced/rust/`에 있습니다.
+
+태그에 `normalize_pe.py`가 있는 릴리스라면 다음이 필요합니다. v0.6.26 이후로는 제품을 Rust로도
 빌드하므로, 그런 릴리스를 다시 빌드하려면 [v0.6.26보다 나중 릴리스 다시 빌드하기](#v0626보다-나중-릴리스-다시-빌드하기)에
 적은 것도 필요합니다.
 
@@ -307,7 +310,7 @@ v0.5.4부터 적용됩니다(v0.5.0과 v0.5.1에는 고정된 다이제스트가
 - Git.
 - `PATH`에 있는 Python. 빌드는 Python 3.13 이상에서 되지만, 다이제스트를 비교하려면 그 태그의
   릴리스 워크플로가 쓴 계열의 Python을 쓰세요(v0.6.19-beta.3부터는 3.14, 그보다 앞선 태그는 3.13).
-  압축 파일은 `scripts/build/make_release.py`를 실행하는 Python의 `zipfile`과 `zlib` 모듈이 쓰는데,
+  압축 파일은 `make_release.py`를 실행하는 Python의 `zipfile`과 `zlib` 모듈이 쓰는데,
   Windows에서 Python 3.14 이상은 다른 zlib 구현(zlib-ng)을 쓰므로, 3.13으로 한 빌드와 3.14로 한 빌드는
   똑같은 파일들로 서로 다른 압축 파일을 만듭니다.
   `python -c "import zlib; print(zlib.ZLIB_RUNTIME_VERSION)"`는 사용 중인 Python의 zlib를 출력합니다.
@@ -315,8 +318,8 @@ v0.5.4부터 적용됩니다(v0.5.0과 v0.5.1에는 고정된 다이제스트가
   적습니다(지금의 워크플로는 3.14.10). 다이제스트를 비교할 때는 그 버전을 쓰세요.
 
 관리자 권한은 필요하지 않습니다. v0.6.26까지 빌드는 함께 넣을 embeddable Python을 python.org에서 내려받고, 그
-SHA-256이 `scripts/build/make_release.py`에 적힌 값과 다르면 거부합니다. 이어서 그 사본에서 제품이 쓰지 않는 것을
-`scripts/build/runtime_keep.json`의 목록대로 덜어 내고, 남은 것으로는 준비된 코드의 모듈을 하나라도 불러올 수 없으면 멈춥니다.
+SHA-256이 `build/make_release.py`에 적힌 값과 다르면 거부합니다. 이어서 그 사본에서 제품이 쓰지 않는 것을
+`build/runtime_keep.json`의 목록대로 덜어 내고, 남은 것으로는 준비된 코드의 모듈을 하나라도 불러올 수 없으면 멈춥니다.
 그래서 그런 압축 파일에 든 `python.exe`, `pythonw.exe`와 DLL은 python.org의 파일 그대로이고, 표준 라이브러리 ZIP은
 python.org의 것보다 모듈이 적으며 다시 압축된 것입니다.
 
@@ -328,7 +331,7 @@ v0.6.26 이후의 릴리스 압축 파일은 Rust 모양의 것입니다(`script
 Python 인터프리터는 더는 내려받지도 함께 넣지도 않습니다. 위에 적은 것 말고도 다음이 필요합니다.
 
 - rustup. 작업 공간마다 `rust-toolchain.toml`이 도구 모음(Rust 1.100.0, 대상 `x86_64-pc-windows-msvc`)을 고정하며,
-  릴리스 워크플로처럼 `rust\`와 `src\advanced\rust\`에서 `rustup toolchain install`을 실행하면 설치됩니다.
+  릴리스 워크플로처럼 `src\rust\`와 `src\advanced\rust\`에서 `rustup toolchain install`을 실행하면 설치됩니다.
 - Microsoft C++ 빌드 도구(MSVC). Rust의 Windows 대상은 그 `link.exe`로 링크합니다. 설치에는 관리자 권한이 필요할
   수 있지만 빌드에는 필요하지 않습니다. MSVC 링커 빌드가 다르면 바이트도 다르므로, 다이제스트를 비교하려면 태그를
   빌드할 때 GitHub의 `windows-latest` 이미지에 있던 것이 필요합니다.
@@ -336,6 +339,8 @@ Python 인터프리터는 더는 내려받지도 함께 넣지도 않습니다. 
 
 그런 다음 태그를 새로 clone한 사본에서, 릴리스 워크플로처럼 두 작업 공간을 먼저 빌드하고(`scripts/build/make_gui.ps1`이
 표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓습니다), 이어서 창, 그다음 압축 파일을 빌드합니다.
+
+태그에 `scripts/build/`가 없다면, 두 작업 공간의 폴더에서는 `src/`를, 도구의 경로에서는 `scripts/`를 빼고 씁니다.
 
 ```powershell
 bash -c "cd src/rust && . tools/rustflags.sh release && cargo build --release --locked"
@@ -360,8 +365,8 @@ Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 git clone --branch vX.Y.Z --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
 git rev-parse HEAD
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-python scripts/build/make_release.py
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+python build/make_release.py
 Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 ```
 
@@ -369,28 +374,28 @@ Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 공개된 `.sha256`, 그리고 `main`에 고정된 다이제스트와 같아야 합니다. 같다면 공개된 압축 파일은 정확히
 그 소스가 만들어 내는 것입니다.
 
-설치 마법사를 공개하는 릴리스라면 `scripts/build/make_release.py`는 압축 파일 옆에
+설치 마법사를 공개하는 릴리스라면 `build/make_release.py`는 압축 파일 옆에
 `CodexAutoResume-Setup-vX.Y.Z.exe`도 그 압축 파일을 담아 컴파일해 쓰고, 그 `.sha256`도 따로 씁니다. 이것도
 공개된 것과 같아야 합니다. 대신 공개된 설치 마법사를 공개된 압축 파일과 맞춰 보려면, 둘을 설치 마법사의
-`.sha256`과 함께 `build\dist`에 두고 `python scripts/build/make_setup.py --check`를 실행합니다. 설치 마법사에서 압축
+`.sha256`과 함께 `build\dist`에 두고 `python build/make_setup.py --check`를 실행합니다. 설치 마법사에서 압축
 파일을 꺼내 옆의 압축 파일과 바이트 단위로 비교하고, 설치 마법사를 그 `.sha256`과 비교하고, 그 압축 파일로
 설치 마법사를 다시 빌드해 둘을 비교합니다. 릴리스 워크플로도 공개하기 전에 같은 확인을 합니다.
 
 v0.6.11부터 나온 릴리스의 고급판도 같은 방법으로 비교하되, 고급판의 창과 압축 파일도 빌드합니다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
-python scripts/build/make_release.py --edition advanced
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
+python build/make_release.py --edition advanced
 Get-Content .\build\dist\CodexAutoResume-Advanced-vX.Y.Z-win-x64.zip.sha256
-python scripts/build/edition_audit.py
+python build/edition_audit.py
 ```
 
 마지막 명령은 릴리스 워크플로가 무엇이든 공개하기 전에 실행하는 증명입니다. `build\dist`의 두 압축 파일과 두
-설치 마법사를 읽어, 표준판 쪽에 고급판의 것이 하나도 없다는 것, `src/advanced/`를 지우고 다시 만든 표준판 압축 파일이
+설치 마법사를 읽어, 표준판 쪽에 고급판의 것이 하나도 없다는 것, `advanced/`를 지우고 다시 만든 표준판 압축 파일이
 같은 파일이라는 것, 표준판의 모든 항목이 고급판 압축 파일에 바뀌지 않은 채 들어 있다는 것을 확인합니다. 그러려고
 표준판을 다시 빌드하므로, 릴리스 빌드에 필요한 것이 모두 필요합니다.
 
-`scripts/build/make_gui.ps1`은 사용한 컴파일러(버전이 적힌 `compiler` 줄)와 빌드한 각 실행 파일의 SHA-256을 출력합니다. 저장소 Actions
+`make_gui.ps1`은 사용한 컴파일러(버전이 적힌 `compiler` 줄)와 빌드한 각 실행 파일의 SHA-256을 출력합니다. 저장소 Actions
 탭에 있는 릴리스 실행 로그에도 GitHub가 그 실행의 로그를 보관하는 동안에는 같은 줄이 있습니다. 보관 기간은 저장소의 보존 기간(따로 정하지 않았다면 90일)이고,
 GitHub는 그 로그를 로그인한 사용자에게만 보여 줍니다. 그 로그에서는 실행 파일을 두 번째로 빌드하는 단계가 각각의 다이제스트를 다시 출력합니다. 이것들을 비교하면
 차이가 컴파일된 두 프로그램에 있는지, 다른 곳에 있는지 알 수 있습니다. 이 줄들과 두 번째 빌드는 v0.6.0에서 새로
@@ -402,7 +407,7 @@ GitHub는 그 로그를 로그인한 사용자에게만 보여 줍니다. 그 �
 
 - Windows에 기본 포함된 C# 컴파일러에는 `/deterministic` 스위치가 없습니다. 같은 소스를 두 번 빌드하면,
   측정한 바로는 정확히 두 필드가 다릅니다. PE 헤더의 타임스탬프와, 모듈에 무작위로 찍히는 버전 GUID(MVID)입니다.
-  `scripts/build/normalize_pe.py`가 타임스탬프를 상수로, GUID를 모듈 자신의 내용에서 얻은 값으로 바꿉니다.
+  `normalize_pe.py`가 타임스탬프를 상수로, GUID를 모듈 자신의 내용에서 얻은 값으로 바꿉니다.
   구조 검사를 통과하지 못한 파일, 예를 들어 디버그 디렉터리나 PE 체크섬이 있는 파일은 거부합니다.
   긴 문자열 `switch`가 만들어 내는, 컴파일러가 무작위 GUID로 이름 붙인 클래스가 든 실행 파일도
   거부하므로, 그런 빌드는 다시 빌드해도 맞출 수 없는 바이트를 내놓는 대신 실패합니다.
@@ -440,7 +445,7 @@ clone해 다시 빌드한 압축 파일의 SHA-256이 같았습니다. 안에 �
 그래서 일치하면 강한 증거입니다. 일치하지 않으면 더 살펴볼 이유이지, 변조의 증거는 아닙니다.
 
 - **재현 가능한 빌드 이전의 태그.** v0.5.0부터 여덟 개 릴리스가 모두 여기에 해당합니다. 태그의 소스에
-  `scripts/build/normalize_pe.py`가 없다면 그 실행 파일에는 빌드 시각과 무작위 GUID가 찍혀 있으므로, 다시
+  `normalize_pe.py`가 없다면 그 실행 파일에는 빌드 시각과 무작위 GUID가 찍혀 있으므로, 다시
   빌드해도 일치하지 않습니다.
 - **다른 컴파일러 빌드.** 직접 빌드할 때 출력된 `compiler` 줄을, 로그가 보관되어 있는 동안 릴리스
   실행 로그의 것과 비교하세요. v0.6.26 이후의 릴리스라면 Rust 도구 모음(실행이 출력하는 `rustc -Vv`)과 MSVC 링커도

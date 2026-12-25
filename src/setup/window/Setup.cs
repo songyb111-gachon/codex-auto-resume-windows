@@ -2,7 +2,7 @@
 // the release's ZIP in one file that installs when it is double-clicked, with nothing to unzip first.
 //
 // It carries one thing, its edition's release archive, byte for byte, as a managed resource, with the archive's
-// SHA-256 as a constant beside it (build/make_setup.py compiles both in). When it starts it
+// SHA-256 as a constant beside it (scripts/build/make_setup.py compiles both in). When it starts it
 //   1. takes DLLs from System32 alone, or stops. It is downloaded and started from Downloads, where anything
 //      else downloaded lies too, and Windows looks for a DLL that is not one of its KnownDLLs in a program's own
 //      folder first: codex-compat-reporter 1.4.0 loaded bcrypt, CRYPTSP, CRYPTBASE and profapi from there;
@@ -42,7 +42,7 @@
 // product is on the machine. The window speaks the product's languages, from the catalogs in the archive it
 // carries.
 //
-// C# 5 only: this is compiled by the in-box csc (build/make_setup.py).
+// C# 5 only: this is compiled by the in-box csc (scripts/build/make_setup.py).
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;

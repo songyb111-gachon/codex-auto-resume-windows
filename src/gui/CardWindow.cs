@@ -6,7 +6,7 @@
 // the one renderer (SurfaceRenderer, as _CardRenderer is the popup's: its _halo override draws what the popup's does for
 // every state brand knows and idle grey for any other, which is the popup's own rule, so it is the renderer's here); its
 // two layers are layered windows, or with no windows (`windows` false) the same DIBs offscreen, for the tests and the
-// pictures. The stack that holds the cards, its timer and its window procedure, is gui/CardStack.cs.
+// pictures. The stack that holds the cards, its timer and its window procedure, is src/gui/CardStack.cs.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

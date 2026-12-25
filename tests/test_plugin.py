@@ -1042,7 +1042,7 @@ class PayloadDocumentTests(unittest.TestCase):
         under the same name with the Korean text in it."""
         builder = _load("make_release_payload", ROOT / "scripts" / "build" / "make_release.py")
         for name in builder.APP_FILES:
-            # `.mcp.json` ships under that name and is kept as build/plugin-mcp.json.
+            # `.mcp.json` ships under that name and is kept as scripts/build/plugin-mcp.json.
             self.assertTrue((ROOT / builder.APP_SOURCES.get(name, name)).is_file(), name)
 
     def test_the_payload_ships_no_korean_document(self):

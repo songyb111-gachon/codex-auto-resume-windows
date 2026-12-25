@@ -625,7 +625,7 @@ class PickerFloorTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        sys.path.insert(0, str(released.ROOT / "build"))
+        sys.path.insert(0, str(released.ROOT / "scripts" / "build"))
         import legacy_bootstraps as legacy
         text = (released.ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
         cls.floor = re.search(r"^\$PickFloor = '([^']+)'$", text, re.M).group(1)
@@ -655,7 +655,7 @@ class PickerFloorTests(unittest.TestCase):
         return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
 
     def installer(self, tag):
-        for path in ("src/setup/python/install.ps1", "install/install.ps1"):
+        for path in ("src/setup/python/install.ps1", "build/install/install.ps1", "install/install.ps1"):
             text = self.shown(tag, path)
             if text is not None:
                 return text

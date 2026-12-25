@@ -97,7 +97,7 @@ REQUIRED_APP_FILES = ("src/codex_auto_resume/data/codex_compat.json",
                       # Without these the panel in Codex is an empty white rectangle.
                       "src/codex_auto_resume/mcp/assets/panel.css",
                       "src/codex_auto_resume/mcp/assets/panel.js")
-# Built, not copied from the working tree: see build/make_gui.ps1.
+# Built, not copied from the working tree: see scripts/build/make_gui.ps1.
 GUI_EXE = "CodexAutoResumeSettings.exe"
 # Codex only accepts a plugin MCP command that is a bare executable name or a path
 # inside the plugin, so the launcher ships in the plugin payload and finds the bundled

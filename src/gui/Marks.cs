@@ -380,7 +380,7 @@ namespace CodexAutoResume
 
     /// The notification-area icon's frames at one size, as Brand.Mark carries them (v0.6.5): the mark without its
     /// head, and for each head position the samples its head draws over it - tray.IconFrames' own, written by
-    /// build/make_brand.py. Compose is IconFrames.compose's arithmetic, so a frame here is the icon's frame, pixel for
+    /// scripts/build/make_brand.py. Compose is IconFrames.compose's arithmetic, so a frame here is the icon's frame, pixel for
     /// pixel, and nothing is rendered in the window.
     internal sealed class MarkFrames
     {

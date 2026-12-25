@@ -3,7 +3,7 @@
 It runs from main's own copy of this file, on a checkout of the pull request's base, under a
 read-only token and no secrets. It never checks out, imports or runs anything from the pull
 request: it reads the head's commits with git plumbing - which paths changed, and one file's bytes
-- as data, and judges those bytes with build/community_report.py.
+- as data, and judges those bytes with scripts/build/community_report.py.
 
 A pull request that changes nothing under docs/evidence/community/ is not a report and passes,
 so the check can be required on every pull request. One that does, from anyone but the maintainer,

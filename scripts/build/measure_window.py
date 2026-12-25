@@ -79,9 +79,11 @@ def window_sources(tree) -> list:
     version to compare it with today's, and a list taken from here would compile the old
     sources in the new order - or name a file that version did not have.
     """
-    manifest = tree / "src" / "gui" / "window.sources"
-    if not manifest.is_file():                       # before v0.6.10-alpha it was written out
-        return ["src/gui/" + name for name in
+    # An older checkout keeps the window's sources in gui/, and before v0.6.10-alpha it had no list.
+    manifest = next((path for path in (tree / "src" / "gui" / "window.sources", tree / "gui" / "window.sources")
+                     if path.is_file()), None)
+    if manifest is None:
+        return ["gui/" + name for name in
                 ("SettingsApp.cs", "Dashboard.cs", "Controls.cs", "Brand.cs")]
     names = [line.split("#", 1)[0].strip()
              for line in manifest.read_text(encoding="utf-8").splitlines()]

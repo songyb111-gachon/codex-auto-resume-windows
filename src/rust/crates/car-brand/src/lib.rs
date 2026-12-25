@@ -1,6 +1,6 @@
 //! car-brand: the one place a colour is decided (PLAN 1.2 row 3) - the palette, the scale, the designs, the
 //! motion curve, the shadows, the check box, the status light, the mark and its rasteriser, the corner's shape, the
-//! special days, the panel's CSS and the generator of gui/Brand.cs.
+//! special days, the panel's CSS and the generator of src/gui/Brand.cs.
 //!
 //! Replaces `src/codex_auto_resume/brand/` (tokens, colour, scale, design, motion, elevation, checkbox, light, mark,
 //! shape, css, days and the front `__init__`) and `scripts/build/make_brand.py`, with the parts of `ui/tray/motion.py` that

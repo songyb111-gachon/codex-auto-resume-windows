@@ -2,7 +2,7 @@ r"""v0.6.20 (the maintainer, 2026-10-30): in the README's first motion the Timel
 
 Two causes, both in how the pictures are made; the real window was never affected (Windows draws a title bar's icon):
 
-* The motion's own build of the window (build/motion_window.compile_window) wrote the exe into a scratch folder with no
+* The motion's own build of the window (scripts/build/motion_window.compile_window) wrote the exe into a scratch folder with no
   codex-auto-resume.ico beside it. The window loads its icon from that file (SettingsForm: BaseDirectory) and the Timeline
   dialog takes the window's (`dialog.Icon = Icon`), so WindowRender painted Windows' default form icon. compile_window now
   embeds the icon (`/win32icon`, as scripts/build/make_gui.ps1 does) and puts the same file beside the exe.

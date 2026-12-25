@@ -134,8 +134,8 @@ class NoTitleBarTests(unittest.TestCase):
         self.assertNotIn("LoadCaption", SHIM.read_text(encoding="utf-8"))
 
     def test_the_kept_title_bars_are_gone_and_nothing_reads_them(self):
-        self.assertFalse((ROOT / "build" / "window_frame.py").exists())
-        self.assertFalse((ROOT / "build" / "frame").exists())
+        self.assertFalse((ROOT / "scripts" / "build" / "window_frame.py").exists())
+        self.assertFalse((ROOT / "scripts" / "build" / "frame").exists())
         readers = []
         for folder in ("build", "src/gui", "scripts", "src", "src/advanced"):
             for path in source_tree.sources(ROOT, folder):

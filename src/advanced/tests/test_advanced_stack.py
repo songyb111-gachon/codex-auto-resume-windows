@@ -170,7 +170,7 @@ EDGES = {
 # ------------------------------------------------------------------------------------------ the scan
 @lru_cache(maxsize=None)
 def modules() -> dict:
-    """Dotted module name -> its file, for every tracked `.py` file under advanced/src. Loud: no git, or a
+    """Dotted module name -> its file, for every tracked `.py` file under src/advanced/src. Loud: no git, or a
     listing with no package in it, raises rather than returning nothing, because a scan over nothing passes."""
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "src/advanced/src"],
                              capture_output=True, timeout=120)

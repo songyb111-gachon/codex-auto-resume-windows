@@ -285,7 +285,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 같은 Rust 도구 모음과 MSVC 링커로 빌드하면 같은
 소스가 바이트 하나까지 같은 압축 파일을 만들고, 그래서 태그를 다시 빌드한 결과를 공개된 다이제스트와
 비교할 수 있도록 설계되어 있습니다. 그것이 어디까지 확인되었는지는 아래에 적어 두었습니다. 이것은
-소스에 `scripts/build/normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
+소스에 `normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
 그런 것이 없습니다. 이것이 기대는 것들은 이렇습니다.
 
 - **실행 파일.** Windows에 기본 포함된 C# 컴파일러에는 `/deterministic` 스위치가 없고, 같은 소스를 두
@@ -329,7 +329,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 
 ### 태그를 다시 빌드해 다이제스트 비교하기
 
-소스에 `scripts/build/normalize_pe.py`가 들어 있는 태그라면, 오래된 체크아웃이 아니라 `.gitattributes`가 줄
+소스에 `normalize_pe.py`가 들어 있는 태그라면, 오래된 체크아웃이 아니라 `.gitattributes`가 줄
 끝을 정하도록 새로 clone해서 시작하고, 그 태그의 릴리스 워크플로가 쓴 계열의 Python으로 빌드하세요(v0.6.19-beta.3부터
 3.14, 그보다 앞선 태그는 3.13). v0.6.27 이후의 태그라면 위의 *릴리스 빌드*와
 [`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)처럼 두 Rust
@@ -338,8 +338,8 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 ```powershell
 git clone --branch v<version> --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-python scripts/build/make_release.py
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+python build/make_release.py
 Get-Content .\build\dist\CodexAutoResume-v<version>-win-x64.zip.sha256
 ```
 
@@ -349,7 +349,7 @@ Get-Content .\build\dist\CodexAutoResume-v<version>-win-x64.zip.sha256
 GitHub가 그 로그를 아직 보관하고 있는 동안 릴리스 실행 로그의 같은 줄과 비교하고, 두 압축 파일 안의
 파일들을 비교하세요. [docs/VERIFY.ko.md](VERIFY.ko.md)에 둘 다 풀지 않고 비교하는 코드가 있습니다.
 안의 파일이 모두 같은데도 압축 파일의 다이제스트가 다르다면, 압축 파일을 쓴 Python과 zlib를 살펴보세요.
-소스에 `scripts/build/normalize_pe.py`가 없는 태그는 이 모든 것보다 앞선 것이라서 - v0.5.0부터 v0.5.7까지의 모든
+소스에 `normalize_pe.py`가 없는 태그는 이 모든 것보다 앞선 것이라서 - v0.5.0부터 v0.5.7까지의 모든
 릴리스가 그렇습니다 - 그 실행 파일은 일치하지 않습니다.
 
 ### 릴리스가 공개된 다음: 그 다이제스트를 고정하기
@@ -921,6 +921,24 @@ Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 �
 - 예전 릴리스를 포함해 모든 릴리스는 변경 이력 항목에 그 릴리스에 담긴 커밋 링크가 있고, 클론에서는
   `git log --oneline v0.6.3..v0.6.4`처럼 같은 범위를 볼 수 있습니다.
 - `git tag`는 릴리스 자체를 나열합니다.
+
+v0.6.29-beta.2까지는 소스가 다른 폴더에 있었고, 태그에는 그때의 자리에 그대로 있습니다.
+
+| v0.6.29-beta.2까지 | 그 뒤 |
+| --- | --- |
+| `gui/` | `src/gui/` |
+| `rust/` | `src/rust/` |
+| `advanced/` | `src/advanced/` |
+| `build/` | `scripts/build/` |
+| `build/setup/` | `src/setup/window/` |
+| `build/install/` | `src/setup/python/` |
+| `build/rust_install/` | `src/setup/rust/` |
+
+기록 `rust/*.md`는 `docs/rust/`에 있습니다. 이름만 바꾼 커밋으로 옮겼으므로 `git log --follow <파일>`과 `git blame`은 옮기기
+전까지 이어서 읽습니다. 도구와 테스트가 옛 태그에서 파일을 찾을 때는 `scripts/build/older_layout.py`를 씁니다.
+
+설치된 앱이 `main`의 그 주소에서 받아 가는 세 파일은 옮기지 않습니다. `advanced/compat/codex_compat_advanced.json`,
+`scripts/bootstrap.ps1`, `scripts/release.json`입니다. `build/` 폴더에는 빌드가 만든 것만 있고, Git은 그 폴더를 무시합니다.
 
 역사를 짧게 보이려고 다시 쓰지는 않습니다. 공개된 태그와 그 옆에 고정해 둔 해시, 이미 받아 간 클론이
 모두 이 커밋들을 가리키고 있기 때문입니다.

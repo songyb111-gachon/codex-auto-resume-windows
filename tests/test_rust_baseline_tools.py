@@ -213,7 +213,7 @@ class SizesTests(Scratch):
 
     def test_the_tag_tree_is_taken_out_of_git_without_a_checkout(self):
         baseline_sizes.extract_tag("v0.6.26", self.base / "tree")
-        self.assertTrue((self.base / "tree" / "scripts" / "build" / "make_release.py").is_file())
+        self.assertTrue((self.base / "tree" / "build" / "make_release.py").is_file())
         self.assertTrue((self.base / "tree" / ".codex-plugin" / "plugin.json").is_file())
         manifest = json.loads((self.base / "tree" / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8-sig"))
         self.assertEqual(manifest["version"], "0.6.26")

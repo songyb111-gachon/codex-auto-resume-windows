@@ -176,13 +176,15 @@ def build_tag(tag: str, out: Path, editions=EDITIONS, work: Path | None = None) 
     try:
         extract_tag(tag, tree)
         stage_runtime(tree)
+        # A tag from before the folders moved keeps its tools in build/.
+        tools = next(folder for folder in (tree / "scripts" / "build", tree / "build") if (folder / "make_release.py").is_file())
         environment = offline_environment()
         powershell = shutil.which("powershell") or "powershell"
         for edition in editions:
-            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tree / "scripts" / "build" / "make_gui.ps1")]
+            arguments = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tools / "make_gui.ps1")]
             run(arguments + (["-Edition", "advanced"] if edition == "advanced" else []), tree, environment)
         for edition in editions:
-            run([sys.executable, str(tree / "scripts" / "build" / "make_release.py"), "--edition", edition, "--output", str(out)],
+            run([sys.executable, str(tools / "make_release.py"), "--edition", edition, "--output", str(out)],
                 tree, environment)
     finally:
         shutil.rmtree(tree, ignore_errors=True)

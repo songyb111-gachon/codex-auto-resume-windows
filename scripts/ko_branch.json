@@ -60,8 +60,8 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "0e8e31cad3698ea618f3cec1f31d139538d3a12cea063a82dce09887d374cb4c",
-    "docs/CONTRIBUTING.md": "4046db961c4734864d42795fbb40d9b0263fc5bc928756ad47a1d981d36a87cf",
+    "docs/CHANGELOG.md": "2f87c4587819ead7be8c236026934c777bd61e22c803634289f415d2eb42635a",
+    "docs/CONTRIBUTING.md": "e32abd4e8c33d32ee5dcfd5fcbd2c34311a7a1d7d956652c1ae1dd7d3f9dd350",
     "docs/CONTRIBUTORS.md": "a00bbeaeab448530ff69019c118543a487bda1bf00802614288e57b97c82cec0",
     "docs/PRIVACY.md": "bb7bbc3651cb1d90f4f1052e4ec9b9de15565debd5e2228c41dc0c3a3e2145ab",
     "README.md": "71f246a9e015d83560097ebb2d3d630ef8b39878637ee4fc9cc41d5b65b2f4ae",
@@ -71,7 +71,7 @@
     "docs/COMPARISON.md": "ba13cd62603cb031dc4750ad6c1fd0c8514e44ac10042440c8b4d2761d56688d",
     "docs/DEVELOPMENT.md": "68e3325dc8e463c1a8513e87ab45e92a00bf7be1914f463f57967557fc0d0114",
     "docs/PLUGIN.md": "bea4c1edd136a4507ca6497e058aa50abf5a0f5d4e0e3d061f11306edd42295c",
-    "docs/VERIFY.md": "5c5886387dff0fa878088156a3163b7231b78bd940adefad401ecceae0575d16",
+    "docs/VERIFY.md": "8610ca616aba233e76eb7cedb5b4a0d7eaa443bf6eb51201a5fde06ccafcfd7a",
     "docs/FEATURE_MATRIX.md": "387a3c1a82a93567799597e48b63e83fb17ede05e2878361d79af06e272ab134",
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
     "docs/ROADMAP.md": "6fe19204c7c3ae74a7300857a4f2d28691372f99982925cb7b4ff562ca437909",
