@@ -21,6 +21,7 @@ use windows::{
     },
     core::{HSTRING, w},
 };
+pub mod fonts;
 pub mod layer;
 mod native;
 pub mod notice;
@@ -170,6 +171,28 @@ pub enum Change {
     Frame,
     Version,
     Delete,
+}
+impl Change {
+    /// The probe observes the same flags and bounded text as the shell.
+    /// No window, image or notification-area registration is required.
+    pub fn recorded(self, text: &str, system: bool) -> String {
+        let d = data(HWND::default(), HICON::default(), self, text, system);
+        let call = "Shell_NotifyIconW";
+        match self {
+            Change::Version => format!("{call} {} {NOTIFYICON_VERSION_4}", NIM_SETVERSION.0),
+            Change::Delete => format!("{call} {}", NIM_DELETE.0),
+            _ => {
+                let op = if self == Change::Add {
+                    NIM_ADD
+                } else {
+                    NIM_MODIFY
+                };
+                let flags = d.uFlags.0;
+                let label = crate::paths::from_wide(&d.szTip).replace('\n', "\\n");
+                format!("{call} {} {flags} app {label}", op.0)
+            }
+        }
+    }
 }
 fn data(
     window: HWND,

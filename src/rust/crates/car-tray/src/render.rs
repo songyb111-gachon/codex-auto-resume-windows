@@ -3,7 +3,9 @@
 //! too: equal styles still have distinct roles, bearings and metrics.
 mod cases;
 mod geometry;
+mod host_case;
 mod model;
+mod placement;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -72,7 +74,7 @@ impl Measure for Recorded<'_> {
                 && string(r) == role
                 && string(t) == s
                 && n(w) == width.max(1)
-                && n(f) == if wrap { 11280 } else { 3104 }
+                && n(f) == car_platform::ui::tray::fonts::measure_flags(wrap) as i32
             {
                 return (n(x), n(y));
             }
@@ -107,6 +109,9 @@ struct Jobs {
     session: session::Session,
 }
 impl Surfaces for Jobs {
+    fn pinned(&mut self, face: Option<&str>) {
+        self.session.pinned = face.map(str::to_owned)
+    }
     fn recorded(&mut self, table: &Json) {
         self.tables = value(table)
     }

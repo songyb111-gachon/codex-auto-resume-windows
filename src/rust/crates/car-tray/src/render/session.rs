@@ -37,12 +37,14 @@ fn appearance(args: &Value) -> Appearance {
         Appearance::Light
     }
 }
-fn canvas(args: &Value, locale: &str) -> Answer<Canvas> {
+fn canvas(args: &Value, locale: &str, letters: &str, pinned: Option<&str>) -> Answer<Canvas> {
     drawn(Canvas::fixed(
         locale,
         appearance(args),
         Design::named(text(args, "design")).unwrap_or_default(),
         1.,
+        letters,
+        pinned,
     ))
 }
 fn glow(v: &Value) -> Option<Glow> {
@@ -80,6 +82,7 @@ struct Renderer {
 }
 #[derive(Default)]
 pub(super) struct Session {
+    pub(super) pinned: Option<String>,
     next: i32,
     renderers: HashMap<i32, Renderer>,
     plans: HashMap<i32, Layout>,
@@ -140,7 +143,7 @@ impl Session {
                 return Ok(Json::Null);
             }
             "open_card" => {
-                let card = Notice::new(args)?;
+                let card = Notice::new(args, self.pinned.as_deref())?;
                 let id = self.id();
                 let result = object([
                     ("card", id.into()),
@@ -173,7 +176,12 @@ impl Session {
         }
         if matches!(name, "layout" | "tip_layout") {
             let locale = text(args, "locale");
-            let c = canvas(&r.look, locale)?;
+            let c = canvas(
+                &r.look,
+                locale,
+                text(&r.look, "letters"),
+                self.pinned.as_deref(),
+            )?;
             c.set_scale(scale(args)?);
             let tip = name == "tip_layout";
             let (plan, dump) = if tip {
@@ -205,7 +213,12 @@ impl Session {
         }
         let id = n(get(args, "plan"));
         let layout = self.plans.get(&id).ok_or("plan")?;
-        let c = canvas(&r.look, &layout.locale)?;
+        let c = canvas(
+            &r.look,
+            &layout.locale,
+            text(&r.look, "letters"),
+            self.pinned.as_deref(),
+        )?;
         c.set_scale(layout.plan.scale);
         match name {
             "draw" | "draw_tip" | "draw_halo" | "draw_tip_light" => {
@@ -285,11 +298,11 @@ struct Notice {
     frame: model::Frame,
 }
 impl Notice {
-    fn new(a: &Value) -> Answer<Self> {
+    fn new(a: &Value, pinned: Option<&str>) -> Answer<Self> {
         let look = get(a, "drawn");
         let mut vm = get(a, "vm").clone();
         let locale = text(&vm, "locale").to_owned();
-        let c = canvas(look, &locale)?;
+        let c = canvas(look, &locale, text(a, "letters"), pinned)?;
         let theme = c.skin.theme();
         if !theme.is_contrast()
             && theme.design() != Design::Classic

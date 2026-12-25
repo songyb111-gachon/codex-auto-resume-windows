@@ -1,4 +1,4 @@
-//! DirectWrite measures in the same coordinate system as the layered bitmap.
+//! GDI measures the plan in device pixels. DirectWrite draws the same faces.
 //! Recorded plan comparisons supply their own Measure and never need a desktop.
 use crate::{menu, plan::*, wire::text};
 use car_machine::json::Value;
@@ -10,7 +10,7 @@ use car_platform::{
         edge::layer::Picture,
         painter::{Bitmap, Ground},
         screen::{Monitor, Screens},
-        text::{Reading, Setting, Style, Typesetter, Weight},
+        text::{Reading, Style, Typesetter, Weight},
         *,
     },
 };
@@ -109,12 +109,15 @@ pub struct Canvas {
     pub drawing: Drawing,
     pub skin: Skin,
     setter: Typesetter,
+    fonts: tray::fonts::Fonts,
+    scale: std::cell::Cell<f64>,
     left: Option<Typesetter>,
     dense: bool,
+    korean: bool,
     text_scale: f64,
 }
 impl Canvas {
-    pub fn new(locale: &str, settings: &Value) -> Drawn<Self> {
+    pub fn new(locale: &str, settings: &Value, letters: &str) -> Drawn<Self> {
         let reg = WinRegistry::current_user();
         let appearance = appearance(settings);
         let design = Design::named(text(settings, "design")).unwrap_or_default();
@@ -123,6 +126,8 @@ impl Canvas {
             appearance,
             design,
             car_platform::registry_reads::text_size(&reg),
+            letters,
+            None,
         )
     }
     pub(crate) fn fixed(
@@ -130,27 +135,37 @@ impl Canvas {
         appearance: Appearance,
         design: Design,
         text_scale: f64,
+        letters: &str,
+        pinned: Option<&str>,
     ) -> Drawn<Self> {
         let drawing = Drawing::new()?;
+        let fonts = tray::fonts::Fonts::new(&drawing, locale, letters, pinned)?;
         let reading = if car_words::l10n::right_to_left(locale) {
             Reading::RightToLeft
         } else {
             Reading::LeftToRight
         };
         Ok(Self {
-            skin: Skin::new(&drawing, Theme::new(appearance, design, None)),
-            setter: Typesetter::new(&drawing, locale, reading),
+            skin: Skin::new(&drawing, Theme::new(appearance, design, None)).with_surface_edges(),
+            setter: Typesetter::for_surface(&drawing, locale, reading, &fonts),
             left: matches!(reading, Reading::RightToLeft)
-                .then(|| Typesetter::new(&drawing, locale, Reading::LeftToRight)),
+                .then(|| Typesetter::for_surface(&drawing, locale, Reading::LeftToRight, &fonts)),
+            fonts,
+            scale: std::cell::Cell::new(1.),
             drawing,
+            korean: locale == "ko",
             dense: matches!(locale, "ko" | "ja" | "zh-CN" | "zh-TW"),
             text_scale,
         })
+    }
+    pub fn is_korean(&self) -> bool {
+        self.korean
     }
     pub fn left(&self) -> &Typesetter {
         self.left.as_ref().unwrap_or(&self.setter)
     }
     pub fn set_scale(&self, s: f64) {
+        self.scale.set(s);
         if let Some(left) = &self.left {
             left.set_scale(s as f32)
         }
@@ -205,6 +220,7 @@ impl Canvas {
             plan.scale as f32,
             Ground::Clear,
         )?;
+        b.opaque_labels();
         b.draw(|p| {
             p.clear(Colour::rgb(0, 0, 0).at(0.));
             draw(&Paint {
@@ -221,58 +237,49 @@ impl Canvas {
         self.check(out)
     }
 }
+fn height(style: Style, s: f64) -> i32 {
+    (f64::from(style.size) * s).round_ties_even().max(1.) as i32
+}
 impl Measure for Canvas {
     fn size(&self, role: &str, words: &str, width: i32, wrap: bool) -> (i32, i32) {
-        let s = self.setter.scale();
-        let style = self.font(role);
-        let ask = if wrap {
-            Setting::words(style, width.max(1) as f32 / s)
-        } else {
-            Setting::line(style)
-        };
-        match self
-            .setter
-            .paragraph(if words.is_empty() { " " } else { words }, &ask)
-        {
-            Ok(p) => {
-                let e = p.extent();
-                ((e.width * s).ceil() as i32, (e.height * s).ceil() as i32)
-            }
-            Err(e) => {
-                self.setter.fail(e);
-                (0, 0)
-            }
-        }
-    }
-    fn metrics(&self, role: &str) -> (f64, f64) {
-        let scale = f64::from(self.setter.scale());
-        let result = self
-            .setter
-            .paragraph("x", &Setting::line(self.font(role)))
-            .and_then(|p| {
-                let baseline = p.lines().first().map_or(0., |l| l.baseline);
-                Ok((scale * f64::from(baseline), scale * f64::from(p.ink()?.h)))
-            });
-        result.unwrap_or_else(|e| {
-            self.setter.fail(e);
-            (0., 0.)
-        })
-    }
-    fn ink(&self, role: &str, words: &str) -> (i32, i32) {
-        let scale = self.setter.scale();
-        self.setter
-            .paragraph(words, &Setting::line(self.font(role)))
-            .and_then(|p| {
-                let r = p.ink()?;
-                Ok((
-                    (r.x * scale).round_ties_even() as i32,
-                    ((p.extent().width - r.end_x()) * scale).round_ties_even() as i32,
-                ))
-            })
+        let f = self.font(role);
+        self.fonts
+            .measure(f, height(f, self.scale.get()), words, width, wrap)
             .unwrap_or_else(|e| {
                 self.setter.fail(e);
                 (0, 0)
             })
+    }
+    fn metrics(&self, role: &str) -> (f64, f64) {
+        let f = self.font(role);
+        self.fonts
+            .metrics(f, height(f, self.scale.get()))
+            .unwrap_or_else(|e| {
+                self.setter.fail(e);
+                (0., 0.)
+            })
+    }
+    fn ink(&self, role: &str, words: &str) -> (i32, i32) {
+        let f = self.font(role);
+        self.fonts
+            .ink(f, height(f, self.scale.get()), words)
+            .unwrap_or_else(|e| {
+                self.setter.fail(e);
+                (0, 0)
+            })
+    }
+}
+#[test]
+fn surface_font_pixels_round_both_halves_to_even() {
+    for (role, dense, sizes) in [
+        ("title", true, [15, 19, 22, 30]),
+        ("body", true, [13, 16, 20, 26]),
+        ("small", false, [11, 14, 16, 22]),
+    ] {
+        assert_eq!(
+            [1., 1.25, 1.5, 2.].map(|s| height(style(role, dense), s)),
+            sizes
+        );
     }
 }
 #[test]

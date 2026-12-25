@@ -400,6 +400,7 @@ struct Format {
 pub struct Typesetter {
     drawing: Drawing,
     face: &'static str,
+    surface: Option<[(String, i32); 2]>,
     locale: HSTRING,
     reading: Reading,
     scale: Cell<f32>,
@@ -409,11 +410,38 @@ pub struct Typesetter {
 }
 
 impl Typesetter {
+    /// Use the tray's GDI family's DirectWrite name and weight.
+    pub fn for_surface(
+        drawing: &Drawing,
+        language: &str,
+        reading: Reading,
+        fonts: &super::tray::fonts::Fonts,
+    ) -> Self {
+        let mut s = Self::new(drawing, language, reading);
+        s.surface = Some(fonts.direct.clone());
+        s
+    }
+    fn selected(&self, weight: Weight) -> (&str, DWRITE_FONT_WEIGHT) {
+        if let Some(faces) = &self.surface {
+            let (family, w) = &faces[usize::from(weight == Weight::Strong)];
+            (family, DWRITE_FONT_WEIGHT(*w))
+        } else {
+            (
+                self.face,
+                match weight {
+                    Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
+                    Weight::Strong => strong_of(self.face),
+                },
+            )
+        }
+    }
+
     /// For the words of `language` (a catalog's name), read `reading`.
     pub fn new(drawing: &Drawing, language: &str, reading: Reading) -> Typesetter {
         Typesetter {
             drawing: drawing.clone(),
             face: face_of(language),
+            surface: None,
             locale: HSTRING::from(language),
             reading,
             scale: Cell::new(1.0),
@@ -457,13 +485,10 @@ impl Typesetter {
 
     /// The height of the font in DIPs (System.Drawing.Font.Height), independent of the text laid out in it.
     pub fn font_height(&self, style: Style) -> Drawn<f32> {
-        let weight = match style.weight {
-            Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
-            Weight::Strong => strong_of(self.face),
-        };
+        let (family, weight) = self.selected(style.weight);
         match super::letters::height(
             &self.drawing.0.dwrite,
-            self.face,
+            family,
             weight,
             style.size,
             self.scale(),
@@ -486,19 +511,20 @@ impl Typesetter {
             return Ok((found.format.clone(), found.smooth));
         }
         let dwrite = &self.drawing.0.dwrite;
-        let weight = match style.weight {
-            Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
-            Weight::Strong => strong_of(self.face),
-        };
+        let (family, weight) = self.selected(style.weight);
         let scale = self.scale.get();
-        let size = whole(style.size, scale);
-        let smooth = smooth(dwrite, self.face, weight, (size * scale).round() as u16);
+        let size = if self.surface.is_some() {
+            (style.size * scale).round_ties_even().max(1.) / scale
+        } else {
+            whole(style.size, scale)
+        };
+        let smooth = smooth(dwrite, family, weight, (size * scale).round() as u16);
         // SAFETY: calls on a format this frame made, with strings and values that outlive them. A family this Windows
         // does not have is stood in for by DirectWrite's own fallback, letter by letter.
         let format = unsafe {
             let format = dwrite
                 .CreateTextFormat(
-                    &HSTRING::from(self.face),
+                    &HSTRING::from(family),
                     None,
                     weight,
                     DWRITE_FONT_STYLE_NORMAL,

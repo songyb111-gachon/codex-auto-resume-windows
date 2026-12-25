@@ -111,10 +111,13 @@ pub fn draw_at(canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Value
     }
     let flipped = plan.rtl;
     let width = plan.size[0] as f32 / s;
-    let edge = s.round_ties_even().max(1.) / s;
+    let edge = car_ui::paint::surface_line(s);
     let r = dips(plan.card, s).grown(-edge);
     let radius = paint.skin.theme().radius(Corner::Card, r.h) - edge;
-    let clip = match canvas.drawing.geometry(&outline(r, radius, 0.)) {
+    let clip = match canvas
+        .drawing
+        .geometry(&outline(r, radius, paint.skin.theme().smoothing()))
+    {
         Ok(v) => v,
         Err(e) => return p.fail(e),
     };

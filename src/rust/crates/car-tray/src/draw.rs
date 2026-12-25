@@ -16,7 +16,7 @@ use car_platform::ui::{
 use car_ui::{
     clock::{Between, Clock, Glide, Motion, PRESS, TRANSITION},
     paint::Body,
-    theme::{Corner, Recipe, Theme, Token, hairline},
+    theme::{Corner, Recipe, Theme, Token},
     tree::Paint,
 };
 #[derive(Default)]
@@ -175,13 +175,98 @@ pub(crate) fn token(s: &str) -> Token {
         _ => Token::Ink,
     }
 }
-fn label(canvas: &Canvas, p: &Paint<'_, '_>, plan: &Plan, item: &Value, r: Rect, ko: bool) {
+// Ask the same measuring function as layout, even for the last
+// character on a line. GDI uses three periods for DT_END_ELLIPSIS.
+fn prefix(s: &str, fits: impl Fn(&str) -> bool) -> usize {
+    let mut lo = 0;
+    let mut hi = s.len();
+    while lo < hi {
+        let mid = s.ceil_char_boundary(lo + (hi - lo).div_ceil(2));
+        if fits(&s[..mid]) {
+            lo = mid
+        } else {
+            hi = s.floor_char_boundary(mid - 1)
+        }
+    }
+    lo
+}
+fn shorten(s: &str, room: i32, width: impl Fn(&str) -> i32) -> String {
+    let end = prefix(s, |part| width(&format!("{part}...")) <= room);
+    format!("{}...", &s[..end])
+}
+// GDI's DT_EDITCONTROL splits an overlong Latin word at the last
+// character that fits. DirectWrite would prefer an earlier hyphen.
+fn split_word(mut s: &str, room: i32, width: impl Fn(&str) -> i32) -> String {
+    let mut lines = String::new();
+    while !s.is_empty() {
+        let end = prefix(s, |part| width(part) <= room).max(s.ceil_char_boundary(1));
+        if !lines.is_empty() {
+            lines.push('\n')
+        }
+        lines.push_str(&s[..end]);
+        s = &s[end..];
+    }
+    lines
+}
+#[test]
+fn exact_tip_heading_and_chip_keep_their_last_letter() {
+    let width = |s: &str| s.chars().count() as i32 * 5;
+    assert_eq!(prefix("Codex Auto Resume", |s| width(s) <= 85), 17);
+    assert_eq!(shorten("하나둘셋", 20, width), "하...");
+    assert_eq!(split_word("Auto-resume", 40, width), "Auto-res\nume");
+    assert_eq!(split_word("하나", 0, width), "하\n나");
+}
+// In an RTL line GDI can wrap after the end of an embedded
+// time even when the next word follows immediately.
+fn embedded_lines(s: &str, fits: impl Fn(&str) -> bool) -> String {
+    let mut out = String::new();
+    let mut line = String::new();
+    for part in s.split_inclusive([' ', '\u{202c}']) {
+        let next = format!("{line}{part}");
+        if !line.is_empty() && !fits(next.trim_end()) {
+            out.push_str(line.trim_end());
+            out.push('\n');
+            line.clear();
+        }
+        line.push_str(part);
+    }
+    out.push_str(&line);
+    out
+}
+// GDI keeps a bare numeric percentage in logical order. DirectWrite
+// otherwise puts the percent sign first in a right-to-left paragraph.
+fn number_percent(s: &str) -> bool {
+    s.strip_suffix('%')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+#[test]
+fn rtl_times_and_percentages_keep_their_order() {
+    assert!(number_percent("42%"));
+    assert!(!number_percent("ن 42%"));
+    assert_eq!(
+        embedded_lines("a \u{202a}1:35\u{202c}b", |s| s.chars().count() <= 8),
+        "a \u{202a}1:35\u{202c}\nb"
+    );
+}
+pub(crate) fn label(
+    canvas: &Canvas,
+    p: &Paint<'_, '_>,
+    plan: &Plan,
+    item: &Value,
+    r: Rect,
+    ko: bool,
+) {
     let role = text(item, "role");
     let raw = text(item, "text");
     let wrap = flag(item, "wrap");
     let owned;
-    let words = if ko && wrap {
-        owned = lines(canvas, role, raw, pixels(rect(item, "rect")).w);
+    let room = pixels(rect(item, "rect"));
+    let words = if wrap && (ko || raw.contains('\u{202a}')) {
+        owned = if ko {
+            lines(canvas, role, raw, room.w)
+        } else {
+            embedded_lines(raw, |s| canvas.size(role, s, room.w, false).0 <= room.w)
+        };
         &owned
     } else {
         raw
@@ -199,30 +284,65 @@ fn label(canvas: &Canvas, p: &Paint<'_, '_>, plan: &Plan, item: &Value, r: Rect,
     });
     // A Latin conversation name keeps its own reading order even
     // when the plan puts it against the right edge of an Arabic row.
-    let own_left =
-        plan.rtl && role == "name" && car_words::l10n::first_strong(get(item, "text")) == Some('L');
+    let own_left = plan.rtl
+        && (number_percent(raw)
+            || (role == "name" && car_words::l10n::first_strong(get(item, "text")) == Some('L')));
     let setter = if own_left { canvas.left() } else { p.setter };
-    let setting = Setting {
-        style: canvas.font(role),
-        fit: if wrap { Fit::Words } else { Fit::Ellipsis },
-        room: r.w.max(1.),
-        align: match text(item, "align") {
-            "center" => Align::Centre,
-            a if (a == "right") == (plan.rtl && !own_left) => Align::Start,
-            _ => Align::End,
-        },
+    let (width, height) = canvas.size(role, words, room.w, false);
+    let (ascent, _) = canvas.metrics(role);
+    let measure = |s: &str| canvas.size(role, s, room.w, false).0;
+    let shown;
+    let words = if !wrap && width > room.w {
+        shown = shorten(words, room.w, measure);
+        &shown
+    } else if wrap
+        && width > room.w
+        && words.is_ascii()
+        && words.contains('-')
+        && !words.contains(char::is_whitespace)
+    {
+        shown = split_word(words, room.w, measure);
+        &shown
+    } else {
+        words
     };
-    match setter.paragraph(words, &setting) {
-        Ok(line) => {
-            let y = if wrap {
-                r.y
+    let align = text(item, "align");
+    let scale = p.painter.scale();
+    let top = if wrap { 0 } else { (room.h - height) / 2 };
+    let rtl = plan.rtl && !own_left;
+    // Explicit breaks stay on GDI's baseline grid. Give DirectWrite
+    // the original direction, with a physical origin for single lines.
+    for (n, part) in words.split('\n').enumerate() {
+        let width = measure(part);
+        let multi = wrap && width > room.w;
+        let setting = Setting {
+            style: canvas.font(role),
+            fit: if multi { Fit::Words } else { Fit::Line },
+            room: r.w.max(1.),
+            align: if multi && align == "center" {
+                Align::Centre
+            } else if (align == "right") == rtl {
+                Align::Start
             } else {
-                r.y + (r.h - line.extent().height) / 2.
-            };
-            p.painter
-                .clipped(r, |b| b.text(&line, Point::new(r.x, y), colour))
+                Align::End
+            },
+        };
+        let dx = if !multi && align == "center" {
+            (room.w - width) / 2
+        } else {
+            0
+        };
+        match setter.paragraph(part, &setting) {
+            Ok(line) => {
+                let baseline = line.lines().first().map_or(0., |l| l.baseline);
+                let y =
+                    (room.y + top + n as i32 * height + ascent as i32) as f32 / scale - baseline;
+                let x = (room.x + dx) as f32 / scale;
+                p.painter
+                    .clipped(r, |b| b.text(&line, Point::new(x, y), colour))
+            }
+            Err(e) => p.painter.fail(e),
         }
-        Err(e) => p.painter.fail(e),
     }
 }
 fn switch(p: &Paint<'_, '_>, item: &Value, r: Rect, amount: f32) {
@@ -243,7 +363,7 @@ fn switch(p: &Paint<'_, '_>, item: &Value, r: Rect, amount: f32) {
                 r,
                 Corner::Round,
                 ink(Token::Line).at(fade),
-                hairline(scale),
+                car_ui::paint::surface_line(scale),
             )
         }
     }
@@ -277,12 +397,37 @@ pub struct Frame<'a> {
     pub lone: bool,
     pub locale: &'a str,
 }
+fn ground(p: &Paint<'_, '_>, card: Rect) {
+    let (b, s) = (p.painter, p.skin);
+    let contrast = s.theme().is_contrast();
+    s.fill(
+        b,
+        card,
+        Corner::Card,
+        s.colour(if contrast {
+            Token::Surface
+        } else {
+            Token::Card
+        }),
+    );
+    if !contrast {
+        s.accent_bar(b, card, Corner::Card, s.colour(Token::Accent), p.flow)
+    }
+    s.inner_edge(b, card, Corner::Card, Recipe::Card);
+    s.edge(
+        b,
+        card,
+        Corner::Card,
+        s.colour(Token::Line),
+        car_ui::paint::surface_line(b.scale()),
+    );
+}
 impl Frame<'_> {
     pub fn paint(&self, canvas: &Canvas, plan: &Plan, p: &Paint<'_, '_>) {
         let (b, s) = (p.painter, p.skin);
         let c = |t| s.colour(t);
         let scale = b.scale();
-        let edge = hairline(scale);
+        let edge = car_ui::paint::surface_line(scale);
         let rect_of = |i| dips(rect(i, "rect"), scale);
         let card = dips(plan.card, scale);
         if !self.lone && plan.card[0] > 0 {
@@ -293,19 +438,7 @@ impl Frame<'_> {
                 &crate::layers::shadows(canvas),
             );
         }
-        s.body(
-            b,
-            card,
-            Body {
-                corner: Corner::Card,
-                fill: c(Token::Card),
-                edge: c(Token::Line),
-                depth: None,
-            },
-        );
-
-        s.accent_bar(b, card, Corner::Card, c(Token::Accent), p.flow);
-        s.inner_edge(b, card, Corner::Card, Recipe::Card);
+        ground(p, card);
         for i in &plan.items {
             let r = rect_of(i);
             let key = get(i, "target");

@@ -32,6 +32,8 @@ pub const FORMAT: &str = "car-surface-job/1";
 
 /// The surfaces a program draws.
 pub trait Surfaces {
+    /// Optional UI font supplied by a still-picture job.
+    fn pinned(&mut self, _face: Option<&str>) {}
     /// Named roles, ink bearings and font metrics for surface plans whose
     /// measurements cannot be distinguished by style alone.
     fn recorded(&mut self, _table: &Json) {}
@@ -254,6 +256,7 @@ fn serve(
     input: impl BufRead,
     mut output: impl Write,
 ) -> Result<usize, String> {
+    surfaces.pinned(job["pinned"].as_str());
     let folder = job["frames"]
         .as_str()
         .ok_or("the job names no folder for its pictures")?;

@@ -92,6 +92,27 @@ pub struct Placement {
     entries: Vec<String>,
 }
 impl Placement {
+    /// WindowJob supplies the shell's keys, time and already expanded
+    /// executable names. Never resolve a fixture's known folder on this PC.
+    pub fn recorded(
+        &mut self,
+        reg: &crate::registry::FakeRegistry,
+        entries: Option<Vec<String>>,
+        exe: &str,
+        now: Instant,
+    ) -> Option<bool> {
+        for name in entries.iter().flatten() {
+            let key = format!(r"{SETTINGS}\{name}");
+            if matches!(read(reg,&key,"ExecutablePath"),Some(Some(Value::Str(s))) if s.starts_with('{'))
+            {
+                return None;
+            }
+        }
+        self.overflowed(reg, || entries, exe, now)
+    }
+    pub const SETTINGS_KEY: &'static str = SETTINGS;
+    pub const NOTIFY_KEY: &'static str = NOTIFY;
+
     pub fn hidden(&mut self) -> bool {
         let reg = WinRegistry::current_user();
         let Ok(exe) = std::env::current_exe() else {
