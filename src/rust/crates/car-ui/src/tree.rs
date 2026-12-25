@@ -134,7 +134,7 @@ impl Node {
             widget,
             hidden: false,
             placed: Placed::default(),
-            page: (style.kind == Kind::Page).then(Scroller::default),
+            page: style.is_page().then(Scroller::default),
         }
     }
 }
@@ -284,7 +284,7 @@ impl Tree {
         if let Some(node) = self.node_mut(id)
             && node.style != style
         {
-            if style.kind == Kind::Page {
+            if style.is_page() {
                 node.page.get_or_insert_default();
             } else {
                 node.page = None;
@@ -496,7 +496,9 @@ impl Tree {
             let children = self.shown_children(id);
             waiting.extend(&children);
             let Some(node) = self.node(id) else { continue };
-            let Some(page) = &node.page else { continue };
+            let Some(page) = node.page.as_ref().filter(|_| node.placed.page.is_some()) else {
+                continue;
+            };
             let top = node.placed.at.y + to_pixels(node.style.pad.top, self.room.scale);
             let wanted = top - page.offset(clock);
             let Some(first) = children.first() else {

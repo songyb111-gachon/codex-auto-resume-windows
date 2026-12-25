@@ -16,6 +16,8 @@ use car_ui::{
 };
 use car_words::l10n;
 
+mod geometry;
+
 struct Audit<'a> {
     locale: &'a str,
     setter: &'a Typesetter,
@@ -76,6 +78,7 @@ impl Audit<'_> {
         for name in SECTIONS {
             d.section = name.into();
             let mut shell = self.layout(name == "advanced").build(d, &hero, &NoPlug);
+            geometry::section(&mut shell, name, self.clock);
             // W1 walks all children of a scroll page, including those below the
             // viewport. Check the pinned footer first, then unfold the page for
             // the linear focus-order check so every row precedes the footer.
@@ -142,6 +145,7 @@ impl Audit<'_> {
         };
         let m = measure(self.setter, self.room);
         let d = make(self.setter, m, self.room, self.skin).unwrap();
+        geometry::dialog(&d, tag);
         if matches!(tag, "restore" | "power.confirm") {
             assert_eq!(d.default, d.cancel)
         }

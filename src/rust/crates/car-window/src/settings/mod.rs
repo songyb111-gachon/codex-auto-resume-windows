@@ -209,14 +209,7 @@ impl Settings {
             }
         }
         self.rebuild = false;
-        // Keep the gutter even on short sections. The shell owns the outer margin.
-        let width = (v.room.width as f32 / v.room.scale - 33. - NAV_WIDTH - car_ui::scroll::GUTTER)
-            .max(160.);
-        let stack = group(
-            v,
-            page,
-            column(14.).widest(width).pad(pad(CARD_INSET, 0., 0.)),
-        );
+        let stack = group(v, page, column(14.));
         self.rows.body = Some(stack);
         if !self.ready {
             if !v.data.settings_failed {

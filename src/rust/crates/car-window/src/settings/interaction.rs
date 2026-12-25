@@ -399,7 +399,7 @@ fn short_window_scrolls_the_five_full_size_tabs_independently() {
         let last = v.nodes.id(NAV[4]).unwrap();
         assert!(v.tree.track(nav).is_none());
         let x = v.tree.pixels(v.nodes.id("group.windows").unwrap()).x;
-        assert_eq!(x, 244 + 14);
+        assert_eq!(x, 14 + 244 + 16);
         v.room.height = 160;
         v.tree.arrange(v.room, v.measure);
         assert!(v.tree.track(nav).is_some());
@@ -414,7 +414,7 @@ fn short_window_scrolls_the_five_full_size_tabs_independently() {
         assert!(s.input(&wheel, None, v, &mut vec![]));
         v.tree.settle(v.clock);
         assert_eq!(v.tree.page(page).unwrap().target(), 0);
-        assert_eq!(v.tree.page(nav).unwrap().target(), 208 - 160);
+        assert_eq!(v.tree.page(nav).unwrap().target(), 2 + 208 - 160);
         assert!(v.tree.rect(last).end_y() <= v.tree.rect(nav).end_y());
         assert_eq!(v.tree.pixels(v.nodes.id("group.windows").unwrap()).x, x);
     })
