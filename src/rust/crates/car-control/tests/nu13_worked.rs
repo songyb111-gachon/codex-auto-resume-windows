@@ -7,6 +7,8 @@
 
 mod twin_common;
 
+use car_control::bridge::Command;
+
 use car_control::ownreport::evidence;
 use car_control::ownreport::reading;
 use car_control::worked::{self, COUNTED, NEWEST, NONE_YET, UNAVAILABLE};
@@ -44,7 +46,8 @@ impl Home {
     fn new(name: &str, engines: &[(f64, &str)]) -> Home {
         let made = twin_common::made(name);
         // A status opens the state and makes it (the watcher's own look does the same).
-        commands::run(&made.control, "status", &Map::new()).expect("a status opens the state");
+        commands::run(&made.control, Command::Status, &Map::new())
+            .expect("a status opens the state");
         let logs = std::path::PathBuf::from(&made.control.paths.logs_dir);
         std::fs::create_dir_all(&logs).unwrap();
         let mut text = String::new();
@@ -445,8 +448,9 @@ fn the_bridge_and_diagnostics_carry_it_and_no_deciding_crate_reads_it() {
     let mut home = Home::new("nu13-wire", &[(NOW - 1000.0, THIS)]);
     standard_mix(&mut home, NOW);
     *home.made.host.view.lock().unwrap() = view_of(THIS);
-    let Some(Value::Object(reply)) = commands::run(home.control(), "compatibility", &Map::new())
+    let Value::Object(reply) = commands::run(home.control(), Command::Compatibility, &Map::new())
         .expect("the compatibility command")
+        .into_value()
     else {
         panic!("an object")
     };

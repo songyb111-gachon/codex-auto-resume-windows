@@ -14,6 +14,8 @@
 
 mod twin_common;
 
+use car_control::bridge::Command;
+
 use car_control::bridge::GENERIC_ERROR;
 use car_control::commands::run;
 use car_machine::json::{Map, Str, Value};
@@ -56,7 +58,7 @@ fn keyed(key: char) -> Map {
 fn opened(name: &str) -> (twin_common::Made, String, std::path::PathBuf) {
     let made = twin_common::made(name);
     let home = made.control.paths.home.clone();
-    run(&made.control, "status", &Map::new()).expect("a status opens the state");
+    run(&made.control, Command::Status, &Map::new()).expect("a status opens the state");
     let state = std::path::PathBuf::from(&made.control.paths.state_dir);
     {
         let store = Store::open(&state, made.control.host.links()).expect("the state");
@@ -67,13 +69,14 @@ fn opened(name: &str) -> (twin_common::Made, String, std::path::PathBuf) {
             .register(&detection('b', OTHER), 100.0, &Register::default())
             .unwrap();
     }
-    run(&made.control, "cancel", &keyed('b')).expect("the second record is cancelled");
+    run(&made.control, Command::Cancel, &keyed('b')).expect("the second record is cancelled");
     (made, home, state)
 }
 
 fn overview(control: &car_control::Control, home: &str) -> Map {
-    let Some(Value::Object(reply)) =
-        run(control, "dashboard", &Map::new()).expect("the Overview answers")
+    let Value::Object(reply) = run(control, Command::Dashboard, &Map::new())
+        .expect("the Overview answers")
+        .into_value()
     else {
         panic!("an object")
     };

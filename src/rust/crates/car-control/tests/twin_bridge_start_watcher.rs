@@ -7,6 +7,8 @@
 
 mod twin_common;
 
+use car_control::bridge::Command;
+
 use car_control::commands::run;
 use car_machine::json::{Map, Value};
 
@@ -20,8 +22,9 @@ fn the_bridge_exposes_start_watcher() {
         b"host",
     )
     .unwrap();
-    let Some(Value::Object(reply)) =
-        run(&made.control, "start-watcher", &Map::new()).expect("an answer")
+    let Value::Object(reply) = run(&made.control, Command::StartWatcher, &Map::new())
+        .expect("an answer")
+        .into_value()
     else {
         panic!("an object")
     };

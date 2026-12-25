@@ -23,64 +23,10 @@ use car_machine::pytext;
 use crate::error::{ControlError, FALLBACK_CODE, Failure, Res, refuse};
 use crate::layer::Control;
 
-/// Commands with no argument (`PLAIN`).
-pub const PLAIN: &[&str] = &[
-    "status",
-    "settings",
-    "describe",
-    "defaults",
-    "pending",
-    "pending-all",
-    "start-watcher",
-    "stop-watcher",
-    "strings",
-    "history",
-    "clear-history",
-    "dashboard",
-    "cancel-all",
-    "failure-seen",
-    "plugin-copy",
-    "state-access",
-    "demo",
-    "power-action",
-    "detection-check",
-    "rescan",
-    "host-app",
-    "home-suggestion",
-    "own-report",
-];
-
-/// Commands that take one JSON object (`WITH_ARGUMENT`).
-pub const WITH_ARGUMENT: &[&str] = &[
-    "update",
-    "enabled",
-    "startup",
-    "cancel",
-    "reset-budget",
-    "retry-now",
-    "timeline",
-    "statistics",
-    "thread-enabled",
-    "cancel-thread",
-    "diagnostics",
-    "preview-continuation",
-    "interruption-recovery",
-    "compatibility",
-    "compat-import",
-    "compat-refresh",
-    "postpone",
-    "release-hold",
-    "thread-tier",
-    "project-rule",
-    "unpostpone",
-    "conversation-message",
-    "logs",
-    "check-setting",
-    "power-arm",
-    "power-disarm",
-    "once-words",
-    "home-dismiss",
-];
+pub mod command;
+pub mod reply;
+pub use command::{Asked, Command, Given, PLAIN, WITH_ARGUMENT, given};
+pub use reply::Reply;
 
 /// Big enough for the largest Save the settings layer accepts (`MAX_LINE`), counted in characters.
 pub const MAX_LINE: usize = 1024 * 1024;
@@ -93,24 +39,16 @@ pub const DAYS: (i64, i64) = (1, 3650);
 
 /// `_rejected(message, code)`: the only shape a refusal leaves here in.
 pub fn rejected(message: impl Into<Str>, code: &str) -> Value {
-    let mut map = Map::new();
-    map.insert(Str::from("ok"), Value::Bool(false));
-    map.insert(Str::from("error"), Value::Str(message.into()));
-    map.insert(Str::from("error_code"), Value::from(code));
-    Value::Object(map)
+    Reply::Refused {
+        message: message.into(),
+        code: code.into(),
+    }
+    .into_value()
 }
 
 /// The generic refusal.
 pub fn generic() -> Value {
     rejected(GENERIC_ERROR, FALLBACK_CODE)
-}
-
-/// `{"ok": true, name: value}`.
-pub fn ok_with(name: &str, value: Value) -> Value {
-    let mut map = Map::new();
-    map.insert(Str::from("ok"), Value::Bool(true));
-    map.insert(Str::from(name), value);
-    Value::Object(map)
 }
 
 /// Why a line could not be written at all: Python's own exception ended the loop (or the call).
@@ -294,19 +232,17 @@ pub fn boolean(payload: &Map, name: &str) -> Res<bool> {
     }
 }
 
-/// `dispatch(control, command, payload)`: one command, one reply. The whole typed surface of the bridge.
-pub fn dispatch(control: &Control, command: &str, payload: &Map) -> Value {
+fn dispatch(control: &Control, command: Command, payload: &Map) -> Reply {
     match crate::commands::run(control, command, payload) {
-        Ok(Some(reply)) => reply,
-        Ok(None) => rejected("unknown command", FALLBACK_CODE),
-        Err(Failure::Control(error)) => rejected(error.message, &error.code),
-        Err(Failure::Other(_)) => generic(),
+        Ok(reply) => reply,
+        Err(Failure::Control(error)) => error.into(),
+        Err(Failure::Other(_)) => ControlError::plain(GENERIC_ERROR).into(),
     }
 }
 
 /// `_plugged(control, command, argument)`: a command the bridge has none of its own for, put to the edition's
 /// plug (P10). Refused, as every unknown command always was, unless the plug answers it with a JSON object.
-fn plugged(control: &Control, command: &Value, argument: &Value) -> Result<Value, ControlError> {
+fn plugged(control: &Control, command: &Value, argument: &Value) -> Result<Reply, ControlError> {
     if !control.plug().is_null()
         && let Value::Str(name) = command
     {
@@ -321,7 +257,7 @@ fn plugged(control: &Control, command: &Value, argument: &Value) -> Result<Value
                 .plug()
                 .surface(car_policy::plug::Surface::Bridge, &facts)
         {
-            return Ok(ok_with("result", added));
+            return Ok(Reply::named("result", added));
         }
     }
     Err(ControlError::plain("unknown command"))
@@ -350,24 +286,17 @@ fn answer(control: &Control, line: &str) -> (Value, Value) {
     if !whole {
         return (id, refused(&ControlError::plain("id must be an integer")));
     }
-    let command = request.get("command").cloned().unwrap_or(Value::Null);
-    let argument = request.get("argument").cloned().unwrap_or(Value::Null);
-    let known = match &command {
-        Value::Str(name) => name
-            .as_str()
-            .filter(|each| PLAIN.contains(each) || WITH_ARGUMENT.contains(each)),
-        _ => None,
-    };
-    // `serve`'s `except Exception`: whatever a command raises is the generic refusal, the id still echoed.
-    let reply = unwound(|| match known {
-        Some(name) => match payload(&argument) {
-            Ok(body) => dispatch(control, name, &body),
-            Err(error) => refused(&error),
-        },
-        None => match plugged(control, &command, &argument) {
-            Ok(reply) => reply,
-            Err(error) => refused(&error),
-        },
+    let reply = unwound(|| {
+        let argument = request.get("argument").unwrap_or(&Value::Null);
+        match Asked::read(request.get("command").unwrap_or(&Value::Null)) {
+            Asked::Known(command) => match payload(argument) {
+                Ok(body) => dispatch(control, command, &body),
+                Err(error) => error.into(),
+            },
+            Asked::Other(command) => {
+                plugged(control, command, argument).unwrap_or_else(Reply::from)
+            }
+        }
     });
     (id, reply)
 }
@@ -375,8 +304,8 @@ fn answer(control: &Control, line: &str) -> (Value, Value) {
 /// D15's boundary for the bridge: Python's `except Exception` around a command (`dispatch`, :550-553, and `serve`,
 /// :607-611) is, for a panic, an unwind caught here. A panic is the generic refusal, as any exception the reference
 /// does not name is, and the caller goes on to read the next line (or to exit as the refusal does).
-fn unwound(work: impl FnOnce() -> Value) -> Value {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)) {
+fn unwound(work: impl FnOnce() -> Reply) -> Value {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work().into_value())) {
         Ok(reply) => reply,
         Err(_) => generic(),
     }
@@ -525,7 +454,10 @@ pub fn one_shot(
     let reply = unwound(
         || match argument(&json, Some(stdin)).and_then(|raw| payload(&raw)) {
             Ok(mut body) => {
-                if command == "compat-import"
+                let Some(command) = Command::from_name(command) else {
+                    return ControlError::plain("unknown command").into();
+                };
+                if command == Command::CompatImport
                     && let Some(path) = file.filter(|each| !each.is_empty())
                 {
                     body.insert(Str::from("path"), Value::from(path));
@@ -535,7 +467,7 @@ pub fn one_shot(
                 }
                 dispatch(control, command, &body)
             }
-            Err(error) => refused(&error),
+            Err(error) => error.into(),
         },
     );
     emit(reply, output)
