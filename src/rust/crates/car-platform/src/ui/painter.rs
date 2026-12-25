@@ -25,8 +25,8 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_BITMAP_PROPERTIES,
     D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP,
     D2D1_FEATURE_LEVEL_DEFAULT, D2D1_GAMMA_2_2, D2D1_LAYER_OPTIONS_NONE, D2D1_LAYER_PARAMETERS,
-    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RENDER_TARGET_PROPERTIES,
-    D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE,
+    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE,
     D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1_TEXT_ANTIALIAS_MODE_DEFAULT,
     D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, ID2D1Bitmap, ID2D1Geometry, ID2D1RenderTarget,
     ID2D1SolidColorBrush,
@@ -368,6 +368,44 @@ impl Painter<'_> {
         if let Some(brush) = self.keep(brush.step("CreateLinearGradientBrush")) {
             // SAFETY: as in `fill`.
             unsafe { self.kit.target.FillRectangle(&bounds, &brush) };
+        }
+    }
+
+    /// A light around `centre`: `stops` from its middle (0) to `radius` (1), each a place and its colour. One blend for
+    /// the whole of it: circles laid over each other round the little each adds, and the light changes its colour.
+    pub fn light(&self, centre: Point, radius: f32, stops: &[(f32, Colour)]) {
+        let stops: Vec<_> = stops
+            .iter()
+            .map(|(position, colour)| D2D1_GRADIENT_STOP {
+                position: *position,
+                color: colour.d2d(),
+            })
+            .collect();
+        // SAFETY: as in `fade`: what is passed is this frame's and is copied, the brush is this target's.
+        let brush = unsafe {
+            self.kit
+                .target
+                .CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+                .and_then(|stops| {
+                    self.kit.target.CreateRadialGradientBrush(
+                        &D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
+                            center: centre.vector(),
+                            gradientOriginOffset: Point::new(0., 0.).vector(),
+                            radiusX: radius,
+                            radiusY: radius,
+                        },
+                        None,
+                        &stops,
+                    )
+                })
+        };
+        if let Some(brush) = self.keep(brush.step("CreateRadialGradientBrush")) {
+            // SAFETY: as in `fill_circle`.
+            unsafe {
+                self.kit
+                    .target
+                    .FillEllipse(&ellipse(centre, radius), &brush)
+            };
         }
     }
 

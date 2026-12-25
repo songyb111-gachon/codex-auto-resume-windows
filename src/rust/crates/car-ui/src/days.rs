@@ -121,24 +121,18 @@ fn piece(
             })
         }
         "glow" => {
+            // SoftDays.Light: whole to its share of the radius, then the three falls to nothing.
             let whole = n(3);
-            let stops = [(0., 1.), (0.3, 0.55), (0.65, 0.16), (1., 0.)];
-            let mut alpha = 0.;
-            for i in (0..=64).rev() {
-                let t = i as f32 / 64.;
-                let pair = stops.windows(2).find(|v| v[1].0 >= t).unwrap();
-                let a =
-                    pair[0].1 + (pair[1].1 - pair[0].1) * (t - pair[0].0) / (pair[1].0 - pair[0].0);
-                let target = shape.opacity.f() * f64::from(a);
-                if target > alpha {
-                    p.fill_circle(
-                        centre,
-                        radius * (whole + (1. - whole) * t),
-                        base.at((target - alpha) / (1. - alpha)),
-                    );
-                    alpha = target
-                }
-            }
+            let stop =
+                |t: f32, share: f64| (whole + (1. - whole) * t, base.at(shape.opacity.f() * share));
+            let falls = [
+                stop(0., 1.),
+                stop(0.3, 0.55),
+                stop(0.65, 0.16),
+                stop(1., 0.),
+            ];
+            let whole = [(0., falls[0].1)];
+            p.light(centre, radius, &[&whole[..], &falls[..]].concat());
         }
         "poly" | "stroke" => {
             let closed = shape.kind == "poly";

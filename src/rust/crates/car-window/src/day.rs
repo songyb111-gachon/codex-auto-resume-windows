@@ -115,6 +115,7 @@ struct Dashboard {
     heading: NodeId,
     buttons: [NodeId; 3],
     pill: Option<NodeId>,
+    tabs: Vec<NodeId>,
     ground: Option<GroundSpecks>,
     scale: f32,
 }
@@ -150,7 +151,13 @@ impl Backdrop for Dashboard {
     }
     fn paint(&self, tree: &mut Tree, p: &Paint<'_, '_>, area: Rect) {
         if let Some(ground) = &self.ground {
-            ground.paint(p, area)
+            ground.paint(p, area);
+            // A tab covers the ground it stands on, so that no speck falls among its letters (SoftTab's own background).
+            for at in self.tabs.iter().map(|id| tree.rect(*id).meet(&area)) {
+                if !at.is_empty() {
+                    p.painter.fill(at, p.skin.colour(Token::Canvas))
+                }
+            }
         }
         tree.change::<Heading>(self.heading, |h| {
             h.area = Some(area);
@@ -260,6 +267,7 @@ impl Shell {
                 heading: self.heading,
                 buttons: self.captions,
                 pill: self.pill,
+                tabs: self.tabs.clone(),
                 scale: self.room.scale,
                 ground: day.map(GroundSpecks::new),
             }));
