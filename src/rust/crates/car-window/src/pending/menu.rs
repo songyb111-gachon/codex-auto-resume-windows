@@ -103,7 +103,7 @@ impl Popup {
         keyboard: bool,
     ) -> (Menu, Rect) {
         let s = v.room.scale;
-        let px = |x: f32| (x * s).round() as i32;
+        let px = |x: f32| (x * s).round_ties_even() as i32;
         let name = v.word("nav.pending");
         let line = v
             .measure
@@ -127,7 +127,14 @@ impl Popup {
         let p = if parent {
             menu.beside(area, anchor, size, v.room.flow, s)
         } else {
-            menu::place(area, anchor, size, None, v.room.flow, s)
+            // WindowRender.RenderMenuPlace tries the right of the pointer
+            // first in either language. Live menus keep their reading order.
+            let side = if v.data.still_shift.is_some() {
+                car_ui::layout::Flow::LeftToRight
+            } else {
+                v.room.flow
+            };
+            menu::place(area, anchor, size, None, side, s)
         };
         menu.show(v.clock, keyboard);
         (

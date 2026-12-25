@@ -79,7 +79,23 @@ fn timeline_layout_focus_columns_and_caption_only() {
         j.maximise = layout.commands[1].clone();
         let n = j.lines.len();
         let (q, id) = j.build(setter, layout.measure, layout.room, skin).unwrap();
+        // BuildTimeline sets the client before SoftDialog.BuildTitle adds
+        // the strip. DialogListCard keeps CardRoom and ListCard's own inset.
+        let px = |x: f32| (x * layout.room.scale).round_ties_even() as i32;
+        let title = q.tree.pixels(q.strip).h;
+        assert_eq!((q.room.width, q.room.height - title), (px(640.), px(420.)));
+        let card = q.tree.pixels(q.card);
+        assert_eq!((card.x, card.y), (px(16.), title + px(16.)));
+        assert_eq!(card.w, px(640.) - 2 * px(16.));
+        assert_eq!(card.h, px(420.) - px(16.) - px(17.));
+        let rows = q.tree.pixels(id);
+        assert_eq!((rows.x, rows.y), (card.x + px(8.), card.y + px(8.)));
+        assert_eq!((rows.w, rows.h), (card.w - 2 * px(8.), card.h - 2 * px(8.)));
         let list = q.tree.get::<List>(id).unwrap();
+        assert_eq!(
+            list.columns.iter().map(|c| c.weight).collect::<Vec<_>>(),
+            [140, 250, 220]
+        );
         assert_eq!(list.rows().len(), n);
         assert!(n > 0);
         assert!(q.accept.is_none() && q.cancel.is_none());

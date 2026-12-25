@@ -160,8 +160,7 @@ pub(crate) fn list(name: String, locale: &str, spec: &[(&str, u32)], m: Measurin
     let cols = spec
         .iter()
         .map(|&(s, n)| {
-            let padded =
-                ((width(s, m) * m.scale).ceil() + (14. * m.scale).round_ties_even()) / m.scale;
+            let padded = padded(width(s, m), m);
             let mut col = Column::new(s, n, padded.max(48.), 0.);
             col.switch = spec.len() == 6 && n == 100;
             col
@@ -169,7 +168,7 @@ pub(crate) fn list(name: String, locale: &str, spec: &[(&str, u32)], m: Measurin
         .collect();
     let style = Role::Body.style(m.text);
     let font = m.measure.font_height(style);
-    let mut l = List::new(name, cols, font + 4., font);
+    let mut l = List::new(name, cols, List::header_height(&m), font);
     l.locale = locale.into();
     l.char_width = m
         .measure
@@ -177,6 +176,9 @@ pub(crate) fn list(name: String, locale: &str, spec: &[(&str, u32)], m: Measurin
         .width
         / 26.;
     l
+}
+fn padded(words: f32, m: Measuring<'_>) -> f32 {
+    (m.up(words) as f32 + (14. * m.scale).round_ties_even()) / m.scale
 }
 fn width(s: &str, m: Measuring<'_>) -> f32 {
     Label::new(s, Role::Body, Token::Ink)
@@ -196,7 +198,7 @@ pub(crate) fn sample(l: &mut List, rows: &[Row], m: Measuring<'_>) {
                 } else {
                     width(val, m)
                 };
-                words + 14.
+                padded(words, m)
             })
             .fold(0., f32::max);
     }

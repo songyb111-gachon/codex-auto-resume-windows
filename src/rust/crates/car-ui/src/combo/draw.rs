@@ -168,6 +168,24 @@ fn line(w: &Paint<'_, '_>, text: &str, r: Rect, ink: Token) {
         w.skin.colour(ink),
     )
 }
+impl Combo {
+    fn widest_line(&self, m: &Measuring<'_>) -> f32 {
+        self.items
+            .iter()
+            .map(|t| {
+                Words::new(t, Role::Body, Align::Start, Margin::Kept)
+                    .line(m, Role::Body)
+                    .width
+            })
+            .fold(0., f32::max)
+    }
+
+    /// DashboardData.WithChoiceRoom rounds the two insets and clearance together.
+    pub fn choice_width(&self, m: &Measuring<'_>) -> f32 {
+        self.widest_line(m) + exact(pad(3) + pad(1) + 4., m.scale)
+    }
+}
+
 impl Widget for Combo {
     fn name(&self) -> &str {
         &self.name
@@ -191,16 +209,7 @@ impl Widget for Combo {
     }
     fn widths(&self, m: &Measuring<'_>) -> Widths {
         let least = exact(pad(3), m.scale) + exact(pad(1), m.scale);
-        let ideal = self
-            .items
-            .iter()
-            .map(|t| {
-                Words::new(t, Role::Body, Align::Start, Margin::Kept)
-                    .widths(m)
-                    .ideal
-                    + least
-            })
-            .fold(least, f32::max);
+        let ideal = self.widest_line(m) + least;
         Widths { least, ideal }
     }
     fn paint(&self, w: &Paint<'_, '_>, r: Rect) {

@@ -188,6 +188,106 @@ pub(crate) fn list(s: &Shell) -> &List {
         .unwrap()
 }
 
+// Measured device advances in a 144 DPI window. Font.Height (GateList)
+// and the native text line (SoftList.Pinned) differ by one device pixel.
+struct Lines;
+impl car_ui::measure::Measure for Lines {
+    fn extent(
+        &self,
+        text: &str,
+        q: &car_platform::ui::text::Setting,
+    ) -> car_platform::ui::text::Extent {
+        use car_ui::theme::{Role, TextSize};
+        let is = |role: Role| q.style == role.style(TextSize::default());
+        let h = if is(Role::Display) {
+            31.
+        } else if is(Role::Title) {
+            30.
+        } else {
+            25.
+        };
+        let w = match text {
+            "2000-12-28 – 2000-12-29" => 209.,
+            "waiting" => 156.,
+            "ready" => 36.00001,
+            _ => 36.,
+        };
+        car_platform::ui::text::Extent {
+            width: w / 1.5,
+            height: h / 1.5,
+            lines: 1,
+        }
+    }
+    fn narrowest(&self, _: &str, _: car_platform::ui::text::Style) -> f32 {
+        12.
+    }
+    fn font_height(&self, _: car_platform::ui::text::Style) -> f32 {
+        16.
+    }
+}
+
+pub(crate) fn measured(mut run: impl FnMut(&Layout<'_>)) {
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let clock = Clock::new(Motion::Nothing);
+    for flow in [Flow::LeftToRight, Flow::RightToLeft] {
+        run(&Layout {
+            room: Room {
+                width: 1500,
+                height: 927,
+                scale: 1.5,
+                flow,
+            },
+            locale: "ko",
+            clock: &clock,
+            theme: &theme,
+            measure: Measuring {
+                measure: &Lines,
+                text: Default::default(),
+                scale: 1.5,
+            },
+            commands: Default::default(),
+            dirty: false,
+            note: false,
+        });
+    }
+}
+
+#[test]
+fn measured_cells_and_history_filters_follow_the_device_edges() {
+    use car_platform::ui::{Pixels, Rect};
+    use car_ui::{controls::chip::Chip, list::Row, theme::Token};
+    measured(|layout| {
+        let m = layout.measure;
+        let rtl = layout.room.flow == Flow::RightToLeft;
+        let d = data("history");
+        let shell = mount(layout, &d, &mut Book::default());
+        let at = |name| {
+            let mut p = shell.tree.pixels(shell.nodes.id(name).unwrap());
+            if rtl {
+                p.x = 1500 - p.x - p.w;
+            }
+            p
+        };
+        assert_eq!(at("history.date"), Pixels::new(846, 209, 296, 52));
+        assert_eq!(at("history.filters_clear").x, 1156);
+        assert_eq!(at(table::LIST).y, 300);
+        assert_eq!(m.up(list(&shell).header), 31);
+        let mut l = table::list(String::new(), "ko", &[("ready", 140), ("waiting", 190)], m);
+        let mut r = Row::new("1", vec!["ready".into(), "waiting".into()]);
+        r.chip = Some(Token::Waiting);
+        table::sample(&mut l, &[r], m);
+        assert_eq!(m.up(l.columns[0].heading), 72);
+        assert_eq!(m.up(l.columns[0].widest), 69);
+        assert_eq!(m.up(l.columns[1].widest), 216);
+        let cell = Rect::new(256. / 1.5, 168., 249. / 1.5, 52. / 1.5);
+        let chip = Chip::new("waiting", Token::Waiting);
+        let pill = chip.in_cell(&m, cell, layout.room.flow);
+        let px = |x: f32| (x * m.scale).round() as i32;
+        assert_eq!(px(pill.x), if rtl { 310 } else { 256 });
+        assert_eq!((px(pill.y), px(pill.w), px(pill.h)), (261, 195, 34));
+    });
+}
+
 #[test]
 fn recorded_commands_have_the_recorded_arguments_and_one_reread() {
     let mut d = data("pending");

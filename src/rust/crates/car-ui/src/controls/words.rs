@@ -166,6 +166,19 @@ impl Words {
         }
     }
 
+    pub(crate) fn write_cell(
+        &self,
+        with: &Paint<'_, '_>,
+        rect: Rect,
+        setting: &Setting,
+        ink: Colour,
+    ) {
+        if let Ok(words) = with.setter.paragraph(&self.text, setting) {
+            let top = rect.y + super::middle(rect.h, words.extent().height, with.painter.scale());
+            with.painter.text(&words, Point::new(rect.x, top), ink);
+        }
+    }
+
     fn set_in(&self, with: &Paint<'_, '_>, rect: Rect, ink: Colour, down: impl Fn(f32) -> f32) {
         if self.text.is_empty() {
             return;
