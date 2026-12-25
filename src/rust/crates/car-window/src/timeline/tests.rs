@@ -1,0 +1,148 @@
+use super::*;
+use crate::{actions::tests::*, data::tests::golden, display::object, page::Book, plug::NoPlug};
+use car_surface::wire::Reply;
+use car_ui::render_job::Misses;
+#[test]
+fn merge_deliveries_and_keep_equal_and_missing_times_stable() {
+    let d = data("history");
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    let row = map(r#"{"thread_id":"t","interruption_id":"r"}"#);
+    let result = map(
+        r#"{"events":[{"code":"detected","at":20,"to_code":"scheduled","reason":"internal"},{"code":"claim","at":30},{"code":"unknown"}],"receipts":[{"kind":"seen","at":25},{"kind":"uncertain","at":20},{"kind":"queued"},{"kind":"ignore","at":1}]}"#,
+    );
+    let mut j = Journal::read(&row, &result, &w);
+    let keys = |j: &Journal| {
+        j.lines
+            .iter()
+            .map(|l| l.row.key.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(&j), ["0", "4", "5", "3", "1", "2"]);
+    assert_eq!(j.lines[0].row.cells[2], w.s("code.scheduled"));
+    assert_eq!(j.lines[1].row.cells[1], w.s("receipt.uncertain"));
+    assert_eq!(j.lines[5].row.cells[1], "unknown");
+    struct Detail;
+    impl WindowPlug for Detail {
+        fn timeline_line(&self, _: &PendingRow, s: &mut String) {
+            s.push('!')
+        }
+    }
+    j.extend(&Detail);
+    j.extend(&Detail);
+    assert_eq!(j.lines[5].row.cells[2], "!");
+    assert!(j.lines[1].row.cells[2].is_empty());
+}
+#[test]
+fn timeline_layout_focus_columns_and_caption_only() {
+    let d = data("history");
+    let Reply::Ok(m) = golden("timeline").unwrap() else {
+        panic!()
+    };
+    let mut result = object(&m, "result").unwrap().clone();
+    let mut events = items(&result, "events").to_vec();
+    for (i, (code, state)) in [
+        ("detected", "waiting_reset"),
+        ("state", "scheduled"),
+        ("claim", "submission_claimed"),
+        ("submitted", "submitted"),
+        ("correlated", "turn_running"),
+        ("retry_now", "scheduled"),
+        ("release_claim", "outcome_unverified"),
+        ("continuation_after_user_turn", "no_progress"),
+        ("dispatched_while_paused", "submission_unknown"),
+        ("state", "recovered"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut e = Map::new();
+        e.insert("at".into(), Value::Float(1.8e9 + 3600. * i as f64));
+        e.insert("code".into(), code.into());
+        e.insert("to_code".into(), state.into());
+        events.push(Value::Object(e));
+    }
+    result.insert("events".into(), Value::Array(events));
+    let car_surface::wire::Part::Got(rows) = &d.snapshot.as_ref().unwrap().pending else {
+        panic!()
+    };
+    let row = rows[0].record().to_row();
+    matrix(true, |layout, setter, skin| {
+        let w = Words {
+            locale: layout.locale,
+            data: &d,
+        };
+        let mut j = Journal::read(row, &result, &w);
+        j.extend(&NoPlug);
+        j.maximise = layout.commands[1].clone();
+        let n = j.lines.len();
+        let (q, id) = j.build(setter, layout.measure, layout.room, skin).unwrap();
+        let list = q.tree.get::<List>(id).unwrap();
+        assert_eq!(list.rows().len(), n);
+        assert!(n > 0);
+        assert!(q.accept.is_none() && q.cancel.is_none());
+        assert_eq!(q.focus, Some(id));
+        assert!(q.stops().contains(&id));
+        assert!(q.maximise.is_some());
+        check_dialog(&q, setter, skin, layout.measure);
+        let issues = seated(&q.tree, id, q.card, layout, skin);
+        assert!(
+            issues.is_empty(),
+            "{} {} {issues:?}",
+            layout.locale,
+            q.room.scale
+        );
+    })
+}
+#[test]
+fn render_reads_only_canned_answers_and_releases_the_overlay() {
+    matrix(false, |layout, _, _| {
+        for page in ["pending", "history"] {
+            let d = data(page);
+            let mut book = Book::default();
+            let mut s = crate::actions::tests::mount(layout, &d, &mut book);
+            let misses = Misses::default();
+            let a=Answers::read(&r#"[{"command":"timeline","reply":{"ok":true,"result":{"events":[{"code":"detected"}]}}},{"command":"retry-now","reply":{"ok":true,"result":{}}}]"#.parse().unwrap(),&misses);
+            let mut notes = vec![];
+            for (raw, shown) in [
+                (
+                    r#"{"dialog":{"kind":"timeline","appear_ms":120},"hover":"dialog.close","selected":{"pending":0}}"#,
+                    true,
+                ),
+                (r#"{}"#, false),
+            ] {
+                let mut v = view(&mut s, &d, layout);
+                book.render(Frame(&raw.parse().unwrap()), &mut v, &a, &mut notes);
+                let overlay = v
+                    .tree
+                    .get::<Still>(v.nodes.id("timeline.overlay").unwrap())
+                    .unwrap();
+                assert_eq!(overlay.dialog.borrow().is_some(), shown, "{notes:?}");
+                if shown {
+                    let id = v.nodes.id("dialog.close").unwrap();
+                    let window = v.nodes.id("dialog.window").unwrap();
+                    let (close, height) = overlay
+                        .dialog
+                        .borrow()
+                        .as_ref()
+                        .map(|d| (d.tree.pixels(d.close), d.room.height))
+                        .unwrap();
+                    let top = (618 - height) / 2;
+                    assert!(height > 420);
+                    s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+                    let actual = s.tree.pixels(id);
+                    let body = s.tree.pixels(window);
+                    assert_eq!((body.x, body.y, body.w, body.h), (180, top, 640, height));
+                    assert_eq!(
+                        (actual.x, actual.y, actual.w, actual.h),
+                        (180 + close.x, top + close.y, close.w, close.h)
+                    );
+                }
+            }
+            assert!(notes.is_empty());
+            assert!(misses.all().is_empty());
+        }
+    })
+}
