@@ -69,6 +69,11 @@ fn written_names() -> Vec<String> {
             "",
         ),
         (
+            include_str!("../../../../advanced/gui/AdvancedPage.cs"),
+            "\"config\"), \"",
+            "",
+        ),
+        (
             include_str!("../../../../gui/WindowJson.cs"),
             "\"strings-cache.",
             "123.tmp",
@@ -124,6 +129,7 @@ fn a_purge_names_every_file_this_product_writes_in_config() {
             "split-chains.123.tmp",
             "codex-layout.123.tmp",
             "edition-left.123.tmp",
+            "advanced-words-cache.123.tmp",
             "settings.unreadable-20261222T101500Z.json",
             "settings.unreadable-20261222T101500Z-99.json",
         ]

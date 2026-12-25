@@ -10,7 +10,9 @@ pub(super) struct Edition {
     enabled: bool,
     held: Vec<Key>,
     listing: Option<Map>,
+    /// The edition has not answered for its words yet; `kept` while the page has the last answer's meanwhile.
     waiting: bool,
+    kept: bool,
     want: Option<String>,
     last_try: Option<u64>,
     asking: bool,
@@ -83,6 +85,10 @@ mod tests;
 
 impl Book {
     pub(crate) fn tabs_ready(&self) -> bool {
+        !self.edition.waiting || self.edition.kept
+    }
+    /// The edition has answered: what was asked for at the start can be shown.
+    pub(crate) fn settled(&self) -> bool {
         !self.edition.waiting
     }
 
@@ -103,6 +109,12 @@ impl Book {
         e.page = Some(tab.name);
         e.report = plug.shared_flag("report");
         e.waiting = plug.catalog().is_none();
+        if e.waiting
+            && let Some(words) = plug.kept_catalog(locale)
+        {
+            plug.adopt_catalog(locale, &words);
+            e.kept = true;
+        }
         let defer = (e.waiting && d.extra_pages.contains(&requested))
             || plug.held_tabs().iter().any(|tab| tab.name == requested);
         if defer {
@@ -189,24 +201,35 @@ impl Book {
         ms: u64,
     ) {
         self.edition.asking = false;
-        let Ok(Reply::Ok(reply)) = answer else { return };
-        let Some(result) = crate::display::object(&reply, "result") else {
-            return;
+        let kept = std::mem::take(&mut self.edition.kept);
+        let words = match &answer {
+            Ok(Reply::Ok(reply)) => crate::display::object(reply, "result")
+                .filter(|result| crate::display::yes(result, "done"))
+                .and_then(|result| crate::display::object(result, "words"))
+                .filter(|words| !words.is_empty()),
+            _ => None,
         };
-        if !crate::display::yes(result, "done") {
-            return;
-        }
-        let Some(words) = crate::display::object(result, "words").filter(|m| !m.is_empty()) else {
+        let Some(words) = words else {
+            // The words it opened with were the last answer's. This edition does not answer now: its pages go, as from a
+            // window that never had them, and the next snapshot asks again.
+            if kept {
+                plug.forget_catalog();
+                if d.extra_pages.contains(&d.page.as_str()) {
+                    d.show("overview", ms);
+                }
+                self.rebuild = true;
+            }
             return;
         };
         plug.adopt_catalog(locale, words);
+        plug.keep_catalog(locale, words);
         self.edition.waiting = false;
         self.edition.select(d, ms);
         self.rebuild = true;
     }
 
     pub(super) fn warm(&mut self, v: &mut View<'_>) {
-        if !self.edition.enabled || self.edition.waiting {
+        if !self.edition.enabled || !self.tabs_ready() {
             return;
         }
         let Some(cards) = v.plug.overview_cards() else {

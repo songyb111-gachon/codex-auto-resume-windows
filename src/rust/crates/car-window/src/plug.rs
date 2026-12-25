@@ -44,6 +44,14 @@ pub trait WindowPlug {
     fn catalog(&self) -> Option<car_machine::json::Map> {
         None
     }
+    /// The window opens in this installation; never a picture's.
+    fn opens(&self, _root: &std::path::Path) {}
+    /// The catalog as it was answered last time, for the first frame; it is kept for what it was answered for alone.
+    fn kept_catalog(&self, _locale: &str) -> Option<car_machine::json::Map> {
+        None
+    }
+    fn keep_catalog(&self, _locale: &str, _words: &car_machine::json::Map) {}
+    fn forget_catalog(&self) {}
     fn diagnostics_cards(&self) -> Option<PageSpec> {
         None
     }

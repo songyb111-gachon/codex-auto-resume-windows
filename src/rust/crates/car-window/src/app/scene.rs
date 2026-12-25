@@ -38,7 +38,11 @@ impl Scene {
             .as_deref()
             .and_then(|s| s.strip_prefix("page."))
             .unwrap_or(&data.page);
-        let delayed = data.extra_pages.contains(&target) && !self.shell.names.contains(&target);
+        // Its tab may stand already, on the words of the last answer: the page itself is shown with this one's.
+        let page = request.page.as_deref();
+        let waits = page.is_some_and(|p| p != data.page && data.extra_pages.contains(&p));
+        let delayed =
+            data.extra_pages.contains(&target) && (waits || !self.shell.names.contains(&target));
         self.focus_page(if delayed { &data.page } else { target }, By::Pointer);
         if let Some(id) = request
             .focus

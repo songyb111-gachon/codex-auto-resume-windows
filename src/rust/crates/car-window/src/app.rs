@@ -96,6 +96,7 @@ fn open(
             let Ok(client) = Client::start(Process::new(root)) else {
                 return Ok(1);
             };
+            plug.opens(root);
             (client, None)
         }
     };
@@ -547,7 +548,7 @@ fn open(
             let changed = surface.book.current() != Some(data.page.as_str());
             surface.rebuild(&mut s, &data, hero);
             if let Some(name) = focus_later
-                && surface.book.tabs_ready()
+                && surface.book.settled()
             {
                 if request.page.as_deref().is_none_or(|page| page == data.page) {
                     s.focus_page(name, By::Keyboard);

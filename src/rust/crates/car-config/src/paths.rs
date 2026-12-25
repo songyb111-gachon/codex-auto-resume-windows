@@ -579,6 +579,7 @@ impl Paths {
                     ("reopen-after-update-", ".txt"),
                     ("update-unsaved-", ".txt"),
                     ("strings-cache.", ".tmp"),
+                    ("advanced-words-cache.", ".tmp"),
                 ]
                 .iter()
                 .any(|(prefix, suffix)| {
@@ -592,6 +593,7 @@ impl Paths {
                         | "compat-advanced.download.json"
                         | "sign-in-left.txt"
                         | "strings-cache.json"
+                        | "advanced-words-cache.json"
                 ) || backup(&name)
                     || pid_file)
                     && is_file(path)
