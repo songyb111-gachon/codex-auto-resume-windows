@@ -163,13 +163,28 @@ fn colour(hex: &str) -> Colour {
     Colour::rgb(r, g, b)
 }
 
+/// Whether this Windows has the Leelawadee UI the Thai pictures were drawn in, by the length of its two files. Windows
+/// Server, which GitHub's machines run, draws other Thai letters, and there is no C# picture of those to hold ours to.
+/// Every other language is compared on every machine.
+fn has_the_recorded_thai() -> bool {
+    let fonts = std::path::Path::new(&std::env::var_os("WINDIR").unwrap()).join("Fonts");
+    [("LeelawUI.ttf", 390_004), ("LeelaUIb.ttf", 324_708)]
+        .into_iter()
+        .all(|(name, recorded)| {
+            let found = std::fs::metadata(fonts.join(name)).map(|file| file.len());
+            println!("{name}: {found:?}, {recorded} where the pictures were drawn");
+            found.is_ok_and(|length| length == recorded)
+        })
+}
+
 #[test]
 fn letters_are_the_c_sharp_windows() {
     let drawing = Drawing::new().unwrap();
+    let thai = has_the_recorded_thai();
     let mut wrong = Vec::new();
     for line in LOOKS.lines() {
         let w: Vec<&str> = line.split('\t').collect();
-        if w[0] != "words" {
+        if w[0] != "words" || (w[1] == "th" && !thai) {
             continue;
         }
         let case = w[..5].join(" ");

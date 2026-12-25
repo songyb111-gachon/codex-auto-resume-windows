@@ -160,15 +160,18 @@ jobs:
           fi
 
       - name: cargo test
-        # The four release-only checks run against the packed programs, in the package job.
+        # The four release-only checks run against the packed programs, in the package job. Every test program runs, whatever
+        # one before it did: a run names all that is wrong, not the first of it.
         run: |
           if [ "${{ matrix.workspace }}" = src/rust ]; then
             host=car-host
           else
             host=car-adv-host
           fi
-          cargo test --locked --workspace --exclude "$host"
-          cargo test --locked -p "$host" -- --skip the_release_dll_has_no_panic_wire --skip the_release_dll_has_no_soak_probe
+          failed=0
+          cargo test --locked --no-fail-fast --workspace --exclude "$host" || failed=$?
+          cargo test --locked --no-fail-fast -p "$host" -- --skip the_release_dll_has_no_panic_wire --skip the_release_dll_has_no_soak_probe || failed=$?
+          exit "$failed"
 
       - name: cargo deny
         # Licences, bans, advisories and sources, blocking (D7).
