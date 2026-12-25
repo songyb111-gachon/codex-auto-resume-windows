@@ -52,6 +52,8 @@ STANDARD = {
     "car-ui": {"car-brand", "car-platform", "car-words"},
     # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words.
     "car-window": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
+    "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy",
                     "car-store", "car-surface", "car-words"},
@@ -85,7 +87,7 @@ STANDARD = {
 # The advanced workspace: its three crates, and for car-adv every library of the standard one, the superset the
 # alpha's single advanced crate may reach through the plug; the S7 seats trim it to what is used.
 # car-ui is no library of theirs: the advanced programs open no window of their own yet, and it would link Direct2D.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-window"}
+LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-window", "car-tray"}
 ADVANCED = {
     "car-adv": set(LIBS),
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.

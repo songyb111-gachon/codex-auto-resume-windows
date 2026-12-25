@@ -39,6 +39,10 @@ impl Drop for Icon {
 }
 
 impl Icon {
+    pub(super) fn handle(&self) -> HICON {
+        self.0
+    }
+
     /// Read both sizes of the multi-size installation icon before showing the window.
     pub fn installed(path: &std::path::Path) -> Option<(Icon, Icon)> {
         use windows::Win32::UI::WindowsAndMessaging::{

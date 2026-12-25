@@ -1,0 +1,99 @@
+use super::*;
+use crate::{
+    plan::Measure,
+    wire::{Action as Wire, decode},
+};
+use car_platform::ui::access::{Act, Checked, Opened, Ready, Role};
+use car_ui::clock::Motion;
+
+struct Font;
+impl Measure for Font {
+    fn size(&self, _: &str, s: &str, _: i32, _: bool) -> (i32, i32) {
+        (s.len() as i32 * 8, 18)
+    }
+    fn ink(&self, _: &str, _: &str) -> (i32, i32) {
+        unreachable!()
+    }
+    fn metrics(&self, _: &str) -> (f64, f64) {
+        unreachable!()
+    }
+}
+#[test]
+fn accessible_hits_follow_the_drawn_rows_and_actions() {
+    let rows = decode(
+        r#"[{"text":"Status","enabled":false,"id":0},null,{"text":"A & B","enabled":true,"checked":true,"id":9},{"text":"More","enabled":true,"items":[{"text":"Menu","enabled":true,"id":10}]}]"#,
+    );
+    let clock = Clock::new(Motion::Nothing);
+    for locale in ["en", "ar"] {
+        let plan = menu::layout(list(&rows), 1.25, locale, &Font, None);
+        let mut m = menu::control(list(&rows), "Title", &Font, 1.25);
+        m.show(&clock, false);
+        route(&mut m, &plan, &clock, Input::Key(0x28));
+        let (nodes, focus) = access::menu(&plan, "Title", "Press", (-110, 20), m.current(), None);
+        assert_eq!(nodes.len(), 5);
+        assert_eq!(nodes[0].said.role, Role::Menu);
+        assert_eq!(nodes[1].said.ready, Ready::No);
+        assert!(nodes[1].said.press.is_none());
+        assert_eq!(nodes[2].said.role, Role::Separator);
+        assert_eq!(focus, Some(nodes[3].key));
+        assert_eq!(nodes[3].said.checked, Some(Checked::On));
+        assert_eq!(nodes[3].said.name, "A & B");
+        assert_eq!(nodes[3].said.help, "Press");
+        assert_eq!(nodes[4].said.opened, Some(Opened::Closed));
+        assert_eq!(m.perform(&clock, 0, Act::Press), Reply::Pass);
+        assert_eq!(m.perform(&clock, 3, Act::Open), Reply::Child(3));
+        assert_eq!(
+            access::menu(&plan, "Title", "Press", (0, 0), m.current(), m.child()).0[4]
+                .said
+                .opened,
+            Some(Opened::Open)
+        );
+        let i = access::index(focus.unwrap()).unwrap();
+        let point = (nodes[3].at.x + 110, nodes[3].at.y - 20);
+        assert_eq!(plan.hit(point), Some(i));
+        assert_eq!(
+            route(
+                &mut m,
+                &plan,
+                &clock,
+                Input::Button {
+                    point,
+                    right: true,
+                    down: false
+                }
+            ),
+            Reply::Run(Action::Command(9))
+        );
+        assert_eq!(m.perform(&clock, i, Act::Press), Reply::Pass);
+    }
+}
+#[test]
+fn both_menu_paths_take_the_same_snapshot_and_commands() {
+    let items = menu::items(
+        &decode(r#"{"enabled":false,"waiting":3,"power_armed":{"action":"sleep"}}"#),
+        &Value::Null,
+        1.,
+        true,
+        true,
+    );
+    let fallback = native(&items);
+    assert_eq!(
+        fallback
+            .iter()
+            .filter(|i| i.enabled)
+            .map(|i| i.command)
+            .collect::<Vec<_>>(),
+        [1, 6, 4, 2, 5, 3]
+    );
+    assert!(fallback[1].rule);
+    assert_eq!(menu::action(2, true), Some(Wire::Toggle(true)));
+    assert_eq!(
+        menu::action(4, false),
+        Some(Wire::Dashboard {
+            page: "pending".into(),
+            row: Value::Null
+        })
+    );
+    assert_eq!(menu::action(5, false), Some(Wire::DisarmPower));
+    assert_eq!(menu::action(6, false), None);
+}

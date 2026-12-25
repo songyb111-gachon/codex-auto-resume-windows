@@ -176,6 +176,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-tray"
+version = "0.0.0"
+dependencies = [
+ "car-brand",
+ "car-machine",
+ "car-platform",
+ "car-surface",
+ "car-ui",
+ "car-words",
+]
+
+[[package]]
 name = "car-ui"
 version = "0.0.0"
 dependencies = [
