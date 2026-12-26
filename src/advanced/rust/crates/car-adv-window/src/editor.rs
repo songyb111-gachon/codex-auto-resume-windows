@@ -62,12 +62,8 @@ fn next_hour(now: f64, hour: i32) -> Option<i64> {
         today
     } as i64)
 }
-/// Whole where it is, else with one decimal behind the sign this Windows puts there.
 pub fn mb(bytes: f64) -> String {
-    let (decimal, ..) = car_platform::ui::popup::number_symbols(None);
-    format!("{:.1}", bytes / 1048576.)
-        .trim_end_matches(".0")
-        .replace('.', &decimal)
+    crate::figures::Numbers::user().megabytes(bytes)
 }
 impl Draft {
     pub fn new(c: &Catalog, prompts: &Map, mut names: Choices, edit: Option<&Map>) -> Option<Self> {
@@ -239,7 +235,7 @@ pub const SAVE: [Key; 3] = [
     "advanced-steer",
 ];
 /// Find's read, by a name of its own: the page may be reading the same for a picker of its own.
-const FIND: Key = "compose.conversations";
+pub const FIND: Key = "compose.conversations";
 pub struct Editor {
     pub draft: Rc<RefCell<Draft>>,
     pub ui: crate::compose::Form,

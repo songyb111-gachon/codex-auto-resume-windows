@@ -194,7 +194,9 @@ impl Page for Empty {
 }
 
 mod nodes;
+mod places;
 pub use nodes::Nodes;
+pub use places::Places;
 pub struct View<'a> {
     pub tree: &'a mut Tree,
     pub host: NodeId,

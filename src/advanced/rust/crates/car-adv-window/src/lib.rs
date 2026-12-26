@@ -31,8 +31,10 @@ mod chat_page;
 mod compose;
 mod editor;
 mod examples;
+mod figures;
 mod find;
 mod follow;
+mod open_list;
 mod options;
 mod page;
 mod pictures;
@@ -41,6 +43,7 @@ mod resets;
 mod rules;
 mod scenes;
 mod schedule;
+mod seen;
 mod work;
 
 mod joined;
@@ -101,7 +104,7 @@ impl WindowPlug for Advanced {
     }
     fn adopt_listing(&self, result: &Map) {
         let mut state = self.lists.shared.borrow_mut();
-        state.adopt("advanced-list", result, &car_window::data::Data::default());
+        state.adopt("advanced-list", result, &figures::today());
     }
     fn hero(&self, h: &mut car_window::hero::Hero) {
         chat::hero(&self.lists.shared.borrow(), h)

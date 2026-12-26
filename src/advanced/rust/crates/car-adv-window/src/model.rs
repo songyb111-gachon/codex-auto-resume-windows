@@ -91,6 +91,7 @@ pub fn slot(prefix: Key, i: usize) -> Key {
 #[derive(Default)]
 pub struct Catalog {
     pub targets: std::cell::RefCell<HashMap<Key, String>>,
+    pub seats: std::cell::RefCell<HashMap<Key, Vec<Option<String>>>>,
     pub locale: String,
     pub preference: Option<String>,
     pub words: Map,
@@ -105,6 +106,36 @@ impl Catalog {
     pub fn bind(&self, key: Key, id: impl ToString) -> Key {
         self.targets.borrow_mut().insert(key, id.to_string());
         key
+    }
+    /// The number of each row's controls. A row keeps its own while the card is there, so the keyboard on its button stays
+    /// with that row when another goes; the number of one that went is free from the next time on.
+    pub fn seats(&self, group: Key, ids: impl IntoIterator<Item = String>) -> Vec<usize> {
+        let ids: Vec<_> = ids.into_iter().collect();
+        let mut groups = self.seats.borrow_mut();
+        let seats = groups.entry(group).or_default();
+        let free = (0..seats.len()).filter(|&i| seats[i].is_none());
+        let mut free = free.collect::<Vec<_>>().into_iter();
+        let mut taken = HashSet::new();
+        let mut numbers = vec![];
+        for id in &ids {
+            let at = seats.iter().position(|s| s.as_ref() == Some(id));
+            numbers.push(at.filter(|&at| taken.insert(at)))
+        }
+        for (i, seat) in seats.iter_mut().enumerate() {
+            if !taken.contains(&i) {
+                *seat = None
+            }
+        }
+        let mut found = vec![];
+        for (number, id) in numbers.into_iter().zip(ids) {
+            let at = number.or_else(|| free.next()).unwrap_or(seats.len());
+            if at == seats.len() {
+                seats.push(None)
+            }
+            seats[at] = Some(id);
+            found.push(at)
+        }
+        found
     }
     pub fn target(&self, key: Key) -> Option<String> {
         self.targets.borrow().get(key).cloned()
@@ -143,6 +174,7 @@ impl Catalog {
     pub fn select(&mut self, id: String) {
         if id != self.open {
             self.targets.get_mut().clear();
+            self.seats.get_mut().clear();
             self.open = id;
             self.cards.clear();
         }

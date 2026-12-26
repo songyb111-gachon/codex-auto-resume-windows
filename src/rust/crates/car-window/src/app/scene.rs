@@ -248,6 +248,8 @@ impl Surface<'_> {
                 Some(Change::Look)
             });
         }
+        let places = crate::page::Places::read(&mut s.shell.tree, &s.shell.nodes);
+        places.give(&mut next.tree, &next.nodes);
         s.shell = next;
         s.router = Router::default();
         s.hero = hero;

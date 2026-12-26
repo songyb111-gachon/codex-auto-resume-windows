@@ -411,7 +411,12 @@ impl Shared {
         drop(waiting);
         // SAFETY: a message with no pointer in it, to a window of this thread; one that was destroyed meanwhile is
         // refused by Windows.
-        unsafe { PostMessageW(Some(window), self.wake, WPARAM(0), LPARAM(0)) }.is_ok()
+        let told = unsafe { PostMessageW(Some(window), self.wake, WPARAM(0), LPARAM(0)) }.is_ok();
+        if !told {
+            // The client hears that it cannot be done, so nobody does it later.
+            self.waiting.borrow_mut().pop();
+        }
+        told
     }
 }
 
@@ -430,6 +435,8 @@ pub struct Access {
     shared: Rc<Shared>,
     /// Whether anybody ever asked: from then on the tree is kept.
     asked: Cell<bool>,
+    /// Whether Windows was ever handed a provider of this window, hidden since or not: it is told when the window goes.
+    handed: Cell<bool>,
 }
 
 impl Access {
@@ -452,6 +459,7 @@ impl Access {
                 living: Living::default(),
             }),
             asked: Cell::new(false),
+            handed: Cell::new(false),
         })
     }
 
@@ -477,6 +485,7 @@ impl Access {
         }
         let window = self.shared.window.get()?;
         self.asked.set(true);
+        self.handed.set(true);
         if self.shared.model.borrow().kept.is_empty() {
             let (nodes, focus) = read();
             self.keep(nodes, focus);
@@ -554,7 +563,7 @@ impl Access {
         let Some(window) = self.shared.window.get() else {
             return;
         };
-        if self.asked.get() {
+        if self.asked.get() || self.handed.get() {
             // SAFETY: the documented way to say that this window has no provider any more: no message's numbers, no
             // object.
             unsafe {

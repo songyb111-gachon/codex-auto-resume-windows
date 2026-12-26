@@ -440,3 +440,122 @@ fn clear_with_completed_messages_alone_asks_and_clears_them() {
         )]
     );
 }
+#[test]
+fn a_find_that_is_out_leaves_the_page_its_reads() {
+    let d = Data::default();
+    let mut f = feature("reset_message", "advanced-resets", "{}");
+    f.shared = Some(Default::default());
+    // The composer's own Find is out, asked for from the other card.
+    f.editor = Some(draft_editor(&ready()));
+    f.editor.as_ref().unwrap().draft.borrow_mut().next = Some(crate::editor::Step::Find);
+    send(&mut f, &d, Message::Answered("compose", ResultOf::Called));
+    let tag = |out: &[Effect]| -> Vec<&str> {
+        let tags = out.iter().filter_map(|e| match e {
+            Effect::Call(tag, ..) => Some(*tag),
+            _ => None,
+        });
+        tags.collect()
+    };
+    let out = send(&mut f, &d, Message::Press("reset.find"));
+    assert_eq!(tag(&out), [crate::page::FIND]);
+    // The page reads on, and a second press asks for nothing more.
+    assert!(send(&mut f, &d, Message::Press("reset.find")).is_empty());
+    let mut next = vec![];
+    f.refresh(&mut next);
+    assert_eq!(calls(next)[0].0, "advanced-list");
+    // Each answer goes to the one that asked.
+    let found = r#"{"done":true,"conversations":[{"name":"One","thread_id":"a"}]}"#;
+    let asked = |out: Vec<Effect>| -> Vec<&str> {
+        let keys = out.iter().filter_map(|e| match e {
+            Effect::Ask(key, _) | Effect::Over(key, _) => Some(*key),
+            _ => None,
+        });
+        keys.collect()
+    };
+    let own = send(&mut f, &d, ok(crate::editor::FIND, found));
+    assert_eq!(asked(own), ["compose.find"]);
+    let page = send(&mut f, &d, ok(crate::page::FIND, found));
+    assert_eq!(asked(page), ["reset.find"]);
+    assert!(!send(&mut f, &d, Message::Press("reset.find")).is_empty());
+}
+#[test]
+fn an_action_the_window_never_took_does_not_hold_the_page() {
+    let d = Data::default();
+    let mut f = feature("send_now", "unused", "{}");
+    let off = send(&mut f, &d, Message::Press("turn_off"));
+    assert_eq!(calls(off)[0].0, "advanced-disarm");
+    // One tick may come in the turn it was asked for in.
+    assert!(
+        send(&mut f, &d, Message::Tick)
+            .iter()
+            .all(|e| !matches!(e, Effect::Rebuild))
+    );
+    assert!(calls(send(&mut f, &d, Message::Press("turn_off"))).is_empty());
+    send(&mut f, &d, Message::Tick);
+    let again = send(&mut f, &d, Message::Press("turn_off"));
+    assert_eq!(calls(again)[0].0, "advanced-disarm");
+}
+#[test]
+fn a_message_due_today_has_no_date_after_a_snapshot_or_a_listing() {
+    let now = crate::figures::today().now;
+    let plug = Advanced::default();
+    let mut s = ready();
+    s.resets = Map::new();
+    s.prompts = fields([(
+        "prompts",
+        Value::Array(vec![
+            fields([
+                ("state", "waiting".into()),
+                ("prompt_id", 2.into()),
+                ("trigger", "at_time".into()),
+                ("due_at", now.into()),
+            ])
+            .into(),
+        ]),
+    )]);
+    let mut d = Data::default();
+    d.now = now;
+    s.rebuild(&d);
+    let due = s.pending[0]["row_cells"].clone();
+    plug.lists.shared.replace(s);
+    plug.snapshot(None);
+    assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);
+    plug.adopt_listing(&map(
+        r#"{"done":true,"capabilities":[{"id":"prompt_queue","state":"armed"}]}"#,
+    ));
+    assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);
+}
+#[test]
+fn a_chat_answer_is_kept_while_the_features_cannot_be_read() {
+    let list = r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"armed"}]}"#;
+    let answer = r#"{"done":true,"words_limit":100}"#;
+    let mut d = Data::default();
+    d.page = "chat".into();
+    let start = || {
+        let mut p = chat();
+        p.view = None;
+        p.reading = p.thread.clone();
+        p.warm.refresh(&mut vec![]);
+        p
+    };
+    // Answered while the features are away.
+    let mut p = start();
+    send(&mut p, &d, ok("advanced-list", "{}"));
+    send(&mut p, &d, ok("advanced-chat-read", answer));
+    p.warm.refresh(&mut vec![]);
+    send(&mut p, &d, ok("advanced-list", list));
+    assert!(p.view.is_some());
+    // Lost with them: asked for again when they are back.
+    let mut p = start();
+    send(&mut p, &d, ok("advanced-list", "{}"));
+    send(&mut p, &d, ok("advanced-chat-read", "{}"));
+    p.warm.refresh(&mut vec![]);
+    let out = calls(send(&mut p, &d, ok("advanced-list", list)));
+    assert!(out.iter().any(|(k, _)| k == "advanced-chat-read"));
+    // Off, it is dropped.
+    let mut p = start();
+    let off = r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"off"}]}"#;
+    send(&mut p, &d, ok("advanced-list", off));
+    send(&mut p, &d, ok("advanced-chat-read", answer));
+    assert!(p.view.is_none());
+}

@@ -80,11 +80,24 @@ impl Catalog {
         }
         lines
     }
-    fn runs<'a>(&'a self, d: &'a Data) -> impl Iterator<Item = &'a Map> {
+    pub fn runs<'a>(&'a self, d: &'a Data) -> impl Iterator<Item = &'a Map> {
         crate::status::status(d)
             .into_iter()
             .flat_map(|a| maps(a, "runs"))
             .filter(|m| get(m, "capability") == self.open && text(m, "interruption_id").is_some())
+    }
+    pub fn run_name(&self, d: &Data, id: &str) -> String {
+        d.snapshot
+            .as_ref()
+            .and_then(|s| match &s.pending {
+                Part::Got(rows) => rows
+                    .iter()
+                    .map(|r| r.record().to_row())
+                    .find(|r| text(r, "interruption_id") == Some(id))
+                    .map(conversation),
+                _ => None,
+            })
+            .unwrap_or_else(|| self.w("runs.conversation"))
     }
     pub fn runs_card(&self, v: &mut View<'_>, p: NodeId, m: &Map) {
         if !RUNS.contains(&self.open.as_str()) || matches!(get(m, "stored"), "" | "off") {
@@ -95,21 +108,13 @@ impl Catalog {
         if runs.peek().is_none() {
             line(v, panel, self.w("runs.none"), Token::Secondary)
         }
-        for (index, r) in runs.enumerate() {
+        let ids = self
+            .runs(v.data)
+            .map(|r| get(r, "interruption_id").to_owned());
+        let seats = self.seats("run.stop.", ids);
+        for (r, index) in runs.zip(seats) {
             let id = get(r, "interruption_id");
-            let name = v
-                .data
-                .snapshot
-                .as_ref()
-                .and_then(|s| match &s.pending {
-                    Part::Got(rows) => rows
-                        .iter()
-                        .map(|r| r.record().to_row())
-                        .find(|r| text(r, "interruption_id") == Some(id))
-                        .map(conversation),
-                    _ => None,
-                })
-                .unwrap_or_else(|| self.w("runs.conversation"));
+            let name = self.run_name(v.data, id);
             let until = Words {
                 locale: v.locale,
                 data: v.data,
