@@ -643,6 +643,9 @@ impl Dialog {
                 Some(Change::Look)
             });
         }
+        modal
+            .dialog
+            .set_dark(theme.appearance() == Appearance::Dark);
         modal.dialog.set_caption(self.caption());
         Ok(modal)
     }

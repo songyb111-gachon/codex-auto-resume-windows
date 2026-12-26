@@ -12,9 +12,9 @@ use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, GCLP_WNDPROC,
-    GWLP_USERDATA, GetClassLongPtrW, GetWindowLongPtrW, HICON, HMENU, IDC_ARROW, LoadCursorW,
-    LoadIconW, RegisterClassExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_NCCREATE,
-    WM_NCDESTROY, WNDCLASSEXW,
+    GWLP_USERDATA, GetClassLongPtrW, GetWindowLongPtrW, HMENU, IDC_ARROW, LoadCursorW, LoadIconW,
+    RegisterClassExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_NCCREATE, WM_NCDESTROY,
+    WNDCLASSEXW,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -30,6 +30,12 @@ pub enum Class {
     /// Everything beside one: dialogs, the edge, the surfaces of the notification area. Never found by that name.
     Beside,
     Probe,
+}
+
+#[test]
+fn a_dialog_has_no_icon_of_its_own() {
+    assert!(Class::Main.icon().is_some());
+    assert!(Class::Beside.icon().is_none());
 }
 
 #[test]
@@ -59,6 +65,12 @@ impl Class {
         }
     }
 
+    /// The program's icon in the caption and the window switcher: a window a person opens has it, what stands beside
+    /// one does not.
+    fn icon(self) -> Option<PCWSTR> {
+        (self != Class::Beside).then_some(PCWSTR(std::ptr::without_provenance(1)))
+    }
+
     /// Registers it, once for the process; it stays for as long as the process does.
     fn register(self) -> Drawn<HINSTANCE> {
         static MADE: [OnceLock<Result<(), DrawError>>; 3] = [const { OnceLock::new() }; 3];
@@ -70,8 +82,9 @@ impl Class {
                 let (cursor, icon) = unsafe {
                     (
                         LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
-                        LoadIconW(Some(module.into()), PCWSTR(std::ptr::without_provenance(1)))
-                            .unwrap_or(HICON::default()),
+                        self.icon()
+                            .and_then(|name| LoadIconW(Some(module.into()), name).ok())
+                            .unwrap_or_default(),
                     )
                 };
                 let class = WNDCLASSEXW {

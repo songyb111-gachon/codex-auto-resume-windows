@@ -32,7 +32,7 @@ use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmFlush};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmFlush};
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     EnableWindow, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
@@ -55,7 +55,7 @@ use super::device::Host;
 use super::dpi::{self, Dpi};
 use super::edge::layer::Picture;
 use super::edge::rim::Look;
-use super::edge::{Content, Edge, Synced, attribute, stance};
+use super::edge::{Content, Edge, Synced, attribute, darken, stance};
 use super::frame::{Button, Caption, Corner, Edges, Pressing, Sight, Sizes, Stance, Unseen};
 use super::r#loop::Waker;
 use super::peer::{self, Request};
@@ -94,6 +94,7 @@ struct Inner {
     /// Held off the screen until it is drawn.
     veiled: Cell<bool>,
     cursor: Cell<Cursor>,
+    dark: Cell<bool>,
     /// Which area the pointer's leaving is asked for.
     tracked: Cell<(bool, bool)>,
     high: Cell<u16>,
@@ -344,6 +345,7 @@ impl Window {
             sight: Cell::new(Sight::hidden()),
             veiled: Cell::default(),
             cursor: Cell::default(),
+            dark: Cell::default(),
             tracked: Cell::default(),
             high: Cell::default(),
             opens: RefCell::default(),
@@ -527,9 +529,14 @@ impl Window {
         self.inner.deliver();
     }
 
+    pub fn is_dark(&self) -> bool {
+        self.inner.dark.get()
+    }
+
     /// Windows' own border and menu in dark, where it draws them.
     pub fn set_dark(&self, dark: bool) {
-        attribute(self.handle(), DWMWA_USE_IMMERSIVE_DARK_MODE, dark.into());
+        self.inner.dark.set(dark);
+        darken(dark, |which, on| attribute(self.handle(), which, on));
     }
 
     pub fn set_title(&self, title: &str) {
