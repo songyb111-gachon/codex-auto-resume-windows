@@ -418,3 +418,24 @@ fn ledger_field_menu_respects_the_pointer_and_leaves_the_hourly_timer_alone() {
         assert!(f.fields.hourly.is_none());
     });
 }
+#[test]
+fn each_save_words_says_its_window() {
+    let mut f = feature(
+        "usage_wrap_up",
+        "advanced-wordings",
+        r#"{"limit":100,"wordings":{}}"#,
+    );
+    f.c.adopt(map(
+        r#"{"done":true,"capabilities":[{"id":"usage_wrap_up","state":"armed","options":[{"key":"wrap_style","value":5,"choices":[5]}]}]}"#,
+    ));
+    view(&Data::default(), &Advanced::default(), |v| {
+        f.build(v);
+        for (button, key) in [
+            ("save.five", "wrap_custom_five_hour"),
+            ("save.week", "wrap_custom_weekly"),
+        ] {
+            let window = f.c.w(&format!("wording.{key}"));
+            assert!(!window.is_empty() && spoken(v, button).ends_with(&window));
+        }
+    });
+}
