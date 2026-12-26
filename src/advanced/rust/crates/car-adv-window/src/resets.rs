@@ -382,7 +382,7 @@ impl Features {
             return self.add_reset(out);
         }
         if k == "reset.find" {
-            return self.card_read("advanced-conversations", Map::new(), out);
+            return self.find_conversation(out);
         }
         let Some(target) = c.target(k) else { return };
         let (mut args, n) = if k.starts_with("family.now.") && c.open == "reset_credit" {
