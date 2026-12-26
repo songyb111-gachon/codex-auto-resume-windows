@@ -170,6 +170,9 @@ def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROO
         imports = rust_release.foreign_imports(image)
         if imports:
             raise ValueError("imports what a setup program may not: " + ", ".join(imports))
+        beside = rust_release.searched_first(image)
+        if beside:
+            raise ValueError("Windows would look beside it, before its first line, for " + ", ".join(beside))
     except ValueError as exc:
         raise SystemExit("%s: %s" % (exe.name, exc)) from None
     out.mkdir(parents=True, exist_ok=True)

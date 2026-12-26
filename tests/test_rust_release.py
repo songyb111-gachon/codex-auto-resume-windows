@@ -798,6 +798,42 @@ class ImportTests(unittest.TestCase):
                                      [], path)
 
 
+class SearchedFirstTests(unittest.TestCase):
+    """A setup program lies in Downloads: what Windows loads before its first line is a KnownDLL, every one."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.system = Path(folder.name)
+        for name, dlls, late in (("shell32.dll", ["win32u.dll", "api-ms-win-core-x-l1-1-0.dll"], ["sspicli.dll"]),
+                                 ("win32u.dll", [], []), ("wtsapi32.dll", ["sspicli.dll"], []), ("sspicli.dll", [], [])):
+            (self.system / name).write_bytes(pe_importing(2, dlls, late, dll=True))
+
+    def found(self, dlls, late=(), known=("win32u.dll",)):
+        return rust_release.searched_first(pe_importing(2, dlls, late), self.system, set(known))
+
+    def test_known_dlls_and_late_ones_pass(self):
+        self.assertEqual(self.found(["KERNEL32.dll", "shell32.dll", "api-ms-win-core-synch-l1-2-0.dll"], ["wtsapi32.dll"]), [])
+
+    def test_one_that_is_not_known_everywhere_is_named_and_so_is_what_comes_with_it(self):
+        self.assertEqual(self.found(["wtsapi32.dll"], known=("wtsapi32.dll",)),
+                         ["wtsapi32.dll (the program)", "sspicli.dll (wtsapi32.dll)"])
+        self.assertEqual(self.found(["shell32.dll"], known=()), ["win32u.dll (shell32.dll)"])
+        self.assertEqual(self.found(["api-ms-win-crt-math-l1-1-0.dll"]), ["api-ms-win-crt-math-l1-1-0.dll (the program)"])
+
+    def test_this_windows_knows_what_every_windows_does(self):
+        self.assertLessEqual(rust_release.KNOWN_EVERYWHERE, rust_release.known_here())
+
+    def test_both_setup_programs_built_here(self):
+        import make_setup
+        for edition in rust_release.EDITIONS:
+            path = rust_release.OUT / make_setup.setup_name(edition, rust_release.version())
+            with self.subTest(edition):
+                if not path.is_file():
+                    self.skipTest("not built here: " + path.name)
+                self.assertEqual(rust_release.searched_first(path.read_bytes()), [])
+
+
 class LinkedWindowTests(unittest.TestCase):
     """Read the Cargo artifacts without starting a program or loading its DLLs."""
 
@@ -903,11 +939,16 @@ class NativeCarrierLoaderTests(unittest.TestCase):
                     directory.mkdir()
                 exe = home / source.name
                 shutil.copyfile(source, exe)
-                for name in PLANTED:
-                    original = system32() / name
-                    if original.is_file():
-                        for directory in (home, current):
-                            shutil.copyfile(original, directory / name)
+                # Every DLL the program names, at the start or late, and all that come with them (an API set's hosts too).
+                hosts = ["kernelbase.dll", "ucrtbase.dll", "shcore.dll"]
+                named = rust_release.imports(source.read_bytes()) + hosts + [name.lower() for name in PLANTED]
+                planted = [name for name in rust_release.closure(named) if (system32() / name).is_file()]
+                self.assertLessEqual({"sspicli.dll", "wtsapi32.dll", "dcomp.dll", "icuuc.dll"}, set(planted))
+                if (system32() / "microsoft.internal.warppal.dll").is_file():       # dcomp.dll's, on newer Windows
+                    self.assertIn("microsoft.internal.warppal.dll", planted)
+                for name in planted:
+                    for directory in (home, current):
+                        shutil.copyfile(system32() / name, directory / name)
                 for name in ("bcrypt.dll", "profapi.dll", "CRYPTSP.dll", "CRYPTBASE.dll", "mscoree.dll"):
                     for directory in (home, current):
                         self.assertTrue((directory / name).is_file(), name)
@@ -925,7 +966,12 @@ class NativeCarrierLoaderTests(unittest.TestCase):
                     self.assertIn("bcrypt.dll", names)
                     self.assertIn("kernel32.dll", names)
                     self.assertNotIn("mscoree.dll", names)
-                    for name in PLANTED:
+                    # Each late one was loaded in this run, not only spared.
+                    late = {name for name in rust_release.imports(source.read_bytes(), (rust_release.LATE,))
+                            if not name.startswith("api-ms-")}
+                    self.assertIn("wtsapi32.dll", late)
+                    self.assertLessEqual(late, set(names))
+                    for name in planted:
                         taken = [path for path in modules if path.name.lower() == name.lower()]
                         self.assertLessEqual(len(taken), 1, name)
                         for path in taken:
@@ -943,6 +989,22 @@ class NativeCarrierLoaderTests(unittest.TestCase):
                 self.assertEqual((done.returncode, done.stdout), (43, b""))
                 self.assertIn(b"SHA-256", done.stderr)
                 self.assertEqual(list(temp.iterdir()), [])
+                # A Windows without one of the late DLLs, or with one that lacks a function: a sentence and 40, never the
+                # exception a late import ends in.
+                for there, gone in ((b"dcomp.dll\0", b"dcomq.dll\0"), (b"\0D2D1CreateFactory\0", b"\0D2D1CreateFactorz\0")):
+                    with self.subTest(gone=gone):
+                        image = source.read_bytes()
+                        start, end = make_setup.carried_span(image)
+                        self.assertEqual((image[:start] + image[end:]).count(there), 1)
+                        lacking = home / "lacking.exe"
+                        lacking.write_bytes(image[:start].replace(there, gone) + image[start:end]
+                                            + image[end:].replace(there, gone))
+                        done = subprocess.run([str(lacking), "--loaded-modules"], cwd=current, env=env,
+                                              stdin=subprocess.DEVNULL, capture_output=True, timeout=180,
+                                              creationflags=NO_WINDOW)
+                        self.assertEqual((done.returncode, done.stdout), (40, b""))
+                        self.assertIn(b"dcomq.dll" if b"dcom" in gone else b"d2d1.dll", done.stderr.lower())
+                        self.assertEqual(list(temp.iterdir()), [])
 
 
 @unittest.skipUnless(tags_present(), "no tag from v0.5.2 in this checkout")

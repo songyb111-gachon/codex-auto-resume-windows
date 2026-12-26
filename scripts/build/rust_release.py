@@ -429,7 +429,12 @@ def _name_at(image: bytes, sections: list, rva: int) -> str | None:
     return image[at:end].decode("ascii", "replace") if end > at else None
 
 
-def imports(image: bytes) -> list:
+# (directory, descriptor size, where the DLL's name RVA is in a descriptor): the import table (IMAGE_IMPORT_DESCRIPTOR,
+# Name at 12) and the delay-load table (IMAGE_DELAYLOAD_DESCRIPTOR, DllNameRVA at 4). Both end with a zero descriptor.
+AT_START, LATE = (1, 20, 12), (13, 32, 4)
+
+
+def imports(image: bytes, tables: tuple = (AT_START, LATE)) -> list:
     """Every DLL the PE image imports - its import table and its delay-load table - lowercased, in table order; an image
     with neither table (or no PE image) imports none. Read here so that no tool beyond Python is needed (seat crtfix)."""
     if len(image) < 64 or image[:2] != b"MZ":
@@ -445,9 +450,7 @@ def imports(image: bytes) -> list:
     count = int.from_bytes(image[directories - 4:directories], "little")
     sections = _sections(image, offset)
     found = []
-    # (directory, descriptor size, where the DLL's name RVA is in a descriptor): the import table (IMAGE_IMPORT_DESCRIPTOR,
-    # Name at 12) and the delay-load table (IMAGE_DELAYLOAD_DESCRIPTOR, DllNameRVA at 4). Both end with a zero descriptor.
-    for index, size, name_at in ((1, 20, 12), (13, 32, 4)):
+    for index, size, name_at in tables:
         if index >= count:
             continue
         rva = int.from_bytes(image[directories + 8 * index:directories + 8 * index + 4], "little")
@@ -506,6 +509,89 @@ def foreign_imports(image: bytes, network: bool = False) -> list:
         elif name not in SYSTEM_DLLS and not name.startswith(SYSTEM_API_SETS):
             found.append("%s (not one of Windows' own DLLs)" % name)
     return found
+
+
+# A setup program is started from Downloads, beside whatever else was downloaded, and Windows loads what it imports at the
+# start, and what those DLLs import, before its first line: each that is not a KnownDLL is looked for beside it first
+# (v0.6.29: wtsapi32.dll brought sspicli.dll from there; /DEPENDENTLOADFLAG covers the program's own imports alone). These
+# are the names every Windows 10 and 11 lists under Session Manager\KnownDLLs, the ones only some versions list left out.
+KNOWN_EVERYWHERE = frozenset({
+    "advapi32.dll", "combase.dll", "gdi32.dll", "imm32.dll", "kernel32.dll", "msvcrt.dll", "ntdll.dll", "ole32.dll",
+    "oleaut32.dll", "rpcrt4.dll", "sechost.dll", "shell32.dll", "shlwapi.dll", "user32.dll",
+})
+# An API set's host is taken from System32 by its whole path, never searched for. Only the core sets, all the same.
+API_SETS = ("api-ms-", "ext-ms-")
+
+
+def system32() -> Path:
+    windows = Path(os.environ.get("SystemRoot") or "C:\\Windows")
+    native = windows / "Sysnative"          # System32 as a 64-bit program sees it, for a 32-bit Python
+    return native if native.is_dir() else windows / "System32"
+
+
+def closure(names, folder: Path | None = None) -> dict:
+    """What loading the DLLs `names` loads with them through `folder` (System32): each DLL there and who imports it."""
+    folder = folder or system32()
+    found, waiting = {}, [(name, "the program") for name in names]
+    while waiting:
+        name, by = waiting.pop(0)
+        if name in found or name.startswith(API_SETS):
+            continue
+        found[name] = by
+        path = folder / name
+        if path.is_file():
+            waiting += [(each, name) for each in imports(path.read_bytes(), (AT_START,))]
+    return found
+
+
+def known_here() -> set:
+    """The names in this Windows' own \\KnownDlls: the listed DLLs and, added by Windows itself, what they import."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Text(ctypes.Structure):
+        _fields_ = [("length", wintypes.USHORT), ("maximum", wintypes.USHORT), ("buffer", wintypes.LPWSTR)]
+
+    class Attributes(ctypes.Structure):
+        _fields_ = [("length", wintypes.ULONG), ("root", wintypes.HANDLE), ("name", ctypes.POINTER(Text)),
+                    ("attributes", wintypes.ULONG), ("security", wintypes.LPVOID), ("quality", wintypes.LPVOID)]
+
+    ntdll, kernel32 = ctypes.WinDLL("ntdll"), ctypes.WinDLL("kernel32")
+    ntdll.NtQueryDirectoryObject.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.ULONG, wintypes.BOOLEAN,
+                                             wintypes.BOOLEAN, wintypes.LPVOID, wintypes.LPVOID]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    name = "\\KnownDlls"
+    text = Text(2 * len(name), 2 * len(name) + 2, name)
+    asked = Attributes(ctypes.sizeof(Attributes), None, ctypes.pointer(text), 0x40, None, None)
+    handle = wintypes.HANDLE()
+    if ntdll.NtOpenDirectoryObject(ctypes.byref(handle), 1, ctypes.byref(asked)):
+        raise OSError("\\KnownDlls could not be opened")
+    found, context, got = set(), wintypes.ULONG(0), wintypes.ULONG()
+    buffer = ctypes.create_string_buffer(65536)
+    try:
+        while ntdll.NtQueryDirectoryObject(handle, buffer, len(buffer), False, False, ctypes.byref(context),
+                                           ctypes.byref(got)) in (0, 0x105):
+            rows, index = ctypes.cast(buffer, ctypes.POINTER(Text)), 0
+            while rows[index].buffer:
+                found.add(rows[index].buffer.lower())
+                index += 2                  # each entry is its name and its type
+            if not index:
+                break
+    finally:
+        kernel32.CloseHandle(handle)
+    return found
+
+
+def searched_first(image: bytes, folder: Path | None = None, known: set | None = None) -> list:
+    """What Windows would look for beside the program before its first line, each with who asks for it: a DLL it imports
+    at the start that is not a KnownDLL on every Windows, or one that comes with those here and is not a KnownDLL here
+    (which DLLs come with them differs by version, and each Windows knows its own)."""
+    first = imports(image, (AT_START,))
+    found = ["%s (the program)" % name for name in first
+             if name not in KNOWN_EVERYWHERE and not name.startswith("api-ms-win-core-")]
+    known = KNOWN_EVERYWHERE | (known_here() if known is None else known)
+    return found + ["%s (%s)" % (name, by) for name, by in closure(first, folder).items()
+                    if by != "the program" and name not in known]
 
 
 def edition_binaries(edition: str) -> dict:

@@ -339,7 +339,11 @@ class DllTests(unittest.TestCase):
         self.exe = self.here / self.built.name
         shutil.copy2(self.built, self.exe)
         self.copied = []
-        for name in PLANTED:
+        # v0.6.29: and every DLL the program names or that comes with one it names (sspicli.dll came so, from here).
+        import rust_release
+        named = rust_release.closure([name.lower() for name in PLANTED] + rust_release.imports(self.built.read_bytes()))
+        self.planted = PLANTED + tuple(name for name in named if name not in [each.lower() for each in PLANTED])
+        for name in self.planted:
             source = system32() / name
             if source.is_file():
                 for folder in (self.here, self.current):
@@ -365,7 +369,7 @@ class DllTests(unittest.TestCase):
                 for name in ("kernel32.dll", "bcrypt.dll"):
                     self.assertIn(name, taken)
                 self.assertEqual([name for name in taken if name in ("mscoree.dll", "clr.dll") or "compression" in name], [])
-                for name in PLANTED:
+                for name in self.planted:
                     for module in taken.get(name.lower(), []):
                         self.assertTrue(same(module.parent, system32()), module)
                     self.assertLessEqual(len(taken.get(name.lower(), [])), 1, name)
@@ -642,9 +646,12 @@ class CarrierSourceTests(unittest.TestCase):
     def test_dlls_come_from_system32_alone_before_anything_else_or_it_stops(self):
         body = self.main[self.main.index("fn main() {"):]
         self.assertLess(body.index("car_platform::setup::system32_only()"), body.index("run_deep("))
-        self.assertIn("car_installer::carrier::entry(guarded,", body)
+        # Then the DLLs linked to be loaded late, all of them, before anything can call into one.
+        self.assertLess(body.index("car_platform::setup::system32_only()"), body.index("car_platform::setup::load_late()"))
+        self.assertLess(body.index("car_platform::setup::load_late()"), body.index("run_deep("))
+        self.assertIn("car_installer::carrier::entry(guarded, late,", body)
         checked = self.carrier[self.carrier.index("fn checked<'a>("):self.carrier.index("pub fn entry(")]
-        order = [checked.index(part) for part in ("if !guarded {", "= beside()", "= route else", "= read() else")]
+        order = [checked.index(part) for part in ("if !guarded {", "Err(dll) = late", "= beside()", "= route else", "= read() else")]
         self.assertEqual(order, sorted(order))
         entry = self.carrier[self.carrier.index("pub fn entry("):]
         self.assertLess(entry.index("match checked("), entry.index("archive.start("))

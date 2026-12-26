@@ -1,5 +1,26 @@
 include!("../car-bin/window_resource.rs");
 
+/// What Windows would look for beside the program before `main` has said where to look. A program's own static imports are
+/// all loaded first, and those DLLs' own imports by the default order whatever /DEPENDENTLOADFLAG says, unless they are
+/// KnownDLLs. So everything that is not one is loaded late, once `system32_only` holds (car-platform setup.rs `load_late`).
+/// scripts/build/rust_release.py `searched_first` refuses a setup program that imports another one at the start.
+const LATE: [&str; 14] = [
+    "api-ms-win-crt-math-l1-1-0.dll",
+    "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcrypt.dll",
+    "bcryptprimitives.dll",
+    "d2d1.dll",
+    "d3d11.dll",
+    "dcomp.dll",
+    "dwmapi.dll",
+    "dwrite.dll",
+    "dxgi.dll",
+    "icuuc.dll",
+    "propsys.dll",
+    "uiautomationcore.dll",
+    "wtsapi32.dll",
+];
+
 fn setting(key: &str) -> Option<String> {
     println!("cargo:rerun-if-env-changed={key}");
     std::env::var(key).ok()
@@ -37,5 +58,9 @@ fn main() {
         assert_eq!(data.len().to_string(), length);
         bytes.extend(entry(10, 101, 0x30, &data));
     }
+    for dll in LATE {
+        println!("cargo:rustc-link-arg-bin={stem}=/DELAYLOAD:{dll}");
+    }
+    println!("cargo:rustc-link-arg-bin={stem}=delayimp.lib");
     link(stem, bytes);
 }
