@@ -77,7 +77,7 @@ fn first_read(first: &str) {
             ordinal
         );
     }
-    assert_eq!(wrap.still_due(&bound, vec![row.clone()], &[]), vec![row]);
+    assert_eq!(wrap.still_due(&bound, vec![row.clone()]), vec![row]);
     assert_eq!(
         wrap.world.codex.latest(home, a).unwrap().unwrap().ordinal,
         ordinal
