@@ -91,7 +91,6 @@ pub struct Session {
     queued: Cell<bool>,
     handled_return: Cell<bool>,
     review: Cell<Review>,
-    open: bool,
     called: Cell<bool>,
     fade: RefCell<Fade>,
     fading: Cell<bool>,
@@ -138,7 +137,6 @@ impl Session {
             } else {
                 Review::Ready
             }),
-            open: answers == Answers::Open,
             called: Cell::default(),
             fade: RefCell::default(),
             fading: Cell::new(fading),
@@ -189,7 +187,7 @@ impl Session {
     fn pair(&self) -> Option<Rc<Modal>> {
         self.windows.borrow().clone()
     }
-    pub fn input_method(&self) -> Option<car_platform::ui::ime::Session<'static>> {
+    pub fn input_method(&self) -> Option<car_platform::ui::ime::Session> {
         self.pair()
             .map(|p| car_platform::ui::ime::attach_dialog(p.dialog.clone()))
     }
@@ -203,9 +201,6 @@ impl Session {
         Some(f(&mut *self.question.try_borrow_mut().ok()?))
     }
     fn send(&self, event: Action) {
-        if self.checking() && matches!(event, Action::Close) {
-            return;
-        }
         transition(&self.state, &self.answer, &self.windows, event);
     }
     pub fn take(&self, id: Ticket) -> Option<Outcome> {
@@ -438,9 +433,9 @@ impl Session {
     pub fn clock(&self) -> Rc<Clock> {
         self.clock.clone()
     }
-    /// Nothing in it answers now: its page looks at the answer ([`Answers::Held`]).
+    /// Its page looks at the answer ([`Answers::Open`]). Another yes waits for that; no, Escape and the close button never.
     pub fn checking(&self) -> bool {
-        !self.open && matches!(self.review.get(), Review::Asked | Review::Checking)
+        matches!(self.review.get(), Review::Asked | Review::Checking)
     }
     /// The page has something to do for the dialog that is more than a change in it. The window tells it so once this
     /// pass is over, as it tells it an answer, and the dialog stays.

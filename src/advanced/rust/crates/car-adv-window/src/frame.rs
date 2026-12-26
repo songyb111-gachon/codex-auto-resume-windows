@@ -333,11 +333,13 @@ impl Features {
         // that were disabled when built stay out of the tab order.
         for i in 0..v.nodes.buttons.len() {
             let id = v.nodes.buttons[i];
-            if v.nodes.stops.contains(&id)
-                && v.nodes.key(id).is_some_and(|k| {
-                    !COMMANDS.contains(&k)
-                        && !matches!(k, "report.send" | "fleet.save" | "accounts.read")
-                })
+            let Some(k) = v.nodes.key(id).filter(|_| v.nodes.stops.contains(&id)) else {
+                continue;
+            };
+            if crate::keep_on::free(k) {
+                v.free(id, true)
+            } else if !COMMANDS.contains(&k)
+                && !matches!(k, "report.send" | "fleet.save" | "accounts.read")
             {
                 v.enable(id, true);
             }

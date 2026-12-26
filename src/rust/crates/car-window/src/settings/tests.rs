@@ -36,7 +36,7 @@ fn custom_text_is_counted_after_line_conversion() {
     assert_eq!(continuation::stored("A\r\n😀 "), Value::from("A\n😀 "));
 }
 
-fn settings(d: &Data) -> Settings {
+pub(super) fn settings(d: &Data) -> Settings {
     let mut s = Settings {
         locale: "en".into(),
         ..Settings::default()
@@ -50,7 +50,7 @@ fn send(s: &mut Settings, d: &Data, m: Message) -> Vec<Effect> {
     s.receive(m, d, &mut out);
     out
 }
-fn sent(effects: &[Effect], command: &str) -> String {
+pub(super) fn sent(effects: &[Effect], command: &str) -> String {
     let calls = effects
         .iter()
         .filter_map(|e| {

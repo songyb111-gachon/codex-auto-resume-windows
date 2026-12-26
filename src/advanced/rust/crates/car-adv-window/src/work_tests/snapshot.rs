@@ -226,3 +226,52 @@ fn the_countdown_to_read_usage_is_said_without_a_rebuild() {
     assert_ne!(said(1000.), words.w("accounts.read"));
     assert_eq!(said(1061.), words.w("accounts.read"));
 }
+/// The only button of its kind, and another row's now: what a reader holds is still the first row's.
+#[test]
+fn a_kept_button_never_goes_on_to_another_row() {
+    let mut f = feature("send_now", "unused", "{}");
+    let mut readers = car_ui::list::providers::Providers::default();
+    let mut told = |f: &mut Features, id: &str| {
+        let mut found = vec![];
+        view(&pending(&[id]), &Advanced::default(), |v| {
+            f.build(v);
+            v.tree.arrange(v.room, v.measure);
+            readers.page = Some((v.host, "advanced".into()));
+            let (nodes, _) = readers.read(v.tree, v.clock, "", None, v.room.flow);
+            let send = catalog().w("send_now.button");
+            for n in nodes.iter().filter(|n| n.said.name.starts_with(&send)) {
+                found.push((n.key, n.said.name.to_string()))
+            }
+        });
+        assert_eq!(found.len(), 1);
+        found.remove(0)
+    };
+    let a = told(&mut f, "a");
+    assert!(a.1.ends_with(" a"));
+    assert_eq!(told(&mut f, "a"), a, "made anew, it is the same button");
+    let b = told(&mut f, "b");
+    assert!(b.1.ends_with(" b"));
+    assert_ne!(a.0, b.0);
+}
+#[test]
+fn tab_takes_the_row_and_ctrl_tab_leaves_it() {
+    for (control, shift, taken) in [(false, false, 1), (false, true, 1), (true, false, 0)] {
+        let mut f = feature("example", "unused", "{}");
+        f.c.adopt(choices("1,3,5"));
+        view(&Data::default(), &Advanced::default(), |v| {
+            f.build(v);
+            v.tree.arrange(v.room, v.measure);
+            v.nodes.focused = v.nodes.id("choice.0");
+            let mut out = vec![];
+            for code in [115, 40, 9] {
+                let mut k = key(code);
+                k.held.control = control && code == 9;
+                k.held.shift = shift && code == 9;
+                let e = car_platform::ui::window::Event::Key(k);
+                let used = f.input(&e, Some("choice.0"), v, &mut out);
+                assert_eq!(used, code != 9, "the window moves on");
+            }
+            assert_eq!(calls(out).len(), taken);
+        });
+    }
+}

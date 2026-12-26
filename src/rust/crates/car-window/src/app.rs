@@ -2,6 +2,7 @@
 #[cfg(test)]
 mod tests;
 
+mod editing;
 mod floating;
 mod input;
 mod preferences;
@@ -215,6 +216,7 @@ fn open(
             &mut state.borrow_mut(),
         );
     }
+    let editing = editing::Editing::new(ui::ime::attach(&window));
     let mut taskbar = ui::taskbar::Button::new(window.number());
     if let Some(icons) = &icons {
         taskbar.originals(icons)
@@ -313,14 +315,18 @@ fn open(
         if !dialogs.active() {
             installs.step(&window, &mut surface, quiet, factor, &data);
         }
+        repaint |= editing.write(&state, &window, &mut surface, &data, false);
         line.append(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();
         state.borrow_mut().shell.nodes.origin = Some(ui::popup::origin(&window));
         line.extend(floats.events(&window, window.dpi().scale()));
         while let Some(event) = line.pop_front() {
+            if editing::finishes(&event) {
+                repaint |= editing.write(&state, &window, &mut surface, &data, true);
+            }
             match event {
                 // Not while its own run is up: the setup window was told, and says that it is still working.
-                Event::Close if installs.active() => {}
+                Event::Close if installs.active() || dialogs.prompting() => {}
                 Event::Close | Event::EndSession => return Ok(Some(0)),
                 Event::Fault(_) => faults::heard(&event),
                 Event::Seen(seen) => {
@@ -358,7 +364,7 @@ fn open(
                     repaint = true
                 }
                 Event::Open(ask) => {
-                    if window.enabled() {
+                    if window.free() {
                         if let Some(page) = ask.page
                             && page != data.page
                         {
@@ -374,9 +380,10 @@ fn open(
                 }
                 Event::Woken => {
                     for request in access.take_requests() {
-                        if !window.enabled() {
+                        if !window.free() {
                             continue;
                         }
+                        editing.write(&state, &window, &mut surface, &data, true);
                         if let Some(a) = state.borrow_mut().invoke(request, &mut surface, &data) {
                             actions.push_back(a)
                         }
@@ -387,9 +394,7 @@ fn open(
                     if let Event::Focus(on) = event {
                         data.active = on
                     }
-                    if !window.enabled()
-                        && !matches!(event, Event::Focus(false) | Event::Uncaptured)
-                    {
+                    if !window.free() && !matches!(event, Event::Focus(false) | Event::Uncaptured) {
                         continue;
                     }
                     let event = input::to_tree(event, surface.room.scale / window.dpi().scale());
@@ -536,6 +541,7 @@ fn open(
                 return Ok(Some(1));
             }
         }
+        editing.leave(rebuild, &state, &window, &mut surface, &data);
         let mut hero = heading(&locale, &data, plug);
         let mut s = state.borrow_mut();
         if hero.version.is_empty() {

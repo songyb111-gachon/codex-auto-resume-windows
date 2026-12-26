@@ -239,7 +239,8 @@ impl Layer {
             Event::Key(k) if k.down && matches!(k.code, 33 | 34) => {
                 c.command(clock, Command::Page(k.code == 34))
             }
-            Event::Key(k) if k.down && k.code == 9 && c.is_open() => {
+            // SoftCombo.ProcessDialogKey: Tab and Shift+Tab take the row. With Ctrl it is the window's, for another page.
+            Event::Key(k) if k.down && k.code == 9 && !k.held.control && c.is_open() => {
                 taken = false;
                 c.command(clock, Command::Tab)
             }

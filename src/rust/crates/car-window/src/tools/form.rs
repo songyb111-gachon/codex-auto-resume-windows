@@ -156,11 +156,12 @@ pub(crate) struct Turn<'a> {
 impl Turn<'_> {
     pub fn submit(&mut self, tag: Key, c: Call, work: Work) -> bool {
         if self.reading.contains_key(tag)
-            || (work == Work::Action && (self.data.busy.waiting() || *self.saving))
+            || work == Work::Action && self.data.busy.waiting()
+            || work != Work::Read && *self.saving
         {
             return false;
         }
-        if work == Work::Action {
+        if work != Work::Read {
             *self.saving = true
         }
         self.reading.insert(tag, true);

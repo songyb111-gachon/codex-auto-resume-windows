@@ -1,57 +1,39 @@
 //! Text services follow the live dialog. Windows may reenter the owner while
 //! tracking its edit menu, so keep only copied entries and the control id.
 use super::*;
+use crate::app::editing::{self as fields, Fields, finishes};
 use car_ui::{
     controls::number::Number,
     edit::Editor,
     menu::field::{self, FieldMenu},
-    tree::NodeId,
+    tree::{NodeId, Tree},
 };
-use ui::{Point, ime};
+use ui::Point;
 
 pub(super) struct Editing {
-    context: ime::Session<'static>,
+    fields: fields::Editing,
     request: Option<(NodeId, Option<Point>)>,
     changed: std::cell::Cell<bool>,
+}
+impl Fields for Session {
+    fn tree<T>(&self, f: impl FnOnce(&mut Tree, Option<NodeId>, f32) -> T) -> Option<T> {
+        self.with_dialog(|d| f(&mut d.tree, d.focus, d.room.scale))
+    }
+    fn window<T>(&self, f: impl FnOnce(&Window) -> T) -> Option<T> {
+        self.with_window(f)
+    }
 }
 impl Editing {
     pub fn new(s: &Session) -> Self {
         Self {
-            context: s.input_method().expect("new dialog"),
+            fields: fields::Editing::new(s.input_method().expect("new dialog")),
             request: None,
             changed: Default::default(),
         }
     }
     pub fn follow(&self, s: &Session) {
-        let Some((target, caret, scale)) = s.with_dialog(|d| {
-            let e = d.focus.and_then(|id| d.tree.get::<Editor>(id));
-            (
-                e.map_or(ime::Target::None, Editor::ime_target),
-                e.and_then(|e| e.caret().ok().flatten()),
-                d.room.scale,
-            )
-        }) else {
-            return;
-        };
-        self.context.focus(target);
-        if let Some(rect) = caret {
-            s.with_window(|w| ime::place(w, rect, scale));
-        }
-        s.with_dialog(|d| {
-            let mut ids = vec![];
-            d.tree.walk(|n| {
-                if d.tree.get::<Editor>(n.id).is_some() {
-                    ids.push(n.id)
-                }
-            });
-            for id in ids {
-                d.tree.change::<Editor>(id, |e| {
-                    let got = e.receive();
-                    self.changed.set(self.changed.get() | got);
-                    got.then_some(Change::Look)
-                });
-            }
-        });
+        self.fields.follow(s);
+        self.changed.set(self.changed.get() | fields::receive(s));
     }
     /// Whether the input method put something in a field since this was asked last: the page has not read it yet.
     pub fn take_changed(&self) -> bool {
@@ -59,22 +41,12 @@ impl Editing {
     }
     /// What is still being composed is the field's now, as when Windows' own edit loses the keyboard.
     pub fn complete(&self, s: &Session) {
-        self.context.complete();
+        self.fields.complete();
         self.follow(s);
     }
     pub fn before(&mut self, s: &Session, event: &Event) -> bool {
-        if matches!(
-            event,
-            Event::Menu(_)
-                | Event::SystemChar(_)
-                | Event::Pointer(Pointer::Down { .. })
-                | Event::Key(ui::window::Key {
-                    down: true,
-                    code: 9 | 13 | 27,
-                    ..
-                })
-        ) {
-            self.context.complete()
+        if finishes(event) {
+            self.fields.complete()
         }
         self.follow(s);
         let Event::Menu(mouse) = event else {

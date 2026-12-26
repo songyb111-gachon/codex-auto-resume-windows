@@ -255,7 +255,7 @@ impl Page for Chat {
     }
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
         if let Message::Access("chat.words", a) = m {
-            if armed(&self.warm.c) && self.view.is_some() && self.pending.is_none() {
+            if armed(&self.warm.c) && self.view.is_some() {
                 self.warm.edit_access("chat.words", a, v);
             }
             return;
@@ -281,6 +281,9 @@ impl Page for Chat {
         v: &mut View<'_>,
         out: &mut Vec<Effect>,
     ) -> bool {
+        if matches!(e, Event::Woken) {
+            return self.warm.field_input(e, k, v, out);
+        }
         let layer = self.warm.fields.layer.clone();
         let id = layer
             .open()

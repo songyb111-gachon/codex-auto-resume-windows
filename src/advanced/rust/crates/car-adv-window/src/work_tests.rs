@@ -667,4 +667,5 @@ pub(crate) fn key(code: u16) -> car_platform::ui::window::Key {
 mod behavior;
 mod controls;
 mod snapshot;
+mod writing;
 pub(crate) use behavior::draw;

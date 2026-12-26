@@ -516,3 +516,46 @@ fn cards_made_again_keep_the_caret_in_their_number() {
         });
     })
 }
+#[test]
+fn a_value_of_ones_own_is_asked_for_beside_an_action_and_can_be_left_meanwhile() {
+    use super::tests::{data, sent, settings};
+    let mut d = data(0);
+    d.busy.change(false, true);
+    let mut s = settings(&d);
+    let own = |s: &Settings, name: &str| {
+        let w = Words {
+            locale: "en",
+            data: &d,
+        };
+        own::Own::new(&s.model, &w, "setting.stall_after", name).unwrap()
+    };
+    let before = s.model.get("stall_after").to_owned();
+    s.own = Some(own(&s, "stall_after"));
+    let mut out = vec![];
+    s.check_own(true, &mut out);
+    let Some(Effect::Call("check-setting", _, work)) = out.pop() else {
+        panic!("asked at once, whatever else is in flight")
+    };
+    assert!(work == Work::Beside);
+    // Closed while the bridge looks at it, and another opened and answered: the first answer is not the second's.
+    s.receive(
+        Message::Answered("own", ResultOf::Dialog(Outcome::Cancel, None)),
+        &d,
+        &mut out,
+    );
+    assert!(s.own.is_none());
+    s.own = Some(own(&s, "retry_wait_2"));
+    s.check_own(true, &mut out);
+    let check = |out: &[Effect]| {
+        out.iter()
+            .any(|e| matches!(e, Effect::Call("check-setting", ..)))
+    };
+    assert!(!check(&out), "one at a time on the bridge");
+    let answer = || crate::data::tests::golden("check-setting");
+    s.receive(Message::Reply("check-setting", answer()), &d, &mut out);
+    assert!(s.own.is_some() && s.model.get("stall_after") == before);
+    s.check_own(false, &mut out);
+    assert!(sent(&out, "check-setting").contains("retry_wait_2"));
+    s.receive(Message::Reply("check-setting", answer()), &d, &mut out);
+    assert!(s.own.is_none());
+}

@@ -182,7 +182,6 @@ impl Own {
             faults::heard(&event);
             let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
             if let Some(edit) = editing
-                && !session.checking()
                 && !held
             {
                 let taken = edit.before(session, &event);
@@ -194,7 +193,7 @@ impl Own {
                     continue;
                 }
             }
-            if (session.checking() || held)
+            if held
                 && matches!(
                     event,
                     Event::Key(_)
@@ -255,9 +254,6 @@ impl Own {
                             })
                             .flatten()
                         {
-                            if session.checking() {
-                                continue;
-                            }
                             if let Some(edit) = editing {
                                 edit.complete(session);
                                 if edit.take_changed() {

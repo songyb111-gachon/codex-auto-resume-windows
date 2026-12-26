@@ -100,6 +100,10 @@ impl Inbox {
         s.closed = true;
         s.offered = None;
     }
+    /// Whether something of Windows' is here that the field has not taken yet.
+    pub fn waiting(&self) -> bool {
+        !self.0.borrow().pending.is_empty()
+    }
     pub fn active(&self) -> Option<u64> {
         self.0.borrow().open
     }

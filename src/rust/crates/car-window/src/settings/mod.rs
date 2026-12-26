@@ -99,6 +99,8 @@ struct Settings {
     power: power::Power,
     homes: homes::Homes,
     own: Option<own::Own>,
+    /// The bridge has a value of the person's own to look at, the open dialog's or one's that was closed meanwhile.
+    own_out: bool,
     routing: dialogs::Routing,
     input: input::State,
     ready: bool,
@@ -432,7 +434,9 @@ impl Settings {
                 self.card = true
             }
             "check-setting" => {
-                if let Some(mut own) = self.own.take() {
+                self.own_out = false;
+                // The answer to a dialog that was closed is nobody's.
+                if let Some(mut own) = self.own.take_if(|own| own.checking) {
                     if own.apply(&a, &mut self.model) {
                         self.rebuild = true;
                         out.push(Effect::Focus(own.key));
@@ -446,6 +450,17 @@ impl Settings {
                 }
             }
             _ => prompts::watcher(&self.locale, &Message::Reply(k, a), d, out),
+        }
+    }
+}
+impl Settings {
+    fn check_own(&mut self, asked: bool, out: &mut Vec<Effect>) {
+        let Some(own) = &mut self.own else { return };
+        own.wanted |= asked && !own.checking;
+        if own.wanted && !self.own_out {
+            own.wanted = false;
+            self.own_out = true;
+            own.check(out)
         }
     }
 }
@@ -547,9 +562,7 @@ impl Page for Settings {
                     "own" => {
                         self.routing.live = false;
                         if accept {
-                            if let Some(own) = &mut self.own {
-                                own.check(out)
-                            }
+                            self.check_own(true, out)
                         } else if let Some(own) = self.own.take() {
                             out.push(Effect::Focus(own.key));
                             self.rebuild = true
@@ -581,19 +594,11 @@ impl Page for Settings {
     ) {
         if k == "own" {
             self.routing.live = true;
-            // Keep the request latched if a different action owns the bridge.
-            if session.checking() && data.busy.waiting() {
-                return;
-            }
-            if session.requested()
-                && let Some(own) = &mut self.own
-            {
-                own.check(out)
-            }
+            self.check_own(session.requested(), out);
             if session.checking() {
                 match &self.own {
                     None => session.reviewed(true),
-                    Some(o) if o.checking => return,
+                    Some(o) if o.checking || o.wanted => {}
                     Some(o) => {
                         let w = Words {
                             locale: &self.locale,

@@ -65,6 +65,30 @@ impl Editor {
             }
         }
     }
+    /// Whether the input method did something the field has not taken yet ([`Editor::receive`]).
+    pub fn waiting(&self) -> bool {
+        self.inbox.waiting()
+    }
+    /// The field as it stands, with what is being composed in it, for the one its page builds in its place.
+    pub fn hand_over(&mut self) -> Self {
+        let mut to = self.clone();
+        to.inbox = std::mem::take(&mut self.inbox);
+        to.compose = std::mem::take(&mut self.compose);
+        to
+    }
+    /// Goes on where `was` stood, where it holds the same words: the caret, the selection, the steps to undo and a
+    /// composition under way, which the input method knows by the field's mailbox. Whether it did.
+    pub fn take_over(&mut self, was: Self) -> bool {
+        if self.field.kind != was.field.kind || self.value != was.value {
+            return false;
+        }
+        self.inbox = was.inbox;
+        self.compose = was.compose;
+        self.sel = was.sel;
+        self.history = was.history;
+        self.dirty.set(true);
+        true
+    }
     pub fn finish(&mut self) {
         self.inbox.post(Message::Complete);
         self.receive();

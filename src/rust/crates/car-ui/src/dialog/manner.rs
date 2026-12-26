@@ -6,9 +6,7 @@ use super::*;
 pub enum Answers {
     #[default]
     Taken,
-    /// The page looks at it first ([`Session::requested`]); until it has, nothing in the dialog answers.
-    Held,
-    /// The page looks at it first, and the dialog goes on meanwhile: it can be typed in, and closed.
+    /// The page looks at it first ([`Session::requested`]), and the dialog goes on meanwhile: it can be typed in, and closed.
     Open,
 }
 

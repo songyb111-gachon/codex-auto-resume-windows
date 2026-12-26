@@ -287,7 +287,7 @@ fn page(
             if key == "own" {
                 // What is typed is checked with the dialog up, and a refusal said in it.
                 d.manner = Manner {
-                    answers: Answers::Held,
+                    answers: Answers::Open,
                     height: Height::Centred,
                     files: false,
                 };

@@ -1,6 +1,6 @@
 //! IMM32 for the window's current edit. No private input context. Complete
 //! before changing focus and before moving the selection with a mouse press.
-use super::{Rect, to_pixels, window::Window};
+use super::{Rect, r#loop::Waker, to_pixels, window::Window};
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -193,37 +193,42 @@ struct Binding {
     target: RefCell<Target>,
     detached: Cell<Option<isize>>,
 }
-enum Owner<'a> {
-    Borrowed(&'a Window),
-    Dialog(Rc<Window>),
+/// Whether this window has the keyboard. The input context is the thread's, shared by every window of ours: only the one
+/// that is typed in may end a composition or say where its candidates stand.
+pub fn has_keyboard(window: &Window) -> bool {
+    typed_in(window.handle())
 }
-impl std::ops::Deref for Owner<'_> {
-    type Target = Window;
-    fn deref(&self) -> &Window {
-        match self {
-            Self::Borrowed(w) => w,
-            Self::Dialog(w) => w,
+fn typed_in(w: HWND) -> bool {
+    // SAFETY: a comparison only.
+    unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetFocus() == w }
+}
+pub struct Session {
+    window: HWND,
+    waker: Waker,
+    binding: Rc<Binding>,
+    _kept: Option<Rc<Window>>,
+}
+impl Session {
+    fn finish(&self, q: &Inbox) {
+        if typed_in(self.window) {
+            complete_context(self.window, q)
+        } else {
+            q.owner().deliver(Message::Complete)
         }
     }
-}
-pub struct Session<'a> {
-    window: Owner<'a>,
-    binding: Rc<Binding>,
-}
-impl Session<'_> {
     pub fn focus(&self, to: Target) {
-        let w = self.window.handle();
+        let w = self.window;
         let old = self.binding.target.borrow().clone();
         if let Target::Field(q) = old {
             if matches!(&to,Target::Field(t) if q.same(t)) {
                 return;
             }
             let open = q.active().is_some();
-            complete_context(w, &q);
+            self.finish(&q);
             if open && let Target::Field(next) = &to {
                 next.retire();
             }
-            self.window.waker().wake();
+            self.waker.wake();
         }
         let secret = matches!(to, Target::Password);
         *self.binding.target.borrow_mut() = to;
@@ -240,12 +245,12 @@ impl Session<'_> {
     pub fn complete(&self) {
         let target = self.binding.target.borrow().clone();
         if let Target::Field(q) = target {
-            complete_context(self.window.handle(), &q);
-            self.window.waker().wake();
+            self.finish(&q);
+            self.waker.wake();
         }
     }
 }
-impl Drop for Session<'_> {
+impl Drop for Session {
     fn drop(&mut self) {
         self.focus(Target::None);
     }
@@ -282,22 +287,24 @@ fn request(q: &Inbox, op: usize, lp: LPARAM) -> isize {
     data.len() as isize
 }
 
-/// Keep this session for the window lifetime. The hook never borrows the
-/// receiver. The window drains each field on Woken and before routing input.
-pub fn attach(window: &Window) -> Session<'_> {
+/// Keep this session for the window lifetime, and let it go before the
+/// window. The hook never borrows the receiver. The window drains each
+/// field on Woken and before routing input.
+pub fn attach(window: &Window) -> Session {
     Session {
-        window: Owner::Borrowed(window),
+        window: window.handle(),
+        waker: window.waker(),
         binding: bind(window),
+        _kept: None,
     }
 }
 
 /// The modal lives across loop turns, so the binding must retain the window
 /// through its final completion and restoration of the input context.
-pub fn attach_dialog(window: Rc<Window>) -> Session<'static> {
-    Session {
-        binding: bind(&window),
-        window: Owner::Dialog(window),
-    }
+pub fn attach_dialog(window: Rc<Window>) -> Session {
+    let mut session = attach(&window);
+    session._kept = Some(window);
+    session
 }
 
 fn bind(window: &Window) -> Rc<Binding> {

@@ -31,6 +31,7 @@ use std::{
     collections::{HashMap, VecDeque},
     time::Duration,
 };
+mod edit_menu;
 mod edition;
 mod fact;
 mod install;

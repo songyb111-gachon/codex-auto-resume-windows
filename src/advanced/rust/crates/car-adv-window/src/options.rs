@@ -315,10 +315,10 @@ impl Features {
         }
     }
     pub fn edit_access(&mut self, key: Key, act: Act, v: &mut View<'_>) {
-        if v.data.busy.waiting() {
+        let Some(id) = v.nodes.id(key) else { return };
+        if v.data.busy.waiting() && v.tree.get::<Editor>(id).is_none() {
             return;
         }
-        let Some(id) = v.nodes.id(key) else { return };
         if let Act::Write(s) = &act
             && let Ok(n) = s.trim().parse::<f64>()
         {
@@ -424,17 +424,17 @@ impl Features {
         out: &mut Vec<Effect>,
     ) -> bool {
         let input = input::translate(e);
-        let target = self
-            .fields
-            .layer
-            .open()
-            .or(self.fields.down)
-            .or_else(|| k.and_then(|k| v.nodes.id(k)))
-            .or_else(|| {
-                (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
-                    .then_some(v.nodes.focused)
-                    .flatten()
-            });
+        // What the input method did is for the very field it was done in.
+        let other = if matches!(e, Event::Woken) {
+            None
+        } else {
+            self.fields.layer.open().or(self.fields.down)
+        };
+        let target = other.or_else(|| k.and_then(|k| v.nodes.id(k))).or_else(|| {
+            (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
+                .then_some(v.nodes.focused)
+                .flatten()
+        });
         let Some(id) = target else { return false };
         let Some(slot) = v.nodes.key(id) else {
             return false;
@@ -476,7 +476,8 @@ impl Features {
         if matches!(input, Some(Input::Up(_) | Input::Lost)) && self.fields.down.take().is_some() {
             out.push(Effect::Capture(false))
         }
-        if v.data.busy.waiting() {
+        // An action in flight takes the choices and the number away (UpdateAdvancedButtons), and never what a person writes.
+        if v.data.busy.waiting() && !edit {
             return false;
         }
         if matches!(input, Some(Input::Down(_))) {

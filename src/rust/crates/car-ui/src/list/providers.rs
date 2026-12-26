@@ -172,6 +172,16 @@ impl Providers {
     ) -> (Vec<Node<'a>>, Option<Key>) {
         self.begin(false);
         let (mut nodes, mut focused) = access::read(tree, clock, title, focus);
+        // Whose row a button is of is part of what it is: the same words on another row are another button.
+        for n in &mut nodes {
+            if n.said.role == Role::Button
+                && let Some(context) = tree
+                    .holder(NodeId::of(n.key))
+                    .and_then(|p| tree.get::<ButtonContext>(p))
+            {
+                n.said.name = format!("{} {}", n.said.name, context.0).into();
+            }
+        }
         let page = self.page.as_ref();
         self.kept.tell(&mut nodes, &mut focused, |id| {
             let inside = |top| {
@@ -188,12 +198,6 @@ impl Providers {
             let Some(id) = self.kept.node(owner) else {
                 continue;
             };
-            if nodes[index].said.role == Role::Button
-                && let Some(context) = tree.holder(id).and_then(|p| tree.get::<ButtonContext>(p))
-            {
-                let said = &mut nodes[index].said;
-                said.name = format!("{} {}", said.name, context.0).into();
-            }
             let at = Where {
                 clock,
                 scale,

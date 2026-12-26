@@ -438,3 +438,25 @@ fn the_shell_consumes_a_handover_once() {
     assert!(matches!(out.as_slice(), [Effect::Close]));
     assert!(!crate::versions::take_close());
 }
+
+#[test]
+fn a_message_is_saved_whatever_else_is_in_flight() {
+    let mut h = Harness::default();
+    h.data.busy.change(false, true);
+    let w = Words {
+        locale: "en",
+        data: &h.data,
+    };
+    let mut draft = Draft::new(&w, "message", &row()).unwrap();
+    let mut d = build(&mut draft);
+    let save = d
+        .stops()
+        .into_iter()
+        .rfind(|&id| d.tree.get::<form::Face>(id).is_some());
+    h.step(&mut draft, &mut d, 0, save, None);
+    let saves = h.out.iter().filter_map(|e| match e {
+        Effect::Call("save", _, work) => Some(*work == Work::Beside),
+        _ => None,
+    });
+    assert_eq!(saves.collect::<Vec<_>>(), [true]);
+}
