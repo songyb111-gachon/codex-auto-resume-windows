@@ -900046,10 +900046,10 @@
    },
    "the reviewed words id": {
     "reference": {
-     "$sha256": "46647a71640f6694c18528b6e37a472b2fd3fb8594617c5d5b608d683a9e225e"
+     "$sha256": "6862808a2e1f984aecfa52efc8ee2143c5c9687e826ca872b1d294244a76d165"
     },
     "rust": {
-     "$sha256": "09a0911073a6448c8d372b3e14d9063d344fb93ac9daf1618aae9aee01a6addf"
+     "$sha256": "85c888660b35da2729c775505027d583d69e9a7999f9dffa77b0531f80c7470f"
     }
    },
    "the reviewed words it": {
@@ -900062,10 +900062,10 @@
    },
    "the reviewed words ja": {
     "reference": {
-     "$sha256": "bcd5f1debc3014dfe541ef0f6bb91e2fd8f1d158e327d626f8d77f9261fb1640"
+     "$sha256": "70d0070d3af2e443a4ec67b9ef9df8f922544576e98def52d796329a17999f20"
     },
     "rust": {
-     "$sha256": "f3b1553d2643dc261742dd77a5d1a437c5152abb4c758be5c918a5050c3ffaa7"
+     "$sha256": "e67b052d241ff8015201ed21193123c40a061b5efaf27c5b90491815e343209b"
     }
    },
    "the reviewed words ko": {
@@ -900102,10 +900102,10 @@
    },
    "the reviewed words th": {
     "reference": {
-     "$sha256": "cce25010e9cdd997db69390e7b3daf03174c10b6729c2f0d133cf9959e2cc172"
+     "$sha256": "c4223765694dee4d9af0e60891fd663dfa4ad06c5c71ef25e9d92f01981d9e2b"
     },
     "rust": {
-     "$sha256": "ca5ee0e555c2ab09583cd053eed049e1a69f38b7b99b7afacc93a49ffbe63ccb"
+     "$sha256": "ef01348956ed00eb262bd95f9bcac93ceaf23ebe8da86757d9e9469cab4a0632"
     }
    },
    "the reviewed words tr": {
@@ -900126,26 +900126,26 @@
    },
    "the reviewed words vi": {
     "reference": {
-     "$sha256": "4aebd27c38d5c668eb23ac1815c6eac1f24ddc8b6598fd65edc878b3fa4791e8"
+     "$sha256": "7a26e8bcfd3b9b2101369978419b9a19d9a4d06d5237584fc5a8ffa979063911"
     },
     "rust": {
-     "$sha256": "d482d5c56af101e27594212c1199db051694516e002ec9dca7816e90774ca1f6"
+     "$sha256": "dd7d58d6ac08adf4e38957ef15da792a481f179a3a34682845f4a557b0695c02"
     }
    },
    "the reviewed words zh-CN": {
     "reference": {
-     "$sha256": "dd7993e62a8c3a841334b6002aec61fcdbfd12e1bbb1f203f55ef21e390d0b44"
+     "$sha256": "afc822797f1dc942da5110641e8884cb2beccf5fe702ea5eaff915e80e3c7a98"
     },
     "rust": {
-     "$sha256": "499b537e5ba85acef5ec6f402b0f065771e10f94f04adebf3b240f94708ccb81"
+     "$sha256": "db5fbf8bf8391fc62a2cae5d59e02ef077a5d0933a420ab3bcf887a2dad57f22"
     }
    },
    "the reviewed words zh-TW": {
     "reference": {
-     "$sha256": "50fdff4e14dabbca80252041519bcfaeb91848a9e9af48b05cdc599133458216"
+     "$sha256": "94c79b06ddc8f5db2b0553f8637cbd74a405a43fea251b0b8d6f17e2956d1371"
     },
     "rust": {
-     "$sha256": "d1453bf6e867aca2734cc2402e8fccdcef4dde719bd3b5561157245e09917037"
+     "$sha256": "12f474bcf424db44f16b6213d8f21969b7b443f472f8e72ffd8c2fd1f6cdbb8b"
     }
    }
   },
