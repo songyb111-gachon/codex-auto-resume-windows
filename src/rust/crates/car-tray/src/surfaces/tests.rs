@@ -218,6 +218,26 @@ fn ledger_commands_and_failure_seen() {
     }
     h.actions.log.flush(Duration::from_secs(1));
 }
+#[test]
+fn cancelling_a_pending_popup_does_not_mark_the_failure_seen() {
+    let (mut h, rx) = host();
+    let icon = h.icon.as_mut().unwrap();
+    icon.content.snapshot =
+        crate::wire::object([("failures", 1.into()), ("failure_unseen", true.into())]);
+    icon.refresh(false);
+    h.views.popup = Some(Box::new(crate::popup::Window::new(
+        &icon.content,
+        h.actions.clone(),
+    )));
+    h.input(Input::Select(true));
+    assert!(h.views.want_seen);
+    h.input(Input::Select(false));
+    assert!(!h.views.want_seen);
+    h.draw();
+    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
+    h.actions.log.flush(Duration::from_secs(1));
+}
+
 /// The first click opened it before the failure came; the second closes it with the failure on it.
 #[test]
 fn the_click_that_closes_the_popup_has_seen_the_failure() {
@@ -239,8 +259,11 @@ fn the_click_that_closes_the_popup_has_seen_the_failure() {
     select(&mut h);
     h.draw();
     assert!(h.views.visible() && rx.try_recv().is_err());
+    assert!(!h.views.presented, "the first frame is transparent");
     fails(&mut h, true);
+    h.clock.tick(Duration::from_secs(1));
     h.draw();
+    assert!(h.views.presented, "the failure is on an opaque frame");
     assert!(rx.try_recv().is_err());
     select(&mut h);
     assert!(!h.views.visible());

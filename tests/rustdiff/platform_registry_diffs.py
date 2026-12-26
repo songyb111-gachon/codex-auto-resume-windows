@@ -319,7 +319,7 @@ class Registries(Base):
                  ["ar_read", "advanced"], ["ar_read", "standard"], ["ar_register", other, "advanced", "0.6.27", None],
                  ["ar_register", home, "standard", "unknown", None], ["ar_register", home, "other", "1", None],
                  ["ar_remove_edition", "advanced", home], ["ar_unregister", home], ["ar_unregister", home]]
-        self.both({"steps": steps, "editions": EDITIONS})
+        self.both({"steps": steps, "editions": EDITIONS}, "uninstall ownership before display")
         foreign = {"InstallLocation": [other, 1], "UninstallString": ["cmd /c exit", 1]}
         self.both({"editions": EDITIONS, "seed": [["HKCU", UNINSTALL, foreign]], "steps": steps[:4] + [["ar_unregister", home], ["ar_unregister", other]]})
         self.both({"editions": EDITIONS, "deny_keys": [["HKCU", UNINSTALL]], "steps": steps[:3]})

@@ -98,6 +98,18 @@ pub struct Session {
     came_on: Cell<bool>,
     notified: Cell<bool>,
 }
+fn can_fade(motion: Motion, cloaked: bool, pulse: bool) -> bool {
+    pulse && motion != Motion::Nothing && cloaked
+}
+
+#[test]
+fn a_dialog_without_a_pulse_opens_opaque_even_with_motion() {
+    assert!(!can_fade(Motion::All, true, false));
+    assert!(can_fade(Motion::All, true, true));
+    assert!(!can_fade(Motion::Nothing, true, true));
+    assert!(!can_fade(Motion::All, false, true));
+}
+
 impl Session {
     pub fn ask<R: Receiver + 'static>(
         owner: &Rc<Window>,
@@ -114,10 +126,6 @@ impl Session {
             hidden: owner.stance() == Stance::Minimised,
             ..Default::default()
         };
-        let fading = clock.motion() != Motion::Nothing && pair.dialog.cloaked();
-        if fading {
-            pair.dialog.fade(0)?;
-        }
         let weak = Rc::downgrade(receiver);
         let theme = theme.clone();
         let s = Rc::new(Self {
@@ -139,7 +147,7 @@ impl Session {
             }),
             called: Cell::default(),
             fade: RefCell::default(),
-            fading: Cell::new(fading),
+            fading: Cell::new(false),
             first: Cell::new(true),
             came_on: Cell::default(),
             notified: Cell::default(),
@@ -148,7 +156,11 @@ impl Session {
         s.with_dialog(|d| d.cues(show));
         let observer: Rc<dyn Observer> = s.clone();
         owner.observe(&observer, true);
-        pair.dialog.observe(&observer, false);
+        let pulse = pair.dialog.observe(&observer, false);
+        if can_fade(s.clock.motion(), pair.dialog.cloaked(), pulse) {
+            pair.dialog.fade(0)?;
+            s.fading.set(true);
+        }
         Ok(s)
     }
     pub fn nested<R: Receiver + 'static>(

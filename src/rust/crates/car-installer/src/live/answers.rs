@@ -10,6 +10,53 @@ fn setup() -> Window {
     Window::new(Flow::setup(Facts::default(), &[]), Words::new("en"))
 }
 
+#[path = "../carrier/fixture.rs"]
+mod fixture;
+
+#[test]
+fn lost_drawing_during_unpack_waits_for_cleanup_and_returns_the_runs_code() {
+    let (mut session, mut receive) = flood();
+    let name = format!("car-v0629-mplt-unpack-{}", std::process::id());
+    let path = std::env::temp_dir().join(&name);
+    session.task = Some(Box::new(move |_, updates| {
+        let mut folder = crate::folder::Folder::fresh(&std::env::temp_dir(), &name).unwrap();
+        let bytes: Vec<_> = fixture::ZIP
+            .split_whitespace()
+            .flat_map(|s| s.as_bytes().as_chunks::<2>().0)
+            .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+            .collect();
+        let archive = crate::archive::Verified::check(&bytes, bytes.len(), fixture::SHA)
+            .unwrap()
+            .archive()
+            .unwrap();
+        folder
+            .unpack(&archive, |n, total| {
+                if n == 1 && total > 1 {
+                    updates.tell(Delivery::Unpacked(1. / total as f64));
+                    assert!(!updates.ask(None));
+                }
+            })
+            .unwrap();
+        9
+    }));
+    session.start(setup().flow);
+    assert!(matches!(
+        receive.recv_timeout(Duration::from_secs(10)),
+        Ok(Message::Tell(Delivery::Unpacked(_)))
+    ));
+    assert!(path.is_dir());
+    let lost = || {
+        Err(car_platform::ui::DrawError {
+            step: "EndDraw",
+            code: -1,
+        })
+    };
+    let end = session.after_draw(&mut receive, lost());
+    drop(receive);
+    assert_eq!(end.unwrap().unwrap().code, Some(9));
+    assert!(!path.exists());
+}
+
 fn flood() -> (Session, mpsc::Receiver<Message>) {
     let (send, receive) = mpsc::channel();
     let task: Work = Box::new(|_, updates| {
@@ -23,6 +70,8 @@ fn flood() -> (Session, mpsc::Receiver<Message>) {
     });
     (
         Session {
+            worker: None,
+            changing: None,
             task: Some(task),
             send,
             answer: None,

@@ -315,20 +315,21 @@ pub fn display_icon(home: &Path) -> Option<String> {
     None
 }
 
-/// The values of one key, in the reference's order.
+/// The command alone already names this home's kept script. Write it first
+/// and complete the ownership pair before publishing any display values.
 pub fn entry_values(home: &Path, name: &str, version: &str) -> Vec<(String, Value)> {
     let mut values = vec![
+        (
+            "UninstallString".to_string(),
+            Value::Str(uninstall_command(home, false)),
+        ),
+        ("InstallLocation".to_string(), Value::Str(text(home))),
         ("DisplayName".to_string(), Value::Str(name.to_string())),
         (
             "DisplayVersion".to_string(),
             Value::Str(version.to_string()),
         ),
         ("Publisher".to_string(), Value::Str(PUBLISHER.to_string())),
-        ("InstallLocation".to_string(), Value::Str(text(home))),
-        (
-            "UninstallString".to_string(),
-            Value::Str(uninstall_command(home, false)),
-        ),
         (
             "QuietUninstallString".to_string(),
             Value::Str(uninstall_command(home, true)),
@@ -407,15 +408,20 @@ pub fn register(
         return Ok(done);
     }
     let existing = read(registry, edition)?;
-    if existing.is_some() && !owned(existing.as_deref(), home) {
-        return Ok(done);
-    }
     let values = entry_values(
         home,
         name.filter(|n| !n.is_empty())
             .unwrap_or(DEFAULT_DISPLAY_NAME),
         version,
     );
+    // Only the exact first write can be resumed without both values. This
+    // exception never authorises removal, or repair of a display name alone.
+    if let Some(old) = existing.as_deref()
+        && !owned(Some(old), home)
+        && old != &values[..1]
+    {
+        return Ok(done);
+    }
     if existing
         .as_deref()
         .is_none_or(|existing| !same_values(existing, &values))

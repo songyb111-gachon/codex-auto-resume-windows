@@ -237,6 +237,8 @@ impl Follow {
 
 type Work = Box<dyn FnOnce(Flow, &Updates) -> i32 + Send>;
 struct Session {
+    worker: Option<std::thread::JoinHandle<i32>>,
+    changing: Option<std::thread::JoinHandle<()>>,
     task: Option<Work>,
     send: mpsc::Sender<Message>,
     answer: Option<mpsc::Sender<bool>>,
@@ -249,19 +251,21 @@ impl Session {
         let send = self.send.clone();
         let root = self.root.clone();
         let updates = Updates(send);
+        let relay = flow.relay;
         let result = car_machine::stack::try_spawn_deep("setup run", move || {
-            let end = catch_unwind(AssertUnwindSafe(|| {
+            let (code, shortcut) = catch_unwind(AssertUnwindSafe(|| {
                 let code = work(flow, &updates);
                 let shortcut = code == 0 && look::shortcut(&root);
-                Delivery::Ended { code, shortcut }
+                (code, shortcut)
             }))
-            .unwrap_or(Delivery::Ended {
-                code: crate::NOT_STARTED,
-                shortcut: false,
-            });
-            updates.tell(end)
+            .unwrap_or((crate::NOT_STARTED, false));
+            updates.tell(Delivery::Ended { code, shortcut });
+            code
         });
-        if result.is_err() {
+        if let Ok(worker) = result {
+            // The progress relay only reads stdin. Its installer lives elsewhere.
+            self.worker = (!relay).then_some(worker);
+        } else {
             self.run.tell(Delivery::Ended {
                 code: crate::NOT_STARTED,
                 shortcut: false,
@@ -281,16 +285,16 @@ impl Session {
             Effect::Language | Effect::Closed | Effect::None => {}
         }
     }
-    fn shortcut(&self, n: &mut Native, change: Shortcut) {
+    fn shortcut(&mut self, n: &mut Native, change: Shortcut) {
         let send = self.send.clone();
         let root = self.root.clone();
-        if car_machine::stack::try_spawn_deep("setup shortcut", move || {
+        self.changing = car_machine::stack::try_spawn_deep("setup shortcut", move || {
             let (code, said) = catch_unwind(|| crate::install::shortcut::change(&root, change))
                 .unwrap_or((1, String::new()));
             let _ = send.send(Message::Changed(code, said));
         })
-        .is_err()
-        {
+        .ok();
+        if self.changing.is_none() {
             n.deliver(|w, c| w.changed(c, 1, ""));
         }
     }
@@ -471,6 +475,8 @@ impl Live {
             dress,
             clicks: mouse(scale),
             session: Session {
+                worker: None,
+                changing: None,
                 task: Some(Box::new(work)),
                 send,
                 answer: None,
@@ -528,6 +534,10 @@ impl Live {
     }
     /// One pass, after the thread's messages were pumped. The window is gone from the screen once it answers.
     pub fn turn(&mut self) -> Drawn<Option<Finished>> {
+        let result = self.step();
+        self.session.after_draw(&mut self.receive, result)
+    }
+    fn step(&mut self) -> Drawn<Option<Finished>> {
         let n = &mut self.native;
         for why in self.parent.0.take() {
             n.deliver(|w, _| w.close(why));
@@ -613,7 +623,7 @@ pub fn present(
     };
     loop {
         if let Going::Over(code) = events::pump() {
-            return Ok(over(code));
+            return Ok(over(live.session.finish(&mut live.receive).unwrap_or(code)));
         }
         if let Some(end) = live.turn()? {
             return Ok(end);
@@ -632,6 +642,36 @@ fn follows_only_until_the_other_window_is_gone_or_the_run_ends() {
     assert_eq!(f.consider(time(11), false, true), Some(false));
     assert_eq!(f.consider(time(12), true, true), Some(true));
     assert_eq!(f.consider(time(13), true, false), Some(false));
+}
+
+impl Session {
+    fn after_draw(
+        &mut self,
+        receive: &mut mpsc::Receiver<Message>,
+        result: Drawn<Option<Finished>>,
+    ) -> Drawn<Option<Finished>> {
+        if result.is_err()
+            && let Some(code) = self.finish(receive)
+        {
+            return Ok(Some(Finished {
+                code: Some(code),
+                dashboard: false,
+                log: String::new(),
+            }));
+        }
+        result
+    }
+    fn finish(&mut self, receive: &mut mpsc::Receiver<Message>) -> Option<i32> {
+        // Decline both a displayed question and any still queued or arriving.
+        self.answer.take();
+        *receive = mpsc::channel().1;
+        if let Some(change) = self.changing.take() {
+            let _ = change.join();
+        }
+        self.worker
+            .take()
+            .map(|run| run.join().unwrap_or(crate::NOT_STARTED))
+    }
 }
 
 #[cfg(test)]

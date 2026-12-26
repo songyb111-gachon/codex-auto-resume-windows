@@ -7,6 +7,39 @@ fn field() -> Value {
     )
 }
 #[test]
+fn a_plain_popup_waits_for_a_complete_copy() {
+    let icon = stage::icon();
+    let (actions, _) = stage::actions();
+    let mut win = Window::new(&icon.content, actions.clone());
+    let clock = Clock::new(Motion::Nothing);
+    win.open(Open::Show, icon.rect()).unwrap();
+    win.snapshot(&field());
+    assert!(
+        win.gate
+            .present(win.model.field.as_ref(), win.epoch.elapsed())
+    );
+    win.start(&clock).unwrap();
+    win.display.surface.as_mut().unwrap().plain = true;
+    for rows in [None, Some(0), Some(1)] {
+        win.display
+            .surface
+            .as_ref()
+            .unwrap()
+            .layer
+            .plain_rows
+            .set(rows);
+        assert!(!win.tick(&clock, &icon).unwrap().1, "copied {rows:?}");
+    }
+    let s = win.display.surface.as_ref().unwrap();
+    s.layer
+        .plain_rows
+        .set(Some(s.picture.as_ref().unwrap().0.size().1));
+    assert!(win.tick(&clock, &icon).unwrap().1);
+    win.hide();
+    actions.log.flush(Duration::from_secs(1));
+}
+
+#[test]
 fn ledger_popup_fit_and_held_scene() {
     stage::TEXT.set(1.75);
     stage::DAY.set((2026, 12, 25));

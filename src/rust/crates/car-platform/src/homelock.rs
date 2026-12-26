@@ -144,6 +144,24 @@ impl HomeLock {
 
     pub fn held(&self) -> bool {
         self.path_lock.is_some()
+            && self.id_lock.is_some()
+            && folder_identity(&self.home) == self.identity
+    }
+
+    /// A default home can appear after startup. Bind it before building its engine.
+    /// Never transfer a running engine's claims to a replacement folder.
+    pub fn ready(&mut self) -> bool {
+        if self.path_lock.is_some() && self.id_lock.is_none() {
+            let Some(id) = folder_identity(&self.home) else {
+                return false;
+            };
+            let Ok(lock) = Held::take(&identity_lock_path(&self.root, &id)) else {
+                return false;
+            };
+            self.id_lock = Some(lock);
+            self.identity = Some(id);
+        }
+        self.held()
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {

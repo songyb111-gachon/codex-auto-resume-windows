@@ -327,10 +327,19 @@ impl Tray {
     }
     /// Hold the previous handle across the notify, including on a fallback
     /// to the installed icon.
-    pub fn replace(&mut self, next: Option<Icon>, change: Change, text: &str, system_tip: bool) {
+    pub fn replace(
+        &mut self,
+        next: Option<Icon>,
+        change: Change,
+        text: &str,
+        system_tip: bool,
+    ) -> bool {
         let old = std::mem::replace(&mut self.frame, next);
-        self.notify(change, text, system_tip);
-        drop(old)
+        let applied = self.notify(change, text, system_tip);
+        if !applied {
+            self.frame = old;
+        }
+        applied
     }
 }
 impl Drop for Tray {

@@ -19,17 +19,28 @@ use car_machine::domain::errors::AdapterError;
 
 const EVENT_MODIFY_STATE: u32 = 0x0002;
 
-/// A named object refused: closed where it was squatted; where its label could not be read the reference raises
-/// before its `CloseHandle` and forgets the handle, so the object stays open for the rest of the process here too.
+/// Keep the refusal and drop any handle returned with it.
 fn refused(squatted: Squatted) -> AdapterError {
-    if let Some(open) = squatted.open {
-        open.leak();
-    }
     squatted.error
 }
 
 fn millis(seconds: f64) -> u32 {
     (seconds.clamp(0.0, 3600.0) * 1000.0) as u32
+}
+
+#[test]
+fn unreadable_labels_leave_no_named_handles_open() {
+    for index in 0..64 {
+        let name = format!("car-v0629-mplt-label-{}-{index}", std::process::id());
+        let (made, existed) = win::create_event(true, false, Some(&wide(&name)));
+        assert!(!existed);
+        let error = refused(Squatted {
+            error: AdapterError("object_label_unreadable"),
+            open: Handle::new(made.unwrap()),
+        });
+        assert_eq!(error.0, "object_label_unreadable");
+        assert!(!signal_named(&name), "handle {index} stayed open");
+    }
 }
 
 /// The home every object name is made from (`os.path.normcase(str(Path.home().resolve()))`, read by each constructor of
@@ -148,14 +159,17 @@ fn create_event(
     name: &str,
     manual_reset: bool,
     failure: &'static str,
-) -> Result<Handle, AdapterError> {
+) -> Result<(Handle, bool), AdapterError> {
     let wide_name = wide(name);
     let (created, existed) = win::create_event(manual_reset, false, Some(&wide_name));
     let handle = created
         .ok()
         .and_then(Handle::new)
         .ok_or(AdapterError(failure))?;
-    refuse_if_squatted(handle, existed).map_err(refused)
+    Ok((
+        refuse_if_squatted(handle, existed).map_err(refused)?,
+        existed,
+    ))
 }
 
 /// WindowReopen's passive listener shares the kernel owner and integrity
@@ -209,11 +223,17 @@ impl StopEvent {
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {
-        let handle = create_event(&self.name, true, "stop_event_creation_failed")?;
-        // A stale signal must not stop a fresh watcher.
-        let _ = win::reset_event(handle.raw());
-        self.handle = Some(handle);
+        let (handle, existed) = create_event(&self.name, true, "stop_event_creation_failed")?;
+        self.attach(handle, existed);
         Ok(())
+    }
+
+    fn attach(&mut self, handle: Handle, existed: bool) {
+        // A fresh event is born clear and already reachable by another process.
+        if existed {
+            let _ = win::reset_event(handle.raw());
+        }
+        self.handle = Some(handle);
     }
 
     /// True when a stop was requested; false after the timeout elapsed.
@@ -237,6 +257,23 @@ impl Drop for StopEvent {
     fn drop(&mut self) {
         self.exit();
     }
+}
+
+#[test]
+fn a_stop_signalled_by_name_during_creation_survives_entry() {
+    let state = format!("car-v0629-mplt-stop-{}", std::process::id());
+    let mut listener = StopEvent::for_home("ExampleUser", &state);
+    let client = StopEvent::for_home("ExampleUser", &state);
+    let (handle, existed) =
+        create_event(&listener.name, true, "stop_event_creation_failed").unwrap();
+    assert!(!existed);
+    assert!(client.signal());
+    listener.attach(handle, existed);
+    assert!(listener.wait(0.0));
+    assert!(listener.wait(0.0));
+    let stale = listener.handle.take().unwrap();
+    listener.attach(stale, true);
+    assert!(!listener.wait(0.0));
 }
 
 /// Auto-reset named event: "look now", sent by Retry Now. Only the watcher creates it; a client can only open it
@@ -263,11 +300,8 @@ impl WakeEvent {
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {
-        self.handle = Some(create_event(
-            &self.name,
-            false,
-            "wake_event_creation_failed",
-        )?);
+        let (handle, _) = create_event(&self.name, false, "wake_event_creation_failed")?;
+        self.handle = Some(handle);
         Ok(())
     }
 
@@ -307,11 +341,8 @@ impl DemoEvent {
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {
-        self.handle = Some(create_event(
-            &self.name,
-            false,
-            "wake_event_creation_failed",
-        )?);
+        let (handle, _) = create_event(&self.name, false, "wake_event_creation_failed")?;
+        self.handle = Some(handle);
         Ok(())
     }
 

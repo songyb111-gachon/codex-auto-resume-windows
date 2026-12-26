@@ -1,5 +1,34 @@
 use super::*;
 use std::time::Duration;
+
+#[test]
+fn a_restarting_shell_gets_one_add_per_second_until_it_answers() {
+    use Change::*;
+    let mut icon = crate::stage::icon();
+    icon.tray.calls.take();
+    icon.tray.refused.borrow_mut().extend([Add, Add]);
+    icon.add();
+    icon.message(Message::Timer(FRAME), false);
+    icon.refresh(false);
+    icon.message(Message::Timer(SECOND), false);
+    icon.message(Message::Timer(SECOND), false);
+    assert_eq!(icon.tray.calls.take(), [Add, Add, Add, Version, Modify]);
+}
+
+#[test]
+fn a_refused_still_frame_and_its_tip_are_retried() {
+    let mut icon = crate::stage::icon();
+    icon.motion.frames = Some(IconFrames::new(16, ICON_MOTION.at("tray_fine").i(), day()).unwrap());
+    icon.placement.hidden = true;
+    icon.tray.calls.take();
+    icon.tray.refused.borrow_mut().push_back(Change::Modify);
+    icon.refresh(false);
+    assert!(icon.motion.key.is_none());
+    icon.refresh(false);
+    assert!(icon.motion.key.is_some());
+    icon.refresh(false);
+    assert_eq!(icon.tray.calls.take(), [Change::Modify, Change::Modify]);
+}
 #[test]
 fn shell_negotiation_repeats_after_explorer_restarts() {
     let mut calls = vec![];

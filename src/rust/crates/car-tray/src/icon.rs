@@ -226,8 +226,8 @@ fn register(mut notify: impl FnMut(Change, bool) -> bool, hover: &Hover, old: bo
         return false;
     }
     let v4 = notify(Change::Version, false);
-    if hover.custom(v4) {
-        notify(Change::Modify, false);
+    if hover.custom(v4) || hover.custom(old) {
+        notify(Change::Modify, !hover.custom(v4));
     }
     v4
 }
@@ -340,6 +340,10 @@ impl Icon {
         );
         self.record(success, &tip);
         self.retry_modify = !success && self.version4;
+        if !self.registered {
+            self.tray.timer(FRAME, None);
+            self.motion.pace = None;
+        }
     }
     fn record(&mut self, ok: bool, tip: &str) {
         self.retry_modify = !ok;
@@ -407,14 +411,12 @@ impl Icon {
             if !refresh {
                 return;
             }
-            if self.retry_modify {
-                self.modify();
-            }
-            if !self.registered {
+            // A change the shell refused is asked once more, with its picture; then the icon is added again.
+            if !self.retry_modify {
                 self.add();
-            }
-            if !self.registered {
-                return;
+                if !self.registered {
+                    return;
+                }
             }
         }
         let ms = self.epoch.elapsed().as_secs_f64() * 1000.;
@@ -430,15 +432,22 @@ impl Icon {
         let system = !self.hover.custom(self.version4);
         if refresh {
             let tip = self.parts().tooltip();
-            if let Some(frame) = next {
-                self.tray.replace(frame, Change::Modify, &tip, system);
-                self.last = tip;
-            } else if self.last != tip {
-                let ok = self.tray.notify(Change::Modify, &tip, system);
-                self.record(ok, &tip);
+            let again = self.retry_modify;
+            let ok = if let Some(frame) = next {
+                self.tray.replace(frame, Change::Modify, &tip, system)
+            } else if again || self.last != tip {
+                self.tray.notify(Change::Modify, &tip, system)
+            } else {
+                true
+            };
+            self.record(ok, &tip);
+            if again && !ok {
+                self.add();
             }
-        } else if let Some(frame) = next {
-            self.tray.replace(frame, Change::Frame, "", false)
+        } else if let Some(frame) = next
+            && !self.tray.replace(frame, Change::Frame, "", false)
+        {
+            self.motion.key = None;
         }
         let pace = self
             .motion
@@ -512,7 +521,12 @@ impl Icon {
                 }
             }
             Message::Timer(FRAME) => self.paint(false),
-            Message::Timer(_) => self.refresh(attention),
+            Message::Timer(_) => {
+                if !self.registered {
+                    self.add();
+                }
+                self.refresh(attention)
+            }
             Message::Frames => self.built(attention),
             Message::Session(n) => {
                 if self.session.update(n) {

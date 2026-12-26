@@ -14,6 +14,7 @@ pub(super) struct Plain {
     bytes: Vec<u8>,
     size: (i32, i32),
     dark: bool,
+    pub(super) copied: bool,
 }
 fn flatten(bytes: &mut [u8], canvas: Colour) {
     for [b, g, r, a] in bytes.as_chunks_mut::<4>().0 {
@@ -64,9 +65,11 @@ impl Plain {
             bytes: vec![],
             size,
             dark,
+            copied: false,
         });
         let theme = first || dark != next.dark;
         next.dark = dark;
+        next.copied = false;
         next.size = size;
         next.bytes.clear();
         next.bytes.extend_from_slice(picture.bytes());
@@ -98,7 +101,7 @@ impl Plain {
         // top-down 32-bit data and dimensions came from the same DIB.
         unsafe {
             let dc = BeginPaint(window, &mut paint);
-            if let Some(frame) = kept.borrow().as_ref() {
+            if let Some(frame) = kept.borrow_mut().as_mut() {
                 let (w, h) = frame.size;
                 let info = BITMAPINFO {
                     bmiHeader: BITMAPINFOHEADER {
@@ -112,7 +115,7 @@ impl Plain {
                     },
                     ..Default::default()
                 };
-                SetDIBitsToDevice(
+                let rows = SetDIBitsToDevice(
                     dc,
                     0,
                     0,
@@ -126,6 +129,7 @@ impl Plain {
                     &info,
                     DIB_RGB_COLORS,
                 );
+                frame.copied = rows == h && h > 0;
             }
             let _ = EndPaint(window, &paint);
         }

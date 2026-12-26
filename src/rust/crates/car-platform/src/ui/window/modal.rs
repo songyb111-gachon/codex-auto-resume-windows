@@ -389,15 +389,16 @@ impl Observers {
 }
 const PULSE: usize = 3;
 impl Window {
-    pub fn observe(&self, observer: &Rc<dyn Observer>, owner: bool) {
+    pub fn observe(&self, observer: &Rc<dyn Observer>, owner: bool) -> bool {
         let mut list = self.inner.sessions.0.borrow_mut();
         list.retain(|(_, w)| w.strong_count() > 0);
         list.push((owner, Rc::downgrade(observer)));
         drop(list);
         if !owner {
             // SAFETY: the live dialog owns this timer until destruction.
-            unsafe { SetTimer(Some(self.handle()), PULSE, 15, None) };
+            return unsafe { SetTimer(Some(self.handle()), PULSE, 15, None) != 0 };
         }
+        true
     }
     pub fn visible(&self) -> bool {
         shown(self.handle()) && self.stance() != Stance::Minimised

@@ -69,6 +69,7 @@ struct Views {
     broken: bool,
     want_seen: bool,
     through: Option<f64>,
+    presented: bool,
 }
 impl Views {
     fn acknowledge(&mut self, presented: bool) -> bool {
@@ -83,6 +84,7 @@ impl Views {
         };
         match catch(|| tick(&mut **p)) {
             Ok(Ok((wait, painted))) => {
+                self.presented = painted && p.visible();
                 if !p.visible() && !p.pending() {
                     self.want_seen = false;
                 }
@@ -105,6 +107,7 @@ impl Views {
             .is_some_and(|p| p.visible() && p.attention())
     }
     fn hide(&mut self) {
+        self.presented = false;
         self.want_seen = false;
         if let Some(p) = &mut self.popup {
             p.hide()
@@ -215,10 +218,10 @@ impl Host {
         }
         self.motion();
         self.settle();
+        let was_presented = self.views.visible() && self.views.presented;
         let (Some(icon), Some(factory)) = (&mut self.icon, &self.factory) else {
             return;
         };
-        let was_visible = self.views.visible();
         let result = catch(|| {
             self.views.open(why, icon.rect(), || {
                 factory.popup(&icon.content, self.actions.clone())
@@ -236,7 +239,7 @@ impl Host {
             // Seen once it stands on the screen; the click that closes it has seen it there.
             self.views.through = icon.through;
             self.views.want_seen = icon.unseen() && shown(&self.views.popup);
-            if was_visible
+            if was_presented
                 && icon.unseen()
                 && !self.views.want_seen
                 && let Some(at) = self.views.through
@@ -244,6 +247,9 @@ impl Host {
                 self.actions.post(Action::FailureSeen(at));
                 icon.refresh(self.views.attention())
             }
+        }
+        if !self.views.visible() || self.views.popup.as_ref().is_some_and(|p| p.pending()) {
+            self.views.presented = false;
         }
     }
     fn settle(&mut self) {

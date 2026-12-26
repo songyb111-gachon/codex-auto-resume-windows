@@ -12,6 +12,57 @@ use car_platform::startup;
 /// Two editions by invented names: this crate names no real edition (the standard workspace names none).
 const EDITIONS: [&str; 2] = ["standard", "second"];
 
+#[test]
+fn a_repair_completes_each_interrupted_first_registration_only_for_its_home() {
+    use car_platform::registry::{Call, Root};
+    let base = std::env::temp_dir().join(format!("car-v0629-mplt-entry-{}", std::process::id()));
+    let home = base.join("home");
+    let other = base.join("other");
+    for path in [&home, &other] {
+        std::fs::create_dir_all(path.join("uninstall")).unwrap();
+        std::fs::write(addremove::kept_script(path), "# kept").unwrap();
+    }
+    let register = |reg: &FakeRegistry, path: &std::path::Path| {
+        addremove::register(reg, path, "standard", &EDITIONS, "1", None).unwrap()
+    };
+    let full = FakeRegistry::new();
+    register(&full, &home);
+    let writes: Vec<_> = full
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            Call::SetValueEx {
+                name, value, kind, ..
+            } => Some((name, value, kind)),
+            _ => None,
+        })
+        .collect();
+    assert!(writes.len() >= 8);
+    let key = addremove::key_path("standard");
+    let repaired = (1..writes.len())
+        .map(|cut| {
+            let reg = FakeRegistry::new();
+            for (name, value, kind) in &writes[..cut] {
+                reg.seed(Root::CurrentUser, &key, &[(name, value.clone(), *kind)]);
+            }
+            let before = reg.dump();
+            assert!(register(&reg, &other).is_empty());
+            assert_eq!(reg.dump(), before);
+            register(&reg, &home);
+            reg.dump() == full.dump()
+        })
+        .collect::<Vec<_>>();
+    let foreign = FakeRegistry::new();
+    foreign.seed(
+        Root::CurrentUser,
+        &key,
+        &[("DisplayName", Value::Str("Codex Auto Resume".into()), 1)],
+    );
+    assert!(register(&foreign, &home).is_empty());
+    std::fs::remove_dir_all(base).unwrap();
+    assert!(repaired.iter().all(|ok| *ok), "{repaired:?}");
+}
+
 fn steps(registry: &dyn Registry, home: &std::path::Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut note = |text: String| out.push(text);

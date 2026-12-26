@@ -513,8 +513,7 @@ impl World for App {
         let mut stop =
             car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
         stop.enter().map_err(adapter)?;
-        // REVRACE F1: a stop the host asked before this event was made, or between its making and the reset in
-        // `enter`, is signalled now - checked after the reset, so the host's own signal reaches any it did not see.
+        // REVRACE F1: replay a host request made before the event existed or while clearing an old event.
         if self.events.stop_asked() {
             let _ = stop.signal();
         }
@@ -545,10 +544,7 @@ impl World for App {
         Ok(())
     }
     fn exit_home_lock(&mut self) {
-        let held = self.home_lock.borrow_mut().take();
-        if let Some(mut lock) = held {
-            lock.exit();
-        }
+        self.home_lock.borrow_mut().take();
     }
     fn wait_for(&mut self, wake: bool, seconds: f64) -> Fired {
         let Some(stop) = self.stop.as_ref() else {
@@ -626,6 +622,10 @@ impl World for App {
             .clone()
             .or_else(|| codex_exe_setting(&self.settings));
         self.maker.refresh_codex_exe(named);
+        let held = &self.home_lock;
+        if !held.borrow_mut().as_mut().is_some_and(|lock| lock.ready()) {
+            return Err(Fault::named("AdapterError", "home_unavailable"));
+        }
         self.observe_only(store);
         self.maker
             .engine(store, &self.stored, &self.managed, Arc::clone(&self.plug))

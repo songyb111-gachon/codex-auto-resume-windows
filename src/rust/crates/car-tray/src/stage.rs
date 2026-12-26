@@ -44,6 +44,7 @@ pub struct Tray {
     pub calls: RefCell<Vec<Change>>,
     pub refuse: Cell<bool>,
     pub messages: RefCell<VecDeque<Message>>,
+    pub refused: RefCell<VecDeque<Change>>,
 }
 impl Tray {
     pub fn new(_: &Path) -> Drawn<Self> {
@@ -61,9 +62,15 @@ impl Tray {
     }
     pub fn notify(&self, change: Change, _: &str, _: bool) -> bool {
         self.calls.borrow_mut().push(change);
+        if self.refused.borrow().front() == Some(&change) {
+            self.refused.borrow_mut().pop_front();
+            return false;
+        }
         !self.refuse.take()
     }
-    pub fn replace(&mut self, _: Option<Image>, _: Change, _: &str, _: bool) {}
+    pub fn replace(&mut self, _: Option<Image>, change: Change, text: &str, system: bool) -> bool {
+        self.notify(change, text, system)
+    }
     pub fn take(&self) -> VecDeque<Message> {
         self.messages.take()
     }
@@ -113,6 +120,7 @@ pub struct Layer {
     pub closing: Cell<bool>,
     pub frames: RefCell<Vec<((i32, i32), u8)>>,
     pub body: Cell<Pixels>,
+    pub plain_rows: Cell<Option<i32>>,
 }
 impl Layer {
     pub fn new(_: Kind, _: &str, _: &str, _: bool) -> Drawn<Self> {
@@ -135,8 +143,9 @@ impl Layer {
         self.frames.borrow_mut().push((at, alpha));
         Ok(())
     }
-    pub fn plain_popup(&self, p: &mut Picture, at: (i32, i32), _: Colour, _: bool) -> Drawn<()> {
-        self.show(p, at, 255)
+    pub fn plain_popup(&self, p: &mut Picture, at: (i32, i32), _: Colour, _: bool) -> Drawn<bool> {
+        self.show(p, at, 255)?;
+        Ok(self.plain_rows.get() == Some(p.size().1))
     }
     pub fn requests(&self) -> Vec<Request> {
         self.requests.take()

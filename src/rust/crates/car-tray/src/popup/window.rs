@@ -493,6 +493,7 @@ impl Window {
         let Some(s) = self.display.surface.as_mut() else {
             return Ok(None);
         };
+        s.presented = false;
         let Some(shown) = &s.shown else {
             return Ok(menu);
         };
@@ -543,7 +544,7 @@ impl Window {
             s.layer.update(tree, focus)
         }
         if s.plain {
-            s.layer.plain_popup(
+            s.presented = s.layer.plain_popup(
                 picture,
                 at,
                 theme.colour(car_ui::theme::Token::Canvas),
@@ -559,8 +560,9 @@ impl Window {
             s.plain = true;
             self.dirty = true;
             return Ok(Some(Duration::ZERO));
+        } else {
+            s.presented = alpha > 0;
         }
-        s.presented = alpha > 0;
         let mut wait = self.check.saturating_sub(now);
         if opening || moving {
             wait = wait.min(Duration::from_millis(16))
@@ -652,10 +654,8 @@ impl Popup for Window {
             ));
         }
         let wait = self.render(clock, icon)?;
-        Ok((
-            wait,
-            self.display.surface.as_ref().is_some_and(|s| s.presented),
-        ))
+        let presented = self.display.surface.as_ref().is_some_and(|s| s.presented);
+        Ok((wait, presented))
     }
 }
 

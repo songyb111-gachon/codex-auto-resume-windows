@@ -9,6 +9,40 @@ use std::process::Command;
 
 use car_platform::links::{MOUNT_POINT_TAG, SYMLINK_TAG, is_symlink, reparse_tag};
 
+#[test]
+fn a_late_junction_needs_the_targets_lock_before_a_send() {
+    use car_platform::homelock::HomeLock;
+    let base = std::env::temp_dir().join(format!("car-v0629-mplt-lock-{}", std::process::id()));
+    let target = base.join("target");
+    let alias = base.join("alias");
+    std::fs::create_dir_all(&target).unwrap();
+    let locks = base.join("locks");
+    let mut first = HomeLock::new(alias.to_str().unwrap(), locks.to_str(), false).unwrap();
+    first.enter().unwrap();
+    // Restricted test hosts can deny junction creation. Give the first lock
+    // the resolved target directly there, keeping its original path lock.
+    let linked = mklink(&["/J"], &alias, &target);
+    if !linked {
+        first.home = target.clone();
+    }
+    let mut second = HomeLock::new(target.to_str().unwrap(), locks.to_str(), true).unwrap();
+    second.enter().unwrap();
+    let allowed = first.held();
+    let built = first.ready();
+    second.exit();
+    assert!(first.ready() && first.held());
+    assert_eq!(second.enter().unwrap_err().0, "home_lock_busy");
+    if linked {
+        std::fs::remove_dir(&alias).unwrap();
+    }
+    first.home = alias.clone();
+    std::fs::create_dir(&alias).unwrap();
+    assert!(!first.held() && !first.ready());
+    first.exit();
+    std::fs::remove_dir_all(base).unwrap();
+    assert!(!allowed && !built);
+}
+
 fn mklink(arguments: &[&str], link: &Path, target: &Path) -> bool {
     Command::new("cmd")
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW

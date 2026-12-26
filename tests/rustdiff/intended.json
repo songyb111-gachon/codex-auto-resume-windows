@@ -904025,5 +904025,25 @@
    }
   },
   "summary": "When the previous copy cannot be opened, recovery keeps the intent until the switch can be settled."
+ },
+ {
+  "id": "H5b-11-uninstall-ownership-first",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "v0.6.29, the defects of the bug hunt (the maintainer, 2026-12-22: every defect found is fixed in v0.6.29)"
+  },
+  "family": "platform_registry_diffs",
+  "test": "Registries.test_the_uninstall_entry",
+  "cases": {
+   "uninstall ownership before display: calls": {
+    "reference": {
+     "$sha256": "5692d5d59a5e552a9df58ecbc81fed2a5d9a3c6275473e768b1a9852f82c99be"
+    },
+    "rust": {
+     "$sha256": "980eae69662f12d846ea7c284b3a14998ddc7df05916fe7dc048bae330b75d0d"
+    }
+   }
+  },
+  "summary": "Write the kept uninstall command and installation location before the display values so a repair can recognise an interrupted registration. The final key, returned results and refusal of foreign entries stay the same."
  }
 ]

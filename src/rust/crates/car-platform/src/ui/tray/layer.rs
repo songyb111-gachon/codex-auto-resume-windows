@@ -331,7 +331,7 @@ impl Layer {
         at: (i32, i32),
         canvas: crate::ui::Colour,
         dark: bool,
-    ) -> Drawn<()> {
+    ) -> Drawn<bool> {
         let _dpi = PerMonitor::enter();
         let s = &self.state;
         if s.kind != Kind::Popup {
@@ -342,7 +342,13 @@ impl Layer {
         }
         s.body.set(None);
         plain::Plain::put(s.hwnd, &s.plain, picture, at, canvas, dark)?;
-        self.reveal()
+        self.reveal()?;
+        // SAFETY: invalidation only schedules WM_PAINT. Paint this live HWND
+        // now, without holding the bitmap borrow across the window procedure.
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::UpdateWindow(s.hwnd);
+        }
+        Ok(s.plain.borrow().as_ref().is_some_and(|p| p.copied))
     }
     fn reveal(&self) -> Drawn<()> {
         let s = &self.state;
