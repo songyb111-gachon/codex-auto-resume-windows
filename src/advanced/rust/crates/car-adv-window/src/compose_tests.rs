@@ -1,0 +1,361 @@
+//! The composer as the window drives it: a pass for each event and one for each turn, the dialog laid out in between.
+use super::*;
+use car_platform::ui::{
+    Drawing, Pixels,
+    ime::{Message as Composed, Target, Update},
+    text::Reading,
+    window::Press,
+};
+use car_ui::{
+    layout::Flow,
+    paint::Skin,
+    theme::{Appearance, Design, Theme},
+    tree::{Room, Widget},
+};
+
+use crate::pictures::tests::{Clip, Folder};
+
+struct Bench {
+    form: Form,
+    draft: Draft,
+    dialog: Dialog,
+    setter: Typesetter,
+}
+impl Bench {
+    fn new() -> Self {
+        let mut c = Catalog {
+            words: crate::tests::english(),
+            locale: "en".into(),
+            ..Default::default()
+        };
+        c.adopt(crate::tests::map(
+            r#"{"done":true,"capabilities":[{"id":"steer_send","state":"armed"}],"generation":11}"#,
+        ));
+        let p = crate::tests::map(r#"{"generation":11}"#);
+        let names = vec![("a".into(), "A".into()), ("b".into(), "B".into())];
+        let draft = Rc::new(RefCell::new(Draft::new(&c, &p, names, None).unwrap()));
+        let mut form = Form::default();
+        form.shelf.borrow_mut().clip = Box::new(Clip::default());
+        let Effect::Ask(_, Ask::Dialog(make)) = form.ask(&c, &p, draft.clone()) else {
+            panic!()
+        };
+        let drawing = Drawing::new().unwrap();
+        let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+        let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+        let room = Room {
+            width: 960,
+            height: 1000,
+            scale: 1.,
+            flow: Flow::of("en"),
+        };
+        let m = car_window::page::measure(&setter, room);
+        let dialog = make(&setter, m, room, &skin).unwrap();
+        let draft = draft.borrow().clone();
+        Self {
+            form,
+            draft,
+            dialog,
+            setter,
+        }
+    }
+    /// A turn of the window: the event, if there is one, a pass without, and the layout.
+    fn turn(&mut self, e: Option<Event>) -> Option<Id> {
+        let press = self
+            .form
+            .pass(&mut self.dialog, e.as_ref(), &mut self.draft);
+        self.form.pass(&mut self.dialog, None, &mut self.draft);
+        let m = car_window::page::measure(&self.setter, self.dialog.room);
+        let work = Pixels::new(0, 0, 1600, 1200);
+        self.dialog.follow(&self.setter, m, work).unwrap();
+        press
+    }
+    fn key(&mut self, code: u16) -> Option<Id> {
+        self.turn(Some(Event::Key(crate::work_tests::key(code))))
+    }
+    fn focus(&mut self, id: Id) {
+        self.dialog
+            .focus(&Clock::new(Motion::Nothing), id, By::Keyboard);
+        self.turn(None);
+    }
+    fn part(&self, of: impl Fn(&Controls) -> Id) -> Id {
+        of(&self.form.controls.borrow())
+    }
+    fn editor(&mut self, change: impl FnMut(&mut Editor)) {
+        let id = self.part(|c| c.edit.unwrap());
+        let mut change = change;
+        self.dialog.tree.change::<Editor>(id, |e| {
+            change(e);
+            Some(Change::Look)
+        });
+    }
+    /// Which list the window finds open.
+    fn open(&self) -> Option<Id> {
+        let mut open = None;
+        self.dialog.tree.walk(|n| {
+            if n.widget
+                .and_then(Widget::combo)
+                .is_some_and(|c| c.borrow().is_open())
+            {
+                open = Some(n.id)
+            }
+        });
+        open
+    }
+}
+
+#[test]
+fn find_is_a_step_of_its_own_and_enter_on_it_never_sends() {
+    let mut b = Bench::new();
+    b.draft.words = "hello".into();
+    b.editor(|e| e.load("hello"));
+    b.turn(None);
+    assert_eq!(b.dialog.default, b.dialog.accept);
+    let find = b.part(|c| c.buttons[0].0);
+    b.focus(find);
+    let k = crate::work_tests::key(13);
+    assert!(b.dialog.page_key(k));
+    assert_eq!(b.dialog.key(&Clock::new(Motion::Nothing), k), None);
+    assert_eq!(b.key(13), None);
+    assert!(matches!(b.draft.next, Some(Step::Find)));
+}
+#[test]
+fn an_open_list_gets_escape_enter_and_tab() {
+    for (code, thread) in [(27, "a"), (13, "b"), (9, "b")] {
+        let mut b = Bench::new();
+        for k in [115, 40] {
+            b.key(k);
+        }
+        assert!(b.open().is_some());
+        let k = crate::work_tests::key(code);
+        if code != 9 {
+            assert!(b.dialog.page_key(k));
+        }
+        b.key(code);
+        assert_eq!(b.open(), None, "{code}");
+        assert_eq!(b.draft.thread, thread, "{code}");
+    }
+}
+/// The window lets no press through an open list, and closes it at one outside, where it finds the list by its field.
+#[test]
+fn an_open_list_is_found_by_the_window_and_a_pick_in_it_presses_nothing() {
+    let mut b = Bench::new();
+    b.editor(|e| e.load("hello"));
+    let when = b.part(|c| c.combos[1].0);
+    b.focus(when);
+    b.key(115);
+    assert_eq!(b.open(), Some(when));
+    let field = b.dialog.tree.get::<dropdown::Field>(when).unwrap();
+    let place = field.combo.borrow().position().unwrap();
+    let row = place.item(4, 0);
+    let at = car_platform::ui::Point::new(
+        place.card.x as f32 + row.x + row.w / 2.,
+        place.card.y as f32 + row.y + row.h / 2.,
+    );
+    let (press, held) = (Press::Left, Default::default());
+    let down = Pointer::Down {
+        at,
+        press,
+        twice: false,
+        held,
+    };
+    assert_eq!(b.turn(Some(Event::Pointer(down))), None);
+    assert_eq!(
+        b.turn(Some(Event::Pointer(Pointer::Up { at, press }))),
+        None
+    );
+    assert_eq!(b.open(), None);
+    assert_eq!(b.draft.trigger, "steer");
+}
+#[test]
+fn what_the_input_method_and_the_edit_menu_write_is_what_is_sent() {
+    let mut b = Bench::new();
+    let id = b.part(|c| c.edit.unwrap());
+    let compose = |b: &mut Bench, result: Option<&str>, preedit: Option<&str>| {
+        let Target::Field(inbox) = b.dialog.tree.get::<Editor>(id).unwrap().ime_target() else {
+            panic!()
+        };
+        inbox.post(Composed::Change(Update {
+            result: result.map(str::to_owned),
+            preedit: preedit.map(str::to_owned),
+            ..Default::default()
+        }));
+    };
+    // The window puts what was composed into the field (`Editing::follow`), and no event comes with it.
+    compose(&mut b, None, Some("한"));
+    b.editor(|e| _ = e.receive());
+    compose(&mut b, Some("한글"), None);
+    b.editor(|e| _ = e.receive());
+    b.turn(None);
+    assert_eq!(b.draft.words, "한글");
+    assert!(b.draft.ready() && b.dialog.default == b.dialog.accept);
+    b.editor(|e| e.select(0, 1));
+    car_ui::menu::field::apply(&mut b.dialog.tree, id, car_ui::edit::Action::Delete, 0);
+    b.turn(None);
+    assert_eq!(b.draft.words, "글");
+}
+#[test]
+fn what_a_choice_brings_on_has_its_room_at_once() {
+    for (index, part) in [
+        (1, (|c| c.modes.unwrap()) as fn(&Controls) -> Id),
+        (4, |c| c.warning.unwrap()),
+    ] {
+        let mut b = Bench::new();
+        let (when, shown) = (b.part(|c| c.combos[1].0), b.part(part));
+        assert!(b.dialog.tree.pixels(shown).h == 0);
+        let field = b.dialog.tree.get::<dropdown::Field>(when).unwrap();
+        field.combo.borrow_mut().select(Some(index));
+        b.turn(None);
+        let at = b.dialog.tree.pixels(shown);
+        assert!(at.h > 0 && at.w > 0, "{index}");
+        let card = b.dialog.tree.pixels(b.dialog.card);
+        assert!(card.y + card.h <= b.dialog.room.height);
+    }
+}
+/// A reader presses with the space bar what the keyboard comes to (`dialogs/asked.rs`): each of these has to be a stop.
+#[test]
+fn every_button_and_choice_of_the_composer_is_reached_and_answers() {
+    let mut b = Bench::new();
+    let when = b.part(|c| c.combos[1].0);
+    let field = b.dialog.tree.get::<dropdown::Field>(when).unwrap();
+    field.combo.borrow_mut().select(Some(1));
+    b.turn(None);
+    let space = |b: &mut Bench| {
+        for down in [true, false] {
+            let mut k = crate::work_tests::key(32);
+            k.down = down;
+            b.turn(Some(Event::Key(k)));
+        }
+    };
+    let mut choices = vec![];
+    b.dialog.tree.walk(|n| {
+        if b.dialog.tree.get::<Choice>(n.id).is_some() {
+            choices.push(n.id)
+        }
+    });
+    let [wait, queue] = choices[..] else { panic!() };
+    let said = b.dialog.tree.widget(wait).unwrap().said();
+    assert_eq!(said.role, car_ui::access::Role::Radio);
+    assert!(b.dialog.stops().contains(&wait) && !b.draft.queue);
+    b.focus(wait);
+    b.key(40);
+    assert!(b.draft.queue && b.dialog.stops().contains(&queue));
+    // Tab comes to the chosen one alone; a reader chooses the other all the same.
+    b.dialog.focus = Some(wait);
+    space(&mut b);
+    assert!(!b.draft.queue);
+    let find = b.part(|c| c.buttons[0].0);
+    b.focus(find);
+    space(&mut b);
+    assert!(matches!(b.draft.next.take(), Some(Step::Find)));
+}
+
+fn names(b: &Bench) -> Vec<String> {
+    let mut provider = car_ui::list::providers::Providers::default();
+    let clock = Clock::new(Motion::Nothing);
+    let d = &b.dialog;
+    let (nodes, _) = provider.read(&d.tree, &clock, "", None, d.room.flow);
+    nodes
+        .iter()
+        .map(|n| n.said.name.to_string())
+        .filter(|name| name.contains("Picture ") && !name.contains("Pictures"))
+        .collect()
+}
+#[test]
+fn dropped_and_pasted_pictures_have_a_well_and_a_way_out_each() {
+    let folder = Folder::new("compose");
+    let files: Vec<_> = (0..3)
+        .map(|i| folder.picture(&format!("{i}.png")))
+        .collect();
+    let mut b = Bench::new();
+    b.editor(|e| e.load("hello"));
+    assert!(names(&b).is_empty());
+    let before = b.dialog.room.height;
+    b.turn(Some(Event::Files(files[..2].into())));
+    assert!(b.dialog.room.height > before, "it grows with them");
+    // Ctrl+V, wherever the keyboard is.
+    b.form.shelf.borrow_mut().clip = Box::new(Clip {
+        files: Some(files[2..].into()),
+        ..Default::default()
+    });
+    let mut paste = crate::work_tests::key(0x56);
+    paste.held.control = true;
+    b.turn(Some(Event::Key(paste)));
+    assert_eq!(b.draft.images.len(), 3);
+    assert_eq!(
+        names(&b),
+        [
+            "Picture 1",
+            "Remove Picture 1",
+            "Picture 2",
+            "Remove Picture 2",
+            "Picture 3",
+            "Remove Picture 3"
+        ]
+    );
+    crate::pictures::tests::settle(&mut b.form.shelf.borrow_mut(), &mut b.draft.images);
+    b.turn(None);
+    let wells = b
+        .form
+        .controls
+        .borrow()
+        .pictures
+        .iter()
+        .map(|t| t.well)
+        .collect::<Vec<_>>();
+    for id in wells {
+        let well = b.dialog.tree.get::<Thumb>(id).unwrap();
+        assert!(well.has_picture());
+        let at = b.dialog.tree.pixels(id);
+        assert_eq!((at.w, at.h), (64, 64));
+    }
+    // By the keyboard: the button of the next one has it after, then the last one's, then Add.
+    let remove = |b: &Bench, i: usize| b.part(|c| c.pictures[i].remove);
+    let id = remove(&b, 1);
+    b.focus(id);
+    for left in [2, 1, 0] {
+        b.key(13);
+        let Some(Step::Remove(i)) = b.draft.next.take() else {
+            panic!()
+        };
+        b.draft.images.remove(i);
+        b.turn(None);
+        assert_eq!(names(&b).len(), 2 * left);
+        let next = match left {
+            2 => remove(&b, 1),
+            1 => remove(&b, 0),
+            _ => b.part(|c| c.add.unwrap()),
+        };
+        assert_eq!(b.dialog.focus, Some(next), "{left}");
+        assert!(b.dialog.stops().contains(&next));
+    }
+    assert_eq!(b.dialog.room.height, before);
+}
+#[test]
+fn the_first_refusal_is_said_and_the_good_ones_are_kept() {
+    let folder = Folder::new("refused");
+    let good = folder.picture("good.png");
+    let bad = folder.file("bad.png", b"words");
+    let mut b = Bench::new();
+    b.turn(Some(Event::Files(vec![bad.clone(), good.clone()])));
+    assert_eq!(b.draft.images.len(), 1);
+    let said = b.part(|c| c.said.unwrap());
+    let text = |b: &Bench| b.dialog.tree.get::<Label>(said).unwrap().name().to_owned();
+    assert_eq!(text(&b), b.form.words.w("refused.image_refused"));
+    assert!(b.dialog.tree.pixels(said).h > 0);
+    b.turn(Some(Event::Files(vec![good.clone(); 11])));
+    assert_eq!(b.draft.images.len(), 10);
+    assert!(text(&b).contains("10"), "{}", text(&b));
+    let add = b.part(|c| c.add.unwrap());
+    assert!(!b.dialog.stops().contains(&add), "no more are taken");
+    b.draft.limits = crate::tests::map(r#"{"image_bytes":1048576,"images":20}"#);
+    let mut large = b"GIF89a".to_vec();
+    large.resize(1048577, 0);
+    let large = folder.file("large.gif", &large);
+    b.turn(Some(Event::Files(vec![large, bad])));
+    assert_eq!(b.draft.images.len(), 10);
+    assert!(text(&b).contains("20") || text(&b).contains('1'));
+    b.turn(Some(Event::Files(vec![good])));
+    let mut shown = false;
+    b.dialog.tree.walk(|n| shown |= n.id == said);
+    assert!(b.draft.error.is_empty() && !shown);
+}

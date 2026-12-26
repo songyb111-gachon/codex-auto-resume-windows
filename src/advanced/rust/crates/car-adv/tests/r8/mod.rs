@@ -88,7 +88,11 @@ impl View for NoView {}
 struct Home(std::path::PathBuf);
 impl Home {
     fn new(case: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("car-v0629-r8-{case}-{}", std::process::id()));
+        // Two tests of one program may name the same case and run at once.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let one = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("car-v0629-r8-{case}-{}-{one}", std::process::id()));
         std::fs::create_dir(&dir).expect("fresh scratch home");
         Self(dir)
     }

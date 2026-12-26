@@ -60,7 +60,6 @@ pub(super) struct Draft {
     value: String,
     due: Option<Duration>,
     sent: Option<String>,
-    draft: Option<Editor>,
 }
 impl Draft {
     pub fn new(w: &Words<'_>, key: &str, row: &Map) -> Option<Self> {
@@ -105,7 +104,6 @@ impl Draft {
             value: String::new(),
             due: Some(Duration::ZERO),
             sent: None,
-            draft: None,
         })
     }
     pub fn read(&self) -> Call {
@@ -259,11 +257,8 @@ impl Pane for Draft {
         );
         label(tree, body, &s("custom.placeholders"), Token::Secondary);
         tree.add(body, Style::default().least(0., 6.), None);
-        let editor = self.draft.take().unwrap_or_else(|| {
-            let mut e = Editor::new(Field::new(Edit::Multi, name));
-            e.load(self.current.as_deref().unwrap_or_default());
-            e
-        });
+        let mut editor = Editor::new(Field::new(Edit::Multi, name));
+        editor.load(self.current.as_deref().unwrap_or_default());
         self.value = editor.value().into();
         let edit = add(tree, body, Style::default().least(0., 140.), editor);
         tree.add(body, Style::default().least(0., 2.), None);
@@ -377,13 +372,11 @@ impl Pane for Draft {
                 }
             }
             Some(("save", answer)) => {
-                if !matches!(answer, Ok(Reply::Ok(_))) {
-                    prompts::report(&self.locale, &answer, t.out);
-                    self.draft = t.dialog.tree.get::<Editor>(p.edit).cloned();
-                    self.due = Some(Duration::ZERO);
+                if matches!(answer, Ok(Reply::Ok(_))) {
+                    t.close = true;
+                    return;
                 }
-                t.close = true;
-                return;
+                prompts::report_over(&self.locale, &answer, t.out);
             }
             _ => {}
         }
@@ -413,9 +406,6 @@ impl Pane for Draft {
             );
         }
         p.frame.layout(t.dialog);
-    }
-    fn reopen(&self) -> bool {
-        self.draft.is_some()
     }
 }
 
@@ -526,21 +516,25 @@ mod tests {
         edit(&mut d, "{prompt}");
         h.step(&mut draft, &mut d, 0, Some(save), None);
         assert_eq!(args(&h.one("save")), golden("conversation-message", 1).0);
-        assert!(h.step(
+        // Refused, it is said over the dialog, which stays with every word and its caret.
+        assert!(!h.step(
             &mut draft,
             &mut d,
             3,
             None,
             Some(("save", golden("conversation-message", 1).1))
         ));
-        assert!(matches!(h.out.pop(), Some(Effect::Ask("report", _))));
-        assert!(draft.reopen());
-        let mut d = build(&mut draft);
+        let said = h
+            .out
+            .iter()
+            .position(|e| matches!(e, Effect::Over("report", _)));
+        h.out.remove(said.expect("said over it"));
         assert_eq!(
             d.tree.get::<Editor>(d.focus.unwrap()).unwrap().value(),
             "{prompt}"
         );
         let remove = draft.parts.as_ref().unwrap().remove.unwrap();
+        h.out.clear();
         h.step(&mut draft, &mut d, 4, Some(remove), None);
         assert_eq!(args(&h.one("save")), golden("conversation-message", 3).0);
     }

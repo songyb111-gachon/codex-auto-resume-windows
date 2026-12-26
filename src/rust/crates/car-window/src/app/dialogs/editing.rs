@@ -12,12 +12,14 @@ use ui::{Point, ime};
 pub(super) struct Editing {
     context: ime::Session<'static>,
     request: Option<(NodeId, Option<Point>)>,
+    changed: std::cell::Cell<bool>,
 }
 impl Editing {
     pub fn new(s: &Session) -> Self {
         Self {
             context: s.input_method().expect("new dialog"),
             request: None,
+            changed: Default::default(),
         }
     }
     pub fn follow(&self, s: &Session) {
@@ -43,15 +45,29 @@ impl Editing {
                 }
             });
             for id in ids {
-                d.tree
-                    .change::<Editor>(id, |e| e.receive().then_some(Change::Look));
+                d.tree.change::<Editor>(id, |e| {
+                    let got = e.receive();
+                    self.changed.set(self.changed.get() | got);
+                    got.then_some(Change::Look)
+                });
             }
         });
+    }
+    /// Whether the input method put something in a field since this was asked last: the page has not read it yet.
+    pub fn take_changed(&self) -> bool {
+        self.changed.take()
+    }
+    /// What is still being composed is the field's now, as when Windows' own edit loses the keyboard.
+    pub fn complete(&self, s: &Session) {
+        self.context.complete();
+        self.follow(s);
     }
     pub fn before(&mut self, s: &Session, event: &Event) -> bool {
         if matches!(
             event,
             Event::Menu(_)
+                | Event::SystemChar(_)
+                | Event::Pointer(Pointer::Down { .. })
                 | Event::Key(ui::window::Key {
                     down: true,
                     code: 9 | 13 | 27,

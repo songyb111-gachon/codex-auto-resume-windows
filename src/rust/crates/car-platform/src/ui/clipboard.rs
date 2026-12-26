@@ -3,7 +3,12 @@ use windows::Win32::{
     Foundation::*,
     System::{DataExchange::*, Memory::*},
 };
+mod pictures;
 mod private;
+pub use pictures::Pictures;
+#[cfg(test)]
+pub(in crate::ui) use pictures::dropped;
+pub(in crate::ui) use pictures::names;
 pub use private::put_private;
 const UNICODE: u32 = 13;
 

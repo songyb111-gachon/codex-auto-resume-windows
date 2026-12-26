@@ -77,6 +77,19 @@ pub fn report(locale: &str, a: &Answer, out: &mut Vec<Effect>) {
     }
     out.push(say(locale, "report", lead, None))
 }
+/// As [`report`], over the dialog it was asked from, which stays as it is.
+pub fn report_over(locale: &str, a: &Answer, out: &mut Vec<Effect>) {
+    let mut said = vec![];
+    report(locale, a, &mut said);
+    out.extend(said.into_iter().map(over));
+}
+/// The same question over the dialog its page has open.
+pub fn over(asked: Effect) -> Effect {
+    match asked {
+        Effect::Ask(key, ask) => Effect::Over(key, ask),
+        other => other,
+    }
+}
 /// The caller routes both the press and the reply here (also Diagnostics).
 pub fn watcher(locale: &str, m: &Message, data: &Data, out: &mut Vec<Effect>) {
     match m {

@@ -547,62 +547,10 @@ impl<T: Widget> Widget for Spoken<T> {
         self.0.name()
     }
     fn said(&self) -> Said<'_> {
-        use crate::controls::{self, Kind::*, Value};
-        use access::{Edit, Role};
-        let Some(a) = controls::access(&self.0) else {
-            return self.0.said();
-        };
-        let role = match a.kind {
-            Button => Role::Button,
-            Tab => Role::Tab,
-            Link => Role::Link,
-            Switch => Role::Switch,
-            CheckBox => Role::Check,
-            Radio => Role::Radio,
-            Spinner => return self.0.said(),
-            Progress | Meter => Role::Progress,
-            Status => Role::Image,
-            Text => Role::Text,
-        };
-        let mut s = Said::new(role, a.name);
-        s.help = a.help.into();
-        if a.action == Action::Press {
-            s.press = Some(access::Press);
+        match crate::controls::access(&self.0) {
+            Some(a) if a.kind != Kind::Spinner => said(a),
+            _ => self.0.said(),
         }
-        if a.tab_stop {
-            s.focus = access::Focus::Can;
-        }
-        if a.ability != Ability::Ready {
-            s.ready = access::Ready::No;
-        }
-        match a.value {
-            Value::On(on) => {
-                s.checked = Some(if on {
-                    access::Checked::On
-                } else {
-                    access::Checked::Off
-                })
-            }
-            Value::Chosen(on) => {
-                s.chosen = Some(if on {
-                    access::Chosen::Yes
-                } else {
-                    access::Chosen::No
-                })
-            }
-            Value::Percent(n) => {
-                s.value = access::Value::Range {
-                    at: n.into(),
-                    least: 0.,
-                    most: 100.,
-                    step: 1.,
-                    edit: Edit::ReadOnly,
-                }
-            }
-            Value::Text(t) => s.value = access::Value::Text(t.into(), Edit::ReadOnly),
-            _ => {}
-        }
-        s
     }
     fn ink(&self, s: &crate::paint::Skin) -> Option<Colour> {
         self.0.ink(s)
@@ -625,6 +573,62 @@ impl<T: Widget> Widget for Spoken<T> {
     fn paint(&self, p: &Paint<'_, '_>, r: Rect) {
         self.0.paint(p, r)
     }
+}
+/// What a control is to a screen reader.
+pub(crate) fn said(a: Access<'_>) -> Said<'_> {
+    use crate::controls::{Kind::*, Value};
+    use access::{Edit, Role};
+    let role = match a.kind {
+        Button => Role::Button,
+        Tab => Role::Tab,
+        Link => Role::Link,
+        Switch => Role::Switch,
+        CheckBox => Role::Check,
+        Radio => Role::Radio,
+        Spinner => Role::Number,
+        Progress | Meter => Role::Progress,
+        Status => Role::Image,
+        Text => Role::Text,
+    };
+    let mut s = Said::new(role, a.name);
+    s.help = a.help.into();
+    if a.action == Action::Press {
+        s.press = Some(access::Press);
+    }
+    if a.tab_stop {
+        s.focus = access::Focus::Can;
+    }
+    if a.ability != Ability::Ready {
+        s.ready = access::Ready::No;
+    }
+    match a.value {
+        Value::On(on) => {
+            s.checked = Some(if on {
+                access::Checked::On
+            } else {
+                access::Checked::Off
+            })
+        }
+        Value::Chosen(on) => {
+            s.chosen = Some(if on {
+                access::Chosen::Yes
+            } else {
+                access::Chosen::No
+            })
+        }
+        Value::Percent(n) => {
+            s.value = access::Value::Range {
+                at: n.into(),
+                least: 0.,
+                most: 100.,
+                step: 1.,
+                edit: Edit::ReadOnly,
+            }
+        }
+        Value::Text(t) => s.value = access::Value::Text(t.into(), Edit::ReadOnly),
+        _ => {}
+    }
+    s
 }
 impl<T: Control> Control for Spoken<T> {
     type Event = T::Event;

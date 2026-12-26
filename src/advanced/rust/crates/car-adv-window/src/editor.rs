@@ -1,6 +1,8 @@
-//! One draft per editor. The dialog may give way to Find or a file picker.
-//! Only accepting the editor can submit a draft. A refusal restores the draft.
-use crate::{find::Sheet, lists::Shared, model::*, schedule::result, work::Choices};
+//! One draft per editor, and one dialog, which stays until it is saved or closed: Find and the file prompt are asked over it,
+//! and a refusal is said in it. Only accepting the editor can submit a draft.
+use crate::{
+    find::Sheet, lists::Shared, model::*, pictures::Image, schedule::result, work::Choices,
+};
 use car_machine::{
     json::{Map, Value},
     localclock::LocalClock,
@@ -18,7 +20,7 @@ use car_window::{
     display::{number, object, text, yes},
     page::{Ask, Effect, Key, Message, ResultOf},
 };
-use std::{cell::RefCell, io::Read, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 
 #[derive(Clone)]
 pub struct Draft {
@@ -32,11 +34,14 @@ pub struct Draft {
     pub times: i32,
     pub depends: bool,
     pub queue: bool,
-    pub images: Vec<Map>,
+    pub images: Vec<Image>,
     pub had_images: bool,
     pub limits: Map,
     pub error: String,
     pub next: Option<Step>,
+    /// The conversation, or those offered, are other ones than the dialog shows.
+    pub found: bool,
+    pub saving: bool,
 }
 #[derive(Clone, Copy)]
 pub enum Step {
@@ -56,13 +61,6 @@ fn next_hour(now: f64, hour: i32) -> Option<i64> {
     } else {
         today
     } as i64)
-}
-pub fn picture(head: &[u8]) -> bool {
-    head.starts_with(b"\x89PNG\r\n\x1a\n")
-        || head.starts_with(&[255, 216, 255])
-        || head.starts_with(b"GIF87a")
-        || head.starts_with(b"GIF89a")
-        || (head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP"))
 }
 pub fn mb(bytes: f64) -> String {
     crate::figures::Numbers::user().megabytes(bytes)
@@ -86,9 +84,7 @@ impl Draft {
         } else {
             names.first().map(|p| p.0.clone()).unwrap_or_default()
         };
-        let images: Vec<_> = maps(r, "images")
-            .filter_map(|m| Some(fields([("id", text(m, "id")?.into())])))
-            .collect();
+        let images: Vec<_> = maps(r, "images").filter_map(Image::kept).collect();
         let trigger = match get(r, "trigger") {
             "recurring" => get(r, "every"),
             "at_time" => "at_time",
@@ -118,6 +114,8 @@ impl Draft {
             limits: object(prompts, "limits").cloned().unwrap_or_default(),
             error: String::new(),
             next: None,
+            found: false,
+            saving: false,
         })
     }
     pub fn limit(&self, k: &str) -> usize {
@@ -136,28 +134,21 @@ impl Draft {
         c.fill(key, "n", self.limit("images"))
             .replace("{mb}", &c.embed(mb(self.limit("image_bytes") as f64)))
     }
-    fn add_file(&mut self, c: &Catalog, path: &std::path::Path) {
-        let check = || -> std::io::Result<bool> {
-            let mut f = std::fs::File::open(path)?;
-            let mut head = [0; 12];
-            let n = f.read(&mut head)?;
-            Ok(picture(&head[..n]))
-        };
-        self.error = if self.images.len() >= self.limit("images") {
-            self.image_word(c, "refused.images_full")
-        } else if path
-            .metadata()
-            .is_ok_and(|m| m.len() > self.limit("image_bytes") as u64)
-        {
-            self.image_word(c, "refused.image_too_large")
-        } else if let Some(path) = path.to_str()
-            && check().unwrap_or(false)
-        {
-            self.images.push(fields([("path", path.into())]));
-            String::new()
-        } else {
-            c.w("refused.image_refused")
+    /// `files` after the pictures there are, each looked at as the core looks at it. The first refusal is said.
+    pub fn add(&mut self, c: &Catalog, files: &[std::path::PathBuf]) {
+        let mut refused = None;
+        for file in files {
+            if self.images.len() >= self.limit("images") {
+                refused.get_or_insert("refused.images_full");
+                break;
+            }
+            let problem = crate::pictures::problem(file, self.limit("image_bytes") as u64);
+            match (problem, Image::new_file(file)) {
+                (None, Some(image)) => self.images.push(image),
+                (why, _) => _ = refused.get_or_insert(why.unwrap_or("refused.image_refused")),
+            }
         }
+        self.error = refused.map_or_else(String::new, |k| self.image_word(c, k));
     }
     pub fn ready(&self) -> bool {
         !self.words.trim().is_empty() && !self.thread.is_empty()
@@ -207,7 +198,12 @@ impl Draft {
         if self.had_images || !self.images.is_empty() {
             a.insert(
                 "images".into(),
-                Value::Array(self.images.iter().cloned().map(Value::Object).collect()),
+                Value::Array(
+                    self.images
+                        .iter()
+                        .map(|i| Value::Object(i.said.clone()))
+                        .collect(),
+                ),
             );
         }
         a.insert("generation".into(), generation);
@@ -238,12 +234,20 @@ pub const SAVE: [Key; 3] = [
     "advanced-prompt-add",
     "advanced-steer",
 ];
+/// Find's read, by a name of its own: the page may be reading the same for a picker of its own.
+pub const FIND: Key = "compose.conversations";
 pub struct Editor {
     pub draft: Rc<RefCell<Draft>>,
     pub ui: crate::compose::Form,
     find: Option<Sheet>,
-    pending: Option<Key>,
-    prompts: Map,
+    finding: bool,
+    saving: Option<Key>,
+    /// Save was pressed: the page is called to do it.
+    pub asked: bool,
+    /// What the dialog is to be told of the answer it asked to give.
+    settled: Option<bool>,
+    saved: Option<String>,
+    closed: bool,
 }
 impl Editor {
     pub fn open(
@@ -253,24 +257,34 @@ impl Editor {
         edit: Option<&Map>,
         out: &mut Vec<Effect>,
     ) -> Option<Self> {
-        let draft = Draft::new(c, prompts, names, edit)?;
-        let mut editor = Self {
-            draft: Rc::new(RefCell::new(draft)),
-            ui: Default::default(),
+        let draft = Rc::new(RefCell::new(Draft::new(c, prompts, names, edit)?));
+        let mut ui = crate::compose::Form::default();
+        if !cfg!(test) {
+            ui.shelf.borrow().sweep();
+        }
+        out.push(ui.ask(c, prompts, draft.clone()));
+        Some(Self {
+            draft,
+            ui,
             find: None,
-            pending: None,
-            prompts: prompts.clone(),
-        };
-        editor.show(c, out);
-        Some(editor)
-    }
-    fn show(&mut self, c: &Catalog, out: &mut Vec<Effect>) {
-        self.ui = Default::default();
-        out.push(self.ui.ask(c, &self.prompts, self.draft.clone()))
+            finding: false,
+            saving: None,
+            asked: false,
+            settled: None,
+            saved: None,
+            closed: false,
+        })
     }
     pub fn route(&mut self, k: Key, s: &Session, e: Option<&Event>) {
         if k == "compose" {
-            self.ui.route(s, e, &self.draft)
+            self.ui.route(s, e, &self.draft);
+            if let Some(taken) = self.settled.take() {
+                s.reviewed(taken)
+            }
+            self.asked |= s.requested();
+            if self.asked || self.draft.borrow().next.is_some() {
+                s.call()
+            }
         }
         if k == "compose.find"
             && let Some(find) = &mut self.find
@@ -279,10 +293,60 @@ impl Editor {
         }
     }
     pub fn handles(k: Key) -> bool {
-        matches!(
-            k,
-            "compose" | "compose.pick" | "compose.find" | "advanced-conversations"
-        ) || SAVE.contains(&k)
+        matches!(k, "compose" | "compose.pick" | "compose.find") || k == FIND || SAVE.contains(&k)
+    }
+    /// What was pressed in the dialog, which is open still.
+    fn called(&mut self, c: &Catalog, d: &Data, out: &mut Vec<Effect>) {
+        let step = self.draft.borrow_mut().next.take();
+        match step {
+            Some(Step::Find) if !self.finding => {
+                self.finding = true;
+                let mut read = call("advanced-conversations", Map::new(), false);
+                if let Effect::Call(tag, ..) = &mut read {
+                    *tag = FIND
+                }
+                out.push(read)
+            }
+            Some(Step::File) => out.push(Effect::Over(
+                "compose.pick",
+                Ask::Windows(Native::Files {
+                    title: c.w("editor.images.add").trim_end_matches('.').into(),
+                    kind: c.w("editor.images"),
+                    patterns: crate::pictures::PATTERNS.into(),
+                }),
+            )),
+            Some(Step::Remove(i)) => {
+                let mut draft = self.draft.borrow_mut();
+                if i < draft.images.len() {
+                    draft.images.remove(i);
+                }
+                draft.error.clear();
+            }
+            _ => {}
+        }
+        if std::mem::take(&mut self.asked) {
+            self.save(c, d, out)
+        }
+    }
+    /// Save, or Steer now. What cannot be asked for now leaves the dialog as it is.
+    pub fn save(&mut self, c: &Catalog, d: &Data, out: &mut Vec<Effect>) {
+        if self.saving.is_some() {
+            return;
+        }
+        let command = if d.busy.waiting() || c.list.is_empty() {
+            None
+        } else {
+            self.draft.borrow().command(d.now, c.generation())
+        };
+        let Some((cmd, args)) = command else {
+            self.settled = Some(false);
+            return;
+        };
+        let mut draft = self.draft.borrow_mut();
+        draft.error.clear();
+        draft.saving = true;
+        self.saving = Some(cmd);
+        out.push(call(cmd, args, true))
     }
     pub fn receive(
         &mut self,
@@ -293,56 +357,24 @@ impl Editor {
         out: &mut Vec<Effect>,
     ) -> Finish {
         match m {
-            Message::Answered("compose", answer) => {
-                let step = self.draft.borrow_mut().next.take();
-                match step {
-                    Some(Step::Find) => {
-                        self.pending = Some("advanced-conversations");
-                        out.push(call("advanced-conversations", Map::new(), false))
-                    }
-                    Some(Step::File) => out.push(Effect::Ask(
-                        "compose.pick",
-                        Ask::Windows(Native::File {
-                            title: c.w("editor.images.add").trim_end_matches('.').into(),
-                            save_as: None,
-                            folder: false,
-                        }),
-                    )),
-                    Some(Step::Remove(i)) => {
-                        if i < self.draft.borrow().images.len() {
-                            self.draft.borrow_mut().images.remove(i);
-                        }
-                        self.draft.borrow_mut().error.clear();
-                        self.show(c, out)
-                    }
-                    None if matches!(answer, ResultOf::Dialog(Outcome::Accept, _)) => {
-                        if self.pending.is_some() {
-                            return Finish::Open;
-                        }
-                        let command = if d.busy.waiting() || c.list.is_empty() {
-                            None
-                        } else {
-                            self.draft.borrow().command(d.now, c.generation())
-                        };
-                        if let Some((cmd, args)) = command {
-                            self.pending = Some(cmd);
-                            out.push(call(cmd, args, true))
-                        } else {
-                            self.show(c, out)
-                        }
-                    }
-                    _ => return Finish::Closed,
+            Message::Answered("compose", ResultOf::Called) => self.called(c, d, out),
+            Message::Answered("compose", _) => {
+                self.closed = true;
+                if let Some(note) = self.saved.take() {
+                    return Finish::Saved(note);
+                }
+                // Closed over a Save under way: its answer is still to come.
+                if self.saving.is_none() {
+                    return Finish::Closed;
                 }
             }
-            Message::Answered("compose.pick", answer) => {
-                if let ResultOf::Windows(Picked::File(path)) = answer {
-                    self.draft.borrow_mut().add_file(c, &path)
-                }
-                self.show(c, out)
+            Message::Answered("compose.pick", ResultOf::Windows(Picked::Files(files))) => {
+                self.draft.borrow_mut().add(c, &files)
             }
             Message::Answered("compose.find", answer) => {
+                let found = self.find.take();
                 if matches!(answer, ResultOf::Dialog(Outcome::Accept, _))
-                    && let Some(pair) = self.find.take().and_then(Sheet::picked)
+                    && let Some(pair) = found.and_then(Sheet::picked)
                 {
                     if let Some(s) = shared {
                         s.borrow_mut().remember(pair.clone())
@@ -350,17 +382,23 @@ impl Editor {
                     let mut draft = self.draft.borrow_mut();
                     draft.thread = pair.0.clone();
                     crate::lists::add_conversation(&mut draft.names, pair);
+                    draft.found = true;
                 }
-                self.show(c, out)
             }
-            Message::Reply(k, answer) if self.pending == Some(k) => {
-                self.pending = None;
-                let r = result(answer);
-                if k == "advanced-conversations" {
-                    let sheet = Sheet::find(c, &r);
-                    out.push(sheet.ask(c, "compose.find"));
+            Message::Reply(FIND, answer) => {
+                self.finding = false;
+                if !self.closed {
+                    let sheet = Sheet::find(c, &result(answer));
+                    out.push(car_window::prompts::over(sheet.ask(c, "compose.find")));
                     self.find = Some(sheet)
-                } else if yes(&r, "done") {
+                }
+            }
+            Message::Reply(k, answer) if self.saving == Some(k) => {
+                self.saving = None;
+                self.draft.borrow_mut().saving = false;
+                let r = result(answer);
+                let done = yes(&r, "done");
+                if done {
                     if let Some(s) = shared {
                         let mut state = s.borrow_mut();
                         state.adopt("advanced-prompts", &r, d);
@@ -368,16 +406,23 @@ impl Editor {
                             state.saved = Some(format!("prompt {}", int(&r, "prompt")))
                         }
                     }
-                    return Finish::Saved(c.w(if k == "advanced-steer" {
+                    let note = c.w(if k == "advanced-steer" {
                         "done.steer_sent"
                     } else {
                         "done.prompt_saved"
-                    }));
+                    });
+                    if self.closed {
+                        return Finish::Saved(note);
+                    }
+                    self.saved = Some(note);
                 } else {
+                    if self.closed {
+                        return Finish::Closed;
+                    }
                     let msg = self.draft.borrow().refusal(c, &r);
                     self.draft.borrow_mut().error = msg;
-                    self.show(c, out)
                 }
+                self.settled = Some(done)
             }
             _ => {}
         }

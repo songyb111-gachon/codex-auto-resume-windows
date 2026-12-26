@@ -54,6 +54,8 @@ pub enum ResultOf {
     Windows(Picked),
     Setup(Ended),
     Unavailable,
+    /// Not an answer: the dialog is open still, and calls its page (`Session::call`).
+    Called,
 }
 pub enum Message {
     Press(Key),
@@ -96,6 +98,9 @@ pub enum Effect {
     Setup(Key, Setup),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
+    /// Asked over the dialog this page has open, which stays under it as it is and takes the focus back; as `Ask`, where
+    /// that dialog has gone meanwhile.
+    Over(Key, Ask),
     Call(Key, Call, Work),
     Show(Key),
     Refresh,
@@ -194,97 +199,8 @@ mod nodes;
 mod places;
 pub use nodes::Nodes;
 pub use places::Places;
-pub struct View<'a> {
-    pub tree: &'a mut Tree,
-    pub host: NodeId,
-    pub nodes: &'a mut Nodes,
-    pub data: &'a Data,
-    pub locale: &'a str,
-    pub theme: &'a Theme,
-    pub clock: &'a Clock,
-    pub room: Room,
-    pub measure: Measuring<'a>,
-    pub plug: &'a dyn WindowPlug,
-}
-impl View<'_> {
-    /// First pass asks the host to track outside the tree borrow. On return,
-    /// commit through the same page logic as typing, including policy checks.
-    pub fn edit_menu(&mut self, id: NodeId, event: &Event) -> car_ui::edit::Reply {
-        use car_ui::{
-            edit::{Action, Reply},
-            menu::field::{self, FieldMenu},
-        };
-        let Event::Menu(mouse) = event else {
-            return Reply::Pass;
-        };
-        if let Some((target, action)) = self.nodes.menu_choice.take() {
-            if target == id {
-                field::apply(self.tree, id, action, self.nodes.owner);
-                if !matches!(action, Action::All | Action::Copy)
-                    || self.tree.get::<car_ui::edit::Editor>(id).is_some()
-                {
-                    return Reply::Taken;
-                }
-            }
-        } else if let Some(menu) =
-            FieldMenu::from_tree(self.tree, id, *mouse, self.room, self.nodes.owner)
-        {
-            self.nodes.menu_request = Some((id, menu));
-        }
-        // A request or selection alone must not schedule a numeric write.
-        Reply::Menu
-    }
-    pub fn button(&mut self, parent: NodeId, key: Key, text: &str, weight: Weight) -> NodeId {
-        let id = self
-            .tree
-            .add(
-                parent,
-                Style::default(),
-                Some(Box::new(Spoken(Button::new(text, weight)))),
-            )
-            .unwrap();
-        self.nodes.name(key, id);
-        self.nodes.buttons.push(id);
-        self.nodes.stops.push(id);
-        id
-    }
-    /// A button SetBusy names, which waits for the action in flight.
-    pub fn enable(&mut self, id: NodeId, enabled: bool) {
-        let ability = if !enabled {
-            Ability::Off
-        } else if self.data.busy.waiting() {
-            Ability::Busy
-        } else {
-            Ability::Ready
-        };
-        self.able(id, ability)
-    }
-    /// One it does not name: it works through every action.
-    pub fn free(&mut self, id: NodeId, enabled: bool) {
-        self.able(
-            id,
-            if enabled {
-                Ability::Ready
-            } else {
-                Ability::Off
-            },
-        )
-    }
-    fn able(&mut self, id: NodeId, ability: Ability) {
-        self.tree
-            .change::<Spoken<Button>>(id, |b| b.0.set_ability(self.clock, ability));
-    }
-    pub fn tip(&mut self, id: NodeId, text: String, auto_pop: Duration) {
-        let mut tip = Tip::new(text, auto_pop);
-        if self.nodes.hover.is_some_and(|(n, _)| n == id) {
-            tip.enter(self.clock, car_ui::tip::DELAY)
-        }
-        self.nodes.tips.insert(id, tip);
-    }
-    pub fn word(&self, key: &str) -> String {
-        self.data.word(self.locale, key)
-    }
-}
+mod view;
+pub use view::View;
 #[derive(Default)]
 struct Saved {
     focus: Option<Key>,
@@ -308,6 +224,7 @@ pub struct Book {
     next: u64,
     effects: VecDeque<(Key, Effect)>,
     pub dialogs: VecDeque<(Key, Key, Ask)>,
+    pub over: VecDeque<(Key, Key, Ask)>,
     pub focus: Option<Key>,
     pub(crate) reopen_focus: Option<String>,
     pub rebuild: bool,
@@ -476,11 +393,27 @@ impl Book {
     }
     /// A reply may belong to a page that is no longer mounted.
     pub(crate) fn next_dialog(&mut self, plug: &dyn WindowPlug) -> Option<(Key, Key, Ask)> {
-        let (owner, key, ask) = self.dialogs.pop_front()?;
-        if let Some(page) = self.pages.get_mut(owner) {
-            page.prepare_dialog(key, plug);
+        let next = self.over.pop_front().or_else(|| self.dialogs.pop_front())?;
+        Some(self.prepared(next, plug))
+    }
+    /// What `page` asks over the dialog of its that is open.
+    pub(crate) fn next_over(
+        &mut self,
+        page: Key,
+        plug: &dyn WindowPlug,
+    ) -> Option<(Key, Key, Ask)> {
+        let next = self.over.iter().position(|(owner, ..)| *owner == page)?;
+        let next = self.over.remove(next)?;
+        Some(self.prepared(next, plug))
+    }
+    fn prepared(&mut self, next: (Key, Key, Ask), plug: &dyn WindowPlug) -> (Key, Key, Ask) {
+        if let Some(page) = self.pages.get_mut(next.0) {
+            page.prepare_dialog(next.1, plug);
         }
-        Some((owner, key, ask))
+        next
+    }
+    pub(crate) fn asks(&self) -> bool {
+        !self.dialogs.is_empty() || !self.over.is_empty()
     }
     pub fn dialog(
         &mut self,
@@ -642,6 +575,7 @@ impl Book {
                     self.deliver("tools", Message::Tool(key, payload), d);
                 }
                 Effect::Ask(key, q) => self.dialogs.push_back((k, key, q)),
+                Effect::Over(key, q) => self.over.push_back((k, key, q)),
                 Effect::Call(key, c, work) => self.submit(k, key, c, work, d),
                 Effect::Status => d.ask(Read::Status),
                 Effect::Settings(schema) => {

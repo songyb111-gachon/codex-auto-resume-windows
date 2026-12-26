@@ -1,15 +1,20 @@
 //! Schedule editor controls. The session owns the modal loop, this form owns
-//! only controls attached to this instance of the dialog.
+//! only controls attached to this instance of the dialog. The dialog stays while Find, a file prompt or Save is under way:
+//! the draft is what it holds, read from it on every pass whatever changed it, and what they change is put back into it.
 use crate::{
     dropdown,
     editor::{Draft, Step, mb},
     frame::{column, wrap},
     input,
     model::*,
+    pictures::Shelf,
     work::Choices,
 };
 use car_machine::json::Map;
-use car_platform::ui::window::{Event, Pointer};
+use car_platform::ui::{
+    text::Typesetter,
+    window::{Event, Pointer},
+};
 use car_ui::{
     chrome::Spoken,
     clock::{Clock, Motion},
@@ -17,10 +22,12 @@ use car_ui::{
         self, Ability, By, Control, Input,
         button::{Button, Weight},
         choice::{Choice, Group},
+        thumb::Thumb,
     },
-    dialog::{Answer, Dialog, Prompt, Session, Sizing},
+    dialog::{Answer, Answers, Dialog, Height, Manner, Prompt, Session, Sizing},
     edit::{Editor, Field, Kind as Edit, TextField},
     layout::{Edges, Kind, Measuring, Place, Style},
+    list::providers::ButtonContext,
     scroll::Wheel,
     theme::{Role, Token},
     tree::{Change, Label, NodeId as Id},
@@ -48,11 +55,24 @@ struct Controls {
     modes: Option<Id>,
     after: Option<Id>,
     warning: Option<Id>,
+    said: Option<Id>,
+    add: Option<Id>,
+    tiles: Option<Id>,
+    pictures: Vec<Tile>,
+    setter: Option<Typesetter>,
+}
+/// A picture as it stands under the words: which one it is, its well, and what takes it away.
+struct Tile {
+    number: u64,
+    all: Id,
+    well: Id,
+    remove: Id,
 }
 #[derive(Default)]
 pub struct Form {
     controls: Rc<RefCell<Controls>>,
     words: Rc<Catalog>,
+    pub shelf: RefCell<Shelf>,
 }
 fn button(d: &mut Dialog, p: Id, title: String, weight: Weight) -> Id {
     d.tree
@@ -190,27 +210,19 @@ impl Controls {
                 &c.embed(mb(kept.map_or(0., |o| number(o, "bytes")))),
             );
         label(d, body, text, Role::Body, Token::Secondary);
-        if !b.images.is_empty() {
-            let tiles = d.tree.add(body, wrap(), None).unwrap();
-            for i in 0..b.images.len() {
-                let tile = d.tree.add(tiles, column(4.), None).unwrap();
-                label(
-                    d,
-                    tile,
-                    c.fill("editor.images.picture", "n", i + 1),
-                    Role::Body,
-                    Token::Ink,
-                );
-                let id = button(d, tile, c.w("editor.images.remove"), Weight::Plain);
-                self.buttons.push((id, Step::Remove(i)))
-            }
-        }
+        let margin = Edges {
+            top: 2.,
+            ..Default::default()
+        };
+        let line = Style::of(Kind::Wrap {
+            gap: 12.,
+            line_gap: 8.,
+        });
+        self.tiles = d.tree.add(body, line.pad(margin), None);
         let add = button(d, body, c.w("editor.images.add"), Weight::Plain);
         self.buttons.push((add, Step::File));
-        if b.images.len() >= b.limit("images") {
-            d.tree
-                .change::<Spoken<Button>>(add, |v| v.0.set_ability(&clock, Ability::Off));
-        }
+        self.add = Some(add);
+        self.show_pictures(d, b, c);
         let mut triggers: Choices = [
             ("after_turn", "after_turn"),
             ("at_time", "at_time"),
@@ -259,7 +271,9 @@ impl Controls {
                 .add(
                     group,
                     Style::default(),
-                    Some(Box::new(Choice::new(c.w(&format!("editor.mode.{k}")), ""))),
+                    Some(Box::new(
+                        Choice::new(c.w(&format!("editor.mode.{k}")), "").speaking(),
+                    )),
                 )
                 .unwrap()
         });
@@ -294,9 +308,7 @@ impl Controls {
             };
             label(d, body, text, Role::Body, Token::Secondary);
         }
-        if !b.error.is_empty() {
-            label(d, body, b.error.clone(), Role::Body, Token::Danger);
-        }
+        self.said = Some(label(d, body, String::new(), Role::Body, Token::Danger));
         let actions = d
             .tree
             .add(
@@ -318,6 +330,83 @@ impl Controls {
         d.tree
             .add(d.card, Style::default(), Some(Box::new(self.layer.clone())));
         self.sync(d, b, c, &clock);
+    }
+    /// What the fields hold is what is written: keys, the input method, the edit menu and a reader all end here.
+    fn read(&self, d: &Dialog, b: &mut Draft) {
+        if let Some(words) = self.edit.and_then(|id| d.tree.get::<Editor>(id))
+            && words.value() != b.words
+        {
+            b.words = words.value().to_owned();
+        }
+        for (i, (id, _)) in self.combos.iter().enumerate() {
+            let Some(field) = d.tree.get::<dropdown::Field>(*id) else {
+                continue;
+            };
+            let index = field.combo.borrow().selected();
+            let Some(value) = index.and_then(|i| field.value_at(i)) else {
+                continue;
+            };
+            match i {
+                0 if b.id.is_none() => value.clone_into(&mut b.thread),
+                1 => value.clone_into(&mut b.trigger),
+                2 => b.hour = value.parse().unwrap_or(9),
+                3 => b.times = value.parse().unwrap_or(1),
+                4 => b.depends = value == "yes",
+                _ => {}
+            }
+        }
+        b.queue = self.mode.chosen() == Some(1);
+    }
+    /// A tile for each picture, in their order. Where one goes that the keyboard was on, it is on the next one's button.
+    fn show_pictures(&mut self, d: &mut Dialog, b: &Draft, c: &Catalog) {
+        let holder = self.tiles.unwrap();
+        let same = self.pictures.iter().map(|t| t.number);
+        if !same.eq(b.images.iter().map(|i| i.number)) {
+            let on = d.focus.filter(|_| !self.pictures.is_empty());
+            let on = self.pictures.iter().position(|t| Some(t.remove) == on);
+            for tile in self.pictures.drain(..) {
+                d.tree.remove(tile.all);
+            }
+            self.buttons
+                .retain(|(_, step)| !matches!(step, Step::Remove(_)));
+            for (i, image) in b.images.iter().enumerate() {
+                let name = c.fill("editor.images.picture", "n", i + 1);
+                let tile = d.tree.add(holder, column(4.), None).unwrap();
+                let well = Some(Box::new(Thumb::new(&name)) as _);
+                let start = Style::default().place(Place::Start);
+                let well = d.tree.add(tile, start, well).unwrap();
+                // Which one it takes away is said with it.
+                let named = Some(Box::new(ButtonContext(name)) as _);
+                let foot = d.tree.add(tile, column(0.), named).unwrap();
+                let remove = button(d, foot, c.w("editor.images.remove"), Weight::Plain);
+                self.buttons.push((remove, Step::Remove(i)));
+                self.pictures.push(Tile {
+                    number: image.number,
+                    all: tile,
+                    well,
+                    remove,
+                });
+            }
+            if let Some(i) = on {
+                let next = self.pictures.get(i).or(self.pictures.last());
+                d.focus = next.map(|t| t.remove).or(self.add);
+            }
+        }
+        d.tree.show(holder, !b.images.is_empty());
+        for (tile, image) in self.pictures.iter().zip(&b.images) {
+            d.tree.change::<Thumb>(tile.well, |w| w.show(image.small()));
+        }
+    }
+    /// What Find changed.
+    fn write(&self, d: &mut Dialog, b: &mut Draft) {
+        if std::mem::take(&mut b.found)
+            && let Some(setter) = &self.setter
+        {
+            setter.set_scale(d.room.scale);
+            let m = car_window::page::measure(setter, d.room);
+            let id = self.combos[0].0;
+            dropdown::offer(&mut d.tree, id, m, b.names.clone(), &b.thread);
+        }
     }
     fn sync(&self, d: &mut Dialog, b: &Draft, c: &Catalog, clock: &Clock) {
         let steer = b.trigger == "steer";
@@ -345,6 +434,17 @@ impl Controls {
             .replace("{most}", &c.embed(b.limit("words")));
         d.tree
             .change::<Label>(self.count.unwrap(), |l| l.set_text(&text));
+        let said = self.said.unwrap();
+        d.tree.change::<Label>(said, |l| l.set_text(&b.error));
+        d.tree.show(said, !b.error.is_empty());
+        let ready = b.ready() && !b.saving;
+        let more = if b.images.len() < b.limit("images") {
+            Ability::Ready
+        } else {
+            Ability::Off
+        };
+        d.tree
+            .change::<Spoken<Button>>(self.add.unwrap(), |v| v.0.set_ability(clock, more));
         let title = c.w(if steer {
             "editor.steer.send"
         } else {
@@ -352,19 +452,10 @@ impl Controls {
         });
         d.tree.change::<Spoken<Button>>(d.accept.unwrap(), |v| {
             let a = v.0.set_text(&title);
-            v.0.set_ability(
-                clock,
-                if b.ready() {
-                    Ability::Ready
-                } else {
-                    Ability::Off
-                },
-            )
-            .or(a)
+            v.0.set_ability(clock, if ready { Ability::Ready } else { Ability::Off })
+                .or(a)
         });
-        d.default = d
-            .accept
-            .filter(|_| b.ready() && self.layer.open().is_none());
+        d.default = d.accept.filter(|_| ready && self.layer.open().is_none());
     }
     fn event(&mut self, d: &mut Dialog, b: &mut Draft, e: &Event, clock: &Clock) -> Option<Id> {
         let input = input::translate(e);
@@ -391,22 +482,11 @@ impl Controls {
         if Some(id) == self.edit {
             let taken = input::editor(&mut d.tree, id, clock, d.room, e, input);
             if taken {
-                b.words = d.tree.get::<Editor>(id).unwrap().value().to_owned();
                 return None;
             }
         }
-        if let Some(i) = self.combos.iter().position(|p| p.0 == id) {
-            let (used, pick) = self.layer.feed(&mut d.tree, id, d.room, clock, e, input);
-            if let Some(s) = pick.and_then(|n| self.combos[i].1.get(n)) {
-                match i {
-                    0 if b.id.is_none() => b.thread = s.clone(),
-                    1 => b.trigger = s.clone(),
-                    2 => b.hour = s.parse().unwrap_or(9),
-                    3 => b.times = s.parse().unwrap_or(1),
-                    4 => b.depends = s == "yes",
-                    _ => {}
-                }
-            }
+        if self.combos.iter().any(|p| p.0 == id) {
+            let (used, _) = self.layer.feed(&mut d.tree, id, d.room, clock, e, input);
             if used {
                 return None;
             }
@@ -429,7 +509,6 @@ impl Controls {
                 {
                     self.mode.choose(&mut d.tree, clock, Some(i));
                 }
-                b.queue = self.mode.chosen() == Some(1)
             } else if d.tree.get::<Spoken<Button>>(id).is_some()
                 && controls::tell::<Spoken<Button>>(&mut d.tree, id, clock, d.room.flow, input)
                     .event
@@ -437,12 +516,29 @@ impl Controls {
             {
                 if let Some((_, step)) = self.buttons.iter().find(|p| p.0 == id) {
                     b.next = Some(*step);
-                    return d.cancel;
+                    return None;
                 }
                 return Some(id);
             }
         }
         None
+    }
+}
+/// The session tells its own buttons and the editor where the keyboard is; these are told here.
+fn ring(d: &mut Dialog, clock: &Clock, id: Option<Id>, input: Input) {
+    let Some(id) = id else { return };
+    let flow = d.room.flow;
+    controls::tell::<Spoken<Button>>(&mut d.tree, id, clock, flow, input);
+    controls::tell::<Choice>(&mut d.tree, id, clock, flow, input);
+    if let Some(field) = d.tree.get::<dropdown::Field>(id) {
+        let at = controls::Where {
+            clock,
+            rect: d.tree.rect(id),
+            flow,
+            scale: d.room.scale,
+        };
+        field.combo.borrow_mut().handle(at, input);
+        d.tree.mark(id);
     }
 }
 impl Form {
@@ -482,7 +578,16 @@ impl Form {
                     room.flow,
                     skin,
                 )?;
+                d.manner = Manner {
+                    answers: Answers::Open,
+                    height: Height::Grown {
+                        least: 240.,
+                        margin: 96.,
+                    },
+                    files: true,
+                };
                 let mut state = controls.borrow_mut();
+                state.setter = Some(setter.for_edit());
                 state.build(&mut d, m, &c, &b, &prompts);
                 let mut size = d.room;
                 size.height = d.tree.tall(size.width, m).clamp(
@@ -500,90 +605,69 @@ impl Form {
             })),
         )
     }
-    pub fn route(&mut self, s: &Session, e: Option<&Event>, draft: &Rc<RefCell<Draft>>) {
-        let clock = Clock::new(Motion::Nothing);
-        let mut press = None;
-        s.with_dialog(|d| {
-            let mut state = self.controls.borrow_mut();
-            let mut b = draft.borrow_mut();
-            if let Some(e) = e {
-                press = state.event(d, &mut b, e, &clock);
-                state.sync(d, &b, &self.words, &clock);
-            }
-            if state.focus != d.focus {
-                state.focus = d.focus;
-                if let Some(id) = state.edit {
-                    d.tree.change::<Editor>(id, |edit| {
-                        edit.focus(&clock, Some(id) == d.focus);
-                        Some(Change::Look)
-                    });
-                }
-                if let (Some(id), Some(page)) = (d.focus, state.page) {
-                    let rect = d.tree.pixels(id);
-                    let y = rect.y - d.tree.pixels(page).y;
-                    d.tree.scroll(page, |p| {
-                        p.reveal(&clock, y + p.target(), y + p.target() + rect.h)
-                    });
-                }
-            }
-        });
-        if let Some(id) = press {
+    pub fn route(&self, s: &Session, e: Option<&Event>, draft: &Rc<RefCell<Draft>>) {
+        let press = s.with_dialog(|d| self.pass(d, e, &mut draft.borrow_mut()));
+        if let Some(id) = press.flatten() {
             s.press(id)
         }
+    }
+    /// Pictures pasted anywhere in the dialog, or files dropped on it.
+    fn brought(&self, e: &Event, b: &mut Draft) -> bool {
+        let files = match e {
+            Event::Files(files) => Some(files.clone()),
+            Event::Key(k) if k.down && k.held.control && k.code == 0x56 => {
+                self.shelf.borrow_mut().paste()
+            }
+            _ => None,
+        };
+        if let Some(files) = &files {
+            b.add(&self.words, files)
+        }
+        files.is_some()
+    }
+    /// What happened in the dialog, then the draft and what the dialog shows, each brought up to the other. The answer is
+    /// the button that was pressed, for the session.
+    pub fn pass(&self, d: &mut Dialog, e: Option<&Event>, b: &mut Draft) -> Option<Id> {
+        let clock = Clock::new(Motion::Nothing);
+        let mut state = self.controls.borrow_mut();
+        state.write(d, b);
+        let press = e
+            .filter(|e| !self.brought(e, b))
+            .and_then(|e| state.event(d, b, e, &clock));
+        state.read(d, b);
+        let side = Thumb::pixels(d.room.scale);
+        let most = b.limit("image_bytes") as u64;
+        self.shelf.borrow_mut().turn(&mut b.images, most, side);
+        state.show_pictures(d, b, &self.words);
+        state.sync(d, b, &self.words, &clock);
+        // What is new has its place once the dialog is laid out: the keyboard comes to it then.
+        if state.focus != d.focus && !d.tree.is_stale(d.room) {
+            let by = if matches!(e, Some(Event::Pointer(_))) {
+                By::Pointer
+            } else {
+                By::Keyboard
+            };
+            ring(d, &clock, state.focus, Input::Blur);
+            ring(d, &clock, d.focus, Input::Focus(by));
+            state.focus = d.focus;
+            if let Some(id) = state.edit {
+                d.tree.change::<Editor>(id, |edit| {
+                    edit.focus(&clock, Some(id) == d.focus);
+                    Some(Change::Look)
+                });
+            }
+            if let (Some(id), Some(page)) = (d.focus, state.page) {
+                let rect = d.tree.pixels(id);
+                let y = rect.y - d.tree.pixels(page).y;
+                d.tree.scroll(page, |p| {
+                    p.reveal(&clock, y + p.target(), y + p.target() + rect.h)
+                });
+            }
+        }
+        press
     }
 }
 
 #[cfg(test)]
-fn enter_form(test: impl FnOnce(&mut Controls, &mut Dialog, &mut Draft, &Clock)) {
-    let mut c = Catalog {
-        words: crate::tests::english(),
-        locale: "en".into(),
-        ..Default::default()
-    };
-    c.adopt(crate::tests::map(
-        r#"{"done":true,"capabilities":[{"id":"steer_send","state":"armed"}],"generation":11}"#,
-    ));
-    let p = crate::tests::map(r#"{"generation":11}"#);
-    let mut b = Draft::new(
-        &c,
-        &p,
-        vec![("a".into(), "A".into()), ("b".into(), "B".into())],
-        None,
-    )
-    .unwrap();
-    b.words = "hello".into();
-    b.trigger = "steer".into();
-    let mut form = Form::default();
-    let mut d = crate::work_tests::build_dialog(form.ask(&c, &p, Rc::new(RefCell::new(b.clone()))));
-    let clock = Clock::new(Motion::Nothing);
-    assert!(d.default.is_some());
-    test(&mut form.controls.borrow_mut(), &mut d, &mut b, &clock)
-}
-#[test]
-fn regression_find_enter_is_not_send() {
-    enter_form(|state, d, b, clock| {
-        d.focus(clock, state.buttons[0].0, By::Keyboard);
-        let k = crate::work_tests::key(13);
-        assert!(d.page_key(k));
-        assert_eq!(d.key(clock, k), None);
-        assert_eq!(state.event(d, b, &Event::Key(k), clock), d.cancel);
-        assert!(matches!(b.next, Some(Step::Find)));
-    })
-}
-#[test]
-fn regression_open_list_gets_escape_and_enter() {
-    enter_form(|state, d, b, clock| {
-        for code in [27, 13] {
-            for k in [115, 40] {
-                state.event(d, b, &Event::Key(crate::work_tests::key(k)), clock);
-            }
-            assert!(state.layer.open().is_some());
-            let k = crate::work_tests::key(code);
-            assert!(d.page_key(k));
-            assert_eq!(d.key(clock, k), None);
-            assert_eq!(state.event(d, b, &Event::Key(k), clock), None);
-            assert!(state.layer.open().is_none());
-            assert_eq!(b.thread, if code == 27 { "a" } else { "b" });
-        }
-    })
-}
+#[path = "compose_tests.rs"]
+mod tests;

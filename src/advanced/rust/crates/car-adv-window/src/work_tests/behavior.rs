@@ -269,8 +269,12 @@ fn draft_editor(s: &State) -> crate::editor::Editor {
     ed.draft.borrow_mut().words = "draft".into();
     ed
 }
-fn save() -> Message {
-    Message::Answered("compose", ResultOf::Dialog(Outcome::Accept, None))
+/// Save, as the open dialog hands it to its page.
+fn save(ed: &mut crate::editor::Editor, c: &Catalog, d: &Data, out: &mut Vec<Effect>) {
+    ed.asked = true;
+    let called = Message::Answered("compose", ResultOf::Called);
+    let finish = ed.receive(called, c, None, d, out);
+    assert!(matches!(finish, crate::editor::Finish::Open));
 }
 #[test]
 fn regression_retry_uses_latest_generation() {
@@ -278,7 +282,7 @@ fn regression_retry_uses_latest_generation() {
     let mut ed = draft_editor(&s);
     let d = Data::default();
     let mut out = vec![];
-    ed.receive(save(), &s.c, None, &d, &mut out);
+    save(&mut ed, &s.c, &d, &mut out);
     ed.receive(
         ok("advanced-prompt-add", r#"{"refusal":"stale_generation"}"#),
         &s.c,
@@ -287,7 +291,7 @@ fn regression_retry_uses_latest_generation() {
         &mut out,
     );
     s.c.list.insert("generation".into(), 9.into());
-    ed.receive(save(), &s.c, None, &d, &mut out);
+    save(&mut ed, &s.c, &d, &mut out);
     assert_eq!(
         calls(out)
             .iter()
@@ -302,9 +306,8 @@ fn regression_unread_listing_keeps_editor() {
     let mut ed = draft_editor(&s);
     s.c.list.clear();
     let mut out = vec![];
-    let finish = ed.receive(save(), &s.c, None, &Data::default(), &mut out);
-    assert!(matches!(finish, crate::editor::Finish::Open));
-    assert!(matches!(out.as_slice(), [Effect::Ask("compose", _)]));
+    save(&mut ed, &s.c, &Data::default(), &mut out);
+    assert!(out.is_empty(), "the dialog stays, and nothing is asked for");
     assert_eq!(ed.draft.borrow().words, "draft");
 }
 #[test]
@@ -319,11 +322,7 @@ fn regression_schedule_cannot_replace_an_editor_waiting_for_find() {
     let draft = f.editor.as_ref().unwrap().draft.clone();
     draft.borrow_mut().next = Some(crate::editor::Step::Find);
     draft.borrow_mut().words = "draft".into();
-    send(
-        &mut f,
-        &d,
-        Message::Answered("compose", ResultOf::Dialog(Outcome::Cancel, None)),
-    );
+    send(&mut f, &d, Message::Answered("compose", ResultOf::Called));
     assert!(send(&mut f, &d, Message::Press("queue.add")).is_empty());
     assert_eq!(f.editor.unwrap().draft.borrow().words, "draft");
 }
@@ -390,6 +389,57 @@ fn regression_late_chat_off_leaves_pending_alone() {
     );
 }
 
+/// History with completed messages and no finished recovery: the button is on, asks with their count and deletes them.
+#[test]
+fn clear_with_completed_messages_alone_asks_and_clears_them() {
+    use car_ui::{
+        controls::{Ability, Control, button::Button},
+        tree::Widget,
+    };
+    let plug = Advanced::default();
+    plug.lists.shared.replace(ready());
+    let mut d = data(r#"{"ok":true,"status":{},"pending":[],"history":[],"week":{}}"#);
+    d.page = "history".into();
+    plug.snapshot(d.snapshot.as_ref());
+    let mut book = car_window::page::Book::default();
+    view(&d, &plug, |v| {
+        book.mount(car_window::pages::STANDARD[2], v);
+        book.update(v);
+        let id = v.nodes.id("history.clear").unwrap();
+        let button = v.tree.get::<car_ui::chrome::Spoken<Button>>(id).unwrap();
+        assert_eq!(button.0.touch().ability(), Ability::Ready);
+        book.send(Message::Press("history.clear"), v.data);
+        book.update(v);
+        book.send(Message::Tick, v.data);
+    });
+    book.flush(&mut d, 0);
+    let (page, key, ask) = book.dialogs.pop_front().expect("it asks");
+    assert_eq!(key, "schedule.clear");
+    let q = build_dialog(Effect::Ask(key, ask));
+    assert_eq!(
+        q.tree.get::<car_ui::tree::Label>(q.body).unwrap().name(),
+        catalog().fill("confirm.clear", "n", 1)
+    );
+    d.drain();
+    book.deliver(
+        page,
+        Message::Answered(key, ResultOf::Dialog(Outcome::Accept, None)),
+        &d,
+    );
+    book.flush(&mut d, 0);
+    let sent: Vec<_> = d
+        .drain()
+        .into_iter()
+        .map(|(_, c)| (c.command, c.argument))
+        .collect();
+    assert_eq!(
+        sent,
+        [(
+            "advanced-prompts-clear-done".to_owned(),
+            r#"{"prompts":[5],"generation":4}"#.to_owned()
+        )]
+    );
+}
 #[test]
 fn a_find_that_is_out_leaves_the_page_its_reads() {
     let d = Data::default();
@@ -398,11 +448,7 @@ fn a_find_that_is_out_leaves_the_page_its_reads() {
     // The composer's own Find is out, asked for from the other card.
     f.editor = Some(draft_editor(&ready()));
     f.editor.as_ref().unwrap().draft.borrow_mut().next = Some(crate::editor::Step::Find);
-    send(
-        &mut f,
-        &d,
-        Message::Answered("compose", ResultOf::Dialog(Outcome::Cancel, None)),
-    );
+    send(&mut f, &d, Message::Answered("compose", ResultOf::Called));
     let tag = |out: &[Effect]| -> Vec<&str> {
         let tags = out.iter().filter_map(|e| match e {
             Effect::Call(tag, ..) => Some(*tag),
@@ -421,12 +467,12 @@ fn a_find_that_is_out_leaves_the_page_its_reads() {
     let found = r#"{"done":true,"conversations":[{"name":"One","thread_id":"a"}]}"#;
     let asked = |out: Vec<Effect>| -> Vec<&str> {
         let keys = out.iter().filter_map(|e| match e {
-            Effect::Ask(key, _) => Some(*key),
+            Effect::Ask(key, _) | Effect::Over(key, _) => Some(*key),
             _ => None,
         });
         keys.collect()
     };
-    let own = send(&mut f, &d, ok("advanced-conversations", found));
+    let own = send(&mut f, &d, ok(crate::editor::FIND, found));
     assert_eq!(asked(own), ["compose.find"]);
     let page = send(&mut f, &d, ok(crate::page::FIND, found));
     assert_eq!(asked(page), ["reset.find"]);

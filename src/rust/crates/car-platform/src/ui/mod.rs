@@ -11,6 +11,7 @@
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
 //! | [`access`] | what a screen reader is told: UI Automation providers over plain data the window hands in |
 //! | [`png`] | picture files, for the render jobs and what compares them |
+//! | [`thumb`] | a small picture of somebody else's picture file |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
 //! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
 //! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
@@ -45,6 +46,7 @@ mod shown;
 mod stamp;
 pub mod taskbar;
 pub mod text;
+pub mod thumb;
 pub mod tray;
 pub mod window;
 
