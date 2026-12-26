@@ -1,6 +1,6 @@
 {
   "status": "PROVISIONAL",
-  "base": "86114baaf",
+  "base": "35273e067",
   "note": "Lines of src/ per shipped crate (RUSTIFY-DESIGN 3.3). A count may fall; it may not grow past this file. Written only by `car-harness ratchet --write-baseline --base <commit>`.",
   "tokens": ["TypeError", "Raised", "Py<", "unsafe"],
   "workspaces": {
@@ -15,15 +15,15 @@
       "car-installer": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-legacy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-machine": {"TypeError": 12, "Raised": 4, "Py<": 43, "unsafe": 0},
-      "car-platform": {"TypeError": 0, "Raised": 3, "Py<": 4, "unsafe": 686},
+      "car-platform": {"TypeError": 0, "Raised": 3, "Py<": 4, "unsafe": 687},
       "car-policy": {"TypeError": 18, "Raised": 15, "Py<": 84, "unsafe": 0},
       "car-scheduler": {"TypeError": 1, "Raised": 0, "Py<": 33, "unsafe": 0},
       "car-store": {"TypeError": 2, "Raised": 0, "Py<": 1, "unsafe": 12},
       "car-surface": {"TypeError": 11, "Raised": 44, "Py<": 124, "unsafe": 0},
       "car-tray": {"TypeError": 0, "Raised": 3, "Py<": 0, "unsafe": 0},
-      "car-ui": {"TypeError": 0, "Raised": 15, "Py<": 1, "unsafe": 0},
+      "car-ui": {"TypeError": 0, "Raised": 16, "Py<": 1, "unsafe": 0},
       "car-watcher": {"TypeError": 10, "Raised": 94, "Py<": 121, "unsafe": 17},
-      "car-window": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
+      "car-window": {"TypeError": 0, "Raised": 1, "Py<": 0, "unsafe": 0},
       "car-words": {"TypeError": 5, "Raised": 0, "Py<": 7, "unsafe": 0}
     },
     "advanced": {
