@@ -78,7 +78,7 @@ pub fn label(w: &Words<'_>, c: &Map, v: &str, language: &str) -> String {
         })
         .unwrap_or_else(|| v.into())
 }
-fn hint(w: &Words<'_>, c: &Map, lang: &str) -> String {
+pub fn hint(w: &Words<'_>, c: &Map, lang: &str) -> String {
     match text(c, "kind") {
         Some("clock") => w.s("own.clock"),
         Some("days") => w.s("own.days"),

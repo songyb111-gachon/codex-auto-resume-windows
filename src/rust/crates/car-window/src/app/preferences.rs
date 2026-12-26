@@ -253,3 +253,7 @@ fn command_line_wins_and_still_keeps_reduced_motion() {
     assert_eq!(p.theme.design(), Design::Plain);
     assert!(p.reduced);
 }
+
+#[cfg(test)]
+#[path = "preferences_tests.rs"]
+mod tests;

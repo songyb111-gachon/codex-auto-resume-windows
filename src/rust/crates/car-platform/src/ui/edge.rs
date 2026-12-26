@@ -19,8 +19,8 @@ use std::sync::OnceLock;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWINDOWATTRIBUTE,
-    DwmIsCompositionEnabled, DwmSetWindowAttribute,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
+    DWMWINDOWATTRIBUTE, DwmIsCompositionEnabled, DwmSetWindowAttribute,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
@@ -127,6 +127,28 @@ pub(super) fn attribute(window: HWND, which: DWMWINDOWATTRIBUTE, value: i32) -> 
             size_of::<i32>() as u32,
         )
         .is_ok()
+    }
+}
+
+/// DWMWA_USE_IMMERSIVE_DARK_MODE as Windows 10 had it before 20H1.
+const DARK_BEFORE_20H1: DWMWINDOWATTRIBUTE = DWMWINDOWATTRIBUTE(19);
+
+/// Asks for Windows' dark frame, or the light one back, by the number this Windows knows it by.
+pub(super) fn darken(dark: bool, ask: impl Fn(DWMWINDOWATTRIBUTE, i32) -> bool) {
+    if !ask(DWMWA_USE_IMMERSIVE_DARK_MODE, dark.into()) {
+        ask(DARK_BEFORE_20H1, dark.into());
+    }
+}
+
+#[test]
+fn an_older_windows_is_asked_for_the_dark_frame_by_its_own_number() {
+    for (known, asked) in [(20, vec![(20, 1)]), (19, vec![(20, 1), (19, 1)])] {
+        let seen = std::cell::RefCell::new(vec![]);
+        darken(true, |which, on| {
+            seen.borrow_mut().push((which.0, on));
+            which.0 == known
+        });
+        assert_eq!(seen.into_inner(), asked);
     }
 }
 

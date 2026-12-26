@@ -517,6 +517,9 @@ impl Scroller {
 }
 
 #[cfg(test)]
+#[path = "scroll_tests.rs"]
+mod looks;
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::clock::{Motion, Pace};

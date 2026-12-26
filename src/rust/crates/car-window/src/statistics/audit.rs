@@ -69,6 +69,31 @@ pub(crate) fn matrix(mut check: impl FnMut(&Layout<'_>, &Skin, &Typesetter)) {
         }
     }
 }
+/// One room of [`matrix`], for what does not depend on how it looks.
+pub(crate) fn matrix_one(locale: &str, check: impl FnOnce(&Layout<'_>, &Skin, &Typesetter)) {
+    let drawing = Drawing::new().unwrap();
+    let clock = Clock::new(Motion::Nothing);
+    let flow = Flow::of(locale);
+    let setter = Typesetter::new(&drawing, locale, Reading::LeftToRight);
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let room = Room {
+        width: 1000,
+        height: 618,
+        scale: 1.,
+        flow,
+    };
+    let layout = Layout {
+        locale,
+        room,
+        measure: measure(&setter, room),
+        theme: skin.theme(),
+        clock: &clock,
+        commands: ["min", "max", "close"].map(String::from),
+        dirty: false,
+        note: false,
+    };
+    check(&layout, &skin, &setter)
+}
 pub(crate) fn mount(layout: &Layout<'_>, d: &Data) -> (Shell, Book) {
     let mut b = Book::default();
     let shell = layout.mount(d, &Hero::read(layout.locale, d, d.now), &NoPlug, &mut b);

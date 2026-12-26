@@ -451,7 +451,10 @@ fn hidden_sessions() {
         frame::Sizes,
         window::{Event, Id, Kind, Plan, Receiver, Window},
     };
-    use std::{cell::RefCell, rc::Rc};
+    use std::{
+        cell::{Cell, RefCell},
+        rc::Rc,
+    };
     struct Sink;
     impl Receiver for Sink {
         fn event(&mut self, _: Id, _: Event) {}
@@ -471,15 +474,17 @@ fn hidden_sessions() {
         )
         .unwrap(),
     );
-    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let light = Theme::new(Appearance::Light, Design::Soft, None);
+    let dark = Theme::new(Appearance::Dark, Design::Soft, None);
     let c = Rc::new(Clock::new(Motion::Nothing));
+    let drawn = Cell::new(&light);
     let ask = |answer| {
         Session::ask(
             &owner,
             &sink,
             prompt("Example", answer),
             work,
-            &theme,
+            drawn.get(),
             c.clone(),
             None,
         )
@@ -487,10 +492,13 @@ fn hidden_sessions() {
     };
     let parent = ask(question(Weight::Primary));
     let child = parent
-        .nested(&sink, prompt("Note", Answer::Notice), work, &theme)
+        .nested(&sink, prompt("Note", Answer::Notice), work, &dark)
         .unwrap()
         .unwrap();
     assert_eq!(parent.with_window(Window::enabled), Some(false));
+    // SoftTheme.cs DialogBar: Windows' frame round each is as dark as what is in it.
+    assert_eq!(parent.with_window(Window::is_dark), Some(false));
+    assert_eq!(child.with_window(Window::is_dark), Some(true));
     assert_eq!(child.take(child.ticket), None);
     child.key(key(27));
     child.key(key(27));
@@ -503,7 +511,9 @@ fn hidden_sessions() {
     assert_eq!(parent.take(parent.ticket), Some(Outcome::Accept));
     assert_eq!(parent.take(parent.ticket), None);
     assert!(owner.enabled());
+    drawn.set(&dark);
     let lost = ask(Answer::Notice);
+    assert_eq!(lost.with_window(Window::is_dark), Some(true));
     drop(sink);
     lost.with_window(|w| w.set_title("Closed"));
     assert_eq!(lost.take(lost.ticket), Some(Outcome::Cancel));

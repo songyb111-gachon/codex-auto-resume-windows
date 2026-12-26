@@ -414,6 +414,50 @@ fn retry_hold_switch_and_usage_boundaries() {
 }
 
 #[test]
+fn the_lists_share_their_width_in_the_narrowest_window_too() {
+    let drawing = Drawing::new().unwrap();
+    let clock = Clock::new(Motion::Nothing);
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    for &locale in car_words::l10n::LOCALES {
+        let flow = Flow::of(locale);
+        let reading = if flow == Flow::RightToLeft {
+            Reading::RightToLeft
+        } else {
+            Reading::LeftToRight
+        };
+        let setter = Typesetter::new(&drawing, locale, reading);
+        for scale in [1f32, 2.] {
+            let room = Room {
+                width: (800. * scale) as i32,
+                height: (618. * scale) as i32,
+                scale,
+                flow,
+            };
+            let layout = Layout {
+                room,
+                locale,
+                clock: &clock,
+                theme: skin.theme(),
+                measure: measure(&setter, room),
+                commands: ["min", "max", "close"].map(String::from),
+                dirty: false,
+                note: false,
+            };
+            for page in ["pending", "history"] {
+                let shell = mount(&layout, &data(page), &mut Book::default());
+                assert!(!list(&shell).rows().is_empty());
+                let id = shell.nodes.id(table::LIST).unwrap();
+                let card = shell.nodes.id("records.card").unwrap();
+                let mut found = shell.audit(&skin, layout.measure);
+                found.extend(seated(&shell.tree, id, card, &layout, &skin));
+                // The widest headings give way here, ending in an ellipsis (ColumnFloors); nothing else does.
+                found.retain(|line| line != "column heading cut");
+                assert_eq!(found, Vec::<String>::new(), "{locale} {scale} {page}");
+            }
+        }
+    }
+}
+#[test]
 fn row_variants_and_explicit_removal_match_the_bridge() {
     let row = map(
         r#"{"interruption_id":"7777777777777777777777777777777777777777777777777777777777777777","thread_id":"11111111-1111-7111-8111-111111111111","thread_enabled":false,"once_words":true}"#,

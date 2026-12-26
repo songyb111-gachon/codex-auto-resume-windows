@@ -16,6 +16,8 @@ use crate::scroll::{Extents, GUTTER, TRACK_MARGIN, TRACK_WIDTH};
 use crate::theme::TextSize;
 use crate::tree::{NodeId, Tree};
 
+mod asked;
+pub(crate) use asked::Asked;
 mod columns;
 mod pairs;
 mod share;
@@ -256,8 +258,7 @@ pub(crate) struct Placed {
 pub(crate) struct Pass<'a> {
     tree: &'a Tree,
     measuring: Measuring<'a>,
-    widths: HashMap<NodeId, (i32, i32)>,
-    heights: HashMap<(NodeId, i32), i32>,
+    asked: Asked,
     pub placed: Vec<(NodeId, Placed)>,
 }
 
@@ -268,8 +269,7 @@ impl<'a> Pass<'a> {
         Pass {
             tree,
             measuring,
-            widths: HashMap::new(),
-            heights: HashMap::new(),
+            asked: Asked::default(),
             placed: Vec::new(),
         }
     }
@@ -291,7 +291,7 @@ impl<'a> Pass<'a> {
 
     /// The narrowest and the ideal width of a node, pads and all, in pixels.
     fn widths(&mut self, id: NodeId) -> (i32, i32) {
-        if let Some(known) = self.widths.get(&id) {
+        if let Some(known) = self.asked.widths.get(&id) {
             return *known;
         }
         let style = *self.tree.style(id);
@@ -341,7 +341,7 @@ impl<'a> Pass<'a> {
         let least = (least + start + end).max(floor);
         let ideal = (ideal + start + end).min(self.ceiling(&style)).max(least);
         let answer = (least, ideal);
-        self.widths.insert(id, answer);
+        self.asked.widths.insert(id, answer);
         answer
     }
 
@@ -431,7 +431,7 @@ impl<'a> Pass<'a> {
 
     /// How tall a node is `width` wide, pads and all.
     pub fn height(&mut self, id: NodeId, width: i32) -> i32 {
-        if let Some(known) = self.heights.get(&(id, width)) {
+        if let Some(known) = self.asked.heights.get(&(id, width)) {
             return *known;
         }
         let style = *self.tree.style(id);
@@ -491,7 +491,7 @@ impl<'a> Pass<'a> {
             Kind::Page | Kind::PageColumns { .. } => self.height_of_all(&children, room),
         };
         let answer = (content + top + bottom).max(self.near(style.least.1));
-        self.heights.insert((id, width), answer);
+        self.asked.heights.insert((id, width), answer);
         answer
     }
 
@@ -673,12 +673,12 @@ impl<'a> Pass<'a> {
     }
 
     /// Everything where it stands: the page as laid out, or its mirror image in a room `room` wide.
-    pub fn finish(self, flow: Flow, room: i32) -> Vec<(NodeId, Placed)> {
+    pub fn finish(self, flow: Flow, room: i32) -> (Vec<(NodeId, Placed)>, Asked) {
         let mut placed = self.placed;
         for (_, each) in &mut placed {
             each.at = flow.place_pixels(each.at, room);
         }
-        placed
+        (placed, self.asked)
     }
 }
 

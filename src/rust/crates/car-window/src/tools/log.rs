@@ -220,6 +220,10 @@ mod tests {
             let m = crate::page::measure(setter, r);
             let mut d = log.build(setter, m, r, skin).unwrap();
             let p = log.parts.unwrap();
+            // One line, and the whole of it shows: checks() finds a box that is lower than its line.
+            let query = d.tree.get::<Editor>(p.query).unwrap();
+            assert_eq!(query.value(), "thread");
+            assert!(!query.field().multiline(), "one line, as in BuildLogs");
             let (said, rows) = lines(
                 &Words {
                     locale,

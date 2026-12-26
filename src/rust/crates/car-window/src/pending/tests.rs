@@ -534,3 +534,32 @@ fn mend_late_status_cannot_replay_the_row_dialog() {
     p.receive(Message::Tick, &d, &mut out);
     assert_eq!(out.len(), 1);
 }
+
+/// WaitsTests.test_the_attempts_cell_keeps_the_count_beside_the_limit.
+#[test]
+fn the_attempts_cell_keeps_the_count_beside_the_limit() {
+    matrix(false, |layout, _, _| {
+        for (fields, said) in [
+            (r#""recovery_attempts":19,"attempt_limit":6"#, "19/6"),
+            (r#""recovery_attempts":3,"attempt_limit":4"#, "3/4"),
+            (r#""recovery_attempts":0,"attempt_limit":null"#, "0"),
+            (r#""recovery_attempts":2"#, "2"),
+        ] {
+            let row =
+                format!(r#"{{"interruption_id":"r","thread_id":"t","code":"scheduled",{fields}}}"#);
+            let row = PendingRow::read(Value::Object(map(&row))).unwrap();
+            let mut d = data("pending");
+            d.snapshot.as_mut().unwrap().pending = Part::Got(vec![row]);
+            let s = mount(layout, &d, &mut Book::default());
+            assert_eq!(list(&s).rows()[0].cells[4], said, "{fields}");
+        }
+    })
+}
+
+/// KeptInStepTests.test_why_it_is_waiting_lists_the_watchers_checks_in_its_order.
+#[test]
+fn the_reasons_are_the_watchers_checks_in_its_order() {
+    use car_machine::vocab_gen::domain_vocabulary::GateName;
+    let checks: Vec<_> = GateName::ALL.iter().map(|g| g.as_str()).collect();
+    assert_eq!(explain::ORDER.to_vec(), checks);
+}

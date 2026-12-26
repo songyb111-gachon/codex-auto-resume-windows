@@ -9,6 +9,8 @@ use crate::measure::padding;
 use crate::paint::Skin;
 use crate::theme::{Role, TextSize, Token};
 
+mod beside;
+
 /// Words on the page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Label {
@@ -20,6 +22,8 @@ pub struct Label {
     surface: bool,
     note_lines: Option<usize>,
     arrival: Option<(f64, f32)>,
+    /// Where the number ends that a quiet word stands beside.
+    beside: Option<usize>,
 }
 
 impl Label {
@@ -33,6 +37,7 @@ impl Label {
             surface: false,
             note_lines: None,
             arrival: None,
+            beside: None,
         }
     }
 
@@ -75,7 +80,8 @@ impl Label {
     }
 
     pub fn set_text(&mut self, text: &str) -> Option<Change> {
-        (self.text != text).then(|| {
+        (self.text != text || self.beside.is_some()).then(|| {
+            self.beside = None;
             text.clone_into(&mut self.text);
             Change::Size
         })
@@ -112,6 +118,9 @@ impl Widget for Label {
     }
 
     fn widths(&self, with: &Measuring<'_>) -> Widths {
+        if let Some(beside) = self.beside_widths(with) {
+            return beside;
+        }
         let style = self.role.style(with.text);
         let whole = with.measure.extent(&self.text, &Setting::line(style));
         let (before, after) = padding(whole.line(), with.scale);
@@ -127,6 +136,9 @@ impl Widget for Label {
     }
 
     fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
+        if let Some(beside) = self.beside_height(with, width) {
+            return beside;
+        }
         let style = self.role.style(with.text);
         let room = if self.surface {
             width
@@ -147,7 +159,9 @@ impl Widget for Label {
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
-        self.paint_at(with, rect, with.skin.colour(self.token), false)
+        if !self.paint_beside(with, rect) {
+            self.paint_at(with, rect, with.skin.colour(self.token), false)
+        }
     }
 }
 

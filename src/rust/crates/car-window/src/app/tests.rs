@@ -479,12 +479,16 @@ fn a_six_line_note_is_announced_in_full() {
 mod hidden_scene;
 #[path = "keys_tests.rs"]
 mod keys;
+#[path = "looks_tests.rs"]
+mod looks;
 #[path = "pill_tests.rs"]
 mod pill;
 #[path = "reader_tests.rs"]
 mod reader;
 #[path = "save_tests.rs"]
 mod save;
+#[path = "steady_tests.rs"]
+mod steady;
 fn with_settings_scene(run: impl FnOnce(&mut super::Surface<'_>, &mut super::Scene, &mut Data)) {
     let drawing = Drawing::new().unwrap();
     let clock = std::rc::Rc::new(Clock::new(Motion::Nothing));

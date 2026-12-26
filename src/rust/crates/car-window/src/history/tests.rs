@@ -441,3 +441,58 @@ fn wrapped_drop_has_one_provider_per_choice_and_keeps_the_same_key() {
         assert_eq!(nodes.iter().filter(|n| n.key == id.key()).count(), 1);
     })
 }
+
+/// LayoutAuditTests.test_historys_thread_button_follows_its_row_while_history_is_hidden.
+#[test]
+fn the_thread_button_follows_its_row_while_history_is_hidden() {
+    matrix(false, |layout, _, _| {
+        let snapshot = |on: bool| {
+            let row = map(&format!(
+                r#"{{"interruption_id":"r","thread_id":"t","code":"recovered","detected_at":1799999000,"thread_enabled":{on}}}"#
+            ));
+            Part::Got(vec![PendingRow::read(Value::Object(row)).unwrap()])
+        };
+        let shown = |s: &crate::header::Shell| {
+            let id = s.nodes.id("history.thread").unwrap();
+            let mut found = false;
+            s.tree.walk(|n| found |= n.id == id);
+            assert_eq!(found, s.nodes.stops.contains(&id));
+            found
+        };
+        let mut d = data("history");
+        d.snapshot.as_mut().unwrap().history = snapshot(false);
+        d.snapshot_revision += 1;
+        let mut b = Book::default();
+        let mut s = mount(layout, &d, &mut b);
+        let id = s.nodes.id(LIST).unwrap();
+        let v = view(&mut s, &d, layout);
+        let at = crate::actions::table::at(&v, id);
+        v.tree.change::<car_ui::list::List>(id, |l| {
+            crate::actions::table::select(l, at, Some("r"));
+            Some(car_ui::tree::Change::Look)
+        });
+        b.update(&mut view(&mut s, &d, layout));
+        assert_eq!(list(&s).selected().unwrap().key, "r");
+        assert!(shown(&s), "offered for a conversation that is off");
+        d.page = "overview".into();
+        let _ = mount(layout, &d, &mut b);
+        d.snapshot.as_mut().unwrap().history = snapshot(true);
+        d.snapshot_revision += 1;
+        let _ = mount(layout, &d, &mut b);
+        d.page = "history".into();
+        let mut s = mount(layout, &d, &mut b);
+        assert_eq!(
+            list(&s).selected().unwrap().key,
+            "r",
+            "the row stays chosen"
+        );
+        assert!(!shown(&s), "it was turned on meanwhile");
+        // And while the page is looked at.
+        for on in [false, true] {
+            d.snapshot.as_mut().unwrap().history = snapshot(on);
+            d.snapshot_revision += 1;
+            b.update(&mut view(&mut s, &d, layout));
+            assert_eq!(shown(&s), !on);
+        }
+    })
+}

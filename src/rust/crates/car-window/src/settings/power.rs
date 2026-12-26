@@ -267,7 +267,8 @@ impl Power {
         v.tree.set_style(logs, Style::default().place(Place::Start));
         help(v, p, "power.help");
     }
-    /// The switch waits for the action in flight, as SetBusy has it; nothing else of the card does.
+    /// The switch stands where the person's yes or a turning off put it, until the bridge has answered. It waits for the
+    /// action in flight, as SetBusy has it; nothing else of the card does.
     pub fn follow(&self, v: &mut View<'_>, id: Id) {
         let ability = if !self.can_switch() {
             Ability::Off
@@ -276,8 +277,11 @@ impl Power {
         } else {
             Ability::Ready
         };
-        v.tree
-            .change::<PowerSwitch>(id, |s| s.control.0.set_ability(v.clock, ability))
+        let on = self.pending.unwrap_or_else(|| self.armed());
+        v.tree.change::<PowerSwitch>(id, |s| {
+            let moved = s.control.0.set_on(v.clock, on);
+            s.control.0.set_ability(v.clock, ability).or(moved)
+        })
     }
     pub fn press(&mut self, w: &Words<'_>, out: &mut Vec<Effect>) {
         if w.data.busy.waiting() || !self.can_switch() || self.confirming.is_some() {

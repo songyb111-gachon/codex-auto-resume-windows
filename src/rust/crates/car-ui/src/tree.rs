@@ -1,8 +1,8 @@
 //! The retained tree of a window (WINDOW-DESIGN.md 3.4): what is in what, where each thing stands, and which parts of
 //! the surface have to be drawn again.
 //!
-//! A change says what it is: [`Change::Look`] marks the thing's own rectangle, [`Change::Size`] asks for a layout, and
-//! after that only what moved or changed its size is marked. A page that scrolls moves what it holds and marks itself;
+//! A change says what it is: [`Change::Look`] marks the thing's own rectangle, [`Change::Size`] asks for a layout if
+//! the thing measures otherwise than it did, and after that only what moved or changed its size is marked. A page that scrolls moves what it holds and marks itself;
 //! nothing is measured again. A new theme, design or day is a look of everything; a new language, text size or screen
 //! scale is a size of everything. What asked the clock for another frame while it was drawn is marked for that frame
 //! by the tree itself: a widget that moves has nothing to do for it.
@@ -15,11 +15,12 @@ use car_platform::ui::text::Typesetter;
 use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::clock::Clock;
-use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
+use crate::layout::{Asked, Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
 use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
 use crate::theme::TextSize;
 
+mod arrange;
 mod label;
 mod move_child;
 pub use label::Label;
@@ -173,6 +174,10 @@ pub struct Tree {
     root: NodeId,
     room: Room,
     stale: bool,
+    /// What may measure otherwise since the last layout, and what that one was told.
+    resized: Vec<NodeId>,
+    asked: Asked,
+    laid: usize,
     dirty: Vec<Rect>,
     /// Why some of it could not be measured: the next [`Tree::paint`] says so.
     failed: Option<DrawError>,
@@ -196,6 +201,9 @@ impl Tree {
                 flow: Flow::default(),
             },
             stale: true,
+            resized: Vec::new(),
+            asked: Asked::default(),
+            laid: 0,
             dirty: Vec::new(),
             failed: None,
         }
@@ -324,7 +332,9 @@ impl Tree {
         } else {
             self.mark(id);
         }
-        self.stale |= change == Change::Size;
+        if change == Change::Size && !self.resized.contains(&id) {
+            self.resized.push(id);
+        }
     }
 
     /// Everything changed: the theme, or the language and with it every size.
@@ -408,78 +418,6 @@ impl Tree {
     /// A part of the surface has to be drawn again, whatever stands there: what a covering window left.
     pub fn mark_area(&mut self, area: Rect) {
         self.dirty.push(area);
-    }
-
-    /// Whether [`Tree::arrange`] has something to do for `room`.
-    pub fn is_stale(&self, room: Room) -> bool {
-        self.stale || self.room != room || self.backdrop.as_ref().is_some_and(|b| b.stale(self))
-    }
-
-    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was. Where something
-    /// could not be measured it is laid out without it, is stale still, and the frame drawn of it answers the error.
-    pub fn arrange(&mut self, room: Room, measuring: Measuring<'_>) {
-        if !self.is_stale(room) {
-            return;
-        }
-        self.arrange_slots(room, measuring, &[]);
-    }
-
-    /// Natural height at a supplied device width, for the page audit and width-sensitive columns.
-    pub fn needed(&self, id: NodeId, width: i32, measuring: Measuring<'_>) -> i32 {
-        Pass::new(self, measuring).height(id, width)
-    }
-
-    /// Arrange a window whose chrome already supplied exact pixel rectangles.
-    /// A leaf container leaves placement of its children to these slots.
-    /// Give each such child once, in logical coordinates before mirroring.
-    /// Each assigned subtree still goes through the normal layout pass.
-    pub fn arrange_slots(
-        &mut self,
-        room: Room,
-        measuring: Measuring<'_>,
-        slots: &[(NodeId, Pixels)],
-    ) {
-        let another = self.room != room;
-        self.room = room;
-        let mut pass = Pass::new(
-            self,
-            Measuring {
-                scale: room.scale,
-                ..measuring
-            },
-        );
-        pass.place(self.root, Pixels::new(0, 0, room.width, room.height));
-        for &(id, at) in slots {
-            if self.holds(id) {
-                pass.place(id, at);
-            }
-        }
-        for (id, placed) in pass.finish(room.flow, room.width) {
-            let Some(node) = self.node_mut(id) else {
-                continue;
-            };
-            let moved = node.placed != placed;
-            if let (Some(page), Some(extents)) = (&mut node.page, placed.page) {
-                page.set_extents(extents, room.scale);
-            }
-            if moved {
-                self.mark(id);
-                if let Some(node) = self.node_mut(id) {
-                    node.placed = placed;
-                }
-                self.mark(id);
-            }
-        }
-        if another {
-            self.dirty = vec![self.whole()];
-        }
-        self.failed = measuring.measure.take_failed();
-        self.stale = self.failed.is_some();
-    }
-
-    /// How tall all of it is `width` pixels wide: how large a surface that fits what it holds is made.
-    pub fn tall(&self, width: i32, measuring: Measuring<'_>) -> i32 {
-        Pass::new(self, measuring).height(self.root, width)
     }
 
     pub fn page(&self, id: NodeId) -> Option<&Scroller> {

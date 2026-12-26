@@ -220,6 +220,62 @@ fn a_window_opened_again_goes_on_from_where_it_was() {
     assert!(!same(1, 2), "and the button cools");
 }
 
+/// High contrast is this machine's own colours, asked of Windows by the window alone: no picture is made in them.
+#[test]
+fn no_job_is_drawn_in_high_contrast() {
+    let folder = Folder::new("contrast");
+    let path = folder.at("job.json");
+    let job = |theme: &str| {
+        let frames = json!([{"index": 0, "moment": 0}]);
+        json!({"out": folder.at("out"), "theme": theme, "design": "soft", "scale": 1.0, "text": 1.0,
+               "forms": {}, "frames": frames})
+    };
+    for (theme, code) in [("contrast", 2), ("system", 2), ("dark", 0)] {
+        fs::write(&path, job(theme).to_string()).unwrap();
+        assert_eq!(
+            window::run(&path, &mut pages::Pages::default()),
+            code,
+            "{theme}"
+        );
+    }
+}
+
+#[test]
+fn the_lights_moment_is_the_frames_own() {
+    let folder = Folder::new("light");
+    let (code, _) = asked(
+        &folder,
+        json!([
+            {"index": 0, "moment": 500, "light": 0},
+            {"index": 1, "moment": 500, "light": 2200},
+            {"index": 2, "moment": 500, "light": 0},
+        ]),
+    );
+    assert_eq!(code, 0);
+    let read = window::read_frames(&folder.at("out")).unwrap();
+    assert!(
+        read[0].1 == read[2].1,
+        "the same moment is the same picture"
+    );
+    let differ: Vec<usize> = read[0]
+        .1
+        .bytes
+        .iter()
+        .zip(&read[1].1.bytes)
+        .enumerate()
+        .filter_map(|(at, (a, b))| (a != b).then_some(at / 4))
+        .collect();
+    let wide = read[0].1.width as usize;
+    assert!(!differ.is_empty(), "the light stood still");
+    let columns = differ.iter().map(|at| at % wide);
+    let (from, to) = (columns.clone().min().unwrap(), columns.max().unwrap());
+    let (top, bottom) = (differ[0] / wide, differ[differ.len() - 1] / wide);
+    assert!(
+        to - from < 60 && bottom - top < 60,
+        "only the light: {from}-{to} {top}-{bottom}"
+    );
+}
+
 #[test]
 fn larger_text_is_a_larger_window_like_a_denser_screen() {
     let drawn = |name: &str, scale, text| {
