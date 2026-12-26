@@ -194,6 +194,7 @@ impl Host {
                 let mut events = std::mem::take(&mut mail.borrow_mut().0);
                 session.with_window(|w| events.extend(floats.events(w, w.dpi().scale())));
                 for event in events {
+                    faults::heard(&event);
                     let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
                     if let Some(edit) = editing
                         && !session.checking()

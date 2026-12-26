@@ -15,6 +15,7 @@ mod fleet;
 mod frame;
 mod input;
 mod keep_on;
+mod kept;
 mod meter;
 mod model;
 mod remote;
@@ -56,6 +57,7 @@ pub struct Advanced {
     capability: RefCell<Option<String>>,
     chat: RefCell<Option<String>>,
     words: RefCell<model::Catalog>,
+    kept: kept::Kept,
     early: RefCell<Option<Map>>,
     asked: std::cell::Cell<bool>,
     feed: std::rc::Rc<std::cell::Cell<bool>>,
@@ -123,6 +125,19 @@ impl WindowPlug for Advanced {
     fn catalog(&self) -> Option<Map> {
         let c = self.words.borrow();
         (!c.words.is_empty()).then(|| c.words.clone())
+    }
+    fn opens(&self, root: &std::path::Path) {
+        self.kept.opens(root)
+    }
+    fn kept_catalog(&self, locale: &str) -> Option<Map> {
+        self.kept.read(locale)
+    }
+    fn keep_catalog(&self, locale: &str, words: &Map) {
+        self.kept.write(locale, words)
+    }
+    fn forget_catalog(&self) {
+        self.words.borrow_mut().words.clear();
+        self.lists.shared.borrow_mut().c.words.clear();
     }
     fn snapshot(&self, data: Option<&car_surface::wire::Dashboard>) {
         self.applied(data);

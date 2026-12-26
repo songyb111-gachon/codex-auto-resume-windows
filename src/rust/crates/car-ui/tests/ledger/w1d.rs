@@ -134,7 +134,6 @@ fn dialog_title_row_and_card_geometry_stay_aligned_across_scales() {
                     },
                     "Cancel every scheduled recovery?",
                 ),
-                ("wait", Answer::Wait, "Checking for updates..."),
                 (
                     "page",
                     Answer::Page {

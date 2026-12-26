@@ -12,7 +12,7 @@ pub fn word(locale: &str, key: &str) -> String {
     l10n::text(key, locale, &[]).unwrap_or_default()
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hero {
     pub headline: String,
     pub detail: String,
@@ -103,6 +103,14 @@ fn activity(status: &StatusSnapshot, rows: &[PendingRow], count: i64, now: f64) 
     }
 }
 
+/// DashboardActions.BusyLight: the light while the window is at work. One that is true whatever it does stays.
+pub(crate) fn working(light: State) -> State {
+    match light {
+        State::Idle | State::Attention => light,
+        _ => State::Checking,
+    }
+}
+
 pub fn release(version: &str) -> &str {
     version
         .split_once('-')
@@ -181,10 +189,8 @@ pub fn taskbar(data: &Data, now: f64) -> State {
 impl Hero {
     pub fn read(locale: &str, data: &Data, now: f64) -> Self {
         let mut hero = Self::status(locale, data, now);
-        if (data.busy.waiting() || data.busy.reading_card())
-            && !matches!(hero.light, State::Idle | State::Attention)
-        {
-            hero.light = State::Checking;
+        if data.busy.waiting() || data.busy.reading_card() {
+            hero.light = working(hero.light);
         }
         if data.start_hold {
             hero.headline = data.word(locale, "start.working");

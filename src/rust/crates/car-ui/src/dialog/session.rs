@@ -16,14 +16,12 @@ pub(super) enum Action {
     OwnerClosed,
     Lost,
     ReceiverGone,
-    Complete,
     Accept,
     Child,
     Return,
 }
 #[derive(Clone, Copy, Default, Debug)]
 pub(super) struct State {
-    pub wait: bool,
     pub hidden: bool,
     pub visible: bool,
     pub ended: bool,
@@ -47,13 +45,11 @@ impl State {
             VeilFailed => self.bare = true,
             Child => self.child = true,
             Return => self.child = false,
-            Close | Accept if self.wait || self.child => return None,
-            Complete if !self.wait => return None,
+            Close | Accept if self.child => return None,
             _ => {
                 self.ended = true;
                 self.visible = false;
                 return Some(match e {
-                    Complete => Outcome::Done,
                     Accept => Outcome::Accept,
                     _ => Outcome::Cancel,
                 });
@@ -113,7 +109,6 @@ impl Session {
     ) -> Drawn<Rc<Self>> {
         let pair = Rc::new(question.windows(owner, receiver, work, theme)?);
         let state = State {
-            wait: question.progress.is_some(),
             hidden: owner.stance() == Stance::Minimised,
             ..Default::default()
         };
@@ -284,18 +279,7 @@ impl Session {
             self.send(match out {
                 Outcome::Accept => Action::Accept,
                 Outcome::Cancel => Action::Close,
-                Outcome::Done => Action::Complete,
             })
-        }
-    }
-    pub fn advance(&self, ticket: Ticket, fraction: f64) {
-        if ticket == self.ticket
-            && self
-                .with_dialog(|d| d.advance(&self.clock, fraction))
-                .flatten()
-                == Some(Outcome::Done)
-        {
-            self.send(Action::Complete)
         }
     }
     pub fn checked(&self) -> Option<bool> {

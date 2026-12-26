@@ -21,6 +21,7 @@ struct Plug {
     words: RefCell<Option<Map>>,
     report: Rc<Cell<bool>>,
     asked: Cell<bool>,
+    kept: RefCell<Option<Map>>,
 }
 impl WindowPlug for Plug {
     fn pages(&self) -> &[PageSpec] {
@@ -31,6 +32,16 @@ impl WindowPlug for Plug {
     }
     fn adopt_catalog(&self, _: &str, w: &Map) {
         self.words.replace(Some(w.clone()));
+    }
+    fn kept_catalog(&self, locale: &str) -> Option<Map> {
+        assert_eq!(locale, "en");
+        self.kept.borrow().clone()
+    }
+    fn keep_catalog(&self, _: &str, w: &Map) {
+        self.kept.replace(Some(w.clone()));
+    }
+    fn forget_catalog(&self) {
+        self.words.replace(None);
     }
     fn tab_text(&self, key: &str) -> Option<String> {
         (key == SPEC.tab).then(|| {
@@ -301,4 +312,68 @@ fn held_tabs_reserve_their_row_without_a_focus_stop_and_cards_keep_their_hosts()
             diag.nodes.extension
         );
     });
+}
+
+/// AdvancedFirstFrameTests: the first start keeps the words it is answered, and the next has its tab in the first frame.
+#[test]
+fn the_tab_is_in_the_first_frame_with_the_last_answers_words() {
+    matrix(false, |l, _, _| {
+        let caption = |shell: &crate::header::Shell| {
+            let tab = shell.tabs.get(6)?;
+            let tab = shell.tree.get::<Spoken<car_ui::controls::tab::Tab>>(*tab)?;
+            Some(tab.0.name().to_owned())
+        };
+        let first = Plug::default();
+        let mut b = Book::default();
+        let mut d = data("overview");
+        let hero = Hero::read("en", &d, d.now);
+        b.start_edition(&first, "overview", &mut d, "en");
+        assert_eq!(caption(&l.mount(&d, &hero, &first, &mut b)), None);
+        b.words(&first, &mut d, "en", answer(), 0);
+        let kept = first
+            .kept
+            .borrow()
+            .clone()
+            .expect("kept for the next window");
+        for (requested, fails) in [
+            ("overview", false),
+            ("extra", false),
+            ("overview", true),
+            ("extra", true),
+        ] {
+            let p = Plug::default();
+            p.kept
+                .replace(Some(Map::from_iter([("page.nav".into(), "Kept".into())])));
+            let mut b = Book::default();
+            let mut d = data("overview");
+            // A window asked to open on the page opens on the Overview, and goes there with this start's own answer.
+            assert_eq!(b.start_edition(&p, requested, &mut d, "en"), "overview");
+            let calls = d.drain();
+            assert_eq!(calls.len(), 1, "the edition is asked all the same");
+            assert_eq!(calls[0].1.command, "advanced-words");
+            let shell = l.mount(&d, &hero, &p, &mut b);
+            assert_eq!(caption(&shell).as_deref(), Some("Kept"));
+            assert!(!b.settled());
+            if fails {
+                // A person went there meanwhile.
+                d.show("extra", 0);
+                b.words(&p, &mut d, "en", Err(crate::bridge::Error::Lost), 0);
+                assert!(b.rebuild);
+                assert_eq!(d.page, "overview");
+                assert_eq!(caption(&l.mount(&d, &hero, &p, &mut b)), None);
+                d.drain();
+                d.snapshot_revision += 1;
+                b.edition_turn(&p, &mut d, "en");
+                assert_eq!(d.drain()[0].1.command, "advanced-words", "asked again");
+            }
+            b.words(&p, &mut d, "en", answer(), 0);
+            assert!(b.settled());
+            assert_eq!(d.page, requested);
+            assert_eq!(p.kept.borrow().as_ref(), Some(&kept));
+            assert_eq!(
+                caption(&l.mount(&d, &hero, &p, &mut b)),
+                p.tab_text(SPEC.tab)
+            );
+        }
+    })
 }

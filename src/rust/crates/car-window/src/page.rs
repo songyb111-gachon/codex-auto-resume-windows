@@ -2,6 +2,7 @@
 use crate::{
     bridge::{Answer, Call},
     data::{Data, Read},
+    faults::guard,
     header::Shell,
     pages::PageSpec,
     plug::WindowPlug,
@@ -322,8 +323,10 @@ impl Book {
         }
         self.owners.clear();
         let page = self.page(spec);
-        page.build(v);
-        page.update(v);
+        guard(|| {
+            page.build(v);
+            page.update(v);
+        });
         use crate::plug::ListKind;
         let extra = match spec.name {
             "overview" if self.tabs_ready() => v.plug.overview_cards(),
@@ -337,8 +340,8 @@ impl Book {
             v.host = host;
             let from = v.nodes.named.len();
             let p = self.page(e);
-            p.build(v);
-            self.update_extension(e.name, v);
+            guard(|| p.build(v));
+            guard(|| self.update_extension(e.name, v));
             if spec.name == "overview" {
                 edition::place_facts(v);
             }
@@ -412,12 +415,12 @@ impl Book {
     }
     pub fn update(&mut self, v: &mut View<'_>) {
         if let Some(p) = self.current.and_then(|name| self.pages.get_mut(name)) {
-            p.update(v)
+            guard(|| p.update(v));
         }
         if let Some((key, host)) = self.extension {
             let original = v.host;
             v.host = host;
-            self.update_extension(key, v);
+            guard(|| self.update_extension(key, v));
             v.host = original;
         }
     }
@@ -470,7 +473,7 @@ impl Book {
     ) {
         let mut effects = vec![];
         if let Some(p) = self.pages.get_mut(page) {
-            p.dialog(key, session, event, d, &mut effects)
+            guard(|| p.dialog(key, session, event, d, &mut effects));
         }
         self.effects.extend(effects.into_iter().map(|e| (page, e)));
     }
@@ -575,7 +578,8 @@ impl Book {
     pub fn deliver(&mut self, k: Key, m: Message, d: &Data) {
         if let Some(p) = self.pages.get_mut(k) {
             let mut out = Vec::new();
-            p.receive(m, d, &mut out);
+            // What it asked for before it failed is done all the same.
+            guard(|| p.receive(m, d, &mut out));
             self.effects.extend(out.into_iter().map(|e| (k, e)));
         }
     }

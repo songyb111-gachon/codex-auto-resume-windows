@@ -425,3 +425,62 @@ fn ledger_page_editor_returns_only_to_the_asked_field() {
         );
     }
 }
+
+/// UiFaults: what a page fails at ends there. What it had asked for by then is done, and the pages beside it go on.
+#[test]
+fn a_page_that_fails_leaves_the_rest_of_the_window_alive() {
+    use crate::faults::{self, tests::Home};
+    struct Fails;
+    impl Page for Fails {
+        fn build(&mut self, _: &mut View<'_>) {
+            panic!("built")
+        }
+        fn update(&mut self, _: &mut View<'_>) {
+            panic!("updated")
+        }
+        fn receive(&mut self, _: Message, _: &Data, out: &mut Vec<Effect>) {
+            out.push(Effect::Enabled(true));
+            panic!("received")
+        }
+    }
+    struct Lives;
+    impl Page for Lives {
+        fn build(&mut self, _: &mut View<'_>) {}
+        fn receive(&mut self, _: Message, _: &Data, out: &mut Vec<Effect>) {
+            out.push(Effect::Show("history"));
+        }
+    }
+    let home = Home::new();
+    faults::watch();
+    faults::follow(&home.0);
+    let spec = |name, create| PageSpec {
+        name,
+        tab: "",
+        create,
+    };
+    let mut book = Book::default();
+    let mut data = crate::actions::tests::data("overview");
+    book.page(spec("fails", || Box::new(Fails)));
+    book.page(spec("lives", || Box::new(Lives)));
+    book.deliver("fails", Message::Tick, &data);
+    book.deliver("lives", Message::Tick, &data);
+    book.flush(&mut data, 0);
+    assert_eq!(data.enabled, Some(true));
+    assert_eq!(data.page, "history");
+    // A whole window with a page that cannot even be built: its header and its tabs stand all the same.
+    crate::actions::tests::matrix(false, |layout, _, _| {
+        let mut book = Book::default();
+        book.pages.insert("overview", Box::new(Fails));
+        let data = crate::actions::tests::data("overview");
+        let hero = crate::hero::Hero::read("en", &data, data.now);
+        let shell = layout.mount(&data, &hero, &crate::plug::NoPlug, &mut book);
+        assert_eq!(shell.tabs.len(), 6);
+        assert!(shell.tree.pixels(shell.tabs[5]).w > 0);
+    });
+    let written = home.written();
+    let said: Vec<_> = written
+        .lines()
+        .filter(|line| !line.starts_with("the window") && !line.starts_with(' '))
+        .collect();
+    assert_eq!(said, ["received", "built"]);
+}

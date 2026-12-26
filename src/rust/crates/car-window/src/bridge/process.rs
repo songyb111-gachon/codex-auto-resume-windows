@@ -11,6 +11,7 @@ use std::{
 };
 
 pub struct Process {
+    root: PathBuf,
     core: PathBuf,
     child: Option<Child>,
     input: Option<mpsc::Sender<String>>,
@@ -20,6 +21,7 @@ pub struct Process {
 impl Process {
     pub fn new(root: &Path) -> Self {
         Self {
+            root: root.to_owned(),
             core: crate::start::core(root),
             child: None,
             input: None,
@@ -131,10 +133,12 @@ impl Transport for Process {
         }
     }
 
-    fn note(&mut self, command: &str, what: &str, ms: u64) {
-        eprintln!(
-            "the helper (bridge serve) {what} ({command}, {:.1} s)",
-            ms as f64 / 1000.
+    fn note(&mut self, command: Option<&str>, what: &str, ms: Option<u64>) {
+        let command = command.unwrap_or("between two requests");
+        let time = ms.map_or_else(String::new, |ms| format!(", {:.1} s", ms as f64 / 1000.));
+        crate::faults::trace(
+            &self.root,
+            &format!("the helper (bridge serve) {what} ({command}{time})"),
         );
     }
 }
