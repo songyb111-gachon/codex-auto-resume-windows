@@ -120,8 +120,14 @@ fn begin(args: &[String], plug: &dyn WindowPlug) -> i32 {
     }
 }
 
+/// What everything is drawn at: the monitor's own scale times the reader's text size.
+pub(super) fn drawn_at(monitor: Dpi, text: f32) -> Dpi {
+    Dpi::new((monitor.dots() as f32 * text).round() as u32)
+}
+
 pub(super) fn initial_data(
     client: &Client,
+    wait: Duration,
 ) -> Drawn<(Data, Drawing, String, mpsc::Receiver<Answer>)> {
     let mut data = Data::new();
     data.now = seconds();
@@ -132,7 +138,7 @@ pub(super) fn initial_data(
         });
     }
     let drawing = Drawing::new()?;
-    if let Ok(answer) = rx.recv_timeout(Duration::from_secs(5)) {
+    if let Ok(answer) = rx.recv_timeout(wait) {
         data.complete(Read::Strings, answer, 0)
     }
     let locale = data
@@ -142,4 +148,92 @@ pub(super) fn initial_data(
         .unwrap_or("en")
         .to_owned();
     Ok((data, drawing, locale, rx))
+}
+
+#[cfg(test)]
+mod tests {
+    //! tests/test_gui_v0620_audit.py.
+    use super::*;
+    use crate::bridge::{Call, Error, Lines, Transport};
+    use std::sync::{Arc, atomic::AtomicBool};
+
+    /// A helper that takes every request and answers none until it is told to.
+    struct Silent {
+        lines: Option<Lines>,
+        held: mpsc::Sender<(Lines, String)>,
+    }
+    impl Transport for Silent {
+        fn open(&mut self, lines: Lines) -> Result<(), Error> {
+            self.lines = Some(lines);
+            Ok(())
+        }
+        fn write(&mut self, line: String) -> Result<(), Error> {
+            let lines = self.lines.take().ok_or(Error::Lost)?;
+            self.held.send((lines, line)).map_err(|_| Error::Lost)
+        }
+        fn close(&mut self, _: bool) {}
+        fn once(
+            &mut self,
+            _: Call,
+            _: Duration,
+            _: Arc<AtomicBool>,
+            done: Box<dyn FnOnce(Answer) + Send>,
+        ) {
+            done(Err(Error::Lost))
+        }
+    }
+    #[test]
+    fn a_window_whose_words_do_not_come_opens_in_english_and_takes_them_later() {
+        let (held, asked) = mpsc::channel();
+        let client = Client::start(Silent { lines: None, held }).unwrap();
+        let start = Instant::now();
+        let wait = Duration::from_millis(200);
+        let (data, _, locale, rx) = initial_data(&client, wait).unwrap();
+        assert!(start.elapsed() >= wait && start.elapsed() < Duration::from_secs(30));
+        assert_eq!(locale, "en");
+        assert!(data.words.is_none() && rx.try_recv().is_err());
+        assert_eq!(
+            data.word("en", "action.save"),
+            crate::hero::word("en", "action.save")
+        );
+        // The answer is still waited for: what comes late reaches the window's loop.
+        let (lines, request) = asked.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(request.contains("strings"));
+        let request = car_machine::json::from_str(&request).unwrap();
+        let id = crate::display::number(&request.into_object().unwrap(), "id");
+        lines.post(Ok(format!(r#"{{"id":{id},"reply":{{"ok":true}}}}"#)));
+        assert!(rx.recv_timeout(Duration::from_secs(5)).unwrap().is_ok());
+    }
+
+    #[test]
+    fn it_opens_where_it_was_or_in_the_middle_of_the_pointers_monitor() {
+        let work = Pixels::new(1920, 40, 1600, 860);
+        let ask = |bounds| Request {
+            bounds,
+            ..Request::default()
+        };
+        let at = opening(work, Dpi::PLAIN, &ask(None));
+        assert_eq!((at.w, at.h), (1000, 618));
+        assert!((2 * at.x + at.w - (2 * work.x + work.w)).abs() <= 1);
+        assert!((2 * at.y + at.h - (2 * work.y + work.h)).abs() <= 1);
+        let was = Pixels::new(1990, 90, 1100, 700);
+        assert_eq!(opening(work, Dpi::PLAIN, &ask(Some(was))), was);
+    }
+
+    #[test]
+    fn it_is_drawn_at_its_monitors_scale_times_the_text_size() {
+        let work = Pixels::new(0, 0, 7680, 4320);
+        let dpi = drawn_at(Dpi::new(192), 1.5);
+        assert_eq!(dpi.scale(), 3.);
+        let at = opening(work, dpi, &Request::default());
+        assert_eq!((at.w, at.h), (3000, 1854));
+        // No smaller than its least at that scale, whatever it is asked for.
+        let small = Request {
+            bounds: Some(Pixels::new(10, 10, 100, 100)),
+            ..Request::default()
+        };
+        let at = opening(work, dpi, &small);
+        assert_eq!((at.w, at.h), (2400, 1260));
+        assert_eq!(drawn_at(Dpi::new(144), 1.), Dpi::new(144));
+    }
 }

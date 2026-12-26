@@ -9,6 +9,8 @@ pub mod compat;
 pub mod data;
 pub mod day;
 pub mod display;
+#[cfg(test)]
+mod drawn;
 mod faults;
 pub mod header;
 pub mod hero;

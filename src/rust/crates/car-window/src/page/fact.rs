@@ -62,3 +62,39 @@ impl Widget for Fact {
         }
     }
 }
+
+// tests/test_gui_skeleton.py: SkeletonProbeTests.
+#[test]
+fn a_value_is_as_wide_as_its_bar_while_it_waits_and_as_its_words_after() {
+    use car_platform::ui::{
+        Drawing,
+        text::{Reading, Typesetter},
+    };
+    use car_ui::{
+        clock::{Clock, Motion},
+        theme::{Role, Token},
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let m = Measuring {
+        measure: &setter,
+        scale: 1.,
+        text: Default::default(),
+    };
+    let clock = Clock::new(Motion::All);
+    let words = || Label::new("On", Role::Body, Token::Ink);
+    let fact = Fact {
+        label: words(),
+        wait: Default::default(),
+        width: 120.,
+    };
+    fact.wait.borrow_mut().owner(&clock, true);
+    fact.wait.borrow_mut().begin(&clock);
+    let (waiting, height) = (fact.widths(&m), fact.height(&m, 120.));
+    assert_eq!((waiting.least, waiting.ideal), (0., 120.));
+    fact.wait.borrow_mut().end(&clock);
+    let own = words().widths(&m);
+    let after = fact.widths(&m);
+    assert_eq!((after.least, after.ideal), (own.least, own.ideal));
+    assert!(after.ideal < 120. && fact.height(&m, 120.) == height);
+}

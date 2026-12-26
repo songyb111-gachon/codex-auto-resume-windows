@@ -38,8 +38,13 @@ impl Process {
         } else {
             args.push("serve".into())
         }
-        Spawn::new(args).with_streams(Stream::Piped, Stream::Piped, Stream::Null)
+        streams(Spawn::new(args))
     }
+}
+
+/// What it says of its own goes nowhere: a pipe nobody reads would stop it once it is full.
+fn streams(program: Spawn) -> Spawn {
+    program.with_streams(Stream::Piped, Stream::Piped, Stream::Null)
 }
 
 fn worker(name: &str, body: impl FnOnce() + Send + 'static) -> Result<(), Error> {
@@ -312,8 +317,11 @@ mod lifetime {
             "--nocapture",
         ])
         .with_env(env)
-        .with_flags(flags)
-        .with_streams(
+        .with_flags(flags);
+        if role == "flood" {
+            return SystemStarter.start_listed(&streams(program)).unwrap();
+        }
+        let program = program.with_streams(
             Stream::Piped,
             if flags == 0 {
                 Stream::Null
@@ -339,6 +347,15 @@ mod lifetime {
             return;
         };
         let role = std::env::var("CAR_WINDOW_ROLE").unwrap();
+        if role == "flood" {
+            // More than a pipe holds, before a byte of the argument is read.
+            let mut said = std::io::stderr().lock();
+            said.write_all(&[b'x'; 400_000]).unwrap();
+            let mut argument = Vec::new();
+            std::io::stdin().read_to_end(&mut argument).unwrap();
+            fs::write(dir.join(role), argument.len().to_string()).unwrap();
+            return;
+        }
         if role.starts_with("helper") {
             for (name, role) in [
                 ("CodexAutoResume.exe", "host"),
@@ -415,5 +432,24 @@ mod lifetime {
                 _ => assert!(matches!(result, Err(Error::Unreadable))),
             }
         }
+    }
+
+    // tests/test_gui_v0620_audit.py: BuiltTests.
+    #[test]
+    fn a_child_that_floods_what_it_says_before_reading_its_argument_still_answers() {
+        let dir = std::env::temp_dir().join(format!("car-window-flood-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::copy(std::env::current_exe().unwrap(), dir.join("helper.exe")).unwrap();
+        let mut child = launch(&dir, "helper.exe", "flood", job::CREATE_SUSPENDED);
+        job::resume_bridge(&mut child).unwrap();
+        let stop = AtomicBool::new(false);
+        let argument = "a".repeat(200_000);
+        let limit = Duration::from_secs(60);
+        let answer = finish(child, argument, limit, &stop, Instant::now());
+        let read = fs::read_to_string(dir.join("flood"));
+        fs::remove_dir_all(&dir).unwrap();
+        // The test harness' own lines are no envelope: that they were read to their end is the answer.
+        assert!(matches!(answer, Err(Error::Unreadable)), "{answer:?}");
+        assert_eq!(read.unwrap(), "200000");
     }
 }

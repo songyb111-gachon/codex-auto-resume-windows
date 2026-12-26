@@ -85,7 +85,7 @@ fn open(
         Preferences::read(root, &request, monitor, &WinRegistry::current_user())
     };
     let factor = prefs.text.factor();
-    let dpi = Dpi::new((monitor.dpi.dots() as f32 * factor).round() as u32);
+    let dpi = drawn_at(monitor.dpi, factor);
     let mut at = opening(monitor.work, dpi, &request);
     let (client, mut probe) = match sample {
         Some((client, p)) => {
@@ -100,7 +100,7 @@ fn open(
             (client, None)
         }
     };
-    let (mut data, drawing, locale, rx) = initial_data(&client)?;
+    let (mut data, drawing, locale, rx) = initial_data(&client, Duration::from_secs(5))?;
     let flow = Flow::of(&locale);
     let reading = if flow == Flow::RightToLeft {
         Reading::RightToLeft

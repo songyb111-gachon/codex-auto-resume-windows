@@ -50,6 +50,26 @@ pub fn draw_at(_canvas: &Canvas, paint: &Paint<'_, '_>, plan: &Plan, item: &Valu
     }
     .draw(paint, look, ms, r, radius)
 }
+// tests/test_host_days_scene.py: a light stands in a glow of its own, and with no light there is a flat disc and no more.
+#[test]
+fn a_days_moon_and_sun_glow_and_nothing_else_is_seen_through() {
+    let mut glowing = vec![];
+    for look in looks() {
+        let frame = scene_frame(look, 0.).unwrap();
+        let count = |kind: &str| frame.iter().filter(|v| v.kind == kind).count();
+        if count("glow") > 0 {
+            assert_eq!(count("glow"), 1, "{look}");
+            // Were it drawn as discs laid over each other, they would be circles that can be seen through.
+            let clear = frame
+                .iter()
+                .filter(|v| v.kind == "circle" && v.opacity.f() < 1.)
+                .count();
+            assert_eq!(clear, 0, "{look}");
+            glowing.push(look);
+        }
+    }
+    assert_eq!(glowing, ["new_year", "chuseok"]);
+}
 #[test]
 fn all_days_have_the_drawn_kinds_and_coordinates() {
     for look in looks() {

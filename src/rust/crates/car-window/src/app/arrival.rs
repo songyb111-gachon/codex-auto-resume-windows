@@ -8,6 +8,8 @@ use crate::{
 };
 use car_surface::wire::Reply;
 use car_ui::light::State;
+#[cfg(test)]
+mod aside;
 const DELAY: u64 = 850;
 const HOLD: u64 = 4150;
 const IN: u64 = 450;

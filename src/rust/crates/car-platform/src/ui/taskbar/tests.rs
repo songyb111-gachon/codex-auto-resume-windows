@@ -129,3 +129,19 @@ fn a_frame_shows_and_the_window_gets_its_own_icons_back() {
         button.send(WM_SETICON, which, HICON::default());
     }
 }
+
+// tests/test_motion_window_icon.py: the window's own icon is the file beside it, in the two sizes Windows asks for.
+#[test]
+fn the_installed_icon_is_read_from_the_file_beside_the_window() {
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../assets");
+    let (large, small) = Icon::installed(&assets.join("codex-auto-resume.ico")).unwrap();
+    // SAFETY: two numbers of this PC's are read.
+    let [wide, narrow] = [
+        windows::Win32::UI::WindowsAndMessaging::SM_CXICON,
+        windows::Win32::UI::WindowsAndMessaging::SM_CXSMICON,
+    ]
+    .map(|metric| unsafe { windows::Win32::UI::WindowsAndMessaging::GetSystemMetrics(metric) });
+    assert_eq!(width(large.0), Some(wide as u32));
+    assert_eq!(width(small.0), Some(narrow as u32));
+    assert!(Icon::installed(&assets.join("no-such.ico")).is_none());
+}

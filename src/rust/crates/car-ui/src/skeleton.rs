@@ -183,4 +183,78 @@ mod tests {
         assert_eq!(height(16., 1.), 10.);
         assert_eq!(share(1, 1), 0.7);
     }
+
+    // tests/test_gui_skeleton.py, SkeletonProbeTests.
+    #[test]
+    fn the_band_is_eased_and_goes_the_other_way_in_a_mirrored_window() {
+        let c = Clock::new(Motion::All);
+        let window = Rect::new(10., 0., 400., 200.);
+        let at = |flow| band(&c, window, flow).0;
+        let middle = window.centre().x;
+        let mut last = None;
+        for (ms, eased) in [(0, 0.), (350, 0.15625), (700, 0.5), (1050, 0.84375)] {
+            c.tick(Duration::from_millis(ms));
+            let (left, right) = (at(Flow::LeftToRight), at(Flow::RightToLeft));
+            assert!((left - middle + (right - middle)).abs() < 0.01, "mirrored");
+            // It comes from a whole band before the window to a whole band past it.
+            let along = (left - (window.x - 160.)) / (window.w + 320.);
+            assert!((along - eased).abs() < 1e-4, "{ms}: {along}");
+            assert!(last.is_none_or(|last| left > last));
+            last = Some(left);
+        }
+    }
+    #[test]
+    fn with_motion_reduced_the_bars_stand_still_and_go_at_once() {
+        let c = Clock::new(Motion::Nothing);
+        let mut w = Wait::default();
+        w.owner(&c, true);
+        w.begin(&c);
+        c.tick(Duration::from_secs(1));
+        assert_eq!(w.strength(&c), 1.);
+        assert_eq!(c.take_pace(), Pace::Still);
+        w.end(&c);
+        assert_eq!((w.strength(&c), c.take_pace()), (0., Pace::Still));
+    }
+    #[test]
+    fn a_bar_shows_on_a_card_and_in_a_well() {
+        use crate::theme::{Appearance, Design, TextSize, Theme};
+        use car_platform::ui::{
+            Drawing,
+            painter::{Bitmap, Ground},
+            text::{Reading, Typesetter},
+        };
+        let drawing = Drawing::new().unwrap();
+        let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+        let clock = Clock::new(Motion::Nothing);
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let theme = Theme::new(appearance, Design::Soft, None);
+            let skin = crate::paint::Skin::new(&drawing, theme.clone());
+            let [card, well] = [Token::Card, Token::Inset].map(|t| theme.colour(t));
+            let tone = |ground| {
+                let mut bitmap = Bitmap::new(&drawing, 40, 20, 1., Ground::Opaque).unwrap();
+                let r = Rect::new(0., 0., 40., 20.);
+                bitmap
+                    .draw(|painter| {
+                        let with = Paint {
+                            painter,
+                            skin: &skin,
+                            setter: &setter,
+                            clock: &clock,
+                            flow: Flow::LeftToRight,
+                            text: TextSize::default(),
+                            ground,
+                        };
+                        bar(&with, r, r, ground, 1.)
+                    })
+                    .unwrap();
+                let at = (10 * 40 + 20) * 4;
+                let pixels = bitmap.pixels().unwrap();
+                Colour::rgb(pixels[at + 2], pixels[at + 1], pixels[at])
+            };
+            assert_eq!(tone(card), well);
+            let deeper = tone(well);
+            assert!(deeper != well && deeper != card);
+            assert_eq!(deeper, mix(well, theme.colour(Token::Line), 0.5));
+        }
+    }
 }

@@ -330,4 +330,51 @@ mod tests {
         tools.reply("logs", golden("logs", 1).1, &mut out);
         assert!(tools.active.as_ref().unwrap().reply.is_empty());
     }
+
+    // tests/test_gui_v0611_tools.py: ToolsTests.
+    #[test]
+    fn the_count_says_what_is_shown_of_what_matched() {
+        let data = Data::default();
+        for (locale, shown) in [("en", "3 of 12 matching lines, newest last"), ("ko", "")] {
+            let w = Words {
+                locale,
+                data: &data,
+            };
+            let said = |a: &Answer| lines(&w, result(a)).0;
+            assert_eq!(lines(&w, None).0, w.s("preview.unavailable"));
+            assert_eq!(said(&answer(0, 0)), w.s("logs.none"));
+            let some = said(&answer(9, 12));
+            let plain: String = some
+                .chars()
+                .filter(|c| !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+                .collect();
+            if locale == "en" {
+                assert_eq!(plain, shown);
+            }
+            assert!(plain.contains('3') && plain.contains("12") && !plain.contains('{'));
+        }
+    }
+    // tests/test_gui_view_logs.py: the words of the feature once, and the next opening with none.
+    #[test]
+    fn the_log_opens_with_the_features_words_once() {
+        let mut tools = Tools::default();
+        let data = Data::default();
+        for (asked, words) in [
+            (Value::from("power action"), "power action"),
+            (Value::Null, ""),
+        ] {
+            let mut out = vec![];
+            tools.request("logs", asked, &data, &mut out);
+            assert!(matches!(out.as_slice(), [Effect::Ask("logs", _)]));
+            let mut d = build(&mut *tools.active.as_ref().unwrap().pane.borrow_mut());
+            let query = d.focus.unwrap();
+            assert_eq!(d.tree.get::<Editor>(query).unwrap().value(), words);
+            d.tree.mark(query);
+            tools.receive(
+                Message::Answered("logs", ResultOf::Unavailable),
+                &data,
+                &mut out,
+            );
+        }
+    }
 }

@@ -539,3 +539,36 @@ mod tests {
         assert_eq!(args(&h.one("save")), golden("conversation-message", 3).0);
     }
 }
+
+// tests/test_gui_v0611_tools.py: ToolsTests.
+#[test]
+fn a_conversations_message_is_read_for_that_conversation_alone() {
+    let read = |settings: &str| {
+        let mut data = Data::default();
+        let raw = format!(
+            r#"{{"ok":true,"status":{{"enabled":true,"settings":{settings}}},"pending":[],"week":{{}},"history":[]}}"#
+        );
+        let reply = Reply::read(json::from_str(&raw).unwrap()).unwrap();
+        data.complete(crate::data::Read::Dashboard, Ok(reply), 0);
+        let w = Words {
+            locale: "en",
+            data: &data,
+        };
+        let row = super::tests::row();
+        Draft::new(&w, "message", &row).unwrap().current
+    };
+    let own = super::tests::row();
+    let own = text(&own, "thread_id").unwrap();
+    let map = |thread: &str| format!(r#"{{"custom_message_by_thread":{{"{thread}":"Carry on"}}}}"#);
+    assert_eq!(read(&map(own)).as_deref(), Some("Carry on"));
+    assert_eq!(read(&map("another")), None);
+    assert_eq!(read("{}"), None);
+    let mut data = Data::default();
+    data.now = 1.;
+    let w = Words {
+        locale: "en",
+        data: &data,
+    };
+    let row = super::tests::row();
+    assert_eq!(Draft::new(&w, "message", &row).unwrap().current, None);
+}
