@@ -79,18 +79,25 @@ impl Settings {
                 .filter(|x| *x >= 0.)
                 .map(|t| std::time::Duration::from_millis(t.min(60000.) as u64))
         };
-        let clock = Clock::new(car_ui::clock::Motion::All);
+        let opening = |ms| car_ui::combo::Combo::opening(v.room.scale, ms);
         if let Some(close) = time("close_ms") {
-            clock.tick(self.appearing);
+            if self.rows.layer.pinned().is_none() {
+                notes.push("the drop list closes with no picture of it open".into());
+                return;
+            }
+            // The field closes on the frame's own clock; the list's last picture fades from what it was.
+            let (from, rise) = opening(self.appearing);
+            let part = close.as_secs_f64() / car_ui::clock::PRESS.as_secs_f64();
+            let left = 1. - car_brand::motion::ease(part.min(1.));
+            let alpha = (f64::from(from) * left).round_ties_even() as u8;
+            self.rows.layer.pin((alpha, rise));
             if let Some(id) = list["field"]
                 .as_str()
                 .and_then(|name| v.nodes.id(&format!("setting.{name}")))
                 && let Some(field) = v.tree.get::<dropdown::Field>(id)
             {
-                let mut combo = field.combo.borrow_mut();
-                combo.close(&clock, false);
-                clock.tick(self.appearing + close);
-                self.rows.layer.pin(combo.frame(&clock));
+                field.combo.borrow_mut().close(v.clock, false);
+                v.tree.change_all(Change::Look);
             }
             return;
         }
@@ -108,11 +115,10 @@ impl Settings {
             && let Some(field) = v.tree.get::<dropdown::Field>(id)
         {
             let combo = field.combo.clone();
-            combo.borrow_mut().expand(&clock, false);
+            combo.borrow_mut().expand(v.clock, false);
             self.appearing = time("appear_ms").unwrap_or(car_ui::clock::TRANSITION);
-            clock.tick(self.appearing);
             self.rows.layer.show(v.tree, id, v.room);
-            self.rows.layer.pin(combo.borrow().frame(&clock));
+            self.rows.layer.pin(opening(self.appearing));
             combo
                 .borrow_mut()
                 .pointer(v.clock, v.room.flow, Input::Leave);

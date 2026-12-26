@@ -20,6 +20,7 @@ use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
 use crate::theme::TextSize;
 
+mod apart;
 mod arrange;
 mod arrive;
 mod label;
@@ -112,6 +113,12 @@ pub trait Widget: Any {
         false
     }
 
+    /// On the screen it is a window of its own over this one: an open list, a menu, a dialog and its veil. In a picture it
+    /// lies over the window's own edge too.
+    fn apart(&self) -> bool {
+        false
+    }
+
     /// Paints a static lift into the nearest ground before any sibling faces.
     fn paint_lift(&self, _with: &Paint<'_, '_>, _rect: Rect) {}
 
@@ -190,6 +197,8 @@ pub struct Tree {
     asked: Asked,
     laid: usize,
     frames: usize,
+    /// What lies over the window is left out of what is painted now.
+    bare: bool,
     dirty: Vec<Rect>,
     /// Why some of it could not be measured: the next [`Tree::paint`] says so.
     failed: Option<DrawError>,
@@ -217,6 +226,7 @@ impl Tree {
             asked: Asked::default(),
             laid: 0,
             frames: 0,
+            bare: false,
             dirty: Vec::new(),
             failed: None,
         }
@@ -603,6 +613,9 @@ impl Tree {
 
     fn paint_whole(&self, id: NodeId, with: &Paint<'_, '_>, area: Rect, found: &mut Found) {
         let Some(node) = self.node(id) else { return };
+        if self.bare && node.widget.as_ref().is_some_and(|w| w.apart()) {
+            return;
+        }
         let rect = self.rect(id);
         if let Some(widget) = &node.widget
             && !rect.grown(widget.overhang()).meet(&area).is_empty()

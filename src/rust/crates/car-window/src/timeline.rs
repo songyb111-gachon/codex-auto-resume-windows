@@ -76,6 +76,9 @@ struct Still {
     by: Point,
 }
 impl Widget for Still {
+    fn apart(&self) -> bool {
+        true
+    }
     fn overhang(&self) -> f32 {
         if self.dialog.borrow().is_some() {
             self.room.height.max(self.room.width) as f32 / self.room.scale
@@ -104,6 +107,19 @@ impl Widget for Still {
             })
         })
     }
+}
+/// The veil a frame lays over the window under its dialog; None where it lays none.
+#[doc(hidden)]
+pub fn veil(tree: &car_ui::tree::Tree, theme: &car_ui::theme::Theme) -> Option<[u8; 4]> {
+    let mut alpha = None;
+    tree.walk(|node| {
+        if let Some(still) = tree.get::<Still>(node.id)
+            && still.dialog.borrow().is_some()
+        {
+            alpha = Some(still.alpha)
+        }
+    });
+    car_ui::dialog::veil(theme, alpha?).filter(|veil| veil[0] > 0)
 }
 pub(crate) fn mount(v: &mut View<'_>) {
     let id = v

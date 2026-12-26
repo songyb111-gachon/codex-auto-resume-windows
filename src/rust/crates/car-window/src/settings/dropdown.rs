@@ -26,6 +26,7 @@ type Shared = Rc<RefCell<Combo>>;
 pub struct Field {
     pub combo: Shared,
     title: String,
+    values: Vec<String>,
     widest: f32,
     line: f32,
     anchor: std::cell::Cell<Option<(Room, Pixels)>>,
@@ -107,6 +108,7 @@ pub fn add(
     let width = width.unwrap_or_else(|| (combo.widths(&m).ideal + 4.).clamp(150., 300.));
     let field = Field {
         title,
+        values: values.clone(),
         combo: Rc::new(RefCell::new(combo)),
         widest,
         anchor: Default::default(),
@@ -125,6 +127,9 @@ pub struct Layer(
     Rc<std::cell::Cell<Option<(u8, i32)>>>,
 );
 impl Widget for Layer {
+    fn apart(&self) -> bool {
+        true
+    }
     fn overhang(&self) -> f32 {
         if self.0.borrow().is_some() { 4096. } else { 0. }
     }
@@ -159,7 +164,6 @@ impl Layer {
     pub fn pin(&self, frame: (u8, i32)) {
         self.1.set(Some(frame))
     }
-    #[cfg(test)]
     pub fn pinned(&self) -> Option<(u8, i32)> {
         self.1.get()
     }
@@ -305,4 +309,42 @@ impl Layer {
             },
         )
     }
+}
+
+/// The rows of the list a picture has open, by the values they choose, where they are drawn: `row.<value>`. Call it with the
+/// page at its last place.
+pub fn row_boxes(tree: &Tree, room: Room, clock: &Clock) -> Vec<(String, Pixels)> {
+    let mut found = Vec::new();
+    let mut rise = 0;
+    tree.walk(|node| {
+        if let Some(layer) = tree.get::<Layer>(node.id) {
+            rise = layer.pinned().map_or(0, |frame| frame.1)
+        }
+        let Some(field) = tree.get::<Field>(node.id) else {
+            return;
+        };
+        if !field.combo.borrow().is_open() || !field.arrange(room, tree.pixels(node.id)) {
+            return;
+        }
+        let combo = field.combo.borrow();
+        let Some(list) = combo.position() else { return };
+        let px = |v: f32| (v * list.scale).round() as i32;
+        let column = list.column;
+        for (i, value) in field.values.iter().enumerate() {
+            let row = list.item(i, combo.offset(clock));
+            if px(row.y) >= px(column.y) && px(row.end_y()) <= px(column.end_y()) {
+                let at = Pixels::new(
+                    list.card.x + px(row.x),
+                    list.card.y + px(row.y),
+                    px(row.w),
+                    px(row.h),
+                );
+                found.push((format!("row.{value}"), at))
+            }
+        }
+    });
+    for (_, at) in &mut found {
+        at.y += rise
+    }
+    found
 }

@@ -367,6 +367,19 @@ impl Combo {
         }
         Some(Event::Closed)
     }
+    /// The same for a picture of a list `ms` into its opening, whatever the clock says.
+    pub fn opening(scale: f32, ms: Duration) -> (u8, i32) {
+        let clock = Clock::new(crate::clock::Motion::All);
+        let mut alpha = Glide::at(0.);
+        alpha.go(&clock, 1., TRANSITION);
+        clock.tick(ms);
+        let a = alpha.value(&clock);
+        let gap = (GAP * scale).round_ties_even();
+        (
+            (255. * a).round_ties_even() as u8,
+            (gap * (1. - a)).round_ties_even() as i32,
+        )
+    }
     /// Strength and downward displacement in device pixels for Window::lay.
     pub fn frame(&self, clock: &Clock) -> (u8, i32) {
         let a = self.alpha.value(clock);

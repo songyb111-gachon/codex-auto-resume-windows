@@ -52,6 +52,8 @@ mod save;
 #[cfg(test)]
 mod tests;
 use continuation::{Continuation, GLOBAL, LOCAL};
+#[doc(hidden)]
+pub use dropdown::row_boxes;
 use model::*;
 pub(crate) use power::PowerSwitch;
 use rows::*;

@@ -4,7 +4,7 @@ use car_ui::{
     render_job::{Json, Misses},
     theme::{Appearance, Design, Theme},
 };
-fn replies() -> Json {
+pub(super) fn replies() -> Json {
     canned::replies(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tests/golden/bridge"),
     )

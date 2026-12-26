@@ -181,6 +181,7 @@ impl Window for Dashboard {
         let stage = Stage {
             size: (shell.room.width as u32, shell.room.height as u32),
             named: names(&shell),
+            boxes: vec![],
             tree: mem::replace(&mut shell.tree, empty()),
             veil: None,
         };
@@ -220,6 +221,10 @@ impl Window for Dashboard {
             stage.named.push((action.into(), toggle));
         }
         mem::swap(&mut stage.tree, &mut form.shell.tree);
+        // The page is where the frame scrolled it to, and the list opens there.
+        stage.tree.settle(clock);
+        stage.boxes = car_window::pages::settings::row_boxes(&stage.tree, form.shell.room, clock);
+        stage.veil = car_window::timeline::veil(&stage.tree, &look.theme);
         result.map(|_| false)
     }
 }

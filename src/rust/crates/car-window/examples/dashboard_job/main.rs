@@ -7,4 +7,6 @@ fn main() {
 }
 
 #[cfg(test)]
+mod motion;
+#[cfg(test)]
 mod tests;
