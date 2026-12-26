@@ -38,8 +38,48 @@ pub struct Image {
     file: Option<PathBuf>,
     pub number: u64,
     small: Small,
+    // The preview and the save read this same private copy, even if the original is replaced.
+    _copy: Option<Rc<Selection>>,
 }
+struct Selection(PathBuf);
+impl Drop for Selection {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 impl Image {
+    pub fn selected(path: &Path, most: u64) -> Option<Self> {
+        use std::io::Write;
+        use std::os::windows::fs::MetadataExt;
+        // Do not turn a link refused by the bridge into an ordinary file.
+        if path.symlink_metadata().ok()?.file_attributes() & 0x400 != 0 || !path.is_absolute() {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        File::open(path)
+            .ok()?
+            .take(most.saturating_add(1))
+            .read_to_end(&mut bytes)
+            .ok()?;
+        if bytes.len() as u64 > most {
+            return None;
+        }
+        Kind::of(&bytes)?;
+        let token = car_platform::random::token_hex(16).ok()?;
+        let file = std::env::temp_dir().join(format!("{PASTED}{token}.png"));
+        let mut out = File::options()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+            .ok()?;
+        let copy = Rc::new(Selection(file));
+        out.write_all(&bytes).ok()?;
+        drop(out);
+        let mut image = Self::new_file(&copy.0)?;
+        image._copy = Some(copy);
+        Some(image)
+    }
     fn new(said: Map, file: Option<PathBuf>) -> Self {
         thread_local! { static NEXT: Cell<u64> = const { Cell::new(0) }; }
         NEXT.set(NEXT.get() + 1);
@@ -48,6 +88,7 @@ impl Image {
             file,
             number: NEXT.get(),
             small: Small::Unasked,
+            _copy: None,
         }
     }
     /// One a waiting message has already.

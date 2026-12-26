@@ -356,6 +356,55 @@ fn regression_pending_reads_badge_changes_once() {
     assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
     assert_eq!(bar.shared.borrow().c.generation(), Value::from(7));
 }
+
+#[test]
+fn scheduled_weekly_edit_preserves_the_next_date_and_version() {
+    let s = ready();
+    let row = map(
+        r#"{"state":"waiting","prompt_id":3,"thread_id":"t","trigger":"recurring","every":"week","words":"old","occurrences":4,"due_at":1800604800,"sent_count":1}"#,
+    );
+    let mut draft = crate::editor::Draft::new(&s.c, &s.prompts, vec![], Some(&row)).unwrap();
+    draft.words = "new".into();
+    let (_, args) = draft.command(1800000000., Value::from(7)).unwrap();
+    assert_eq!(car_window::display::number(&args, "at"), 1800604800.);
+    assert_eq!(args["revision"], Value::Object(row));
+    draft.hour = (draft.hour + 1) % 24;
+    let (_, args) = draft.command(1800000000., Value::from(7)).unwrap();
+    assert!(car_window::display::number(&args, "at") < 1800200000.);
+}
+
+#[test]
+fn scheduled_pending_notices_changes_with_the_same_count() {
+    let mut s = ready();
+    s.status = map(r#"{"prompts":1,"prompt_revision":1}"#);
+    assert!(s.counts_changed());
+    assert!(!s.counts_changed());
+    s.status.insert("prompt_revision".into(), Value::from(2));
+    assert!(s.counts_changed());
+}
+
+#[test]
+fn scheduled_add_retries_use_one_request_id() {
+    let s = ready();
+    let new = || {
+        let mut draft =
+            crate::editor::Draft::new(&s.c, &s.prompts, vec![("t".into(), "T".into())], None)
+                .unwrap();
+        draft.words = "save".into();
+        draft
+    };
+    let id = |d: &crate::editor::Draft| {
+        get(
+            &d.command(1800000000., Value::from(7)).unwrap().1,
+            "request_id",
+        )
+        .to_owned()
+    };
+    let draft = new();
+    assert_eq!(id(&draft).len(), 32);
+    assert_eq!(id(&draft), id(&draft));
+    assert_ne!(id(&draft), id(&new()));
+}
 #[test]
 fn regression_chat_survives_an_unread_listing() {
     let mut p = chat();
@@ -558,4 +607,16 @@ fn a_chat_answer_is_kept_while_the_features_cannot_be_read() {
     send(&mut p, &d, ok("advanced-list", off));
     send(&mut p, &d, ok("advanced-chat-read", answer));
     assert!(p.view.is_none());
+}
+
+#[test]
+fn scheduled_picture_keeps_the_selection_when_the_source_changes() {
+    let s = ready();
+    let mut draft = crate::editor::Draft::new(&s.c, &s.prompts, vec![], None).unwrap();
+    let folder = crate::pictures::tests::Folder::new("selected");
+    let path = folder.file("picked.gif", b"GIF89a-original");
+    draft.add(&s.c, std::slice::from_ref(&path));
+    std::fs::write(&path, b"GIF89a-different").unwrap();
+    let copy = get(&draft.images[0].said, "path");
+    assert_eq!(std::fs::read(copy).unwrap(), b"GIF89a-original");
 }

@@ -27,6 +27,9 @@ pub struct Draft {
     pub names: Choices,
     pub thread: String,
     pub id: Option<i32>,
+    request: Option<String>,
+    revision: Option<Value>,
+    original: (String, i32, Option<Value>),
     pub trigger: String,
     pub steer: bool,
     pub words: String,
@@ -100,6 +103,15 @@ impl Draft {
             names,
             thread,
             id: edit.map(|m| int(m, "prompt_id")),
+            request: if edit.is_none() {
+                Some(car_platform::random::token_hex(16).ok()?)
+            } else {
+                None
+            },
+            revision: edit
+                .filter(|m| m.contains_key("sent_count"))
+                .map(|m| Value::Object(m.clone())),
+            original: (trigger.into(), hour, r.get("due_at").cloned()),
             trigger: trigger.into(),
             steer: edit.is_none()
                 && c.rows()
@@ -143,7 +155,13 @@ impl Draft {
                 break;
             }
             let problem = crate::pictures::problem(file, self.limit("image_bytes") as u64);
-            match (problem, Image::new_file(file)) {
+            match (
+                problem,
+                problem
+                    .is_none()
+                    .then(|| Image::selected(file, self.limit("image_bytes") as u64))
+                    .flatten(),
+            ) {
                 (None, Some(image)) => self.images.push(image),
                 (why, _) => _ = refused.get_or_insert(why.unwrap_or("refused.image_refused")),
             }
@@ -182,7 +200,13 @@ impl Draft {
                     "trigger".into(),
                     if series { "recurring" } else { "at_time" }.into(),
                 );
-                a.insert("at".into(), next_hour(now, self.hour)?.into());
+                let at =
+                    if self.original.0 == t && self.original.1 == self.hour && self.id.is_some() {
+                        self.original.2.clone()?
+                    } else {
+                        next_hour(now, self.hour)?.into()
+                    };
+                a.insert("at".into(), at);
                 if series {
                     a.insert("every".into(), t.into());
                     a.insert("occurrences".into(), self.times.into());
@@ -193,6 +217,12 @@ impl Draft {
                 );
             }
             _ => return None,
+        }
+        if let Some(id) = &self.request {
+            a.insert("request_id".into(), id.clone().into());
+        }
+        if let Some(old) = &self.revision {
+            a.insert("revision".into(), old.clone());
         }
         a.insert("depends".into(), self.depends.into());
         if self.had_images || !self.images.is_empty() {

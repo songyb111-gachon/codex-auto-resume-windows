@@ -164,7 +164,7 @@ impl AdvancedState {
     pub fn chat_released(&self, record_id: &Value) -> Result<bool> {
         py::key(record_id, "record id")?;
         self.writing(|connection| {
-            Ok(sql::exec(
+            let released = sql::exec(
                 connection,
                 "UPDATE records SET state=? WHERE record_id=? AND state=? AND EXISTS \
                  (SELECT 1 FROM chat_messages WHERE record_id=? AND state=?)",
@@ -175,7 +175,16 @@ impl AdvancedState {
                     record_id.clone(),
                     string(ChatState::Waiting.as_str()),
                 ],
-            )? == 1)
+            )? == 1;
+            if released {
+                // Only an explicit pre-send release can undo a launch stamp. Unknown stays in flight.
+                sql::exec(
+                    connection,
+                    "UPDATE chat_messages SET sent_at=NULL WHERE record_id=? AND state='waiting'",
+                    std::slice::from_ref(record_id),
+                )?;
+            }
+            Ok(released)
         })
     }
 

@@ -28,15 +28,17 @@ impl Runtime {
         let after = Value::Float(UNLAUNCHED_AFTER);
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
         // next P2 where the state refuses.
-        let released = (|| -> Result<(), crate::state::Error> {
-            self.state.release_unlaunched(&now(self))?;
-            self.state
-                .release_unlaunched_continuations(&after, &now(self))?;
-            self.state.release_unlaunched_prompts(&after, &now(self))?;
-            self.state.release_unlaunched_chats(&after, &now(self))?;
-            Ok(())
-        })();
-        caught(released)?;
+        if !view.watch_only() {
+            let released = (|| -> Result<(), crate::state::Error> {
+                self.state.release_unlaunched(&now(self))?;
+                self.state
+                    .release_unlaunched_continuations(&after, &now(self))?;
+                self.state.release_unlaunched_prompts(&after, &now(self))?;
+                self.state.release_unlaunched_chats(&after, &now(self))?;
+                Ok(())
+            })();
+            caught(released)?;
+        }
         // A read a test replaced on the runtime's state (`runtime.state.messages_in_flight = lambda: []`) is the test's
         // (runtime/faults.rs `Faults::replaced`, a test seam); the state's own otherwise.
         let read = |method: &str,
@@ -94,6 +96,10 @@ impl Runtime {
             flying.rotate_left(start);
         }
         self.records_turn.set(self.records_turn.get() + 1);
+        if view.watch_only() {
+            flying.truncate(RECORDS_LIMIT);
+            return Ok(flying);
+        }
         let states = self.states(false, &[]);
         let mut due: Vec<Vec<Value>> = Vec::new();
         for definition in self.registry.at(Point::Records) {

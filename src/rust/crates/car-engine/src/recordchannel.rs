@@ -36,7 +36,44 @@ fn is_message(record: &Map) -> bool {
     }
 }
 
+struct Paused;
+impl car_policy::plug::View for Paused {
+    fn watch_only(&self) -> bool {
+        true
+    }
+}
+
 impl Engine {
+    /// Restore the queue ids from the previous watcher. Nothing due can enter dispatch here.
+    pub(crate) fn restore_flying(&mut self) {
+        if self.plug.edition() != car_policy::plug::Edition::Advanced {
+            return;
+        }
+        let Ok(rows) = self.plug.records(&Paused) else {
+            return;
+        };
+        for item in rows {
+            let Value::Object(record) = item else {
+                continue;
+            };
+            if record.get("state").and_then(pyval::text)
+                != Some(crate::plugrecords::IN_FLIGHT_RECORD)
+            {
+                continue;
+            }
+            let Ok(queued) = self.record_queued(record) else {
+                continue;
+            };
+            let Ok(carried) = self.record_carried(Rec::from_row(queued), Carrier::InFlight) else {
+                continue;
+            };
+            let row = carried.into_row();
+            if let Some(Value::Str(id)) = row.get("record_id") {
+                self.flying().insert(id.clone(), Value::Object(row));
+            }
+        }
+    }
+
     /// `_marker_free(record, sender)`: whether a person's MESSAGE the plug named a channel for (or handed in flight)
     /// goes marker-free - P15 asked once; a look that raises is no.
     pub(crate) fn marker_free(&self, record: &Rec, carrier: Carrier) -> bool {

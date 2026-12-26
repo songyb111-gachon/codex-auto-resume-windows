@@ -306,3 +306,125 @@ fn an_unbound_agents_item_can_be_taken_back_without_blame() {
     row.insert("state".into(), "submission_unknown".into());
     assert_eq!(reason(&row, 600.0).as_deref(), Some("expired"));
 }
+
+#[test]
+fn paused_restart_takes_back_the_saved_queue_item() {
+    use car_machine::json::Value;
+    use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, View};
+    const QUEUE: &str = "0a1b2c3d-0001-7000-8000-000000000002";
+    struct Stored;
+    impl Plug for Stored {
+        fn edition(&self) -> Edition {
+            Edition::Advanced
+        }
+        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+            let key = "b".repeat(64);
+            let record = car_engine::py::row(vec![
+                (
+                    "thread_id",
+                    Value::from("0a1b2c3d-0001-7000-8000-000000000001"),
+                ),
+                ("record_id", Value::from(key.as_str())),
+                (
+                    "marker",
+                    Value::from(car_machine::domain::ids::short_marker(&key).as_str()),
+                ),
+                ("state", Value::from("in_flight")),
+                ("words", Value::Null),
+                ("sent_at", Value::Float(NOW - 1.)),
+                ("queue_id", Value::from(QUEUE)),
+            ]);
+            Ok(Answer::Is(vec![Value::Object(record)]))
+        }
+    }
+    let world = World {
+        paused: true,
+        stored_queue: Some(QUEUE.to_owned()),
+        ..World::default()
+    };
+    let mut engine = world.engine();
+    engine.plug = std::sync::Arc::new(Guarded::new(Box::new(Stored)));
+    engine.paused_records();
+    let calls = world.calls.borrow();
+    assert_eq!(
+        calls.iter().filter(|s| *s == "delete_queue").count(),
+        1,
+        "{calls:?}"
+    );
+    assert!(!calls.iter().any(|s| s == "send"));
+}
+
+#[test]
+fn opening_a_channel_checks_consent_twice_but_launches_once() {
+    use car_policy::plug::{Alternative, Answer, Channel, Guarded, Hook, Plug, Still, View};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    struct Messages(Arc<AtomicUsize>);
+    impl Channel for Messages {
+        fn send(
+            &self,
+            _: &str,
+            _: &car_machine::json::Str,
+            _: Option<&str>,
+            still: Still,
+        ) -> Value {
+            if still() {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+            Value::Object(car_engine::py::row(vec![("outcome", "accepted".into())]))
+        }
+    }
+    impl Plug for Messages {
+        fn edition(&self) -> car_policy::plug::Edition {
+            car_policy::plug::Edition::Advanced
+        }
+        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+            let key = "b".repeat(64);
+            let record = car_engine::py::row(vec![
+                (
+                    "thread_id",
+                    Value::from("0a1b2c3d-0001-7000-8000-000000000001"),
+                ),
+                ("record_id", Value::from(key.as_str())),
+                (
+                    "marker",
+                    Value::from(car_machine::domain::ids::short_marker(&key).as_str()),
+                ),
+                ("state", Value::from("waiting")),
+                ("words", Value::from("hello")),
+                ("sent_at", Value::Null),
+            ]);
+            Ok(Answer::Is(vec![Value::Object(record)]))
+        }
+        fn sender(&self, _: &Value) -> Hook<Box<dyn Channel>> {
+            Ok(Answer::Is(Box::new(Messages(self.0.clone()))))
+        }
+        fn delivery(&self, _: &Value) -> Hook<Alternative> {
+            Ok(Answer::Is(Alternative::ClientId))
+        }
+    }
+    let world = World {
+        channel: true,
+        ..World::default()
+    };
+    let mut engine = world.engine();
+    let sent = Arc::new(AtomicUsize::new(0));
+    engine.plug = Arc::new(Guarded::new(Box::new(Messages(sent.clone()))));
+    engine.plug_records(NOW);
+    let calls = world.calls.borrow();
+    assert_eq!(sent.load(Ordering::SeqCst), 1, "{calls:?}");
+    assert!(calls.iter().any(|s| s == "idle"), "{calls:?}");
+    assert!(calls.iter().any(|s| s == "busy"), "{calls:?}");
+    assert_eq!(
+        calls.iter().filter(|s| *s == "stamp").count(),
+        1,
+        "{calls:?}"
+    );
+    assert_eq!(
+        calls.iter().filter(|s| *s == "opening").count(),
+        1,
+        "{calls:?}"
+    );
+}

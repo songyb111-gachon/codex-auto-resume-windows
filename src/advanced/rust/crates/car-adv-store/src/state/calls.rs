@@ -750,18 +750,17 @@ fn when(c: Call<'_>) -> super::prompts::When {
         while_running: c.or(None, "while_running", base.while_running),
         now: c.or(None, "now", base.now),
         held: c.or(None, "held", base.held),
+        request: c.opt(None, "request_id"),
+        revision: c.opt(None, "revision"),
+        pictures: c.opt(None, "pictures"),
     }
-}
-
-fn scoped_capability<'a>(scoped: &'a Scoped<'_>) -> &'a Value {
-    &scoped.capability
 }
 
 /// `state.scoped(capability, on, verdict, armed).<name>(...)`, or one of its handles' (`resets.save_windows`, ...).
 pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value> {
     let state = scoped.state;
     let handle: Handle<'_> = scoped.handle();
-    let mine = scoped_capability(scoped);
+    let mine = &scoped.capability;
     let n = Value::Null;
     let t = Value::Bool(true);
     Ok(match name {

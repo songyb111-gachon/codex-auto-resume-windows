@@ -16,9 +16,7 @@ use super::resets::{CREDIT, MESSAGE};
 use super::session::AdvancedState;
 use super::sql::{self, Row, string};
 use super::standin;
-use crate::vocabulary::{
-    ArmingState, ChatReason, PromptState, RecordState, RuleReason, RuleState, SteerState,
-};
+use crate::vocabulary::{ArmingState, ChatReason, RecordState, RuleReason, RuleState, SteerState};
 
 /// The runtime's `on()`: whether it has the capability on now (`on is not None and on() is True`).
 pub type On<'a> = Option<&'a dyn Fn() -> bool>;
@@ -436,22 +434,42 @@ impl Handle<'_> {
         thread_id: &Value,
         due_at: &Value,
     ) -> Result<bool> {
-        self.writing()?;
-        if self
-            .state
-            .add_record(key, self.capability, thread_id, due_at)?
+        let Some(row) = self.state.prompt(prompt_id)? else {
+            return Ok(false);
+        };
+        if !sql::py_eq(sql::get(&row, "thread_id"), thread_id)
+            || !sql::py_eq(sql::get(&row, "due_at"), due_at)
         {
-            self.state.change_prompt(
-                prompt_id,
-                &[
-                    ("state".into(), string(PromptState::Ready.as_str())),
-                    ("record_id".into(), key.clone()),
-                    ("due_at".into(), due_at.clone()),
-                ],
-            )?;
-            return Ok(true);
+            return Ok(false);
         }
-        Ok(false)
+        self.occur_if_current(&row, key, due_at, sql::get(&row, "sent_count"))
+    }
+
+    /// The occurrence and its prompt belong to the same reading of the schedule.
+    pub fn occur_if_current(
+        &self,
+        row: &Row,
+        key: &Value,
+        due: &Value,
+        used: &Value,
+    ) -> Result<bool> {
+        self.writing()?;
+        py::key(key, "record id")?;
+        let due = self.state.now(due)?;
+        self.state.writing(|db| {
+            if !super::prompt_save::current(db,row)?
+                || !py::is_word(sql::get(row,"state"), &["waiting"])
+                || !matches!(sql::get(row,"record_id"), Value::Null)
+                || py::small(used) >= py::small(sql::get(row,"occurrences"))
+                || sql::exists(db, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(key))? {
+                return Ok(false);
+            }
+            sql::exec(db, "INSERT INTO records (record_id,capability,thread_id,state,created_at,claims)
+                VALUES (?,?,?,'waiting',?,0)", &[key.clone(),self.capability.clone(),sql::get(row,"thread_id").clone(), Value::Float(due)])?;
+            sql::exec(db, "UPDATE prompts SET state='ready',record_id=?,due_at=?,sent_count=? WHERE prompt_id=?",
+                &[key.clone(),Value::Float(due),used.clone(),sql::get(row,"prompt_id").clone()])?;
+            Ok(true)
+        })
     }
 
     /// `prompts.drop(key)`: its occurrence's record cancelled.

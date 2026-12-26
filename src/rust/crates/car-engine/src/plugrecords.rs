@@ -15,7 +15,7 @@ use car_machine::pyval::{self, Py};
 use car_policy::classify::continuation;
 use car_policy::classify::gates::{HELD, OBSERVE_ONLY, QUIET_HOURS};
 use car_policy::classify::power;
-use car_policy::plug::{RecordMove, RecordPurpose, Sender};
+use car_policy::plug::{Edition, RecordMove, RecordPurpose, Sender};
 
 use crate::py::{get, text_of, with};
 use crate::recordchannel::Carrier;
@@ -76,13 +76,31 @@ struct RecordGuard<'a> {
     engine: &'a Engine,
     record: &'a Map,
     now: f64,
+    opening: std::cell::Cell<bool>,
 }
 
 impl LaunchGuard for RecordGuard<'_> {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        let mut record = self.record.clone();
+        if self.opening.replace(false) {
+            record.insert("opening".into(), Value::Bool(true));
+        }
+        if self.engine.plug.edition() == Edition::Advanced
+            && purpose_is(&record, RecordPurpose::Message)?
+        {
+            let thread = text_field(&record, "thread_id")?;
+            let idle = self
+                .engine
+                .source
+                .latest(thread)
+                .ok()
+                .flatten()
+                .is_some_and(|row| text_of(&row, "status").is_some_and(|s| FINAL.contains(&s)));
+            record.insert("turn_idle".into(), Value::Bool(idle));
+        }
         self.engine
             .store
-            .record_guard(self.record, &self.engine.plug, self.now, &mut |permitted| {
+            .record_guard(&record, &self.engine.plug, self.now, &mut |permitted| {
                 body(self.engine.launch_now(permitted))
             })
     }
@@ -279,8 +297,9 @@ impl Engine {
     }
 
     /// `paused_records()`: while recovery is paused, the plug's records core watched in flight, each looked at as its
-    /// watch looks, with the plug asked nothing; one that raises costs only itself.
+    /// watch looks. A restarted watcher first recovers the records it has not seen yet.
     pub fn paused_records(&mut self) {
+        self.restore_flying();
         let records: Vec<Value> = self.flying().values().cloned().collect();
         for record in records {
             let thread = match &record {
@@ -423,6 +442,7 @@ impl Engine {
                 engine: self,
                 record: current,
                 now,
+                opening: std::cell::Cell::new(carrier == Carrier::Channel),
             };
             let words = Str::from(words.as_str());
             let sent = car_scheduler::caught(|| match &sender {

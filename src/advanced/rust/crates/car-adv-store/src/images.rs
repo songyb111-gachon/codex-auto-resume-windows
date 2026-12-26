@@ -281,9 +281,12 @@ pub fn place(folder: &Path, prompt_id: &str, images: &[String]) -> Result<(), Im
         }
     }
     for (path, name) in &listed {
-        if name.prompt == prompt_id && !images.contains(&name.id) {
-            remove(path);
+        if name.prompt == prompt_id && !images.contains(&name.id) && remove(path) == 0 {
+            return Err(ImageError::Refused("image_refused"));
         }
+    }
+    if own(folder, prompt_id).iter().map(|copy| &copy.2).ne(images) || problem(folder, prompt_id) {
+        return Err(ImageError::Refused("image_refused"));
     }
     Ok(())
 }
@@ -316,6 +319,14 @@ pub fn problem(folder: &Path, prompt_id: &str) -> bool {
 /// `sweep(paths, pending)`: every copy whose prompt is not still to go removed, and every save's copy older than
 /// STAGED_FOR by the files' own clock; how many.
 pub fn sweep(folder: &Path, pending: &[String]) -> i64 {
+    sweep_checked(folder, pending, |_| false)
+}
+
+pub(crate) fn sweep_checked(
+    folder: &Path,
+    pending: &[String],
+    owner: impl Fn(&str) -> bool,
+) -> i64 {
     let now = SystemTime::now();
     let mut removed = 0;
     for (path, name) in entries(folder) {
@@ -329,7 +340,7 @@ pub fn sweep(folder: &Path, pending: &[String]) -> i64 {
             if age < STAGED_FOR {
                 continue;
             }
-        } else if pending.contains(&name.prompt) {
+        } else if pending.contains(&name.prompt) || owner(&name.prompt) {
             continue;
         }
         removed += remove(&path);

@@ -39,9 +39,7 @@ pub mod supervised;
 pub use anchor_last::*;
 pub use model::*;
 
-/// `BADGE_SURFACES`.
 pub const BADGE_SURFACES: &[Surface] = &[Surface::Status, Surface::Tray, Surface::Diagnostics];
-/// `REPORT`.
 pub const REPORT: &str = "compat_report";
 /// `updatecheck.CAPABILITY`, and the category compact_continue holds a full conversation under.
 pub const UPDATE_CHECK: &str = "idle_update_check";
@@ -134,6 +132,7 @@ pub fn arguments(command: BridgeCommand) -> &'static [&'static str] {
             "generation",
             "while_running",
             "images",
+            "request_id",
         ],
         B::AdvancedPromptCancel | B::AdvancedPromptGoOn => &["prompt", "generation"],
         B::AdvancedReportBuild => &["login"],
@@ -172,6 +171,7 @@ pub fn arguments(command: BridgeCommand) -> &'static [&'static str] {
             "while_running",
             "generation",
             "images",
+            "revision",
         ],
         B::AdvancedCourierSave => &[
             "channel", "url", "token", "host", "port", "user", "password", "from", "to", "pair",

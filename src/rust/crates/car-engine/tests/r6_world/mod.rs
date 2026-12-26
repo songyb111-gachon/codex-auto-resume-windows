@@ -82,6 +82,8 @@ pub struct World {
     pub usage_reset: Option<f64>,
     pub explode: bool,
     pub paused: bool,
+    pub stored_queue: Option<String>,
+    pub channel: bool,
     pub odd_settings: bool,
     pub failed: bool,
     pub markers_error: bool,
@@ -284,16 +286,32 @@ impl Store for World {
     }
     fn reserve_record(&self, _: &Map, _: f64, _: &Guarded, _: Option<f64>) -> Py<Claimed> {
         self.note("reserve_record");
+        if self.channel {
+            return Ok((true, None, None));
+        }
         Err("AttributeError")
     }
     fn record_guard(
         &self,
-        _: &Map,
+        record: &Map,
         _: &Guarded,
         _: f64,
-        _: &mut dyn FnMut(bool) -> Value,
+        body: &mut dyn FnMut(bool) -> Value,
     ) -> Py<Value> {
         self.note("record_guard");
+        if self.channel {
+            match record.get("turn_idle") {
+                Some(Value::Bool(true)) => self.note("idle"),
+                Some(Value::Bool(false)) => self.note("busy"),
+                _ => {}
+            }
+            if record.get("opening") == Some(&Value::Bool(true)) {
+                self.note("opening");
+            } else {
+                self.note("stamp");
+            }
+            return Ok(body(true));
+        }
         Ok(Value::Null)
     }
     fn release_claim(&self, _: &str, _: &str, _: &str, _: f64, _: Option<f64>) -> Py<bool> {
@@ -397,8 +415,14 @@ impl car_scheduler::Source for World {
         self.note("queued_rows");
         Ok(Default::default())
     }
-    fn queue_row(&self, _: &str, _: &str, _: &str) -> Py<Map> {
+    fn queue_row(&self, _: &str, queue: &str, _: &str) -> Py<Map> {
         self.note("queue_row");
+        if self.stored_queue.as_deref() == Some(queue) {
+            return Ok(row(vec![
+                ("exists", Value::Bool(true)),
+                ("has_marker", Value::Bool(true)),
+            ]));
+        }
         Ok(Default::default())
     }
     fn later_turns(&self, _: &str, _: &Value, _: &str) -> Py<Vec<Map>> {
@@ -414,7 +438,18 @@ impl car_scheduler::Source for World {
 impl Source for World {
     fn latest(&self, _: &str) -> Py<Option<Map>> {
         self.note("latest");
-        Ok((!self.missing).then(record))
+        if self.missing {
+            return Ok(None);
+        }
+        let mut row = record();
+        if self.channel {
+            let opened = self.calls.borrow().iter().any(|s| s == "opening");
+            row.insert(
+                "status".into(),
+                Value::from(if opened { "inProgress" } else { "completed" }),
+            );
+        }
+        Ok(Some(row))
     }
     fn progress(&self, _: &str, _: &Value) -> Py<Map> {
         self.note("progress");
@@ -555,8 +590,11 @@ impl Backend for World {
             ]))
         })
     }
-    fn delete_queue(&self, _: &str, _: &str) -> Py<Value> {
+    fn delete_queue(&self, _: &str, queue: &str) -> Py<Value> {
         self.note("delete_queue");
+        if self.stored_queue.as_deref() == Some(queue) {
+            return Ok(Value::Bool(true));
+        }
         Ok(Value::Null)
     }
     fn app_look(&self) -> Value {

@@ -303,6 +303,27 @@ impl ClaimLedger<'_> {
         if !py_eq(&found.thread, &field("thread_id")) {
             return Ok(Answer::Hold);
         }
+        if py::is_word(&found.capability, &["prompt_queue"]) {
+            let prompt = py::py_str(&found.row);
+            if crate::state::prompt_save::pictures_missing(
+                connection,
+                ATTACHED,
+                self.state.folder(),
+                &prompt,
+                Some(matches!(field("client_id"), Value::Str(_))),
+            )? {
+                return Ok(Answer::Hold);
+            }
+            if sql::exists(
+                connection,
+                &format!(
+                    "SELECT 1 FROM {ATTACHED}.prompts WHERE prompt_id=? AND sent_count>=occurrences"
+                ),
+                std::slice::from_ref(&found.row),
+            )? {
+                return Ok(Answer::Hold);
+            }
+        }
         let definition = self.state.registry.get_value(&found.capability).cloned();
         let armed = sql::first(
             connection,
@@ -354,6 +375,22 @@ impl ClaimLedger<'_> {
         if py::is_word(&phase, &["launch"])
             && py_eq(&found.state, &string(RecordState::InFlight.as_str()))
         {
+            if py::is_word(&found.capability, &["prompt_queue"])
+                && field("turn_idle") != Value::Bool(true)
+                && sql::exists(
+                    connection,
+                    &format!(
+                        "SELECT 1 FROM {ATTACHED}.prompts WHERE prompt_id=? AND while_running='wait'"
+                    ),
+                    std::slice::from_ref(&found.row),
+                )?
+            {
+                return Ok(Answer::Hold);
+            }
+            // Opening a channel is only the first consent check. Its still() records the one launch.
+            if field("opening") == Value::Bool(true) {
+                return Ok(Answer::Defer);
+            }
             sql::exec(
                 connection,
                 &found.launch.replace("%s", ATTACHED),

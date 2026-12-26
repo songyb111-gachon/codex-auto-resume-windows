@@ -119,6 +119,7 @@ impl State {
             "credit_rules",
             "ready",
             "prompts",
+            "prompt_revision",
             "steers_waiting",
         ];
         let next = if keys

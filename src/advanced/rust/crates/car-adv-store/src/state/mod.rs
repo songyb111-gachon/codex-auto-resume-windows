@@ -36,6 +36,9 @@ pub mod journal;
 pub mod marks;
 pub mod meter;
 pub mod port;
+pub(crate) mod prompt_save;
+#[cfg(test)]
+mod prompt_tests;
 pub mod prompts;
 pub mod py;
 pub mod records;

@@ -81,6 +81,18 @@ pub fn counts(runtime: &dyn Context) -> Map {
     let rows = list(&rows);
     if !rows.is_empty() {
         found.insert(Str::new("prompts"), int(rows.len() as i64));
+        // Pending refreshes on a changed badge. Keep the text and paths out of it.
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        use std::hash::{Hash, Hasher};
+        for row in &rows {
+            for field in SHOWN.iter().copied().chain(["record_state", "withdraw"]) {
+                format!("{:?}", get(row, field)).hash(&mut hash);
+            }
+        }
+        found.insert(
+            Str::new("prompt_revision"),
+            int((hash.finish() & 0x7fff_ffff) as i64),
+        );
     }
     let steers = super::steer::waiting(runtime);
     if steers != 0 {
@@ -245,7 +257,7 @@ pub fn sweep(runtime: &dyn Context) {
         .iter()
         .map(|row| key(&get(row, "prompt_id")))
         .collect();
-    images::sweep(folder(runtime), &pending);
+    runtime.state().sweep_images(&pending);
 }
 
 /// What `_staged` made: the opaque ids chosen and the copies this made, or the refusal's word.
@@ -390,6 +402,11 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     };
     let mut keywords = schedule(argument);
     keywords.push(("held", Value::Bool(!chosen.is_empty())));
+    keywords.push(("request_id", arg(argument, "request_id")));
+    keywords.push((
+        "pictures",
+        Value::Array(chosen.iter().map(|id| text(id)).collect()),
+    ));
     let prompt = match call(
         runtime,
         "add_prompt",
@@ -415,7 +432,10 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             sweep(runtime);
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
-        if call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]).is_err() {
+        if !matches!(
+            call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
+            Ok(Value::Bool(true))
+        ) {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
@@ -514,6 +534,13 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let mut keywords = schedule(argument);
     keywords.push(("now", Value::Float(runtime.now())));
     keywords.push(("held", Value::Bool(chosen.is_some())));
+    keywords.push(("revision", arg(argument, "revision")));
+    if let Some(ids) = &chosen {
+        keywords.push((
+            "pictures",
+            Value::Array(ids.iter().map(|id| text(id)).collect()),
+        ));
+    }
     let edited = call(
         runtime,
         "edit_prompt",
@@ -530,12 +557,14 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         return Ok(write_refusal(runtime, error));
     }
     if let Some(chosen) = chosen {
-        let placed = place(runtime, &prompt, &chosen);
-        if placed.is_err() {
+        if place(runtime, &prompt, &chosen).is_err() {
             images::drop_staged(folder(runtime), &made);
+            return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
-        let _ = call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]);
-        if placed.is_err() {
+        if !matches!(
+            call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
+            Ok(Value::Bool(true))
+        ) {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
