@@ -8,7 +8,7 @@ use car_ui::{
         number::{Bounds, Number},
         words::{Margin, Words as Caption},
     },
-    dialog::{Answer as Buttons, Dialog, Prompt, Session, Sizing},
+    dialog::{Answer as Buttons, Answers, Dialog, Height, Manner, Prompt, Session, Sizing},
     edit::{Field, Kind as EditKind},
     tree::Tree,
 };
@@ -284,6 +284,14 @@ fn page(
                 d.accept = button(accept);
             }
             d.default = d.accept;
+            if key == "own" {
+                // What is typed is checked with the dialog up, and a refusal said in it.
+                d.manner = Manner {
+                    answers: Answers::Held,
+                    height: Height::Centred,
+                    files: false,
+                };
+            }
             if let Some(layer) = layer {
                 add(tree, d.card, Style::default(), layer);
             }

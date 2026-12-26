@@ -153,7 +153,9 @@ pub(crate) fn shade(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ticket(u64);
+mod manner;
 mod session;
+pub use manner::{Answers, Height, Manner};
 pub use session::Session;
 #[cfg(test)]
 mod orders;
@@ -339,6 +341,7 @@ pub struct Dialog {
     pub focus: Option<NodeId>,
     pub room: Room,
     pub sizing: Sizing,
+    pub manner: Manner,
     pub(crate) wants_max: bool,
     skin: Skin,
     keys: Vec<(char, NodeId)>,
@@ -575,6 +578,7 @@ impl Dialog {
             focus: default,
             room,
             sizing,
+            manner: Manner::default(),
             wants_max: max_word.is_some(),
             skin: Skin::new(skin.drawing(), theme.clone()),
         };
