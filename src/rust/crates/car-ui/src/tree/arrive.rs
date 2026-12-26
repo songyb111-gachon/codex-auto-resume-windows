@@ -200,6 +200,14 @@ mod tests {
         s.tree.show(id, true);
         s.tree.show(s.page, true);
         assert_eq!(s.frame(13000), (0, 0, false));
+        // Built hidden and shown before it was ever drawn, in a window that is up.
+        let other = note(&mut s.tree, s.page);
+        s.tree.show(other, false);
+        s.tree.show(other, true);
+        assert_eq!(s.tree.opacity(other, &s.clock), 1.);
+        s.tree.settle(&s.clock);
+        assert_eq!(s.tree.opacity(other, &s.clock), 1.);
+        s.tree.remove(other);
         // Put there anew in place of nothing.
         s.tree.remove(id);
         s.frame(14000);
