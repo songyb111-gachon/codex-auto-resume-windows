@@ -64,6 +64,46 @@ impl Reader {
         answer.unwrap_or_default()
     }
 
+    /// The same of windows on another thread than this one's.
+    fn question(&mut self, what: Json) -> Json {
+        let to = self.child.stdin.as_mut().expect("its questions");
+        writeln!(to, "{what}").expect("a reader that lives");
+        let came = self.answers.recv_timeout(Duration::from_secs(180));
+        came.unwrap_or_else(|_| panic!("the reader did not answer {what}"))
+    }
+    /// Everything of ours in `window`: its line in the tree, and where it stands on the screen (left, top, width, height).
+    pub fn all(&mut self, window: isize) -> Vec<(String, [i64; 4])> {
+        let tree = self.question(json!({"tree": window}));
+        let places = self.question(json!({"at": window}));
+        let places = places.as_array().into_iter().flatten().skip(1);
+        let place = |found: &Json| std::array::from_fn(|n| found[1][n].as_i64().expect("a number"));
+        let lines = tree.as_str().unwrap_or_default().lines();
+        lines
+            .map(|line| line.trim_start().to_owned())
+            .zip(places.map(place))
+            .collect()
+    }
+    /// Holds on to every element of `window`; how many it holds now.
+    pub fn keep(&mut self, window: isize) -> u64 {
+        self.question(json!({"keep": window}))
+            .as_u64()
+            .expect("a count")
+    }
+    /// Lets go of all of them: how many answered that they are gone, and of how many.
+    pub fn let_go(&mut self) -> (u64, u64) {
+        let answer = self.question(json!({"gone": "drop"}));
+        let count = |name: &str| answer[name].as_u64().expect("a count");
+        (count("gone"), count("all"))
+    }
+    /// [`Reader::act`] in a window of another thread.
+    pub fn uses(&mut self, window: isize, name: &str, verb: &str) -> String {
+        let what = json!({"act": verb, "with": null, "name": name, "window": window});
+        self.question(what)
+            .as_str()
+            .unwrap_or("no answer")
+            .to_owned()
+    }
+
     pub fn tree(&mut self, window: &Hidden) -> String {
         let answer = self.ask(window, json!({"tree": window.handle()}));
         answer.as_str().unwrap_or_default().to_owned()

@@ -246,7 +246,13 @@ def rust_actions() -> set:
     days = {"days"} if "toasts.call(" in (shared / "days.rs").read_text(encoding="utf-8") else set()
     # The advanced edition's own threads, each started and ended (advanced/.../tests/repeat_threads.rs).
     threads = set(re.findall(r'"(thread-[a-z-]+)"', (ROOT / "src/advanced/rust/crates/car-adv/tests/repeat_threads.rs").read_text(encoding="utf-8")))
-    return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands)) | days | threads
+    # The host's surfaces in Rust, on a desktop of their own (car-tray's tests/repeat_tray.rs).
+    listed = (ROOT / "src/rust/crates/car-tray/tests/repeat/actions.rs").read_text(encoding="utf-8")
+    listed = re.search(r"(?s)pub const ACTIONS: .*?^\];", listed, re.M).group()
+    tray = {"tray-" + name for name in re.findall(r'\(\s*"([a-z]+)",\s*\d+,\s*\w+,', listed)}
+    if len(tray) < 10:
+        raise ScanError("only %d actions of the tray read" % len(tray))
+    return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands)) | days | threads | tray
 
 
 def actions() -> set:
@@ -306,6 +312,8 @@ class CoverageTests(unittest.TestCase):
         # A mixture is the others again, in another order, and these events end in no record: they cover nothing the list has.
         spare = {"mixed", "host-mixed", "event-tick", "event-watch", "event-new-conversation", "event-history-unreadable",
                  "event-turned-off-and-on"}
+        # The Rust tray has one loop with one clock, and no timer of its own that the list could name for these.
+        spare |= {"tray-mixed", "tray-frames", "tray-tip"}
         self.assertEqual(sorted(actions() - named - spare), [], "an action that covers nothing the code has")
 
 

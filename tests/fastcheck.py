@@ -10,7 +10,8 @@ The parts, each with what it stands for in the 24-hour run:
     past      each growth a 24-hour run or the app in use ever found, put back one at a time, must be found (repeatcheck/repeatrust.py,
               and the plants of test_repeat_check and test_repeat_window)
     actions   everything the app does again and again, done N, 2N and 4N times: the engine's events, the whole watcher's ticks and
-              commands, the tray, the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
+              commands, the tray (its real windows, on a desktop of its own; and one leak of each kind planted in it, which must be
+              found), the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
     days      twenty-four simulated days of the watcher on its own heap: every event answered, no second send, no file left or
               unbounded, what stays held from day 8 to day 24, committed pages at rest every six hours, two days of planted faults
     real      the real host and core together for nineteen minutes, the light drawn: a day's events (rustdiff/soak.py --short)
@@ -18,7 +19,7 @@ The parts, each with what it stands for in the 24-hour run:
 Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
 One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep (default: a temporary folder, kept where something failed).
 Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites, but for the advanced
-engine's events, and those and the rest in rust.yml's `fast-check`, in three jobs beside each other (tests/test_fastcheck_parts.py
+engine's events and the tray's two, and those and the rest in rust.yml's `fast-check`, in five jobs beside each other (tests/test_fastcheck_parts.py
 holds that they are the whole of it).
 """
 from __future__ import annotations
@@ -60,9 +61,9 @@ def modules(part: str, edition: str, name: str, *names: str) -> Step:
                 {"PYTHONPATH": os.pathsep.join(map(str, paths))})
 
 
-def cargo(part: str, edition: str, test: str, told: dict | None = None) -> Step:
+def cargo(part: str, edition: str, test: str, told: dict | None = None, crate: str | None = None) -> Step:
     # Optimized, or a simulated day takes ten times as long: the code judged is the same.
-    line = ["cargo", "test", "--locked", "-p", CRATE[edition], "--test", test]
+    line = ["cargo", "test", "--locked", "-p", crate or CRATE[edition], "--test", test]
     if test == "repeat_engine":
         # It knows a list with a limit by the function that fills it (repeat/events.rs BOUNDED), and an optimized build may
         # fold that function into its caller: GitHub's did, `corroborated` into `collect` (run 51716818461), this PC's not.
@@ -94,13 +95,14 @@ def steps(parts, editions, keep: Path, prove: bool, named=()) -> list:
             found.append(Step("past", edition, "repeatrust", [sys.executable, "-X", "utf8", ROOT / "tests/repeatcheck/repeatrust.py",
                                                               "--edition", edition]))
             if standard:
-                found.append(modules("past", edition, "the host's and the window's", "test_repeat_check.PlantTests",
-                                     "test_repeat_window.PlantTests"))
+                found.append(modules("past", edition, "the window's", "test_repeat_window.PlantTests"))
         if "actions" in parts:
             found += [cargo("actions", edition, "repeat_engine"), cargo("actions", edition, "repeat_host")]
             if standard:
-                found.append(modules("actions", edition, "the tray and the Dashboard", "test_repeat_check.ActionTests",
-                                     "test_repeat_check.EditionTests", "test_repeat_window.WindowTests", "test_repeat_coverage"))
+                # The C# host's own (test_repeat_check) stay in the suites until C# is gone; the release has this one.
+                found += [cargo("actions", edition, "repeat_tray", crate="car-tray"),
+                          Step("actions", edition, "repeatrust-tray", [sys.executable, "-X", "utf8", ROOT / "tests/repeatcheck/repeatrust.py", "--tray"]),
+                          modules("actions", edition, "the Dashboard", "test_repeat_window.WindowTests", "test_repeat_coverage")]
             else:
                 found += [cargo("actions", edition, "repeat_threads"), modules("actions", edition, "the Dashboard", "test_repeat_advanced")]
         if "days" in parts:

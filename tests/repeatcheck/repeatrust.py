@@ -1,15 +1,17 @@
 """The Rust side's own past causes put back, each found by the general checks (v0.6.28, the fast check's part A).
 
-Each cause that a 24-hour run or the app in use found in the Rust core is put back into a scratch copy of the sources, behind a
+Each cause that a 24-hour run or the app in use found in the Rust core, and one leak of each kind the tray's surfaces could
+have (SURFACES), is put into a scratch copy of the sources, behind a
 switch of its own (the variable CAR_PLANT), and the checks that repeat everything (src/rust/crates/car-harness/tests/repeat, both
 editions') must fail and name it. The repository is never changed and the copy is deleted with its folder; the build goes to
 a folder of its own that is kept, so a second run compiles only what changed.
 
-    python -X utf8 tests/repeatcheck/repeatrust.py [--plant NAME ...] [--edition advanced] [--target FOLDER]
+    python -X utf8 tests/repeatcheck/repeatrust.py [--plant NAME ...] [--edition advanced] [--tray] [--target FOLDER]
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import re
@@ -25,6 +27,7 @@ FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_
 ASKED = '!std::env::var_os("CAR_PLANT").is_some_and(|plant| plant == "%s")'
 
 STANDARD, ADVANCED = ("src/rust", "car-harness"), ("src/advanced/rust", "car-adv")
+TRAY = ("src/rust", "car-tray")
 # Each cause: the workspace and test that meets it, what that run is told, the file, the text that is there once, what takes
 # its place (%s is the question whether the fault is off), and what the check must say.
 PLANTS = {
@@ -42,6 +45,55 @@ PLANTS = {
              "src/rust/crates/car-codex/src/appserver/mod.rs", "    kept.drain(..extra);\n",
              "    if %s {\n        kept.drain(..extra);\n    }\n", r"kept: event-app-server-says.*car_codex::appserver::said"),
 }
+# One of each kind of thing the watcher's host could keep, in its own surfaces (car-tray's tests/repeat_tray.rs): what an
+# ordinary mistake in the code that lets it go would leave. Twice each and not a turn of the looks: a leak that is there is
+# there in every one. As many at once as there are processors: each action is a process with a desktop of its own.
+SURFACES = {
+    # Rust's own blocks, named by the call that made them: the list of layered windows that never forgets one.
+    "tray-block": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "tip", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/tray/layer.rs",
+                   "        WINDOWS.with_borrow_mut(|all| all.retain(|v| v.hwnd != s.hwnd));\n",
+                   "        if %s {\n            WINDOWS.with_borrow_mut(|all| all.retain(|v| v.hwnd != s.hwnd));\n        }\n",
+                   r"KEPT blocks grew by.*?blocks, \d+ bytes by car_platform::ui::tray::layer::Layer::new"),
+    "tray-window": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "card", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/tray/layer.rs",
+                    "        let _ = unsafe { DestroyWindow(s.hwnd) };\n",
+                    "        if %s {\n            let _ = unsafe { DestroyWindow(s.hwnd) };\n        }\n",
+                    r"CodexAutoResumeCard's end did not come"),
+    # A GDI object, and a USER one, for each frame of the icon, few enough that Windows still gives more.
+    "tray-gdi": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "icon", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/taskbar.rs",
+                 "        let _ = unsafe { DeleteObject(self.0.into()) };\n",
+                 "        if %s {\n            let _ = unsafe { DeleteObject(self.0.into()) };\n        }\n", r"KEPT gdi grew by"),
+    "tray-user": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "icon", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/taskbar.rs",
+                  "        let _ = unsafe { DestroyIcon(self.0) };\n",
+                  "        if %s {\n            let _ = unsafe { DestroyIcon(self.0) };\n        }\n", r"KEPT user grew by"),
+    # The file the pump looks at before each question, never closed.
+    "tray-handle": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "image"}, "src/rust/crates/car-platform/src/files.rs",
+                    "    mapped::inspect(handle.raw(), None)\n",
+                    "    let found = mapped::inspect(handle.raw(), None);\n    if !(%s) {\n        std::mem::forget(handle);\n    }\n    found\n",
+                    r"KEPT handles grew by"),
+    # A worker that has done its work and never ends.
+    "tray-thread": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "card", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-tray/src/pump.rs",
+                    "            this.bell.wake();\n        })\n",
+                    "            this.bell.wake();\n            while !(%s) {\n                std::thread::park();\n            }\n        })\n",
+                    r"KEPT threads grew by"),
+    # An object of Windows' own (COM): a drawing factory with one reference too many.
+    "tray-native": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "tip", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/mod.rs",
+                    "        Ok(Drawing(Rc::new(Factories {\n",
+                    "        if !(%s) {\n            std::mem::forget(d2d.clone());\n        }\n        Ok(Drawing(Rc::new(Factories {\n",
+                    r"KEPT native grew by"),
+    # Memory outside every heap, as large as a popup's picture.
+    "tray-pages": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "tip", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/edge/layer.rs",
+                   "        let mut bits = std::ptr::null_mut();\n",
+                   "        if !(%s) {\n            use windows::Win32::System::Memory::{MEM_COMMIT, PAGE_READWRITE, VirtualAlloc};\n"
+                   "            let _ = unsafe { VirtualAlloc(None, 1 << 20, MEM_COMMIT, PAGE_READWRITE) };\n        }\n"
+                   "        let mut bits = std::ptr::null_mut();\n", r"KEPT outside grew by"),
+    # A provider with one reference too many: what a screen reader was handed, and all it stands for, for good.
+    "tray-reader": (TRAY, "repeat_tray", {"CAR_REPEAT_ONLY": "asked", "CAR_REPEAT_TIMES": "2"}, "src/rust/crates/car-platform/src/ui/access.rs",
+                    "        let mut made = self.made.borrow_mut();\n        // What clients",
+                    "        if !(%s) {\n            std::mem::forget(new.clone());\n        }\n"
+                    "        let mut made = self.made.borrow_mut();\n        // What clients",
+                    r"KEPT blocks grew by.*?blocks, \d+ bytes by car_platform::ui::access::"),
+}
+PLANTS.update(SURFACES)
 
 
 class CheckError(RuntimeError):
@@ -54,7 +106,7 @@ def copied(folder: Path) -> Path:
                             check=True, creationflags=FLAGS).stdout.decode("utf-8").split("\0")
     tree = folder / "tree"
     for name in listed:
-        if name and (ROOT / name).is_file() and not name.startswith(("docs/", "assets/", ".github/")):
+        if name and (ROOT / name).is_file() and (name.endswith(".ico") or not name.startswith(("docs/", "assets/", ".github/"))):
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, tree / name)
     return tree
@@ -90,13 +142,15 @@ def check(names, target: Path) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="car-repeatrust-") as folder:
         tree = copied(Path(folder))
         put_back(tree)
-        for name in names:
+        def one(name: str) -> None:
             said, seconds, failed = run(tree, target, name)
             found = re.search(PLANTS[name][6], said, re.S)
             line = said[found.start():].split("\n", 1)[0][:300] if found else ""
             print("%-15s %s in %.0f s: %s" % (name, "caught" if failed and found else "NOT CAUGHT", seconds, line), flush=True)
             if not (failed and found):
                 wrong.append("%s was put back and not found:\n%s" % (name, said[-3000:]))
+        with ThreadPoolExecutor(min(os.cpu_count() or 1, 4) if all(name in SURFACES for name in names) else 1) as several:
+            list(several.map(one, names))
     return wrong
 
 
@@ -104,10 +158,12 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--plant", action="append", choices=tuple(PLANTS))
     parser.add_argument("--edition", choices=("standard", "advanced"), help="the causes that edition's checks meet")
+    parser.add_argument("--tray", action="store_true", help="the leaks of the tray's surfaces, and not the past causes")
     parser.add_argument("--target", type=Path, default=ROOT / "src" / "rust" / "target" / "repeatrust", help="the build's own folder")
     options = parser.parse_args(argv)
-    named = options.plant or [name for name, plant in PLANTS.items()
-                              if options.edition is None or (plant[0] is ADVANCED) == (options.edition == "advanced")]
+    named = options.plant or (list(SURFACES) if options.tray else [
+        name for name, plant in PLANTS.items() if name not in SURFACES
+        and (options.edition is None or (plant[0] is ADVANCED) == (options.edition == "advanced"))])
     # Not resolved: a target folder reached through a junction (this PC's is on another drive) stays inside the tree, where
     # the advanced edition finds its words from its program's path (car_adv::product::project_root).
     wrong = check(named, options.target.absolute())

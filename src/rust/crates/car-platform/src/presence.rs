@@ -250,6 +250,10 @@ pub fn battery_saver() -> bool {
 
 /// Motion.Ambient's question: battery saver, or a session that is locked or away. Where Windows cannot say, no.
 pub fn still() -> bool {
+    #[cfg(feature = "repeat-probe")]
+    if crate::ui::elsewhere::look().is_some() {
+        return false;
+    }
     battery_saver() || session_locked() == Some(true)
 }
 

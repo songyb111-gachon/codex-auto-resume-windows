@@ -20,5 +20,16 @@ car-surface = { path = "../car-surface" }
 car-ui = { path = "../car-ui" }
 car-words = { path = "../car-words" }
 
+# tests/repeat_tray.rs: the real surfaces again and again on a desktop of their own.
+[dev-dependencies]
+car-platform = { path = "../car-platform", features = ["repeat-probe"] }
+
+[[test]]
+name = "repeat_tray"
+path = "tests/repeat_tray.rs"
+harness = false
+# Minutes long, and read optimized, as the shipped host is: tests/fastcheck.py runs it (rust.yml's fast-check).
+test = false
+
 [build-dependencies]
 serde_json = { version = "1", default-features = false, features = ["std"] }

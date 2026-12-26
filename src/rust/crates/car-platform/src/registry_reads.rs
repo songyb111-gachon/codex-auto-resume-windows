@@ -152,6 +152,10 @@ pub fn text_factor(percent: Option<i64>) -> f64 {
 
 /// Windows' text size now, as a factor from 1 to 2.25; 1 when Windows cannot be asked.
 pub fn text_size(registry: &dyn Registry) -> f64 {
+    #[cfg(feature = "repeat-probe")]
+    if let Some(look) = crate::ui::elsewhere::look() {
+        return look.text;
+    }
     let Ok(key) = Open::read(registry, Root::CurrentUser, TEXT_SIZE_KEY, KEY_READ) else {
         return 1.0;
     };

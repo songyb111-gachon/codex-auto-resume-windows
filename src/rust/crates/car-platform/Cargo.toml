@@ -45,6 +45,10 @@ ui = [
 # Step W0e: windows that are never shown and a UI Automation client, for the tests that read a tree from a second process
 # (`ui::access::probe`). Only a crate's dev-dependencies turn it on; a shipped build never has it.
 access-probe = ["ui"]
+# Seat repwin: the repeat checks' desktop of their own, where the product's windows are really shown and nobody sees them, what
+# they read of the PC set by the test, and what the process holds (`ui::elsewhere`). Only a crate's dev-dependencies turn it
+# on; a shipped build never has it.
+repeat-probe = ["access-probe", "soak-probe"]
 
 [dependencies]
 car-machine = { path = "../car-machine" }

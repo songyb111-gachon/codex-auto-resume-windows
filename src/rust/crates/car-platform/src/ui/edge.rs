@@ -67,6 +67,17 @@ pub fn windows_11() -> bool {
 impl Room {
     /// What Windows says now; `wanted` is the product's own switch.
     pub fn now(wanted: bool) -> Room {
+        let found = Room::asked(wanted);
+        #[cfg(feature = "repeat-probe")]
+        if let Some(look) = super::elsewhere::look() {
+            return Room {
+                contrast: look.contrast,
+                ..found
+            };
+        }
+        found
+    }
+    fn asked(wanted: bool) -> Room {
         let windows11 = windows_11();
         let mut contrast = HIGHCONTRASTW {
             cbSize: size_of::<HIGHCONTRASTW>() as u32,

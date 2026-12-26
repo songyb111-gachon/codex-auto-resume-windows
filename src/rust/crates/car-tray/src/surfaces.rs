@@ -49,7 +49,8 @@ pub trait Cards {
     fn show(&mut self, notice: &Value, icon: &Icon);
     fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration>;
 }
-pub(crate) struct Live;
+/// The popup and the cards a watcher's host has.
+pub struct Live;
 impl Factory for Live {
     fn popup(&self, c: &Content, a: Actions) -> Drawn<Box<dyn Popup>> {
         Ok(Box::new(crate::popup::Window::new(c, a)))

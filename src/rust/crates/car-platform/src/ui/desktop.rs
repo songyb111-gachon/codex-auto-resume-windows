@@ -16,12 +16,20 @@ use windows::core::{BOOL, HSTRING};
 
 /// The calendar date on this desktop, for the window's day colours.
 pub fn today() -> (i64, i64, i64) {
+    #[cfg(feature = "repeat-probe")]
+    if let Some(look) = super::elsewhere::look() {
+        return look.day;
+    }
     // SAFETY: returns the caller's local time by value.
     let time = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     (time.wYear.into(), time.wMonth.into(), time.wDay.into())
 }
 
 pub fn pointer() -> Pixels {
+    #[cfg(feature = "repeat-probe")]
+    if let Some(look) = super::elsewhere::look() {
+        return Pixels::new(look.pointer.0, look.pointer.1, 1, 1);
+    }
     let mut point = POINT::default();
     // SAFETY: stack storage for one screen coordinate.
     let _ = unsafe { GetCursorPos(&mut point) };
@@ -29,6 +37,10 @@ pub fn pointer() -> Pixels {
 }
 
 pub fn animations() -> bool {
+    #[cfg(feature = "repeat-probe")]
+    if super::elsewhere::look().is_some() {
+        return true;
+    }
     let mut enabled = BOOL(1);
     // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL.
     let _ = unsafe {

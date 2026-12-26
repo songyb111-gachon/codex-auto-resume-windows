@@ -30,6 +30,8 @@ pub mod device;
 pub mod dpi;
 pub mod edge;
 pub mod edit_words;
+#[cfg(feature = "repeat-probe")]
+pub mod elsewhere;
 pub mod frame;
 mod graphics;
 pub mod host_window;

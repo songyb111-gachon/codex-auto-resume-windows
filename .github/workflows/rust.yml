@@ -155,6 +155,7 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           if [ "${{ matrix.workspace }}" = src/rust ]; then
             cargo clippy --locked -p car-harness --test repeat_days -- -D warnings
+            cargo clippy --locked -p car-tray --test repeat_tray -- -D warnings
           else
             cargo clippy --locked -p car-adv --test repeat_days --test repeat_engine -- -D warnings
           fi
@@ -621,17 +622,21 @@ jobs:
     # In three jobs since v0.6.29-beta.3: in one, sixteen days of each edition took 114 and 115 minutes, and twice more than
     # 120 (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
     # it but the rest of `actions`, once (tests/test_fastcheck_parts.py). Twenty-four days take the advanced edition about 48
-    # minutes, 22 more than sixteen (reckoned from run 51910954288): a day grows with the recoveries kept.
+    # minutes, 22 more than sixteen (reckoned from run 51910954288): a day grows with the recoveries kept. Two more jobs
+    # since the host is Rust: the tray's real windows on a desktop of their own, one process an action and as many at once
+    # as the runner has processors, and the leaks planted in them.
     runs-on: windows-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        part: [standard, advanced-days, advanced-rest]
+        part: [standard, advanced-days, advanced-rest, tray, tray-plants]
         include:
           - {part: standard, runs: --edition standard --part past --part days --part real}
           - {part: advanced-days, runs: --edition advanced --part days}
           - {part: advanced-rest, runs: --edition advanced --part past --part real --step repeat_engine}
+          - {part: tray, runs: --edition standard --step repeat_tray}
+          - {part: tray-plants, runs: --edition standard --step repeatrust-tray}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

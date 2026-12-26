@@ -176,6 +176,16 @@ fn shift_down() -> bool {
     unsafe { GetKeyState(VK_SHIFT.0.into()) < 0 }
 }
 
+/// The window that has the keyboard.
+fn front() -> HWND {
+    #[cfg(feature = "repeat-probe")]
+    if let Some(front) = crate::ui::elsewhere::front() {
+        return HWND(front as *mut _);
+    }
+    // SAFETY: a question without a parameter.
+    unsafe { GetForegroundWindow() }
+}
+
 pub fn delay() -> std::time::Duration {
     let mut ms = 400u32;
     // SAFETY: SPI_GETMENUSHOWDELAY writes one DWORD.
@@ -243,9 +253,7 @@ impl Layer {
             if kind == Kind::Tip {
                 style |= WS_EX_TRANSPARENT
             }
-            let owner = remember_front
-                .then(|| GetForegroundWindow())
-                .filter(|w| !w.0.is_null());
+            let owner = remember_front.then(front).filter(|w| !w.0.is_null());
             let hwnd = CreateWindowExW(
                 style,
                 &registration.name,
@@ -359,7 +367,7 @@ impl Layer {
                     let _ = ShowWindow(s.hwnd, SW_SHOW);
                     let _ = SetForegroundWindow(s.hwnd);
                     let _ = SetFocus(Some(s.hwnd));
-                    if s.kind == Kind::Menu && GetForegroundWindow() != s.hwnd {
+                    if s.kind == Kind::Menu && front() != s.hwnd {
                         s.shown.set(false);
                         return Err(crate::ui::DrawError {
                             step: "SetForegroundWindow",
@@ -381,7 +389,7 @@ impl Layer {
             if restore && let Some(owner) = s.owner {
                 // SAFETY: do not take focus back after a switch to another app.
                 unsafe {
-                    if GetForegroundWindow() == s.hwnd {
+                    if front() == s.hwnd {
                         let _ = SetForegroundWindow(owner);
                     }
                 }

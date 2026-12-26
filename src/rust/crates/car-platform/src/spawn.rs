@@ -80,6 +80,7 @@ pub struct Spawn {
 }
 
 mod install;
+pub mod place;
 
 impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
@@ -1192,7 +1193,7 @@ fn create_listed(
         CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
         InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST,
         PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
-        STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW, UpdateProcThreadAttribute,
+        STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute,
     };
     use windows::core::{PCWSTR, PWSTR};
     let Creation {
@@ -1205,10 +1206,7 @@ fn create_listed(
         every_handle,
     } = creation;
     let mut startup = STARTUPINFOEXW {
-        StartupInfo: STARTUPINFOW {
-            cb: std::mem::size_of::<STARTUPINFOW>() as u32,
-            ..Default::default()
-        },
+        StartupInfo: place::startup(),
         ..Default::default()
     };
     if streams.iter().any(|each| !each.0.is_null()) {
