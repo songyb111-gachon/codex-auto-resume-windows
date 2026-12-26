@@ -432,7 +432,7 @@ fn a_junction_at_config_is_refused_by_ensure_and_by_the_store() {
 
 #[test]
 fn a_deletion_cannot_be_confirmed_while_spent_words_could_be_restored() {
-    let folder = scratch("car-v0629-men1-words");
+    let folder = scratch("car-hunt-words");
     let control = control(&folder, false);
     let state = folder.join("home").join("config");
     let key = "01".repeat(32);

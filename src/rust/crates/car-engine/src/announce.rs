@@ -8,10 +8,10 @@
 use crate::RecordState;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_policy::classify::gates::{HELD, POSTPONED, Vector, WAIT, gate};
+use car_policy::classify::gates::{HELD, POSTPONED, Vector, WAIT, decode_gates, gate};
 
 use crate::py::{self, get, opt, s, text, text_of, truthy, with};
-use crate::{Engine, Row};
+use crate::{Engine, Rec, Row};
 
 /// States worth telling a person about, and which notification setting governs each.
 fn notify_on(state: RecordState) -> Option<&'static str> {
@@ -292,6 +292,18 @@ impl Engine {
             self.log(Some(&s(row, "thread_id")), "would_send", Value::Null);
         }
         Ok(())
+    }
+
+    /// A postponement's deadline stands in not_before alone, so its record is due at every poll until then: its wait is
+    /// written once.
+    pub(crate) fn postponed(&mut self, rec: &Rec, vector: &mut Vector, now: f64) -> Py<()> {
+        let row = rec.row();
+        if decode_gates(get(row, "gate_eval")).get("schedule") == vector.get("schedule") {
+            return Ok(());
+        }
+        let wait = py::num(get(row, "not_before"))? - now;
+        let last = text_of(row, "last_error");
+        self.wait(row, rec.state_text(), last, wait, vector)
     }
 
     /// `_wait(row, state, reason, delay, vector)`: park a record that was due but is not claimable.

@@ -298,7 +298,7 @@ mod tests {
     use super::*;
     #[test]
     fn a_timed_out_writer_cannot_replace_the_seen_time() {
-        let made = crate::twin_common::made("car-v0629-mtry-seen");
+        let made = crate::twin_common::made("car-hunt-seen");
         let path = made.control.paths.failure_seen_file.clone();
         std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
         let host = made.host.clone();

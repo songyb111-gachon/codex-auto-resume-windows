@@ -12,7 +12,7 @@ use car_platform::links::{MOUNT_POINT_TAG, SYMLINK_TAG, is_symlink, reparse_tag}
 #[test]
 fn a_late_junction_needs_the_targets_lock_before_a_send() {
     use car_platform::homelock::HomeLock;
-    let base = std::env::temp_dir().join(format!("car-v0629-mplt-lock-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("car-hunt-lock-{}", std::process::id()));
     let target = base.join("target");
     let alias = base.join("alias");
     std::fs::create_dir_all(&target).unwrap();

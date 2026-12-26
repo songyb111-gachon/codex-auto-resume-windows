@@ -47,7 +47,7 @@ impl Powerdown for Rc<Pc> {
 }
 #[test]
 fn input_during_the_final_notice_prevents_power() {
-    let path = std::env::temp_dir().join(format!("car-v0629-mtry-input-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("car-hunt-input-{}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     let store = Store::open(&path, Arc::new(crate::app::Probe)).unwrap();
     store.set_enabled(true, 1.).unwrap();

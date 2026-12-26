@@ -12,7 +12,7 @@ const CLIENT: &str = "22222222-2222-4222-8222-222222222222";
 
 fn scratch(name: &str, check: impl FnOnce(&Case)) {
     let dir = std::env::temp_dir().join(format!(
-        "car-v0629-mcht-{name}-{}",
+        "car-hunt-{name}-{}",
         car_platform::ipc_pipe::uuid4()
     ));
     std::fs::create_dir(&dir).unwrap();

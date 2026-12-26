@@ -26,7 +26,7 @@ use std::sync::atomic::Ordering;
 use world::{BASE, World};
 
 fn scratch(name: &str) -> World {
-    World::new(&format!("car-v0629-men2-{name}"), &|_, _, _| {
+    World::new(&format!("car-hunt-{name}"), &|_, _, _| {
         Arc::new(Guarded::null())
     })
 }

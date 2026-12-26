@@ -1068,7 +1068,7 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
 
 #[test]
 fn a_stop_completed_before_restart_does_not_stop_the_next_turn() {
-    let log = usage_case("madv-owed", |made, shared| {
+    let log = usage_case("case-owed", |made, shared| {
         let view = ScriptView(shared);
         merged(shared, "ipc", r#"{"stop":["stopped","stopped"]}"#);
         for n in 0..2 {
@@ -1098,7 +1098,7 @@ fn a_stop_completed_before_restart_does_not_stop_the_next_turn() {
 
 #[test]
 fn a_stale_stop_does_not_end_the_other_windows_turn() {
-    usage_case("madv-newer", |made, shared| {
+    usage_case("case-newer", |made, shared| {
         let state = &made.held.state;
         for (letter, ordinal, minutes) in [("a", 41, 300), ("b", 42, 10080)] {
             assert!(
@@ -1132,7 +1132,7 @@ fn a_stale_stop_does_not_end_the_other_windows_turn() {
 #[test]
 fn a_message_one_reset_away_is_reason_enough_to_wake() {
     let result = scratch(
-        "madv-wake",
+        "case-wake",
         r#"{
         "capability":"wake_for_reset","now":1800000000.0,
         "armed":["wake_for_reset","reset_message"],

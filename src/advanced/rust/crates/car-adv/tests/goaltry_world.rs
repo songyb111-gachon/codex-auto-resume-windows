@@ -2093,7 +2093,7 @@ fn agent_host_unconfirmed_delete_neither_releases_nor_pauses() {
 
 #[test]
 fn pause_during_goal_activation_stops_the_queue_add() {
-    let mut case = Case::new("madv-pause");
+    let mut case = Case::new("case-pause");
     case.interrupted("i");
     *lock(&case.codex.pause_on_set) = Some(case.core.enabled.clone());
     case.tick("i", 0.0);

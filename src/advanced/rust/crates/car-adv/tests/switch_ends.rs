@@ -46,14 +46,14 @@ struct Seal(Counter, String);
 impl Host for Seal {
     fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure> {
         if let Value::Object(row) = json(std::str::from_utf8(data).unwrap()) {
-            if self.1 == "madv-failed"
+            if self.1 == "case-failed"
                 && row
                     .get("failed_at")
                     .is_some_and(|v| !matches!(v, Value::Null))
             {
                 return Err(Failure("metadata write failed".into()));
             }
-            if self.1 == "madv-times"
+            if self.1 == "case-times"
                 && matches!(row.get("times"), Some(Value::Array(times)) if times.len() == 10)
             {
                 return Err(Failure("times write failed".into()));
@@ -182,7 +182,7 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
     let host = Arc::new(Seal(Counter(AtomicUsize::new(0)), name.to_owned()));
     let store = Profiles::new(&home, host, Box::new(|| NOW));
     let folder = store.directory.clone();
-    if name == "madv-times" {
+    if name == "case-times" {
         store.note_attempts(&[NOW as i64 - 10; 9]).unwrap();
     }
     let plan = Value::from("plus");
@@ -237,7 +237,7 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
         armed: None,
     };
     code.look(&scoped, &Waits(gone), NOW).unwrap();
-    if name == "madv-failed" {
+    if name == "case-failed" {
         code.settle(&scoped).unwrap();
     }
     let left = Left {
@@ -277,13 +277,13 @@ fn a_switch_is_counted_before_it_is_made() {
 
 #[test]
 fn a_failed_profile_write_does_not_forget_the_put_back() {
-    let left = look("madv-failed", "somebody@x.com", true, true);
+    let left = look("case-failed", "somebody@x.com", true, true);
     assert!(left.in_place == sign_in("cur@x.com"));
 }
 
 #[test]
 fn no_tenth_switch_without_a_durable_reservation() {
-    let left = look("madv-times", "new@x.com", false, true);
+    let left = look("case-times", "new@x.com", false, true);
     assert!(left.counted_at.is_empty());
     assert!(left.in_place == sign_in("cur@x.com"));
     assert_eq!(left.counted, Some(9));

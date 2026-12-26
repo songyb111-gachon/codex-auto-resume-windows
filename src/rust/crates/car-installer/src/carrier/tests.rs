@@ -1,6 +1,4 @@
 use super::*;
-#[path = "fixture.rs"]
-mod fixture;
 
 fn zip() -> Vec<u8> {
     fixture::ZIP

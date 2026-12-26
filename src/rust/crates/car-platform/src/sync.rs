@@ -31,7 +31,7 @@ fn millis(seconds: f64) -> u32 {
 #[test]
 fn unreadable_labels_leave_no_named_handles_open() {
     for index in 0..64 {
-        let name = format!("car-v0629-mplt-label-{}-{index}", std::process::id());
+        let name = format!("car-hunt-label-{}-{index}", std::process::id());
         let (made, existed) = win::create_event(true, false, Some(&wide(&name)));
         assert!(!existed);
         let error = refused(Squatted {
@@ -261,7 +261,7 @@ impl Drop for StopEvent {
 
 #[test]
 fn a_stop_signalled_by_name_during_creation_survives_entry() {
-    let state = format!("car-v0629-mplt-stop-{}", std::process::id());
+    let state = format!("car-hunt-stop-{}", std::process::id());
     let mut listener = StopEvent::for_home("ExampleUser", &state);
     let client = StopEvent::for_home("ExampleUser", &state);
     let (handle, existed) =

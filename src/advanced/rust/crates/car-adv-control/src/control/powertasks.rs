@@ -455,7 +455,7 @@ fn publish(name: &str, change: impl FnOnce() -> Result<Value>) -> Result<Value> 
 
 #[test]
 fn both_task_writes_exclude_another_window() {
-    let name = format!("car-v0629-mcht-{}", car_platform::ipc_pipe::uuid4());
+    let name = format!("car-hunt-{}", car_platform::ipc_pipe::uuid4());
     publish(&name, || {
         let mut inner = car_platform::sync::Mutex::new(&name, 0.).unwrap();
         inner.enter().unwrap();

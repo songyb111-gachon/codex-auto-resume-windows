@@ -819,9 +819,9 @@ fn a_cancelled_rules_unknown_spend_is_not_asked_again() {
 #[test]
 fn a_retry_that_could_be_the_first_spend_checks_what_still_waits() {
     for (name, gone, used, count) in [
-        ("madv-gone", true, 100, 2),
-        ("madv-reset", false, 30, 2),
-        ("madv-empty", false, 100, 0),
+        ("case-gone", true, 100, 2),
+        ("case-reset", false, 30, 2),
+        ("case-empty", false, 100, 0),
     ] {
         let home = home(name);
         home.verdict("mu", "pass");

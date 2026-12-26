@@ -312,9 +312,7 @@ fn a_sleep_between_two_homes_is_told_before_the_second_looks() {
 
 #[test]
 fn removal_cancels_a_recovery_that_pause_returned_to_waiting() {
-    let w = World::new("car-v0629-men2-withdraw", &|_, _, _| {
-        Arc::new(Guarded::null())
-    });
+    let w = World::new("car-hunt-withdraw", &|_, _, _| Arc::new(Guarded::null()));
     let extra = Side::at(&w.store.state_dir.join("extra"), BASE);
     let mut homes = Homes::new();
     let thread = limit(&extra, 1, BASE + 60.0);
@@ -336,7 +334,7 @@ fn removal_cancels_a_recovery_that_pause_returned_to_waiting() {
 
 #[test]
 fn a_failed_removal_is_retried_before_the_lock_is_released() {
-    let w = World::new("car-v0629-men2-retry", &|_, _, _| Arc::new(Guarded::null()));
+    let w = World::new("car-hunt-retry", &|_, _, _| Arc::new(Guarded::null()));
     let extra = Side::at(&w.store.state_dir.join("extra"), BASE);
     let mut homes = Homes::new();
     homes.sync(&mut App, &w.store).unwrap();

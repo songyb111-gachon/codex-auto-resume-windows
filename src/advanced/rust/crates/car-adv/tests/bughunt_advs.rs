@@ -2405,7 +2405,7 @@ fn the_advanced_journal_holds_both_bounds_between_prune_passes() {
 
 #[test]
 fn pruning_between_passes_keeps_the_last_hours_successes() {
-    let home = Home::new("madv-hour");
+    let home = Home::new("case-hour");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
     hooked(&home, &secrets);
     for hour in 0..2 {

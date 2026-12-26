@@ -29,7 +29,7 @@ impl Drop for Scratch {
     }
 }
 fn scratch(name: &str) -> Scratch {
-    let home = std::env::temp_dir().join(format!("car-v0629-msch-{name}-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("car-hunt-{name}-{}", std::process::id()));
     std::fs::create_dir(&home).unwrap();
     let path = home.to_str().unwrap();
     let paths = car_config::Paths::new(

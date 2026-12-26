@@ -15,7 +15,7 @@ const EDITIONS: [&str; 2] = ["standard", "second"];
 #[test]
 fn a_repair_completes_each_interrupted_first_registration_only_for_its_home() {
     use car_platform::registry::{Call, Root};
-    let base = std::env::temp_dir().join(format!("car-v0629-mplt-entry-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("car-hunt-entry-{}", std::process::id()));
     let home = base.join("home");
     let other = base.join("other");
     for path in [&home, &other] {

@@ -1,7 +1,7 @@
 use super::*;
 #[test]
 fn menu_and_popup_refresh_the_stored_switch_before_the_next_tick() {
-    let base = std::env::temp_dir().join(format!("car-v0629-mtry-toggle-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("car-hunt-toggle-{}", std::process::id()));
     let home = base.join("home");
     std::fs::create_dir_all(&home).unwrap();
     let home_text = home.to_string_lossy().into_owned();
@@ -58,7 +58,7 @@ fn menu_and_popup_refresh_the_stored_switch_before_the_next_tick() {
 
 #[test]
 fn seen_is_bounded_by_the_presented_failure() {
-    let base = std::env::temp_dir().join(format!("car-v0629-mtry-mark-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("car-hunt-mark-{}", std::process::id()));
     let home = base.join("home");
     std::fs::create_dir_all(&home).unwrap();
     let text = home.to_string_lossy().into_owned();

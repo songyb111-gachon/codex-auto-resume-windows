@@ -2,6 +2,7 @@
 use super::*;
 use crate::{
     Facts, Page, Words,
+    carrier::fixture,
     runner::{HEAR_BUDGET, HEAR_INTERVAL},
 };
 use car_ui::clock::{Clock, Motion};
@@ -10,13 +11,10 @@ fn setup() -> Window {
     Window::new(Flow::setup(Facts::default(), &[]), Words::new("en"))
 }
 
-#[path = "../carrier/fixture.rs"]
-mod fixture;
-
 #[test]
 fn lost_drawing_during_unpack_waits_for_cleanup_and_returns_the_runs_code() {
     let (mut session, mut receive) = flood();
-    let name = format!("car-v0629-mplt-unpack-{}", std::process::id());
+    let name = format!("car-setup-unpack-{}", std::process::id());
     let path = std::env::temp_dir().join(&name);
     session.task = Some(Box::new(move |_, updates| {
         let mut folder = crate::folder::Folder::fresh(&std::env::temp_dir(), &name).unwrap();

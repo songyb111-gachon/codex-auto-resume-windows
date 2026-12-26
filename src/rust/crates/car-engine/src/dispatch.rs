@@ -150,14 +150,8 @@ impl Engine {
                 // A usage reset still ahead is a wait with a reason, never a record that is due every poll.
                 let wait = py::num(get(row, "reset_at"))? + self.options.reset_grace_seconds - now;
                 self.wait(row, RESET, Some(RESET), wait, &mut vector)?;
-            } else if said == POSTPONED
-                && due
-                && decode_gates(get(row, "gate_eval")).get("schedule") != vector.get("schedule")
-            {
-                // Its deadline stands in not_before alone, so it is due at every poll until then: written once.
-                let wait = py::num(get(row, "not_before"))? - now;
-                let last = text_of(row, "last_error");
-                self.wait(row, rec.state_text(), last, wait, &mut vector)?;
+            } else if said == POSTPONED && due {
+                self.postponed(rec, &mut vector, now)?;
             } else if said == QUIET_HOURS {
                 let wait = quiet_until.ok_or("TypeError")? - now;
                 self.quiet(row, &mut vector, wait)?;

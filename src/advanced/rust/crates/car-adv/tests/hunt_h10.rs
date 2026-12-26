@@ -26,8 +26,7 @@ impl car_adv_store::state::seam::Tokens for Scratch {
 struct Home(AdvancedState, std::path::PathBuf);
 impl Home {
     fn new(case: &str) -> Self {
-        let folder =
-            std::env::temp_dir().join(format!("car-v0629-madv-{case}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("car-hunt-{case}-{}", std::process::id()));
         std::fs::create_dir(&folder).unwrap();
         Self::at(folder)
     }
