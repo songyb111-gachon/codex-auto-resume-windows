@@ -38,6 +38,9 @@ struct Scratch {
     edition: &'static str,
     asked: Mutex<Vec<(u32, f64)>>,
     reads: AtomicUsize,
+    /// What the screenshots' capture pins, and how often a process's host was looked at.
+    pinned: Mutex<Option<&'static str>>,
+    probes: AtomicUsize,
 }
 
 impl Windows for Scratch {
@@ -71,8 +74,11 @@ impl Host for Scratch {
     fn managed(&self) -> Managed {
         Managed::default()
     }
-    fn environ(&self, _name: &str) -> Option<String> {
-        None
+    fn environ(&self, name: &str) -> Option<String> {
+        let pinned = self.pinned.lock().unwrap();
+        (name == "CODEX_AR_STILL_HOST")
+            .then(|| pinned.map(str::to_owned))
+            .flatten()
     }
     fn windows_languages(&self) -> Vec<String> {
         Vec::new()
@@ -98,7 +104,10 @@ impl Host for Scratch {
         "owner_only".into()
     }
     fn host_app(&self, _pid: Option<u32>, _started_by: Option<f64>) -> Value {
-        Value::Null
+        self.probes.fetch_add(1, Ordering::SeqCst);
+        let mut inside = Map::new();
+        inside.insert(Str::from("state"), Value::from("inside"));
+        Value::Object(inside)
     }
     fn edition_name(&self) -> String {
         self.edition.into()
@@ -180,6 +189,8 @@ fn world_of(
         edition,
         asked: Mutex::new(Vec::new()),
         reads: AtomicUsize::new(0),
+        pinned: Mutex::new(None),
+        probes: AtomicUsize::new(0),
     });
     let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
     World {
@@ -318,4 +329,34 @@ fn only_the_dashboards_read_asks_for_it() {
     let reply = answer(&world, "status");
     assert!(!watcher(&reply).contains_key("memory_now"));
     assert_eq!(world.host.reads.load(Ordering::SeqCst), 0);
+}
+
+/// The screenshots' capture pins the host question (tests/test_diagnostics_v0617.py; ledger LED4): only `host_app`
+/// reads the pin, and under it neither process is looked at.
+#[test]
+fn the_captures_pin_answers_host_app_outside_without_looking_at_a_process() {
+    let world = world("pinned", Some(true), None);
+    beat(&world, 4242, 1_789_999_990.5);
+    let states = || {
+        let Value::Object(answer) = world.control.host_app().unwrap() else {
+            panic!("not an object")
+        };
+        ["watcher", "bridge"].map(|part| {
+            let Some(Value::Object(part)) = answer.get(part) else {
+                panic!("no {part}: {answer:?}")
+            };
+            part.get("state").cloned()
+        })
+    };
+    let inside = Some(Value::from("inside"));
+    assert_eq!(states(), [inside.clone(), inside]);
+    assert_eq!(world.host.probes.load(Ordering::SeqCst), 2);
+    *world.host.pinned.lock().unwrap() = Some("outside");
+    let outside = Some(Value::from("outside"));
+    assert_eq!(states(), [outside.clone(), outside]);
+    assert_eq!(
+        world.host.probes.load(Ordering::SeqCst),
+        2,
+        "a process was looked at"
+    );
 }

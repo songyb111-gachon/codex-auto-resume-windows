@@ -125,6 +125,30 @@ fn catalog_before_tab_wrapping_own_footer_and_second_update() {
         assert!(sh.tree.pixels(last).bottom() <= sh.tree.pixels(sh.page).y);
     })
 }
+/// tests/test_gui_v0624_dashboard.py (ledger LED4): the late tab takes the pill's room, and the pill stays.
+#[test]
+fn a_tab_shown_later_takes_the_pills_room_and_nothing_is_cut() {
+    matrix(true, |l, _, skin| {
+        if l.room.scale != 1. {
+            return;
+        }
+        let p = Plug::default();
+        let mut b = Book::default();
+        let mut d = data("overview");
+        b.start_edition(&p, "extra", &mut d, "en");
+        let hero = Hero::read(l.locale, &d, d.now);
+        let before = l.mount(&d, &hero, &p, &mut b);
+        assert_eq!(before.tabs.len(), 6);
+        assert!(before.pill.is_some() && !before.pill_in_header);
+        b.words(&p, &mut d, "en", answer(), 0);
+        let after = l.mount(&d, &hero, &p, &mut b);
+        assert_eq!(after.tabs.len(), 7);
+        assert!(after.pill.is_some(), "never hidden");
+        assert!(after.pill_in_header, "{}: {:?}", l.locale, l.room.flow);
+        let found = after.audit(skin, l.measure);
+        assert!(found.is_empty(), "{} {found:?}", l.locale);
+    })
+}
 #[test]
 fn edition_page_precedes_section_and_focus_follows_the_generation() {
     let r = Request {

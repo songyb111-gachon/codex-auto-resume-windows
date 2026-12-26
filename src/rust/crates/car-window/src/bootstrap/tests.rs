@@ -227,7 +227,12 @@ try {
 'update: handover 1 2 19'
 exit 17
 "#;
-fn drive(script_text: &str, limit: Duration, request: &Request, window: &Window) -> Output {
+pub(super) fn drive(
+    script_text: &str,
+    limit: Duration,
+    request: &Request,
+    window: &Window,
+) -> Output {
     let folder = Folder::new();
     let file = script(&folder.0);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();

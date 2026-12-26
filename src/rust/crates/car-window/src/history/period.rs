@@ -1,6 +1,9 @@
 //! The fields stay usable on both lines. Only using one changes the active line.
 use super::*;
 #[cfg(test)]
+#[path = "period_gaps.rs"]
+mod gaps;
+#[cfg(test)]
 #[test]
 fn reversed_dates_refuse_without_moving_the_footer() {
     use crate::actions::tests::*;
@@ -436,178 +439,179 @@ impl Editor {
         self.focus = d.focus
     }
     pub fn access(&mut self, s: &Session, r: &crate::page::DialogAction) -> bool {
-        use car_ui::access::Act;
         self.clock = s.clock();
-        s.with_dialog(|d| {
-            if let Some(i) = (0..3).find(|&i| self.fields.id(i) == r.id) {
-                let result = self.fields.combo(i).perform(
-                    &self.clock,
-                    r.act.clone(),
-                    r.part.clone().and_then(crate::page::choice),
-                );
-                if result == Some(Pick::Opened) {
-                    self.fields.arrange(&mut d.tree, d.room, i)
-                }
-                if matches!(
-                    result,
-                    Some(Pick::Opened | Pick::Changed(_) | Pick::Picked(_))
-                ) {
-                    self.choose(d, usize::from(i > 0))
-                }
-                d.tree.mark(r.id);
-                return r.act != Act::Focus;
+        s.with_dialog(|d| self.access_on(d, r)).unwrap_or(false)
+    }
+    fn access_on(&mut self, d: &mut Dialog, r: &crate::page::DialogAction) -> bool {
+        use car_ui::access::Act;
+        if let Some(i) = (0..3).find(|&i| self.fields.id(i) == r.id) {
+            let result = self.fields.combo(i).perform(
+                &self.clock,
+                r.act.clone(),
+                r.part.clone().and_then(crate::page::choice),
+            );
+            if result == Some(Pick::Opened) {
+                self.fields.arrange(&mut d.tree, d.room, i)
             }
-            if let Some(i) = self.cards.iter().position(|(id, _)| *id == r.id)
-                && matches!(r.act, Act::Choose | Act::Press)
-            {
-                self.choose(d, i);
-                d.focus(&self.clock, r.id, By::Keyboard);
-                return true;
+            if matches!(
+                result,
+                Some(Pick::Opened | Pick::Changed(_) | Pick::Picked(_))
+            ) {
+                self.choose(d, usize::from(i > 0))
             }
-            if self.number == r.id
-                && let Act::Set(n) = r.act
-                && n.is_finite()
-            {
-                self.count = (n.round() as i64).clamp(1, 999);
-                d.tree.change::<Spin>(r.id, |spin| {
-                    spin.0.set(self.count);
-                    Some(Change::Look)
-                });
-                self.choose(d, 0);
-                return true;
-            }
-            false
-        })
-        .unwrap_or(false)
+            d.tree.mark(r.id);
+            return r.act != Act::Focus;
+        }
+        if let Some(i) = self.cards.iter().position(|(id, _)| *id == r.id)
+            && matches!(r.act, Act::Choose | Act::Press)
+        {
+            self.choose(d, i);
+            d.focus(&self.clock, r.id, By::Keyboard);
+            return true;
+        }
+        if self.number == r.id
+            && let Act::Set(n) = r.act
+            && n.is_finite()
+        {
+            self.count = (n.round() as i64).clamp(1, 999);
+            d.tree.change::<Spin>(r.id, |spin| {
+                spin.0.set(self.count);
+                Some(Change::Look)
+            });
+            self.choose(d, 0);
+            return true;
+        }
+        false
     }
     pub fn route(&mut self, s: &Session, e: Option<&Event>) {
         self.clock = s.clock();
         let window = s.with_window(|w| w.number());
-        s.with_dialog(|d| {
+        s.with_dialog(|d| self.route_on(d, e, window));
+    }
+    fn route_on(&mut self, d: &mut Dialog, e: Option<&Event>, window: Option<isize>) {
+        self.sync(d);
+        let Some(e) = e else { return };
+        let (used, pick, focus) = self
+            .fields
+            .route(&mut d.tree, d.room, &self.clock, e, d.focus);
+        if let Some(id) = focus {
+            d.focus(&self.clock, id, By::Pointer)
+        }
+        if let Some((i, Pick::Opened | Pick::Changed(_) | Pick::Picked(_))) = pick {
+            self.choose(d, usize::from(i > 0))
+        }
+        if used {
             self.sync(d);
-            let Some(e) = e else { return };
-            let (used, pick, focus) =
-                self.fields
-                    .route(&mut d.tree, d.room, &self.clock, e, d.focus);
-            if let Some(id) = focus {
-                d.focus(&self.clock, id, By::Pointer)
-            }
-            if let Some((i, Pick::Opened | Pick::Changed(_) | Pick::Picked(_))) = pick {
-                self.choose(d, usize::from(i > 0))
-            }
-            if used {
-                self.sync(d);
-                return;
-            }
-            let input = match *e {
-                Event::Pointer(Pointer::Down {
-                    at,
-                    press: Press::Left,
-                    ..
-                }) => Some(Input::Down(at)),
-                Event::Pointer(Pointer::Up {
-                    at,
-                    press: Press::Left,
-                    ..
-                }) => Some(Input::Up(at)),
-                Event::Pointer(Pointer::Moved(p)) => Some(Input::Move(p)),
-                Event::Pointer(Pointer::Left) => Some(Input::Leave),
-                Event::Key(k) => table::key_code(k.code).map(|key| {
-                    if k.down {
-                        Input::KeyDown(key)
-                    } else {
-                        Input::KeyUp(key)
-                    }
-                }),
-                _ => None,
-            };
-            for i in 0..2 {
-                let (slot, id) = self.cards[i];
-                let at = Where {
-                    rect: d.tree.rect(id),
-                    clock: &self.clock,
-                    flow: d.room.flow,
-                    scale: d.room.scale,
-                };
-                let Some(action) = input else { continue };
-                if matches!(action,Input::Down(p) if !at.rect.contains(p)) {
-                    continue;
+            return;
+        }
+        let input = match *e {
+            Event::Pointer(Pointer::Down {
+                at,
+                press: Press::Left,
+                ..
+            }) => Some(Input::Down(at)),
+            Event::Pointer(Pointer::Up {
+                at,
+                press: Press::Left,
+                ..
+            }) => Some(Input::Up(at)),
+            Event::Pointer(Pointer::Moved(p)) => Some(Input::Move(p)),
+            Event::Pointer(Pointer::Left) => Some(Input::Leave),
+            Event::Key(k) => table::key_code(k.code).map(|key| {
+                if k.down {
+                    Input::KeyDown(key)
+                } else {
+                    Input::KeyUp(key)
                 }
-                if matches!(action, Input::KeyDown(_) | Input::KeyUp(_)) && d.focus != Some(slot) {
-                    continue;
-                }
-                if let Input::KeyDown(key) = action
-                    && let Some((j, _)) = self.group.arrow(id, key)
-                {
-                    self.choose(d, j);
-                    d.focus(&self.clock, self.cards[j].0, By::Keyboard);
-                    self.sync(d);
-                    return;
-                }
-                let mut chosen = false;
-                d.tree.change::<Choice>(id, |c| {
-                    let reply = c.handle(at, action);
-                    chosen = reply.event.is_some();
-                    reply.change
-                });
-                if chosen {
-                    self.choose(d, i);
-                    d.focus(&self.clock, slot, By::Pointer)
-                }
-            }
-            let rect = d.tree.rect(self.number);
-            let clicked = matches!(input,Some(Input::Down(p)) if rect.contains(p));
-            if clicked {
-                d.focus(&self.clock, self.number, By::Pointer)
-            }
-            self.sync(d);
+            }),
+            _ => None,
+        };
+        for i in 0..2 {
+            let (slot, id) = self.cards[i];
             let at = Where {
-                rect,
+                rect: d.tree.rect(id),
                 clock: &self.clock,
                 flow: d.room.flow,
                 scale: d.room.scale,
             };
-            let mut changed = clicked;
-            d.tree.change::<Spin>(self.number, |Spin(n)| {
-                let mut look = None;
-                if let Some(i) = input.filter(|i| match i {
-                    Input::Down(_) => clicked,
-                    Input::KeyDown(_) | Input::KeyUp(_) => d.focus == Some(self.number),
-                    _ => true,
-                }) {
-                    let reply = n.handle(at, i);
-                    look = reply.change;
-                    if let Some(Set(value)) = reply.event {
-                        n.set(value);
-                        changed = true
-                    }
-                }
-                if let Some(owner) = window
-                    && d.focus == Some(self.number)
-                    && match *e {
-                        Event::Pointer(Pointer::Down { at: p, .. }) => {
-                            Number::room(rect, at.flow, at.scale).contains(p)
-                        }
-                        Event::Pointer(Pointer::Wheel { .. }) => false,
-                        Event::Key(k) => !matches!(k.code, 38 | 40),
-                        _ => true,
-                    }
-                {
-                    let clicks = Clicks::system(at.scale);
-                    let before = n.editor().value().to_owned();
-                    let _ = n
-                        .editor()
-                        .route(e, &self.clock, &clicks, &mut System(owner));
-                    changed |= before != n.editor().value();
-                    look = Some(Change::Look)
-                }
-                let prior = n.now();
-                self.count = n.editor().number(prior, 1, 999);
-                if changed { Some(Change::Look) } else { look }
-            });
-            if changed {
-                self.choose(d, 0)
+            let Some(action) = input else { continue };
+            if matches!(action,Input::Down(p) if !at.rect.contains(p)) {
+                continue;
             }
+            if matches!(action, Input::KeyDown(_) | Input::KeyUp(_)) && d.focus != Some(slot) {
+                continue;
+            }
+            if let Input::KeyDown(key) = action
+                && let Some((j, _)) = self.group.arrow(id, key)
+            {
+                self.choose(d, j);
+                d.focus(&self.clock, self.cards[j].0, By::Keyboard);
+                self.sync(d);
+                return;
+            }
+            let mut chosen = false;
+            d.tree.change::<Choice>(id, |c| {
+                let reply = c.handle(at, action);
+                chosen = reply.event.is_some();
+                reply.change
+            });
+            if chosen {
+                self.choose(d, i);
+                d.focus(&self.clock, slot, By::Pointer)
+            }
+        }
+        let rect = d.tree.rect(self.number);
+        let clicked = matches!(input,Some(Input::Down(p)) if rect.contains(p));
+        if clicked {
+            d.focus(&self.clock, self.number, By::Pointer)
+        }
+        self.sync(d);
+        let at = Where {
+            rect,
+            clock: &self.clock,
+            flow: d.room.flow,
+            scale: d.room.scale,
+        };
+        let mut changed = clicked;
+        d.tree.change::<Spin>(self.number, |Spin(n)| {
+            let mut look = None;
+            if let Some(i) = input.filter(|i| match i {
+                Input::Down(_) => clicked,
+                Input::KeyDown(_) | Input::KeyUp(_) => d.focus == Some(self.number),
+                _ => true,
+            }) {
+                let reply = n.handle(at, i);
+                look = reply.change;
+                if let Some(Set(value)) = reply.event {
+                    n.set(value);
+                    changed = true
+                }
+            }
+            if let Some(owner) = window
+                && d.focus == Some(self.number)
+                && match *e {
+                    Event::Pointer(Pointer::Down { at: p, .. }) => {
+                        Number::room(rect, at.flow, at.scale).contains(p)
+                    }
+                    Event::Pointer(Pointer::Wheel { .. }) => false,
+                    Event::Key(k) => !matches!(k.code, 38 | 40),
+                    _ => true,
+                }
+            {
+                let clicks = Clicks::system(at.scale);
+                let before = n.editor().value().to_owned();
+                let _ = n
+                    .editor()
+                    .route(e, &self.clock, &clicks, &mut System(owner));
+                changed |= before != n.editor().value();
+                look = Some(Change::Look)
+            }
+            let prior = n.now();
+            self.count = n.editor().number(prior, 1, 999);
+            if changed { Some(Change::Look) } else { look }
         });
+        if changed {
+            self.choose(d, 0)
+        }
     }
 }

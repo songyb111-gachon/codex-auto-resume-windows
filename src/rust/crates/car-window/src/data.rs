@@ -12,6 +12,8 @@ use car_surface::wire::{Dashboard, Part, PendingRow, Reply, StatusSnapshot, Stri
 use std::collections::{HashMap, HashSet};
 
 #[cfg(test)]
+mod gaps;
+#[cfg(test)]
 pub(crate) mod tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

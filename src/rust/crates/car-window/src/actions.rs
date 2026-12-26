@@ -14,6 +14,8 @@ use car_ui::{
     render_job::Json,
 };
 
+#[cfg(test)]
+mod gaps;
 mod notes;
 pub(crate) mod table;
 #[cfg(test)]

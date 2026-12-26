@@ -3,7 +3,7 @@ use crate::bridge::Error;
 use Read::*;
 use car_machine::json;
 
-fn good(s: &str) -> Answer {
+pub(crate) fn good(s: &str) -> Answer {
     Ok(Reply::read(json::from_str(s).unwrap()).unwrap())
 }
 fn commands(d: &mut Data) -> Vec<Read> {

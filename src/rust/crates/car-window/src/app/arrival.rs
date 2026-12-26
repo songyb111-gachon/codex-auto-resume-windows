@@ -455,3 +455,6 @@ fn the_sixth_press_of_a_day_moves_only_where_motion_may_and_never_in_high_contra
         assert_eq!(a.aside, Some((begin, line)), "said either way");
     }
 }
+
+#[cfg(test)]
+mod gaps;

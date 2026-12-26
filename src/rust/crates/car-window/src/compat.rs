@@ -9,6 +9,8 @@ use car_machine::json::{Map, Value};
 use car_surface::wire::Reply;
 use car_ui::tree::NodeId;
 mod card;
+#[cfg(test)]
+mod gaps;
 mod gates;
 mod model;
 #[cfg(test)]
@@ -52,7 +54,11 @@ impl Live {
     }
 }
 pub(crate) fn install_free() -> bool {
-    let gate = car_platform::sync::KeptMutex::new(car_platform::names::INSTALL_LOCK);
+    free_of(car_platform::names::INSTALL_LOCK)
+}
+/// Takes the lock only to look, and lets it go at once. A test looks at a name of its own.
+fn free_of(lock: &str) -> bool {
+    let gate = car_platform::sync::KeptMutex::new(lock);
     if gate.take().is_err() {
         return false;
     }

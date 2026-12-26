@@ -17,6 +17,8 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 mod answer;
 mod dialogs;
 #[cfg(test)]
+mod gaps;
+#[cfg(test)]
 mod tests;
 mod worker;
 use answer::{Repair, Update};

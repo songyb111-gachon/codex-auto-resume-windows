@@ -46,6 +46,8 @@ mod schedule;
 mod seen;
 mod work;
 
+#[cfg(test)]
+mod gaps;
 mod joined;
 mod lists;
 mod runs;

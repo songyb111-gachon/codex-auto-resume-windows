@@ -8,7 +8,7 @@ use car_machine::json::Value;
 use car_surface::wire::{Part, PendingRow};
 use car_ui::list::Row;
 
-fn record(key: &str, when: i64, extra: bool) -> Record {
+pub(super) fn record(key: &str, when: i64, extra: bool) -> Record {
     let kind = if extra {
         r#""row_key":"#
     } else {

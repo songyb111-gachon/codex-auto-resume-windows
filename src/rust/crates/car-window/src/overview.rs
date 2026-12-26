@@ -11,6 +11,9 @@ use car_ui::dialog::Outcome;
 
 #[path = "overview/cards.rs"]
 mod cards;
+#[cfg(test)]
+#[path = "overview/gaps.rs"]
+mod gaps;
 #[path = "overview/model.rs"]
 mod model;
 #[cfg(test)]

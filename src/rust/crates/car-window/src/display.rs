@@ -313,3 +313,9 @@ fn the_percent_sign_stays_with_its_digits() {
     assert_eq!(rate("en"), "80%");
     assert_eq!(rate("ar"), "\u{202a}80%\u{202c}");
 }
+
+#[cfg(test)]
+mod gaps;
+#[cfg(test)]
+#[path = "display/scan_gaps.rs"]
+mod scan;

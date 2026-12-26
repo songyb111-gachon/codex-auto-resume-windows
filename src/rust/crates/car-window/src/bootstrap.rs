@@ -389,4 +389,6 @@ impl<'a> Talk<'a> {
 }
 
 #[cfg(test)]
+mod gaps;
+#[cfg(test)]
 pub(crate) mod tests;

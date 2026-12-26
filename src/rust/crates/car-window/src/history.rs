@@ -22,6 +22,9 @@ use car_ui::{
 };
 #[path = "history/fields.rs"]
 mod fields;
+#[cfg(test)]
+#[path = "history/gaps.rs"]
+mod gaps;
 #[path = "history/model.rs"]
 mod model;
 #[path = "history/period.rs"]

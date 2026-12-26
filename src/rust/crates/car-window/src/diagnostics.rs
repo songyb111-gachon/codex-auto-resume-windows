@@ -13,6 +13,9 @@ use car_ui::{
     layout::{Place, Style},
     tree::NodeId,
 };
+#[cfg(test)]
+#[path = "diagnostics/gaps.rs"]
+mod gaps;
 #[path = "diagnostics/health.rs"]
 mod health;
 #[cfg(test)]

@@ -323,7 +323,9 @@ impl Parts {
                 names = names.max(ideal(v, a));
             }
         }
-        let width = names.min((room - widest - 18.).max(80.));
+        // The room is reckoned in DIPs, while the layout rounds each pad and gap to whole pixels: two pixels spare,
+        // or an outcome is cut by one (C# asks the card's own width, FitRecentNames).
+        let width = names.min((room - widest - 18. - 2. / scale).max(80.));
         for [_, a, _] in self.recent {
             v.tree
                 .set_style(a, Style::default().least(width, 0.).widest(width))

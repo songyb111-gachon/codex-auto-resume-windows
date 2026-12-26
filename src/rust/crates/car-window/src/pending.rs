@@ -27,6 +27,9 @@ use car_ui::{
 use std::{cell::RefCell, rc::Rc};
 #[path = "pending/explain.rs"]
 mod explain;
+#[cfg(test)]
+#[path = "pending/gaps.rs"]
+mod gaps;
 #[path = "pending/menu.rs"]
 mod menu;
 #[path = "pending/render.rs"]

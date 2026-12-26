@@ -84,17 +84,33 @@ pub(super) fn setup(root: &Path, core: &Path) -> Spawn {
         .with_streams(Stream::Null, Stream::Piped, Stream::Piped)
 }
 fn repair(root: &Path) -> Repair {
+    repair_with(
+        root,
+        car_platform::names::INSTALL_LOCK,
+        std::env::var_os("USERPROFILE"),
+        |plan| {
+            bootstrap::launch(plan)
+                .and_then(|child| bootstrap::follow(child, Duration::from_secs(120), None))
+        },
+    )
+}
+/// The installer's lock, this account's folder and the run of the core's setup are given: a test has its own.
+pub(super) fn repair_with(
+    root: &Path,
+    lock: &str,
+    profile: Option<std::ffi::OsString>,
+    run: impl FnOnce(&Spawn) -> std::io::Result<Output>,
+) -> Repair {
     let core = crate::start::core(root);
     if !core.is_file() {
         return Repair::new("diag.repair_incomplete");
     }
-    let gate = KeptMutex::new(car_platform::names::INSTALL_LOCK);
+    let gate = KeptMutex::new(lock);
     if gate.take().is_err() {
         return Repair::new("diag.repair_busy");
     }
     let held = Held(gate);
-    let result = bootstrap::launch(&setup(root, &core))
-        .and_then(|child| bootstrap::follow(child, Duration::from_secs(120), None));
+    let result = run(&setup(root, &core));
     drop(held);
     let mut answer = match result {
         Ok(Output {
@@ -109,7 +125,7 @@ fn repair(root: &Path) -> Repair {
         },
     };
     if answer.key == "diag.repair_done"
-        && std::env::var_os("USERPROFILE").is_some_and(|s| {
+        && profile.is_some_and(|s| {
             !s.is_empty()
                 && Path::new(&s)
                     .join(".codex-auto-resume")
