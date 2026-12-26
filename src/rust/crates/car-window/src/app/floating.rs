@@ -204,7 +204,7 @@ impl Floating {
         tree: &Tree,
         room: Room,
     ) -> Drawn<()> {
-        if owner.stance() == Stance::Minimised || !owner.enabled() {
+        if owner.stance() == Stance::Minimised || !owner.free() {
             self.hide();
             return Ok(());
         }

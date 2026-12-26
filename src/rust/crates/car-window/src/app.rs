@@ -326,7 +326,7 @@ fn open(
             }
             match event {
                 // Not while its own run is up: the setup window was told, and says that it is still working.
-                Event::Close if installs.active() => {}
+                Event::Close if installs.active() || dialogs.prompting() => {}
                 Event::Close | Event::EndSession => return Ok(Some(0)),
                 Event::Fault(_) => faults::heard(&event),
                 Event::Seen(seen) => {
@@ -364,7 +364,7 @@ fn open(
                     repaint = true
                 }
                 Event::Open(ask) => {
-                    if window.enabled() {
+                    if window.free() {
                         if let Some(page) = ask.page
                             && page != data.page
                         {
@@ -380,7 +380,7 @@ fn open(
                 }
                 Event::Woken => {
                     for request in access.take_requests() {
-                        if !window.enabled() {
+                        if !window.free() {
                             continue;
                         }
                         editing.write(&state, &window, &mut surface, &data, true);
@@ -394,9 +394,7 @@ fn open(
                     if let Event::Focus(on) = event {
                         data.active = on
                     }
-                    if !window.enabled()
-                        && !matches!(event, Event::Focus(false) | Event::Uncaptured)
-                    {
+                    if !window.free() && !matches!(event, Event::Focus(false) | Event::Uncaptured) {
                         continue;
                     }
                     let event = input::to_tree(event, surface.room.scale / window.dpi().scale());

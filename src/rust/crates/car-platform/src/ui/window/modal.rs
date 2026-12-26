@@ -366,6 +366,10 @@ impl Window {
     pub fn held(&self) -> bool {
         self.inner.held.get() != 0
     }
+    /// Whether a person's input is for it: neither switched off nor lent to a prompt of Windows' own.
+    pub fn free(&self) -> bool {
+        self.enabled() && !self.held()
+    }
     /// Held as [`Window::hold_input`] holds it, but not switched off: for a prompt of Windows' own over it. That prompt
     /// switches its owner off itself and on again before it goes, which is what brings the owner back in front; Windows
     /// would pass over one that was off already. Until then whoever owns this window answers no input for it.

@@ -274,3 +274,25 @@ fn a_question_over_a_dialog_is_answered_alone_and_the_one_under_it_stays() {
     }
     assert!(!bench.owner.visible());
 }
+
+#[test]
+#[ignore = "gui_lock.sh, a hidden window, never shown"]
+fn a_window_under_a_prompt_of_windows_is_left_on_and_takes_no_input() {
+    let _aware = PerMonitor::enter();
+    let mail = Rc::new(RefCell::new(Mail::default()));
+    let plan = Plan {
+        kind: ui::window::Kind::Main,
+        title: TITLE,
+        at: Pixels::new(-2400, 100, 1000, 618),
+        sizes: Sizes::new((1000., 618.), (800., 420.)),
+        framed: Some(chrome::framed(&measure::preferences().theme)),
+    };
+    let owner = Window::unshown(plan, &mail).unwrap();
+    assert!(owner.free());
+    let (hold, number) = lent(&owner);
+    assert_eq!(number, owner.number());
+    assert!(owner.enabled(), "the prompt switches it off, and on again");
+    assert!(owner.held() && !owner.free());
+    drop(hold);
+    assert!(owner.free() && !owner.visible());
+}

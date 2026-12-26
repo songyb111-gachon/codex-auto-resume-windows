@@ -206,7 +206,7 @@ impl Follow {
     ) -> Option<Replacement> {
         self.remember_window(window, scene, data);
         self.check.minimized = window.stance() == Stance::Minimised;
-        self.check.disabled = !window.enabled();
+        self.check.disabled = !window.free();
         self.check.busy = data.busy.waiting() || data.busy.starting;
         if !self.needed() {
             return None;

@@ -45,6 +45,10 @@ impl Host {
             own.edit_menu(surface);
         }
     }
+    /// A prompt of Windows' own is over the window itself, and its answer still to come.
+    pub fn prompting(&self) -> bool {
+        matches!(&self.live[..], [live] if matches!(live.kind, Kind::Native(..)))
+    }
     pub fn active(&self) -> bool {
         !self.live.is_empty()
     }
@@ -108,7 +112,7 @@ impl Host {
         let Desk { owner, data, .. } = desk;
         let focus = s.router.focus;
         let (next, under) = match self.live.last() {
-            None if owner.enabled() && owner.stance() != Stance::Minimised => (
+            None if owner.free() && owner.stance() != Stance::Minimised => (
                 surface.book.next_dialog(surface.plug),
                 Under::Window(owner, focus),
             ),
@@ -190,13 +194,15 @@ impl Host {
     }
 }
 
+/// The window under a prompt of Windows' own. The prompt switches it off and on again itself, and so leaves it in front.
+fn lent(w: &Window) -> (Box<dyn std::any::Any>, isize) {
+    (Box::new(w.lend_input()), w.number())
+}
 /// A prompt of Windows' own, on a thread of its own so that the window goes on being drawn.
 fn prompt(request: desktop::Native, under: Under<'_>) -> Option<Kind> {
-    let (hold, handle): (Box<dyn std::any::Any>, isize) = match under {
-        Under::Window(owner, _) => (Box::new(owner.hold_input()), owner.number()),
-        Under::Dialog(own) => own
-            .session
-            .with_window(|w| (Box::new(w.lend_input()) as _, w.number()))?,
+    let (hold, handle) = match under {
+        Under::Window(owner, _) => lent(owner),
+        Under::Dialog(own) => own.session.with_window(lent)?,
     };
     let (tx, rx) = mpsc::channel();
     let _ = car_machine::stack::try_spawn_deep("window picker", move || {

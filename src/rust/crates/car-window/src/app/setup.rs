@@ -57,7 +57,7 @@ impl Host {
             ..quiet
         });
         if self.live.is_none()
-            && owner.enabled()
+            && owner.free()
             && let Some((page, key, setup)) = surface.book.setup.take()
         {
             restored(owner);
