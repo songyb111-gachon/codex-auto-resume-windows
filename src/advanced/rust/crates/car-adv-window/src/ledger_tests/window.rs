@@ -109,10 +109,21 @@ fn mounted(
 fn the_tabs_take_back_chats_room_when_it_is_off() {
     for locale in ["en", "ko", "de", "ar", "ru"] {
         for scale in [1f32, 1.5, 2.] {
+            // As narrow as the window may be: with the version beside them the tabs stand closer.
+            let setter = setter(&Drawing::new().unwrap(), locale);
+            let room = Room {
+                width: 0,
+                height: 0,
+                scale,
+                flow: Flow::of(locale),
+            };
+            let (d, m) = (Data::default(), measure(&setter, room));
+            let least = car_window::pages::needed(&d, locale, &edition(locale, None), true, &m);
+            let width = (least as f32 / scale).max(800.);
             let mut stood = vec![];
             for chat in [None, Some(false), Some(true)] {
                 let (shell, lines) =
-                    mounted(locale, scale, 1400., "overview", &edition(locale, chat));
+                    mounted(locale, scale, width, "overview", &edition(locale, chat));
                 assert!(lines.is_empty(), "{locale} {scale} {lines:?}");
                 let tabs: Vec<_> = shell.tabs.iter().map(|&id| shell.tree.pixels(id)).collect();
                 assert_eq!(tabs.len(), if chat == Some(true) { 8 } else { 7 });

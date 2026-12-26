@@ -118,6 +118,26 @@ fn a_double_click_on_a_delivered_message_follows_it_at_once() {
     );
     assert!(double(1, Some("rule 1"), Press::Left, false).is_empty());
 }
+/// A message that ended any other way is not one to follow, and the list says so itself.
+#[test]
+fn only_a_delivered_message_opens_from_history() {
+    let plug = Advanced::default();
+    let ext = plug.list_ext(ListKind::History).unwrap();
+    for (kind, reason, opens) in [
+        ("message_done", "delivered", true),
+        ("message_done", "handed_over", false),
+        ("steer", "delivered", false),
+        ("", "delivered", false),
+    ] {
+        let row = format!(
+            r#"{{"row_kind":"{kind}","row_key":"k","row_source":{{"reason":"{reason}"}}}}"#
+        );
+        let row = PendingRow::read(map(&row).into()).unwrap();
+        assert_eq!(ext.open(&row), opens, "{kind} {reason}");
+        let opening = plug.lists.shared.borrow_mut().opening.take();
+        assert_eq!(opening.is_some(), opens);
+    }
+}
 /// Not while the prompt queue is off (Followable), whose History keeps its rows.
 #[test]
 fn a_delivered_message_is_not_followed_while_the_queue_is_off() {

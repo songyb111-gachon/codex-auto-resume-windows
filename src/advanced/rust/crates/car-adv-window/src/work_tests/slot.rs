@@ -28,6 +28,21 @@ const AFTER: [Key; 3] = ["pending.cancel_all", "pending.rescan", "schedule.add"]
 
 /// The buttons that show for each chosen row, in the order the Tab key goes, and where each stands.
 fn stand(locale: &str, scale: f32, width: f32, queue: bool) -> Vec<Vec<(Key, Pixels)>> {
+    stand_in(
+        crate::held_tests::words(locale),
+        locale,
+        scale,
+        width,
+        queue,
+    )
+}
+fn stand_in(
+    words: Map,
+    locale: &str,
+    scale: f32,
+    width: f32,
+    queue: bool,
+) -> Vec<Vec<(Key, Pixels)>> {
     let flow = Flow::of(locale);
     let reading = if flow == Flow::RightToLeft {
         Reading::RightToLeft
@@ -42,7 +57,6 @@ fn stand(locale: &str, scale: f32, width: f32, queue: bool) -> Vec<Vec<(Key, Pix
         flow,
     };
     setter.set_scale(scale);
-    let words = crate::held_tests::words(locale);
     let plug = Advanced::default();
     let mut s = ready();
     s.c.words.clone_from(&words);
@@ -155,4 +169,21 @@ fn schedule_shows_only_while_the_queue_stands() {
     let (with, without) = (stand("en", 1., 1200., true), stand("en", 1., 1200., false));
     assert_eq!(without[0].last().unwrap().0, "pending.rescan");
     assert_eq!(without[0][..], with[0][..with[0].len() - 1]);
+}
+
+/// Where a message's buttons are the wider, a recovery's four leave the rest of the slot free.
+#[test]
+fn a_message_with_longer_words_holds_the_slot_open_for_a_recovery() {
+    let mut words = crate::held_tests::words("en");
+    let long = "Go on with this message after all of the others before it, as it was written then";
+    words.insert("page.queue.go_on".into(), long.into());
+    let looks = stand_in(words, "en", 1.5, 1600., true);
+    let after = |look: &[(Key, Pixels)]| look[look.len() - 3..].to_vec();
+    assert!(looks.iter().all(|look| after(look) == after(&looks[0])));
+    let gap = |look: &[(Key, Pixels)]| {
+        let (last, next) = (look[look.len() - 4].1, look[look.len() - 3].1);
+        next.x - last.x - last.w
+    };
+    assert_eq!(gap(&looks[5]), 9, "a message fills it");
+    assert!(gap(&looks[0]) > 100);
 }

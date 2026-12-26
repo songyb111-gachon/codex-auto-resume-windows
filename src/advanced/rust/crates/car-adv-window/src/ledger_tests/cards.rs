@@ -560,3 +560,30 @@ fn a_run_is_stopped_from_its_card_alone() {
     }
     assert_eq!(asks, ["runs.rs"]);
 }
+
+/// The rows a feature's examples show are only read: none stands as if it were chosen.
+#[test]
+fn no_row_of_an_example_is_chosen() {
+    let mut c = catalog();
+    let mut lists = 0;
+    let ids: Vec<_> = c
+        .words
+        .keys()
+        .filter_map(|k| k.as_str()?.strip_prefix("name."))
+        .map(String::from)
+        .collect();
+    for id in ids {
+        c.open = id;
+        let Some(asked) = crate::examples::Examples::default().ask(&c, &Data::default()) else {
+            continue;
+        };
+        let d = build_dialog(asked);
+        d.tree.walk(|n| {
+            if let Some(list) = d.tree.get::<car_ui::list::List>(n.id) {
+                lists += 1;
+                assert!(list.selected().is_none());
+            }
+        });
+    }
+    assert!(lists > 10, "{lists}");
+}
