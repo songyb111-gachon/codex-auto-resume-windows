@@ -66,6 +66,7 @@ use opening::*;
 pub mod arrival;
 mod dialogs;
 mod scene;
+mod tabs;
 use crate::page::{Book, Message};
 use scene::{Scene, Surface};
 
@@ -87,7 +88,7 @@ fn open(
     };
     let factor = prefs.text.factor();
     let dpi = Dpi::new((monitor.dpi.dots() as f32 * factor).round() as u32);
-    let mut at = opening(monitor.work, dpi, &request);
+    let mut at = opening(monitor.work, dpi, &request, 0);
     let (client, mut probe) = match sample {
         Some((client, p)) => {
             at = p.offscreen(&screens, at)?;
@@ -103,11 +104,22 @@ fn open(
     };
     let (mut data, drawing, locale, rx) = initial_data(&client)?;
     let flow = Flow::of(&locale);
-    let reading = if flow == Flow::RightToLeft {
-        Reading::RightToLeft
-    } else {
-        Reading::LeftToRight
+    let setter = setter(&drawing, &locale, flow);
+    let mut book = Book::default();
+    let page = request.page.as_deref().unwrap_or("overview");
+    let requested = book.start_edition(plug, page, &mut data, &locale);
+    let mut room = Room {
+        width: at.w,
+        height: at.h,
+        scale: dpi.scale(),
+        flow,
     };
+    let m = crate::page::measure(&setter, room);
+    let row = crate::pages::needed(&data, &locale, plug, book.tabs_ready(), &m);
+    if row > 0 {
+        at = opening(monitor.work, dpi, &request, row);
+        room.width = at.w;
+    }
     let mut quiet = Quiet {
         reduced: prefs.reduced,
         animations_off: !desktop::animations(),
@@ -128,7 +140,8 @@ fn open(
         sizes: Sizes::new(
             (monitor.dpi.dips(at.w), monitor.dpi.dips(at.h)),
             (800. * factor, 420. * factor),
-        ),
+        )
+        .held_to(monitor.dpi.dips(row)),
         framed: Some(chrome::framed(&prefs.theme)),
     };
     let mut window = Rc::new(if let Some(p) = &mut probe {
@@ -144,18 +157,13 @@ fn open(
         window.stand_behind_front();
     }
     let mut surface = Surface {
-        book: Book::default(),
+        book,
         locale: &locale,
         plug,
         skin: Skin::new(&drawing, prefs.theme),
         egg_day: prefs.egg_day,
-        setter: Typesetter::new(&drawing, &locale, reading),
-        room: Room {
-            width: at.w,
-            height: at.h,
-            scale: dpi.scale(),
-            flow,
-        },
+        setter,
+        room,
         commands: COMMANDS.map(|b| window.word(b).unwrap_or_default()),
     };
     let mut canvas = Canvas::new(
@@ -169,12 +177,6 @@ fn open(
     let (complete, completed) = window.waker().channel();
     data.completed = Some(complete);
     let (post, answers) = window.waker().channel::<(Read, Answer)>();
-    let requested = surface.book.start_edition(
-        plug,
-        request.page.as_deref().unwrap_or("overview"),
-        &mut data,
-        &locale,
-    );
     data.load(
         requested,
         request.section.as_deref().unwrap_or("general"),
@@ -435,7 +437,6 @@ fn open(
                     rebuild = true
                 }
                 Action::Refresh => data.f5(),
-                // W2d supplies the editors. W2f owns the special days.
                 Action::Content(key) => surface.book.send(Message::Press(key), &data),
                 Action::Save => surface.book.send(Message::Press("save"), &data),
                 Action::Restore => surface.book.send(Message::Press("restore"), &data),
@@ -551,6 +552,7 @@ fn open(
         if rebuild || hero.version != s.hero.version || hero.edition != s.hero.edition {
             surface.commands = COMMANDS.map(|b| window.word(b).unwrap_or_default());
             let changed = surface.book.current() != Some(data.page.as_str());
+            surface.hold_tabs(&window, &data);
             surface.rebuild(&mut s, &data, hero);
             if let Some(name) = focus_later
                 && surface.book.settled()

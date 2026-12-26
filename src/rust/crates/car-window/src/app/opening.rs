@@ -22,14 +22,25 @@ pub(super) fn stamp(root: &Path) -> u64 {
         })
 }
 
-pub(super) fn opening(work: Pixels, dpi: Dpi, request: &Request) -> Pixels {
-    let min = (dpi.pixels(800.).min(work.w), dpi.pixels(420.).min(work.h));
+/// Where the window opens, `row` pixels wide at least for its tabs (app/tabs.rs), on a screen with the room for them.
+pub(super) fn opening(work: Pixels, dpi: Dpi, request: &Request, row: i32) -> Pixels {
+    let wide = |v| dpi.pixels(v).max(row).min(work.w);
+    let min = (wide(800.), dpi.pixels(420.).min(work.h));
     if let Some(at) = request.bounds {
         return reopen::place(at, work, min, request.frame);
     }
-    let size = (dpi.pixels(1000.).min(work.w), dpi.pixels(618.).min(work.h));
+    let size = (wide(1000.), dpi.pixels(618.).min(work.h));
     let (x, y) = screen::centred(work, size, work);
     Pixels::new(x, y, size.0, size.1)
+}
+
+pub(super) fn setter(drawing: &Drawing, locale: &str, flow: Flow) -> Typesetter {
+    let reading = if flow == Flow::RightToLeft {
+        Reading::RightToLeft
+    } else {
+        Reading::LeftToRight
+    };
+    Typesetter::new(drawing, locale, reading)
 }
 
 pub(super) fn seconds() -> f64 {

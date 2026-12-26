@@ -407,6 +407,12 @@ impl Sizes {
         self.kept
     }
 
+    /// The same, never to be made narrower than `width`. What size it has is left.
+    pub fn held_to(mut self, width: f32) -> Sizes {
+        self.least.0 = self.least.0.max(width);
+        self
+    }
+
     /// The client area is `size` pixels now. A size that is the kept one, rounded for this monitor, teaches nothing.
     pub fn sized(&mut self, size: (i32, i32), dpi: Dpi) {
         if size != self.client(dpi) {

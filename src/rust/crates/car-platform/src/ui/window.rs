@@ -512,6 +512,11 @@ impl Window {
         self.inner.deliver();
     }
 
+    /// Its client area is never made narrower than `width` DIPs from here on. Its size is left as it is.
+    pub fn hold_width(&self, width: f32) {
+        self.inner.sizes.set(self.sizes().held_to(width))
+    }
+
     pub fn sizes(&self) -> Sizes {
         self.inner.sizes.get()
     }
