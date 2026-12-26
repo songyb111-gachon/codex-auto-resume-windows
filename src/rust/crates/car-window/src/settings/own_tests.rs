@@ -195,7 +195,8 @@ fn a_value_taken_is_as_wide_as_the_window_opened_with_it() {
             let built = wide(s, v, name);
             let w = words(v);
             s.own = own::Own::new(&s.model, &w, field_key(s, name), name);
-            assert!(s.own.is_some());
+            s.check_own(true, &mut vec![]);
+            assert!(s.own.as_ref().is_some_and(|own| own.checking));
             let answer = format!(r#"{{"ok":true,"result":{{"name":"{name}","value":"{take}"}}}}"#);
             s.receive(
                 Message::Reply("check-setting", reply(&answer)),
