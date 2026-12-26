@@ -30,6 +30,8 @@ mod continuation;
 mod dialogs;
 mod dropdown;
 mod general;
+#[cfg(test)]
+mod held_tests;
 mod homes;
 #[cfg(test)]
 mod homes_tests;
@@ -38,7 +40,11 @@ mod input;
 mod interaction;
 mod model;
 mod own;
+#[cfg(test)]
+mod own_tests;
 mod power;
+#[cfg(test)]
+mod power_tests;
 mod recovery;
 mod render;
 mod rows;

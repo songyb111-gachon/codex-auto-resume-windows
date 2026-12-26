@@ -19,7 +19,7 @@ use car_ui::{
     tree::{Room, Tree},
 };
 use tests::{case, data};
-fn key(code: u16, down: bool) -> Event {
+pub(super) fn key(code: u16, down: bool) -> Event {
     Event::Key(Stroke {
         code,
         down,
@@ -27,7 +27,7 @@ fn key(code: u16, down: bool) -> Event {
         held: Default::default(),
     })
 }
-fn page(d: &Data, run: impl FnOnce(&mut Settings, &mut View<'_>, &Skin, &Typesetter)) {
+pub(super) fn page(d: &Data, run: impl FnOnce(&mut Settings, &mut View<'_>, &Skin, &Typesetter)) {
     let drawing = Drawing::new().unwrap();
     let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
     let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
