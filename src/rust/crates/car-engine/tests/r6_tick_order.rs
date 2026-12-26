@@ -279,7 +279,8 @@ fn an_unknown_stored_state_survives_listing_a_look_and_the_write_back() {
     engine.attempt(&listed[0]).unwrap();
     let after = world.current.take().unwrap();
     assert_eq!(after.get("state"), Some(&Value::from(word)));
-    assert_eq!(after.get("next_retry_at"), Some(&Value::Float(NOW + 60.0)));
+    // Taking the postponement back returns to the first schedule.
+    assert_eq!(after.get("next_retry_at"), Some(&Value::Float(NOW)));
     assert!(!world.calls.borrow().iter().any(|call| call == "send"));
 }
 

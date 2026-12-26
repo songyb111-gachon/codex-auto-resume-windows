@@ -489,14 +489,25 @@ fn a_deletion_cannot_be_confirmed_while_spent_words_could_be_restored() {
     connection.execute("UPDATE interruptions SET state='submitting',submitted_at=1700000101 WHERE interruption_id=?1",[&key]).unwrap();
     drop(connection);
     // While the original is present a deletion still wins, even after reservation.
-    assert!(!file.spend(&key, &car_machine::json::Str::new("Different")).unwrap());
+    assert!(
+        !file
+            .spend(&key, &car_machine::json::Str::new("Different"))
+            .unwrap()
+    );
     control.set_once_words(&id, &thread, &Value::Null).unwrap();
-    assert!(!file.spend(&key, &car_machine::json::Str::new("Once only")).unwrap());
+    assert!(
+        !file
+            .spend(&key, &car_machine::json::Str::new("Once only"))
+            .unwrap()
+    );
     assert!(file.words(&key).unwrap().is_none());
     // The watcher already consumed the words: the deletion is refused, and a launch that fails
     // puts nothing back.
     assert!(file.restore(&key, &text, None).unwrap());
-    assert!(file.spend(&key, &car_machine::json::Str::new("Once only")).unwrap());
+    assert!(
+        file.spend(&key, &car_machine::json::Str::new("Once only"))
+            .unwrap()
+    );
     let result = control.set_once_words(&id, &thread, &Value::Null);
     let restored = file.restore_spent(&key, &text).unwrap();
     let _ = std::fs::remove_dir_all(&folder);

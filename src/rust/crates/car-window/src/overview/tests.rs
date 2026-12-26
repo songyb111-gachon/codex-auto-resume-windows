@@ -25,8 +25,8 @@ use car_ui::{
     tree::Room,
 };
 use car_words::l10n;
-#[path = "states.rs"]
 mod hunt;
+#[path = "states.rs"]
 mod states;
 
 fn reply(s: &str) -> Answer {

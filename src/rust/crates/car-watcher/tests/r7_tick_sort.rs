@@ -237,6 +237,7 @@ fn rediscovery_reads_the_policy_before_building() {
     };
     let mut app = App::new(start);
     let (store, _) = app.open_store().unwrap();
+    assert!(app.enter_home_lock().is_ok());
     assert!(app.engine(&store).is_err());
     std::fs::write(
         app.paths.path(car_config::Which::SettingsFile),

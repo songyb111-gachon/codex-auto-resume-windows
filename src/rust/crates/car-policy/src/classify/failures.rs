@@ -231,13 +231,11 @@ fn classify_parts(
             .and_then(code_category)
             .and_then(FailureCategory::parse)
         {
-            // A retryable tag cannot override a refusal or bypass the 429 switch and delay.
-            if (TRANSIENT.contains(&category.as_str()) || category.as_str() == USAGE_LIMIT)
-                && let Some(
-                    decision @ (FailureCategory::TerminalAuth
-                    | FailureCategory::TerminalInvalid
-                    | FailureCategory::RateLimitTransient),
-                ) = status.map(status_category)
+            // A retryable tag cannot override a refusal (standard A14: 401, 403 and a bad request) or bypass the 429
+            // switch and delay. A usage limit is no retry: it waits for its reset, whatever number came with it.
+            if TRANSIENT.contains(&category.as_str())
+                && matches!(status, Some(400 | 401 | 403 | 422 | 429))
+                && let Some(decision) = status.map(status_category)
             {
                 return decision;
             }

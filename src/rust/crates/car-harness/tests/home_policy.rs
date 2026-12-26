@@ -171,6 +171,24 @@ fn unpostpone_after_a_due_tick_keeps_the_original_schedule() {
     );
     w.tick(130.0);
     assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+    // Still due at every poll, and written at the first alone.
+    let first = w
+        .store
+        .get(&key)
+        .unwrap()
+        .unwrap()
+        .get("gate_eval_at")
+        .cloned();
+    assert!(matches!(first, Some(Value::Float(_))), "{first:?}");
+    w.tick(30.0);
+    let second = w
+        .store
+        .get(&key)
+        .unwrap()
+        .unwrap()
+        .get("gate_eval_at")
+        .cloned();
+    assert_eq!(first, second);
     assert!(
         w.store
             .unpostpone(&key, &thread, w.clock.now(), "gui")

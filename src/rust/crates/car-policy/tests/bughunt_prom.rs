@@ -115,7 +115,14 @@ fn a_refused_sign_in_wins_over_any_retryable_word() {
             }
         }
     }
-    for status in [400, 404, 407, 500, 502, 503] {
+    // A bad request is never retried either (standard A14; the second bug hunt's H9 11).
+    for status in [400, 422] {
+        assert_eq!(
+            says("httpConnectionFailed", "httpStatusCode", status),
+            "terminal_invalid"
+        );
+    }
+    for status in [404, 407, 500, 502, 503] {
         assert_eq!(
             says("httpConnectionFailed", "httpStatusCode", status),
             "network_transient"

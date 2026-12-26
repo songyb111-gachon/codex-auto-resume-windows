@@ -112,11 +112,9 @@ pub fn cap_page_cache(connection: &Connection, schema: &str) -> rusqlite::Result
 /// file and the moment another connection is locked out by a large transaction are the same; only the memory the
 /// connection holds is smaller.
 pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
-    open_database(path, OpenFlags::SQLITE_OPEN_CREATE)
-}
-
-fn open_database(path: &Path, extra: OpenFlags) -> rusqlite::Result<Connection> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | extra | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_CREATE
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = Connection::open_with_flags(car_machine::pyfile::extended(path), flags)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     cap_page_cache(&connection, "main")?;
@@ -202,7 +200,7 @@ impl Store {
         if !self.path.exists() {
             crate::schema::create_state(self)?;
         }
-        let connection = open_database(&self.path, OpenFlags::empty())?;
+        let connection = connect(&self.path)?;
         execute(&connection, "PRAGMA trusted_schema=OFF", &[])?;
         execute(&connection, "PRAGMA foreign_keys=ON", &[])?;
         execute(&connection, "PRAGMA synchronous=FULL", &[])?;

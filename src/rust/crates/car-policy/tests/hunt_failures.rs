@@ -22,7 +22,7 @@ fn connection_errors_obey_the_rate_limit_switch_and_delay() {
 #[test]
 fn a_retryable_tag_cannot_override_a_refusal() {
     for status in [400, 401, 403, 422] {
-        for tag in ["httpConnectionFailed", "usageLimitExceeded"] {
+        for tag in ["httpConnectionFailed", "serverOverloaded"] {
             let expected = if [401, 403].contains(&status) {
                 "terminal_auth"
             } else {
@@ -33,6 +33,16 @@ fn a_retryable_tag_cannot_override_a_refusal() {
                 expected,
             );
         }
+    }
+}
+
+#[test]
+fn a_usage_limit_waits_for_its_reset_whatever_number_came_with_it() {
+    for status in [400, 401, 403, 422, 429, 503] {
+        category(
+            &format!(r#"{{"usageLimitExceeded":{{"httpStatusCode":{status}}}}}"#),
+            "usage_limit",
+        );
     }
 }
 

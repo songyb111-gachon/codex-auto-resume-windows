@@ -106,7 +106,7 @@ use car_platform::ui::{
 thread_local! {
     pub static NATIVE:Cell<usize>=const{Cell::new(0)};
     pub static ERROR:Cell<Option<&'static str>>=const{Cell::new(None)};
-    pub static POINTER:Cell<Pixels>=Cell::new(Pixels::new(900,670,1,1));
+    pub static POINTER:Cell<Pixels>=const{Cell::new(Pixels::new(900,670,1,1))};
     pub static TEXT:Cell<f64>=const{Cell::new(1.)};
     pub static DAY:Cell<(i64,i64,i64)>=const{Cell::new((2026,5,9))};
     pub static CONTRAST:Cell<bool>=const{Cell::new(false)};

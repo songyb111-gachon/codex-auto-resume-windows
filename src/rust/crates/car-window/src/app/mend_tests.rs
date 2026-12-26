@@ -70,7 +70,7 @@ fn mend_empty_lists_skip_disabled_buttons_in_both_directions() {
             snapshot.pending = Part::Got(vec![]);
             snapshot.history = Part::Got(vec![]);
             let mut shell = mount(layout, &d, &mut Default::default());
-            let mut router = Router::default();
+            let mut router = super::super::Router::default();
             let list = shell.nodes.id("records").unwrap();
             router.focus(&mut shell, layout.clock, list, By::Keyboard);
             for shift in [false, true] {

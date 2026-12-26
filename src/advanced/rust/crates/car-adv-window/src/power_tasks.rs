@@ -117,7 +117,7 @@ impl Features {
         let ids = running(m).map(|t| get(t, "thread_id").to_owned());
         let seats = c.seats("task.pick.", ids);
         for (t, i) in running(m).zip(seats) {
-            let slot = c.bind(slot("task.pick.", i), &identity(t));
+            let slot = c.bind(slot("task.pick.", i), identity(t));
             let check = Check::new(self.task_name(m, t), draft.ticks.contains(&identity(t)));
             let id = put(v, panel, Style::default(), Spoken(check));
             named(v, slot, id)
