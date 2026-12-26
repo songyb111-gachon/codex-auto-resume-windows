@@ -413,10 +413,8 @@ impl Page for Features {
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
         use car_ui::{access::Act, list::providers::Part};
         match m {
-            Message::Access(crate::frame::LIST, act) if !v.data.busy.waiting() => {
-                self.list_access(act, None, v, out)
-            }
-            Message::Virtual(crate::frame::LIST, act, part) if !v.data.busy.waiting() => {
+            Message::Access(crate::frame::LIST, act) => self.list_access(act, None, v, out),
+            Message::Virtual(crate::frame::LIST, act, part) => {
                 self.list_access(act, Some(part), v, out)
             }
             Message::Access(k, a @ (Act::Write(_) | Act::ShowText(..) | Act::SelectText(_))) => {
@@ -585,7 +583,8 @@ impl Page for Features {
                 }
             }
             Message::Press(k)
-                if !d.busy.waiting() && self.action.is_none() && self.question.is_none() =>
+                if self.question.is_none()
+                    && (crate::keep_on::free(k) || !d.busy.waiting() && self.action.is_none()) =>
             {
                 let before = out.len();
                 self.rule_action(k, out);

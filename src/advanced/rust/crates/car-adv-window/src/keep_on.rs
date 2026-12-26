@@ -33,6 +33,10 @@ pub fn waiting(d: &Data) -> impl Iterator<Item = &Map> {
 pub fn affirm(s: &str) -> &str {
     s.trim_end_matches(['.', '…', ' ', '。'])
 }
+/// What only shows or asks: no action in flight takes these away.
+pub fn free(k: Key) -> bool {
+    matches!(k, "feature.logs" | "examples" | "reset.find") || k.starts_with("project.")
+}
 /// A question about words that are sent as they are written, with those words under it.
 pub fn quoted(question: String, words: &str) -> String {
     format!("{question}\n\n{words}")

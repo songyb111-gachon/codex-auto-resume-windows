@@ -124,3 +124,48 @@ fn the_question_of_a_message_at_a_reset_shows_the_message() {
     let body = car_ui::tree::Widget::name(body);
     assert!(body.ends_with("\n\n일본어 日本語"), "{body}");
 }
+
+/// AdvancedPage.cs UpdateAdvancedButtons names what waits for an action in flight. Nothing a person writes is among it, nor
+/// what only shows something.
+#[test]
+fn an_action_in_flight_takes_no_letter_and_only_the_buttons_csharp_names() {
+    let (mut p, plug, mut d) = chatting();
+    d.busy.change(false, true);
+    let k = "chat.words";
+    view(&d, &plug, |v| {
+        p.build(v);
+        v.tree.arrange(v.room, v.measure);
+        v.nodes.focused = v.nodes.id(k);
+        for c in "hello".chars() {
+            assert!(p.input(&Event::Text(c), Some(k), v, &mut vec![]));
+        }
+        assert_eq!(p.warm.fields.value(k), "hello");
+        let say = car_ui::access::Act::Write("said".into());
+        p.perform(Message::Access(k, say), v, &mut vec![]);
+        assert_eq!(p.warm.fields.value(k), "said");
+        // The list above it does wait.
+        let open = Event::Key(key(115));
+        assert!(!p.input(&open, Some("chat.click"), v, &mut vec![]));
+    });
+    let mut f = feature(
+        "reset_message",
+        "advanced-resets",
+        r#"{"families":[{"bucket":"codex","minutes":300}],"rules":[{"rule_id":1,"capability":"reset_message","state":"held"}]}"#,
+    );
+    view(&d, &Advanced::default(), |v| {
+        f.build(v);
+        f.update(v);
+        use car_ui::controls::{Ability, Control, button::Button};
+        let able = |k: &str| {
+            let id = v.nodes.id(k).unwrap();
+            let b = v.tree.get::<car_ui::chrome::Spoken<Button>>(id).unwrap();
+            b.0.touch().ability()
+        };
+        assert_eq!(able("reset.find"), Ability::Ready);
+        assert_eq!(able("rule.cancel.0"), Ability::Busy);
+        assert_eq!(able("all_off"), Ability::Busy);
+    });
+    let find = calls(send(&mut f, &d, Message::Press("reset.find")));
+    assert_eq!(find[0].0, "advanced-conversations");
+    assert!(send(&mut f, &d, Message::Press("rule.cancel.0")).is_empty());
+}

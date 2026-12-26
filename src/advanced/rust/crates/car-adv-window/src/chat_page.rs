@@ -255,7 +255,7 @@ impl Page for Chat {
     }
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
         if let Message::Access("chat.words", a) = m {
-            if armed(&self.warm.c) && self.view.is_some() && self.pending.is_none() {
+            if armed(&self.warm.c) && self.view.is_some() {
                 self.warm.edit_access("chat.words", a, v);
             }
             return;

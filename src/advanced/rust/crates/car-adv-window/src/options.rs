@@ -315,10 +315,10 @@ impl Features {
         }
     }
     pub fn edit_access(&mut self, key: Key, act: Act, v: &mut View<'_>) {
-        if v.data.busy.waiting() {
+        let Some(id) = v.nodes.id(key) else { return };
+        if v.data.busy.waiting() && v.tree.get::<Editor>(id).is_none() {
             return;
         }
-        let Some(id) = v.nodes.id(key) else { return };
         if let Act::Write(s) = &act
             && let Ok(n) = s.trim().parse::<f64>()
         {
@@ -476,7 +476,8 @@ impl Features {
         if matches!(input, Some(Input::Up(_) | Input::Lost)) && self.fields.down.take().is_some() {
             out.push(Effect::Capture(false))
         }
-        if v.data.busy.waiting() {
+        // An action in flight takes the choices and the number away (UpdateAdvancedButtons), and never what a person writes.
+        if v.data.busy.waiting() && !edit {
             return false;
         }
         if matches!(input, Some(Input::Down(_))) {
