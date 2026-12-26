@@ -12,9 +12,8 @@ use std::time::{Duration, Instant};
 
 use car_machine::json::{Str, Value};
 
-use super::resets::{
-    Result, call, field, generation, int, object, refused_here, stale, standing, text,
-};
+use super::kit::{field, int, object, text};
+use super::resets::{Result, call, generation, refused_here, stale, standing};
 use crate::engine::fleet::{self, CAPABILITY, HELD, LATE, OK, UNSET};
 use crate::runtime::Runtime;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal, WordingKey};

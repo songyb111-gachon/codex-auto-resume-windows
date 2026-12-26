@@ -29,27 +29,16 @@ use super::emptyreply::{
 use super::localproof::{Outcome, Route};
 use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::control::keepgoing::allowed;
 use crate::engine::continued::words_pass;
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{ContinuationKind, GoalStatus, KeepReason, KeepState, Measurement};
 
-pub const CAPABILITY: &str = "keep_going";
+pub const CAPABILITY: &str = crate::control::keepgoing::CAPABILITY;
 pub const WORDS_KEY: &str = "continue.keep_going";
 pub const IDLE_FOR: f64 = 60.0;
 pub const LOOK_EVERY: f64 = 60.0;
-/// Until MK - a throwaway conversation with a plan, its steps' statuses read - passes for the Codex in force.
-pub const UNMEASURED_COUNT: i64 = 3;
-
-/// `allowed(count, measured)`: its count, or no more than UNMEASURED_COUNT until MK passed.
-pub fn allowed(count: i64, measured: bool) -> i64 {
-    if measured {
-        count
-    } else {
-        count.min(UNMEASURED_COUNT)
-    }
-}
-
 /// A plan's step statuses read cleanly: at least one step, and every status a word the reader knows (`turns.rs` maps any
 /// other to `unknown`) - what MK observes.
 pub fn plan_reads_cleanly(statuses: &[String]) -> bool {

@@ -10,8 +10,6 @@ use std::time::Instant;
 
 use car_config::Paths;
 
-use crate::capabilities::Code;
-
 pub const CAPABILITY: &str = "open_codex_button";
 pub const PROTOCOL_KEY: &str = r"Software\Classes\codex";
 pub const PROTOCOL_VALUE: &str = "URL Protocol";
@@ -91,15 +89,4 @@ impl OpenCodexButton {
         self.known = Some((now, answer));
         answer
     }
-}
-
-impl Code for OpenCodexButton {
-    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
-        Some(self)
-    }
-}
-
-/// `make(paths)`.
-pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
-    Some(Box::new(OpenCodexButton::new(paths, None, None)))
 }

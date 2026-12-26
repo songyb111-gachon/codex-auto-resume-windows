@@ -5,13 +5,26 @@
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
 
+use super::context::Context;
+use super::kit::{get, int, is, list, object, shown, small, text, with};
 use super::resets::{
-    Result, arg, call, failed, generation, get, int, is, list, object, refusal, refused_here,
-    shown, small, stale, standing, switched_off, text, verdict, with,
+    Result, arg, call, failed, generation, refusal, refused_here, stale, standing, switched_off,
+    verdict,
 };
-use crate::engine::keepgoing::{CAPABILITY, UNMEASURED_COUNT, allowed};
-use crate::runtime::Runtime;
 use crate::vocabulary::{KeepReason, KeepState, Measurement, Refusal};
+
+pub const CAPABILITY: &str = "keep_going";
+/// Until MK - a throwaway conversation with a plan, its steps' statuses read - passes for the Codex in force.
+pub const UNMEASURED_COUNT: i64 = 3;
+
+/// `allowed(count, measured)`: its count, or no more than UNMEASURED_COUNT until MK passed.
+pub fn allowed(count: i64, measured: bool) -> i64 {
+    if measured {
+        count
+    } else {
+        count.min(UNMEASURED_COUNT)
+    }
+}
 
 /// `state.continuations.KEEP_COUNTS`: 1 to 10.
 pub const KEEP_COUNTS: std::ops::RangeInclusive<i64> = 1..=10;
@@ -25,12 +38,12 @@ pub const SHOWN: &[&str] = &[
     "finished_at",
 ];
 
-fn measured(runtime: &Runtime) -> bool {
+fn measured(runtime: &dyn Context) -> bool {
     verdict(runtime, Measurement::Mk) == Some("pass")
 }
 
 /// `view(runtime)`: advanced-keep-going.
-pub fn view(runtime: &Runtime) -> Result<Value> {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     let read = || -> Result<(Value, Value)> {
         let rows = call(runtime, "keep_going", &[], &[])?;
         Ok((rows, generation(runtime)?))
@@ -72,7 +85,7 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
 }
 
 /// `set_one(runtime, argument)`: advanced-keep-going-set.
-pub fn set_one(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn set_one(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -97,7 +110,7 @@ pub fn set_one(runtime: &Runtime, argument: &Map) -> Result<Value> {
 }
 
 /// `stop(runtime, argument)`: advanced-keep-going-stop (by_person).
-pub fn stop(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn stop(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }

@@ -11,11 +11,10 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_machine::vocab_gen::domain_states::{TERMINAL, WAITING as WAITING_STATES};
 
-use super::resets::{
-    Result, among, codex_home, codex_os, get, is, is_int, refused_here, shown, standing, text, with,
-};
-use crate::engine::promptqueue::CAPABILITY;
-use crate::runtime::Runtime;
+use super::context::Context;
+use super::kit::{among, get, is, is_int, shown, text, with};
+use super::prompts::CAPABILITY;
+use super::resets::{Result, codex_home, codex_os, refused_here, standing};
 use crate::vocabulary::{PromptReason, PromptState, Refusal};
 
 pub const STEPS: usize = 12;
@@ -171,7 +170,7 @@ fn cut_off<'a>(records: &'a [Map], turn_id: &Value, parent: &Value) -> Option<&'
                 if pyval::truthy(&at) {
                     at
                 } else {
-                    super::resets::int(0)
+                    super::kit::int(0)
                 },
                 if pyval::truthy(&id) { id } else { text("") },
             )
@@ -268,15 +267,15 @@ pub fn follow(prompt: &Map, found: Option<&[Value]>, records: &[Map]) -> Map {
 }
 
 /// `_records(runtime, thread_id)`: core's interruptions of `thread_id`, every one; none where core's state is not there.
-fn records_of(runtime: &Runtime, thread: &Value) -> Result<Vec<Map>> {
-    if !Path::new(&runtime.paths.state_dir)
+fn records_of(runtime: &dyn Context, thread: &Value) -> Result<Vec<Map>> {
+    if !Path::new(&runtime.paths().state_dir)
         .join("state.sqlite")
         .is_file()
     {
         return Ok(Vec::new());
     }
     let store = car_store::Store::open(
-        Path::new(&runtime.paths.state_dir),
+        Path::new(&runtime.paths().state_dir),
         Arc::new(car_control::host::Probe),
     )
     .map_err(|_| crate::state::Error::state("cannot open core's state"))?;
@@ -308,7 +307,7 @@ pub fn install_replaced(seam: Box<dyn Replaced>) {
 }
 
 /// `view(runtime, prompt, reader=None)`: advanced-prompt-follow.
-pub fn view(runtime: &Runtime, prompt: &Value, reader: Option<Reader<'_>>) -> Result<Value> {
+pub fn view(runtime: &dyn Context, prompt: &Value, reader: Option<Reader<'_>>) -> Result<Value> {
     if !is_int(prompt) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }

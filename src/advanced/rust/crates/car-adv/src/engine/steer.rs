@@ -24,13 +24,13 @@ use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{SteerReason, SteerState};
 
-pub const CAPABILITY: &str = "steer_send";
+pub const CAPABILITY: &str = crate::control::steer::CAPABILITY;
 /// How long a steer may wait for the watcher, in seconds, before it is refused as expired.
 pub const EXPIRES: f64 = 120.0;
-pub const PER_CONVERSATION: i64 = 60;
-pub const PER_DAY: i64 = 120;
-pub const DAY: f64 = 86400.0;
-pub const RUNNING: &str = "inProgress";
+pub const PER_CONVERSATION: i64 = crate::control::steer::PER_CONVERSATION;
+pub const PER_DAY: i64 = crate::control::steer::PER_DAY;
+pub const DAY: f64 = crate::control::steer::DAY;
+pub const RUNNING: &str = crate::control::steer::RUNNING;
 
 /// `outcome(word)`: (state, reason) for `ipc.steer_turn`'s word; anything else it can say is the app refusing it.
 pub fn outcome(said: &str) -> (SteerState, Option<SteerReason>) {

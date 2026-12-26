@@ -1,17 +1,15 @@
 //! `control/sendnow.py` (seat S7.3a): Send now - one waiting recovery a person chose, sent at the watcher's next look
 //! (v0.6.14). The request (`request`, the bridge's advanced-send-now) is a FORCE_ONCE override of that record, renewed
-//! by a second click, that lapses after LIFETIME; the hook at P7 answers SEND_NOW only for a record core holds as
+//! by a second click, that lapses after LIFETIME; the hook at P7 (`capabilities::sendnow`) answers SEND_NOW only for a record core holds as
 //! waiting with such a request made since the capability last stood where it stands ([`fresh`], which the claim
 //! ledger checks again: `ledger.rs`).
 
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
 
-use super::resets::{field, object, text};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-use crate::runtime::Runtime;
+use super::context::Context;
+use super::kit::{object, text};
 use crate::vocabulary::{ArmingState, OverrideKind, Refusal};
 
 pub const CAPABILITY: &str = "send_now";
@@ -56,12 +54,12 @@ pub fn event_wake(paths: &Paths) -> Result<bool, ()> {
 }
 
 /// `request(runtime, interruption_id)`: advanced-send-now.
-pub fn request(runtime: &Runtime, interruption_id: &Value) -> super::resets::Result<Value> {
+pub fn request(runtime: &dyn Context, interruption_id: &Value) -> super::resets::Result<Value> {
     let refusal = |refusal: Refusal| Ok(super::resets::refusal(refusal));
     if !ids::is_interruption_id(interruption_id, false) {
         return refusal(Refusal::InvalidRequest);
     }
-    if runtime.registry.get(CAPABILITY).is_none() {
+    if runtime.registry().get(CAPABILITY).is_none() {
         return refusal(Refusal::UnknownCapability);
     }
     if runtime.states(true, &[]).state_of(CAPABILITY) != ArmingState::Armed {
@@ -92,61 +90,10 @@ pub fn request(runtime: &Runtime, interruption_id: &Value) -> super::resets::Res
         Err(error) if error.is_state() => return refusal(Refusal::StateUnavailable),
         Err(error) => return Err(error),
     }
-    let _ = wake(&runtime.paths);
+    let _ = wake(runtime.paths());
     Ok(object(vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("expires_at", Value::Float(now + LIFETIME as f64)),
     ]))
-}
-
-/// `SendNow(paths)`: the capability's code, its hook at P7.
-pub struct SendNow {
-    pub paths: Paths,
-    binding: Option<Binding>,
-}
-
-impl Code for SendNow {
-    fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
-        self.binding = Some(binding);
-        Some(Ok(()))
-    }
-
-    /// P7: SEND_NOW for a record core holds as waiting that a person asked to send now, with a request still fresh.
-    fn schedule(&mut self, record: &Value, _due: &Value) -> Spoke {
-        let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
-        };
-        let Value::Object(_) = record else {
-            return Ok(Said::Defer);
-        };
-        let key = field(record, "interruption_id");
-        if !super::resets::among(
-            &field(record, "state"),
-            car_machine::vocab_gen::domain_states::WAITING,
-        ) || !ids::is_interruption_id(&key, false)
-        {
-            return Ok(Said::Defer);
-        }
-        let answer = binding.with(|scoped| {
-            let asked = scoped.request(&key).ok()?;
-            let since = scoped.since().ok()?;
-            let now = scoped.now();
-            let asked = asked.map_or(Value::Null, Value::Object);
-            Some(fresh(&asked, &since, now))
-        });
-        Ok(if answer.flatten() == Some(true) {
-            Said::Word(Alternative::SendNow)
-        } else {
-            Said::Defer
-        })
-    }
-}
-
-/// `make(paths)`: the capability's factory.
-pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
-    Some(Box::new(SendNow {
-        paths: paths.clone(),
-        binding: None,
-    }))
 }

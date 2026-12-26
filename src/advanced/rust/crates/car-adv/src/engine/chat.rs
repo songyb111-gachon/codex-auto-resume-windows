@@ -16,8 +16,8 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::state::sql;
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
 
-pub const CAPABILITY: &str = "codex_chat";
-pub const WORDS: usize = 2000;
+pub const CAPABILITY: &str = crate::control::chat::CAPABILITY;
+pub const WORDS: usize = crate::control::chat::WORDS;
 /// How long Codex has to take a message it holds in its queue before it is taken back.
 pub const TAKEN_WITHIN: f64 = 180.0;
 

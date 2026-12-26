@@ -3,17 +3,19 @@
 //! shares with it at the tag (`_refused`, `_stale`, `_on`, `_standing`, `switched_off`).
 //!
 //! Each is the long-lived bridge's, the Dashboard's alone (`surfaces.rs`), against the generation the page read. A
-//! state method a test made raise (`runtime.faults`, the advanced proxy's `patch.object`) raises here too ([`call`]).
+//! state method a test made raise (`runtime.faults()`, the advanced proxy's `patch.object`) raises here too ([`call`]).
 
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use car_machine::json::{Int, Map, Str, Value};
+use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
-use crate::engine::credits::{self, CAPABILITY as CREDIT};
-use crate::engine::resetmessage::{CAPABILITY as MESSAGE, LONG, SHORT_LIMIT};
-use crate::runtime::Runtime;
+use super::context::Context;
+use super::kit::{
+    among, field, get, int, is, is_bool, is_int, length, list, minus, object, or_zero, shown,
+    small, text,
+};
 use crate::state::calls::{self, Call};
 use crate::state::resets::{CREDIT_RULES_LIMIT, MESSAGES_LIMIT};
 use crate::state::schema::BUCKETS;
@@ -21,6 +23,14 @@ use crate::state::sql::Row;
 use crate::state::{AdvancedState, Error};
 use crate::vocabulary::{ArmingState, Measurement, Refusal, RuleState};
 
+/// The capabilities behind the page's rules: a reset credit spent, a message sent, and its longer words.
+pub const CREDIT: &str = "reset_credit";
+pub const MESSAGE: &str = "reset_message";
+pub const LONG: &str = "long_reset_message";
+/// A message's words, at most: A27's 2,000 characters, unless Longer reset messages is on.
+pub const SHORT_LIMIT: usize = 2000;
+/// How long a person's Use now stands.
+pub const USE_NOW: f64 = 900.0;
 /// A week, in minutes.
 pub const WEEK: i64 = 10080;
 /// The families offered where nothing has been counted yet.
@@ -50,10 +60,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 // ------------------------------------------------------------------ what every card shares
 
-/// `runtime.state.<method>(*args, **kwargs)`, as the reference binds them (car-adv `state::calls`), raising where a
+/// `runtime.state().<method>(*args, **kwargs)`, as the reference binds them (car-adv `state::calls`), raising where a
 /// test made the method raise.
 pub fn call(
-    runtime: &Runtime,
+    runtime: &dyn Context,
     method: &str,
     args: &[Value],
     kwargs: &[(&str, Value)],
@@ -63,165 +73,19 @@ pub fn call(
     for (name, value) in kwargs {
         map.insert(Str::new(name), value.clone());
     }
-    calls::call(&runtime.state, method, Call { args, kwargs: &map })
+    calls::call(runtime.state(), method, Call { args, kwargs: &map })
 }
 
 /// The state, for a typed read, raising where a test made `method` raise.
-pub fn state<'a>(runtime: &'a Runtime, method: &str) -> Result<&'a AdvancedState> {
+pub fn state<'a>(runtime: &'a dyn Context, method: &str) -> Result<&'a AdvancedState> {
     runtime.faulted(method)?;
-    Ok(&runtime.state)
-}
-
-/// `row.get(name)`, None where absent.
-pub fn get(row: &Row, name: &str) -> Value {
-    row.get(name).cloned().unwrap_or(Value::Null)
-}
-
-/// `value.get(name)` of a dict; None for anything else or a key it lacks.
-pub fn field(value: &Value, name: &str) -> Value {
-    match value {
-        Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
-}
-
-/// A list of rows as one Python list.
-pub fn list(value: &Value) -> Vec<Row> {
-    match value {
-        Value::Array(items) => items
-            .iter()
-            .filter_map(|item| match item {
-                Value::Object(map) => Some(map.clone()),
-                _ => None,
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// `{name: row.get(name) for name in names}`.
-pub fn shown(row: &Row, names: &[&str]) -> Map {
-    let mut map = Map::new();
-    for name in names {
-        map.insert(Str::new(name), get(row, name));
-    }
-    map
-}
-
-/// An object of `(key, value)` pairs, in order.
-pub fn object(pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::new(key), value);
-    }
-    Value::Object(map)
-}
-
-/// `dict(base, key=value, ...)`: a key already there keeps its place, a new one goes last.
-pub fn with(base: Value, pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = match base {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    };
-    for (key, value) in pairs {
-        map.insert(Str::new(key), value);
-    }
-    Value::Object(map)
-}
-
-pub fn text(word: &str) -> Value {
-    Value::Str(Str::new(word))
-}
-
-pub fn int(number: i64) -> Value {
-    Value::Int(Int::from(number))
-}
-
-/// Whether `value` is the text `word`.
-pub fn is(value: &Value, word: &str) -> bool {
-    matches!(value, Value::Str(text) if text.as_str() == Some(word))
-}
-
-/// Whether `value` is one of `words`.
-pub fn among(value: &Value, words: &[&str]) -> bool {
-    words.iter().any(|word| is(value, word))
-}
-
-/// `type(value) is int`.
-pub fn is_int(value: &Value) -> bool {
-    matches!(value, Value::Int(_))
-}
-
-/// `type(value) is bool`.
-pub fn is_bool(value: &Value) -> bool {
-    matches!(value, Value::Bool(_))
-}
-
-/// An int's value, where it fits.
-pub fn small(value: &Value) -> Option<i64> {
-    match value {
-        Value::Int(number) => number.as_i64(),
-        _ => None,
-    }
-}
-
-/// `(value or 0)` as a number: a falsy value is 0, a number its own; anything else is no number.
-pub fn or_zero(value: &Value) -> Option<f64> {
-    if !pyval::truthy(value) {
-        return Some(0.0);
-    }
-    number_of(value)
-}
-
-/// `a + b` of two numbers: an int where both are ints, a float otherwise; None where either is no number.
-pub fn plus(a: &Value, b: &Value) -> Value {
-    match (a, b) {
-        (Value::Int(x), Value::Int(y)) => match (x.as_i64(), y.as_i64()) {
-            (Some(x), Some(y)) => x
-                .checked_add(y)
-                .map_or(Value::Float(x as f64 + y as f64), int),
-            _ => Value::Null,
-        },
-        _ => match (number_of(a), number_of(b)) {
-            (Some(x), Some(y)) => Value::Float(x + y),
-            _ => Value::Null,
-        },
-    }
-}
-
-/// `a - b` of two numbers, as [`plus`]; a TypeError where either is no number.
-pub fn minus(a: &Value, b: &Value) -> Result<Value> {
-    match (a, b) {
-        (Value::Int(x), Value::Int(y)) => match (x.as_i64(), y.as_i64()) {
-            (Some(x), Some(y)) => Ok(x
-                .checked_sub(y)
-                .map_or(Value::Float(x as f64 - y as f64), int)),
-            _ => Err(Error::python("OverflowError", "int too large")),
-        },
-        _ => match (number_of(a), number_of(b)) {
-            (Some(x), Some(y)) => Ok(Value::Float(x - y)),
-            _ => Err(Error::type_error("unsupported operand type(s) for -")),
-        },
-    }
+    Ok(runtime.state())
 }
 
 pub use crate::state::freshness::number_of;
 
-/// `isinstance(value, (int, float)) and not isinstance(value, bool)`.
-pub fn is_time(value: &Value) -> bool {
-    matches!(value, Value::Int(_) | Value::Float(_))
-}
-
-/// The length of a text in code points, as Python's `len`.
-pub fn length(value: &Value) -> usize {
-    match value {
-        Value::Str(text) => text.code_points().count(),
-        _ => 0,
-    }
-}
-
 /// `_refused(refusal, runtime=None)`: the refusal, and the generation where the runtime can read it.
-pub fn refused(refusal: &str, runtime: Option<&Runtime>) -> Value {
+pub fn refused(refusal: &str, runtime: Option<&dyn Context>) -> Value {
     let mut map = Map::new();
     map.insert(Str::new("done"), Value::Bool(false));
     map.insert(Str::new("refusal"), text(refusal));
@@ -239,18 +103,18 @@ pub fn refusal(refusal: Refusal) -> Value {
 }
 
 /// `_refused(refusal, runtime)`.
-pub fn refused_here(refusal: Refusal, runtime: &Runtime) -> Value {
+pub fn refused_here(refusal: Refusal, runtime: &dyn Context) -> Value {
     refused(refusal.as_str(), Some(runtime))
 }
 
-/// `runtime.state.meta()["generation"]`.
-pub fn generation(runtime: &Runtime) -> Result<Value> {
+/// `runtime.state().meta()["generation"]`.
+pub fn generation(runtime: &dyn Context) -> Result<Value> {
     let meta = state(runtime, "meta")?.meta()?;
     Ok(get(&meta, "generation"))
 }
 
 /// `_stale(runtime, generation)`.
-pub fn stale(runtime: &Runtime, asked: &Value) -> bool {
+pub fn stale(runtime: &dyn Context, asked: &Value) -> bool {
     if !is_int(asked) {
         return true;
     }
@@ -261,29 +125,29 @@ pub fn stale(runtime: &Runtime, asked: &Value) -> bool {
 }
 
 /// `_on(runtime, capability)`.
-pub fn on(runtime: &Runtime, capability: &str) -> bool {
+pub fn on(runtime: &dyn Context, capability: &str) -> bool {
     runtime.states(true, &[]).state_of(capability) == ArmingState::Armed
 }
 
 /// `_standing(runtime, capability)`: on or watched.
-pub fn standing(runtime: &Runtime, capability: &str) -> bool {
+pub fn standing(runtime: &dyn Context, capability: &str) -> bool {
     matches!(
         runtime.states(true, &[]).state_of(capability),
         ArmingState::Armed | ArmingState::Shadow
     )
 }
 
-/// Core's state, opened for one read (`Store(runtime.paths.state_dir)`).
-pub fn core(runtime: &Runtime) -> Result<car_store::Store> {
+/// Core's state, opened for one read (`Store(runtime.paths().state_dir)`).
+pub fn core(runtime: &dyn Context) -> Result<car_store::Store> {
     car_store::Store::open(
-        std::path::Path::new(&runtime.paths.state_dir),
+        std::path::Path::new(&runtime.paths().state_dir),
         Arc::new(car_control::host::Probe),
     )
     .map_err(|_| Error::python("StoreError", "cannot open core's state"))
 }
 
 /// `switched_off(runtime, thread)`: whether core holds conversation `thread` switched off now; unreadable is not.
-pub fn switched_off(runtime: &Runtime, thread: &Value) -> bool {
+pub fn switched_off(runtime: &dyn Context, thread: &Value) -> bool {
     let Some(thread) = (match thread {
         Value::Str(text) => text.as_str(),
         _ => None,
@@ -297,12 +161,12 @@ pub fn switched_off(runtime: &Runtime, thread: &Value) -> bool {
 }
 
 /// `try: sendnow.wake(paths) except Exception: pass` - whether a watcher holds the event.
-pub fn wake(runtime: &Runtime) -> bool {
-    super::sendnow::wake(&runtime.paths).unwrap_or(false)
+pub fn wake(runtime: &dyn Context) -> bool {
+    super::sendnow::wake(runtime.paths()).unwrap_or(false)
 }
 
 /// `arming.verdict(measurement)`, None where it cannot be read.
-pub fn verdict(runtime: &Runtime, measurement: Measurement) -> Option<&'static str> {
+pub fn verdict(runtime: &dyn Context, measurement: Measurement) -> Option<&'static str> {
     runtime
         .arming()
         .verdict(measurement.as_str())
@@ -311,13 +175,13 @@ pub fn verdict(runtime: &Runtime, measurement: Measurement) -> Option<&'static s
 }
 
 /// `_failed(runtime, measurement)`: the verdict is a fail; False where it cannot be read.
-pub fn failed(runtime: &Runtime, measurement: Measurement) -> bool {
+pub fn failed(runtime: &dyn Context, measurement: Measurement) -> bool {
     verdict(runtime, measurement) == Some("fail")
 }
 
 /// What a state error refuses as: a `Refused` its own word, a `StateError` STATE_UNAVAILABLE; anything else escapes
 /// (the reference's `except Refused` and `except StateError`).
-pub fn state_refusal(runtime: &Runtime, error: Error) -> Result<Value> {
+pub fn state_refusal(runtime: &dyn Context, error: Error) -> Result<Value> {
     if error.class() == "Refused" {
         return Ok(refused(error.word().unwrap_or_default(), Some(runtime)));
     }
@@ -346,7 +210,7 @@ fn kind(word: &Value) -> Option<&'static str> {
 }
 
 /// `words_limit(runtime)`: A27's 2,000, or what one continuation carries while Longer reset messages stands on.
-pub fn words_limit(runtime: &Runtime) -> usize {
+pub fn words_limit(runtime: &dyn Context) -> usize {
     if on(runtime, LONG) {
         car_policy::classify::continuation::prompt_limit()
     } else {
@@ -372,7 +236,7 @@ pub fn occasion_problem(bucket: &Value, minutes: &Value, ordinal: &Value) -> boo
 }
 
 /// `count_unproven(runtime)`.
-pub fn count_unproven(runtime: &Runtime) -> bool {
+pub fn count_unproven(runtime: &dyn Context) -> bool {
     verdict(runtime, Measurement::Mu) != Some("pass")
 }
 
@@ -389,7 +253,7 @@ fn window<'a>(
 }
 
 /// `view(runtime)`: advanced-resets.
-pub fn view(runtime: &Runtime) -> Value {
+pub fn view(runtime: &dyn Context) -> Value {
     let read = || -> Result<_> {
         let rules = list(&call(
             runtime,
@@ -551,18 +415,18 @@ pub fn view(runtime: &Runtime) -> Value {
                 ("credit_rules", int(CREDIT_RULES_LIMIT)),
                 ("words", int(words_limit(runtime) as i64)),
                 ("ordinals", int(9)),
-                ("use_now_minutes", int(credits::USE_NOW as i64 / 60)),
+                ("use_now_minutes", int(USE_NOW as i64 / 60)),
             ]),
         ),
     ])
 }
 
 /// `add(runtime, argument)`: advanced-reset-add.
-pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let Some(capability) = kind(&arg(argument, "kind")) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
-    if runtime.registry.get(capability).is_none() {
+    if runtime.registry().get(capability).is_none() {
         return Ok(refusal(Refusal::InvalidRequest));
     }
     if stale(runtime, &arg(argument, "generation")) {
@@ -617,7 +481,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
         if switched_off(runtime, &thread) {
             return Ok(refused_here(Refusal::ConversationOff, runtime));
         }
-        let record = text(&runtime.state.tokens.hex(32));
+        let record = text(&runtime.state().tokens.hex(32));
         call(
             runtime,
             "add_reset_rule",
@@ -643,7 +507,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
 }
 
 /// `cancel(runtime, rule, generation)`: advanced-reset-cancel.
-pub fn cancel(runtime: &Runtime, rule: &Value, asked: &Value) -> Result<Value> {
+pub fn cancel(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value> {
     if !is_int(rule) {
         return Ok(refusal(Refusal::InvalidRequest));
     }
@@ -668,7 +532,7 @@ pub fn cancel(runtime: &Runtime, rule: &Value, asked: &Value) -> Result<Value> {
 }
 
 /// `go_on(runtime, rule, generation)`: advanced-reset-go-on.
-pub fn go_on(runtime: &Runtime, rule: &Value, asked: &Value) -> Result<Value> {
+pub fn go_on(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value> {
     if !is_int(rule) {
         return Ok(refusal(Refusal::InvalidRequest));
     }
@@ -728,7 +592,7 @@ pub fn go_on(runtime: &Runtime, rule: &Value, asked: &Value) -> Result<Value> {
 }
 
 /// `credit_now(runtime, argument)`: advanced-credit-now.
-pub fn credit_now(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -803,12 +667,12 @@ pub fn credit_now(runtime: &Runtime, argument: &Map) -> Result<Value> {
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("rule", rule),
-        ("expires_at", Value::Float(now + credits::USE_NOW)),
+        ("expires_at", Value::Float(now + USE_NOW)),
     ]))
 }
 
 /// `counts(runtime)`: what P10's status shows of the reset actions - counts only; empty where none waits.
-pub fn counts(runtime: &Runtime) -> Map {
+pub fn counts(runtime: &dyn Context) -> Map {
     let Ok(rules) = call(runtime, "reset_rules", &[], &[]) else {
         return Map::new();
     };
@@ -850,8 +714,8 @@ pub fn class_of(class: &str) -> &'static str {
     }
 }
 
-/// `inuse.home(runtime.paths)`: the Codex home the watcher told, else CODEX_HOME's; the reference's raise where none.
-pub fn codex_home(runtime: &Runtime) -> Result<String> {
-    crate::engine::supervise::codex_home(&runtime.paths)
+/// `inuse.home(runtime.paths())`: the Codex home the watcher told, else CODEX_HOME's; the reference's raise where none.
+pub fn codex_home(runtime: &dyn Context) -> Result<String> {
+    crate::codex::home::codex_home(runtime.paths())
         .map_err(|raised| Error::python(class_of(&raised.class), "no Codex home"))
 }

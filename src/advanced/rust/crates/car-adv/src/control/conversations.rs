@@ -6,10 +6,11 @@ use std::collections::BTreeSet;
 
 use car_machine::json::Value;
 
-use super::resets::{Result, codex_home, codex_os, core, int, object, refusal, text};
+use super::context::Context;
+use super::kit::{int, object, text};
+use super::resets::{Result, codex_home, codex_os, core, refusal};
 use crate::codex::threads::Threads;
 use crate::codex::turns::Failure;
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::vocabulary::Refusal;
 
@@ -27,7 +28,7 @@ pub fn off_set(found: &[Value]) -> BTreeSet<String> {
 }
 
 /// `view(runtime)`: advanced-conversations.
-pub fn view(runtime: &Runtime) -> Result<Value> {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     let off = match core(runtime).and_then(|store| {
         store
             .disabled_threads()

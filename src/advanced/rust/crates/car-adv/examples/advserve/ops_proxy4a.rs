@@ -102,7 +102,7 @@ fn make(capability: &str, paths: &Paths) -> Result<Made, Fault> {
         "parallel_dispatch" => parallel::make(paths),
         // no goals readable: the forwarder refuses a test's own `home=`
         "queue_for_open" => foropen::make(paths),
-        "send_now" => car_adv::control::sendnow::make(paths),
+        "send_now" => car_adv::capabilities::sendnow::make(paths),
         _ => None,
     };
     made.map(Made::Code)
@@ -637,7 +637,7 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
 /// `count if measured else min(count, UNMEASURED_COUNT)`: Python's `min` keeps `count` unless the bound is less
 /// than it, and a count that cannot be compared with a number raises TypeError.
 fn keepgoing_allowed(count: &Value, measured: &Value) -> Result<Value, Fault> {
-    use car_adv::engine::keepgoing::{UNMEASURED_COUNT, allowed};
+    use car_adv::control::keepgoing::{UNMEASURED_COUNT, allowed};
     if car_machine::pyval::truthy(measured) {
         return Ok(count.clone());
     }

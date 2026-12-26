@@ -9,7 +9,8 @@ use car_machine::json::{Int, Map, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_machine::pyval;
 
-use super::resets::{Result, codex_os, field, get, int, object, refusal, standing, state, text};
+use super::kit::{field, get, int, object, text};
+use super::resets::{Result, codex_os, refusal, standing, state};
 use crate::codex::tokens;
 use crate::codex::turns::Turns;
 use crate::engine::analytics::{CAPABILITY, DAYS, DEFAULT_DAYS, MTOK, pace, route};
@@ -229,7 +230,7 @@ fn numbers() -> Vec<(&'static str, Value)> {
 }
 
 fn add(a: &Value, b: &Value) -> Result<Value> {
-    match super::resets::plus(a, b) {
+    match super::kit::plus(a, b) {
         Value::Null => Err(Error::type_error("unsupported operand type(s) for +=")),
         sum => Ok(sum),
     }
@@ -241,7 +242,7 @@ fn number(map: &Map, name: &str) -> f64 {
 
 /// `(x or 0)` as a number.
 fn or_zero(value: &Value) -> f64 {
-    super::resets::or_zero(value).unwrap_or(0.0)
+    super::kit::or_zero(value).unwrap_or(0.0)
 }
 
 /// A project as the card shows it, while it is built.

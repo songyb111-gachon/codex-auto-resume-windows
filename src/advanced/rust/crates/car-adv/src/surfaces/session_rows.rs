@@ -97,7 +97,8 @@ pub(super) fn add(
         let state = get(row, "state");
         let host = kind == Some("agent_host");
         let error = get(row, "last_error");
-        let pending = kit::among(&state, car_machine::vocab_gen::domain_states::WAITING);
+        let pending =
+            crate::control::kit::among(&state, car_machine::vocab_gen::domain_states::WAITING);
         let writer = if kinds_wanted
             && (pending || is(&state, "queued"))
             && (host || is(&error, "held_by_other_session") || is(&state, "queued"))

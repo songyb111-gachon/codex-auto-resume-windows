@@ -6,17 +6,20 @@ use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
+use super::context::Context;
+use super::kit::{among, field, get, int, length, list, object, shown, text, with};
 use super::resets::{
-    Result, among, arg, call, codex_home, codex_os, field, generation, get, int, length, list,
-    object, on, refused_here, shown, stale, switched_off, text, wake, with,
+    Result, arg, call, codex_home, codex_os, generation, on, refused_here, stale, switched_off,
+    wake,
 };
 use crate::codex::conversation::Conversation;
 use crate::codex::turns::Failure;
-use crate::engine::chat::{CAPABILITY, WORDS};
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::vocabulary::{ChatReason, ChatState, Refusal};
 
+pub const CAPABILITY: &str = "codex_chat";
+/// The words of one message, at most.
+pub const WORDS: usize = 2000;
 pub const SHOWN: &[&str] = &[
     "chat_id",
     "state",
@@ -28,7 +31,7 @@ pub const SHOWN: &[&str] = &[
 pub const RECENT: f64 = 3600.0;
 
 /// `view(runtime, thread)`: advanced-chat-read.
-pub fn view(runtime: &Runtime, thread: &Value) -> Result<Value> {
+pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
     if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
@@ -70,12 +73,12 @@ pub fn view(runtime: &Runtime, thread: &Value) -> Result<Value> {
         if among(
             &state,
             &[ChatState::Done.as_str(), ChatState::Cancelled.as_str()],
-        ) && super::resets::or_zero(&get(row, "finished_at")).is_some_and(|at| at < now - RECENT)
+        ) && super::kit::or_zero(&get(row, "finished_at")).is_some_and(|at| at < now - RECENT)
         {
             continue;
         }
         let mut item = shown(row, SHOWN);
-        let words = if super::resets::is(&state, ChatState::Waiting.as_str()) {
+        let words = if super::kit::is(&state, ChatState::Waiting.as_str()) {
             get(row, "words")
         } else {
             Value::Null
@@ -98,7 +101,7 @@ pub fn view(runtime: &Runtime, thread: &Value) -> Result<Value> {
 }
 
 /// `limit_full(runtime, now)`: some window at 100 per cent whose reset is still ahead, as the watcher last read it.
-pub fn limit_full(runtime: &Runtime, now: f64) -> bool {
+pub fn limit_full(runtime: &dyn Context, now: f64) -> bool {
     let read = || -> Option<bool> {
         let store = super::resets::core(runtime).ok()?;
         let status = store
@@ -139,7 +142,7 @@ pub fn limit_full(runtime: &Runtime, now: f64) -> bool {
 }
 
 /// `add(runtime, argument)`: advanced-chat-send.
-pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -171,7 +174,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
         if pyval::truthy(&pending) {
             return Ok(false);
         }
-        let record = text(&runtime.state.tokens.hex(32));
+        let record = text(&runtime.state().tokens.hex(32));
         let at = Value::Float(runtime.now());
         call(
             runtime,
@@ -194,7 +197,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
 }
 
 /// `cancel(runtime, argument)`: advanced-chat-cancel.
-pub fn cancel(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }

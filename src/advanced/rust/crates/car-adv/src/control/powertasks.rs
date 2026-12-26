@@ -18,9 +18,9 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Edition, Guarded, HookFailed, Plug, Point};
 use car_policy::settings::poweraction;
 
+use super::kit::{field, int, is, is_bool, object, small, text, with};
 use super::resets::{
-    Result, class_of, codex_home, codex_os, core, field, generation, int, is, is_bool, object, on,
-    refused_here, small, stale, text, with,
+    Result, class_of, codex_home, codex_os, core, generation, on, refused_here, stale,
 };
 use crate::codex::threads::Threads;
 use crate::codex::turns::Turns;

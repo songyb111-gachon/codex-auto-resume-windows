@@ -6,9 +6,13 @@ policy arming_words_tests
 control asked
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
-engine capabilities control raised registry state::scoped
+engine capabilities raised registry state::scoped
+engine capabilities::codexstart control::codexstart
+engine capabilities::live arming control::context registry state state::faults
+engine capabilities::opencodex control::opencodex
 engine capabilities::replaced
 engine capabilities::report policy registry report::flow report::seam vocabulary
+engine capabilities::sendnow control::kit control::sendnow
 engine capabilities::stophook codex::inuse control::hookplugin state::session
 codex codex
 codex codex::account state::seam state::seam::accounts vocabulary
@@ -45,22 +49,24 @@ control control::analytics codex::tokens codex::turns engine::analytics engine::
 control control::analytics::csv
 control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap engine::autoswitch profiles runtime state state::seam::accounts state::session vocabulary
 control control::autoswitch::commands codex::swap
-control control::chat codex::conversation codex::turns engine::chat runtime state vocabulary
-control control::codexstart capabilities
-control control::conversations codex::threads codex::turns runtime state vocabulary
+control control::chat codex::conversation codex::turns state vocabulary
+control control::codexstart
+control control::context arming registry state state::faults
+control control::conversations codex::threads codex::turns state vocabulary
 control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials engine::push jsonx state state::py state::sql vocabulary
-control control::earlycheck engine::earlyreset runtime state vocabulary
+control control::earlycheck state vocabulary
 control control::fleet engine::fleet runtime state::py vocabulary
-control control::follow engine::promptqueue runtime state vocabulary
+control control::follow state vocabulary
 control control::hookplugin hook::format
-control control::keepgoing engine::keepgoing runtime state vocabulary
-control control::opencodex capabilities
+control control::keepgoing state vocabulary
+control control::kit state state::freshness state::sql
+control control::opencodex
 control control::powertasks codex::threads codex::turns engine::powertasks engine::supervise runtime state vocabulary
-control control::prompts engine::localproof engine::promptqueue images runtime state state::prompts state::py vocabulary
+control control::prompts images proof state state::prompts state::py vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
-control control::resets codex::home engine::credits engine::resetmessage engine::supervise runtime state state::calls state::freshness state::resets state::schema state::sql vocabulary
-control control::sendnow capabilities runtime state::freshness vocabulary
-control control::steer codex::turns engine::steer runtime state vocabulary
+control control::resets codex::home state state::calls state::freshness state::resets state::schema state::sql vocabulary
+control control::sendnow state::freshness vocabulary
+control control::steer codex::turns state vocabulary
 courier courier
 courier courier::address jsonx
 courier courier::api credentials state::session state::sql vocabulary
@@ -100,12 +106,12 @@ engine engine::autoswitch codex::account codex::authfile codex::inuse codex::liv
 engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
-engine engine::chat state::sql vocabulary
+engine engine::chat control::chat state::sql vocabulary
 engine engine::compact codex::headless
 engine engine::continued
-engine engine::credits codex::credits codex::session vocabulary
+engine engine::credits codex::credits codex::session control::resets vocabulary
 engine engine::credits::seen
-engine engine::earlyreset state::session
+engine engine::earlyreset control::earlycheck state::session
 engine engine::emptyreply codex::lineage codex::turns state::errors state::py state::scoped state::sql vocabulary
 engine engine::everyconversation
 engine engine::fallback codex::headless state::scoped state::sql vocabulary
@@ -118,7 +124,7 @@ engine engine::goal assessment codex::session state::session vocabulary
 engine engine::goaltry state::session try_result vocabulary
 engine engine::headless codex::headless codex::turns state::scoped state::sql vocabulary
 engine engine::hookclaims ledger registry state state::errors state::py state::records state::schema state::seam state::seam::hooks state::session state::spend state::sql vocabulary
-engine engine::keepgoing codex::turns state::scoped state::sql vocabulary
+engine engine::keepgoing codex::turns control::keepgoing state::scoped state::sql vocabulary
 engine engine::localproof proof proof_view
 engine engine::localproof_diag proof_view
 engine engine::localproof_diag_tests vocabulary
@@ -131,16 +137,16 @@ engine engine::oncemore
 engine engine::opentarget state::scoped state::sql vocabulary
 engine engine::parallel state::sql vocabulary
 engine engine::powertasks codex::turns state::sql
-engine engine::promptqueue images state::errors state::scoped state::sql vocabulary
+engine engine::promptqueue control::prompts control::resets images state::errors state::scoped state::sql vocabulary
 engine engine::push courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
 engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
-engine engine::resetmessage codex::credits codex::session
+engine engine::resetmessage codex::credits codex::session control::resets
 engine engine::resetwatch codex::credits state state::py state::scoped state::session
 engine engine::resetwatch::last state::resets
 engine engine::retries codex::account codex::headless vocabulary
 engine engine::sessions
 engine engine::silent codex::headless
-engine engine::steer asked codex::ipc state::scoped state::sql vocabulary
+engine engine::steer asked codex::ipc control::steer state::scoped state::sql vocabulary
 engine engine::stopkept
 engine engine::subagent codex::lineage state::errors state::scoped vocabulary
 engine engine::supervise codex::home state state::scoped state::sql win::stopflag

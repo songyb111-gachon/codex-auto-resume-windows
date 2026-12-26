@@ -8,14 +8,18 @@ use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 use car_machine::pyval;
 
-use super::resets::{
-    Result, among, arg, call, codex_home, get, int, length, list, on, refused_here, shown, stale,
-    switched_off, text, wake, with,
-};
-use crate::engine::steer::{CAPABILITY, DAY, PER_CONVERSATION, PER_DAY, RUNNING};
-use crate::runtime::Runtime;
+use super::context::Context;
+use super::kit::{among, get, int, length, list, shown, text, with};
+use super::resets::{Result, arg, call, codex_home, on, refused_here, stale, switched_off, wake};
 use crate::vocabulary::{Refusal, SteerState};
 
+pub const CAPABILITY: &str = "steer_send";
+/// The steers one conversation and all of them may take in a DAY.
+pub const PER_CONVERSATION: i64 = 60;
+pub const PER_DAY: i64 = 120;
+pub const DAY: f64 = 86400.0;
+/// Codex's word for a turn that runs.
+pub const RUNNING: &str = "inProgress";
 pub const SHOWN: &[&str] = &[
     "steer_id",
     "thread_id",
@@ -31,7 +35,7 @@ pub const KEPT: f64 = 30.0 * DAY;
 pub const WAITING: &[&str] = &[SteerState::Requested.as_str(), SteerState::Sending.as_str()];
 
 /// `rows(runtime)`: every steer of the last 30 days, newest first; empty where none is or none can be read.
-pub fn rows(runtime: &Runtime) -> Vec<Value> {
+pub fn rows(runtime: &dyn Context) -> Vec<Value> {
     let since = (runtime.now() - KEPT).max(0.0);
     let Ok(found) = call(runtime, "steers", &[Value::Float(since)], &[]) else {
         return Vec::new();
@@ -55,7 +59,7 @@ pub fn rows(runtime: &Runtime) -> Vec<Value> {
 }
 
 /// `waiting(runtime)`: how many steers wait for the watcher.
-pub fn waiting(runtime: &Runtime) -> i64 {
+pub fn waiting(runtime: &dyn Context) -> i64 {
     match call(runtime, "waiting_steers", &[], &[]) {
         Ok(found) => list(&found)
             .iter()
@@ -75,7 +79,7 @@ pub fn latest_status(home: &str, thread: &Value) -> Option<String> {
 }
 
 /// `request(runtime, argument)`: advanced-steer.
-pub fn request(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -123,7 +127,7 @@ pub fn request(runtime: &Runtime, argument: &Map) -> Result<Value> {
     let home = codex_home(runtime);
     // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
-    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
+    // and the asker hands it the reference's own `inuse.home(runtime.paths())`, or says its raise (seat proxy5f3);
     // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
     let running = match crate::asked::ask(
         "control.steer.latest_status",

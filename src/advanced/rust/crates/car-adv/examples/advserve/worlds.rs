@@ -888,7 +888,7 @@ pub fn start_world(
     paths: &Paths,
     session: i64,
     capability: &str,
-) -> car_adv::control::codexstart::StartWithCodex {
+) -> car_adv::capabilities::codexstart::StartWithCodex {
     use car_platform::pwsh::{PowerShellError, RunError};
     use car_platform::spawn::SpawnError;
     let asker = Asker {
@@ -896,7 +896,7 @@ pub fn start_world(
         capability: capability.to_owned(),
     };
     let available = asker.clone();
-    car_adv::control::codexstart::StartWithCodex::with(
+    car_adv::capabilities::codexstart::StartWithCodex::with(
         paths.clone(),
         Arc::new(move |script, values, timeout| {
             let mut named = car_machine::json::Map::new();

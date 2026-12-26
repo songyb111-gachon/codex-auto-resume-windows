@@ -6,12 +6,18 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::classify::gates::{HELD, NOT_CHECKED, PASS, WAIT, decode_gates};
 
-use super::resets::{call, get, int, is, number_of, object, plus, text, wake};
-use crate::engine::earlyreset::{EARLY_STATES, SPACING, WINDOW};
-use crate::runtime::Runtime;
+use super::context::Context;
+use super::kit::{get, int, is, object, plus, text};
+use super::resets::{call, number_of, wake};
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
 pub const CAPABILITY: &str = "early_reset";
+/// The waits a record may be looked at early in.
+pub const EARLY_STATES: [&str; 2] = ["waiting_reset", "waiting_poll"];
+/// Five minutes between two probes, and at least as much between the two answers that lift a limit.
+pub const SPACING: f64 = 300.0;
+/// A probe's first seconds, in which every waiting record is looked at with it.
+pub const WINDOW: f64 = 30.0;
 pub const READ_AVAILABLE: &str = "available";
 pub const READ_LIMITED: &str = "still_limited";
 pub const READ_UNKNOWN: &str = "unknown";
@@ -30,7 +36,7 @@ fn time(value: &Value) -> Option<f64> {
     }
 }
 
-fn on(runtime: &Runtime) -> bool {
+fn on(runtime: &dyn Context) -> bool {
     runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
 }
 
@@ -42,7 +48,7 @@ fn waiting(store: &car_store::Store) -> Result<Vec<Map>, ()> {
         .into_iter()
         .filter(|row| {
             is(&get(row, "category"), USAGE_LIMIT)
-                && super::resets::among(&get(row, "state"), &EARLY_STATES)
+                && super::kit::among(&get(row, "state"), &EARLY_STATES)
                 && !pyval::truthy(&get(row, "cancel_requested"))
         })
         .collect())
@@ -79,7 +85,7 @@ fn read(rows: &[Map], checked_at: f64) -> &'static str {
         .unwrap_or(READ_NONE)
 }
 
-fn stamped(runtime: &Runtime, key: OptionKey) -> super::resets::Result<Value> {
+fn stamped(runtime: &dyn Context, key: OptionKey) -> super::resets::Result<Value> {
     call(
         runtime,
         "stamped",
@@ -89,7 +95,7 @@ fn stamped(runtime: &Runtime, key: OptionKey) -> super::resets::Result<Value> {
 }
 
 /// `_core(runtime, store)`: core's state of `folder` (the caller's store, a test's), else the runtime's own.
-fn core_of(runtime: &Runtime, folder: Option<&str>) -> super::resets::Result<car_store::Store> {
+fn core_of(runtime: &dyn Context, folder: Option<&str>) -> super::resets::Result<car_store::Store> {
     match folder {
         None => super::resets::core(runtime),
         Some(folder) => car_store::Store::open(
@@ -101,13 +107,13 @@ fn core_of(runtime: &Runtime, folder: Option<&str>) -> super::resets::Result<car
 }
 
 /// `view(runtime, store=None)`: {"early_check": {...}} while early_reset stands on, else {}.
-pub fn view(runtime: &Runtime) -> Map {
+pub fn view(runtime: &dyn Context) -> Map {
     view_in(runtime, None)
 }
 
 /// `view(runtime, store=...)`: core's state of the store's `folder` (the advanced proxy's test seam: a test hands the
 /// store of its own engine).
-pub fn view_in(runtime: &Runtime, folder: Option<&str>) -> Map {
+pub fn view_in(runtime: &dyn Context, folder: Option<&str>) -> Map {
     let mut answer = Map::new();
     if !on(runtime) {
         return answer;
@@ -180,13 +186,13 @@ fn answered(word: &str) -> Value {
 }
 
 /// `check(runtime, store=None)`: advanced-early-check.
-pub fn check(runtime: &Runtime) -> Value {
+pub fn check(runtime: &dyn Context) -> Value {
     check_in(runtime, None)
 }
 
 /// `check(runtime, store=...)`: as [`view_in`].
-pub fn check_in(runtime: &Runtime, folder: Option<&str>) -> Value {
-    if runtime.registry.get(CAPABILITY).is_none() {
+pub fn check_in(runtime: &dyn Context, folder: Option<&str>) -> Value {
+    if runtime.registry().get(CAPABILITY).is_none() {
         return super::resets::refusal(Refusal::UnknownCapability);
     }
     if !on(runtime) {

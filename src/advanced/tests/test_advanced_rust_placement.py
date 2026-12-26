@@ -51,6 +51,9 @@ MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY, RETIRED
 PLACED = {
     # the capability's code, its make table and the two codes the table names (plug.py's hooks and registry's makes)
     "capabilities": ENGINE, "capabilities::report": ENGINE, "capabilities::stophook": ENGINE,
+    "capabilities::codexstart": ENGINE, "capabilities::sendnow": ENGINE, "capabilities::opencodex": ENGINE,
+    # the runtime as the control layer's cards borrow it (control::context)
+    "capabilities::live": ENGINE,
     # seat proxy5h: the test seam a code's own method asks first (a test's patch.object of the reference's class
     # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
     "capabilities::replaced": ENGINE,

@@ -15,11 +15,11 @@ use super::usage::{Bound, field, is_time, is_word, number};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 
 /// The waits a record may be looked at early in.
-pub const EARLY_STATES: [&str; 2] = ["waiting_reset", "waiting_poll"];
+pub const EARLY_STATES: [&str; 2] = crate::control::earlycheck::EARLY_STATES;
 /// Five minutes between two probes, and at least as much between the two answers that lift a limit.
-pub const SPACING: f64 = 300.0;
+pub const SPACING: f64 = crate::control::earlycheck::SPACING;
 /// A probe's first seconds, in which every waiting record is looked at with it.
-pub const WINDOW: f64 = 30.0;
+pub const WINDOW: f64 = crate::control::earlycheck::WINDOW;
 pub const USAGE: &str = "usage";
 /// `machine.gate(machine.PASS, machine.PLUGGED)`.
 pub const LOOKED_EARLY: [&str; 2] = ["PASS", "plugged"];

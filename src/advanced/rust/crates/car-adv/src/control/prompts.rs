@@ -8,17 +8,18 @@ use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
+use super::context::Context;
+use super::kit::{among, field, get, int, is, is_int, length, list, object, shown, text, with};
 use super::resets::{
-    Result, among, arg, call, field, generation, get, int, is, is_int, length, list, object, on,
-    refusal, refused, refused_here, shown, stale, standing, switched_off, text, verdict, with,
+    LONG, Result, SHORT_LIMIT, arg, call, generation, on, refusal, refused, refused_here, stale,
+    standing, switched_off, verdict,
 };
-use crate::engine::promptqueue::{CAPABILITY, LONG, SHORT_LIMIT};
 use crate::images::{self, ImageError, MOST_BYTES, MOST_IMAGES};
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT};
 use crate::vocabulary::{Measurement, PromptState, Refusal};
 
+pub const CAPABILITY: &str = "prompt_queue";
 pub const SHOWN: &[&str] = &[
     "prompt_id",
     "thread_id",
@@ -41,13 +42,13 @@ pub const SHOWN: &[&str] = &[
     "while_running",
 ];
 
-fn folder(runtime: &Runtime) -> &Path {
-    Path::new(&runtime.paths.advanced_dir)
+fn folder(runtime: &dyn Context) -> &Path {
+    Path::new(&runtime.paths().advanced_dir)
 }
 
-/// `images.place(runtime.paths, prompt, chosen)` - a test's replacement of it where the advanced proxy installed one.
+/// `images.place(runtime.paths(), prompt, chosen)` - a test's replacement of it where the advanced proxy installed one.
 fn place(
-    runtime: &Runtime,
+    runtime: &dyn Context,
     prompt: &Value,
     chosen: &[String],
 ) -> std::result::Result<(), images::ImageError> {
@@ -72,7 +73,7 @@ fn own_text(value: &Value) -> String {
 }
 
 /// `counts(runtime)`: how many prompts are still to go, and the steers waiting for the watcher - counts only.
-pub fn counts(runtime: &Runtime) -> Map {
+pub fn counts(runtime: &dyn Context) -> Map {
     let mut found = Map::new();
     let Ok(rows) = call(runtime, "prompts", &[], &[]) else {
         return found;
@@ -89,7 +90,7 @@ pub fn counts(runtime: &Runtime) -> Map {
 }
 
 /// `words_limit(runtime)`.
-pub fn words_limit(runtime: &Runtime) -> usize {
+pub fn words_limit(runtime: &dyn Context) -> usize {
     if on(runtime, LONG) {
         car_policy::classify::continuation::prompt_limit()
     } else {
@@ -98,7 +99,7 @@ pub fn words_limit(runtime: &Runtime) -> usize {
 }
 
 /// `copies.of(paths, prompt)` as the list shows it.
-fn copies_of(runtime: &Runtime, prompt: &Value) -> Value {
+fn copies_of(runtime: &dyn Context, prompt: &Value) -> Value {
     Value::Array(
         images::of(folder(runtime), &key(prompt))
             .into_iter()
@@ -108,7 +109,7 @@ fn copies_of(runtime: &Runtime, prompt: &Value) -> Value {
 }
 
 /// `view(runtime)`: advanced-prompts.
-pub fn view(runtime: &Runtime) -> Value {
+pub fn view(runtime: &dyn Context) -> Value {
     let read = || -> Result<(Vec<Map>, Value)> {
         let rows = list(&call(runtime, "prompts", &[], &[("pending", Value::Null)])?);
         Ok((rows, generation(runtime)?))
@@ -129,7 +130,7 @@ pub fn view(runtime: &Runtime) -> Value {
             ],
         );
         if !pending
-            && super::resets::or_zero(&get(row, "finished_at"))
+            && super::kit::or_zero(&get(row, "finished_at"))
                 .is_some_and(|at| at < now - 30.0 * 86400.0)
         {
             continue;
@@ -204,8 +205,8 @@ pub fn view(runtime: &Runtime) -> Value {
 /// read. Where it is kept (v0.6.27 beta.2, seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ", Q-B): only a FAIL made on the Codex
 /// in force is "failed", and on a Codex MT has not settled, `{"engine", "worked", "unknown"}` of the messages that went
 /// by Codex's queue there, once any has ended either way.
-fn after_turn(runtime: &Runtime) -> (bool, bool, Option<Value>) {
-    use crate::engine::localproof::{Route, Standing};
+fn after_turn(runtime: &dyn Context) -> (bool, bool, Option<Value>) {
+    use crate::proof::{Route, Standing};
     if let Some(here) = runtime.arming().local_standing(Measurement::Mt)
         && here.seen.is_some()
     {
@@ -231,12 +232,12 @@ fn after_turn(runtime: &Runtime) -> (bool, bool, Option<Value>) {
 }
 
 /// `_images_failed(runtime)`: MIMG failed on the Codex in force.
-fn images_failed(runtime: &Runtime) -> bool {
+fn images_failed(runtime: &dyn Context) -> bool {
     verdict(runtime, Measurement::Mimg) == Some("fail")
 }
 
 /// `sweep(runtime)`: every copy whose prompt is no longer still to go removed.
-pub fn sweep(runtime: &Runtime) {
+pub fn sweep(runtime: &dyn Context) {
     let Ok(rows) = call(runtime, "prompts", &[], &[("pending", Value::Bool(true))]) else {
         return;
     };
@@ -252,7 +253,7 @@ type Staged = std::result::Result<(Vec<String>, Vec<String>), String>;
 
 /// `_staged(runtime, images, prompt=None)`: the opaque ids of the pictures `images` names, each new file read and
 /// copied as a save's copy, each kept one checked to be `prompt`'s; or the refusal, every copy this made removed.
-fn staged(runtime: &Runtime, asked: &Value, prompt: Option<&Value>) -> Result<Staged> {
+fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Result<Staged> {
     let Value::Array(asked) = asked else {
         return Ok(Err(Refusal::InvalidRequest.as_str().into()));
     };
@@ -305,7 +306,7 @@ fn staged(runtime: &Runtime, asked: &Value, prompt: Option<&Value>) -> Result<St
             _ => Err(ImageError::Refused("image_refused")),
         };
         let copied = read.and_then(|(data, ext)| {
-            images::stage(folder(runtime), runtime.state.tokens.as_ref(), &data, ext)
+            images::stage(folder(runtime), runtime.state().tokens.as_ref(), &data, ext)
         });
         match copied {
             Ok(copy) => {
@@ -351,7 +352,7 @@ fn schedule(argument: &Map) -> Vec<(&'static str, Value)> {
 }
 
 /// `except Refused as refused: ... except Exception: ...`, after `copies.drop(paths, made)`.
-fn write_refusal(runtime: &Runtime, error: Error) -> Value {
+fn write_refusal(runtime: &dyn Context, error: Error) -> Value {
     if error.class() == "Refused" {
         refused(error.word().unwrap_or_default(), Some(runtime))
     } else {
@@ -360,7 +361,7 @@ fn write_refusal(runtime: &Runtime, error: Error) -> Value {
 }
 
 /// `add(runtime, argument)`: advanced-prompt-add.
-pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, &arg(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -426,7 +427,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
 }
 
 /// `cancel(runtime, prompt, generation)`: advanced-prompt-cancel.
-pub fn cancel(runtime: &Runtime, prompt: &Value, asked: &Value) -> Result<Value> {
+pub fn cancel(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Value> {
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -451,7 +452,7 @@ pub fn cancel(runtime: &Runtime, prompt: &Value, asked: &Value) -> Result<Value>
 }
 
 /// `go_on(runtime, prompt, generation)`: advanced-prompt-go-on.
-pub fn go_on(runtime: &Runtime, prompt: &Value, asked: &Value) -> Result<Value> {
+pub fn go_on(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Value> {
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
@@ -473,7 +474,7 @@ pub fn go_on(runtime: &Runtime, prompt: &Value, asked: &Value) -> Result<Value> 
 }
 
 /// `edit(runtime, argument)`: advanced-prompt-edit.
-pub fn edit(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let asked_generation = arg(argument, "generation");
     if stale(runtime, &asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
@@ -545,7 +546,7 @@ pub fn edit(runtime: &Runtime, argument: &Map) -> Result<Value> {
 }
 
 /// `clear_done(runtime, argument)`: advanced-prompts-clear-done.
-pub fn clear_done(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let asked_generation = arg(argument, "generation");
     if stale(runtime, &asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));

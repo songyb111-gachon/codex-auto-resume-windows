@@ -36,7 +36,7 @@ use crate::codex::session::{Channel, SessionError};
 mod seen;
 use seen::{Seen2, read_after, spend_seen};
 
-pub const CAPABILITY: &str = "reset_credit";
+pub const CAPABILITY: &str = crate::control::resets::CREDIT;
 /// One spend for each filling of a window, two in a day, seven in a week.
 pub const DAILY: usize = 2;
 pub const WEEKLY: usize = 7;
@@ -49,7 +49,7 @@ pub const UNKNOWN_AFTER: f64 = 600.0;
 /// first check that comes then (b2fix: never by waiting inside the engine's check).
 pub const SECOND_READING_AFTER: f64 = 30.0;
 /// How long a person's Use now stands, and how long after a reset waiting recoveries are looked at early.
-pub const USE_NOW: f64 = 900.0;
+pub const USE_NOW: f64 = crate::control::resets::USE_NOW;
 pub const EARLY_FOR: f64 = 900.0;
 /// What a due rule waits for a person for.
 pub const WAITS_FOR_A_PERSON: [&str; 2] = ["ask_first", "no_method"];

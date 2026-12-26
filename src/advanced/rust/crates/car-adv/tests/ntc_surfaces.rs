@@ -220,7 +220,7 @@ fn after_turn(engine: &str, verified: usize, unknown: usize) -> Proofs {
 }
 
 fn card(shared: &Shared) -> Value {
-    shared.enter(car_adv::control::prompts::view)
+    shared.enter(|runtime| car_adv::control::prompts::view(runtime))
 }
 
 fn marks(found: &Value) -> (Option<&Value>, Option<&Value>, Option<&Value>) {

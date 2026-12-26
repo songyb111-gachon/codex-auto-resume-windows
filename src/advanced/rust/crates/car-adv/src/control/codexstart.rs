@@ -2,21 +2,16 @@
 //!
 //! Codex runs each plugin's MCP server inside a job object with KILL_ON_JOB_CLOSE and no breakaway (measured, MW), so
 //! a watcher the server starts plainly dies with it. This capability's route asks WMI's Win32_Process.Create to start
-//! the watcher, whose parent becomes WmiPrvSE - outside the job. Core builds the command line and calls [`Route::start`]
-//! once; this runs one constant PowerShell script through car-platform's `pwsh` (values in environment variables,
+//! the watcher, whose parent becomes WmiPrvSE - outside the job. Core builds the command line and calls the route once
+//! (`capabilities::codexstart`); this runs one constant PowerShell script through car-platform's `pwsh` (values in environment variables,
 //! PowerShell by its System32 path, CREATE_NO_WINDOW) and reads back the created watcher's pid. Nothing here builds a
-//! command line, sends, claims or touches a setting. What core made of the route is `told` (car-policy's
-//! `StartRoute::told`, which car-control's start for Codex calls), written to the journal as the capability's own code.
+//! command line, sends, claims or touches a setting.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
-use car_config::Paths;
 use car_machine::json::{Int, Map, Str, Value};
-use car_policy::plug::StartRoute;
-
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 
 /// The WMI create, as a constant `pwsh.run` script (the tag's `_WMI_CREATE`, byte for byte).
 pub const WMI_CREATE: &str = r"
@@ -31,12 +26,6 @@ exit 0
 ";
 pub const TIMEOUT_SECONDS: f64 = 30.0;
 
-#[derive(Default)]
-struct Inner {
-    binding: Option<Binding>,
-    acted: Option<Box<dyn FnOnce() + Send>>,
-}
-
 /// How the route runs PowerShell (`pwsh.run`'s shape): the exit code, or why there was none.
 pub type Runner = Arc<
     dyn Fn(&str, &[(&str, Option<&str>)], Duration) -> Result<i32, car_platform::pwsh::RunError>
@@ -44,23 +33,11 @@ pub type Runner = Arc<
         + Sync,
 >;
 
-/// `StartWithCodex(paths)`: the capability's code.
-pub struct StartWithCodex {
-    pub paths: Paths,
-    inner: Arc<Mutex<Inner>>,
-    runner: Runner,
-    available: Arc<dyn Fn() -> bool + Send + Sync>,
-}
-
-/// The route core carries out at P9: this capability's object, as the reference hands back `self`.
-pub struct Route {
-    inner: Arc<Mutex<Inner>>,
-    runner: Runner,
-    available: Arc<dyn Fn() -> bool + Send + Sync>,
-}
-
-fn lock(inner: &Mutex<Inner>) -> std::sync::MutexGuard<'_, Inner> {
-    inner.lock().unwrap_or_else(PoisonError::into_inner)
+/// The one create of the route, without what core is told of it (`capabilities::codexstart`).
+#[derive(Clone)]
+pub struct Create {
+    pub runner: Runner,
+    pub available: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 fn code(value: Value) -> Value {
@@ -107,7 +84,7 @@ fn mkstemp() -> Result<PathBuf, std::io::Error> {
     Err(last.unwrap_or_else(|| std::io::Error::from(std::io::ErrorKind::AlreadyExists)))
 }
 
-impl Route {
+impl Create {
     /// `start(command)`: the WMI create for `command`, and the created pid or why it failed. Never raises.
     pub fn run(&self, command: &str) -> Value {
         if !(self.available)() {
@@ -157,32 +134,6 @@ impl Route {
             None => code(word("no_pid")),
         }
     }
-
-    /// `told(word)`: what core made of the route, written to the journal as the capability's own code - `running`
-    /// sampled by the day with no line; a word it has no code for is not written. Never raises.
-    pub fn told(&self, said: &Value) {
-        let acted = lock(&self.inner).acted.take();
-        let Value::Str(text) = said else {
-            return;
-        };
-        {
-            let inner = lock(&self.inner);
-            let Some(binding) = inner.binding.as_ref() else {
-                return;
-            };
-            if text.as_str() == Some("running") {
-                let _ = binding.with(|scoped| scoped.sample(said));
-                return;
-            }
-        }
-        if let Some(acted) = acted {
-            acted();
-        }
-        let inner = lock(&self.inner);
-        if let Some(binding) = inner.binding.as_ref() {
-            let _ = binding.with(|scoped| scoped.count(said));
-        }
-    }
 }
 
 /// `int(text.strip())` of a pid file: an optional sign, digits (underscores between them), whitespace around.
@@ -207,88 +158,11 @@ fn python_int(text: &str) -> Option<i64> {
         .map(|n| sign * n)
 }
 
-impl StartRoute for Route {
-    fn start(&self, command: &[String]) -> Value {
-        self.run(&command.join(" "))
-    }
-
-    /// Core's `_tell` (car-control `codexstart::tell`, Integration 12): the word core made of this route.
-    fn told(&self, word: &str) {
-        Route::told(self, &Value::Str(Str::new(word)));
-    }
-}
-
-impl StartWithCodex {
-    /// `StartWithCodex(paths)` with car-platform's PowerShell.
-    pub fn new(paths: Paths) -> StartWithCodex {
-        StartWithCodex::with(
-            paths,
-            Arc::new(|script, values, timeout| {
-                car_platform::pwsh::run(
-                    &car_platform::spawn::SystemStarter,
-                    script,
-                    values,
-                    timeout,
-                )
-            }),
-            Arc::new(|| car_platform::pwsh::executable().is_some()),
-        )
-    }
-
-    /// The code with a runner of a test's own (no test starts a real process or reaches WMI).
-    pub fn with(
-        paths: Paths,
-        runner: Runner,
-        available: Arc<dyn Fn() -> bool + Send + Sync>,
-    ) -> StartWithCodex {
-        StartWithCodex {
-            paths,
-            inner: Arc::new(Mutex::new(Inner::default())),
-            runner,
-            available,
-        }
-    }
-
-    /// The route this code names (`self`).
-    pub fn route(&self) -> Route {
-        Route {
-            inner: Arc::clone(&self.inner),
-            runner: Arc::clone(&self.runner),
-            available: Arc::clone(&self.available),
-        }
-    }
-}
-
-impl Code for StartWithCodex {
-    fn start_route(&mut self, _request: &Value) -> Spoke {
-        Ok(Said::StartRoute(Box::new(self.route())))
-    }
-
-    fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
-        lock(&self.inner).binding = Some(binding);
-        Some(Ok(()))
-    }
-
-    fn acted_when_told(&mut self, told: Box<dyn FnOnce() + Send>) -> Option<Result<(), Raised>> {
-        lock(&self.inner).acted = Some(told);
-        Some(Ok(()))
-    }
-
-    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
-        Some(self)
-    }
-}
-
-/// `make(paths)`: the capability's code, as `registry.py` names it.
-pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
-    Some(Box::new(StartWithCodex::new(paths.clone())))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn route(exit: Result<i32, &'static str>, pid: Option<&'static str>, here: bool) -> Route {
+    fn route(exit: Result<i32, &'static str>, pid: Option<&'static str>, here: bool) -> Create {
         let runner: Runner = Arc::new(move |script, values, timeout| {
             assert_eq!(script, WMI_CREATE);
             assert_eq!(timeout, Duration::from_secs_f64(TIMEOUT_SECONDS));
@@ -310,8 +184,7 @@ mod tests {
                 )),
             }
         });
-        Route {
-            inner: Arc::new(Mutex::new(Inner::default())),
+        Create {
             runner,
             available: Arc::new(move || here),
         }

@@ -28,9 +28,9 @@ use crate::vocabulary::{
     WhileRunning,
 };
 
-pub const CAPABILITY: &str = "prompt_queue";
-pub const LONG: &str = "long_reset_message";
-pub const SHORT_LIMIT: usize = 2000;
+pub const CAPABILITY: &str = crate::control::prompts::CAPABILITY;
+pub const LONG: &str = crate::control::resets::LONG;
+pub const SHORT_LIMIT: usize = crate::control::resets::SHORT_LIMIT;
 pub const DUE_FOR: f64 = 86400.0;
 
 /// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message's end (core's P14 move of its record,

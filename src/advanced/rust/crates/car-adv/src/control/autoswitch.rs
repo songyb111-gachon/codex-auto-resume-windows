@@ -16,7 +16,8 @@ use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
-use super::resets::{Result, field, int, is, object, refusal, standing, state, text};
+use super::kit::{field, int, is, object, text};
+use super::resets::{Result, refusal, standing, state};
 use crate::codex::authfile::{self, Fault};
 use crate::engine::autoswitch::{self as engine, best, seen};
 use crate::profiles::{self, DAMAGED, KEEP_SECONDS, LOCK_SECONDS, NEEDS_SIGN_IN, Profiles, READY};

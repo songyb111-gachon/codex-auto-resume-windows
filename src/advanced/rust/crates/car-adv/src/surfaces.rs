@@ -23,9 +23,8 @@ use car_policy::classify::gates::{HELD, WAIT, decode_gates};
 use car_policy::plug::Surface;
 
 use crate::arming::{ArmRequest, KeepRequest};
-use crate::control::resets::{
-    self as kit, Result, arg, call, field, get, int, is, list, object, refusal, text, with,
-};
+use crate::control::kit::{field, get, int, is, list, object, text, with};
+use crate::control::resets::{self as kit, Result, arg, call, refusal};
 use crate::engine;
 use crate::runtime::Runtime;
 use crate::state::Error;
@@ -507,8 +506,8 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
             .any(|(b, m)| pyval::eq(b, bucket) && pyval::eq(m, minutes));
         let mut band = "none";
         for (capability, word) in [(PAUSE, "pause"), (WRAP_UP, "wrap_up"), (METER, "warn")] {
-            let in_on =
-                kit::small(minutes).is_some_and(|minutes| acting_of(capability).contains(&minutes));
+            let in_on = crate::control::kit::small(minutes)
+                .is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
                 let threshold = engine::usage::percent(option_of(capability), capability, minutes);
                 // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
@@ -759,7 +758,8 @@ pub fn feed_view(runtime: &Runtime) -> Map {
         );
         return answer;
     }
-    let wrong = |name: &str| kit::among(&field(&row, name), &["degraded", "outage"]);
+    let wrong =
+        |name: &str| crate::control::kit::among(&field(&row, name), &["degraded", "outage"]);
     if !pyval::truthy(&row) || !(wrong("word") || wrong("codex_word")) {
         return answer;
     }
@@ -925,7 +925,7 @@ fn silent(runtime: &Runtime) -> Vec<Value> {
     let keys: Vec<Value> = list(&found)
         .iter()
         .filter(|row| {
-            kit::among(
+            crate::control::kit::among(
                 &get(row, "capability"),
                 &["headless_run", "compact_continue"],
             ) && !matches!(get(row, "ended_at"), Value::Null)
@@ -965,7 +965,7 @@ fn silent(runtime: &Runtime) -> Vec<Value> {
 /// `_compacting(row)`: a full conversation compact_continue holds for the person's /compact.
 fn compacting(row: &Map) -> bool {
     if !is(&get(row, "category"), engine::compact::KIND)
-        || !kit::among(
+        || !crate::control::kit::among(
             &get(row, "state"),
             car_machine::vocab_gen::domain_states::WAITING,
         )

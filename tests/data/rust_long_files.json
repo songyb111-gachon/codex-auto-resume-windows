@@ -17,7 +17,7 @@
   "src/advanced/rust/crates/car-adv-store/src/state/choices.rs": 888,
   "src/advanced/rust/crates/car-adv-store/src/state/prompts.rs": 1021,
   "src/advanced/rust/crates/car-adv-store/src/state/resets.rs": 1149,
-  "src/advanced/rust/crates/car-adv/src/control/resets.rs": 857,
+  "src/advanced/rust/crates/car-adv/src/control/resets.rs": 721,
   "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": 2339,
   "src/advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 1051,
   "src/advanced/rust/crates/car-adv/src/engine/credits.rs": 1076,
