@@ -174,11 +174,13 @@ impl Providers {
         let (mut nodes, mut focused) = access::read(tree, clock, title, focus);
         // Whose row a button is of is part of what it is: the same words on another row are another button.
         for n in &mut nodes {
-            if n.said.role == Role::Button
-                && let Some(context) = tree
-                    .holder(NodeId::of(n.key))
-                    .and_then(|p| tree.get::<ButtonContext>(p))
-            {
+            if n.said.role != Role::Button {
+                continue;
+            }
+            let Some(row) = tree.holder(NodeId::of(n.key)) else {
+                continue;
+            };
+            if let Some(context) = tree.get::<ButtonContext>(row) {
                 n.said.name = format!("{} {}", n.said.name, context.0).into();
             }
         }

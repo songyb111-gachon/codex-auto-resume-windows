@@ -229,7 +229,15 @@ pub(super) fn cursor_again(window: HWND) {
                 return;
             }
         }
-        let place = LPARAM(((at.y & 0xFFFF) << 16 | at.x & 0xFFFF) as isize);
+        ask_again(under, at);
+    }
+}
+
+/// Asks `under` for the pointer's look at `at`, as a move there does.
+pub(super) fn ask_again(under: HWND, at: POINT) {
+    let place = LPARAM(((at.y & 0xFFFF) << 16 | at.x & 0xFFFF) as isize);
+    // SAFETY: two messages to a window of this very thread.
+    unsafe {
         let over = SendMessageW(under, WM_NCHITTEST, None, Some(place)).0 & 0xFFFF;
         let told = LPARAM((WM_MOUSEMOVE as isize) << 16 | over);
         SendMessageW(

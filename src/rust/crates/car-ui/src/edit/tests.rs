@@ -309,3 +309,66 @@ fn a_one_line_box_shows_its_whole_line_centred_in_the_same_size() {
         }
     }
 }
+/// The words, the caret, the selection and the room a line has are all of the field's own size.
+#[test]
+fn a_field_in_the_reading_size_has_its_caret_and_its_line() {
+    use crate::{
+        clock::{Clock, Motion},
+        layout::{Flow, Measuring},
+        paint::Skin,
+        theme::{Appearance, Design, Theme},
+        tree::{Paint, Widget},
+    };
+    use car_platform::ui::{
+        Colour,
+        painter::{Bitmap, Ground},
+    };
+    let d = Drawing::new().unwrap();
+    let clock = Clock::new(Motion::Nothing);
+    let skin = Skin::new(&d, Theme::new(Appearance::Light, Design::Soft, None));
+    for (lang, flow) in [("en", Reading::LeftToRight), ("ar", Reading::RightToLeft)] {
+        let t = Typesetter::new(&d, lang, flow);
+        for kind in [Kind::Multi, Kind::Line] {
+            let [body, reading] = [Role::Body, Role::Reading].map(|role| {
+                let mut field = Field::new(kind, "Name");
+                field.role = role;
+                let mut e = Editor::new(field);
+                e.load("one two");
+                e.focus(&clock, true);
+                let mut b = Bitmap::new(&d, 240, 84, 1., Ground::Opaque).unwrap();
+                b.draw(|painter| {
+                    let text = TextSize::default();
+                    let with = Paint {
+                        skin: &skin,
+                        painter,
+                        clock: &clock,
+                        flow: Flow::of(lang),
+                        setter: &t,
+                        text,
+                        ground: Colour::rgb(255, 255, 255),
+                    };
+                    e.paint(&with, Rect::new(0., 0., 240., 84.))
+                })
+                .unwrap();
+                let words = e.rectangles(0..7).unwrap();
+                let line = t
+                    .paragraph("one", &Setting::line(role.style(TextSize::default())))
+                    .unwrap()
+                    .extent()
+                    .height;
+                let caret = e.caret().unwrap().unwrap().h;
+                assert!((caret - line).abs() < 1., "{caret} {line}");
+                let m = Measuring {
+                    measure: &t,
+                    text: TextSize::new(2.),
+                    scale: 1.,
+                };
+                (caret, words[0].w, e.height(&m, 200.))
+            });
+            assert!(reading.0 > body.0 * 1.25 && reading.1 > body.1 * 1.25);
+            if kind == Kind::Line {
+                assert!(reading.2 > body.2, "a line of it is never cut");
+            }
+        }
+    }
+}

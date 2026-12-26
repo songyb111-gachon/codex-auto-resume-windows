@@ -2,6 +2,7 @@ use crate::{
     keep_on::affirm,
     lists::{self, Shared, State},
     model::*,
+    slot::{MESSAGE, SLOT},
 };
 use car_machine::json::{Map, Value};
 use car_surface::wire::{Part, Reply};
@@ -53,6 +54,8 @@ pub struct Bar {
     revision: Option<u64>,
     badge: Map,
     selection: String,
+    /// The message's or rule's buttons the slot was last shared among.
+    kind: Option<Vec<Key>>,
     note: Option<(String, String)>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
@@ -139,10 +142,16 @@ impl Bar {
         if !self.pending && std::mem::take(&mut s.clear) && !d.busy.waiting() {
             self.ask_clear(&s, d, out)
         }
-        let open = if self.pending { s.opening.take() } else { None };
+        let open = s.opening.take();
         drop(s);
-        if open.as_ref() == Some(&self.selection) && !d.busy.waiting() {
-            self.press("schedule.edit", out)
+        // The double click chose it. The page is not laid out again before this.
+        if let Some(key) = open {
+            self.selection = key;
+            if !self.pending {
+                self.press("message.follow", out)
+            } else if !d.busy.waiting() {
+                self.press("schedule.edit", out)
+            }
         }
         self.next(out)
     }
@@ -357,6 +366,7 @@ impl Page for Bar {
         if let Some(s) = lists::shared(v) {
             self.shared = s
         }
+        self.kind = None;
         let mut s = self.shared.borrow_mut();
         s.c.locale = v.locale.into();
         if s.c.words.is_empty() {
@@ -371,7 +381,9 @@ impl Page for Bar {
         }
         for (k, key) in BUTTONS {
             if self.pending != (k == "message.follow") {
-                v.button(v.host, k, &s.c.w(key), Weight::Plain);
+                let slot = v.nodes.id(SLOT).filter(|_| MESSAGE.contains(&k));
+                let id = v.button(slot.unwrap_or(v.host), k, &s.c.w(key), Weight::Plain);
+                v.tree.show(id, false);
             }
         }
     }
@@ -401,15 +413,32 @@ impl Page for Bar {
             .map(|r| r.key.clone())
             .unwrap_or_default();
         let s = self.shared.borrow();
+        let mut kind = vec![];
         for (k, _) in BUTTONS {
             let Some(id) = v.nodes.id(k) else { continue };
             let (shown, enabled) = self.button(&s, k);
             v.tree.show(id, shown);
             v.enable(id, shown && enabled && !s.c.list.is_empty());
             v.nodes.stops.retain(|&i| i != id);
-            if shown {
+            if k == "schedule.add" {
+                v.tree.show(v.host, shown)
+            }
+            if shown && MESSAGE.contains(&k) {
+                // In the slot before Cancel all, which the Tab key follows.
+                let list = v.nodes.id("records");
+                let after = v.nodes.stops.iter().position(|&i| Some(i) == list);
+                let at = after.map_or(0, |i| i + 1) + kind.len();
+                v.nodes.stops.insert(at, id);
+                kind.push(k)
+            } else if shown {
                 v.nodes.stops.push(id)
             }
+        }
+        if let Some(slot) = v.nodes.id(SLOT)
+            && self.kind.as_ref() != Some(&kind)
+        {
+            crate::slot::spread(v, slot, &kind);
+            self.kind = Some(kind)
         }
         if !self.pending
             && s.completed().next().is_some()

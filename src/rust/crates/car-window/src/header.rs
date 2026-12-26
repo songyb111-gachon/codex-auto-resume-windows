@@ -1,6 +1,11 @@
 //! SettingsApp.BuildHeader / BuildFooter / FitVersionPill. Every slot is
 //! logical until Tree applies the one mirror to chrome and page together.
-use crate::{data::Data, hero::Hero, pages::STANDARD, plug::WindowPlug};
+use crate::{
+    data::Data,
+    hero::Hero,
+    pages::{SIDES, STANDARD},
+    plug::WindowPlug,
+};
 use car_platform::ui::{
     Colour, Pixels, Rect,
     dpi::Dpi,
@@ -14,7 +19,7 @@ use car_ui::{
     controls::{
         button::{Button, Weight},
         pill::Pill,
-        tab::{PAD, PAD_LEAST, Stand, Tab},
+        tab::{PAD, PAD_LEAST, Tab},
     },
     layout::{Edges, Flow, Measuring, Style},
     paint::Skin,
@@ -146,23 +151,15 @@ impl Layout<'_> {
             .chain(plug.pages().iter().filter(|_| book.tabs_ready()))
             .copied()
             .collect::<Vec<_>>();
-        let mut strip = pages
-            .iter()
-            .chain(plug.held_tabs().iter().filter(|_| book.tabs_ready()))
-            .map(|p| {
-                Tab::new(
-                    plug.tab_text(p.tab)
-                        .unwrap_or_else(|| data.word(self.locale, p.tab)),
-                    Stand::Strip,
-                )
-            })
-            .collect::<Vec<_>>();
+        let mut strip = crate::pages::strip(data, self.locale, plug, book.tabs_ready());
+        // Two rows only where the window has no room for one: it is held as wide as one takes (app/tabs.rs).
+        let rows = strip.len() > STANDARD.len() && crate::pages::row(&strip, m) > room.width;
         let mut pill = Pill::new(&hero.version, hero.edition.as_deref());
         let known = !hero.version.is_empty();
         let (pw, ph) = (up(pill.widths(m).ideal), up(pill.height(m, 0.)));
         let ring = px(4.);
-        let start = px(14.);
-        let end = room.width - px(18.);
+        let start = px(SIDES.0);
+        let end = room.width - px(SIDES.1);
         let fit = |tabs: &mut [Tab], taken: i32| {
             for pad in (px(PAD_LEAST)..=px(PAD)).rev() {
                 let mut width = 0;
@@ -176,19 +173,18 @@ impl Layout<'_> {
             }
             false
         };
-        let in_row = known && fit(&mut strip, pw + px(12.));
-        if !in_row {
+        let in_row = known && !rows && fit(&mut strip, pw + px(12.));
+        if !in_row && !rows {
             fit(&mut strip, 0);
         }
         let height = strip.iter().map(|t| up(t.height(m, 0.))).max().unwrap_or(0);
         let line_height = height;
-        let wrap = strip.len() > STANDARD.len();
         let mut positions = Vec::new();
         let mut x = start;
         let mut offset = 0;
         for tab in &strip {
             let width = up(tab.widths(m).ideal);
-            if wrap && x > start && x + width > end {
+            if rows && x > start && x + width + px(2.) > end {
                 offset += line_height;
                 x = start;
             }

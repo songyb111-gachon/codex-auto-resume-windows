@@ -279,3 +279,24 @@ fn a_dialog_changes_the_picture_by_its_veil_and_its_window_and_its_close_by_the_
         assert!(notes.is_empty() && misses.all().is_empty());
     })
 }
+
+/// test_gui_timeline_reason: why a continuation was taken back is the advanced edition's to say. The standard window leaves
+/// the line's detail empty.
+#[test]
+fn the_standard_window_adds_no_reason_to_a_line() {
+    let d = data("history");
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    let result = map(
+        r#"{"events":[{"code":"withdraw","at":20,"reason":"channel_not_taken"},{"code":"withdraw","at":30,"reason":"other"}]}"#,
+    );
+    let mut j = Journal::read(&map(r#"{"interruption_id":"r"}"#), &result, &w);
+    j.extend(&NoPlug);
+    assert_eq!(j.lines.len(), 2);
+    for line in &j.lines {
+        assert_eq!(line.row.cells[1], w.s("event.withdraw"));
+        assert_eq!(line.row.cells[2], "");
+    }
+}

@@ -153,7 +153,7 @@ fn table(
         .map(|(s, n)| Column::new(&s, n, 42., n as f32))
         .collect();
     let line = m.measure.font_height(Role::Body.style(m.text));
-    let mut list = List::new(name, cols, List::header_height(&m), line);
+    let mut list = List::new(name, cols, List::header_height(&m), line).unchosen();
     list.locale = locale.into();
     let height = List::header_height(&m) + (line + 16.).max(34.) * rows.len() as f32 + 26.;
     list.replace(

@@ -7,16 +7,18 @@ use car_window::{
 };
 use std::collections::{HashMap, HashSet};
 
-// The bridge takes the language preference (including "system").
-// Keep the resolved locale for layout, embedded values and clocks.
 /// The host supplies Unix time. If a deadline is farther ahead than
 /// the interval we just scheduled, the wall clock has moved backwards.
 pub fn due(now: f64, next: f64, period: f64) -> bool {
     now >= next || now + period < next
 }
-pub fn preference(d: &car_window::data::Data) -> Option<String> {
+/// The language preference as the bridge takes it ("system" too), for what is asked of this edition: the resolved `locale`
+/// is for layout, embedded values and clocks. None where the window is not in the language it stands for - its words came
+/// late, and it waits to reopen (AdvancedPage.cs LocaleArgument, openedLate) - so its own is asked for meanwhile.
+pub fn preference(d: &car_window::data::Data, locale: &str) -> Option<String> {
     d.words
         .as_ref()
+        .filter(|w| w.language.as_str() == Some(locale))
         .and_then(|s| string(&s.preference))
         .map(String::from)
 }

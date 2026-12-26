@@ -16,6 +16,8 @@ mod frame;
 mod input;
 mod keep_on;
 mod kept;
+#[cfg(test)]
+mod ledger_tests;
 mod meter;
 mod model;
 mod remote;
@@ -44,10 +46,13 @@ mod rules;
 mod scenes;
 mod schedule;
 mod seen;
+mod slot;
 mod work;
 
 #[cfg(test)]
 mod gaps;
+#[cfg(test)]
+mod held_tests;
 mod joined;
 mod lists;
 mod runs;

@@ -190,6 +190,7 @@ impl Features {
                 self.act("advanced-remote-pair-start", Map::new(), out)
             } else if c.rows().any(|m| get(m, "id") == "push_notices") {
                 self.open("push_notices".into(), out);
+                self.landing = crate::page::Landing::Asked;
             }
             return;
         }

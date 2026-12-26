@@ -6,7 +6,7 @@ mod acts;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{POINT, RECT, SIZE};
+use windows::Win32::Foundation::{LRESULT, POINT, RECT, SIZE};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Threading::{
     GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources, GetProcessHandleCount,
@@ -542,5 +542,72 @@ fn ledger_busy_cursor_hands_disabled_hit_to_windows() {
         HANDED.with_borrow_mut(Vec::clear);
         assert_eq!(send(&w, WM_SETCURSOR, w.number() as usize, l), 1);
         assert!(HANDED.with_borrow(|v| v.contains(&(WM_SETCURSOR, l))));
+    }
+}
+/// test_gui_v0626_window_fixes: over the edges Windows shows how the window is resized, busy or not; everywhere else a busy
+/// window's pointer waits.
+#[test]
+fn a_busy_pointer_leaves_the_edges_to_windows() {
+    let _alone = alone();
+    let (w, _) = made(Kind::Main, false);
+    let ask = |hit: u32| {
+        let (to, l) = (
+            WPARAM(w.number() as usize),
+            LPARAM(at(hit as i32, WM_MOUSEMOVE as i32)),
+        );
+        w.inner.cursor(w.handle(), WM_SETCURSOR, to, l)
+    };
+    for (cursor, busy) in [(Cursor::Wait, true), (Cursor::Arrow, false)] {
+        w.inner.cursor.set(cursor);
+        for edge in [
+            HTLEFT,
+            HTRIGHT,
+            HTTOP,
+            HTBOTTOM,
+            HTTOPLEFT,
+            HTTOPRIGHT,
+            HTBOTTOMLEFT,
+            HTBOTTOMRIGHT,
+        ] {
+            assert!(ask(edge).is_none(), "{edge}");
+        }
+        assert_eq!(ask(HTCLIENT), Some(LRESULT(1)));
+        assert_eq!(
+            shown_now(),
+            standard(if busy { IDC_WAIT } else { IDC_ARROW })
+        );
+        assert_eq!(
+            ask(HTCAPTION),
+            busy.then_some(LRESULT(1)),
+            "the caption is Windows' at rest"
+        );
+    }
+}
+fn shown_now() -> HCURSOR {
+    // SAFETY: a question.
+    unsafe { GetCursor() }
+}
+fn standard(name: windows::core::PCWSTR) -> HCURSOR {
+    // SAFETY: one of Windows' own, shared and never freed.
+    unsafe { LoadCursorW(None, name) }.unwrap()
+}
+/// A wait that ends changes the pointer that rests on the window at once: no move is waited for.
+#[test]
+fn a_resting_pointer_is_asked_again() {
+    let _alone = alone();
+    let (w, _) = made(Kind::Main, false);
+    let at = client_of(&w);
+    let at = POINT {
+        x: at.x + at.w / 2,
+        y: at.y + at.h / 2,
+    };
+    for (cursor, name) in [
+        (Cursor::Wait, IDC_WAIT),
+        (Cursor::Arrow, IDC_ARROW),
+        (Cursor::Starting, IDC_APPSTARTING),
+    ] {
+        w.set_cursor(cursor);
+        input::ask_again(w.handle(), at);
+        assert_eq!(shown_now(), standard(name), "{cursor:?}");
     }
 }

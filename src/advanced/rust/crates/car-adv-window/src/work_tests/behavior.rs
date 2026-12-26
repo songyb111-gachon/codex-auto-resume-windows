@@ -38,7 +38,7 @@ fn regression_enter_dismisses_both_kinds_of_question() {
     assert_eq!(answers, vec![(true, Some(Outcome::Cancel)); 3]);
 }
 
-pub(super) fn view(d: &Data, plug: &Advanced, run: impl FnOnce(&mut car_window::page::View<'_>)) {
+pub(crate) fn view(d: &Data, plug: &Advanced, run: impl FnOnce(&mut car_window::page::View<'_>)) {
     use car_platform::ui::{
         Drawing,
         text::{Reading, Typesetter},

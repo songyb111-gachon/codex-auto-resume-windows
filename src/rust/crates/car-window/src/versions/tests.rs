@@ -629,3 +629,23 @@ fn the_list_never_scrolls_sideways_however_narrow_windows_makes_the_dialog() {
     let least = heads(&mut d, 100.);
     assert!(least.iter().all(|w| *w > 0 && *w < 48), "{least:?}");
 }
+
+/// test_gui_v0626_window_fixes: the pointer waits while the versions are asked for and is an arrow again with the answer,
+/// whatever that is; between the two nothing touches it.
+#[test]
+fn the_pointer_waits_for_the_list_and_no_longer() {
+    use car_platform::ui::window::Cursor;
+    for (code, printed) in [(0, LISTED), (12, "versions: unavailable"), (1, "")] {
+        let fake = Fake::default();
+        let mut h = Harness::default();
+        let mut p = fake.new_picker("en");
+        let mut d = build(&mut p);
+        h.step(&mut p, &mut d, 0, None, None);
+        assert_eq!(h.cursor, Some(Cursor::Wait));
+        h.step(&mut p, &mut d, 5, None, None);
+        assert_eq!(h.cursor, None);
+        fake.end(code, printed);
+        h.step(&mut p, &mut d, 10, None, None);
+        assert_eq!(h.cursor, Some(Cursor::Arrow), "{code}");
+    }
+}

@@ -22,14 +22,25 @@ pub(super) fn stamp(root: &Path) -> u64 {
         })
 }
 
-pub(super) fn opening(work: Pixels, dpi: Dpi, request: &Request) -> Pixels {
-    let min = (dpi.pixels(800.).min(work.w), dpi.pixels(420.).min(work.h));
+/// Where the window opens, `row` pixels wide at least for its tabs (app/tabs.rs), on a screen with the room for them.
+pub(super) fn opening(work: Pixels, dpi: Dpi, request: &Request, row: i32) -> Pixels {
+    let wide = |v| dpi.pixels(v).max(row).min(work.w);
+    let min = (wide(800.), dpi.pixels(420.).min(work.h));
     if let Some(at) = request.bounds {
         return reopen::place(at, work, min, request.frame);
     }
-    let size = (dpi.pixels(1000.).min(work.w), dpi.pixels(618.).min(work.h));
+    let size = (wide(1000.), dpi.pixels(618.).min(work.h));
     let (x, y) = screen::centred(work, size, work);
     Pixels::new(x, y, size.0, size.1)
+}
+
+pub(super) fn setter(drawing: &Drawing, locale: &str, flow: Flow) -> Typesetter {
+    let reading = if flow == Flow::RightToLeft {
+        Reading::RightToLeft
+    } else {
+        Reading::LeftToRight
+    };
+    Typesetter::new(drawing, locale, reading)
 }
 
 pub(super) fn seconds() -> f64 {
@@ -212,12 +223,12 @@ mod tests {
             bounds,
             ..Request::default()
         };
-        let at = opening(work, Dpi::PLAIN, &ask(None));
+        let at = opening(work, Dpi::PLAIN, &ask(None), 0);
         assert_eq!((at.w, at.h), (1000, 618));
         assert!((2 * at.x + at.w - (2 * work.x + work.w)).abs() <= 1);
         assert!((2 * at.y + at.h - (2 * work.y + work.h)).abs() <= 1);
         let was = Pixels::new(1990, 90, 1100, 700);
-        assert_eq!(opening(work, Dpi::PLAIN, &ask(Some(was))), was);
+        assert_eq!(opening(work, Dpi::PLAIN, &ask(Some(was)), 0), was);
     }
 
     #[test]
@@ -225,14 +236,14 @@ mod tests {
         let work = Pixels::new(0, 0, 7680, 4320);
         let dpi = drawn_at(Dpi::new(192), 1.5);
         assert_eq!(dpi.scale(), 3.);
-        let at = opening(work, dpi, &Request::default());
+        let at = opening(work, dpi, &Request::default(), 0);
         assert_eq!((at.w, at.h), (3000, 1854));
         // No smaller than its least at that scale, whatever it is asked for.
         let small = Request {
             bounds: Some(Pixels::new(10, 10, 100, 100)),
             ..Request::default()
         };
-        let at = opening(work, dpi, &small);
+        let at = opening(work, dpi, &small, 0);
         assert_eq!((at.w, at.h), (2400, 1260));
         assert_eq!(drawn_at(Dpi::new(144), 1.), Dpi::new(144));
     }

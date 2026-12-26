@@ -184,6 +184,7 @@ impl Controls {
         label(d, body, title.clone(), Role::Heading, Token::Ink);
         let mut field = Field::new(Edit::Multi, title);
         field.limit = b.limit("words");
+        field.role = Role::Reading;
         let mut edit = Editor::new(field);
         edit.load(&b.words);
         self.edit = d

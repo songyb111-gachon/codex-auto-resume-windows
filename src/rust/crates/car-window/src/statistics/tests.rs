@@ -178,3 +178,27 @@ fn statistics_audit_all_catalogs_lights_designs_scales_and_waits() {
         assert!(!checks.lines.is_empty());
     });
 }
+/// test_fields_off_card_owner: the period is chosen on the page's own ground, above the cards and in none of them.
+#[test]
+fn the_period_stands_on_the_ground() {
+    let mut d = opening();
+    d.complete(Read::Statistics, golden("statistics"), 0);
+    super::audit::matrix_one("en", |layout, skin, _| {
+        let (mut s, mut b) = mount(layout, &d);
+        update(&mut s, &mut b, layout, &d);
+        let id = s.nodes.id("stats.period").unwrap();
+        let mut grounds = std::iter::successors(s.tree.holder(id), |id| s.tree.holder(*id))
+            .filter_map(|id| s.tree.widget(id)?.ground(skin));
+        assert!(grounds.all(|ground| ground != skin.colour(Token::Card)));
+        let mut cards = vec![];
+        s.tree.walk(|n| {
+            if n.widget.and_then(|w| w.ground(skin)) == Some(skin.colour(Token::Card))
+                && n.rect.y > 100.
+            {
+                cards.push(n.rect)
+            }
+        });
+        let at = s.tree.rect(id);
+        assert!(!cards.is_empty() && cards.iter().all(|c| c.y >= at.end_y()));
+    });
+}

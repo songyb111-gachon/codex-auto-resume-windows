@@ -43,6 +43,15 @@ impl List {
         self.menu = Some(key.clone());
         Some(Event::Menu(key))
     }
+    /// The row a double click at `p` opens, chosen as it is.
+    pub fn double(&mut self, at: Where<'_>, p: Point) -> Option<String> {
+        let hit = self.context(at, Context::Double(p));
+        self.menu = None;
+        match hit {
+            Some(Event::Menu(key)) => Some(key),
+            _ => None,
+        }
+    }
     pub fn menu_target(&self) -> Option<&Row> {
         self.rows.get(*self.index.get(self.menu.as_ref()?)?)
     }

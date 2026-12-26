@@ -64,7 +64,7 @@ impl Features {
         // Rehearse the same available commands without a clipboard writer.
         f.remote.private_copy = Some(|_| false);
         f.c.locale = locale.into();
-        f.c.preference = preference(d);
+        f.c.preference = preference(d, locale);
         f.c.requested = frame.text("capability").map(String::from);
         let mut next = vec![];
         f.refresh(&mut next);
@@ -210,7 +210,7 @@ impl crate::Advanced {
     pub fn job(d: &Data, a: &Answers, locale: &str) -> Box<dyn car_window::plug::WindowPlug> {
         let c = Catalog {
             locale: locale.into(),
-            preference: preference(d),
+            preference: preference(d, locale),
             ..Default::default()
         };
         let Effect::Call(k, request, _) = call("advanced-words", c.locale_args(None), false) else {

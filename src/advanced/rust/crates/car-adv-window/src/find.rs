@@ -1,4 +1,4 @@
-//! A search field on the dialog ground and a flat list on its own card.
+//! One card (SoftDialog.Gather) with a search field, a line that says why nothing is listed, a flat list and the buttons.
 //! Follow-through uses the same sheet without the search and action row.
 use crate::{
     frame::{column, wrap},
@@ -7,7 +7,7 @@ use crate::{
     work::Choices,
 };
 use car_machine::json::Map;
-use car_platform::ui::window::{Event, Pointer};
+use car_platform::ui::window::{Event, Pointer, Press};
 use car_ui::{
     chrome::Spoken,
     clock::{Clock, Motion},
@@ -25,7 +25,6 @@ use car_ui::{
 };
 use car_window::{
     display::{text, yes},
-    header::Card,
     hero::word,
     page::{Ask, Effect, Key},
 };
@@ -130,7 +129,7 @@ impl Sheet {
                         body: "",
                         answer: Answer::Page {
                             width: if find { 520. } else { 600. },
-                            height: if find { 440. } else { 460. },
+                            height: if find { 428. } else { 452. },
                             sizing: Sizing::Fixed,
                             maximise: None,
                         },
@@ -142,34 +141,35 @@ impl Sheet {
                 )?;
                 let mut ids = nodes.borrow_mut();
                 let clock = Clock::new(Motion::Nothing);
-                let ground = d.tree.holder(d.card).unwrap();
-                d.tree.remove(d.card);
-                // Keep the search and action row on canvas, outside the inset
-                // list. The page occupies the dialog's full content rectangle.
-                let ground = d.tree.add(ground, column(0.).grow(1), None).unwrap();
-                d.card = ground;
+                let px = |v: f32| (v * m.scale).round_ties_even() / m.scale;
+                // The rows above and below the list are gathered into its card.
+                d.tree
+                    .set_style(d.card, column(0.).pad(Edges::all(px(8.))).grow(1));
+                d.tree.remove(d.body);
+                let head = column(0.).pad(Edges {
+                    bottom: px(8.),
+                    ..Default::default()
+                });
+                let head = d.tree.add(d.card, head, None).unwrap();
                 if find {
                     let mut f = Field::new(Kind::Line, &search);
                     f.limit = 72;
+                    let below = column(0.).pad(Edges {
+                        bottom: px(4.),
+                        ..Default::default()
+                    });
+                    let holder = d.tree.add(head, below, None).unwrap();
                     ids.search =
                         d.tree
-                            .add(ground, Style::default(), Some(Box::new(Editor::new(f))));
+                            .add(holder, Style::default(), Some(Box::new(Editor::new(f))));
                 }
                 ids.note = d.tree.add(
-                    ground,
-                    Style::default().pad(Edges::of((4. * m.scale).round_ties_even() / m.scale, 0.)),
+                    head,
+                    Style::default().pad(Edges::of(px(3.), 0.)),
                     Some(Box::new(Label::new(&note, Role::Body, Token::Secondary))),
                 );
                 d.tree.show(ids.note.unwrap(), !note.is_empty());
-                let inset = d
-                    .tree
-                    .add(
-                        ground,
-                        column(0.).pad(Edges::all(8.)).grow(1),
-                        Some(Box::new(Card)),
-                    )
-                    .unwrap();
-                d.body = d.tree.add(inset, column(0.).grow(1), None).unwrap();
+                d.body = d.tree.add(d.card, column(0.).grow(1), None).unwrap();
                 let columns = cols
                     .into_iter()
                     .map(|(s, n)| Column::new(&s, n, 48., n as f32))
@@ -179,7 +179,8 @@ impl Sheet {
                     columns,
                     List::header_height(&m),
                     m.measure.font_height(Role::Body.style(m.text)),
-                );
+                )
+                .unchosen();
                 list.locale = locale;
                 list.replace(
                     Where {
@@ -197,9 +198,9 @@ impl Sheet {
                     let bar = d
                         .tree
                         .add(
-                            ground,
+                            d.card,
                             wrap().place(Place::End).pad(Edges {
-                                top: 12.,
+                                top: px(12.),
                                 ..Default::default()
                             }),
                             None,
@@ -221,11 +222,18 @@ impl Sheet {
         )
     }
     pub fn route(&mut self, s: &Session, event: Option<&Event>) {
+        if let Some(id) = s.with_dialog(|d| self.pass(d, event)).flatten() {
+            s.press(id)
+        }
+    }
+    /// The button it came to, for the session.
+    fn pass(&mut self, d: &mut Dialog, event: Option<&Event>) -> Option<NodeId> {
         let clock = Clock::new(Motion::Nothing);
         let mut press = None;
-        s.with_dialog(|d| {
+        let mut twice = false;
+        {
             let mut ids = self.nodes.borrow_mut();
-            let Some(list) = ids.list else { return };
+            let list = ids.list?;
             let pos = Where {
                 clock: &clock,
                 flow: d.room.flow,
@@ -253,6 +261,7 @@ impl Sheet {
                 }
                 if let Some(id) = target {
                     if id == list {
+                        // A double click on a row uses it (AdvancedFind.cs, findList.DoubleClick).
                         d.tree.change::<List>(id, |l| {
                             if let Event::Pointer(Pointer::Wheel {
                                 notches, across, ..
@@ -266,6 +275,15 @@ impl Sheet {
                                 );
                             } else if let Some(i) = i {
                                 l.handle(pos, i);
+                                if let Event::Pointer(Pointer::Down {
+                                    at,
+                                    press: Press::Left,
+                                    twice: true,
+                                    ..
+                                }) = e
+                                {
+                                    twice = l.double(pos, *at).is_some();
+                                }
                             }
                             Some(Change::Look)
                         });
@@ -284,7 +302,7 @@ impl Sheet {
                     ids.down = None
                 }
             }
-            let Some(search) = ids.search else { return };
+            let search = ids.search?;
             let query = d.tree.get::<Editor>(search).unwrap().value().to_owned();
             if query != self.query {
                 let rows = self.filtered(&query);
@@ -300,6 +318,8 @@ impl Sheet {
                 d.tree.change::<Label>(id, |l| l.set_text(note));
                 d.tree.show(id, !note.is_empty());
                 d.tree.change::<List>(list, |l| {
+                    // Another search chooses none (ShowFound clears the list first).
+                    l.replace(pos, vec![]);
                     l.replace(pos, rows);
                     Some(Change::Size)
                 });
@@ -322,12 +342,16 @@ impl Sheet {
                     )
                 });
             }
-        });
-        if let Some(id) = press {
-            s.press(id)
         }
+        if twice && self.chosen.is_some() {
+            press = d.accept
+        }
+        press
     }
 }
+#[cfg(test)]
+#[path = "find_tests.rs"]
+mod tests;
 impl crate::page::Features {
     pub fn found(&mut self, r: car_window::page::ResultOf, out: &mut Vec<Effect>) {
         let Some(find) = self.draft.find.take() else {

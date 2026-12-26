@@ -111,7 +111,8 @@ impl Catalog {
             v.measure
                 .measure
                 .font_height(Role::Body.style(v.measure.text)),
-        );
+        )
+        .unchosen();
         l.locale = v.locale.into();
         let id = put(v, p, Style::default().least(0., h), l);
         v.nodes.name("other.pcs", id);
@@ -244,7 +245,7 @@ impl Page for Overview {
         self.warm.shared = crate::lists::shared(v);
         let c = &mut self.warm.c;
         c.locale = v.locale.into();
-        c.preference = preference(v.data);
+        c.preference = preference(v.data, v.locale);
         if let Some(flag) = v.plug.shared_flag("feed") {
             self.warm.feed = flag;
         }

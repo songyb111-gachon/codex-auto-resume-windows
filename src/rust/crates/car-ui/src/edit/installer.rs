@@ -5,7 +5,7 @@ use crate::{
     controls::exact,
     paint::{Body, RING_WIDTH},
     scroll::{Extents, TRACK_WIDTH},
-    theme::{Corner, Recipe, Role, Token},
+    theme::{Corner, Recipe, Token},
     tree::Paint,
 };
 use car_platform::ui::to_pixels;
@@ -42,7 +42,7 @@ fn split(t: &Typesetter, s: &str, setting: Setting) -> Drawn<usize> {
 }
 #[test]
 fn wrapping_prefers_blanks_and_hyphens_and_keeps_a_long_drive_path_together() {
-    use crate::theme::TextSize;
+    use crate::theme::{Role, TextSize};
     use car_platform::ui::{Drawing, text::Reading};
     let drawing = Drawing::new().unwrap();
     for locale in ["ko", "en"] {
@@ -171,7 +171,7 @@ impl Editor {
         );
         let s = p.scale();
         let px = |x| exact(x, s);
-        let style = Role::Body.style(w.text);
+        let style = self.field.role.style(w.text);
         let line = w
             .setter
             .paragraph("Ag", &Setting::line(style))?

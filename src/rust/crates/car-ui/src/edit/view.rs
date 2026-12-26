@@ -7,7 +7,7 @@ use crate::{
     layout::{Measuring, Widths},
     paint::{Body, RING_WIDTH, Skin},
     scroll::{Extents, TRACK_WIDTH},
-    theme::{Corner, Recipe, Role, Token},
+    theme::{Corner, Recipe, Token},
     tree::{Paint, Widget},
 };
 use car_platform::ui::{Colour, Drawn, Point, Rect, text::Setting, to_pixels};
@@ -64,7 +64,7 @@ impl Editor {
     }
     pub(crate) fn inside(&self, with: &Paint<'_, '_>, mut room: Rect, ink: Colour) -> Drawn<()> {
         let p = with.painter;
-        let style = Role::Body.style(with.text);
+        let style = self.field.role.style(with.text);
         if !self.field.multiline() {
             let height = with
                 .setter
@@ -207,7 +207,7 @@ impl Editor {
         let track = px(TRACK_WIDTH);
         self.track.set(None);
         if self.field.multiline() {
-            let style = Role::Body.style(with.text);
+            let style = self.field.role.style(with.text);
             let mut full = self.full.borrow_mut();
             full.set(
                 &self.display(),
@@ -261,7 +261,7 @@ impl Widget for Editor {
     fn height(&self, m: &Measuring<'_>, _: f32) -> f32 {
         let min = if self.field.multiline() { 96. } else { 36. };
         exact(min, m.scale)
-            .max(m.measure.font_height(Role::Body.style(m.text)) + exact(2., m.scale))
+            .max(m.measure.font_height(self.field.role.style(m.text)) + exact(2., m.scale))
     }
     fn ink(&self, s: &Skin) -> Option<Colour> {
         Some(s.colour(Token::Ink))

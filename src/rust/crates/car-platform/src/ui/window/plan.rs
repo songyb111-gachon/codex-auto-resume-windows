@@ -149,3 +149,10 @@ pub enum Cursor {
     /// It is busy and hears.
     Starting,
 }
+
+impl super::Window {
+    /// Its client area is never made narrower than `width` DIPs from here on. Its size is left as it is.
+    pub fn hold_width(&self, width: f32) {
+        self.inner.sizes.set(self.sizes().held_to(width))
+    }
+}

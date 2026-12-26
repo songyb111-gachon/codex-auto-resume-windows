@@ -9,13 +9,13 @@ use crate::{
     page::{Effect, Key, Message, Page, ResultOf, View},
     plug::ListKind,
 };
-use car_platform::ui::window::Event;
+use car_platform::ui::window::{Event, Pointer, Press};
 use car_ui::{
     combo::{Combo, Event as Pick},
     controls::button::Weight,
     dialog::{Outcome, Session},
     layout::{Edges, Kind, Style},
-    list::Event as Hit,
+    list::{Event as Hit, List},
     render_job::{Answers, window::Frame},
     theme::{Role, Token},
     tree::{Change, Label, NodeId, Widget},
@@ -501,6 +501,27 @@ impl Page for History {
             self.reveal = true;
         }
         self.dirty |= hit.is_some();
+        // AdvancedFollow.cs HistoryButtonsBuilt: a double click on a row of the edition's own opens it.
+        if let Event::Pointer(Pointer::Down {
+            at,
+            press: Press::Left,
+            twice: true,
+            ..
+        }) = e
+            && used
+            && let Some(ext) = v.plug.list_ext(ListKind::History)
+        {
+            let id = v.nodes.id(LIST).unwrap();
+            let place = table::at(v, id);
+            let mut row = None;
+            v.tree.change::<List>(id, |l| {
+                row = l.double(place, *at);
+                None
+            });
+            if row.is_some_and(|k| self.list.row(&k).is_some_and(|row| ext.open(row))) {
+                out.push(Effect::Opened)
+            }
+        }
         used
     }
     fn dialog_access(&mut self, key: Key, s: &Session, r: &crate::page::DialogAction) -> bool {

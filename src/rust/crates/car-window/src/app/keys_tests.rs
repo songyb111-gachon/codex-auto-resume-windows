@@ -264,3 +264,26 @@ fn only_the_buttons_set_busy_names_wait_for_an_action() {
         }
     })
 }
+/// test_gui_v0626_window_fixes: the pointer waits with the window once an action has gone on a while, and is an arrow
+/// again as soon as it ends, though it never moved; on a tab it is a hand.
+#[test]
+fn the_pointer_is_an_arrow_again_when_a_wait_ends() {
+    use car_platform::ui::window::Cursor;
+    use std::time::Duration;
+    with_settings_scene(|surface, s, d| {
+        ready(surface, s, d);
+        let mut hold = super::super::input::BusyHold::default();
+        let mut look = |s: &mut super::super::Scene, busy: bool| {
+            let super::super::Scene { shell, clock, .. } = s;
+            let held = hold.follow(shell, clock, busy);
+            s.pointer(held == Some(Duration::ZERO), None)
+        };
+        assert!(look(s, false) == Cursor::Arrow);
+        look(s, true);
+        s.clock.tick(s.clock.now() + Duration::from_secs(5));
+        assert!(look(s, true) == Cursor::Wait);
+        assert!(look(s, false) == Cursor::Arrow);
+        s.router.hover = Some(s.shell.tabs[0]);
+        assert!(look(s, false) == Cursor::Hand);
+    })
+}
