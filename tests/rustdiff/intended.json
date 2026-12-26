@@ -899974,10 +899974,10 @@
   "cases": {
    "the reviewed words ar": {
     "reference": {
-     "$sha256": "58e38980c053f4f15d33458692d7fdb2d46f38fc44faeb03662a55f8d8dfa5e6"
+     "$sha256": "d7ec336c7f4fdc68a9c21ad6108e6055d2afbbb1239b10576d965e44ec00c9c7"
     },
     "rust": {
-     "$sha256": "e7cebf1f1dfd74416a426625391be5f603d58b6f3d02a5743824fee39c2b7436"
+     "$sha256": "fce2ef23309ec033483436d36d512921a9a414e9cd7876d35630589e71139d1e"
     }
    },
    "the reviewed words cs": {
@@ -900014,10 +900014,10 @@
    },
    "the reviewed words fa": {
     "reference": {
-     "$sha256": "829d1f5e5c42730326375f1ec114eb5cc9445faebfdaec20ab4ceccca38c5877"
+     "$sha256": "1e95bf0351fb46611789b04f416d63e24bde0166d44531e638758458f596a9d4"
     },
     "rust": {
-     "$sha256": "0e98c15b3f2fa51982717212045cb684c77929fb7b5d1cf519a5282ac554048d"
+     "$sha256": "382b7a61185d0b2e32e0d805d2d8e9b6a397e1231d4a7f483bbd530b2ca59324"
     }
    },
    "the reviewed words fr": {
@@ -900030,10 +900030,10 @@
    },
    "the reviewed words he": {
     "reference": {
-     "$sha256": "8ebda52881a3753bff7d60ea717b50ebfde8b79c7648460788481c23f4bd8d7b"
+     "$sha256": "45c5f9fc9a4f796253521dca6754e530d170a87eedd9401a5aa44097094dcef9"
     },
     "rust": {
-     "$sha256": "3d38e7b2a0db41edb7ed95db8e11bf585f90038ccc309fd14cb83a6c11494554"
+     "$sha256": "d2ed88afa90da819ef2a0c526af6dfd23edc39f54e6f460a81cf000d09165c8a"
     }
    },
    "the reviewed words hu": {
@@ -900094,10 +900094,10 @@
    },
    "the reviewed words ru": {
     "reference": {
-     "$sha256": "ecc98746b5ef4b87c2aa51d50a4acc758b0b1ff197f7ef77d3e89c93c531cc22"
+     "$sha256": "2920918c29c221467ad7685886cbd7c1848a7086c1f2faa82401727339af16fd"
     },
     "rust": {
-     "$sha256": "5227319294ceb85a6ffe7f51e60165b451e4d83120957bd18c8c800344f5b6b6"
+     "$sha256": "c2c6ad43de7c623ca8cf93f9106c602770eb05de01c943c739c57cfb00dae1bc"
     }
    },
    "the reviewed words th": {
@@ -900110,18 +900110,18 @@
    },
    "the reviewed words tr": {
     "reference": {
-     "$sha256": "e4562349f00687c7cb8a81af694e0e2a89c8db3f9394260bf2789c499505a83a"
+     "$sha256": "d0089a3b9a4a48ca36982119d0b388ccea85a71fecb6842817fe6baf92b0bce5"
     },
     "rust": {
-     "$sha256": "2d85612ee1f0e0a3c4b2eb7a3793a5291de7122d7bfbd5983a2d13e654a5b132"
+     "$sha256": "99a570c1483cf3696e7bdf3b3bcdb029f1cc944c713e6f2dba4628527e79e94a"
     }
    },
    "the reviewed words uk": {
     "reference": {
-     "$sha256": "986106a0fec2368e6dedf7aa0f3223c5ba117e483bc356ba3775c0131e3038f6"
+     "$sha256": "7d14518a7bb1a566cd359430ba787e31efcc967d631c0824d1d6492fffd07fb6"
     },
     "rust": {
-     "$sha256": "e69eb85aa37c85acc19865b34aaaf852902b4f9c264016b79f546d19ed6b3213"
+     "$sha256": "156a68b3e5e53a4cc0493725d47a717bb409f3d2ea62248f83569d5639fb6da1"
     }
    },
    "the reviewed words vi": {
