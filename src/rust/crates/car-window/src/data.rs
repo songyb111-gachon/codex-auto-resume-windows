@@ -218,6 +218,7 @@ pub struct Data {
     pub compat_wait: bool,
     pub diagnostic_generation: u64,
     pub(crate) power_generation: u64,
+    pub(crate) homes_generation: u64,
     ticks: u64,
     stamp: u64,
     editors: bool,
@@ -635,6 +636,9 @@ impl Data {
                 if let Some(Value::Object(result)) = take(key) {
                     if r == Read::Power {
                         self.power_generation = self.power_generation.wrapping_add(1);
+                    }
+                    if r == Read::Homes {
+                        self.homes_generation = self.homes_generation.wrapping_add(1);
                     }
                     self.results.insert(target, result);
                 } else if !matches!(r, Read::Power | Read::Homes) {
