@@ -488,3 +488,31 @@ fn mend_every_notice_kind_has_a_switch() {
         assert!(!list(&s.model.values, "notices_stay").contains(&"kind46"));
     });
 }
+
+#[test]
+fn cards_made_again_keep_the_caret_in_their_number() {
+    use car_ui::controls::number::Number;
+    let mut d = data(0);
+    d.section = "advanced".into();
+    page(&d, |s, v, _, _| {
+        let ids = |v: &View<'_>| -> Vec<Id> {
+            let all = v.nodes.named.iter().map(|&(_, id)| id);
+            all.filter(|&id| v.tree.get::<Number>(id).is_some())
+                .collect()
+        };
+        let first = ids(v)[0];
+        let key = v.nodes.key(first).unwrap();
+        v.tree.change::<Number>(first, |n| {
+            n.editor().select(1, 1);
+            None
+        });
+        s.rebuild = true;
+        s.update(v);
+        let next = v.nodes.id(key).unwrap();
+        assert_ne!(first, next);
+        v.tree.change::<Number>(next, |n| {
+            assert_eq!(n.editor().selection().caret, 1);
+            None
+        });
+    })
+}
