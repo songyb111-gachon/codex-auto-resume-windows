@@ -309,3 +309,136 @@ fn enter_edition_tells_the_plug_and_does_nothing_else() {
     assert_eq!(asked(&on(&host, &home, entered), &["enter-edition"]).0, 2);
     assert!(host.launched.lock().unwrap().is_empty());
 }
+
+fn removing(home: &Path) -> Machine {
+    machine(
+        Knobs::new(),
+        Recording::new(),
+        car_watcher::api::null,
+        &[
+            (car_bin::setup::ENV_RUNTIME_HOME, &home.to_string_lossy()),
+            (car_platform::addremove::KEEP_ENTRY_ENV, "1"),
+            (car_bin::setup::ENV_ENGLISH, "1"),
+        ],
+    )
+}
+
+#[test]
+fn retry_without_the_installed_package_keeps_the_edition_that_left() {
+    let _one = held();
+    let place = guards("setup-hunt");
+    for (left, archive) in [("standard", "advanced"), ("advanced", "standard")] {
+        let home = fresh(&place, left);
+        let mut here = removing(&home);
+        assert_eq!(asked(&here, &["claim-home"]).0, 0);
+        assert_eq!(asked(&here, &["disable"]).0, 0);
+        let note = home.join("config/edition-left.txt");
+        std::fs::write(&note, left).unwrap();
+        let payload = fresh(&place, "payload");
+        if archive == "advanced" {
+            let package = payload.join("src/codex_auto_resume_advanced");
+            std::fs::create_dir_all(&package).unwrap();
+            std::fs::write(package.join("__init__.py"), "").unwrap();
+        }
+        for root in [payload, home.join("app")] {
+            here.project_root = root.to_string_lossy().into_owned();
+            assert_eq!(asked(&here, &["uninstall"]).0, 0);
+            assert_eq!(std::fs::read_to_string(&note).unwrap().trim(), left);
+        }
+    }
+}
+
+#[test]
+fn a_purge_is_known_before_plugin_removal() {
+    let _one = held();
+    let home = fresh(&guards("setup-hunt"), "purge");
+    let here = removing(&home);
+    assert_eq!(asked(&here, &["claim-home"]).0, 0);
+    let words = home.to_string_lossy();
+    assert_eq!(
+        asked(
+            &here,
+            &["--home", &words, "--quiet", "install", "--startup"]
+        )
+        .0,
+        0
+    );
+    let db = home.join("config/state.sqlite");
+    assert!(db.exists());
+    assert_eq!(asked(&here, &["uninstall", "--purge"]).0, 0);
+    assert!(!db.exists());
+    assert!(home.join(".codex-auto-resume-removing").is_file());
+}
+
+#[test]
+fn an_update_before_removal_is_no_longer_pending() {
+    let _one = held();
+    let home = fresh(&guards("setup-hunt"), "later");
+    let here = removing(&home);
+    assert_eq!(asked(&here, &["claim-home"]).0, 0);
+    let pending = home.join(".codex-auto-resume-installing");
+    std::fs::write(&pending, "standard running on 0.6.28").unwrap();
+    assert_eq!(asked(&here, &["uninstall"]).0, 0);
+    assert!(home.join(".codex-auto-resume-removing").is_file());
+    assert!(!pending.exists());
+}
+
+#[test]
+fn purge_keeps_the_proof_for_a_database_that_cannot_be_deleted() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let _one = held();
+    let home = fresh(&guards("setup-hunt"), "held");
+    let here = removing(&home);
+    assert_eq!(asked(&here, &["claim-home"]).0, 0);
+    assert_eq!(asked(&here, &["disable"]).0, 0);
+    let db = home.join("config/state.sqlite");
+    let file = std::fs::File::options()
+        .read(true)
+        .share_mode(3)
+        .open(&db)
+        .unwrap();
+    let purge = ["uninstall", "--purge"];
+    let (_, out, _) = asked(&here, &purge);
+    assert!(out.contains("could not delete") && db.exists(), "{out}");
+    assert!(home.join("config/.owned-by-codex-auto-resume").is_file());
+    drop(file);
+    assert_eq!(asked(&here, &purge).0, 0);
+    assert!(!db.exists());
+}
+
+#[test]
+fn repair_after_remove_entry_restores_the_kept_script_before_registering() {
+    use car_platform::addremove;
+    let _one = held();
+    let place = guards("setup-hunt");
+    let home = laid_out(&place, "repair");
+    let host = Knobs::new();
+    let here = on(&host, &home, car_watcher::api::null);
+    let edition = here.host.edition_name();
+    let version = here.host.version();
+    let script = addremove::kept_script(&home);
+    std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+    std::fs::write(&script, "# kept").unwrap();
+    let repair = ["setup", "--keep-state", "--watcher-was-stopped"];
+    let _ = asked(&here, &repair);
+    let entry = || addremove::read(&registry(), &edition).unwrap();
+    assert!(addremove::owned(entry().as_deref(), &home));
+    std::fs::copy(
+        &script,
+        home.join(".codex-auto-resume-pick-uninstaller.ps1"),
+    )
+    .unwrap();
+    assert_eq!(asked(&here, &["remove-entry"]).0, 0);
+    assert!(!script.exists() && entry().is_none());
+    for was in ["other", &version] {
+        std::fs::write(
+            home.join(".codex-auto-resume-pick.json"),
+            format!(r#"{{"installed":"{was}","stopped":true,"before":[]}}"#),
+        )
+        .unwrap();
+        let _ = asked(&here, &repair);
+        assert_eq!(script.exists(), was == version);
+        assert_eq!(addremove::owned(entry().as_deref(), &home), was == version);
+    }
+    assert_eq!(std::fs::read_to_string(script).unwrap(), "# kept");
+}

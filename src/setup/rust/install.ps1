@@ -1280,12 +1280,18 @@ function Get-MarketplaceRoot {
     param([string]$Exe, [string]$Name)
     $result = Invoke-Codex $Exe @('plugin', 'marketplace', 'list', '--json')
     if ($result.Code -ne 0 -or [string]::IsNullOrWhiteSpace($result.Out)) { return $null }
-    try { $parsed = $result.Out | ConvertFrom-Json } catch { return $null }
-    if (-not $parsed.PSObject.Properties.Match('marketplaces').Count) { return $null }
-    foreach ($entry in $parsed.marketplaces) {
-        if ($entry.name -eq $Name) { return $entry.root }
-    }
-    return $null            # not configured at all: nothing to remove
+    try {
+        $parsed = $result.Out | ConvertFrom-Json
+        if ($parsed.marketplaces -isnot [array]) { return $null }
+        foreach ($entry in $parsed.marketplaces) {
+            if ($entry.name -isnot [string] -or -not $entry.name) { return $null }
+            if ($entry.name -eq $Name) {
+                if ($entry.root -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.root)) { return $null }
+                return $entry.root
+            }
+        }
+    } catch { return $null }
+    return ''              # a valid list without this marketplace
 }
 
 function Get-InstalledPluginSource {
@@ -1682,7 +1688,7 @@ function Remove-OwnUninstallEntry {
                 Remove-UninstallEntry $name
             }
         } catch {
-            Warn ('Could not remove the entry in Add or remove programs: ' + $_.Exception.Message)
+            Fail ('Could not remove the entry in Add or remove programs: ' + $_.Exception.Message)
         }
     }
 }
@@ -2374,8 +2380,8 @@ $PickRecord = '.codex-auto-resume-pick.json'
 $PickUninstaller = '.codex-auto-resume-pick-uninstaller.ps1'
 
 function Get-StateForm {
-    # The schema a state file says it is on (SQLite's user_version, four bytes of its header), or $null.
-    param([string]$Path)
+    # SQLite's user_version, or its file change counter in the store's rollback journal mode.
+    param([string]$Path, [switch]$Change)
     try {
         $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
         try {
@@ -2383,6 +2389,10 @@ function Get-StateForm {
             if ($stream.Read($head, 0, 64) -ne 64) { return $null }
         } finally { $stream.Dispose() }
         if ([Text.Encoding]::ASCII.GetString($head, 0, 15) -cne 'SQLite format 3') { return $null }
+        if ($Change) {
+            if ($head[18] -ne 1 -or $head[19] -ne 1) { return $null }
+            return (16777216 * [int64]$head[24] + 65536 * $head[25] + 256 * $head[26] + $head[27])
+        }
         return [int](16777216 * [int64]$head[60] + 65536 * $head[61] + 256 * $head[62] + $head[63])
     } catch { return $null }
 }
@@ -2395,12 +2405,13 @@ function Restore-PickedState {
         opened it since - it is still on the older schema - and only for the installation that record is of. The entry in
         Settings > Apps, its uninstaller and the watcher are this installation's own to make again.
     #>
-    param([string]$Root, [string]$Installed)
+    param([string]$Root, [string]$Installed, [switch]$WasRunning)
     $path = Join-Path $Root $PickRecord
     if (-not $Installed -or -not (Test-OrdinaryFile $path)) { return }
     $record = $null
-    try { $record = [IO.File]::ReadAllText($path) | ConvertFrom-Json | Select-Object -Property installed, before } catch { return }
+    try { $record = [IO.File]::ReadAllText($path) | ConvertFrom-Json | Select-Object -Property installed, before, change, stopped } catch { return }
     if (-not $record -or [string]$record.installed -cne $Installed) { return }
+    if ($WasRunning) { return ($record.stopped -is [bool] -and -not $record.stopped -and $record.before -is [array]) }
     $config = Join-Path $Root 'config'
     $state = Join-Path $config 'state.sqlite'
     $known = @($record.before | Where-Object { $_ })
@@ -2416,13 +2427,21 @@ function Restore-PickedState {
     $writing = $state + '.restoring'
     # More than once: a virus scan holds a file that was just written for a moment.
     for ($try = 1; $try -le 5; $try++) {
+        $guard = $null
         try {
+            # The single commit Save-PickRecord allowed, with writers excluded until Replace.
+            $guard = [IO.File]::Open($state, 'Open', 'Read', 'Read, Delete')
+            if ($null -eq $record.change -or (Get-StateForm $state -Change) -ne $record.change -or
+                [IO.File]::Exists($state + '-journal') -or [IO.File]::Exists($state + '-wal')) {
+                return
+            }
             [IO.File]::Copy($copy.FullName, $writing, $true)
             # [NullString]: a plain $null reaches .NET as an empty path, which Replace refuses.
             [IO.File]::Replace($writing, $state, [System.Management.Automation.Language.NullString]::Value)
             Ok 'The recovery history was put back as it was before "Install another version..." was interrupted'
             return
         } catch { Start-Sleep -Milliseconds 300 }
+        finally { if ($guard) { $guard.Dispose() } }
     }
     Remove-Item -LiteralPath $writing -Force -ErrorAction SilentlyContinue
     Warn ('The recovery history stays as "Install another version..." left it; its copy is ' + $copy.FullName)
@@ -2634,6 +2653,15 @@ if ($Uninstall) {
         Fail 'The uninstaller could not start. Run the uninstaller from the archive.'
         exit 1
     }
+    # An older core may leave no record. Publish before contacting Codex: even
+    # a failed plugin removal has already taken away the startup registration.
+    $removal = if ($Purge) { 'purge' } else { 'An uninstall of Codex Auto Resume is under way here.' }
+    if (-not (Write-RemovalFile $RemovalNote $removal)) {
+        Fail 'The uninstall could not be recorded. Run this uninstaller again.'
+        exit 1
+    }
+    $unfinished = Join-Path $OwnedHome '.codex-auto-resume-installing'
+    if (Test-OrdinaryFile $unfinished) { [IO.File]::Delete($unfinished) }
     $codex = Get-CodexCli
     if ($codex) {
         # Remove the plugin and the marketplace only while they still point at this
@@ -2643,6 +2671,8 @@ if ($Uninstall) {
         # under way (InstallerFlow, codex_wait), never the step before it, done, as the bar stands still.
         Step 'Asking Codex which plugins it has (this can take a few minutes)'
         $pluginSource = Get-InstalledPluginSource $codex $PluginName $MarketplaceName
+        # Get-InstalledPluginSource restores the default. Bound each follow-up as well.
+        $script:CodexWaitSeconds = $CodexListSeconds
         if ($script:CodexTimedOut) {
             # What v0.6.26 would leave too, said rather than left unsaid: the plugin still registered, at a folder this
             # uninstall goes on to remove. The setup window's Finish page says it as well (InstallerFlow.PluginLeftLine).
@@ -2676,6 +2706,9 @@ if ($Uninstall) {
         if (-not $script:CodexTimedOut) { $marketplaceRoot = Get-MarketplaceRoot $codex $MarketplaceName }
         if ($script:CodexTimedOut) { }
         elseif ($null -eq $marketplaceRoot) {
+            Fail ("Codex could not tell whether marketplace '" + $MarketplaceName + "' is configured.")
+            Write-Host '       Close the ChatGPT/Codex app and run this again.'
+        } elseif ($marketplaceRoot -eq '') {
             Step ("Marketplace '" + $MarketplaceName + "' is not configured; nothing to remove")
         } elseif (Test-PathInside $marketplaceRoot $AppDir) {
             Step 'Removing the marketplace this installation registered'
@@ -2698,7 +2731,34 @@ if ($Uninstall) {
         exit 1
     }
     Step 'Removing program files'
-    $null = Write-RemovalFile $RemovalNote 'An uninstall of Codex Auto Resume is under way here.'
+    if ($Purge) {
+        # Only on an explicit request: this is the user's recovery history.
+        # Asked whether it worked: a held log file used to stay while this said it was removed (v0.6.18 audit, M3).
+        $kept = @()
+        $linkedKept = $false
+        # v0.6.22: and the advanced edition's saved Codex sign-ins (accounts\), never through a link or a junction there.
+        foreach ($dir in @((Join-Path $OwnedHome 'config'), (Join-Path $OwnedHome 'logs'), (Join-Path $OwnedHome 'accounts'))) {
+            $item = Get-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue
+            if (-not $item) { continue }
+            # A folder that is a link or a junction is never followed, and is not removed: said as kept, not skipped in
+            # silence under "Removed, including settings" (v0.6.23 audit, N3 - b13c22d99 had made the skip silent).
+            if ($item.LinkType) { $kept += $dir; $linkedKept = $true; continue }
+            # Keep each directory's proof until its contents are gone. In particular,
+            # the core may have left a locked state.sqlite and its marker for this retry.
+            $held = $false
+            foreach ($child in @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction Stop)) {
+                if ($child.Name -ne $OwnerMarker -and -not (Remove-OwnedItem $child.FullName)) { $held = $true }
+            }
+            if ($held -or -not (Remove-OwnedItem $dir)) { $kept += $dir }
+        }
+        if ($kept.Count -gt 0) {
+            Fail 'Some settings or recovery history could not be removed:'
+            foreach ($dir in $kept) { Write-Host ('       ' + $dir) }
+            if ($linkedKept) { Write-Host '       A folder that is a link is not followed or removed; what it points to is yours to delete.' }
+            Write-Host '       Close what is using them and run this uninstaller again.'
+            exit 1
+        }
+    }
     # Codex keeps this plugin's MCP server running, and that holds the bundled
     # interpreter's DLLs open; a loaded image cannot be deleted. The install path has
     # been hardened against exactly this since v0.5.1 and the uninstall path had not, so
@@ -2802,6 +2862,10 @@ if ($Uninstall) {
     # put back, so it goes with the rest rather than outliving the thing it described.
     # Every removal that can fail has succeeded: only now does the program leave the list of installed programs.
     Remove-OwnUninstallEntry $OwnedHome
+    if ($script:Failed) {
+        Write-Host '       Close the ChatGPT/Codex app and run this again.'
+        exit 1
+    }
     # This script may be the copy being removed: PowerShell has read all of it, and nothing holds the file.
     $kept = Join-Path $OwnedHome 'uninstall'
     $keptItem = Get-Item -LiteralPath $kept -Force -ErrorAction SilentlyContinue
@@ -2819,19 +2883,6 @@ if ($Uninstall) {
         }
     }
     if ($Purge) {
-        # Only on an explicit request: this is the user's recovery history.
-        # Asked whether it worked: a held log file used to stay while this said it was removed (v0.6.18 audit, M3).
-        $kept = @()
-        $linkedKept = $false
-        # v0.6.22: and the advanced edition's saved Codex sign-ins (accounts\), never through a link or a junction there.
-        foreach ($dir in @((Join-Path $OwnedHome 'config'), (Join-Path $OwnedHome 'logs'), (Join-Path $OwnedHome 'accounts'))) {
-            $item = Get-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue
-            if (-not $item) { continue }
-            # A folder that is a link or a junction is never followed, and is not removed: said as kept, not skipped in
-            # silence under "Removed, including settings" (v0.6.23 audit, N3 - b13c22d99 had made the skip silent).
-            if ($item.LinkType) { $kept += $dir; $linkedKept = $true; continue }
-            if (-not (Remove-OwnedItem $dir)) { $kept += $dir }
-        }
         # The folder itself goes when nothing is left in it - not recursively, so a file that is somebody's, or a folder
         # still held, keeps it (v0.6.23 audit, N12: an empty .codex-auto-resume was left after every purge).
         $homeItem = Get-Item -LiteralPath $OwnedHome -Force -ErrorAction SilentlyContinue
@@ -2843,14 +2894,7 @@ if ($Uninstall) {
         # holds stays, and never fails the uninstall.
         Remove-HomeLocks -Local $env:LOCALAPPDATA
         Write-Host ''
-        if ($kept.Count -gt 0) {
-            Fail 'Removed, but some settings or recovery history could not be removed:'
-            foreach ($dir in $kept) { Write-Host ('       ' + $dir) }
-            Write-Host '       The program is gone; close what is using them, then delete them yourself.'
-            if ($linkedKept) { Write-Host '       A folder that is a link is not followed or removed; what it points to is yours to delete.' }
-        } else {
-            Write-Host 'Removed, including settings and recovery history.'
-        }
+        Write-Host 'Removed, including settings and recovery history.'
     } else {
         Write-Host ''
         Write-Host 'Removed. Settings and pending recoveries were kept.'
@@ -2882,6 +2926,20 @@ if (-not (Test-Path -LiteralPath $Payload)) { Fail 'This installer is missing it
 # the bootstrap, an update - passes here, so every install says it.
 $edition = Get-Edition -Src (Join-Path $Payload 'app\src')
 Write-Host ('edition: ' + $edition)
+
+# The bootstrap's last look was before the handover. Under the install lock and before
+# claim-home or any move, check that the installation it was asked to replace is still here.
+$gate = Join-Path (Split-Path -Parent $Payload) '.codex-auto-resume-expected.json'
+if (Test-Path -LiteralPath $gate) {
+    $expected = [IO.File]::ReadAllText($gate) | ConvertFrom-Json
+    $nowEdition = ''
+    if (Test-Path -LiteralPath $AppDir) { $nowEdition = Get-Edition -Src (Join-Path $AppDir 'src') }
+    if ($expected.edition -cne $nowEdition -or $expected.version -cne [string](Get-AppVersion -Root $AppDir)) {
+        Fail 'The installation changed while this version was being prepared.'
+        Write-Host 'Nothing was installed or changed.'
+        exit 1
+    }
+}
 
 $script:SetupClaim = Get-SetupClaim -ClaimedHome $script:SetupClaimedHome -ClaimedCore $script:SetupClaimedCore `
                                     -ClaimedToken $script:SetupClaimedToken -OwnHome $InstallHome -OwnCore $PayloadCore
@@ -3109,10 +3167,10 @@ try {
     if ($pending) {
         $upgrade = $pending.From -cne 'first'
     } elseif (Test-OrdinaryFile (Join-Path $OwnedHome $RemovalNote)) {
-        # Removal has already stopped the watcher and taken away the Run value.
-        # The app tree may be half gone, including the edition marker. Follow
-        # the kept-data reinstall path, just as after a complete removal.
-        $upgrade = $false
+        # A completed purge needs first setup even if Codex kept the program files.
+        # Never enable a state a failed purge could not remove.
+        $purging = [IO.File]::ReadAllText((Join-Path $OwnedHome $RemovalNote)).Trim() -ceq 'purge'
+        $upgrade = $purging -and (Test-Path -LiteralPath (Join-Path $OwnedHome 'config\state.sqlite'))
     }
     # A first installation starts the program at sign-in - unless a person switched that off and was not asked again: with
     # the run this one finishes, or before the uninstall that kept the data here (Save-SignInLeft).
@@ -3168,6 +3226,9 @@ try {
 
     $runningNow = (Get-OwnedWatcherProcess).Count -gt 0
     $watcherWasRunning = $runningNow -or ($pending -and $pending.Running)
+    if ($upgrade -and -not $pending -and (Restore-PickedState -Root $OwnedHome -Installed $installedVersion -WasRunning)) {
+        $watcherWasRunning = $true
+    }
     # Setup consumes edition-left.txt before registering startup. Preserve its
     # answer across a later failure, including an advanced reinstall (K2).
     $advancedLeft = Test-Path -LiteralPath (Join-Path (Join-Path $InstallHome 'config') 'advanced')
@@ -3228,10 +3289,11 @@ try {
         # The version installed now stops its own: a Python one through its plugin_setup.py, a Rust one through its core.
         # The watcher's mutex is the hand-over (PLAN 6.2): the Rust watcher takes the same named objects the Python one
         # held, so the new one starts only once this one has let go.
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         $null = Invoke-InstalledEngine @('stop')
-        $deadline = (Get-Date).AddSeconds(60)
-        while ((Get-Date) -lt $deadline -and (Get-OwnedWatcherProcess).Count -gt 0) {
-            Start-Sleep -Milliseconds 500
+        while ($clock.ElapsedMilliseconds -lt 60000 -and (Get-OwnedWatcherProcess).Count -gt 0) {
+            $left = 60000 - $clock.ElapsedMilliseconds
+            if ($left -gt 0) { Start-Sleep -Milliseconds ([Math]::Min(500L, $left)) }
         }
         if ((Get-OwnedWatcherProcess).Count -gt 0) {
             $previousWatcherStillRunning = $true
@@ -3374,6 +3436,16 @@ try {
         if ($missing) {
             Write-MissingWatcherFile -Missing $missing -From 'it was copied into place'
             throw ('Incomplete watcher copy at app\' + $missing)
+        }
+        # setup's installed() also needs both compatibility programs and the package directory.
+        foreach ($name in @('runtime\python.exe', 'runtime\pythonw.exe', 'app\bin\codex-auto-resume.exe')) {
+            $file = Get-Item -LiteralPath (Join-Path $OwnedHome $name) -Force -ErrorAction SilentlyContinue
+            if (-not $file -or $file.PSIsContainer -or $file.Length -eq 0 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw ('Payload is incomplete: ' + $name)
+            }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'src\codex_auto_resume') -PathType Container)) {
+            throw 'Payload is incomplete: app\src\codex_auto_resume'
         }
         # Every file is in place: the journal now says so, so a run cut short from here on keeps the trees (N9).
         if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }
@@ -3658,6 +3730,9 @@ try {
     }
 
     # The new setup has run: the Python version this replaced goes now (PLAN 6.5).
+    # Even if the health check never finishes, the choices now belong to the installed
+    # edition. Replaying a first setup would enable recovery and register startup again.
+    Save-PendingInstall -Version (Get-AppVersion -Root $AppDir) -From $edition -Running $false
     if ($fromPython) { Complete-Migration -Moved $moved }
     Remove-LeftLauncher
     Remove-SignInLeft

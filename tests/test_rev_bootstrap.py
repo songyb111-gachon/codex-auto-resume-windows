@@ -82,9 +82,14 @@ class InterruptedPick(older_route.Scratch):
     def cut_off(self, schema: int = 3):
         """A pick that had converted the state and taken the entry and its uninstaller away, and then nothing more."""
         state(self.config / "state.v5-backup-20251208T120000Z.sqlite", 5, "an earlier pick's")
+        state(self.state, 5, "as it was")
         self.run_body(self.record)
         state(self.config / "state.v5-backup-20261208T120000Z.sqlite", 5, "as it was")
-        state(self.state, schema, "converted")
+        db = sqlite3.connect(self.state)
+        try:
+            db.executescript("BEGIN; UPDATE said SET word='converted'; PRAGMA user_version=%d; COMMIT;" % schema)
+        finally:
+            db.close()
 
     def resume(self) -> str:
         return self.run_body("Resume-InterruptedPick -Home_ %s\n" % ps(self.home))

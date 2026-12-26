@@ -50,17 +50,30 @@ fn note_sign_in(paths: &Paths, on: bool) {
     });
 }
 
-/// install.ps1's Write-RemovalFile, before the Run value goes. Setup recognizes the kept-data
-/// reinstall even while the entire app tree is still present. Never replace an existing entry.
-fn note_removal(paths: &Paths) {
+/// Record the removal before Run or the data goes. Only once this is durable
+/// can it supersede the record of an earlier, interrupted installation.
+fn note_removal(paths: &Paths, keep_state: bool) -> Result<(), CliError> {
     if paths.owns_home() != Ok(true) {
-        return;
+        return Ok(());
     }
-    let note = Path::new(&paths.home).join(".codex-auto-resume-removing");
-    let _ = std::fs::File::create_new(note).and_then(|mut file| {
-        file.write_all(b"An uninstall of Codex Auto Resume is under way here.\r\n")?;
-        file.sync_all()
-    });
+    let root = Path::new(&paths.home);
+    let note = root.join(".codex-auto-resume-removing");
+    let failed = |error: std::io::Error| CliError(error.to_string());
+    if !note.is_file() || car_config::paths::is_link(&note.to_string_lossy()) {
+        let mut file = std::fs::File::create_new(&note).map_err(failed)?;
+        let text = if keep_state {
+            "An uninstall of Codex Auto Resume is under way here.\r\n"
+        } else {
+            "purge\r\n"
+        };
+        file.write_all(text.as_bytes()).map_err(failed)?;
+        file.sync_all().map_err(failed)?;
+    }
+    let pending = root.join(".codex-auto-resume-installing");
+    if pending.is_file() && !car_config::paths::is_link(&pending.to_string_lossy()) {
+        std::fs::remove_file(pending).map_err(failed)?;
+    }
+    Ok(())
 }
 
 /// The installer keeps the Add or remove programs entry until the last step. Only that
@@ -73,6 +86,9 @@ pub(crate) fn remove_startup(
     io: &mut Io,
     removed: &mut Vec<String>,
 ) -> Result<Option<String>, CliError> {
+    if keep_entry {
+        note_removal(paths, keep_state)?;
+    }
     let value = match host.startup_read() {
         Ok(value) => value,
         Err(raised) => {
@@ -86,13 +102,8 @@ pub(crate) fn remove_startup(
     {
         return Ok(value);
     }
-    if keep_state {
-        if value.is_some() || keep_entry {
-            note_sign_in(paths, value.is_some());
-        }
-        if keep_entry {
-            note_removal(paths);
-        }
+    if keep_state && (value.is_some() || keep_entry) {
+        note_sign_in(paths, value.is_some());
     }
     if value.is_some()
         && host
@@ -102,4 +113,65 @@ pub(crate) fn remove_startup(
         removed.push("login autostart value".to_owned());
     }
     Ok(None)
+}
+
+/// The archive may be the opposite edition. Once app/src is gone there is
+/// no installed edition to report: keep the last uninstall's note.
+pub(crate) fn removed_edition(
+    machine: &crate::cli::Machine,
+    paths: &Paths,
+    keep_entry: bool,
+) -> Option<car_policy::plug::Edition> {
+    if !keep_entry {
+        return Some(crate::cli::edition_running(machine));
+    }
+    let src = Path::new(&paths.home).join("app/src");
+    src.join("codex_auto_resume")
+        .is_dir()
+        .then(|| car_policy::plug::edition::name(&src))
+}
+
+/// A Dashboard repair does not run install.ps1. Put the saved uninstaller back
+/// before register checks for it, and only for the same interrupted pick.
+pub(crate) fn restore_uninstaller(home: &Path, version: &str) {
+    use car_machine::json::{Value, from_str};
+    use car_platform::addremove;
+
+    let kept = addremove::kept_script(home);
+    let record = home.join(".codex-auto-resume-pick.json");
+    let copy = home.join(".codex-auto-resume-pick-uninstaller.ps1");
+    let Some(folder) = kept.parent() else { return };
+    if version.is_empty()
+        || version == "unknown"
+        || kept.exists()
+        || !record.is_file()
+        || !copy.is_file()
+        || [home, folder, &record, &copy]
+            .iter()
+            .any(|path| car_config::paths::is_link(&path.to_string_lossy()))
+    {
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(record) else {
+        return;
+    };
+    let Ok(Value::Object(pick)) = from_str(&text) else {
+        return;
+    };
+    if pick.get("installed") != Some(&Value::from(version))
+        || !matches!(pick.get("stopped"), Some(Value::Bool(_)))
+        || !matches!(pick.get("before"), Some(Value::Array(_)))
+    {
+        return;
+    }
+    if !folder.exists() && std::fs::create_dir(folder).is_err() {
+        return;
+    }
+    if let Ok(bytes) = std::fs::read(copy)
+        && let Ok(mut file) = std::fs::File::create_new(&kept)
+        && file.write_all(&bytes).is_err()
+    {
+        drop(file);
+        let _ = std::fs::remove_file(kept);
+    }
 }

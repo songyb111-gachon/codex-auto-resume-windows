@@ -1704,20 +1704,14 @@ pub fn edition_running(machine: &Machine) -> car_policy::plug::Edition {
     car_policy::plug::edition::name(&Path::new(&machine.project_root).join("src"))
 }
 
-/// `_note_edition_left(paths)`: the edition that RUNS (`edition.name().value`, `edition` here: [`edition_running`]) is
-/// written to `config\edition-left.txt` in text mode - the word and the line ending text mode gives on Windows
-/// (`\r\n`) - and the installer reads it: an advanced edition coming back over its own state keeps its capabilities, as
-/// an update does (K2); the standard edition's word, or no note, enters the advanced edition with every capability off.
+/// The installed edition's word and Windows line ending. A retry with only
+/// an archive or a partially removed tree must leave that word alone.
 pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32, edition: &str) {
     let target = &paths.edition_left_file;
     if !paths.owns(&paths.state_dir) || car_config::paths::is_link(target) {
         return;
     }
-    let parent = Path::new(target)
-        .parent()
-        .map(|each| each.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    if !paths.confined(&parent) {
+    if !paths.confined(&paths.state_dir) {
         return;
     }
     let temporary = paths
@@ -1813,17 +1807,14 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         }
     }
     let keep_logs = args.get("keep_logs").on();
-    let edition_state: Vec<String> = if car_config::paths::is_link(&paths.advanced_dir) {
-        Vec::new()
-    } else {
-        vec![paths.advanced_dir.clone()]
-    };
     let mut considered: Vec<String> = Vec::new();
     if !keep_logs {
         considered.push(paths.logs_dir.clone());
     }
     if !keep_state {
-        considered.extend(edition_state);
+        if !car_config::paths::is_link(&paths.advanced_dir) {
+            considered.push(paths.advanced_dir.clone());
+        }
         considered.push(paths.state_dir.clone());
     }
     let mut owned_dirs: Vec<String> = considered
@@ -1852,11 +1843,16 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
     if !keep_logs {
         targets.extend(paths.owned_log_files());
     }
+    let mut held = false;
     for path in &targets {
+        if held && Path::new(path).ends_with(car_config::paths::OWNER_MARKER) {
+            continue;
+        }
         if Path::new(path).is_file() && !car_config::paths::is_link(path) && paths.confined(path) {
             if std::fs::remove_file(path).is_ok() {
                 removed.push(path.clone());
             } else {
+                held = true;
                 io.say(&format!("warning: could not delete {path}"));
             }
         }
@@ -1876,7 +1872,9 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         }
     ));
     if keep_state {
-        note_edition_left(&paths, io, host.pid(), edition_running(machine).as_str());
+        if let Some(edition) = crate::left::removed_edition(machine, &paths, keep_entry) {
+            note_edition_left(&paths, io, host.pid(), edition.as_str());
+        }
         io.say(&format!(
             "kept your settings and pending recoveries in {}",
             paths.state_dir

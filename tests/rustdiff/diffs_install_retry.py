@@ -101,6 +101,8 @@ function Remove-OwnedItem { param($Path) $script:asked += $Path; return $true }
 $script:asked = @()
 $script:called = $false
 $script:Failed = $false
+$RemovalNote = '.codex-auto-resume-removing'
+$OwnerMarker = '.owned-by-codex-auto-resume'
 $verifier = Join-Path $OwnedHome 'source.ps1'
 $Core = $Python = Join-Path $OwnedHome 'missing'
 $pairs = @(@{dst=$AppDir})

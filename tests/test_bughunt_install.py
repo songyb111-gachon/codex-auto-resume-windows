@@ -257,9 +257,12 @@ class BoundaryRetries(Installs):
         for name, data in before.items():
             self.assertEqual(after[name], data, name)
         words = self.setups()[-1]
-        self.assertEqual("--keep-state" in words, route != "first")
+        # After setup completed, even a first install is a repair. Never enable
+        # again or re-enter an edition where the person can now make choices.
+        completed = anchor in ("Remove-SignInLeft", "Set-DesktopShortcut", "$null = Invoke-Setup @('doctor')")
+        self.assertEqual("--keep-state" in words, route != "first" or completed)
         self.assertNotIn("--watcher-was-stopped", words)
-        self.assertEqual("--edition-from standard" in words, route == "change")
+        self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
 
 
 class FirstInstallRunAgain(Installs):

@@ -371,12 +371,12 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
         .as_str()
         .map(str::to_owned)
         .unwrap_or_else(|| String::from_utf8_lossy(name.as_bytes()).into_owned());
-    let _ = machine.outside.addremove_register(
-        &home,
-        &machine.host.edition_name(),
-        &machine.host.version(),
-        &name,
-    );
+    let version = machine.host.version();
+    crate::left::restore_uninstaller(Path::new(&home), &version);
+    let _ =
+        machine
+            .outside
+            .addremove_register(&home, &machine.host.edition_name(), &version, &name);
     progress(machine, io, "setup", 6, SETUP_STEPS);
     let was_stopped = keep_state && args.get("watcher_was_stopped").on();
     let started_again = was_stopped && ended_by_itself(machine, &home);

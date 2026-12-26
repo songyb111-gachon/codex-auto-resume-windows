@@ -733,7 +733,9 @@ class InstallerShapeTests(unittest.TestCase):
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).
         self.assertEqual(changed, {"Resolve-Canonical", "Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
-                                   "Invoke-Codex", "Get-InstalledPluginSource"})
+                                   "Invoke-Codex", "Get-InstalledPluginSource",
+                                   # Distinguish failed queries and registry deletion from actual absence.
+                                   "Get-MarketplaceRoot", "Remove-OwnUninstallEntry"})
 
     def test_the_outside_gate_is_v0626s_byte_for_byte(self):
         def gate(text):

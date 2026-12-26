@@ -364,7 +364,7 @@ class Records(unittest.TestCase):
                         "$item = Get-Item -LiteralPath (Join-Path $OwnedHome 'config\\%s')\n"
                         "$known = @(); if ($%s) { $known = @($item.Name + '|' + $item.LastWriteTimeUtc.Ticks + '|' + $item.Length) }\n"
                         "[IO.File]::WriteAllText((Join-Path $OwnedHome $PickRecord), "
-                        "(ConvertTo-Json @{ installed = '0.6.29'; stopped = $false; before = $known }))\n"
+                        "(ConvertTo-Json @{ installed = '0.6.29'; stopped = $false; before = $known; change = (Get-StateForm (Join-Path $OwnedHome 'config/state.sqlite') -Change) }))\n"
                         "Restore-PickedState -Root $OwnedHome -Installed '%s'\n" % (copy.name, str(known).lower(), installed))
                 code, output = signin.run_ps(body, self.home)
                 self.assertEqual(code, 0, output)
