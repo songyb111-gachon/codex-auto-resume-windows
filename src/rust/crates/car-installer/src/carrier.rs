@@ -405,7 +405,7 @@ pub fn entry(
     }
     setup::watch();
     let code = archive.start(
-        &std::env::temp_dir(),
+        &setup::temp(),
         route,
         &args,
         &mut Output::silent(&console_write),

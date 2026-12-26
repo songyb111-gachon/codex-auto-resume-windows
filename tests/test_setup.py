@@ -34,6 +34,7 @@ person to close, so they went with it; the window is not closed while Install.cm
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -131,10 +132,21 @@ class Scratch:
         installer window, which these tests never open."""
         if not (arguments and arguments[0].startswith("--")) and "-Silent" not in arguments:
             arguments = arguments + ("-Silent",)
-        environment = dict(os.environ, TEMP=str(self.temp), TMP=str(self.temp),
-                           SETUP_TEST_RECORD=str(self.record), SETUP_TEST_EXIT=str(exit_code))
         return subprocess.run([str(exe), *arguments], capture_output=True, stdin=subprocess.DEVNULL,
-                              cwd=str(cwd or self.base), env=environment, timeout=180, creationflags=NO_WINDOW)
+                              cwd=str(cwd or self.base), env=self.environment(exit_code), timeout=180, creationflags=NO_WINDOW)
+
+    def environment(self, exit_code: int) -> dict:
+        """The program's own surroundings: scratch folders for everything it reads a place of, and no CAR_NO_REAL_LAUNCH.
+        The Rust lanes set that guard for every test, and the setup program obeys it; what it starts here is the TEST
+        archive's own stand-ins (TEST_ENTRIES), nothing of ours, so for these starts alone the guard is left out."""
+        places = {name: self.base / name.lower() for name in ("USERPROFILE", "LOCALAPPDATA", "CODEX_HOME")}
+        for place in places.values():
+            place.mkdir(exist_ok=True)
+        environment = dict(os.environ, TEMP=str(self.temp), TMP=str(self.temp), SETUP_TEST_RECORD=str(self.record),
+                           SETUP_TEST_EXIT=str(exit_code), CAR_NO_REAL_REGISTRY=str(self.base / "registry"),
+                           **{name: str(place) for name, place in places.items()})
+        environment.pop("CAR_NO_REAL_LAUNCH", None)
+        return environment
 
     def recorded(self) -> list:
         return self.record.read_text(encoding="mbcs", errors="replace").splitlines() if self.record.exists() else []
@@ -243,6 +255,22 @@ class HandOffTests(unittest.TestCase):
         self.assertEqual(self.scratch.left(), [], "the folder is removed afterwards")
         self.assertIn(("unpacking %s into %s" % (self.archive.name, folder)).encode("mbcs"), done.stdout)
         self.assertIn(b"said by Install.cmd\r\n", done.stdout, "what Install.cmd prints is passed on")
+
+    def test_the_folder_is_said_in_whole_names_where_temp_is_spelled_short(self):
+        """GitHub's TEMP is under RUNNER~1; what the program says and hands on names the folder as Windows does."""
+        self.scratch.temp = self.scratch.temp / "a long folder name"
+        self.scratch.temp.mkdir()
+        whole = self.scratch.temp.resolve()
+        name = ctypes.create_unicode_buffer(32768)
+        self.assertTrue(ctypes.windll.kernel32.GetShortPathNameW(str(whole), name, len(name)))
+        if "~" not in Path(name.value).name:
+            self.skipTest("this volume keeps no short names")
+        self.scratch.temp = Path(name.value)
+        done = self.scratch.run(self.exe)
+        self.assertEqual(done.returncode, 7, done.stderr)
+        folder = Path(self.scratch.recorded()[1][len("cd=["):-1])
+        self.assertEqual(folder.parent, whole)
+        self.assertIn(("into %s\r\n" % folder).encode("mbcs"), done.stdout)
 
     def test_install_cmds_exit_code_is_its_own(self):
         for code in (0, 1, 14):
@@ -477,11 +505,9 @@ class SilentTests(unittest.TestCase):
             with self.subTest(name):
                 scratch = Scratch(self)
                 shutil.copyfile(exe, scratch.base / "CodexAutoResume-Setup-vX.Y.Z.exe")
-                environment = dict(os.environ, TEMP=str(scratch.temp), TMP=str(scratch.temp),
-                                   SETUP_TEST_RECORD=str(scratch.record), SETUP_TEST_EXIT="7")
                 done = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command",
                                        form + "; 'code=' + $LASTEXITCODE"], capture_output=True, stdin=subprocess.DEVNULL,
-                                      cwd=str(scratch.base), env=environment, timeout=180, creationflags=NO_WINDOW)
+                                      cwd=str(scratch.base), env=scratch.environment(7), timeout=180, creationflags=NO_WINDOW)
                 out = done.stdout.decode("utf-8", "replace")
                 if name == "the bare form":
                     self.assertNotIn("code=7", out, "PowerShell waited for a Windows program after all")
