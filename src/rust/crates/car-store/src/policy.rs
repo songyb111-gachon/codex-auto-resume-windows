@@ -89,6 +89,12 @@ impl Store {
     /// `thread_enabled(thread_id)`.
     pub fn thread_enabled(&self, thread_id: &str) -> Result<bool> {
         uuid_text(thread_id, "thread_id")?;
+        // A steer asks again inside errand_guard. Starting another transaction
+        // there would roll back the write lock that protects its last check.
+        let connection = self.open_connection()?;
+        if !connection.is_autocommit() {
+            return thread_enabled(connection, thread_id);
+        }
         self.read(|connection| thread_enabled(connection, thread_id))
     }
 

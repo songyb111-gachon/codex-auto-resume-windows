@@ -293,7 +293,7 @@ impl Store {
         self.connection.as_ref()
     }
 
-    fn open_connection(&self) -> Result<&Connection> {
+    pub(crate) fn open_connection(&self) -> Result<&Connection> {
         self.connection
             .as_ref()
             .ok_or_else(|| Error::store("Store is closed"))

@@ -139,6 +139,13 @@ impl Engine {
             let held = self.backend.session_holder();
             if matches!(held, Value::Null) {
                 None
+            } else if stamped.is_none()
+                && kept.is_none()
+                && matches!(&held, Value::Array(identity) if matches!(identity.get(2), Some(Value::Str(_))))
+            {
+                // A pre-binding Agents item cannot prove a match after upgrade.
+                // At its deadline take it back as a changed holder, without a miss.
+                due.then_some(false)
             } else if let Some((expected, _)) = &stamped {
                 Some(*expected == owner(&held))
             } else {

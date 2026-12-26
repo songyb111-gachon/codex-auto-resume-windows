@@ -182,3 +182,24 @@ fn unvalidated_poll_arguments_keep_python_integer_conversion() {
     assert_eq!(poll_seconds(None).unwrap_err().class(), "KeyError");
     assert!(poll_seconds(Some(&Value::Null)).is_err());
 }
+
+#[test]
+fn quiet_hours_saved_after_start_are_read_before_the_first_tick() {
+    r7_tick::check_with(
+        "quiet_hours_saved_after_start_are_read_before_the_first_tick",
+        None,
+        None,
+        |app| {
+            std::fs::write(
+                app.paths.path(car_config::Which::SettingsFile),
+                r#"{"quiet_hours_start":"18:00","quiet_hours_end":"08:00"}"#,
+            )
+            .unwrap();
+        },
+        |_| {},
+        |code, log, _| {
+            assert_eq!(code, 0);
+            assert!(log.contains("settings reloaded"), "{log}");
+        },
+    );
+}

@@ -123,3 +123,46 @@ fn a_held_file_costs_the_oldest_backup_and_no_more() {
         );
     }
 }
+
+/// Hold the first rotation immediately before .4 moves. A competing handler must not
+/// move the same files, even if .2 keeps the first rotation from finishing.
+#[test]
+fn only_one_handler_moves_the_backups() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static MOVES: AtomicUsize = AtomicUsize::new(0);
+    fn competing(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+        MOVES.fetch_add(1, Ordering::SeqCst);
+        fs::rename(from, to)
+    }
+    fn first(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+        if from.ends_with("watch.log.4") {
+            let path = from.with_extension("");
+            Logbook::open(path.to_str().unwrap(), "", &[])
+                .with_rename(competing)
+                .info("competing", &Fixed);
+        }
+        fs::rename(from, to)
+    }
+    let dir = std::env::temp_dir().join(format!("car-v0629-left-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("watch.log");
+    File::create(&path).unwrap().set_len(MAX_BYTES).unwrap();
+    for i in 1..=5 {
+        fs::write(dir.join(format!("watch.log.{i}")), format!("backup {i}")).unwrap();
+    }
+    let held = OpenOptions::new()
+        .read(true)
+        .share_mode(3)
+        .open(dir.join("watch.log.2"))
+        .unwrap();
+    Logbook::open(path.to_str().unwrap(), "", &[])
+        .with_rename(first)
+        .info("first", &Fixed);
+    drop(held);
+    let lines = fs::read_to_string(path).unwrap();
+    let oldest = fs::read_to_string(dir.join("watch.log.5")).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    assert_eq!(MOVES.load(Ordering::SeqCst), 0);
+    assert_eq!(oldest, "backup 4");
+    assert!(lines.contains("first") && lines.contains("competing"));
+}

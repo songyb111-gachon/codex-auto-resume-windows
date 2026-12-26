@@ -613,17 +613,16 @@ impl World for App {
         self.maker.engine_moved()
     }
     fn engine(&mut self, store: &Rc<Store>) -> Res<Box<dyn TickEngine>> {
+        // A successful startup read can already be stale by the first tick.
+        self.refresh_settings(None);
         if !self.settings_good {
-            self.refresh_settings(None);
-            if !self.settings_good {
-                return Err(Fault::named("Unreadable", "not read yet"));
-            }
-            let named = self
-                .codex_exe_arg
-                .clone()
-                .or_else(|| codex_exe_setting(&self.settings));
-            self.maker.refresh_codex_exe(named);
+            return Err(Fault::named("Unreadable", "not read yet"));
         }
+        let named = self
+            .codex_exe_arg
+            .clone()
+            .or_else(|| codex_exe_setting(&self.settings));
+        self.maker.refresh_codex_exe(named);
         let (values, managed) = (self.stored.clone(), self.managed.clone());
         let engine = self
             .maker

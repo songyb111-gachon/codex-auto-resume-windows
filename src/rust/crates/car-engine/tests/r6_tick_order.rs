@@ -282,3 +282,27 @@ fn an_unknown_stored_state_survives_listing_a_look_and_the_write_back() {
     assert_eq!(after.get("next_retry_at"), Some(&Value::Float(NOW + 60.0)));
     assert!(!world.calls.borrow().iter().any(|call| call == "send"));
 }
+
+#[test]
+fn an_unbound_agents_item_can_be_taken_back_without_blame() {
+    struct Advanced;
+    impl car_policy::plug::Plug for Advanced {}
+    let mut engine = World {
+        agent: true,
+        ..World::default()
+    }
+    .engine();
+    engine.plug = std::sync::Arc::new(car_policy::plug::Guarded::new(Box::new(Advanced)));
+    let mut row = record();
+    row.insert("state".into(), "queued".into());
+    row.insert("submitted_at".into(), Value::Float(NOW));
+    row.insert(
+        "gate_eval".into(),
+        r#"{"thread_available":["PASS","session"]}"#.into(),
+    );
+    let reason = |row: &Map, age| engine.session_reason(row, &"elsewhere".into(), NOW + age);
+    assert_eq!(reason(&row, 1.0), None);
+    assert_eq!(reason(&row, 600.0).as_deref(), Some("session_ended"));
+    row.insert("state".into(), "submission_unknown".into());
+    assert_eq!(reason(&row, 600.0).as_deref(), Some("expired"));
+}
