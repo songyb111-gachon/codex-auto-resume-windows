@@ -3050,10 +3050,11 @@
       "commits": [
         "d0da80e95",
         "6dc11d638",
-        "8b2d023a8"
+        "8b2d023a8",
+        "ebd8f5761"
       ],
-      "sha256": "31aac8242e95ea0cab2cced324c84fe34b4d4529e5251448145465504fc2a2ff",
-      "keeps": "every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'rustwindows', every build, hand-over, DLL, long-folder, damage, refusal, exit-code and -Silent case is the tag's, asked of the Rust setup program around the same TEST archive (built without fat LTO); the digest is looked for as the program holds it (ASCII, not UTF-16); the second build is from a copy in another folder, so cargo links again; the loaded modules show CNG and none of .NET's in place of .NET's own; every source test of Setup.cs stays, and CarrierSourceTests asks the Rust source the order of its start, its two starts, its elevation and its codes",
+      "sha256": "b60db2453670abe356db0e7541af19c60ae86380b8bd4a9449f20ae2cc91abcf",
+      "keeps": "every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'rustwindows', every build, hand-over, DLL, long-folder, damage, refusal, exit-code and -Silent case is the tag's, asked of the Rust setup program around the same TEST archive (built without fat LTO); the digest is looked for as the program holds it (ASCII, not UTF-16); the second build is from a copy in another folder, so cargo links again; the loaded modules show CNG and none of .NET's in place of .NET's own; every source test of Setup.cs stays, the DLLs put beside it are every one it names and all that come with them, not PLANTED alone; and CarrierSourceTests asks the Rust source the order of its start, its two starts, its elevation and its codes",
       "also": [
         "maintainerword"
       ],
