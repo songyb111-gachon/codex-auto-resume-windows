@@ -162,15 +162,14 @@ def built(edition: str) -> Path:
     return WORKSPACES[edition] / "target" / "release"
 
 
-def standard_build(workspace: Path, *targets: str, **settings: str) -> Path:
-    """Native equivalent of tools/rustflags.sh release for the standard workspace (no metaseed).
-    Preserve paths containing spaces as single arguments and select the same target directory we read."""
+def release_environment(workspace: Path, repository: Path) -> dict:
+    """Native release flags shared by the installer, the distribution and the picture jobs."""
     import tomllib
     config = tomllib.loads((workspace / ".cargo/config.toml").read_text(encoding="utf-8"))
     flags = config["target"]["x86_64-pc-windows-msvc"]["rustflags"]
     cargo = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
     rustup = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
-    paths = ((workspace.parent, "/repo"), (workspace, "/build"), (cargo, "/cargo"), (rustup, "/rustup"))
+    paths = ((repository, "/repo"), (workspace, "/build"), (cargo, "/cargo"), (rustup, "/rustup"))
     args = ["--remap-path-prefix=%s=%s" % (path.resolve(), dest) for path, dest in paths]
     args.extend([*flags, "-C", "link-arg=/DEBUG:NONE"])
     env = dict(os.environ, CARGO_ENCODED_RUSTFLAGS="\x1f".join(args), CARGO_TARGET_DIR=str(workspace / "target"),
@@ -178,6 +177,15 @@ def standard_build(workspace: Path, *targets: str, **settings: str) -> Path:
     for key in list(env):
         if key.startswith("CAR_SETUP_"):
             del env[key]
+    if env.get("RUSTC_WRAPPER", "").lower().endswith("metaseed.exe"):
+        env.pop("RUSTC_WRAPPER")
+        env.pop("CAR_METASEED_ROOT", None)
+    return env
+
+
+def standard_build(workspace: Path, *targets: str, **settings: str) -> Path:
+    """Build the standard workspace with tools/rustflags.sh release flags, without metaseed."""
+    env = release_environment(workspace, workspace.parent)
     env.update(settings)
     done = subprocess.run(["cargo", "build", "--release", "--locked", *targets], cwd=workspace, env=env,
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",

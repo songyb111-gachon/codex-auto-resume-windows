@@ -51,7 +51,7 @@ def scale_beyond(largest: tuple) -> float:
     return math.ceil(needed * 4) / 4
 
 
-@unittest.skipIf(os.name != "nt" or not motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
+@unittest.skipIf(os.name != "nt" or not motion_window.compiler_available(), "the window needs Windows and Cargo")
 class PinnedSizeTests(unittest.TestCase):
     def test_a_window_larger_than_every_screen_is_drawn_at_its_own_size(self):
         import make_screenshots

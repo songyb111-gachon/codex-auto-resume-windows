@@ -129,27 +129,30 @@ class JobTests(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "the stand-in compiler is a .cmd file")
 class CompileTests(unittest.TestCase):
-    """compile_window with a compiler stand-in of our own (never the real compile of the window): what csc says is
-    read as bytes, in the console's code page, so a Korean Windows' cp949 message is shown and not a decode error, and
-    the folder it builds into is made when a fresh checkout has none."""
+    """A stand-in for Cargo checks diagnostics in the console's code page and a fresh output folder."""
 
-    # What csc writes on a Korean Windows: cp949 text, then a lead byte and a blank that no code page reads, so that a
+    # A compiler on a Korean Windows can write cp949, followed by an invalid lead byte.
     # strict decode raises in whichever code page the default encoding is.
     SAID = "error CS0103: 컬파일 오류".encode("cp949") + b"\x81\x20 end"
 
     def stand_in(self, root: Path, *, writes: bool) -> Path:
-        script = root / "fake_csc.py"
-        lines = ["import sys",
-                 "out = [a[5:] for a in sys.argv if a.startswith('/out:')][0]",
+        script = root / "fake_cargo.py"
+        lines = ["import os, pathlib, sys",
+                 "assert sys.argv[1:] == ['build', '--release', '--locked', '-p', 'car-window', '--example', 'dashboard_job']",
+                 "out = pathlib.Path(os.environ['CARGO_TARGET_DIR']) / 'release/examples/dashboard_job.exe'",
                  "sys.stderr.buffer.write(%r)" % self.SAID]
-        lines += ["open(out, 'wb').write(b'MZ')", "sys.exit(0)"] if writes else ["sys.exit(1)"]
+        lines += ["out.parent.mkdir(parents=True)", "out.write_bytes(b'MZ')", "sys.exit(0)"] if writes else ["sys.exit(1)"]
         script.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        command = root / "fake_csc.cmd"
+        command = root / "fake_cargo.cmd"
         command.write_text('@"%s" "%s" %%*\r\n' % (sys.executable, script), encoding="ascii")
         return command
 
     def compile_with(self, root: Path, folder: Path, *, writes: bool):
-        with unittest.mock.patch.object(motion_window, "CSC", self.stand_in(root, writes=writes)):
+        import picture_jobs
+        import rust_release
+        env = dict(os.environ, CARGO_TARGET_DIR=str(root / "target"))
+        with unittest.mock.patch.object(picture_jobs, "CARGO", str(self.stand_in(root, writes=writes))), \
+                unittest.mock.patch.object(rust_release, "release_environment", return_value=env):
             return motion_window.compile_window(folder)
 
     def test_a_compile_error_in_the_consoles_code_page_is_shown_not_a_decode_error(self):
@@ -171,7 +174,7 @@ class CompileTests(unittest.TestCase):
             self.assertTrue(exe.is_file())
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
+@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
 class RenderTests(unittest.TestCase):
     """One small job of the real window, offscreen: three frames of English and nothing shown on the screen."""
 

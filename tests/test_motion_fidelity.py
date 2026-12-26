@@ -103,8 +103,8 @@ class CompareTests(unittest.TestCase):
 
 def fair() -> str | None:
     """Why the live comparison would not be a fair one here, or None."""
-    if os.name != "nt" or not motion_window.CSC.is_file():
-        return "the window is built with Windows' C# compiler"
+    if os.name != "nt" or not motion_window.compiler_available():
+        return "the window needs Windows and Cargo"
     if os.environ.get("CAR_MOTION_FIDELITY") != "1":
         return "draws with this machine's fonts and ClearType: CAR_MOTION_FIDELITY=1 asks for it"
     import make_screenshots as shots

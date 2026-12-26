@@ -42,7 +42,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
 class PopupFrames:
     """One popup, for one picture: `drawn(frame, closed)` is the picture at the frame's moment.
 
-    `render`, a scripts/build/surface_render.py session, draws it through the host's render mode (the C# surfaces) instead of
+    `render`, a scripts/build/surface_render.py session, draws it through the host's render mode (the Rust surfaces) instead of
     the reference's renderer: the same calls with the same arguments. Close it when done: the renderer holds GDI+
     objects."""
 

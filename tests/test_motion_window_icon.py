@@ -10,7 +10,7 @@ Two causes, both in how the pictures are made; the real window was never affecte
   System.Drawing's Icon paints such an image as noise offscreen - DrawIcon, ToBitmap and a resized Icon alike.
   WindowRender.IconImage decodes the PNG image itself, and PaintDialog draws that.
 
-The build test compiles the window once (csc); the pixel test loads the compiled window and asks IconImage for the 24 px
+The build test compiles the Rust window job. The pixel test asks its native loader for the 24 px
 icon, then holds it to the .ico's own 24 px image. Run on its own.
 
 Since 2026-11-01 (the maintainer: a window opened inside the app has no icon) the Timeline dialog wears none - the picture of it
@@ -22,7 +22,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import struct
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -37,8 +36,6 @@ if str(ROOT / "scripts" / "build") not in sys.path:
 import motion_window  # noqa: E402
 
 ICON = ROOT / "assets" / "codex-auto-resume.ico"
-POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def png_pixels(raw: bytes) -> tuple:
@@ -87,7 +84,7 @@ def ico_png(size: int) -> bytes:
 
 
 class BuildTests(unittest.TestCase):
-    @unittest.skipUnless(motion_window.CSC.is_file(), "the in-box C# compiler is not on this machine")
+    @unittest.skipUnless(motion_window.compiler_available(), "needs Windows and Cargo")
     def test_the_motions_window_has_the_products_icon_and_draws_it_whole(self):
         with tempfile.TemporaryDirectory() as name:
             work = Path(name)
@@ -96,29 +93,41 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(beside.is_file(), "the window the motion draws has no icon beside it")
             self.assertEqual(beside.read_bytes(), ICON.read_bytes(), "the icon beside it is the product's own")
 
-            made = work / "icon24.png"
-            probe = work / "probe.ps1"
-            probe.write_text(
-                "$ErrorActionPreference = 'Stop'\n"
-                "Add-Type -AssemblyName System.Drawing\n"
-                "$assembly = [Reflection.Assembly]::LoadFile('%s')\n"
-                "$type = $assembly.GetType('CodexAutoResume.SettingsForm')\n"
-                "$method = $type.GetMethod('IconImage', [Reflection.BindingFlags]'Static,NonPublic,Public')\n"
-                "$given = [object[]]::new(2)\n"
-                "$given[0] = [System.Drawing.Icon]::new('%s')\n"
-                "$given[1] = [int]24\n"
-                "$bitmap = [System.Drawing.Bitmap]$method.Invoke($null, $given)\n"
-                "$bitmap.Save('%s', [System.Drawing.Imaging.ImageFormat]::Png)\n" % (exe, beside, made),
-                encoding="utf-8")
-            with open(work / "probe.out", "wb") as out, open(work / "probe.err", "wb") as err:
-                done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                                       "-File", str(probe)], stdout=out, stderr=err, timeout=120,
-                                      creationflags=NO_WINDOW)
-            self.assertEqual(done.returncode, 0, (work / "probe.err").read_text(encoding="locale", errors="replace"))
+            # The Rust window loads its adjacent icon with LoadImageW, not a managed IconImage method.
+            # Ask the same Windows loader for exactly 24 pixels and read the returned colour bitmap.
+            from ctypes import WinDLL, byref, c_void_p, create_string_buffer, sizeof, Structure, wintypes
+            user = WinDLL("user32", use_last_error=True)
+            gdi = WinDLL("gdi32", use_last_error=True)
+            user.LoadImageW.restype = c_void_p
+            user.GetDC.restype = c_void_p
 
-            width, height, drawn = png_pixels(made.read_bytes())
+            class Info(Structure):
+                _fields_ = [("icon", wintypes.BOOL), ("x", wintypes.DWORD), ("y", wintypes.DWORD),
+                            ("mask", c_void_p), ("colour", c_void_p)]
+
+            handle = c_void_p(user.LoadImageW(None, str(beside), 1, 24, 24, 0x10))
+            self.assertTrue(handle)
+            info = Info()
+            dc = c_void_p(user.GetDC(None))
+            try:
+                self.assertTrue(user.GetIconInfo(handle, byref(info)))
+                header = create_string_buffer(40)
+                struct.pack_into("<IiiHH", header, 0, sizeof(header), 24, -24, 1, 32)
+                pixels = create_string_buffer(24 * 24 * 4)
+                self.assertEqual(gdi.GetDIBits(dc, c_void_p(info.colour), 0, 24, pixels, header, 0), 24)
+                drawn = [(r, g, b, a) for b, g, r, a in struct.iter_unpack("BBBB", pixels.raw)]
+                width, height = 24, 24
+            finally:
+                for bitmap in (info.colour, info.mask):
+                    if bitmap:
+                        gdi.DeleteObject(c_void_p(bitmap))
+                user.ReleaseDC(None, dc)
+                user.DestroyIcon(handle)
+
             want_width, want_height, wanted = png_pixels(ico_png(24))
             self.assertEqual((width, height), (want_width, want_height))
+            # Windows stores premultiplied BGRA in the HICON.
+            wanted = [(round(r * a / 255), round(g * a / 255), round(b * a / 255), a) for r, g, b, a in wanted]
             worst = max(max(abs(p - q) for p, q in zip(one, other))
                         for one, other in zip(drawn, wanted) if other[3] > 0)
             self.assertLessEqual(worst, 2, "the icon a picture draws is the .ico's own 24 px image, not noise")

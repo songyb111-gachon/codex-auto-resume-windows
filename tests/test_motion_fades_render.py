@@ -22,7 +22,7 @@ SETTINGS = {"locale": "en", "page": "settings", "section": "general", "light": 0
 LIST = {"field": "interface_language", "hover": None}
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
+@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
 class FadeRenderTests(unittest.TestCase):
     FRAMES = [
         dict(PENDING),                                                                   # 0 at rest
