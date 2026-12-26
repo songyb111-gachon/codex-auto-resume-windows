@@ -444,13 +444,21 @@ fn example_pairs_and_work_dialogs() {
                     &mut effects,
                 )
                 .unwrap();
-                ed.draft.borrow_mut().trigger = trigger.into()
+                let mut draft = ed.draft.borrow_mut();
+                draft.trigger = trigger.into();
+                if trigger == "steer" {
+                    draft.error = draft.image_word(&c, "refused.image_too_large");
+                }
             }
             effects.push(crate::find::Sheet::find(&c, &Map::new()).ask(&c, "find"));
             effects.push(c.follow(&data, &Map::new(), "A").ask(&c, "follow"));
-            let row = map(
-                r#"{"prompt_id":1,"state":"waiting","thread_id":"one","words":"Example","trigger":"at_time","images":[{"id":"one"},{"id":"two"}]}"#,
+            // As many pictures as a message takes, so that they stand in more than one line.
+            let mut row = map(
+                r#"{"prompt_id":1,"state":"waiting","thread_id":"one","words":"Example","trigger":"at_time","images":[{"id":"one"}]}"#,
             );
+            if let Some(Value::Array(images)) = row.get_mut("images") {
+                *images = vec![images[0].clone(); 10];
+            }
             crate::editor::Editor::open(&c, &prompts, vec![], Some(&row), &mut effects).unwrap();
             assert_eq!(effects.len(), 60);
             for (index, effect) in effects.into_iter().enumerate() {

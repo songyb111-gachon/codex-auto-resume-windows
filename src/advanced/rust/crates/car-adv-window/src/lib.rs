@@ -35,6 +35,7 @@ mod find;
 mod follow;
 mod options;
 mod page;
+mod pictures;
 mod power_tasks;
 mod resets;
 mod rules;

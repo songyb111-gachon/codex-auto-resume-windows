@@ -220,11 +220,7 @@ fn regression_cannot_reopen_from_the_other_schedule_entry() {
     let d = Data::default();
     send(&mut f, &d, Message::Press("queue.add"));
     f.editor.as_mut().unwrap().draft.borrow_mut().next = Some(crate::editor::Step::Find);
-    send(
-        &mut f,
-        &d,
-        Message::Answered("compose", ResultOf::Dialog(Outcome::Cancel, None)),
-    );
+    send(&mut f, &d, Message::Answered("compose", ResultOf::Called));
     assert!(send(&mut bar, &d, Message::Press("schedule.add")).is_empty());
     drop(f);
     assert!(matches!(

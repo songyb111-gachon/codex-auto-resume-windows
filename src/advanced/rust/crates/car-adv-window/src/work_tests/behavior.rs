@@ -269,8 +269,12 @@ fn draft_editor(s: &State) -> crate::editor::Editor {
     ed.draft.borrow_mut().words = "draft".into();
     ed
 }
-fn save() -> Message {
-    Message::Answered("compose", ResultOf::Dialog(Outcome::Accept, None))
+/// Save, as the open dialog hands it to its page.
+fn save(ed: &mut crate::editor::Editor, c: &Catalog, d: &Data, out: &mut Vec<Effect>) {
+    ed.asked = true;
+    let called = Message::Answered("compose", ResultOf::Called);
+    let finish = ed.receive(called, c, None, d, out);
+    assert!(matches!(finish, crate::editor::Finish::Open));
 }
 #[test]
 fn regression_retry_uses_latest_generation() {
@@ -278,7 +282,7 @@ fn regression_retry_uses_latest_generation() {
     let mut ed = draft_editor(&s);
     let d = Data::default();
     let mut out = vec![];
-    ed.receive(save(), &s.c, None, &d, &mut out);
+    save(&mut ed, &s.c, &d, &mut out);
     ed.receive(
         ok("advanced-prompt-add", r#"{"refusal":"stale_generation"}"#),
         &s.c,
@@ -287,7 +291,7 @@ fn regression_retry_uses_latest_generation() {
         &mut out,
     );
     s.c.list.insert("generation".into(), 9.into());
-    ed.receive(save(), &s.c, None, &d, &mut out);
+    save(&mut ed, &s.c, &d, &mut out);
     assert_eq!(
         calls(out)
             .iter()
@@ -302,9 +306,8 @@ fn regression_unread_listing_keeps_editor() {
     let mut ed = draft_editor(&s);
     s.c.list.clear();
     let mut out = vec![];
-    let finish = ed.receive(save(), &s.c, None, &Data::default(), &mut out);
-    assert!(matches!(finish, crate::editor::Finish::Open));
-    assert!(matches!(out.as_slice(), [Effect::Ask("compose", _)]));
+    save(&mut ed, &s.c, &Data::default(), &mut out);
+    assert!(out.is_empty(), "the dialog stays, and nothing is asked for");
     assert_eq!(ed.draft.borrow().words, "draft");
 }
 #[test]
@@ -319,11 +322,7 @@ fn regression_schedule_cannot_replace_an_editor_waiting_for_find() {
     let draft = f.editor.as_ref().unwrap().draft.clone();
     draft.borrow_mut().next = Some(crate::editor::Step::Find);
     draft.borrow_mut().words = "draft".into();
-    send(
-        &mut f,
-        &d,
-        Message::Answered("compose", ResultOf::Dialog(Outcome::Cancel, None)),
-    );
+    send(&mut f, &d, Message::Answered("compose", ResultOf::Called));
     assert!(send(&mut f, &d, Message::Press("queue.add")).is_empty());
     assert_eq!(f.editor.unwrap().draft.borrow().words, "draft");
 }
