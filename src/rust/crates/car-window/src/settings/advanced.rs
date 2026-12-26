@@ -13,10 +13,9 @@ pub fn build(rows: &mut Rows, v: &mut View<'_>, stack: Id, m: &Model) {
                 let mut warning = car_ui::callout::Callout::new(v.word("warn.high_limits"));
                 warning.mirrored = v.room.flow == car_ui::layout::Flow::RightToLeft;
                 warning.current_width = v.room.width as f32 / v.room.scale - 330.;
-                warning.reveal.enter(v.clock);
-                put(v, b, Style::default(), warning);
-                v.nodes.name("warn.high_limits", b);
-                v.tree.show(b, high(m));
+                let id = put(v, b, Style::default(), warning);
+                v.nodes.name("warn.high_limits", id);
+                warn(v, m);
             }
             "retry_jitter" => {
                 let id = line(v, p, retry(&words(v), m), Token::Secondary);
@@ -24,6 +23,13 @@ pub fn build(rows: &mut Rows, v: &mut View<'_>, stack: Id, m: &Model) {
             }
             _ => {}
         }
+    }
+}
+/// The room the warning stands in goes with it.
+pub fn warn(v: &mut View<'_>, m: &Model) {
+    if let Some(id) = v.nodes.id("warn.high_limits") {
+        v.tree.show(v.tree.holder(id).unwrap(), high(m));
+        v.tree.show(id, high(m))
     }
 }
 pub fn high(m: &Model) -> bool {

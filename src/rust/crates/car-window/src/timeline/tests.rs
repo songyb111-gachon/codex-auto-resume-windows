@@ -217,3 +217,65 @@ fn mend_unmounted_reply_extends_only_events_and_only_once() {
         }
     });
 }
+
+// tests/test_motion_window_scenes.py: RenderTests.
+#[test]
+fn a_dialog_changes_the_picture_by_its_veil_and_its_window_and_its_close_by_the_pointer() {
+    use crate::drawn::Drawn;
+    use car_platform::ui::frame::Bounds;
+    matrix(false, |layout, setter, skin| {
+        let d = data("pending");
+        let mut book = Book::default();
+        let mut s = crate::actions::tests::mount(layout, &d, &mut book);
+        let misses = Misses::default();
+        let answers = r#"[{"command":"timeline","reply":{"ok":true,"result":{"events":[{"code":"detected"}]}}}]"#;
+        let answers = Answers::read(&answers.parse().unwrap(), &misses);
+        let mut notes = vec![];
+        let mut picture = |raw: &str| {
+            let frame = raw.parse().unwrap();
+            let mut v = view(&mut s, &d, layout);
+            book.render(Frame(&frame), &mut v, &answers, &mut notes);
+            s.tree.arrange_slots(s.room, layout.measure, &s.slots);
+            let veil = veil(&s.tree, layout.theme);
+            let place = |k| s.nodes.id(k).map(|id| s.tree.pixels(id));
+            let at = [place("dialog.window"), place("dialog.close")];
+            let picture = Drawn::of(&mut s.tree, skin, setter, layout.clock, s.room);
+            (picture, veil, at)
+        };
+        let rest = r#"{"selected":{"pending":0}}"#;
+        let open = r#"{"selected":{"pending":0},"dialog":{"kind":"timeline"}}"#;
+        let over =
+            r#"{"selected":{"pending":0},"dialog":{"kind":"timeline"},"hover":"dialog.close"}"#;
+        let (plain, none, _) = picture(rest);
+        let (dialog, veil, [Some(window), Some(close)]) = picture(open) else {
+            panic!()
+        };
+        let (hovered, ..) = picture(over);
+        assert_eq!(none, None);
+        let [alpha, r, g, b] = veil.unwrap().map(i32::from);
+        let inside = |at: Pixels, reach: i32, (x, y): (i32, i32)| {
+            x >= at.x - reach
+                && x < at.right() + reach
+                && y >= at.y - reach
+                && y < at.bottom() + reach
+        };
+        for y in 0..layout.room.height {
+            for x in 0..layout.room.width {
+                if inside(window, 40, (x, y)) {
+                    continue;
+                }
+                let (was, now) = (plain.at(x, y), dialog.at(x, y));
+                for (c, ink) in [b, g, r].into_iter().enumerate() {
+                    let wanted = (ink * alpha + i32::from(was[c]) * (255 - alpha) + 127) / 255;
+                    assert!((i32::from(now[c]) - wanted).abs() <= 1, "{x} {y}");
+                }
+            }
+        }
+        let changed = dialog.changed(&hovered);
+        assert!(changed.len() > 100);
+        assert!(changed.iter().all(|p| inside(close, 0, *p)));
+        let (gone, ..) = picture(rest);
+        assert!(gone.changed(&plain).is_empty());
+        assert!(notes.is_empty() && misses.all().is_empty());
+    })
+}

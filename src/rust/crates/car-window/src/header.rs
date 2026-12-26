@@ -24,6 +24,9 @@ use car_ui::{
 
 pub struct Card;
 impl Widget for Card {
+    fn arrives(&self) -> bool {
+        true
+    }
     fn overhang(&self) -> f32 {
         // Dirty regions must also cover the dark recipe's wider shadow.
         static REACH: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| {

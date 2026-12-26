@@ -54,15 +54,19 @@ impl Nodes {
             _ => return,
         };
         if next.map(|x| x.0) != self.hover.map(|x| x.0) {
-            if let Some((id, _)) = self.hover.take()
-                && let Some(t) = self.tips.get_mut(&id)
-            {
-                t.leave(c);
-            }
+            self.leave(c);
             if let Some((id, _)) = next {
                 self.tips.get_mut(&id).unwrap().enter(c, car_ui::tip::DELAY)
             }
             self.hover = next;
+        }
+    }
+    /// The pointer is over no tip's owner any more, or the window is hidden or held by a dialog.
+    pub fn leave(&mut self, c: &Clock) {
+        if let Some((id, _)) = self.hover.take()
+            && let Some(tip) = self.tips.get_mut(&id)
+        {
+            tip.leave(c);
         }
     }
     pub fn deadline(&self, c: &Clock) -> Option<Duration> {
@@ -71,34 +75,12 @@ impl Nodes {
             .deadline()
             .map(|d| d.saturating_sub(c.now()))
     }
-    pub fn tooltip(
-        &mut self,
-        c: &Clock,
-        room: Room,
-        setter: &Typesetter,
-    ) -> Option<(&Tip, car_platform::ui::Rect)> {
-        use car_platform::ui::{Pixels, Rect};
-        let (id, at) = self.hover?;
-        let tip = self.tips.get_mut(&id)?;
-        tip.tick(c);
-        if !tip.is_open() {
-            return None;
+    /// The tip under the pointer opens, or its time is up.
+    pub fn tips_turn(&mut self, c: &Clock) {
+        if let Some((id, _)) = self.hover
+            && let Some(tip) = self.tips.get_mut(&id)
+        {
+            tip.tick(c);
         }
-        let s = room.scale;
-        let p = tip.place(
-            &measure(setter, room),
-            Pixels::new(0, 0, room.width, room.height),
-            ((at.x * s) as i32, (at.y * s) as i32),
-            room.flow,
-        );
-        Some((
-            tip,
-            Rect::new(
-                p.x as f32 / s,
-                p.y as f32 / s,
-                p.w as f32 / s,
-                p.h as f32 / s,
-            ),
-        ))
     }
 }

@@ -70,6 +70,10 @@ impl Label {
         Label { align, ..self }
     }
 
+    /// How far a line that comes in is, and how low it stands; None at rest.
+    pub fn arriving(&self) -> Option<(f64, f32)> {
+        self.arrival
+    }
     /// Fraction of ink shown and remaining downward offset, in DIPs.
     pub fn arrival(&mut self, arrival: Option<(f64, f32)>) -> Option<Change> {
         if self.arrival == arrival {

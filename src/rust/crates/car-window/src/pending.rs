@@ -30,6 +30,9 @@ mod explain;
 #[cfg(test)]
 #[path = "pending/gaps.rs"]
 mod gaps;
+#[cfg(test)]
+#[path = "pending/held_tests.rs"]
+mod held_tests;
 #[path = "pending/menu.rs"]
 mod menu;
 #[path = "pending/render.rs"]

@@ -264,6 +264,7 @@ impl Power {
             "logs.view",
             !self.managed && !self.upgrade,
         );
+        v.describe(logs, &v.word("power.title"));
         v.tree.set_style(logs, Style::default().place(Place::Start));
         help(v, p, "power.help");
     }

@@ -33,6 +33,8 @@ pub struct Continuation {
     pub preview: String,
     pub read: Option<Map>,
     pub pending: bool,
+    /// Whether the section had Custom's card when it was last built: the card comes into view where it had not.
+    carded: std::cell::Cell<Option<bool>>,
 }
 impl Continuation {
     pub fn new(m: &Model, w: &Words<'_>) -> Self {
@@ -53,6 +55,7 @@ impl Continuation {
             reason,
             read: None,
             pending: true,
+            carded: Default::default(),
         }
     }
     pub fn switch(&mut self, value: &str) {
@@ -107,8 +110,13 @@ impl Continuation {
         let holder = group(v, p, column(choice::gap()).pad(pad(0., 2., 4.)));
         styles(rows, v, holder, m);
         let (quote, source, refusal) = preview(&words(v), self.read.as_ref());
-        if m.get("continuation_style") == "custom" {
+        let custom = m.get("continuation_style") == "custom";
+        let before = self.carded.replace(Some(custom));
+        if custom {
             let custom = card(v, stack, "choice.style.custom");
+            if before == Some(false) {
+                v.tree.arrive(custom)
+            }
             rows.field(v, custom, m, "custom_message_mode");
             caption(v, custom, "custom.global_title");
             area(v, custom, GLOBAL, &self.global, m.allowed("custom_message"));

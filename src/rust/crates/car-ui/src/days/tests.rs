@@ -11,6 +11,8 @@ use car_platform::ui::{
 };
 use std::time::Duration;
 
+mod held;
+
 #[test]
 fn a_day_changes_only_the_canvas_and_keeps_the_words_readable() {
     for design in Design::ALL {

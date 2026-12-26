@@ -117,7 +117,7 @@ pub fn prose(v: &mut View<'_>, p: Id, s: String, token: Token, top: f32, bottom:
 pub fn caption(v: &mut View<'_>, p: Id, s: String) {
     section(v, p, s, 10.);
 }
-fn logs(v: &mut View<'_>, head: Id) {
+fn logs(v: &mut View<'_>, head: Id, of: &str) {
     let row = group(
         v,
         head,
@@ -127,7 +127,8 @@ fn logs(v: &mut View<'_>, head: Id) {
             ..Default::default()
         }),
     );
-    v.button(row, "feature.logs", &v.word("logs.view"), Weight::Plain);
+    let id = v.button(row, "feature.logs", &v.word("logs.view"), Weight::Plain);
+    v.describe(id, of);
 }
 fn section(v: &mut View<'_>, p: Id, s: String, top: f32) {
     let b = group(
@@ -445,7 +446,7 @@ impl Features {
                 line(v, head, get(w, "note").into(), Token::Secondary);
             }
             if c.log_query().is_some() {
-                logs(v, head);
+                logs(v, head, &c.name(id));
             }
             let about = card(v, p, c.w("about"));
             for (i, f) in maps(s, "fields")
@@ -482,7 +483,7 @@ impl Features {
             }
         } else if c.unread.contains(id) {
             if c.log_query().is_some() {
-                logs(v, head);
+                logs(v, head, &c.name(id));
             }
             let about = card(v, p, c.w("about"));
             line(v, about, c.w("statement_unavailable"), Token::Secondary);

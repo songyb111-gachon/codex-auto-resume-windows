@@ -342,9 +342,7 @@ impl Settings {
                 });
             }
         }
-        if let Some(id) = v.nodes.id("warn.high_limits") {
-            v.tree.show(id, advanced::high(&self.model))
-        }
+        advanced::warn(v, &self.model);
         if let Some(id) = v.nodes.id("retry.preview") {
             let sentence = advanced::retry(&words(v), &self.model);
             v.tree.change::<Label>(id, |l| l.set_text(&sentence))

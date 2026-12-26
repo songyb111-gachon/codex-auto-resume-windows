@@ -313,11 +313,7 @@ impl Surface<'_> {
         target: Option<crate::page::Key>,
     ) -> bool {
         let sh = &mut s.shell;
-        let before = sh.nodes.hover;
         sh.nodes.point(event, &sh.tree, &s.clock);
-        if sh.nodes.hover != before {
-            sh.tree.change_all(Change::Look)
-        }
         self.book.input(
             event,
             target,
@@ -426,11 +422,7 @@ impl Surface<'_> {
         }
     }
     pub(super) fn paint(&self, canvas: &mut Canvas, s: &mut Scene) -> Drawn<Shown> {
-        let tip = s.shell.nodes.tooltip(&s.clock, self.room, &self.setter);
         let tree = &mut s.shell.tree;
-        if tip.is_some() {
-            tree.change_all(Change::Look)
-        }
         tree.settle(&s.clock);
         let areas = tree.take_dirty();
         let ground = self.skin.colour(Token::Canvas);
@@ -447,10 +439,6 @@ impl Surface<'_> {
             };
             tree.paint(&paint, area);
             crate::day::paint(&paint, s.shell.hero, s.shell.pill.map(|id| tree.rect(id)));
-            if let Some((face, at)) = tip {
-                use car_ui::tree::Widget;
-                face.paint(&paint, at);
-            }
         })
     }
 }

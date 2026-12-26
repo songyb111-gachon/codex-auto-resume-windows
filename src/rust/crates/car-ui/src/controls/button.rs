@@ -39,6 +39,8 @@ pub struct Pressed;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Button {
     words: Words,
+    /// What a screen reader says after them (AccessibleDescription).
+    help: String,
     weight: Weight,
     touch: Touch,
 }
@@ -52,9 +54,15 @@ impl Button {
     pub fn new(text: impl Into<String>, weight: Weight) -> Button {
         Button {
             words: Words::new(text, Role::Button, Align::Centre, Margin::Kept),
+            help: String::new(),
             weight,
             touch: Touch::new(Keys::Button),
         }
+    }
+
+    /// Whose it is, where its words are the same as another's: `View logs...`.
+    pub fn describe(&mut self, help: impl Into<String>) {
+        self.help = help.into()
     }
 
     pub fn set_weight(&mut self, weight: Weight) -> Option<Change> {
@@ -168,7 +176,10 @@ impl Control for Button {
     }
 
     fn access(&self) -> Access<'_> {
-        Access::pressed(Kind::Button, self.words.text(), Action::Press, &self.touch)
+        Access {
+            help: &self.help,
+            ..Access::pressed(Kind::Button, self.words.text(), Action::Press, &self.touch)
+        }
     }
 
     fn touch(&self) -> &Touch {

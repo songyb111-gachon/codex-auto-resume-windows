@@ -312,3 +312,48 @@ fn a_status_says_off_without_its_file_and_that_a_stopped_watcher_waits() {
         }
     })
 }
+
+// tests/test_gui_view_logs.py: under how the action last ended, over the help, with its own words and its card's name.
+#[test]
+fn view_logs_stands_under_the_last_run_names_its_card_and_asks_for_the_actions_lines() {
+    let d = offers(4);
+    page(&d, |s, v, _, _| {
+        let last = map_of(r#"{"view":{"last":{"result":"failed","at":1800000000}}}"#);
+        s.power.options(&last);
+        s.card = true;
+        s.update(v);
+        v.tree.arrange(v.room, v.measure);
+        let button = v.nodes.id("power.logs").unwrap();
+        let line = |v: &View<'_>, start: &str| {
+            let mut found = None;
+            v.tree.walk(|n| {
+                if n.widget.is_some_and(|w| w.name().starts_with(start)) {
+                    found = Some(n.rect)
+                }
+            });
+            found.unwrap_or_else(|| panic!("{start}: {:?}", labels(v)))
+        };
+        let failed = v.word("power.last.failed");
+        let failed = line(v, failed.split('{').next().unwrap());
+        let help = line(v, &v.word("power.help"));
+        let at = v.tree.rect(button);
+        assert!(at.y >= failed.end_y() && at.end_y() <= help.y);
+        let said = v.tree.get::<Spoken<Button>>(button).unwrap().said();
+        assert_eq!(said.name, v.word("logs.view"));
+        assert_eq!(said.help, v.word("power.title"));
+        for locale in ["en", "ko"] {
+            s.locale = locale.into();
+            let out = send(s, v, Message::Press("power.logs"));
+            let [Effect::Tool("logs", Value::Str(words))] = &out[..] else {
+                panic!()
+            };
+            assert_eq!(words.as_str(), Some("power action"));
+        }
+    })
+}
+fn map_of(s: &str) -> Map {
+    car_machine::json::from_str(s)
+        .unwrap()
+        .into_object()
+        .unwrap()
+}

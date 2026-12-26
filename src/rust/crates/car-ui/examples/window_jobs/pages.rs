@@ -272,6 +272,7 @@ impl Pages {
             tree: build.tree,
             size: (pixels(1000.0), pixels(420.0)),
             named: build.named,
+            boxes: vec![],
             veil: None,
         })
     }

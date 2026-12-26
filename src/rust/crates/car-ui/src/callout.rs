@@ -1,6 +1,5 @@
-//! SoftCallout and the shared SoftReveal entrance and departure.
+//! SoftCallout. A note that comes into view fades in with the tree (`tree::arrive`).
 use crate::{
-    clock::{Clock, Glide, TRANSITION},
     controls::{
         exact,
         words::{Margin, Words},
@@ -13,29 +12,8 @@ use crate::{
 use car_brand::checkbox::LAYOUT;
 use car_platform::ui::{Colour, Rect, text::Align};
 
-pub struct Reveal(Glide<f32>);
-impl Default for Reveal {
-    fn default() -> Self {
-        Self(Glide::at(1.))
-    }
-}
-impl Reveal {
-    /// A part built with the page starts fully visible. Call after layout for
-    /// a part appearing later, or before removing it for a departure.
-    pub fn enter(&mut self, clock: &Clock) {
-        self.0.jump(0.);
-        self.0.go(clock, 1., TRANSITION)
-    }
-    pub fn leave(&mut self, _clock: &Clock) {
-        self.0.jump(0.)
-    }
-    pub fn opacity(&self, clock: &Clock) -> f32 {
-        self.0.value(clock)
-    }
-}
 pub struct Callout {
     words: Words,
-    pub reveal: Reveal,
     pub current_width: f32,
     pub mirrored: bool,
 }
@@ -117,13 +95,15 @@ impl Callout {
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             words: Words::new(text, Role::Body, Align::Start, Margin::Kept),
-            reveal: Reveal::default(),
             current_width: 0.,
             mirrored: false,
         }
     }
 }
 impl Widget for Callout {
+    fn arrives(&self) -> bool {
+        true
+    }
     fn name(&self) -> &str {
         self.words.text()
     }
@@ -172,38 +152,37 @@ impl Widget for Callout {
             (r.h - 2. * y).max(0.),
         ));
         let c = |t| w.skin.colour(t);
-        w.painter.faded(self.reveal.opacity(w.clock), |p| {
-            w.skin.body(
-                p,
-                r,
-                Body {
-                    corner: Corner::Control,
-                    fill: self.ground(w.skin).unwrap(),
-                    edge: if w.skin.theme().is_contrast() {
-                        c(Token::Line)
-                    } else {
-                        Colour::default()
-                    },
-                    depth: None,
+        let p = w.painter;
+        w.skin.body(
+            p,
+            r,
+            Body {
+                corner: Corner::Control,
+                fill: self.ground(w.skin).unwrap(),
+                edge: if w.skin.theme().is_contrast() {
+                    c(Token::Line)
+                } else {
+                    Colour::default()
                 },
-            );
-            p.fill_circle(circle.centre(), badge / 2., c(Token::Accent));
-            Words::new("i", Role::Heading, Align::Centre, Margin::None).draw_line(
-                w,
-                circle,
-                Role::Heading,
-                c(Token::OnAccent),
-            );
-            let m = Measuring {
-                measure: w.setter,
-                scale: s,
-                text: w.text,
-            };
-            self.lines(&m, text.w)
-                .as_ref()
-                .unwrap_or(&self.words)
-                .draw_down(w, text, c(Token::Ink));
-        });
+                depth: None,
+            },
+        );
+        p.fill_circle(circle.centre(), badge / 2., c(Token::Accent));
+        Words::new("i", Role::Heading, Align::Centre, Margin::None).draw_line(
+            w,
+            circle,
+            Role::Heading,
+            c(Token::OnAccent),
+        );
+        let m = Measuring {
+            measure: w.setter,
+            scale: s,
+            text: w.text,
+        };
+        self.lines(&m, text.w)
+            .as_ref()
+            .unwrap_or(&self.words)
+            .draw_down(w, text, c(Token::Ink));
     }
 }
 /// SoftThumb. An already decoded image, at its own pixel size in a well.
@@ -264,7 +243,7 @@ mod tests {
     #[test]
     fn the_thumbnail_is_not_rescaled_or_stretched() {
         use crate::{
-            clock::Motion,
+            clock::{Clock, Motion},
             layout::Flow,
             theme::{Appearance, Design, Theme},
         };
@@ -309,27 +288,17 @@ mod tests {
         }
     }
     #[test]
-    fn badge_gap_and_reveal() {
-        // SoftCallout.cs:40-41,126-129 and SoftDepth.cs:1034-1040.
+    fn badge_gap_and_width() {
+        // SoftCallout.cs:40-41,126-129.
         for s in [1., 1.25, 1.5, 2., 2.5] {
             assert_eq!(
                 dimensions(s),
                 [12., 10., 18., 12. + 18. + 10., 12.].map(|d| exact(d, s))
             );
         }
-        let clock = Clock::new(crate::clock::Motion::All);
-        let mut c = Callout::new("Message");
-        assert_eq!(c.reveal.opacity(&clock), 1.);
-        c.reveal.enter(&clock);
-        assert_eq!(c.reveal.opacity(&clock), 0.);
-        clock.tick(TRANSITION);
-        assert_eq!(c.reveal.opacity(&clock), 1.);
+        let c = Callout::new("Message");
         // SoftCallout.cs:72-76, SettingsPage.cs:1201-1212.
         assert_eq!(c.preferred(0., 1.), 460.);
         assert_eq!(c.preferred(240., 1.), 240.);
-        c.reveal.leave(&clock);
-        assert_eq!(c.reveal.opacity(&clock), 0.);
-        clock.tick(TRANSITION * 2);
-        assert_eq!(c.reveal.opacity(&clock), 0.);
     }
 }

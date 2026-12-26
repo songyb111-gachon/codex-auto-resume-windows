@@ -28,6 +28,13 @@ impl View<'_> {
         self.nodes.stops.push(id);
         id
     }
+    /// LogsButton: whose a View logs... is, for a screen reader.
+    pub fn describe(&mut self, id: NodeId, of: &str) {
+        self.tree.change::<Spoken<Button>>(id, |b| {
+            b.0.describe(of);
+            None
+        })
+    }
     /// A button SetBusy names, which waits for the action in flight.
     pub fn enable(&mut self, id: NodeId, enabled: bool) {
         let ability = if !enabled {
@@ -55,6 +62,9 @@ impl View<'_> {
             .change::<Spoken<Button>>(id, |b| b.0.set_ability(self.clock, ability));
     }
     pub fn tip(&mut self, id: NodeId, text: String, auto_pop: Duration) {
+        if let Some(tip) = self.nodes.tips.get_mut(&id) {
+            return tip.reword(text);
+        }
         let mut tip = Tip::new(text, auto_pop);
         if self.nodes.hover.is_some_and(|(n, _)| n == id) {
             tip.enter(self.clock, car_ui::tip::DELAY)

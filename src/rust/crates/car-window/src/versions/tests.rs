@@ -143,8 +143,14 @@ fn picker_and_confirmation() {
         assert!(fake.listed.borrow().is_empty());
         let mut issues = checks(&d, setter, skin);
         h.step(&mut picker, &mut d, 0, None, None);
+        let waits = |p: &Versions, d: &Dialog| {
+            let list = p.picker.as_ref().unwrap().table.get(d);
+            (list.wait.waiting(), list.rows().len())
+        };
+        assert_eq!(waits(&picker, &d), (true, 0), "bars while GitHub is asked");
         fake.end(0, LISTED);
         h.step(&mut picker, &mut d, 1, None, None);
+        assert_eq!(waits(&picker, &d), (false, 13));
         issues.extend(checks(&d, setter, skin));
         let table = &picker.picker.as_ref().unwrap().table;
         issues.extend(audit_list(&d, table, &h.input.clock));
@@ -545,4 +551,81 @@ fn handover_failure_timeout_and_shutdown_each_have_one_ending() {
         assert_eq!(h.out.len(), 1 + usize::from(refresh));
         assert!(!p.reopen() && !take_close());
     }
+}
+
+// tests/test_gui_versions.py: WindowTests.
+#[test]
+fn a_refused_row_stays_in_the_list_quietly_and_each_chip_has_its_tone() {
+    use car_ui::theme::Token;
+    let fake = Fake::default();
+    let mut h = Harness::default();
+    let mut p = fake.new_picker("en");
+    let mut d = build(&mut p);
+    h.step(&mut p, &mut d, 0, None, None);
+    fake.end(0, LISTED);
+    h.step(&mut p, &mut d, 10, None, None);
+    let rows = p.picker.as_ref().unwrap().table.get(&d).rows();
+    let lines: Vec<_> = LISTED.lines().collect();
+    for (row, line) in rows.iter().zip(&lines) {
+        let refused = line.contains(" refused ");
+        let tone = if line.contains(" installed ") {
+            Token::Accent
+        } else if refused {
+            Token::Paused
+        } else if line.contains("prerelease") {
+            Token::Warning
+        } else {
+            Token::Success
+        };
+        assert_eq!((row.quiet, row.chip), (refused, Some(tone)), "{line}");
+    }
+    assert_eq!(rows.len(), 13);
+}
+
+#[test]
+fn the_list_never_scrolls_sideways_however_narrow_windows_makes_the_dialog() {
+    use car_platform::ui::{Drawing, frame::Bounds, text::Reading};
+    use car_ui::list::providers::Providers;
+    let fake = Fake::default();
+    let mut h = Harness::default();
+    let mut p = fake.new_picker("en");
+    let mut d = build(&mut p);
+    h.step(&mut p, &mut d, 0, None, None);
+    fake.end(0, LISTED);
+    h.step(&mut p, &mut d, 10, None, None);
+    let id = p.picker.as_ref().unwrap().table.id;
+    let heads = |d: &mut Dialog, width: f32| {
+        // As Windows leaves a dialog on a screen too small for it: the list has what is left.
+        d.tree
+            .set_style(id, Style::default().least(width, 0.).widest(width));
+        let measuring = Drawing::new().unwrap();
+        let setter = Typesetter::new(&measuring, "en", Reading::LeftToRight);
+        d.tree
+            .arrange(d.room, crate::page::measure(&setter, d.room));
+        let list = d.tree.pixels(id);
+        let mut providers = Providers::default();
+        let (nodes, _) = providers.read(&d.tree, &h.input.clock, "", None, d.room.flow);
+        let mut heads = vec![];
+        for n in &nodes {
+            if let Some((_, Part::Heading(_))) = providers.target(n.key) {
+                heads.push(n.at)
+            }
+        }
+        assert_eq!(heads.len(), 4);
+        assert!(
+            heads[0].x == list.x && heads[3].right() <= list.right(),
+            "{width}"
+        );
+        heads.iter().map(|h| h.w).collect::<Vec<_>>()
+    };
+    let wide = heads(&mut d, 700.);
+    assert!(wide.iter().all(|w| *w >= 48));
+    // Narrower than four columns at their least: what it means gives way first, and then all of them.
+    let tight = heads(&mut d, 182.);
+    assert!(
+        tight[..3] == [tight[0]; 3] && tight[0] > tight[3] && tight[3] >= 24,
+        "{tight:?}"
+    );
+    let least = heads(&mut d, 100.);
+    assert!(least.iter().all(|w| *w > 0 && *w < 48), "{least:?}");
 }

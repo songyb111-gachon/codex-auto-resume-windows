@@ -24,6 +24,9 @@ pub(crate) struct Popup {
     closed: Option<u8>,
 }
 impl Widget for Popup {
+    fn apart(&self) -> bool {
+        !self.external
+    }
     fn overhang(&self) -> f32 {
         self.reach
     }
@@ -375,6 +378,21 @@ fn branches_follow_the_record() {
     assert_eq!(items.len(), 10);
     assert!(items[0].children[4].is_rule() && !items[0].children[5].enabled);
     assert!(items[3].children[3].marked);
+    // tests/test_gui_once_words.py: none added yet, the menu offers to, last, after the conversation's message.
+    let mut plain = r.clone();
+    plain.insert("once_words".into(), false.into());
+    let items = entries(&w, &plain, &mut vec![]);
+    let last: Vec<_> = items
+        .iter()
+        .rev()
+        .take(2)
+        .map(|i| i.label.clone())
+        .collect();
+    assert_eq!(items.len(), 9);
+    assert_eq!(
+        last,
+        [w.s("menu.once_words_add"), w.s("menu.conversation_message")]
+    );
     assert_eq!(items[7].label, w.s("menu.conversation_message"));
     assert_eq!(actions.last(), Some(&Action::Remove));
 }

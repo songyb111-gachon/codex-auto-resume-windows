@@ -169,6 +169,9 @@ pub struct Layer(
     Rc<std::cell::Cell<Option<(u8, i32)>>>,
 );
 impl Widget for Layer {
+    fn apart(&self) -> bool {
+        true
+    }
     fn overhang(&self) -> f32 {
         if self.0.borrow().is_some() { 4096. } else { 0. }
     }

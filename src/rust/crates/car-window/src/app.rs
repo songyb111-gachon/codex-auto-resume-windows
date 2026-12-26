@@ -86,7 +86,7 @@ fn open(
         Preferences::read(root, &request, monitor, &WinRegistry::current_user())
     };
     let factor = prefs.text.factor();
-    let dpi = Dpi::new((monitor.dpi.dots() as f32 * factor).round() as u32);
+    let dpi = drawn_at(monitor.dpi, factor);
     let mut at = opening(monitor.work, dpi, &request);
     let (client, mut probe) = match sample {
         Some((client, p)) => {
@@ -101,7 +101,7 @@ fn open(
             (client, None)
         }
     };
-    let (mut data, drawing, locale, rx) = initial_data(&client)?;
+    let (mut data, drawing, locale, rx) = initial_data(&client, Duration::from_secs(5))?;
     let flow = Flow::of(&locale);
     let reading = if flow == Flow::RightToLeft {
         Reading::RightToLeft
@@ -589,11 +589,6 @@ fn open(
         surface.contents(&mut s, &data);
         let visible = first || window.seen();
         repaint |= s.damage(visible);
-        let tip_wait = s.shell.nodes.deadline(&s.clock);
-        if tip_wait == Some(Duration::ZERO) {
-            s.shell.tree.change_all(Change::Look);
-            repaint = true;
-        }
         let held = {
             let Scene { shell, clock, .. } = &mut *s;
             busy_hold.follow(shell, clock, data.busy.waiting())
@@ -611,6 +606,7 @@ fn open(
         } else {
             floats.hide()
         }
+        let tip_wait = floats.tips(&window, &surface, &drawing, &mut s, visible)?;
         let shown = if visible && repaint {
             repaint = false;
             Some(surface.paint(&mut canvas, &mut s)?)

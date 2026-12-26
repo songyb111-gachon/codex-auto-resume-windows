@@ -51,18 +51,23 @@ pub enum Route {
     Region,
 }
 
+/// Its own rounded corners, and the snap layouts over a maximise button.
+pub fn windows_11() -> bool {
+    static WINDOWS_11: OnceLock<bool> = OnceLock::new();
+    *WINDOWS_11.get_or_init(|| {
+        crate::measurehands::windows_build()
+            .and_then(|version| {
+                let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
+                Some((parts.next()??, parts.nth(1)??))
+            })
+            .is_some_and(|(major, build)| major >= 10 && build >= 22000)
+    })
+}
+
 impl Room {
     /// What Windows says now; `wanted` is the product's own switch.
     pub fn now(wanted: bool) -> Room {
-        static WINDOWS_11: OnceLock<bool> = OnceLock::new();
-        let windows11 = *WINDOWS_11.get_or_init(|| {
-            crate::measurehands::windows_build()
-                .and_then(|version| {
-                    let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
-                    Some((parts.next()??, parts.nth(1)??))
-                })
-                .is_some_and(|(major, build)| major >= 10 && build >= 22000)
-        });
+        let windows11 = windows_11();
         let mut contrast = HIGHCONTRASTW {
             cbSize: size_of::<HIGHCONTRASTW>() as u32,
             ..Default::default()

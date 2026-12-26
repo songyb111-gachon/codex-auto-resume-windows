@@ -187,3 +187,70 @@ fn an_arc_is_the_part_of_the_circle_it_says() {
     assert!((to.x - 10.0).abs() < 1e-5 && to.y.abs() < 1e-5);
     assert_eq!(arc(Point::new(0.0, 0.0), 10.0, 0.0, 360.0).pieces.len(), 4);
 }
+
+// tests/test_gui_v0623_days.py, PressAndLightTests.
+#[test]
+fn a_ring_spreads_and_fades_in_nine_tenths_of_a_second() {
+    assert_eq!(ring_at(0.0), (0.0, 0.65));
+    let mut before = ring_at(0.0);
+    for at in [225.0, 450.0, 675.0, 899.0] {
+        let now = ring_at(at);
+        assert!(now.0 > before.0 && now.1 < before.1, "{at}");
+        before = now;
+    }
+    let (out, opacity) = ring_at(450.0);
+    assert!(out > 0.5 && opacity > 0.0 && opacity < 0.65);
+    assert!(before.0 > 0.99 && before.1 < 0.01);
+    assert_eq!(ring_at(900.0), (0.0, 0.0));
+}
+
+#[test]
+fn the_light_keeps_its_colour_while_it_is_swept() {
+    use car_platform::ui::{
+        Drawing,
+        painter::{Bitmap, Ground},
+        text::{Reading, Typesetter},
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let skin = crate::paint::Skin::new(&drawing, theme);
+    // One that is out does not breathe: what changes is the sweep.
+    let clock = Clock::new(Motion::All);
+    let mut light = Light::new("", State::Paused);
+    let picture = |light: &Light| {
+        let mut bitmap = Bitmap::new(&drawing, 60, 60, 1., Ground::Opaque).unwrap();
+        bitmap
+            .draw(|painter| {
+                let ground = skin.colour(crate::theme::Token::Card);
+                painter.clear(ground);
+                let with = Paint {
+                    painter,
+                    skin: &skin,
+                    setter: &setter,
+                    clock: &clock,
+                    flow: crate::layout::Flow::LeftToRight,
+                    text: Default::default(),
+                    ground,
+                };
+                light.paint(&with, Rect::new(0., 0., 60., 60.))
+            })
+            .unwrap();
+        bitmap.pixels().unwrap()
+    };
+    let rest = picture(&light);
+    light.sweep(&clock);
+    clock.tick(ms(400));
+    let swept = picture(&light);
+    assert!(rest != swept && light.sweeps(&clock));
+    assert_eq!(light.state(), State::Paused);
+    let dot = dot() as usize - 1;
+    for y in 30 - dot..30 + dot {
+        for x in 30 - dot..30 + dot {
+            if (x as f32 + 0.5 - 30.).hypot(y as f32 + 0.5 - 30.) < dot as f32 - 0.5 {
+                let at = (y * 60 + x) * 4;
+                assert_eq!(rest[at..at + 4], swept[at..at + 4], "{x} {y}");
+            }
+        }
+    }
+}

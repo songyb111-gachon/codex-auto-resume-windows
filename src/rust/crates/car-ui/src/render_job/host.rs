@@ -19,7 +19,7 @@ use car_platform::ui::text::{Extent, Fit, Setting, Style, Typesetter};
 use car_platform::ui::{Drawing, Pixels, to_pixels};
 use serde_json::json;
 
-use super::window::{Look, picture, setter};
+use super::window::{Look, Part, picture, setter};
 use super::{Json, because, grown};
 use crate::clock::Clock;
 use crate::layout::{Flow, Measuring};
@@ -528,6 +528,7 @@ impl<S: Surface> Drawn<S> {
         self.surface.face(&mut plan.laid, hover, pressed, &clock)?;
         plan.laid.tree.settle(&clock);
         let bytes = picture(
+            Part::Whole,
             &self.drawing,
             &mut plan.laid.tree,
             plan.size,

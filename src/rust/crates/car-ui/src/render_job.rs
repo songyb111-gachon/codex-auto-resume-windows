@@ -160,6 +160,7 @@ mod tests {
             (Ground::Clear, [0; 4]),
         ] {
             let bytes = window::picture(
+                window::Part::Whole,
                 &drawing,
                 &mut Tree::new(Style::default(), None),
                 (3, 2),
