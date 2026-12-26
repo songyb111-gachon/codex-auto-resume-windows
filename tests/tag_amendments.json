@@ -677,10 +677,11 @@
       "class": "S",
       "decision": "repository-shape",
       "commits": [
-        "b7edb2d51"
+        "b7edb2d51",
+        "cb264c5ef"
       ],
-      "sha256": "f7c5028ea5963d66fc926d933284aa65d641775df187a6fc706e1b26107e389d",
-      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs)",
+      "sha256": "b216c9ce2624c736a9fbdf9b07a90ad458162ccc35a05833827163d6f0944904",
+      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs), and so do the three manifests of the Rust windows, host and setup program that took the C# ones' place (v0.6.29)",
       "moved": "Checks source references against the same named tests, outside generated build output. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_reproducible.py": {
