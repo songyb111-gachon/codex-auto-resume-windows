@@ -2,7 +2,7 @@
 mod hidden;
 use crate::{
     audit::contrast,
-    clock::{BREATH, Clock, Motion, Pace, Quiet},
+    clock::{Clock, Motion, Pace},
     paint::{Skin, shape::outline},
     theme::{Day, Theme, Token},
     tree::Paint,
@@ -433,49 +433,6 @@ impl Icons {
             self.0 = day;
         }
         Some(())
-    }
-}
-
-/// Share one ambient sample between the day, its hint and the mark.
-/// The shell already wakes each second for data and date changes.
-#[derive(Default)]
-pub(crate) struct Ambient {
-    held: bool,
-    due: Option<std::time::Duration>,
-}
-impl Ambient {
-    pub(crate) fn follow(
-        &mut self,
-        clock: &Clock,
-        mut quiet: Quiet,
-        active: bool,
-        read: impl FnOnce() -> bool,
-    ) -> Quiet {
-        use std::time::Duration;
-        let was = self.held;
-        if !active || Motion::of(quiet) != Motion::All {
-            self.due = None;
-            self.held = false;
-        } else if self.due.is_none_or(|due| clock.now() >= due) {
-            self.held = read();
-            self.due = Some(
-                clock.now()
-                    + if self.held {
-                        Duration::from_secs(1)
-                    } else {
-                        BREATH
-                    },
-            );
-        }
-        quiet.locked |= self.held;
-        if was || self.held {
-            let next = Motion::of(quiet);
-            clock.set_motion(next);
-            if next == Motion::All && active {
-                clock.ask(Pace::Breath)
-            }
-        }
-        quiet
     }
 }
 

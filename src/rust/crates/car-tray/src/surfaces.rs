@@ -35,6 +35,8 @@ pub trait Popup {
     fn attention(&self) -> bool;
     fn open(&mut self, why: Open, anchor: Option<Pixels>) -> Drawn<()>;
     fn hide(&mut self);
+    /// What the person had pressed in it before the icon was pressed. It comes first, as it was first.
+    fn settle(&mut self, clock: &Clock, icon: &Icon);
     fn strings(&mut self, c: &Content);
     fn snapshot(&mut self, view: &Value);
     fn settings(&mut self, settings: &Value);
@@ -205,7 +207,11 @@ impl Host {
             return;
         }
         // Saver can change between the second tick and a click.
+        if let Some(icon) = &self.icon {
+            icon.ask_again()
+        }
         self.motion();
+        self.settle();
         let (Some(icon), Some(factory)) = (&mut self.icon, &self.factory) else {
             return;
         };
@@ -214,6 +220,8 @@ impl Host {
                 factory.popup(&icon.content, self.actions.clone())
             })
         });
+        let shown =
+            |p: &Option<Box<dyn Popup>>| p.as_ref().is_some_and(|p| p.visible() || p.pending());
         if !matches!(result, Ok(Ok(()))) {
             self.views.broken = true;
             self.views.popup = None;
@@ -221,12 +229,17 @@ impl Host {
                 .log
                 .write("tray popup unavailable (RuntimeError)");
         } else if why != Open::Double {
-            self.views.want_seen = icon.unseen()
-                && self
-                    .views
-                    .popup
-                    .as_ref()
-                    .is_some_and(|p| p.visible() || p.pending());
+            // Seen once it stands on the screen; the click that closes it has seen it there.
+            self.views.want_seen = icon.unseen() && shown(&self.views.popup);
+            if icon.unseen() && !self.views.want_seen {
+                self.actions.post(Action::FailureSeen);
+                icon.refresh(self.views.attention())
+            }
+        }
+    }
+    fn settle(&mut self) {
+        if let (Some(p), Some(icon)) = (&mut self.views.popup, &self.icon) {
+            let _ = catch(|| p.settle(&self.clock, icon));
         }
     }
     fn act(&mut self, id: u32) {
@@ -245,6 +258,7 @@ impl Host {
         }) {
             self.act(id)
         }
+        self.settle();
         self.views.hide();
         let Some(icon) = &self.icon else { return };
         let view = icon.shown();
@@ -305,6 +319,7 @@ impl Host {
             Input::Restart => {
                 self.tip = None;
                 self.native = None;
+                self.settle();
                 self.views.hide();
                 if let Some(icon) = &mut self.icon {
                     icon.add()

@@ -84,7 +84,7 @@ impl Native {
             },
         )
     }
-    fn start(
+    pub(crate) fn start(
         track: impl FnOnce(&Tracking) -> Option<u32> + Send + 'static,
         wake: impl FnOnce() + Send + 'static,
     ) -> Option<Self> {
@@ -98,6 +98,10 @@ impl Native {
         })
         .ok()?;
         Some(Self { reply, tracker })
+    }
+    /// Whether the person went to another program's window to close it.
+    pub fn left(&self) -> bool {
+        self.tracker.left()
     }
     pub fn poll(&self) -> Option<Option<u32>> {
         match self.reply.try_recv() {
@@ -267,6 +271,10 @@ impl MenuWindow {
         for page in &mut self.pages {
             page.picture = None
         }
+    }
+    #[cfg(test)]
+    pub(crate) fn press_for_tests(&self, keys: impl IntoIterator<Item = Input>) {
+        self.pages[0].layer.events.borrow_mut().extend(keys)
     }
     pub fn visible(&self) -> bool {
         self.pages[0].menu.is_open()

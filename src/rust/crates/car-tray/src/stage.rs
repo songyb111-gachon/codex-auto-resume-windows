@@ -34,7 +34,7 @@ pub mod desktop {
 pub mod presence {
     use super::*;
     thread_local! {pub static SAVER:Cell<Option<bool>>=const{Cell::new(None)};}
-    pub fn battery_saver() -> bool {
+    pub fn still() -> bool {
         SAVER.get().unwrap_or(false)
     }
 }
