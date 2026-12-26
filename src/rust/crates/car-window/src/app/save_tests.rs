@@ -52,3 +52,30 @@ fn save_is_made_at_rest_and_follows_the_unsaved_edits() {
         assert_eq!(look(s, 1), of(Weight::Primary));
     })
 }
+
+#[test]
+fn a_window_built_anew_keeps_the_caret_in_its_number() {
+    use car_ui::controls::number::Number;
+    with_settings_scene(|surface, s, d| {
+        d.section = "advanced".into();
+        ready(surface, s, d);
+        let place = |s: &mut super::super::Scene, to: Option<usize>| {
+            let mut found = vec![];
+            for &(key, id) in &s.shell.nodes.named {
+                s.shell.tree.change::<Number>(id, |n| {
+                    if let Some(to) = to {
+                        n.editor().select(to, to)
+                    }
+                    found.push((key, n.editor().selection().caret));
+                    None
+                });
+            }
+            found
+        };
+        let before = place(s, Some(1));
+        assert!(!before.is_empty() && before.iter().all(|&(_, at)| at == 1));
+        let hero = s.hero.clone();
+        surface.rebuild(s, d, hero);
+        assert_eq!(place(s, None), before);
+    })
+}

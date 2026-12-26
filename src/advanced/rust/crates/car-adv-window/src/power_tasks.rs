@@ -111,7 +111,9 @@ impl Features {
             line(v, panel, last, Token::Secondary)
         }
         let draft = &self.draft;
-        for (i, t) in running(m).enumerate() {
+        let ids = running(m).map(|t| get(t, "thread_id").to_owned());
+        let seats = c.seats("task.pick.", ids);
+        for (t, i) in running(m).zip(seats) {
             let slot = c.bind(slot("task.pick.", i), get(t, "thread_id"));
             let check = Check::new(
                 self.task_name(m, t),

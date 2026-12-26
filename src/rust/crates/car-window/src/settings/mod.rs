@@ -463,7 +463,9 @@ impl Page for Settings {
     fn update(&mut self, v: &mut View<'_>) {
         self.sync(v.data);
         if self.rebuild || self.section != v.data.section {
+            let places = crate::page::Places::read(v.tree, v.nodes);
             self.layout(v);
+            places.give(v.tree, v.nodes);
         }
         if self.preview_changed
             && self.section == "continuation"

@@ -1,4 +1,4 @@
-use crate::{frame::*, keep_on::button, model::*, page::Features};
+use crate::{figures::Numbers, frame::*, keep_on::button, model::*, page::Features};
 use car_machine::json::{Map, Value};
 use car_platform::ui::desktop::{Native, Picked};
 use car_ui::{layout::Edges, theme::Token, tree::NodeId};
@@ -12,72 +12,6 @@ pub struct Analytics {
     open: HashSet<String>,
     told: String,
     days: Option<i32>,
-}
-pub(crate) struct Numbers {
-    decimal: String,
-    separator: String,
-    groups: Vec<usize>,
-}
-impl Numbers {
-    fn for_locale(locale: Option<&str>) -> Self {
-        let (decimal, separator, groups) = car_platform::ui::popup::number_symbols(locale);
-        Self {
-            decimal,
-            separator,
-            groups,
-        }
-    }
-    pub fn user() -> Self {
-        Self::for_locale(None)
-    }
-    pub fn count(&self, n: i64) -> String {
-        let digits = n.unsigned_abs().to_string();
-        let mut end = digits.len();
-        let mut parts = Vec::new();
-        let mut width = 0;
-        for &size in &self.groups {
-            if size != 0 {
-                width = size
-            }
-            while width > 0 && end > width {
-                parts.push(&digits[end - width..end]);
-                end -= width;
-                if size != 0 {
-                    break;
-                }
-            }
-        }
-        parts.push(&digits[..end]);
-        parts.reverse();
-        let mut text = parts.join(&self.separator);
-        if n < 0 {
-            text.insert(0, '-')
-        }
-        text
-    }
-    fn share(&self, n: f64) -> String {
-        let rounded = (n * 10.).round() / 10.;
-        if rounded == 0. {
-            "0".into()
-        } else {
-            rounded.to_string().replace('.', &self.decimal)
-        }
-    }
-}
-#[test]
-fn regression_analytics_uses_windows_number_symbols() {
-    let de = Numbers::for_locale(Some("de-DE"));
-    assert_eq!(
-        (de.count(1234), de.share(1.5)),
-        ("1.234".into(), "1,5".into())
-    );
-    let india = Numbers {
-        decimal: ".".into(),
-        separator: ",".into(),
-        groups: vec![3, 2, 0],
-    };
-    assert_eq!(india.count(123456789), "12,34,56,789");
-    assert_eq!(india.share(2.), "2");
 }
 fn left(used: f64) -> f64 {
     if used >= 100. {
@@ -182,7 +116,9 @@ impl Features {
         if yes(m, "behind") {
             line(v, panel, c.w("analytics.behind"), Token::Secondary);
         }
-        for (i, r) in maps(m, "projects").enumerate() {
+        let ids = maps(m, "projects").map(|r| get(r, "key").to_owned());
+        let seats = c.seats("project.", ids);
+        for (r, i) in maps(m, "projects").zip(seats) {
             let slot = c.bind(slot("project.", i), get(r, "key"));
             let label = text(r, "label").map_or_else(|| c.w("analytics.other"), String::from);
             line(v, panel, c.tokens(&numbers, &label, r), Token::Ink);

@@ -18,6 +18,9 @@ use std::collections::VecDeque;
 
 mod changes;
 
+/// The page's own Find. The editor's has the command's name, and each answer goes to the one that asked.
+pub const FIND: Key = "reset.conversations";
+
 pub fn create() -> Box<dyn Page> {
     let mut f = Box::<Features>::default();
     f.remote.private_copy = Some(car_platform::ui::clipboard::put_private);
@@ -56,6 +59,12 @@ pub(crate) struct Features {
     need: Option<String>,
     confirm: Option<Confirmation>,
     action: Option<(Key, Map)>,
+    /// The ticks an action has stood while the window waits for none.
+    untaken: u8,
+    /// What the page as it stands says of the snapshot.
+    seen: Vec<String>,
+    /// The capability whose Find is out. It is no part of the chain: the page goes on reading.
+    finding: Option<String>,
     reconnecting: bool,
 }
 impl Features {
@@ -73,17 +82,37 @@ impl Features {
             self.again = true
         }
     }
+    pub fn find_conversation(&mut self, out: &mut Vec<Effect>) {
+        if self.finding.replace(self.c.open.clone()).is_none()
+            && let Effect::Call(_, request, work) =
+                call("advanced-conversations", Map::new(), false)
+        {
+            out.push(Effect::Call(FIND, request, work))
+        }
+    }
+    /// The host drops an action that meets another one's. No answer comes for it, so the page lets go of it: at the
+    /// second tick, as one asked for in this turn is not with the host yet.
+    fn let_go(&mut self, out: &mut Vec<Effect>) {
+        self.untaken = if self.action.is_some() {
+            self.untaken + 1
+        } else {
+            0
+        };
+        if self.untaken > 1 {
+            self.untaken = 0;
+            self.action = None;
+            self.confirm = None;
+            self.refresh(out);
+            out.push(Effect::Rebuild)
+        }
+    }
     fn poll_accounts(&mut self, now: f64, out: &mut Vec<Effect>) {
         if !due(now, self.accounts.next, 2.) || self.reading.is_some() {
             return;
         }
         self.accounts.next = now + 2.;
-        if let Some(m) = self.c.saved() {
-            if crate::accounts::poll(m) {
-                self.card_read("advanced-accounts", Map::new(), out)
-            } else if car_window::display::number(m, "read_next_at") > now - 2. {
-                out.push(Effect::Rebuild)
-            }
+        if self.c.saved().is_some_and(crate::accounts::poll) {
+            self.card_read("advanced-accounts", Map::new(), out)
         }
         if self
             .c
@@ -117,6 +146,7 @@ impl Features {
                 || matches!(*key, "report.login" | "report.word")
         });
         self.draft.reset_power();
+        self.fields.close_list();
         self.c.select(id);
         self.prune_secrets();
         self.scroll_top = true;
@@ -212,6 +242,7 @@ impl Features {
             tag = crate::remote::COPY;
             *k = tag;
         }
+        self.untaken = 0;
         self.action = Some((tag, retained));
         out.push(request);
     }
@@ -233,6 +264,14 @@ impl Features {
             return;
         }
         if cmd == "advanced-feed-refresh" {
+            return;
+        }
+        if cmd == FIND {
+            if self.finding.take().as_ref() == Some(&self.c.open) && !self.hidden {
+                let sheet = crate::find::Sheet::find(&self.c, &crate::schedule::result(a));
+                out.push(sheet.ask(&self.c, "reset.find"));
+                self.draft.find = Some(sheet);
+            }
             return;
         }
         let reconnected =
@@ -284,15 +323,6 @@ impl Features {
         self.reading = None;
         if let Some(s) = &self.shared {
             s.borrow_mut().adopt(cmd, &r, d)
-        }
-        if cmd == "advanced-conversations" {
-            if self.owner == self.c.open {
-                let sheet = crate::find::Sheet::find(&self.c, &r);
-                out.push(sheet.ask(&self.c, "reset.find"));
-                self.draft.find = Some(sheet);
-            }
-            self.next(d, out);
-            return;
         }
         if cmd == "advanced-power-tasks" && car_window::display::object(&r, "armed").is_some() {
             self.draft.reset_power();
@@ -381,7 +411,7 @@ impl Features {
 }
 impl Page for Features {
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
-        use car_ui::access::Act;
+        use car_ui::{access::Act, list::providers::Part};
         match m {
             Message::Access(crate::frame::LIST, act) if !v.data.busy.waiting() => {
                 self.list_access(act, None, v, out)
@@ -392,11 +422,16 @@ impl Page for Features {
             Message::Access(k, a @ (Act::Write(_) | Act::ShowText(..) | Act::SelectText(_))) => {
                 self.edit_access(k, a, v)
             }
+            Message::Access(k, act) if crate::open_list::is(v, k) => {
+                self.pick_access(k, act, None, v, out)
+            }
+            Message::Virtual(k, act, Part::Choice(i)) => self.pick_access(k, act, Some(i), v, out),
             _ => self.receive(m, v.data, out),
         }
     }
     fn hidden(&mut self) {
         self.hidden = true;
+        self.fields.leave();
         self.prune_secrets();
     }
     fn render(
@@ -439,10 +474,13 @@ impl Page for Features {
         self.fields.reset();
         v.plug.adopt_catalog(v.locale, &self.c.words);
         self.build_frame(v);
+        self.fields.reopen(v);
+        self.seen = self.seen(v.data);
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.sync_fields(v);
         self.update_frame(v);
+        self.fields.place_list(v);
         self.reset_update(v)
     }
     fn input(
@@ -497,6 +535,7 @@ impl Page for Features {
             return;
         }
         if matches!(m, Message::Tick) && !d.busy.waiting() {
+            self.let_go(out);
             self.poll_report(d.now, out);
             if self.action.is_none() && self.confirm.is_none() && self.question.is_none() {
                 self.hourly(d.now, out);
@@ -516,16 +555,7 @@ impl Page for Features {
                 self.revision = d.snapshot_revision;
                 self.counts(out);
                 self.refresh(out);
-                if matches!(
-                    self.c.open.as_str(),
-                    "send_now"
-                        | "power_after_tasks"
-                        | "window_anchor"
-                        | "crash_restart"
-                        | "headless_run"
-                        | "compact_continue"
-                        | "model_fallback"
-                ) {
+                if self.seen != self.seen(d) {
                     out.push(Effect::Rebuild)
                 }
             }

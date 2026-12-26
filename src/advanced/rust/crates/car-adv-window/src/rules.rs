@@ -70,7 +70,9 @@ impl Features {
             if count == 0 {
                 line(v, group_id, c.w("rules.none"), Token::Secondary);
             }
-            for (i, r) in maps(data, "rules").enumerate() {
+            let rules = maps(data, "rules").map(|r| int(r, "rule").to_string());
+            let seats = c.seats("remove.", rules);
+            for (r, i) in maps(data, "rules").zip(seats) {
                 let slot = c.bind(slot("remove.", i), int(r, "rule"));
                 let status = match (
                     r.get("status_from").and_then(numeric),
