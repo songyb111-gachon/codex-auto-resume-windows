@@ -207,6 +207,20 @@ pub fn editor(
     tree.change::<Number>(id, |n| route(n.editor()));
     taken
 }
+fn typed_count(s: &str) -> Value {
+    let digits: String = s
+        .chars()
+        .map(|c| {
+            car_machine::pytext::decimal_value(c)
+                .and_then(|n| char::from_digit(n, 10))
+                .unwrap_or(c)
+        })
+        .collect();
+    digits
+        .parse::<i64>()
+        .map_or_else(|_| Value::from(s), Value::from)
+}
+
 impl Settings {
     pub fn access(&mut self, k: Key, a: Act, d: &Data, out: &mut Vec<Effect>) {
         match a {
@@ -244,16 +258,13 @@ impl Settings {
                 if let Some(f) = self.model.field(name)
                     && text(f, "type") == Some("integer")
                 {
-                    let b = bounds(f);
                     let value = match a {
-                        Act::Set(value) => Some(value.round() as i64),
-                        Act::Write(s) => s.parse().ok(),
-                        _ => None,
+                        Act::Set(value) => typed_count(&value.to_string()),
+                        Act::Write(s) => typed_count(&s),
+                        _ => return,
                     };
-                    if let Some(value) = value {
-                        self.model.set(name, Value::from(b.kept(value)));
-                        self.rebuild = true
-                    }
+                    self.model.set(name, value);
+                    self.rebuild = true
                 }
             }
             Act::Open | Act::Close | Act::Choose | Act::Press => self.input.access.push((k, a)),
@@ -448,14 +459,9 @@ impl Settings {
                     c.commit(&mut self.model);
                     c.schedule(&self.model, out)
                 }
-            } else if let Some(n) = self.rows.names.get(k)
-                && let Some(f) = self.model.field(n)
-            {
-                let b = bounds(f);
+            } else if let Some(n) = self.rows.names.get(k) {
                 v.tree.change::<Number>(id, |spin| {
-                    let now = spin.now();
-                    self.model
-                        .set(n, spin.editor().number(now, b.least, b.most).into());
+                    self.model.set(n, typed_count(spin.editor().value()));
                     None
                 });
             }

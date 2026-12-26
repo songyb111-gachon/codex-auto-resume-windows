@@ -35,6 +35,8 @@ mod held_tests;
 mod homes;
 #[cfg(test)]
 mod homes_tests;
+#[cfg(test)]
+mod hunt;
 mod input;
 #[cfg(test)]
 mod interaction;
@@ -116,21 +118,35 @@ struct Settings {
     saving: Option<save::Saving>,
     restoring: bool,
     confirming_restore: bool,
-    reload: Option<Vec<Value>>,
+    reload: Option<(Vec<Value>, u64)>,
+    changed_reason: bool,
     rendered: Option<(Key, String)>,
     face: Option<(Id, bool)>,
     appearing: std::time::Duration,
 }
 impl Settings {
     fn sync(&mut self, d: &Data) {
+        if self
+            .reload
+            .as_ref()
+            .is_some_and(|(_, generation)| *generation == d.settings_generation)
+        {
+            return;
+        }
         if self.reload.is_some() && !d.loading(Read::Settings) && d.settings_failed {
+            // Defaults already took effect. Never edit the pre-restore model after a failed read.
+            self.rebuild |= self.ready;
+            self.ready = false;
             self.restoring = false;
-            self.reload = None;
+            return;
         }
         if (!self.ready || self.reload.is_some())
             && !d.loading(Read::Settings)
             && let (Some(schema), Some(settings)) = (
-                self.reload.as_ref().or(d.schema.as_ref()),
+                self.reload
+                    .as_ref()
+                    .map(|(schema, _)| schema)
+                    .or(d.schema.as_ref()),
                 d.settings.as_ref(),
             )
         {
@@ -160,7 +176,16 @@ impl Settings {
         if let Some(current) = &d.observed
             && self.model.observed.as_ref() != Some(current)
         {
-            self.model.observe(current);
+            let before = self.model.values.clone();
+            if self
+                .model
+                .observe(current, self.saving.as_ref().map(|s| &s.values))
+            {
+                self.rebuild = true;
+                if let Some(c) = &mut self.continuation {
+                    c.observe(&before, &self.model);
+                }
+            }
         }
         if self.revision != Some(d.snapshot_revision) {
             self.revision = Some(d.snapshot_revision);
@@ -383,6 +408,7 @@ impl Settings {
         };
         match k {
             continuation::REASON => {
+                self.changed_reason |= c.reason != *value;
                 c.switch(value);
                 self.rebuild = true
             }
@@ -426,7 +452,10 @@ impl Settings {
         match k {
             "save" | "startup.read" | "startup" => self.saved(k, &a, d, out),
             "defaults" | "restore.describe" => self.restored(k, &a, d, out),
-            "power-arm" | "power-disarm" => self.power.finish(&w, &a, out),
+            "power-arm" | "power-disarm" => {
+                self.power.finish(&w, &a, out);
+                self.card = true;
+            }
             "power-action" => {
                 self.power.reread(&a);
                 self.card = true
@@ -513,7 +542,10 @@ impl Page for Settings {
     fn update(&mut self, v: &mut View<'_>) {
         self.sync(v.data);
         if self.rebuild || self.section != v.data.section {
-            let places = crate::page::Places::read(v.tree, v.nodes);
+            let mut places = crate::page::Places::read(v.tree, v.nodes);
+            if std::mem::take(&mut self.changed_reason) {
+                places.forget(LOCAL);
+            }
             self.layout(v);
             places.give(v.tree, v.nodes);
         } else if self.card {
@@ -538,6 +570,11 @@ impl Page for Settings {
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
         self.sync(d);
+        if self.restoring
+            && matches!(m, Message::Press(k) | Message::Access(k, _) if k != power::SWITCH)
+        {
+            return;
+        }
         if let Some(c) = &mut self.continuation
             && c.pending
         {
@@ -643,7 +680,7 @@ impl Page for Settings {
         v: &mut View<'_>,
         out: &mut Vec<Effect>,
     ) -> bool {
-        self.route(e, k, v, out)
+        (!self.restoring || k == Some(power::SWITCH)) && self.route(e, k, v, out)
     }
     fn render(
         &mut self,

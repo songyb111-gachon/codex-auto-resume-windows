@@ -10,7 +10,7 @@
 //! Codex's queue; only then is its lock let go. Whatever goes wrong with another home costs that home alone.
 
 use car_machine::json::{Map, Str, Value};
-use car_machine::vocab_gen::domain_states::WATCHED;
+use car_machine::vocab_gen::domain_states::{OBSERVING, WATCHED};
 use car_policy::settings::homes as configured;
 use std::rc::Rc;
 
@@ -101,6 +101,9 @@ pub struct Homes {
     pub states: Vec<(String, &'static str)>,
     tried: Vec<(String, f64)>,
     swept: bool,
+    // Remember configured homes even where the Codex database could not be opened.
+    previous: Vec<(String, Str)>,
+    removed: std::collections::BTreeSet<String>,
     exe: Option<String>,
 }
 
@@ -186,6 +189,16 @@ impl Homes {
         let os = app.path_os();
         let written = |path: &str| configured::as_written(&*os, &Str::from(path));
         let named: Vec<Str> = wanted.iter().map(|(_, (path, _))| written(path)).collect();
+        for (key, path) in &self.previous {
+            if find(&wanted, key).is_none() && !named.contains(path) {
+                self.removed.insert(key.clone());
+            }
+        }
+        self.previous = wanted
+            .iter()
+            .zip(&named)
+            .map(|((key, _), path)| (key.clone(), path.clone()))
+            .collect();
         if !self.swept {
             let orphans: Vec<String> = store
                 .home_keys()?
@@ -200,11 +213,27 @@ impl Homes {
                 })
             {
                 self.swept = true;
-                for key in orphans {
-                    let at = app.now();
-                    store.cancel_home(&key, at, REMOVED)?;
-                }
+                self.removed.extend(orphans);
             }
+        }
+        // A withdrawal under Pause may have just put a queued item back in waiting.
+        // Drain before any engine can be reactivated. An error leaves the key for retry.
+        for run in &self.runs {
+            if run.retiring
+                || (find(&wanted, &run.key).is_none() && !named.contains(&written(&run.path)))
+            {
+                self.removed.insert(run.key.clone());
+            }
+        }
+        while let Some(key) = self.removed.first() {
+            let cancelled = store.cancel_home(key, app.now(), REMOVED)?;
+            if self.runs.iter().any(|r| &r.key == key && !r.retiring) {
+                app.info(&format!(
+                    "a Codex home was removed from Settings; {cancelled} waiting recover{} cancelled, and it is watched until what was sent there settles",
+                    if cancelled == 1 { "y" } else { "ies" }
+                ));
+            }
+            self.removed.pop_first();
         }
         let mut index = 0;
         while index < self.runs.len() {
@@ -218,23 +247,23 @@ impl Homes {
             if !present && !run.retiring {
                 run.retiring = true;
                 run.engine.set_retiring(true);
-                let at = app.now();
-                let cancelled = store.cancel_home(&key, at, REMOVED)?;
-                app.info(&format!(
-                    "a Codex home was removed from Settings; {cancelled} waiting recover{} cancelled, and it is watched until what was sent there settles",
-                    if cancelled == 1 { "y" } else { "ies" }
-                ));
             } else if present && run.retiring {
                 run.retiring = false;
                 run.engine.set_retiring(false);
             }
             if run.retiring {
-                let watched: Vec<String> = WATCHED.iter().map(|each| (*each).to_owned()).collect();
+                let watched: Vec<String> = WATCHED
+                    .iter()
+                    .chain(OBSERVING)
+                    .map(|each| (*each).to_owned())
+                    .collect();
                 let mut in_flight = false;
                 for row in store.records_in(&watched, Some(&key))? {
                     let state = row.get("state").cloned().unwrap_or(Value::Null);
                     let queue = row.get("queue_id").cloned().unwrap_or(Value::Null);
-                    if car_store::machine::may_be_queued(&state, &queue)? {
+                    if OBSERVING.iter().any(|s| car_machine::pyval::is(&state, s))
+                        || car_store::machine::may_be_queued(&state, &queue)?
+                    {
                         in_flight = true;
                         break;
                     }

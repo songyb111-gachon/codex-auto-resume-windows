@@ -328,7 +328,8 @@ fn spin(tree: &mut Tree, p: Id, name: String, value: i64, max: i64, step: i64, w
                 most: max,
                 step,
             },
-        ),
+        )
+        .validate_on_save(car_machine::pytext::decimal_value),
     )
 }
 #[derive(Default)]
@@ -487,15 +488,15 @@ impl Settings {
             }
         } else if let Some(own) = &mut self.own {
             let mut values = vec![];
+            own.invalid_number = None;
             for &id in &ids {
                 d.tree.change::<Number>(id, |spin| {
-                    let now = spin.now();
-                    let max = if matches!(own.input, InputValue::Time(..)) {
-                        99
+                    let raw = spin.editor().value();
+                    if let Ok(n) = raw.parse::<i64>() {
+                        values.push(n);
                     } else {
-                        999999999
-                    };
-                    values.push(spin.editor().number(now, 0, max));
+                        own.invalid_number = Some(raw.to_owned());
+                    }
                     None
                 });
             }

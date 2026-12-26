@@ -413,7 +413,7 @@ pub fn load(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
 
 /// `kept(path)`: what a save keeps - never the defaults for a file it cannot read.
 pub fn kept(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    read(os, path)
+    reading::read_open(os, path, true, |p| car_machine::pyfile::open(p)).map(|(values, _)| values)
 }
 
 /// The bytes `save` writes for a complete settings dict: with config_version, indent 2, keys sorted, UTF-8.

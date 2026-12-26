@@ -156,9 +156,13 @@ impl Health {
         let target = Path::new(&self.status_file);
         if !statusfile::wanted(values) {
             if self.writing != Some(false) {
-                self.writing = Some(false);
                 if statusfile::remove(os, target).map_err(failed)? {
+                    self.writing = Some(false);
                     log("status file removed: its setting is off");
+                } else if std::fs::symlink_metadata(target)
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                {
+                    self.writing = Some(false);
                 }
             }
             return Ok(());

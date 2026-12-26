@@ -109,6 +109,12 @@ impl Number {
         }
     }
 
+    /// Settings validate typed values at Save. Only the arrows apply the limits.
+    pub fn validate_on_save(mut self, digit: fn(char) -> Option<u32>) -> Self {
+        self.editor.decimal = Some(digit);
+        self
+    }
+
     pub fn editor(&mut self) -> &mut Editor {
         &mut self.editor
     }
@@ -314,7 +320,10 @@ impl Control for Number {
                     self.editor.focus(at.clock, false);
                 }
                 let n = self.draft();
-                if self.editor.value() != self.now.to_string() {
+                if self.editor.value() != self.now.to_string()
+                    && (self.editor.decimal.is_none()
+                        || self.editor.value().parse::<i64>() == Ok(n))
+                {
                     self.editor.load(&n.to_string());
                     change = Some(Change::Look);
                     event = (n != self.now).then_some(Set(n));

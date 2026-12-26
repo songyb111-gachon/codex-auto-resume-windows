@@ -41,12 +41,13 @@ pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
 
 /// Keep the stamp and bytes of one open file together, including at startup.
 pub fn read_stamped(os: &dyn Os, path: &Path) -> Result<(Map, Stamp), SettingsError> {
-    read_open(os, path, |path| car_machine::pyfile::open(path))
+    read_open(os, path, false, |path| car_machine::pyfile::open(path))
 }
 
-fn read_open(
+pub(super) fn read_open(
     os: &dyn Os,
     path: &Path,
+    editing: bool,
     open: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
 ) -> Result<(Map, Stamp), SettingsError> {
     if stamp(path)?.is_none() {
@@ -89,6 +90,16 @@ fn read_open(
             });
         }
     };
+    if editing
+        && let Value::Object(map) = &raw
+        && let Some(Value::Int(v)) = map.get("config_version")
+        && !v.to_string().starts_with('-')
+        && v.as_i64().is_none_or(|n| n > CONFIG_VERSION)
+    {
+        return Err(SettingsError::refused(
+            "the settings file is from a newer version".to_owned(),
+        ));
+    }
     let values = coerce(os, &Value::Object(migrate(&raw)));
     Ok((values, stamp))
 }
@@ -145,7 +156,7 @@ mod read_tests {
         let old = root.join("original");
         std::fs::write(&path, br#"{"recover_timeout":true}"#).unwrap();
         let before = std::fs::metadata(&path).unwrap();
-        let (values, stamp) = read_open(&Plain, &path, |path| {
+        let (values, stamp) = read_open(&Plain, &path, false, |path| {
             let opened = std::fs::File::open(path)?;
             std::fs::rename(path, &old)?;
             std::fs::write(path, br#"{"recover_timeout":false}"#)?;
@@ -175,7 +186,7 @@ mod read_tests {
         let path =
             std::env::temp_dir().join(format!("car-v0629-fixr4-read-{}.json", std::process::id()));
         std::fs::write(&path, "{}").unwrap();
-        let answer = read_open(&Plain, &path, |path| {
+        let answer = read_open(&Plain, &path, false, |path| {
             let mut data = br#"{"observe_only":false}"#.to_vec();
             data.resize(MAX_SETTINGS_BYTES as usize + 1, b' ');
             std::fs::write(path, data)?;

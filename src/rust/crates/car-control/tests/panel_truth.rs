@@ -3,6 +3,7 @@
 //! is pending. Each over a scratch installation (twin_common) through the server's own loop.
 
 mod twin_common;
+use std::fs;
 
 use std::os::windows::fs::OpenOptionsExt;
 
@@ -270,4 +271,115 @@ fn a_rust_installation_waits_for_its_host_and_no_python() {
     std::fs::create_dir_all(host.parent().unwrap()).unwrap();
     std::fs::write(&host, "").unwrap();
     assert_eq!(start_timeout(&home, None), WATCHER_START_TIMEOUT);
+}
+
+#[test]
+fn a_clock_rollback_cannot_hide_an_arming_from_off() {
+    let m = made("rollback");
+    let path = armed(&m);
+    let future = fs::read_to_string(&path)
+        .unwrap()
+        .replace(&NOW.to_string(), &(NOW + 600.).to_string());
+    fs::write(path, future).unwrap();
+    assert_eq!(m.control.read_power_action_at(NOW + 600.).unwrap().0, "ok");
+    let (said, _, refused) = call(&m, "turn_off_power_action", "{}");
+    assert!(!refused, "{said}");
+    let (_, doc) = m.control.read_power_action_at(NOW + 600.).unwrap();
+    assert_eq!(field(&doc, "armed"), &Value::Null);
+}
+
+#[test]
+fn a_locked_arming_is_not_reported_as_off() {
+    let m = made("power-locked");
+    let path = armed(&m);
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path)
+        .unwrap();
+    assert!(m.control.power_options().is_err());
+    drop(held);
+    assert!(m.control.power_options().is_ok());
+}
+
+#[test]
+fn no_pending_limit_can_be_cut_out_of_the_batch() {
+    let m = made("power-full");
+    records(&m, 257, 257);
+    let choice = car_machine::json::from_str(
+        r#"{"action":"shut_down","after":"all_recovered","repeat":"once","grace_minutes":5}"#,
+    )
+    .unwrap();
+    m.host
+        .allow_power
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        m.control
+            .arm_power_action(&choice, "dashboard", false)
+            .is_err()
+    );
+    assert!(!std::path::Path::new(&m.control.paths.power_action_file).exists());
+}
+
+#[test]
+fn a_first_limit_after_a_day_does_not_revive_once() {
+    use car_policy::settings::poweraction::{Facts, LAPSE_SECONDS, decide};
+    let m = made("power-lapse");
+    armed(&m);
+    let mut facts = Facts::new(Value::Float(NOW + LAPSE_SECONDS + 2.));
+    facts.read = "ok".into();
+    facts.document = m.control.read_power_action().unwrap().1;
+    for delta in [1., -1.] {
+        let at = NOW + LAPSE_SECONDS + delta;
+        facts.rows = vec![car_machine::json::from_str(&format!(
+            r#"{{"state":"waiting_reset","category":"usage_limit","detected_at":{at},"interruption_id":"sample"}}"#
+        )).unwrap()];
+        assert_eq!(
+            decide(&facts).unwrap().word,
+            if delta > 0. {
+                Some("lapsed")
+            } else {
+                Some("recovery_open")
+            }
+        );
+    }
+}
+
+#[test]
+fn a_limit_detected_during_the_power_check_is_a_member() {
+    let m = made("power-overlap");
+    m.host
+        .allow_power
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    let choice = car_machine::json::from_str(
+        r#"{"action":"shut_down","after":"all_recovered","repeat":"once","grace_minutes":5}"#,
+    )
+    .unwrap();
+    m.control
+        .arm_power_action(&choice, "dashboard", false)
+        .unwrap();
+    let (_, doc) = m.control.read_power_action().unwrap();
+    let row = car_machine::json::from_str(&format!(
+        r#"{{"category":"usage_limit","detected_at":{},"interruption_id":"sample"}}"#,
+        NOW + 1.
+    ))
+    .unwrap();
+    assert!(car_policy::settings::poweraction::is_member(&row, field(&doc, "armed")).unwrap());
+}
+
+#[test]
+fn a_clock_rollback_does_not_discard_the_stop_button() {
+    let m = made("power-stop-rollback");
+    let path = armed(&m);
+    let future = fs::read_to_string(&path)
+        .unwrap()
+        .replace(&NOW.to_string(), &(NOW + 600.).to_string());
+    fs::write(path, future).unwrap();
+    let nonce = Value::from("a".repeat(car_machine::domain::ids::POWER_NONCE_LENGTH));
+    assert_eq!(
+        m.control.stop_power_countdown(&nonce, "card").unwrap(),
+        "stopped"
+    );
+    let (_, doc) = m.control.read_power_action_at(NOW + 600.).unwrap();
+    assert_eq!(field(field(&doc, "armed"), "stop_at"), &Value::Float(NOW));
 }

@@ -41,32 +41,14 @@ pub fn stamp(seconds: f64) -> String {
     )
 }
 
-/// `_SET_ASIDE_NAME.fullmatch(name)`: `settings.unreadable-<8 digits>T<6 digits>Z[-<digits>].json`.
+/// Restore and uninstall recognize exactly the same timestamps and collision suffixes.
 fn parsed(name: &str) -> Option<(String, u64)> {
     let rest = name.strip_prefix(SET_ASIDE_PREFIX)?.strip_suffix(".json")?;
-    let (when, number) = match rest.split_once('-') {
-        Some((when, number)) => (when, Some(number)),
-        None => (rest, None),
-    };
-    let bytes = when.as_bytes();
-    let shaped = bytes.len() == 16
-        && bytes[8] == b'T'
-        && bytes[15] == b'Z'
-        && bytes[..8].iter().all(|b| b.is_ascii_digit())
-        && bytes[9..15].iter().all(|b| b.is_ascii_digit());
-    if !shaped {
+    if !car_config::paths::settings_backup(rest) {
         return None;
     }
-    let number = match number {
-        None => 0,
-        Some(digits) => {
-            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            digits.parse().unwrap_or(u64::MAX)
-        }
-    };
-    Some((when.to_owned(), number))
+    let (stamp, n) = rest.split_once('-').unwrap_or((rest, "0"));
+    Some((stamp.to_owned(), n.parse().ok()?))
 }
 
 fn is_link(path: &Path) -> bool {
@@ -75,7 +57,7 @@ fn is_link(path: &Path) -> bool {
 
 /// `_prune_set_aside(folder, made)`: delete all but the newest `SET_ASIDE_KEEP` copies, oldest first; the copy
 /// just made is always one of those kept.
-fn prune(folder: &Path, made: &Path) {
+pub(crate) fn prune(folder: &Path, made: &Path) {
     let mut found: Vec<(String, u64, PathBuf)> = Vec::new();
     let Ok(listing) = std::fs::read_dir(folder) else {
         return;
@@ -105,7 +87,7 @@ fn refused() -> SettingsError {
     SettingsError::Refused("the settings file could not be set aside; nothing was written".into())
 }
 
-/// `set_aside(path)`: the settings file renamed to `settings.unreadable-<UTC time>.json` beside it: its new path,
+/// `set_aside(path)`: the settings file copied to `settings.unreadable-<UTC time>.json` beside it: its new path,
 /// or None when there is no file (a link is never followed).
 pub fn set_aside(
     host: &dyn Host,
@@ -116,6 +98,7 @@ pub fn set_aside(
     if !path.is_file() || os.is_symlink(path) {
         return Ok(None);
     }
+    let mut source = host.open_file(path).map_err(|_| refused())?;
     let when = stamp(now);
     for number in 0..100 {
         let suffix = if number > 0 {
@@ -127,9 +110,16 @@ pub fn set_aside(
         if aside.exists() {
             continue;
         }
-        match host.rename(path, &aside) {
-            Ok(()) => {
-                prune(path.parent().unwrap_or(Path::new(".")), &aside);
+        match host.create_file(&aside) {
+            Ok(mut file) => {
+                if std::io::copy(&mut source, &mut file)
+                    .and_then(|_| file.sync_all())
+                    .is_err()
+                {
+                    drop(file);
+                    let _ = std::fs::remove_file(&aside);
+                    return Err(refused());
+                }
                 return Ok(Some(aside));
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,

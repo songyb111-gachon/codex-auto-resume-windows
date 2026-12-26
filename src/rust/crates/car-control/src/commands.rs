@@ -40,6 +40,20 @@ pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
         Command::StateAccess => Reply::named("result", control.state_access()),
         Command::HostApp => Reply::named("result", control.host_app()?),
         Command::Dashboard => dashboard(control)?,
+        Command::Update
+            if payload.contains_key("codex_homes")
+                && payload.contains_key("expected_codex_homes") =>
+        {
+            let mut changes = payload.clone();
+            let expected = changes.shift_remove("expected_codex_homes");
+            let saved = control.edit_settings(|stored| {
+                if !matches!(stored, Value::Object(map) if map.get("codex_homes") == expected.as_ref()) {
+                    return Err(Failure::Control(ControlError::new("the list of Codex homes changed; try again", "state_busy")));
+                }
+                Ok(Value::Object(changes))
+            })?;
+            Reply::named("settings", Value::Object(saved))
+        }
         Command::Update => Reply::named(
             "settings",
             Value::Object(control.update_settings(&Value::Object(payload.clone()))?),

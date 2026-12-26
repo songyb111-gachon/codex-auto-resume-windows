@@ -228,24 +228,30 @@ impl Model {
                 .collect(),
         )
     }
-    pub fn observe(&mut self, current: &Map) {
-        if self.observed.as_ref() == Some(current) {
-            return;
-        }
+    pub fn observe(&mut self, current: &Map, saving: Option<&Map>) -> bool {
         self.observed = Some(current.clone());
-        let key = "panel_theme";
-        if self.values.get(key) == self.baseline.get(key)
-            && let Some(stored) = text(current, key)
-            && self
-                .field(key)
-                .is_some_and(|f| list(f, "choices").contains(&stored))
-        {
-            self.baseline.insert(key.into(), stored.into());
-            self.values.insert(key.into(), stored.into());
-        }
         self.note = ["interface_language", "theme", "design"]
             .iter()
             .any(|k| current.contains_key(*k) && self.baseline.get(*k) != current.get(*k));
+        let schema: Vec<_> = self.schema.values().cloned().collect();
+        let latest = Self::load(&schema, current);
+        let mut changed = false;
+        for (key, value) in latest.values {
+            if !current.contains_key(&key)
+                || saving.is_some_and(|sent| sent.contains_key(&key))
+                || self.baseline.get(&key) == Some(&value)
+            {
+                continue;
+            }
+            // A simultaneous local edit wins in the editor. Diff it against what
+            // is on disk now, even if the person changes it back before Save.
+            if self.values.get(&key) == self.baseline.get(&key) {
+                self.values.insert(key.clone(), value.clone());
+                changed = true;
+            }
+            self.baseline.insert(key, value);
+        }
+        changed
     }
     pub fn language(&self, w: &Words<'_>) -> String {
         match self.get("interface_language") {

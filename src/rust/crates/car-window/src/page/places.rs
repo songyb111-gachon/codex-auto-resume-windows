@@ -25,6 +25,9 @@ fn at<T>(tree: &mut Tree, id: NodeId, with: impl FnOnce(&mut Editor) -> T) -> Op
     got
 }
 impl Places {
+    pub fn forget(&mut self, key: Key) {
+        self.0.retain(|(name, _)| *name != key);
+    }
     pub fn read(tree: &mut Tree, nodes: &Nodes) -> Self {
         Self(
             nodes

@@ -18,6 +18,8 @@ use car_policy::settings::os::Os;
 use car_store::open::{AdapterError, Windows};
 
 pub struct Scratch {
+    pub allow_power: std::sync::atomic::AtomicBool,
+    power_checked: std::sync::atomic::AtomicBool,
     inner: SystemHost,
     codex: String,
     registry: Mutex<FakeRegistry>,
@@ -61,8 +63,23 @@ impl Windows for Scratch {
 }
 
 impl Host for Scratch {
+    fn power_available(&self, _: &str) -> Result<(bool, Option<String>), Raised> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let allowed = self.allow_power.load(Relaxed);
+        self.power_checked.store(allowed, Relaxed);
+        Ok((allowed, None))
+    }
     fn now(&self) -> f64 {
+        // An enabled availability probe spans two seconds in this scratch world.
         1_790_000_000.0
+            + if self
+                .power_checked
+                .load(std::sync::atomic::Ordering::Relaxed)
+            {
+                2.
+            } else {
+                0.
+            }
     }
     fn os(&self) -> Arc<dyn Os + Send + Sync> {
         self.inner.os()
@@ -208,6 +225,8 @@ pub fn made_with(name: &str, plug: Guarded) -> Made {
     let os = car_config::Os::here(false, Arc::new(Probe));
     let paths = car_config::Paths::new(Some(&text), &text, &no_env, os).expect("scratch paths");
     let host = Arc::new(Scratch {
+        allow_power: Default::default(),
+        power_checked: Default::default(),
         inner: SystemHost::new(&text),
         codex: folder.join("codex").to_string_lossy().into_owned(),
         registry: Mutex::new(FakeRegistry::new()),

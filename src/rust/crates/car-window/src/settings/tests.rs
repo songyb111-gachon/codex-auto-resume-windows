@@ -482,7 +482,7 @@ fn homes_write_only_extras_and_suggestions_are_immediate() {
     let rename = send(&mut s, &d, yes_to("homes.alias"));
     assert_eq!(
         sent(&rename, "update"),
-        r#"{"codex_homes":[{"path":"C:/ExampleUser/Other","alias":"Second"}]}"#
+        r#"{"codex_homes":[{"path":"C:/ExampleUser/Other","alias":"Second"}],"expected_codex_homes":[{"path":"C:/ExampleUser/Other","alias":"First"}]}"#
     );
     assert!(send(&mut s, &d, yes_to("homes.alias")).is_empty());
     let done = send(&mut s, &d, Message::Reply("homes.write", golden("update")));
@@ -493,7 +493,7 @@ fn homes_write_only_extras_and_suggestions_are_immediate() {
             &send(&mut s, &d, Message::Press("homes.remove.0")),
             "update"
         ),
-        r#"{"codex_homes":[]}"#
+        r#"{"codex_homes":[],"expected_codex_homes":[{"path":"C:/ExampleUser/Other","alias":"Second"}]}"#
     );
     assert!(matches!(
         send(&mut s, &d, Message::Press("homes.suggest.add")).as_slice(),

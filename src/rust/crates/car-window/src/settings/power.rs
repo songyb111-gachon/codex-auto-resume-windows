@@ -125,7 +125,7 @@ impl Power {
         object(&self.view, "armed").is_some()
     }
     fn editable(&self) -> bool {
-        self.options.is_some() && !self.managed && !self.upgrade
+        !yes(&self.view, "unreadable") && self.options.is_some() && !self.managed && !self.upgrade
     }
     pub fn can_switch(&self) -> bool {
         self.editable() && (self.armed() || !self.blocked && !self.offered.is_empty())
@@ -168,7 +168,11 @@ impl Power {
                 w.s(&format!("power.state.{what}.{action}"))
             }
         } else {
-            w.s("power.state.off")
+            w.s(if yes(&self.view, "unreadable") {
+                "pending.unavailable"
+            } else {
+                "power.state.off"
+            })
         };
         let wait = if self.managed {
             w.s("power.managed")
@@ -377,7 +381,14 @@ impl Power {
     }
     pub fn finish(&mut self, w: &Words<'_>, a: &Answer, out: &mut Vec<Effect>) {
         prompts::report(w.locale, a, out);
-        if ok(a).is_none() {
+        if let Some(result) = ok(a).and_then(|m| object(m, "result")) {
+            if result.contains_key("armed") {
+                self.view = result.clone();
+            } else if result.contains_key("changed") {
+                self.view.clear();
+            }
+            self.offer();
+        } else {
             self.pending = None
         }
         self.reading = true;

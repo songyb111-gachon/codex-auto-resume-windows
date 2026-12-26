@@ -214,6 +214,17 @@ impl Control {
             return Ok(());
         };
         let os = self.host.os();
+        // A pure removal does not require the remaining drives to be connected.
+        if let Value::Array(left) = written
+            && let Some(Value::Array(before)) =
+                settings::kept(&*os, &self.settings_path())?.get(homes::FIELD)
+            && left.len() < before.len()
+        {
+            let mut old = before.iter();
+            if left.iter().all(|entry| old.any(|item| item == entry)) {
+                return Ok(());
+            }
+        }
         let default_home = Str::from(self.host.codex_home());
         let identity = |path: &Str| -> Option<Value> {
             let text = path.as_str()?;
@@ -335,6 +346,7 @@ impl Control {
         };
         let _whole = settings::hold(&path).map_err(refused)?;
         // The Codex homes are where to watch, not a preference: Restore defaults keeps them.
+        let mut backup = None;
         let kept = match settings::kept(&*os, &path) {
             Ok(found) => {
                 let mut keep = Map::new();
@@ -355,7 +367,7 @@ impl Control {
             }
             Err(SettingsError::Unreadable { .. }) => {
                 // A file it cannot read at all is the one way out of a save it refuses: kept beside it first.
-                crate::aside::set_aside(&*self.host, &*os, &path, self.host.now())
+                backup = crate::aside::set_aside(&*self.host, &*os, &path, self.host.now())
                     .map_err(refused)?;
                 Map::new()
             }
@@ -366,6 +378,9 @@ impl Control {
             values.insert(name, value);
         }
         let saved = settings::save(&*os, &path, &Value::Object(values)).map_err(refused)?;
+        if let (Some(folder), Some(made)) = (path.parent(), backup) {
+            crate::aside::prune(folder, &made);
+        }
         let saved = managed::clamp(&saved, &self.managed());
         self.observe_only(&saved)?;
         Ok(saved)

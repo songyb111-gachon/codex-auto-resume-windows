@@ -190,6 +190,7 @@ pub struct Own {
     pub title: String,
     pub hint: String,
     pub input: InputValue,
+    pub invalid_number: Option<String>,
     pub refused: bool,
     pub checking: bool,
     /// Use was pressed, and it is not asked for yet: an answer of a dialog that was closed is still to come.
@@ -203,6 +204,7 @@ impl Own {
             name: name.into(),
             title: field_name(w, name),
             hint: hint(w, c, &m.language(w)),
+            invalid_number: None,
             input: InputValue::read(c, m.get(name)),
             refused: false,
             checking: false,
@@ -219,7 +221,13 @@ impl Own {
             "check-setting",
             encode(&body([
                 ("name", self.name.clone().into()),
-                ("value", self.input.compose().into()),
+                (
+                    "value",
+                    self.invalid_number
+                        .clone()
+                        .unwrap_or_else(|| self.input.compose())
+                        .into(),
+                ),
             ])),
             // DashboardData.CallAsync: asked whatever else is in flight.
             Work::Beside,

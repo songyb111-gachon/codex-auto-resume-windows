@@ -527,16 +527,25 @@ pub fn decide(facts: &Facts) -> Py<Decision> {
         return decide_tasks(facts);
     }
     let batch = members(&facts.rows, &armed)?;
-    if batch.is_empty() {
-        let lapsed = pyval::is(item(&armed, "repeat")?, "once")
-            && cmp(
-                number(&facts.now)?,
-                plus(item(&armed, "armed_at")?, LAPSE_SECONDS)?,
-            )
-            .is_some_and(|order| order.is_gt());
-        if lapsed {
-            return decision(END, Some("lapsed"), false);
+    if pyval::is(item(&armed, "repeat")?, "once") {
+        let deadline = plus(item(&armed, "armed_at")?, LAPSE_SECONDS)?;
+        if cmp(number(&facts.now)?, deadline).is_some_and(|order| order.is_gt()) {
+            let mut timely = false;
+            for row in &batch {
+                let detected = pyval::get(row, "detected_at")?;
+                if !time(detected)
+                    || cmp(number(detected)?, deadline).is_some_and(|order| order.is_le())
+                {
+                    timely = true;
+                    break;
+                }
+            }
+            if !timely {
+                return decision(END, Some("lapsed"), false);
+            }
         }
+    }
+    if batch.is_empty() {
         return decision(WAIT, Some("no_batch"), saw);
     }
     let followed = |row: &Value| states::still_followed(row, &facts.now, &facts.follow_window);

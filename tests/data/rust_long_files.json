@@ -70,7 +70,7 @@
   "src/rust/crates/car-surface/src/notify.rs": 1144,
   "src/rust/crates/car-surface/src/popup/model.rs": 1221,
   "src/rust/crates/car-watcher/src/afterwork.rs": 738,
-  "src/rust/crates/car-watcher/src/app.rs": 932,
+  "src/rust/crates/car-watcher/src/app.rs": 931,
   "src/rust/crates/car-watcher/src/checkup.rs": 1131,
   "src/rust/crates/car-watcher/src/join/maker.rs": 797,
   "src/rust/crates/car-watcher/src/launcher.rs": 770,

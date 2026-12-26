@@ -203,3 +203,280 @@ fn quiet_hours_saved_after_start_are_read_before_the_first_tick() {
         },
     );
 }
+
+#[test]
+fn rediscovery_reads_the_policy_before_building() {
+    use car_machine::json::{Map, Value};
+    use car_policy::plug::Guarded;
+    use car_policy::settings::managed::Managed;
+    use car_store::session::Store;
+    use car_watcher::app::{App, EngineMaker};
+    use car_watcher::fail::{Failed, Res};
+    use car_watcher::watchloop::TickEngine;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::sync::Arc;
+    let test = "rediscovery_reads_the_policy_before_building";
+    use car_watcher::watchloop::World;
+    struct Retry(Rc<RefCell<Vec<Map>>>);
+    impl EngineMaker for Retry {
+        fn engine(
+            &mut self,
+            _: &Rc<Store>,
+            values: &Map,
+            _: &Managed,
+            _: Arc<Guarded>,
+        ) -> Res<Box<dyn TickEngine>> {
+            self.0.borrow_mut().push(values.clone());
+            Err(Failed::new("Unavailable", "retry"))
+        }
+    }
+    let attempts = Rc::new(RefCell::new(vec![]));
+    let Some(start) = r7_tick::isolated::start(test, Box::new(Retry(attempts.clone()))) else {
+        return;
+    };
+    let mut app = App::new(start);
+    let (store, _) = app.open_store().unwrap();
+    assert!(app.engine(&store).is_err());
+    std::fs::write(
+        app.paths.path(car_config::Which::SettingsFile),
+        r#"{"quiet_hours_start":"00:00","quiet_hours_end":"23:59","observe_only":true}"#,
+    )
+    .unwrap();
+    assert!(app.engine(&store).is_err());
+    assert_eq!(attempts.borrow()[1]["observe_only"], Value::Bool(true));
+    assert_eq!(
+        attempts.borrow()[1]["quiet_hours_start"],
+        Value::from("00:00")
+    );
+}
+
+#[test]
+fn status_off_retries_after_a_sharing_violation() {
+    use car_machine::json::Value;
+    use car_policy::settings::statusfile;
+    use car_watcher::app::{App, EngineMaker};
+    use car_watcher::health::{Health, OwnProcess};
+    use car_watcher::watchloop::World;
+    use std::os::windows::fs::OpenOptionsExt;
+    struct Stub;
+    impl OwnProcess for Stub {
+        fn memory(&self) -> Option<(u64, u64)> {
+            None
+        }
+        fn sign_in(&self) -> Option<String> {
+            None
+        }
+        fn booted_at(&self) -> Option<f64> {
+            None
+        }
+    }
+    impl EngineMaker for Stub {
+        fn engine(
+            &mut self,
+            _: &std::rc::Rc<car_store::session::Store>,
+            _: &car_machine::json::Map,
+            _: &car_policy::settings::managed::Managed,
+            _: std::sync::Arc<car_policy::plug::Guarded>,
+        ) -> car_watcher::fail::Res<Box<dyn car_watcher::watchloop::TickEngine>> {
+            unreachable!()
+        }
+    }
+    let Some(start) = r7_tick::isolated::start(
+        "status_off_retries_after_a_sharing_violation",
+        Box::new(Stub),
+    ) else {
+        return;
+    };
+    let mut app = App::new(start);
+    let (store, _) = app.open_store().unwrap();
+    let path = app
+        .paths
+        .path(car_config::Which::StateDir)
+        .join("status.json");
+    std::fs::write(&path, format!(r#"{{"format":"{}"}}"#, statusfile::FORMAT)).unwrap();
+    let mut health = Health::new(
+        &path.to_string_lossy(),
+        "0",
+        Box::new(Stub),
+        Box::new(|| 0.),
+    );
+    let mut off = || {
+        health
+            .status(&store, &Value::Null, true, "", &*app.os(), &|_| {})
+            .unwrap()
+    };
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    off();
+    drop(held);
+    assert!(path.exists());
+    off();
+    assert!(!path.exists());
+}
+
+mod retirement {
+    use super::r7_tick;
+    use car_machine::json::{Map, Value};
+    use car_store::records::Register;
+    use car_watcher::app::{App, NotJoined};
+    use car_watcher::homes::{HeldLock, HomeBackend, HomeRun, Homes};
+    use car_watcher::watchloop::World;
+    use std::rc::Rc;
+
+    struct Held;
+    impl HeldLock for Held {
+        fn identity(&self) -> Option<String> {
+            None
+        }
+        fn held(&self) -> bool {
+            true
+        }
+        fn exit(&mut self) {}
+    }
+    impl HomeBackend for Held {
+        fn app_identity(&mut self) -> car_watcher::fail::Res<Value> {
+            Ok(Value::Null)
+        }
+    }
+
+    pub(super) fn removed(test: &str, state: &str) {
+        let Some(start) = r7_tick::isolated::start(test, Box::new(NotJoined)) else {
+            return;
+        };
+        let mut app = App::new(start);
+        let (store, _) = app.open_store().unwrap();
+        let database = app
+            .paths
+            .path(car_config::Which::StateDir)
+            .join("state.sqlite");
+        let path = database
+            .with_file_name("offline")
+            .to_string_lossy()
+            .into_owned();
+        let mut settings = Map::new();
+        let entry = Map::from_iter([
+            ("path".into(), Value::from(path.as_str())),
+            ("alias".into(), Value::from("Other")),
+        ]);
+        settings.insert(
+            "codex_homes".into(),
+            Value::Array(vec![Value::Object(entry)]),
+        );
+        app.harness_assign_settings(Some(settings.clone()), None);
+        let key = Homes::configured(&app)[0].0.clone();
+        let mut homes = Homes::new();
+        homes.sync(&mut app, &store).unwrap();
+        let id = "a".repeat(64);
+        let mut detection = Map::new();
+        for (name, value) in [
+            (
+                "thread_id",
+                Value::from("0a1b2c3d-0001-7000-8000-000000000001"),
+            ),
+            (
+                "turn_id",
+                Value::from("0a1b2c3d-0002-7000-8000-000000000001"),
+            ),
+            ("completed_at", Value::Float(1790000000.)),
+            ("started_at", Value::Float(1789999995.)),
+            ("ordinal", Value::from(2)),
+            ("interruption_id", Value::from(id.as_str())),
+            ("reset_at", Value::Float(1790000500.)),
+            ("limit_type", Value::from("codex.primary")),
+            ("uncertain", Value::Bool(false)),
+            ("category", Value::from("usage_limit")),
+        ] {
+            detection.insert(name.into(), value);
+        }
+        assert!(
+            store
+                .register(
+                    &detection,
+                    1790000005.,
+                    &Register {
+                        home_key: key.clone().into(),
+                        ..Default::default()
+                    }
+                )
+                .unwrap()
+        );
+        let db = car_store::session::connect(&database).unwrap();
+        app.harness_assign_settings(Some(Map::new()), None);
+        if state == "offline" || state == "busy" {
+            if state == "busy" {
+                db.execute_batch("CREATE TRIGGER refuse BEFORE UPDATE ON interruptions BEGIN SELECT RAISE(ABORT, 'busy'); END;").unwrap();
+                assert!(homes.sync(&mut app, &store).is_err());
+                db.execute_batch("DROP TRIGGER refuse").unwrap();
+                app.harness_assign_settings(Some(settings), None);
+            }
+            homes.sync(&mut app, &store).unwrap();
+        } else {
+            homes.runs.push(HomeRun {
+                key,
+                path,
+                alias: "Other".into(),
+                lock: Rc::new(std::cell::RefCell::new(Box::new(Held))),
+                backend: Box::new(Held),
+                engine: Box::new(r7_tick::Engine {
+                    store: store.clone(),
+                    failure: None,
+                }),
+                retiring: false,
+                other_home: false,
+                asked_at: 0.,
+            });
+            db.execute("UPDATE interruptions SET state=?1, recovery_turn_id='0a1b2c3d-0004-7000-8000-000000000001', submitted_at=1790000006., queue_id='0a1b2c3d-0005-7000-8000-000000000001'",[state]).unwrap();
+            for _ in 0..3 {
+                homes.sync(&mut app, &store).unwrap();
+                assert!(homes.runs.first().is_some_and(|run| run.retiring));
+                homes.tick(&mut app, &mut |_, _| Ok(())).unwrap();
+            }
+            if state == "queued" {
+                db.execute_batch("UPDATE interruptions SET state='waiting_retry', queue_id=NULL, recovery_turn_id=NULL;").unwrap();
+            } else {
+                db.execute_batch(
+                    "UPDATE interruptions SET state='recovered', outcome_at=1790000010.;",
+                )
+                .unwrap();
+            }
+            homes.sync(&mut app, &store).unwrap();
+            assert!(homes.runs.is_empty());
+        }
+        let actual: String = db
+            .query_row("SELECT state FROM interruptions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            actual,
+            if state.starts_with("turn_") {
+                "recovered"
+            } else {
+                "cancelled"
+            }
+        );
+    }
+}
+
+#[test]
+fn retiring_running() {
+    retirement::removed("retiring_running", "turn_started")
+}
+#[test]
+fn retiring_finishing() {
+    retirement::removed("retiring_finishing", "turn_completed")
+}
+#[test]
+fn retiring_offline() {
+    retirement::removed("retiring_offline", "offline")
+}
+#[test]
+fn retiring_withdrawn() {
+    retirement::removed("retiring_withdrawn", "queued")
+}
+#[test]
+fn retiring_busy() {
+    retirement::removed("retiring_busy", "busy")
+}

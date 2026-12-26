@@ -16,13 +16,15 @@ pub struct Homes {
     pub picker: bool,
     renaming: bool,
     /// Written, and not answered yet; what was asked for meanwhile goes after it.
-    writing: bool,
+    writing: Option<Vec<(String, String)>>,
+    saved: Option<Vec<(String, String)>>,
     next_homes: Option<Vec<(String, String)>>,
     toggling: bool,
     next_toggle: Option<bool>,
 }
 impl Homes {
     pub fn status(&mut self, status: &Map) -> bool {
+        self.saved = None;
         let old = (
             std::mem::take(&mut self.shown),
             self.warning,
@@ -56,6 +58,14 @@ impl Homes {
                 ))
             })
             .collect()
+    }
+    fn pending(&self) -> Vec<(String, String)> {
+        self.next_homes
+            .as_ref()
+            .or(self.writing.as_ref())
+            .or(self.saved.as_ref())
+            .cloned()
+            .unwrap_or_else(|| self.extras())
     }
     pub fn build(&self, v: &mut View<'_>, stack: Id) {
         let card = card(v, stack, "homes.title");
@@ -146,7 +156,7 @@ impl Homes {
         if self.picker || self.alias.is_some() {
             return;
         }
-        let mut homes = self.extras();
+        let homes = self.extras();
         match key {
             "homes.add" if homes.len() < MAX => {
                 self.picker = true;
@@ -187,8 +197,9 @@ impl Homes {
                 } else if let Some(i) = REMOVE.iter().position(|k| *k == key)
                     && i < homes.len()
                 {
-                    homes.remove(i);
-                    self.write(homes, out)
+                    let mut next = self.pending();
+                    next.retain(|(path, _)| *path != homes[i].0);
+                    self.write(next, out)
                 }
             }
         }
@@ -220,7 +231,7 @@ impl Homes {
         if !accept || name.trim().is_empty() {
             return;
         }
-        let mut entries = self.extras();
+        let mut entries = self.pending();
         let name = name.trim().to_owned();
         if self.renaming {
             let Some(entry) = entries.iter_mut().find(|item| item.0 == path) else {
@@ -247,25 +258,43 @@ impl Homes {
         ))
     }
     fn write(&mut self, entries: Vec<(String, String)>, out: &mut Vec<Effect>) {
-        if std::mem::replace(&mut self.writing, true) {
+        if self.writing.is_some() {
             self.next_homes = Some(entries);
             return;
         }
-        let homes = entries
-            .into_iter()
-            .map(|(p, a)| body([("path", p.into()), ("alias", a.into())]))
-            .collect();
+        let list = |items: &[(String, String)]| {
+            Value::Array(
+                items
+                    .iter()
+                    .map(|(p, a)| body([("path", p.clone().into()), ("alias", a.clone().into())]))
+                    .collect(),
+            )
+        };
+        let expected = list(&self.pending());
+        let homes = list(&entries);
+        self.writing = Some(entries);
         self.refusal = None;
         out.push(call(
             "homes.write",
             "update",
-            encode(&body([("codex_homes", Value::Array(homes))])),
+            encode(&body([
+                ("codex_homes", homes),
+                ("expected_codex_homes", expected),
+            ])),
             Work::Beside,
         ))
     }
     pub fn reply(&mut self, key: Key, a: &Answer, d: &Data, out: &mut Vec<Effect>) {
         match key {
-            "homes.write" => self.writing = false,
+            "homes.write" => {
+                let sent = self.writing.take();
+                if ok(a).is_some() {
+                    self.saved = sent;
+                } else {
+                    self.next_homes = None;
+                    out.push(Effect::Refresh);
+                }
+            }
             "homes.toggle" => self.toggling = false,
             _ => {}
         }

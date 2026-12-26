@@ -135,7 +135,13 @@ impl Control {
             entry.insert(key("reason"), reason.map_or(Value::Null, Value::from));
             actions.push(Value::Object(entry));
         }
-        let (_, document) = self.read_power_action()?;
+        let (why, document) = self.read_power_action()?;
+        if why == poweraction::READ_UNREADABLE {
+            return refuse(
+                "the power action could not be read; try again",
+                "state_busy",
+            );
+        }
         let mut out = Map::new();
         out.insert(key("view"), poweraction::view(&document).map_err(other)?);
         out.insert(key("actions"), Value::Array(actions));
@@ -221,6 +227,8 @@ impl Control {
         if self.managed().disable_power_action {
             return refuse(MANAGED, "managed_by_policy");
         }
+        // Include anything registered during the snapshot or the availability check.
+        let now = self.host.now();
         let carried: Vec<Value> = match self.open(false)? {
             State::Legacy(_) => return refuse(UPGRADE_PENDING, "upgrade_pending"),
             State::Current(store) => store
@@ -241,17 +249,18 @@ impl Control {
         if !self.power_available(&action_text).0 {
             return refuse(UNAVAILABLE, "power_unavailable");
         }
-        let now = self.host.now();
         let mut unique: Vec<Value> = Vec::new();
-        for each in carried {
+        for each in carried.into_iter().filter(|_| !tasks) {
             if !unique
                 .iter()
                 .any(|seen| car_machine::pyval::eq(seen, &each))
             {
+                if unique.len() == poweraction::MAX_CARRIED {
+                    return refuse(failed("too many pending usage limits"), "request_failed");
+                }
                 unique.push(each);
             }
         }
-        unique.truncate(poweraction::MAX_CARRIED);
         let grace = match field(&choice, "grace_minutes") {
             Value::Int(minutes) => minutes
                 .as_i64()
@@ -272,7 +281,6 @@ impl Control {
         armed.insert(key("carried"), Value::Array(unique));
         armed.insert(key("stop_at"), Value::Null);
         if tasks {
-            armed.insert(key("carried"), Value::Array(Vec::new()));
             armed.insert(key(poweraction::TASKS_KEY), Value::Bool(true));
         }
         let armed = Value::Object(armed);
@@ -294,7 +302,8 @@ impl Control {
             return refuse(failed("an unknown actor"), "request_failed");
         }
         let mut unread = false;
-        let written = self.power_change(self.host.now(), |why, document| {
+        // Off must also clear an otherwise valid document dated ahead of a corrected clock.
+        let written = self.power_change(f64::MAX, |why, document| {
             unread = why == poweraction::READ_UNREADABLE;
             if why != poweraction::READ_OK || matches!(field(document, "armed"), Value::Null) {
                 return None;
@@ -323,7 +332,8 @@ impl Control {
         }
         let now = self.host.now();
         let mut unread = false;
-        let written = self.power_change(now, |why, document| {
+        // The nonce still identifies the batch even if the clock has moved back.
+        let written = self.power_change(f64::MAX, |why, document| {
             unread = why == poweraction::READ_UNREADABLE;
             let armed = if why == poweraction::READ_OK {
                 field(document, "armed").clone()

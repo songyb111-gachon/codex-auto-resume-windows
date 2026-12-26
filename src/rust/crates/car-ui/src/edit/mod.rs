@@ -122,6 +122,7 @@ pub struct Editor {
     setter: RefCell<Option<car_platform::ui::text::Typesetter>>,
     follow: Cell<bool>,
     field: Field,
+    pub(crate) decimal: Option<fn(char) -> Option<u32>>,
     value: String,
 }
 
@@ -149,6 +150,7 @@ impl Editor {
             setter: Default::default(),
             follow: true.into(),
             field,
+            decimal: None,
             value: String::new(),
         }
     }
@@ -198,6 +200,7 @@ impl PartialEq for Editor {
 impl Clone for Editor {
     fn clone(&self) -> Self {
         let mut e = Self::new(self.field.clone());
+        e.decimal = self.decimal;
         e.load(&self.value);
         e.sel = self.sel;
         e.focused = self.focused;

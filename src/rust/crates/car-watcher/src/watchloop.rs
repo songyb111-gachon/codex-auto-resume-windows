@@ -143,12 +143,11 @@ pub trait World: crate::homes::HomesApp {
     /// `Store(state_dir, migrate=True, check=True)`, and the schema it was upgraded from.
     fn open_store(&mut self) -> Res<(Rc<Store>, Option<i64>)>;
     fn engine_moved(&mut self) -> bool;
-    /// `self.engine(store)`: raises `Unreadable` while the settings file cannot be read.
     fn engine(&mut self, store: &Rc<Store>) -> Res<Box<dyn TickEngine>>;
     fn compatibility_tick(&mut self);
-    /// `refresh_settings(engine)`: the settings edited while running adopted; with an engine, the policy handed to
-    /// it and to every other home's, and Observe only and the administrator's pause written into its state.
+    /// Adopt edits, update engines and persist Observe only and the administrator's pause.
     fn refresh_settings(&mut self, engine: Option<Reload<'_>>);
+    fn refresh_homes(&self, _homes: &mut Homes) {}
     fn engine_state(&self) -> String;
     fn managed(&self) -> car_policy::settings::managed::Managed;
     /// `getattr(self, "_settings_good", True) is not False`.
@@ -707,6 +706,7 @@ fn tick_body(
         let built = guarded(|| world.engine(store));
         world.compatibility_tick();
         *engine = Some(built?);
+        world.refresh_homes(&mut state.homes);
     } else if let Some(held) = engine.as_mut() {
         world.refresh_settings(Some(Reload {
             engine: &mut **held,

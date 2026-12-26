@@ -711,6 +711,9 @@ impl World for App {
     fn engine_state(&self) -> String {
         self.maker.engine_state()
     }
+    fn refresh_homes(&self, homes: &mut crate::homes::Homes) {
+        homes.apply_policy(&Value::Object(self.stored.clone()), &self.managed);
+    }
     fn managed(&self) -> Managed {
         self.managed.clone()
     }

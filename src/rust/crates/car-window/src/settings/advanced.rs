@@ -56,6 +56,10 @@ pub fn duration(w: &Words<'_>, n: i64) -> String {
         label.push(' ');
         label.push_str(&tail)
     }
+    if n >= 3600 && n % 60 != 0 {
+        label.push(' ');
+        label.push_str(&unit("time.seconds", n % 60));
+    }
     label
 }
 pub fn waits(m: &Model) -> Option<Vec<i64>> {

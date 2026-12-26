@@ -260,19 +260,22 @@ fn backup(name: &str) -> bool {
     matches!(version, "1" | "2" | "3" | "4" | "5") && utc_stamp(stamp)
 }
 
-fn pid(text: &str) -> bool {
-    !text.starts_with('0')
-        && text.bytes().all(|b| b.is_ascii_digit())
-        && text.parse::<u32>().is_ok()
+fn pid(s: &str) -> bool {
+    !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<u32>().is_ok()
+}
+
+pub fn settings_backup(part: &str) -> bool {
+    match part.split_once('-') {
+        Some((stamp, n)) => utc_stamp(stamp) && n.len() <= 2 && pid(n),
+        None => utc_stamp(part),
+    }
 }
 
 fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
-    let Some(part) = name
+    let part = name
         .strip_prefix(prefix)
-        .and_then(|s| s.strip_suffix(suffix))
-    else {
-        return false;
-    };
+        .and_then(|s| s.strip_suffix(suffix));
+    let Some(part) = part else { return false };
     // Python mkstemp and its Rust equivalents use eight characters from this alphabet.
     let random = |s: &str| {
         s.len() == 8
@@ -280,10 +283,7 @@ fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
     };
     match prefix {
-        "settings.unreadable-" => match part.split_once('-') {
-            Some((stamp, number)) => utc_stamp(stamp) && number.len() <= 2 && pid(number),
-            None => utc_stamp(part),
-        },
+        "settings.unreadable-" => settings_backup(part),
         "edition-left." | "split-chains." | "codex-layout." => pid(part),
         "power-action." if pid(part) => true, // as every purge since v0.6.12 took it
         "failure-seen." | "power-action." | "once-words." => random(part),

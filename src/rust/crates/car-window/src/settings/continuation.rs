@@ -58,6 +58,27 @@ impl Continuation {
             carded: Default::default(),
         }
     }
+    pub fn observe(&mut self, before: &Map, m: &Model) {
+        let changed = |name: &str| before.get(name) != m.values.get(name);
+        if changed("custom_message") {
+            self.global.load(m.get("custom_message"));
+        }
+        for reason in &m.reasons {
+            let name = format!("custom_message_{reason}");
+            if changed(&name) {
+                self.drafts.put(reason, m.get(&name));
+                if *reason == self.reason {
+                    self.local.load(m.get(&name));
+                }
+            }
+        }
+        self.pending |= m.values.keys().filter_map(|k| k.as_str()).any(|k| {
+            (k.starts_with("custom_message")
+                || k.starts_with("continuation_")
+                || k == "interface_language")
+                && changed(k)
+        });
+    }
     pub fn switch(&mut self, value: &str) {
         self.drafts.switch(Some(value), &mut self.local);
         self.reason = value.into();

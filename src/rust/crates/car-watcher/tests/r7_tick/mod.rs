@@ -1,7 +1,7 @@
 //! One real loop, with the icon's waits answered in advance and a scripted engine.
 //! Each case has its own process environment, registry, installation and Codex home.
 use std::cell::RefCell;
-mod isolated;
+pub(super) mod isolated;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
@@ -48,9 +48,9 @@ impl EngineMaker for Make {
     }
 }
 
-struct Engine {
-    store: Rc<Store>,
-    failure: Option<&'static str>,
+pub(super) struct Engine {
+    pub(super) store: Rc<Store>,
+    pub(super) failure: Option<&'static str>,
 }
 impl Drop for Engine {
     fn drop(&mut self) {

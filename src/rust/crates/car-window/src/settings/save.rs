@@ -3,8 +3,8 @@
 use super::*;
 use car_ui::dialog::{Answer as Buttons, Dialog, Prompt};
 pub struct Saving {
-    values: Map,
-    startup: bool,
+    pub(super) values: Map,
+    startup: Option<bool>,
     language_changed: bool,
 }
 impl Settings {
@@ -17,7 +17,7 @@ impl Settings {
         let argument = encode(&delta);
         self.saving = Some(Saving {
             values: delta.into_object().expect("settings diff is a map"),
-            startup: m.startup,
+            startup: (m.startup != m.registered.unwrap_or(false)).then_some(m.startup),
             language_changed: text(&m.values, "interface_language")
                 != text(&m.baseline, "interface_language"),
         });
@@ -41,8 +41,8 @@ impl Settings {
                 // Only advance the fields in this write. An untouched panel_theme
                 // can have moved independently while the reply was in flight.
                 m.baseline.extend(save.values.clone());
-                if m.registered.is_none() && save.startup {
-                    out.push(call("startup.read", "status", String::new(), Work::Action));
+                if m.registered.is_none() && save.startup.is_some() {
+                    out.push(call("startup.read", "status", String::new(), Work::Beside));
                     return;
                 }
             }
@@ -56,11 +56,13 @@ impl Settings {
                     self.failed("settings.save_failed", d, a, out);
                     return;
                 }
-                m.registered = Some(save.startup)
+                m.registered = save.startup
             }
             _ => return,
         }
-        if m.registered.is_some_and(|was| save.startup != was) {
+        if let (Some(startup), Some(was)) = (save.startup, m.registered)
+            && startup != was
+        {
             if let Some(family) = &d.stuck {
                 m.startup = m.registered.unwrap_or_default();
                 let w = Words {
@@ -78,13 +80,13 @@ impl Settings {
                 out.push(call(
                     "startup",
                     "startup",
-                    encode(&body([("enabled", save.startup.into())])),
-                    Work::Action,
+                    encode(&body([("enabled", startup.into())])),
+                    Work::Beside,
                 ));
                 return;
             }
         }
-        let note = if m.registered.is_none() && save.startup {
+        let note = if m.registered.is_none() && save.startup.is_some() {
             "settings.startup_unchecked"
         } else if save.language_changed {
             "settings.language_changed"
@@ -163,10 +165,10 @@ impl Settings {
                 "restore.describe",
                 "describe",
                 String::new(),
-                Work::Action,
+                Work::Beside,
             ))
         } else if let Some(Value::Array(schema)) = ok(a).and_then(|m| m.get("schema")) {
-            self.reload = Some(schema.clone());
+            self.reload = Some((schema.clone(), d.settings_generation));
             out.push(Effect::Settings(schema.clone()))
         } else {
             self.failed("settings.load_failed", d, a, out)

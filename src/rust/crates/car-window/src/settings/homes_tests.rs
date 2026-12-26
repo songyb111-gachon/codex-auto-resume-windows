@@ -76,9 +76,12 @@ fn the_card_works_through_an_action_and_sends_what_was_asked_last() {
         [""],
         "the suggestion read again"
     );
-    let none = r#"{"codex_homes":[]}"#;
+    let none = r#"{"codex_homes":[],"expected_codex_homes":[{"path":"C:/ExampleUser/Other","alias":"First"}]}"#;
     assert_eq!(send(&mut s, &d, Message::Press("homes.remove.0")), [none]);
     assert!(send(&mut s, &d, Message::Press("homes.remove.0")).is_empty());
     let answer = Message::Reply("homes.write", golden("update"));
-    assert_eq!(send(&mut s, &d, answer)[0], none);
+    assert_eq!(
+        send(&mut s, &d, answer)[0],
+        r#"{"codex_homes":[],"expected_codex_homes":[]}"#
+    );
 }

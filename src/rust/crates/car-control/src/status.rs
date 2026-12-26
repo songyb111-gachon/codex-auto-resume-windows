@@ -329,6 +329,14 @@ impl Control {
         let document =
             poweraction::read_document(&parsed, &Value::Float(now)).map_err(other_class)?;
         if matches!(document, Value::Null) {
+            // A clock correction can make a valid arming temporarily unreadable. It is not off.
+            if !matches!(
+                poweraction::read_document(&parsed, &Value::Float(f64::MAX))
+                    .map_err(other_class)?,
+                Value::Null
+            ) {
+                return Ok((poweraction::READ_UNREADABLE, Value::Null));
+            }
             Ok((poweraction::READ_INVALID, Value::Null))
         } else {
             Ok((poweraction::READ_OK, document))
@@ -340,6 +348,11 @@ impl Control {
         let (why, document) = self.read_power_action()?;
         if why == poweraction::READ_MISSING {
             return Ok(None);
+        }
+        if why == poweraction::READ_UNREADABLE {
+            let mut view = Map::new();
+            view.insert("unreadable".into(), Value::Bool(true));
+            return Ok(Some(Value::Object(view)));
         }
         poweraction::view(&document).map(Some).map_err(other_class)
     }

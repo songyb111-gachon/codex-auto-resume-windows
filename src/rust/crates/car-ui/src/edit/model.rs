@@ -177,6 +177,14 @@ impl Editor {
             return false;
         }
         let mut s = self.field.clean(input);
+        if let Some(digit) = self.decimal
+            && !s.is_ascii()
+        {
+            s = s
+                .chars()
+                .map(|c| digit(c).and_then(|n| char::from_digit(n, 10)).unwrap_or(c))
+                .collect();
+        }
         let start = self.offset(range.start);
         let end = self.offset(range.end);
         let room = self

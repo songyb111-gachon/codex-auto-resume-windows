@@ -204,6 +204,7 @@ pub struct Data {
     pub settings: Option<Map>,
     pub observed: Option<Map>,
     pub settings_failed: bool,
+    pub settings_generation: u64,
     pub(crate) settings_error: Option<String>,
     pub(crate) separate_status: bool,
     pub snapshot: Option<Dashboard>,
@@ -435,6 +436,9 @@ impl Data {
         }
     }
     pub fn f5(&mut self) {
+        if self.page == "settings" && self.settings_failed && self.schema.is_some() {
+            self.ask(Read::Settings);
+        }
         self.ask(Read::Dashboard);
         self.supplement()
     }
@@ -559,6 +563,7 @@ impl Data {
                 }
             }
             Read::Settings => {
+                self.settings_generation = self.settings_generation.wrapping_add(1);
                 self.busy.change(false, false);
                 let settings = take("settings").and_then(|v| v.into_object().ok());
                 self.settings_failed = self.schema.is_none() || settings.is_none();
