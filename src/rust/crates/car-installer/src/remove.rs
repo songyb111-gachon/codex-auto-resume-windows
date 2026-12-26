@@ -226,7 +226,13 @@ impl Acts for Windows {
 /// The parsed --uninstall (script) or --uninstall-from (home, parent) entry.
 pub fn run(named: &str, parent: Option<i32>) -> i32 {
     match std::env::current_exe() {
-        Ok(exe) => entry(&exe, named, parent, &std::env::temp_dir(), &mut Windows),
+        Ok(exe) => entry(
+            &exe,
+            named,
+            parent,
+            &car_platform::setup::temp(),
+            &mut Windows,
+        ),
         Err(_) => 1,
     }
 }

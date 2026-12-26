@@ -178,7 +178,7 @@ impl Start {
         self.dispatch(
             line,
             agreed,
-            |s| self.program(s, &std::env::temp_dir(), ordinary),
+            |s| self.program(s, &car_platform::setup::temp(), ordinary),
             |spawn| {
                 let _held = held(Path::new(&spawn.argv()[0]))?;
                 let mut child = SystemStarter.launch(spawn).map_err(|error| match error {

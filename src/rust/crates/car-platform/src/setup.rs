@@ -31,12 +31,34 @@ pub fn system32_only() -> bool {
 
 /// Read the filesystem's spelling, including any available 8.3 aliases.
 pub fn short_path(path: &std::path::Path) -> Option<PathBuf> {
+    spelled(path, true)
+}
+
+/// The same place without 8.3 aliases; None where nothing is there.
+pub fn long_path(path: &std::path::Path) -> Option<PathBuf> {
+    spelled(path, false)
+}
+
+/// The temporary folder as .NET names it, which is how the bootstrap and the setup before this one say it: where TEMP is
+/// spelled with an 8.3 alias (`RUNNER~1`), the whole names.
+pub fn temp() -> PathBuf {
+    let raw = std::env::temp_dir();
+    long_path(&raw).unwrap_or(raw)
+}
+
+fn spelled(path: &std::path::Path, short: bool) -> Option<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
-    use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+    use windows::Win32::Storage::FileSystem::{GetLongPathNameW, GetShortPathNameW};
     let name = windows::core::HSTRING::from(path.as_os_str());
     let mut buf = vec![0; 32768];
     // SAFETY: the binding passes the buffer's size, and name is terminated.
-    let n = unsafe { GetShortPathNameW(&name, Some(&mut buf)) } as usize;
+    let n = unsafe {
+        if short {
+            GetShortPathNameW(&name, Some(&mut buf))
+        } else {
+            GetLongPathNameW(&name, Some(&mut buf))
+        }
+    } as usize;
     (n > 0 && n < buf.len()).then(|| std::ffi::OsString::from_wide(&buf[..n]).into())
 }
 /// Release only the still-matching answer. Read and mark for deletion on
@@ -226,4 +248,25 @@ unsafe extern "system" fn heard(kind: u32) -> BOOL {
         _ => false.into(),
     })
     .unwrap_or_default()
+}
+
+#[cfg(test)]
+#[test]
+fn a_short_spelling_of_the_temporary_folder_is_said_whole() {
+    let folder =
+        std::env::temp_dir().join(format!("car long name of a test {}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let whole = long_path(&folder);
+    // Where the disk keeps no aliases the short spelling is the whole one.
+    let back = short_path(&folder).and_then(|short| long_path(&short));
+    std::fs::remove_dir(&folder).unwrap();
+    assert!(
+        whole
+            .as_ref()
+            .unwrap()
+            .ends_with(folder.file_name().unwrap())
+    );
+    assert_eq!(back, whole);
+    assert_eq!(whole.unwrap().parent().unwrap(), temp());
+    assert_eq!(long_path(&folder), None, "nothing is there any more");
 }
