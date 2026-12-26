@@ -147,6 +147,11 @@ impl List {
             bars: RefCell::default(),
         }
     }
+    /// None of its rows is chosen until a person chooses one. The window's own lists choose their first.
+    pub fn unchosen(mut self) -> Self {
+        self.filled = true;
+        self
+    }
     pub fn rows(&self) -> &[Row] {
         &self.rows
     }
