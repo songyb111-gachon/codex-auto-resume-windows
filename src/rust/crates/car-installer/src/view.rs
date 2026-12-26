@@ -13,7 +13,10 @@ use car_platform::ui::{
     window::{Kind, Plan},
 };
 use car_ui::{
-    access::Key,
+    access::{
+        Key,
+        kept::{Kept, Part},
+    },
     chrome::{self, CaptionButton, Spoken},
     clock::Clock,
     controls::{
@@ -207,47 +210,39 @@ impl View {
         self.read_list(c, &mut nodes, &mut focus);
         (nodes, focus)
     }
+    /// `read`, with the keys a client is told: a control goes on through every rebuild of its page, and the two buttons
+    /// that stand on more than one page through those too. What a request for any other names is gone with its page.
     pub fn published<'a>(
         &'a self,
         w: &Window,
         c: &Clock,
-    ) -> (Vec<car_ui::access::Node<'a>>, Option<car_ui::access::Key>) {
-        let (mut nodes, focus) = self.read(w, c);
-        let publish = |key| {
-            self.actions
-                .iter()
-                .find(|(_, id)| id.key() == key)
-                .map_or(key, |(action, _)| Self::action_key(w, *action))
-        };
-        for n in &mut nodes {
-            n.key = publish(n.key);
-            n.parent = n.parent.map(publish);
-        }
-        (nodes, focus.map(publish))
+        kept: &mut Kept,
+    ) -> (Vec<car_ui::access::Node<'a>>, Option<Key>) {
+        let (mut nodes, mut focus) = self.read(w, c);
+        kept.tell(&mut nodes, &mut focus, |id| match self.action(id) {
+            Some(a @ (Action::Cancel | Action::Back)) => Part::Control(format!("{a:?}")),
+            Some(a) => Part::Control(format!("{:?} {a:?}", self.page)),
+            None if self.tree.holder(id) == Some(self.body) => {
+                Part::Page(format!("{:?}", self.page))
+            }
+            None => Part::Window,
+        });
+        (nodes, focus)
     }
-    // A rebuilt tree reuses slots. Only the same action on the same page
-    // may receive an outstanding automation request, even after a relayout.
-    fn action_key(w: &Window, a: Action) -> Key {
-        Key(((1 + w.page as u64) << 32) | a as u64)
-    }
-    pub fn local_key(&self, w: &Window, key: Key) -> Option<Key> {
-        if crate::language::item(key).is_some() {
-            return self
-                .node(Action::Language)
-                .filter(|&id| {
-                    self.tree
-                        .get::<car_ui::combo::Combo>(id)
-                        .is_some_and(car_ui::combo::Combo::is_open)
-                })
-                .map(|_| key);
+    /// What a request is for now.
+    pub fn asked(&self, w: &Window, c: &Clock, kept: &mut Kept, key: Key) -> Option<Key> {
+        // The page may have been built anew since the client was last told of it.
+        self.published(w, c, kept);
+        if crate::language::item(key).is_none() {
+            return kept.node(key).map(NodeId::key);
         }
-        if self.commands.iter().any(|id| id.key() == key) {
-            return Some(key);
-        }
-        self.actions
-            .iter()
-            .find(|(a, _)| Self::action_key(w, *a) == key)
-            .map(|(_, id)| id.key())
+        self.node(Action::Language)
+            .filter(|&id| {
+                self.tree
+                    .get::<car_ui::combo::Combo>(id)
+                    .is_some_and(car_ui::combo::Combo::is_open)
+            })
+            .map(|_| key)
     }
     pub fn node(&self, a: Action) -> Option<NodeId> {
         self.actions.iter().find(|p| p.0 == a).map(|p| p.1)

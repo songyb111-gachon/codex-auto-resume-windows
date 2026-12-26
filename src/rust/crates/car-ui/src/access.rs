@@ -23,6 +23,8 @@ use crate::clock::Clock;
 use crate::scroll::Wheel;
 use crate::tree::{NodeId, Tree};
 
+pub mod kept;
+
 /// One notch of a wheel, as Windows counts it.
 const NOTCH: i32 = 120;
 

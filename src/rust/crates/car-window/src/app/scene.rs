@@ -25,10 +25,15 @@ pub(super) fn resolve(
             .holds(id)
             .then(|| (id, request.act, Some(part.clone())));
     }
-    let id = NodeId::of(request.key);
+    // A key whose control is gone leads nowhere, whatever stands in that place now.
+    let id = providers.borrow().node(request.key)?;
     if tree.get::<List>(id).is_some() {
         return Some((id, request.act, None));
     }
+    let request = access::Request {
+        key: id.key(),
+        ..request
+    };
     access::perform(tree, clock, request).map(|(id, a)| (id, a, None))
 }
 impl Scene {
@@ -70,6 +75,15 @@ impl Scene {
         }
     }
 
+    /// Whose the page's controls are, for what a screen reader is told of them.
+    fn shows(&mut self, data: &Data) {
+        let mut page = data.page.clone();
+        if page == "settings" {
+            page.push('/');
+            page.push_str(&data.section)
+        }
+        self.providers.get_mut().page = Some((self.shell.page, page))
+    }
     pub(super) fn damage(&mut self, visible: bool) -> bool {
         let dirty = self.shell.tree.dirty();
         if dirty && !visible {
@@ -101,6 +115,8 @@ impl Scene {
         surface: &mut Surface<'_>,
         data: &Data,
     ) -> Option<Action> {
+        // The page may have been built anew since the client was last told of it.
+        self.read();
         let (id, act, part) = resolve(&self.providers, &mut self.shell.tree, &self.clock, request)?;
         if let Some(key) = self.shell.nodes.aim(id)
             && !self.shell.nodes.buttons.contains(&id)
@@ -249,6 +265,7 @@ impl Surface<'_> {
             });
         }
         s.shell = next;
+        s.shows(data);
         s.router = Router::default();
         s.hero = hero;
         s.focus_page(&data.page, By::Pointer);
@@ -321,11 +338,17 @@ impl Surface<'_> {
             initial
                 .router
                 .focus(&mut initial.shell, &initial.clock, id, By::Keyboard);
-        } else if let Some(name) = key.filter(|s| s.starts_with("setting.")) {
+            if initial.router.focus == Some(id) {
+                return;
+            }
+        }
+        // An editor that is not built yet, or a button the first status has still to offer.
+        if let Some(name) = key.filter(|s| s.starts_with("setting.") || *s == "start") {
             self.book.reopen_focus = Some(name.to_owned());
         }
     }
     pub(super) fn contents(&mut self, s: &mut Scene, data: &Data) {
+        s.shows(data);
         let shell = &mut s.shell;
         shell.nodes.focused = s.router.focus;
         let measure = crate::page::measure(&self.setter, self.room);
@@ -364,16 +387,20 @@ impl Surface<'_> {
                     p.0.follow(&s.clock, theme, self.egg_day)
                 });
         }
-        if self.book.reopen_focus.is_some() {
-            let waiting = data.page == "settings"
-                && shell
-                    .tabs
-                    .iter()
-                    .zip(&shell.names)
-                    .any(|(&id, &name)| name == "settings" && s.router.focus == Some(id));
+        if let Some(name) = &self.book.reopen_focus {
+            let waiting = shell
+                .tabs
+                .iter()
+                .zip(&shell.names)
+                .any(|(&id, &name)| name == data.page && s.router.focus == Some(id));
+            let answered = if name == "start" {
+                data.status.is_some()
+            } else {
+                data.settings.is_some()
+            };
             if !waiting {
                 self.book.reopen_focus = None;
-            } else if data.settings.is_some()
+            } else if answered
                 && let Some(key) = self.book.reopen_focus.take()
                 && let Some(id) = shell.nodes.id(&key)
             {
