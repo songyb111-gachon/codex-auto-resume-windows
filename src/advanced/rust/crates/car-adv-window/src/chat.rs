@@ -78,6 +78,8 @@ pub struct Chat {
     pub pending: Option<Key>,
     revision: u64,
     click: String,
+    /// The last read of the conversation got no answer.
+    missed: bool,
 }
 impl Chat {
     pub fn update_saying(&self) {
@@ -154,6 +156,9 @@ impl Chat {
         if armed(&self.warm.c) {
             if let Some(id) = self.asked.take() {
                 self.select(id, out)
+            }
+            if self.missed && self.view.is_none() {
+                self.read(out)
             }
         } else {
             self.approved = None;
@@ -249,10 +254,12 @@ impl Chat {
                 if self.thread.as_ref() != Some(&previous) {
                     return self.read(out);
                 }
-                if !armed(&self.warm.c) {
+                // Off, it is nobody's. While the features cannot be read it is kept, as what is on the page is.
+                if !armed(&self.warm.c) && !self.warm.c.list.is_empty() {
                     return;
                 }
                 let r = result(a);
+                self.missed = r.is_empty();
                 if !r.is_empty() || self.view.is_none() {
                     let next = yes(&r, "done").then_some(r);
                     if next != self.view {

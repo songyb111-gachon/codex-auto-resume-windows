@@ -479,3 +479,37 @@ fn a_message_due_today_has_no_date_after_a_snapshot_or_a_listing() {
     ));
     assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);
 }
+#[test]
+fn a_chat_answer_is_kept_while_the_features_cannot_be_read() {
+    let list = r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"armed"}]}"#;
+    let answer = r#"{"done":true,"words_limit":100}"#;
+    let mut d = Data::default();
+    d.page = "chat".into();
+    let start = || {
+        let mut p = chat();
+        p.view = None;
+        p.reading = p.thread.clone();
+        p.warm.refresh(&mut vec![]);
+        p
+    };
+    // Answered while the features are away.
+    let mut p = start();
+    send(&mut p, &d, ok("advanced-list", "{}"));
+    send(&mut p, &d, ok("advanced-chat-read", answer));
+    p.warm.refresh(&mut vec![]);
+    send(&mut p, &d, ok("advanced-list", list));
+    assert!(p.view.is_some());
+    // Lost with them: asked for again when they are back.
+    let mut p = start();
+    send(&mut p, &d, ok("advanced-list", "{}"));
+    send(&mut p, &d, ok("advanced-chat-read", "{}"));
+    p.warm.refresh(&mut vec![]);
+    let out = calls(send(&mut p, &d, ok("advanced-list", list)));
+    assert!(out.iter().any(|(k, _)| k == "advanced-chat-read"));
+    // Off, it is dropped.
+    let mut p = start();
+    let off = r#"{"done":true,"capabilities":[{"id":"codex_chat","state":"off"}]}"#;
+    send(&mut p, &d, ok("advanced-list", off));
+    send(&mut p, &d, ok("advanced-chat-read", answer));
+    assert!(p.view.is_none());
+}
