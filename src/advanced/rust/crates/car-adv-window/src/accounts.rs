@@ -10,7 +10,10 @@ use crate::{
 use car_machine::json::Map;
 use car_ui::{
     chrome::Spoken,
-    controls::{button::Weight, check::Check},
+    controls::{
+        button::{Button, Weight},
+        check::Check,
+    },
     layout::{Edges, Kind, Place, Style},
     theme::{Role, Token},
     tree::NodeId,
@@ -32,11 +35,8 @@ pub fn poll(m: &Map) -> bool {
         || get(m, "read_state") == "reading"
         || get(m, "switch_state") == "switching"
 }
-fn profiles(m: &Map) -> impl Iterator<Item = (&Map, (Key, Key))> {
-    maps(m, "profiles")
-        .filter(|o| !get(o, "id").is_empty())
-        .enumerate()
-        .map(|(i, r)| (r, (slot("profile.", i), slot("switch.", i))))
+fn profiles(m: &Map) -> impl Iterator<Item = &Map> {
+    maps(m, "profiles").filter(|o| !get(o, "id").is_empty())
 }
 fn switchable(m: &Map, r: &Map) -> bool {
     !yes(r, "in_use") && yes(m, "offered") && matches!(get(r, "state"), "ready" | "exhausted")
@@ -64,6 +64,32 @@ impl Catalog {
             parts.push(self.w("accounts.unread"));
         }
         parts.join(" · ")
+    }
+    /// What Read usage says now, and whether it can be pressed.
+    fn read_usage(&self, m: &Map, v: &View<'_>) -> (String, bool) {
+        let wait = number(m, "read_next_at") - v.data.now;
+        let w = Words {
+            locale: v.locale,
+            data: v.data,
+        };
+        let label = if wait > 0. {
+            self.fill("accounts.read_wait", "time", span(&w, wait))
+        } else {
+            self.w("accounts.read")
+        };
+        let ready = profiles(m).next().is_some() && wait <= 0.;
+        (label, ready && get(m, "read_state") != "reading")
+    }
+    /// The countdown is said on its button; nothing of the card is made again for it.
+    pub fn read_button(&self, v: &mut View<'_>) {
+        if let Some(id) = v.nodes.id("accounts.read")
+            && let Some(m) = self.saved()
+        {
+            let (label, ready) = self.read_usage(m, v);
+            v.tree
+                .change::<Spoken<Button>>(id, |b| b.0.set_text(&label));
+            v.enable(id, ready)
+        }
     }
     pub fn saved(&self) -> Option<&Map> {
         if !matches!(self.open.as_str(), ACCOUNT | AUTO) {
@@ -144,7 +170,7 @@ impl Catalog {
 impl Features {
     fn picked(&self, m: &Map) -> VecDeque<String> {
         profiles(m)
-            .map(|(r, _)| get(r, "id"))
+            .map(|r| get(r, "id"))
             .filter(|id| self.accounts.ticked.contains(*id))
             .map(String::from)
             .collect()
@@ -176,28 +202,12 @@ impl Features {
             Label::new(c.w("accounts.title"), Role::Title, Token::Ink),
         );
         if active {
-            let wait = number(m, "read_next_at") - v.data.now;
-            let label = if wait > 0. {
-                c.fill(
-                    "accounts.read_wait",
-                    "time",
-                    span(
-                        &Words {
-                            locale: v.locale,
-                            data: v.data,
-                        },
-                        wait,
-                    ),
-                )
-            } else {
-                c.w("accounts.read")
-            };
-            let id = v.button(header, "accounts.read", &label, Weight::Plain);
-            let read = any && wait <= 0. && get(m, "read_state") != "reading";
-            v.enable(id, read);
-            if !read {
-                v.nodes.stops.retain(|n| *n != id);
-            }
+            v.button(
+                header,
+                "accounts.read",
+                &c.read_usage(m, v).0,
+                Weight::Plain,
+            );
         }
         line(
             v,
@@ -218,9 +228,10 @@ impl Features {
             line(v, panel, c.w(key), Token::Secondary);
         }
         self.accounts.meters.retain(m);
-        for (r, (slot, switch)) in profiles(m) {
-            c.bind(slot, get(r, "id"));
-            c.bind(switch, get(r, "id"));
+        let seats = c.seats("profile.", profiles(m).map(|r| get(r, "id").to_owned()));
+        for (r, i) in profiles(m).zip(seats) {
+            let switch = c.bind(slot("switch.", i), get(r, "id"));
+            let slot = c.bind(slot("profile.", i), get(r, "id"));
             let h = group(
                 v,
                 panel,
@@ -339,7 +350,7 @@ impl Features {
                 else {
                     return;
                 };
-                let Some((r, _)) = profiles(m).find(|(r, _)| get(r, "id") == target) else {
+                let Some(r) = profiles(m).find(|r| get(r, "id") == target) else {
                     return self.tell(c.w("refused.choice"), out);
                 };
                 let id = get(r, "id");

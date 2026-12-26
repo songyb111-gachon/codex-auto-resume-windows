@@ -116,7 +116,9 @@ impl Features {
         if yes(m, "behind") {
             line(v, panel, c.w("analytics.behind"), Token::Secondary);
         }
-        for (i, r) in maps(m, "projects").enumerate() {
+        let ids = maps(m, "projects").map(|r| get(r, "key").to_owned());
+        let seats = c.seats("project.", ids);
+        for (r, i) in maps(m, "projects").zip(seats) {
             let slot = c.bind(slot("project.", i), get(r, "key"));
             let label = text(r, "label").map_or_else(|| c.w("analytics.other"), String::from);
             line(v, panel, c.tokens(&numbers, &label, r), Token::Ink);

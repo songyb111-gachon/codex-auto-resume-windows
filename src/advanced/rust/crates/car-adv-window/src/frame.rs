@@ -335,7 +335,8 @@ impl Features {
             let id = v.nodes.buttons[i];
             if v.nodes.stops.contains(&id)
                 && v.nodes.key(id).is_some_and(|k| {
-                    !COMMANDS.contains(&k) && !matches!(k, "report.send" | "fleet.save")
+                    !COMMANDS.contains(&k)
+                        && !matches!(k, "report.send" | "fleet.save" | "accounts.read")
                 })
             {
                 v.enable(id, true);
@@ -349,6 +350,7 @@ impl Features {
         {
             v.enable(id, self.fleet_ready(m));
         }
+        self.c.read_button(v);
         for k in COMMANDS {
             if let Some(id) = v.nodes.id(k) {
                 v.enable(id, self.c.allowed(k));

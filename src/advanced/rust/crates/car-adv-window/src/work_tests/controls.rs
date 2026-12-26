@@ -95,7 +95,7 @@ fn regression_access_writes_the_live_chat_draft() {
         );
     });
 }
-fn spoken(v: &car_window::page::View<'_>, key: &str) -> String {
+pub(super) fn spoken(v: &car_window::page::View<'_>, key: &str) -> String {
     let id = v.nodes.id(key).unwrap();
     let mut provider = car_ui::list::providers::Providers::default();
     let (nodes, _) = provider.read(v.tree, v.clock, "", None, v.room.flow);

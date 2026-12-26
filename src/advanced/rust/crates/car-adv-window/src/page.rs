@@ -61,6 +61,8 @@ pub(crate) struct Features {
     action: Option<(Key, Map)>,
     /// The ticks an action has stood while the window waits for none.
     untaken: u8,
+    /// What the page as it stands says of the snapshot.
+    seen: Vec<String>,
     /// The capability whose Find is out. It is no part of the chain: the page goes on reading.
     finding: Option<String>,
     reconnecting: bool,
@@ -109,12 +111,8 @@ impl Features {
             return;
         }
         self.accounts.next = now + 2.;
-        if let Some(m) = self.c.saved() {
-            if crate::accounts::poll(m) {
-                self.card_read("advanced-accounts", Map::new(), out)
-            } else if car_window::display::number(m, "read_next_at") > now - 2. {
-                out.push(Effect::Rebuild)
-            }
+        if self.c.saved().is_some_and(crate::accounts::poll) {
+            self.card_read("advanced-accounts", Map::new(), out)
         }
         if self
             .c
@@ -148,6 +146,7 @@ impl Features {
                 || matches!(*key, "report.login" | "report.word")
         });
         self.draft.reset_power();
+        self.fields.close_list();
         self.c.select(id);
         self.prune_secrets();
         self.scroll_top = true;
@@ -412,7 +411,7 @@ impl Features {
 }
 impl Page for Features {
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
-        use car_ui::access::Act;
+        use car_ui::{access::Act, list::providers::Part};
         match m {
             Message::Access(crate::frame::LIST, act) if !v.data.busy.waiting() => {
                 self.list_access(act, None, v, out)
@@ -423,11 +422,16 @@ impl Page for Features {
             Message::Access(k, a @ (Act::Write(_) | Act::ShowText(..) | Act::SelectText(_))) => {
                 self.edit_access(k, a, v)
             }
+            Message::Access(k, act) if crate::open_list::is(v, k) => {
+                self.pick_access(k, act, None, v, out)
+            }
+            Message::Virtual(k, act, Part::Choice(i)) => self.pick_access(k, act, Some(i), v, out),
             _ => self.receive(m, v.data, out),
         }
     }
     fn hidden(&mut self) {
         self.hidden = true;
+        self.fields.leave();
         self.prune_secrets();
     }
     fn render(
@@ -470,10 +474,13 @@ impl Page for Features {
         self.fields.reset();
         v.plug.adopt_catalog(v.locale, &self.c.words);
         self.build_frame(v);
+        self.fields.reopen(v);
+        self.seen = self.seen(v.data);
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.sync_fields(v);
         self.update_frame(v);
+        self.fields.place_list(v);
         self.reset_update(v)
     }
     fn input(
@@ -548,16 +555,7 @@ impl Page for Features {
                 self.revision = d.snapshot_revision;
                 self.counts(out);
                 self.refresh(out);
-                if matches!(
-                    self.c.open.as_str(),
-                    "send_now"
-                        | "power_after_tasks"
-                        | "window_anchor"
-                        | "crash_restart"
-                        | "headless_run"
-                        | "compact_continue"
-                        | "model_fallback"
-                ) {
+                if self.seen != self.seen(d) {
                     out.push(Effect::Rebuild)
                 }
             }

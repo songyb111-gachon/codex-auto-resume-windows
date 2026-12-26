@@ -74,25 +74,26 @@ impl Catalog {
         }
     }
     pub fn anchor(&self, v: &mut View<'_>, p: NodeId, m: &Map) {
-        let d = v.data;
+        for (s, token) in self.anchor_lines(v.data, m) {
+            line(v, p, s, token)
+        }
+    }
+    pub fn anchor_lines(&self, d: &Data, m: &Map) -> Vec<(String, Token)> {
+        let mut lines = vec![];
         let a = status(d);
         let details = a.and_then(|a| object(a, &self.open));
         if self.open == "crash_restart"
             && details.is_some_and(|m| text(m, "unsupervised").is_some())
         {
-            line(v, p, self.w("crash.unsupervised"), Token::Accent);
+            lines.push((self.w("crash.unsupervised"), Token::Accent));
         }
         if self.open != "window_anchor" {
-            return;
+            return lines;
         }
         let at = |k: &str| details.map_or(0., |a| number(a, k));
         if at("fixed_at") > d.now {
-            line(
-                v,
-                p,
-                self.fill("anchor.fixed", "time", time(self, d, at("fixed_at"))),
-                Token::Ink,
-            );
+            let s = self.fill("anchor.fixed", "time", time(self, d, at("fixed_at")));
+            lines.push((s, Token::Ink));
         }
         if let Some(last) = a.and_then(|a| object(a, "window_anchor_last"))
             && number(last, "at") > 0.
@@ -115,21 +116,18 @@ impl Catalog {
                         .replace("{output}", &self.embed(digits(output))),
                 );
             }
-            line(v, p, s, Token::Ink);
+            lines.push((s, Token::Ink));
         }
         if at("retry_until") > d.now {
-            line(
-                v,
-                p,
-                self.fill("anchor.retrying", "time", time(self, d, at("retry_until"))),
-                Token::Ink,
-            );
+            let s = self.fill("anchor.retrying", "time", time(self, d, at("retry_until")));
+            lines.push((s, Token::Ink));
         } else if details.is_some_and(|m| numeric(m, "stopped_at")) {
-            line(v, p, self.w("anchor.stopped"), Token::Ink);
+            lines.push((self.w("anchor.stopped"), Token::Ink));
         }
         if needs_occasion(m) {
-            line(v, p, self.w("anchor.needs_occasion"), Token::Accent);
+            lines.push((self.w("anchor.needs_occasion"), Token::Accent));
         }
+        lines
     }
     fn proof(&self, d: &Data, m: &Map) -> Vec<String> {
         let mut lines = vec![];

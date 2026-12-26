@@ -77,7 +77,8 @@ pub struct Chat {
     pub approved: Option<Map>,
     pub pending: Option<Key>,
     revision: u64,
-    click: String,
+    /// What the page as it stands says of the snapshot.
+    pub seen: Vec<String>,
     /// The last read of the conversation got no answer.
     missed: bool,
 }
@@ -143,7 +144,6 @@ impl Chat {
     }
     fn begin(&mut self, d: &Data, out: &mut Vec<Effect>) {
         self.revision = d.snapshot_revision;
-        self.click = notice(d).into();
         self.warm.refresh(out);
         if armed(&self.warm.c) {
             if let Some(id) = self.asked.take() {
@@ -174,8 +174,7 @@ impl Chat {
     fn tick(&mut self, d: &Data, out: &mut Vec<Effect>) {
         if self.revision != d.snapshot_revision {
             self.revision = d.snapshot_revision;
-            if self.click != notice(d) {
-                self.click = notice(d).into();
+            if self.seen != crate::seen::chat(&self.shared.borrow().names, d) {
                 out.push(Effect::Rebuild)
             }
             if d.page == "chat" {

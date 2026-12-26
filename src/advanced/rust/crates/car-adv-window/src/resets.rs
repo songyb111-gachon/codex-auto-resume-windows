@@ -126,7 +126,9 @@ impl Features {
                 Token::Secondary,
             )
         }
-        for (i, r) in c.rules_for(m).enumerate() {
+        let ids = c.rules_for(m).map(|r| int(r, "rule_id").to_string());
+        let seats = c.seats("rule.", ids);
+        for (r, i) in c.rules_for(m).zip(seats) {
             let what = c.rule_what(r, &self.name_for(r));
             let description = format!("{} · {}", what, c.rule_state(r, &w, false));
             line(v, p, description.clone(), Token::Ink);
@@ -171,13 +173,14 @@ impl Features {
             }
         }
         if credit {
-            let mut full = maps(m, "families")
+            let full: Vec<_> = maps(m, "families")
                 .filter(|f| yes(f, "open_full"))
-                .peekable();
-            if full.peek().is_none() {
+                .collect();
+            if full.is_empty() {
                 line(v, p, c.w("resets.now.none"), Token::Secondary)
             }
-            for (i, f) in full.enumerate() {
+            let seats = c.seats("family.now.", full.iter().map(|f| family_id(f)));
+            for (f, i) in full.into_iter().zip(seats) {
                 let key = c.bind(slot("family.now.", i), family_id(f));
                 line(
                     v,

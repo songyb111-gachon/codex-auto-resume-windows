@@ -9,7 +9,7 @@ use car_window::{
     prompts,
 };
 
-fn waiting(d: &Data) -> impl Iterator<Item = &Map> {
+pub fn waiting(d: &Data) -> impl Iterator<Item = &Map> {
     d.snapshot
         .iter()
         .filter_map(|s| match &s.pending {
@@ -151,7 +151,9 @@ impl Catalog {
             locale: v.locale,
             data: v.data,
         };
-        for (i, r) in waiting(v.data).enumerate() {
+        let ids = waiting(v.data).map(|r| get(r, "interruption_id").to_owned());
+        let seats = self.seats("send.now.", ids);
+        for (r, i) in waiting(v.data).zip(seats) {
             let slot = self.bind(slot("send.now.", i), get(r, "interruption_id"));
             line(
                 v,

@@ -34,6 +34,7 @@ mod examples;
 mod figures;
 mod find;
 mod follow;
+mod open_list;
 mod options;
 mod page;
 mod power_tasks;
@@ -41,6 +42,7 @@ mod resets;
 mod rules;
 mod scenes;
 mod schedule;
+mod seen;
 mod work;
 
 mod joined;
