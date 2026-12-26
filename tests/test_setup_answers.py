@@ -1,9 +1,8 @@
 r"""The setup program asks the new core before install.ps1 starts, and install.ps1 believes only what it can see for itself
 (v0.6.28-beta.2, seat nostart; plans/v0628-nops, stage 1; issue #80).
 
-* WordsTests - the one sentence for a program of ours that did not start: install.ps1's and the window's
-  (src/gui/InstallerFlow.cs, which the one-file Setup and the Dashboard say it with) against tests/data/start_refusals.json,
-  the table car-bin's own test holds the setup program to.
+* WordsTests - install.ps1 against tests/data/start_refusals.json. The same table holds both Rust windows in
+  car-installer's the_setup_and_dashboard_quote_the_shared_refusal_table and the setup program in car-bin.
 * AnswerTests - the whole installer on a scratch PC (tests/test_rust_install.py's stages, stand-ins and double): the
   answer is used where the claim's marker is there and it is this root and this archive's core, and every other answer is
   asked of the core as before; the two variables are gone before anything is started.
@@ -31,14 +30,13 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import test_installer_window as window_tests  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 import test_setup as setup_tests  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8").replace("\r\n", "\n")
 TABLE = json.loads((ROOT / "tests" / "data" / "start_refusals.json").read_text(encoding="utf-8"))
-POWERSHELL, NO_WINDOW = window_tests.POWERSHELL, window_tests.NO_WINDOW
+POWERSHELL, NO_WINDOW = proofs.POWERSHELL, proofs.NO_WINDOW
 HOME, CORE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME", "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE"
 # The setup program's own run (review finding 2): the token it wrote beside the marker, and the variable that names it.
 TOKEN, TOKEN_FILE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN", ".setup-claim"
@@ -80,56 +78,25 @@ $said.came = $script:lines[0]
 $said | ConvertTo-Json -Depth 4 -Compress
 """
 
-WINDOW_SAYS = r"""
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$flow = [Reflection.Assembly]::LoadFile($env:CAR_EXE).GetType('CodexAutoResume.InstallerFlow', $true)
-$any = [Reflection.BindingFlags]'Static,NonPublic,Public'
-function Ask([string]$name, [object[]]$given) { $flow.GetMethod($name, $any).Invoke($null, $given) }
-$said = @{ not_started = @{}; moved = @{} }
-foreach ($code in (ConvertFrom-Json $env:CAR_TABLE).not_started.PSObject.Properties.Name) {
-    $number = if ($code -eq 'none') { 0 } else { [int]$code }
-    $said.not_started[$code] = Ask 'StartRefusal' @($env:CAR_PROGRAM, $number)
-}
-$said.lines = Ask 'RefusalLines' @('why', 'then')
-$said.read = Ask 'BlockedFile' @(([string]$said.lines[0]).Trim().Replace('why', $said.not_started['225']))
-$said.library = Ask 'BlockedFile' @($env:CAR_LIBRARY)
-$said.moved.empty = Ask 'NothingMoved' @($env:CAR_EMPTY)
-$said.moved.installed = Ask 'NothingMoved' @($env:CAR_INSTALLED)
-$said | ConvertTo-Json -Depth 4 -Compress
-"""
-
-
-@unittest.skipUnless(window_tests.CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
+@unittest.skipUnless(POWERSHELL.is_file(), "Windows PowerShell")
 class WordsTests(unittest.TestCase):
-    def ask(self, script: str, **more) -> dict:
-        work = Path(tempfile.mkdtemp(prefix="car-refusals-"))
-        self.addCleanup(shutil.rmtree, work, True)
-        (work / "installed" / "app").mkdir(parents=True)
-        more["CAR_LIBRARY"] = "[x]  " + TABLE["came_with"].replace("codex-auto-resume.exe", "car_core.dll")
-        if "CAR_EXE" in script:
-            more["CAR_EXE"] = str(window_tests._build(work))
-        done = window_tests._powershell(script, work, 300, CAR_TABLE=json.dumps(TABLE), CAR_PROGRAM=PROGRAM,
-                                        CAR_EMPTY=str(work / "none"), CAR_INSTALLED=str(work / "installed"), **more)
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        return json.loads(done.stdout)
-
     def test_install_ps1_says_the_tables_text(self):
-        said = self.ask(SAYS)
+        with tempfile.TemporaryDirectory(prefix="car-refusals-") as folder:
+            probe = Path(folder) / "refusals.ps1"
+            probe.write_text(SAYS, encoding="utf-8-sig")
+            done = subprocess.run([str(POWERSHELL), "-STA", "-NoProfile", "-NonInteractive",
+                                   "-ExecutionPolicy", "Bypass", "-File", str(probe)],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=300, creationflags=NO_WINDOW,
+                                  env=dict(os.environ, CAR_TABLE=json.dumps(TABLE), CAR_PROGRAM=PROGRAM))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        said = json.loads(done.stdout)
         self.assertEqual(said["not_started"], TABLE["not_started"])
         self.assertEqual(said["no_answer"], TABLE["no_answer"])
         self.assertEqual(said["came"], "  [x]  " + TABLE["came_with"].replace("codex-auto-resume.exe", "car_core.dll"))
         self.assertEqual(said["lines"], ["  [x]  why", "       then"] + TABLE["more"])
         for line in (TABLE["nothing_installed"], TABLE["nothing_changed"]):
             self.assertIn("$nothingChanged = '" + line.strip() + "'", INSTALL_PS1)
-
-    def test_the_window_says_the_tables_text_and_reads_it_back(self):
-        said = self.ask(WINDOW_SAYS)
-        self.assertEqual(said["not_started"], TABLE["not_started"])
-        self.assertEqual(said["lines"], ["  [x]  why", "       then"] + TABLE["more"])
-        self.assertEqual((said["read"], said["library"]), ("codex-auto-resume.exe", "car_core.dll"))
-        self.assertEqual(said["moved"], {"empty": TABLE["nothing_installed"].strip(),
-                                         "installed": TABLE["nothing_changed"].strip()})
 
 
 def add_line(stage: Path, anchor: str, line: str) -> None:
@@ -249,7 +216,7 @@ class AnswerTests(Proof):
         codex.parent.mkdir(parents=True)
         source = codex.with_name("codex.cs")
         source.write_text("static class Codex { static int Main() { return 0; } }\n", encoding="utf-8")
-        subprocess.run([str(window_tests.CSC), "/nologo", "/out:" + str(codex), str(source)], check=True,
+        subprocess.run([str(setup_tests.CSC), "/nologo", "/out:" + str(codex), str(source)], check=True,
                        capture_output=True, creationflags=NO_WINDOW)
         add_line(stage, "    try { $claim = & $PayloadCore 'claim-home' 2>$null }\n", "    exit 77\n")
         setup = self.payload_core(stage).with_name("codex-auto-resume-setup.exe")

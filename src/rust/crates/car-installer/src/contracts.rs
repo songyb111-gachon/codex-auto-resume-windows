@@ -23,13 +23,18 @@ fn the_setup_and_dashboard_quote_the_shared_refusal_table() {
     let table = include_str!("../../../../../tests/data/start_refusals.json")
         .parse::<car_ui::render_job::Json>()
         .unwrap();
+    let errors = table["not_started"].as_object().unwrap();
+    assert_eq!(table["more"].as_array().unwrap().len(), 2);
     for error in ["225", "226", "1260", "4551", "2", "3", "5", "193", "none"] {
+        assert!(errors.contains_key(error), "{error}");
+    }
+    for error in errors.keys() {
         let code = error.parse().unwrap_or(0);
         for (installed, nothing) in [(false, "nothing_installed"), (true, "nothing_changed")] {
             let said = lines::refusal(r"D:\ExampleUser\codex-auto-resume.exe", code, installed);
             assert_eq!(
                 said[0],
-                format!("  [x]  {}", table["not_started"][error].as_str().unwrap())
+                format!("  [x]  {}", errors[error].as_str().unwrap())
             );
             assert_eq!(said[1], table[nothing].as_str().unwrap());
             assert_eq!(said[2], table["more"][0].as_str().unwrap());

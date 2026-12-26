@@ -9,7 +9,7 @@ use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const ASKED: &str = "CAR_REPEAT_HEAP";
-const MANIFEST: &[u8] = include_bytes!("../../../../../gui/host.manifest");
+const MANIFEST: &[u8] = include_bytes!("../../../car-bin/host.manifest");
 
 static NEXT_COPY: AtomicU64 = AtomicU64::new(0);
 

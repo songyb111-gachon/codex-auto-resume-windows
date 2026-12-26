@@ -725,19 +725,14 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         !said.contains("A new version of Codex turns it off"),
         "{said}"
     );
-    let page = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../gui/AdvancedPage.cs"),
-    )
-    .expect("the page's source");
-    assert!(
-        page.contains(&format!("\"page.confirm.version\", \"{said}\"")),
-        "the window's fallback is the catalog's English"
-    );
-    let kept = std::fs::read_to_string(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../gui/AdvancedKeepOn.cs"),
-    )
-    .expect("the keep-on source");
-    assert!(kept.contains("notice != \"engine_changed\""));
+    let catalogs = Catalogs::new(locales(), Box::new(|| "en".to_owned()));
+    let fallback = catalogs.words(Some("unknown")).expect("the page's words");
+    assert_eq!(fallback.get("page.confirm.version"), Some(&said));
+    let page = include_str!("../../car-adv-window/src/arm.rs");
+    assert!(page.contains(r#"self.fill("confirm.version", "version", version)"#));
+    let kept = include_str!("../../car-adv-window/src/keep_on.rs");
+    assert!(kept.contains(r#"yes(m, "keep_on") || notice == "engine_changed""#));
+    assert!(kept.contains(r#"self.w(&format!("kept.{notice}"))"#));
     let mut languages = 0;
     for entry in std::fs::read_dir(&folder).expect("locales") {
         let path = entry.expect("entry").path();

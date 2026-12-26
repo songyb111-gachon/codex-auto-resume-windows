@@ -343,3 +343,54 @@ fn disk_log_omits_counts_and_records_the_actual_outcome() {
     assert_eq!(dir.path.read_dir().unwrap().count(), 1);
     assert_eq!(content, "한글\r\nThe installer ended with code 7.\r\n");
 }
+
+#[test]
+fn each_window_run_leaves_only_its_own_log_with_both_streams_and_the_exit_code() {
+    let dir = Folder::fresh(&std::env::temp_dir(), &unique()).unwrap();
+    let bytes = zip();
+    let carrier = Carried {
+        name: "sample.zip",
+        bytes: verified(&bytes),
+    };
+    for _ in 0..2 {
+        let mut lines = Vec::new();
+        let mut hear = |delivery| {
+            if let Delivery::Line(line) = delivery {
+                lines.push(line);
+            }
+        };
+        let mut out = Output {
+            log: fresh_log(&dir.path),
+            ..Output::hearing(&mut hear)
+        };
+        let code = carrier.extract(
+            &dir.path,
+            &unique(),
+            &Route::Window,
+            &mut out,
+            crate::install::stand_in::window_script,
+        );
+        out.ended(code);
+        drop(out);
+        assert_eq!(code, 7);
+        assert!(lines.iter().any(|s| s == "progress: files 1/2"));
+        assert_eq!(dir.path.read_dir().unwrap().count(), 1);
+        let log = std::fs::read_to_string(dir.path.join("CodexAutoResume-Setup.log")).unwrap();
+        let mut records = log.lines();
+        assert!(
+            records
+                .next()
+                .unwrap()
+                .starts_with("Codex Auto Resume setup: unpacking sample.zip into ")
+        );
+        assert_eq!(
+            records.collect::<Vec<_>>(),
+            [
+                "said by Install.cmd",
+                "args=[-SkipStartup -Silent]",
+                "on its error stream",
+                "The installer ended with code 7.",
+            ]
+        );
+    }
+}

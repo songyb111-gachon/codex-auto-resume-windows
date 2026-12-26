@@ -91,20 +91,20 @@ fn interrupted_first_and_kept_choices() {
 }
 #[test]
 fn the_three_tables_match_the_original_prefixes_places_and_steps_in_order() {
-    let source = include_str!("../../../../gui/InstallerFlow.cs");
+    // Preserve the original mode boundaries and spaces at the ends of prefixes.
     let mut actual = vec![];
-    for mode in [Install, Update, Uninstall] {
+    for (name, mode) in [
+        ("install", Install),
+        ("update", Update),
+        ("uninstall", Uninstall),
+    ] {
         for &(prefix, at, step) in milestones(mode) {
-            actual.push(format!("new Milestone(\"{prefix}\", {at:.2}, \"{step}\"),"));
+            actual.push(format!("{name} {at:.2} {step} {prefix:?}"));
         }
     }
     assert_eq!(
         actual,
-        source
-            .lines()
-            .map(str::trim)
-            .filter(|s| s.starts_with("new Milestone("))
-            .collect::<Vec<_>>()
+        include_str!("milestones.txt").lines().collect::<Vec<_>>()
     );
 }
 #[test]

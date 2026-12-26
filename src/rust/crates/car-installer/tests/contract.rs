@@ -1,32 +1,16 @@
 use car_installer::{lines::*, *};
-const FLOW: &str = include_str!("../../../../gui/InstallerFlow.cs");
-
+// The original installer's English step descriptions and headings, in order.
 #[test]
 fn every_english_step_has_the_original_words() {
     let w = Words::new("en");
-    for (name, stem, n) in [
-        ("Steps", "installer.step.", 18),
-        ("StepNames", "installer.steps.", 17),
-    ] {
-        let start = format!("private static readonly string[] {name} =");
-        let table = FLOW
-            .split_once(&start)
-            .unwrap()
-            .1
-            .split_once("};")
-            .unwrap()
-            .0;
+    let steps = include_str!("steps.txt");
+    for (stem, n) in [("installer.step.", 18), ("installer.steps.", 17)] {
         let mut checked = 0;
-        for line in table.lines().map(str::trim).filter(|s| s.starts_with('"')) {
-            let (step, english) = line
-                .trim_end_matches(',')
-                .trim_matches('"')
-                .split_once("\", \"")
-                .unwrap();
-            let key = format!("{stem}{step}");
-            assert_eq!(w.say(&key), english, "{key}");
+        for line in steps.lines().filter(|s| s.starts_with(stem)) {
+            let (key, english) = line.split_once('=').unwrap();
+            assert_eq!(w.say(key), english, "{key}");
             for &locale in car_words::l10n::OFFERED {
-                let said = Words::new(locale).say(&key);
+                let said = Words::new(locale).say(key);
                 assert!(!said.is_empty() && said != key, "{locale} {key}");
             }
             checked += 1;

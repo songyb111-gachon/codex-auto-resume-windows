@@ -256,3 +256,20 @@ fn a_launch_refusal_or_blocked_file_is_final() {
         assert!(refusal[0].contains("225"));
     }
 }
+
+/// The window's two streams and switches, through the real command builder
+/// and line decoder. The recording launcher starts no process.
+pub(crate) fn window_script(folder: &Path, out: &mut Output<'_>) -> i32 {
+    let args = ["-SkipStartup", "-Silent"].map(str::to_owned);
+    install_with(folder, &args, out, folder, &mut |plan, wait, send| {
+        assert!(wait == Wait::Window);
+        assert_eq!(Path::new(&plan.argv()[5]), folder.join("Install.cmd"));
+        assert_eq!(plan.argv()[6..], args);
+        send(false, b"said by Install.cmd\r\n");
+        let switches = plan.argv()[6..].join(" ");
+        send(false, format!("args=[{switches}]\r\n").as_bytes());
+        send(false, b"progress: files 1/2\r\n");
+        send(true, b"on its error stream\r\n");
+        Ok(7)
+    })
+}
