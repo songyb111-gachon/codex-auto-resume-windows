@@ -61,7 +61,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     for name, command, workspace in (("words beta", ["-p", "car-words", "--lib", "beta"], "rust"),
-                                     ("adv o1", ["-p", "car-adv", "--lib", "o1_"], "src/advanced/rust")):
+                                     ("adv o1", ["-p", "car-adv-codex", "-p", "car-adv-policy", "--lib", "o1_"], "src/advanced/rust")):
         results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / workspace, env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

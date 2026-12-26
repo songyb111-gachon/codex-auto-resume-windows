@@ -176,17 +176,6 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
     }
 }
 
-/// `swap.default_backend_for(paths)`: core's Backend on a Codex home with the engine the installation drives, checked.
-impl crate::codex::swap::BackendFor for crate::codex::account::Live {
-    fn backend(
-        &self,
-        home: &Path,
-    ) -> Result<Box<dyn crate::codex::account::Backend + '_>, crate::codex::authfile::Fault> {
-        crate::codex::account::Live::backend(self, Some(home))
-            .map(|made| Box::new(made) as Box<dyn crate::codex::account::Backend>)
-    }
-}
-
 fn runner() -> crate::report::github::ProcessRunner {
     crate::report::github::ProcessRunner {
         jobs: Arc::new(crate::report::github::SystemJobs),
@@ -206,7 +195,7 @@ pub fn account_switch(paths: &Paths) -> &'static str {
             .as_ref()
             .map(|made| made as &dyn account::Backend)
             .map_err(Clone::clone),
-        &account::ProcessRunner(&process),
+        &super::account_runner::ProcessRunner(&process),
         &reader,
         account::LOGIN_SECONDS,
     )
@@ -237,7 +226,7 @@ pub fn accounts_add(
         store,
         &sessions,
         &sessions,
-        &crate::codex::account::ProcessRunner(&process),
+        &super::account_runner::ProcessRunner(&process),
         None,
     )
 }

@@ -99,7 +99,7 @@ impl AdvancedState {
         match self.connection.try_lock() {
             Ok(held) => held,
             Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-            Err(std::sync::TryLockError::WouldBlock) => crate::runtime::outside_the_gil(|| {
+            Err(std::sync::TryLockError::WouldBlock) => car_adv_machine::outside_the_gil(|| {
                 self.connection
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -432,7 +432,7 @@ impl AdvancedState {
     }
 
     /// `_transaction()` that always makes the file (the default `create=True`): the body sees the connection.
-    pub(crate) fn writing<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    pub fn writing<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         self.transaction(true, |connection| match connection {
             Some(connection) => body(connection),
             None => Err(Error::state("cannot open the advanced state")),
@@ -440,7 +440,7 @@ impl AdvancedState {
     }
 
     /// `_read()`: one consistent snapshot, or `body(None)` where there is no file to read.
-    pub(crate) fn read<T>(&self, body: impl FnOnce(Option<&Connection>) -> Result<T>) -> Result<T> {
+    pub fn read<T>(&self, body: impl FnOnce(Option<&Connection>) -> Result<T>) -> Result<T> {
         let mut held = self.lock();
         match self.opened(&mut held, false)? {
             None => body(None),
@@ -464,7 +464,7 @@ impl AdvancedState {
     /// The soak probe's look: the bytes this state's own connection holds in its page cache; 0 where it is not open or a
     /// transaction has it now.
     #[cfg(feature = "soak-probe")]
-    pub(crate) fn probe_cache(&self) -> usize {
+    pub fn probe_cache(&self) -> usize {
         let held = self.connection.try_lock();
         held.ok()
             .and_then(|held| held.as_ref().and_then(car_store::memprobe::cache_used))
@@ -535,7 +535,7 @@ fn busy(count: i32) -> bool {
 /// SQLite's own busy handler (`sqliteDefaultBusyCallback`: its delays, bounded by `timeout` as `sqlite3_busy_timeout`
 /// bounds them), each sleep taken outside the runtime's Gil - for any connection a hook may wait on: the advanced
 /// state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`, seat auditbugs: AUDIT-LEFT row 394's residual).
-pub(crate) fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
+pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
     const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
     const TOTALS: [i64; 12] = [0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228];
     let timeout = timeout.as_millis() as i64;
@@ -555,7 +555,7 @@ pub(crate) fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
             return false;
         }
     }
-    crate::runtime::outside_the_gil(|| {
+    car_adv_machine::outside_the_gil(|| {
         std::thread::sleep(std::time::Duration::from_millis(delay as u64));
     });
     true

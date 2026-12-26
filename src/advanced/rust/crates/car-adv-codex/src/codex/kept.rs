@@ -128,13 +128,13 @@ pub fn live<T>(act: impl FnOnce(&Discovery) -> T) -> T {
         system: std::sync::Arc::new(car_codex::system::Platform::new()),
         env: &env,
         os: &os,
-        product_version: crate::product::version(),
+        product_version: super::discovery::version(),
     })
 }
 
 /// The soak probe's look: how many found Codexes are kept.
 #[cfg(feature = "soak-probe")]
-pub(crate) fn probe_kept() -> usize {
+pub fn probe_kept() -> usize {
     kept().len()
 }
 

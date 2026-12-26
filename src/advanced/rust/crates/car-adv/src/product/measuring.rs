@@ -971,7 +971,7 @@ fn profile_read(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         let reply = read_on(&sessions, home, swap::ACCOUNT_READ)?;
         crate::codex::account::identity(&crate::codex::account::parse(&reply)).map_err(fault_raised)
     };
-    let store = crate::state::seam::accounts::live_profiles(Path::new(&paths.home));
+    let store = crate::codex::live_profiles::live_profiles(Path::new(&paths.home));
     let Some(current) = signed_in()? else {
         return Ok(Value::Object(found));
     };
@@ -996,7 +996,7 @@ fn profile_read(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
             &store,
             &sessions,
             &sessions,
-            &crate::codex::account::ProcessRunner(&process),
+            &super::account_runner::ProcessRunner(&process),
             None,
         )
         .map_err(fault_raised)?;

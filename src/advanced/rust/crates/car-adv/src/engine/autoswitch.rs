@@ -964,7 +964,7 @@ pub fn live_seams(paths: &Paths) -> Seams {
     let reading = account::Live::new(paths);
     let busying = paths.clone();
     Seams {
-        store: crate::state::seam::accounts::live_profiles(std::path::Path::new(&paths.home)),
+        store: crate::codex::live_profiles::live_profiles(std::path::Path::new(&paths.home)),
         home: Box::new(move || {
             let env = |name: &str| std::env::var(name).ok();
             let os = car_codex::system::Platform::new().config;

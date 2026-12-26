@@ -309,7 +309,7 @@ pub fn read(opener: &dyn Opener) -> Value {
 /// sign-in file and its config, or "absent" - or None where the home cannot be told. Only the files' stamps are read,
 /// never what they hold.
 pub fn card_stamp(paths: &car_config::Paths) -> Option<String> {
-    let home = crate::engine::supervise::codex_home(paths).ok()?;
+    let home = super::home::codex_home(paths).ok()?;
     let stamp = |name: &str| {
         std::fs::metadata(Path::new(&home).join(name))
             .ok()
@@ -352,40 +352,6 @@ pub trait Runner {
         cwd: &str,
         timeout: f64,
     ) -> Result<Value, Ran>;
-}
-
-/// The product's runner: report/github's process runner (windowless, suspended, in the job), as account.switch hands
-/// it its argv, environment and folder.
-pub struct ProcessRunner<'a>(pub &'a dyn crate::report::github::Runner);
-
-impl Runner for ProcessRunner<'_> {
-    fn run(
-        &self,
-        argv: &[String],
-        env: &[(String, String)],
-        cwd: &str,
-        timeout: f64,
-    ) -> Result<Value, Ran> {
-        use crate::report::github::{Call, FLAGS, RunError};
-        let call = Call {
-            argv: argv.to_vec(),
-            env: env.to_vec(),
-            cwd: cwd.to_owned(),
-            stdin: None,
-            timeout: timeout as u64,
-            flags: FLAGS,
-        };
-        match self.0.run(&call) {
-            Ok((code, out, err)) => Ok(Value::Array(vec![
-                Value::from(code),
-                text(&out),
-                text(&err),
-            ])),
-            Err(RunError::Timeout) => Err(Ran::Timeout),
-            Err(RunError::Failed(class)) => Err(Ran::Raised(Fault::new(class, "the run failed"))),
-            Err(RunError::Raised(class)) => Err(Ran::Raised(Fault::new(&class, "the run raised"))),
-        }
-    }
 }
 
 /// What `_run_codex` came to: the child's exit code, or the outcome word where it could not run or did not end.
@@ -511,7 +477,7 @@ impl Live {
             installation: paths.home.clone(),
             settings_file: std::path::PathBuf::from(&paths.settings_file),
             capability,
-            product_version: crate::product::version(),
+            product_version: super::discovery::version(),
         }
     }
 
@@ -626,6 +592,13 @@ impl Backend for car_codex::transport::Backend {
     }
     fn codex_home(&self) -> String {
         self.codex_home.clone()
+    }
+}
+
+/// `swap.default_backend_for(paths)`: core's Backend on a Codex home with the engine the installation drives, checked.
+impl super::swap::BackendFor for Live {
+    fn backend(&self, home: &Path) -> Result<Box<dyn Backend + '_>, Fault> {
+        Live::backend(self, Some(home)).map(|made| Box::new(made) as Box<dyn Backend>)
     }
 }
 

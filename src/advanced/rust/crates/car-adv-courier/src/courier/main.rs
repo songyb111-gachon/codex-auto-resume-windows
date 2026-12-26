@@ -9,7 +9,7 @@
 //! then 0, nothing read or written. Nothing is printed.
 //!
 //! [`Runtime`] is what the courier's parts ask of the advanced runtime (`runtime.state`, `.clock()`, `.registry`,
-//! `.states(fresh=True)`, `._unreadable`, `.arming.trip`, `.paths`): the real one is `crate::runtime::Runtime`; a diff
+//! `.states(fresh=True)`, `._unreadable`, `.arming.trip`, `.paths`): the product's is `product::courier_runtime`; a diff
 //! hands its own over the same state.
 
 #![allow(clippy::result_unit_err)]
@@ -56,96 +56,8 @@ pub trait Runtime {
     fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, ()>;
 }
 
-impl Runtime for crate::runtime::Runtime {
-    fn state(&self) -> &AdvancedState {
-        &self.state
-    }
-
-    fn registry(&self) -> &Registry {
-        &self.registry
-    }
-
-    fn paths(&self) -> &Paths {
-        &self.paths
-    }
-
-    fn clock(&self) -> f64 {
-        self.now()
-    }
-
-    fn states(&self) -> Result<States, ()> {
-        Ok(crate::runtime::Runtime::states(self, true, &[]))
-    }
-
-    fn unreadable(&self) -> bool {
-        self.unreadable.get()
-    }
-
-    fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, ()> {
-        self.arming().trip(capability, reason).map_err(|_| ())
-    }
-}
-
 /// A runtime the resident's threads share (the poll's thread and the server's beside the check loop).
 pub type SharedRuntime = std::sync::Arc<dyn Runtime + Send + Sync>;
-
-/// The runtime as the plug holds it (`runtime::Shared`), seen as the courier's [`Runtime`]: state has its own connection lock.
-pub struct SharedAdapter {
-    shared: std::sync::Arc<crate::runtime::Shared>,
-    registry: std::sync::Arc<Registry>,
-    paths: Paths,
-    state: std::sync::Arc<AdvancedState>,
-}
-
-impl SharedAdapter {
-    pub fn new(shared: std::sync::Arc<crate::runtime::Shared>) -> SharedAdapter {
-        let (registry, paths, state) = shared.enter(|runtime| {
-            (
-                runtime.registry.clone(),
-                runtime.paths.clone(),
-                runtime.state.clone(),
-            )
-        });
-        SharedAdapter {
-            shared,
-            registry,
-            paths,
-            state,
-        }
-    }
-}
-
-impl Runtime for SharedAdapter {
-    fn state(&self) -> &AdvancedState {
-        &self.state
-    }
-
-    fn registry(&self) -> &Registry {
-        &self.registry
-    }
-
-    fn paths(&self) -> &Paths {
-        &self.paths
-    }
-
-    fn clock(&self) -> f64 {
-        self.shared.enter(|runtime| runtime.now())
-    }
-
-    fn states(&self) -> Result<States, ()> {
-        self.shared
-            .enter(|runtime| Ok(crate::runtime::Runtime::states(runtime, true, &[])))
-    }
-
-    fn unreadable(&self) -> bool {
-        self.shared.enter(|runtime| runtime.unreadable.get())
-    }
-
-    fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, ()> {
-        self.shared
-            .enter(|runtime| runtime.arming().trip(capability, reason).map_err(|_| ()))
-    }
-}
 
 /// What `parse(argv)` found: the home, the mode (`drain`, `feed`, `pair`, `serve`, `check`, `test`) and the channel.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -13,7 +13,9 @@
 //! capabilities' own worlds); none is exercised by a test: the tests build [`options`]' pure parts over a scratch home
 //! with stand-ins, and every diff runs the capabilities over their own scripted worlds.
 
+pub mod account_runner;
 pub mod courier;
+pub mod courier_runtime;
 pub mod edges;
 pub mod hook;
 pub mod measuring;
@@ -36,64 +38,7 @@ use crate::statement::Catalogs;
 /// measurement records) ships there in the advanced archive, beside the stub `__init__.py` that tells the edition.
 pub const PACKAGE: &str = car_policy::plug::edition::ADVANCED_PACKAGE;
 
-/// `config.PROJECT_ROOT` of the running program: `app` for `app\bin\<program>.exe` (the host, the console core). A
-/// program with no such parents answers its own folder's parent or an empty path, where nothing of an installation
-/// is found (the plug is then NULL, as the reference's look finds no package).
-pub fn project_root() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .map(|exe| project_root_of(&exe))
-        .unwrap_or_default()
-}
-
-/// [`project_root`] for the program at `exe`. A program built in a source tree's cargo workspace
-/// (`<tree>\src\rust\target\...` or `<tree>\src\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
-/// package) answers `<tree>`, as v0.6.26's `config.PROJECT_ROOT` was the source tree there: its version is the tree's
-/// manifest, never "unknown", and its advanced package is found in `<tree>\src\advanced\src` ([`package_src`]) - seat
-/// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `src\advanced\rust\target\release` found no plug and
-/// recorded `product_version` "unknown". Every other program answers its folder's parent, as before.
-pub fn project_root_of(exe: &Path) -> PathBuf {
-    source_tree_of(exe).unwrap_or_else(|| {
-        exe.parent()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .unwrap_or_default()
-    })
-}
-
-/// The source tree a program built in one of its cargo workspaces belongs to, read from the program's path as it was
-/// started (never resolved: the workspaces' `target` folders may be links to another drive).
-fn source_tree_of(exe: &Path) -> Option<PathBuf> {
-    let target = exe.ancestors().skip(1).find(|folder| {
-        folder
-            .file_name()
-            .is_some_and(|name| name.eq_ignore_ascii_case("target"))
-    })?;
-    let workspace = target.parent()?;
-    if !workspace
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("rust"))
-    {
-        return None;
-    }
-    let above = workspace.parent()?;
-    let advanced = above
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("advanced"));
-    let source = if advanced { above.parent()? } else { above };
-    let tree = if source
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("src"))
-        && !source.join(".codex-plugin").join("plugin.json").is_file()
-    {
-        source.parent()?
-    } else {
-        source
-    };
-    let manifest = tree.join(".codex-plugin").join("plugin.json");
-    let core = tree.join("src").join("codex_auto_resume");
-    (manifest.is_file() && core.is_dir()).then(|| tree.to_path_buf())
-}
+pub use crate::codex::discovery::{project_root, project_root_of, version};
 
 /// The folder the advanced package is looked for in: `<project_root>\src` (an installation's `app\src`, beside core's),
 /// or a source tree's `src\advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
@@ -105,11 +50,6 @@ pub fn package_src(project_root: &Path) -> PathBuf {
     } else {
         src
     }
-}
-
-/// `config.version()` of the running program: its installation's (or source tree's) manifest.
-pub fn version() -> String {
-    car_config::codex::version(&project_root().to_string_lossy(), &mut |_| {})
 }
 
 /// `statement.DIRECTORY`: the package's own catalogs, `locales\<locale>.json`.

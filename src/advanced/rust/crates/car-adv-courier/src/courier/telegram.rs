@@ -19,12 +19,12 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_platform::credman::Backend;
 
-use crate::control::remote::{self as remote_layer, Failed, Layer};
 use crate::courier::address;
 use crate::courier::channels::{self, TELEGRAM_API};
 use crate::courier::http::{self, Failure, Opener};
 use crate::courier::keep;
 use crate::courier::main::SharedRuntime;
+use crate::courier::remote::{self as remote_layer, Failed, Layer};
 use crate::credentials::Secrets;
 use crate::state::sql::{self, int, string};
 use crate::statement::Catalogs;
