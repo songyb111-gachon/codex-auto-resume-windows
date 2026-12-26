@@ -6,8 +6,8 @@ use car_policy::plug::Point;
 
 use super::ask::{StrValue, own_record};
 use super::{
-    KEEP_GOING, NOT_DELIVERED_ON_OPEN, Py, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught,
-    field, key_of, object,
+    NOT_DELIVERED_ON_OPEN, Py, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught, field, key_of,
+    object,
 };
 use crate::engine::foropen::CAPABILITY as QUEUE_FOR_OPEN;
 use crate::engine::sessions::CAPABILITY as OTHER_SESSIONS;
@@ -341,13 +341,6 @@ impl Runtime {
             return Ok(());
         };
         let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
-        if movement == "sent" && capability.as_str_value() == Some(KEEP_GOING) {
-            // Keep going counts a continuation as used at its send's start (engine/keepgoing.py).
-            caught(
-                self.state
-                    .keep_going_used(field(record, "thread_id"), &at()),
-            )?;
-        }
         if let Some(code) = move_code(movement) {
             caught(
                 self.state

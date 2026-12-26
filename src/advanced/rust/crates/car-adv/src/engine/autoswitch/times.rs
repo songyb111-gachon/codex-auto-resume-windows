@@ -72,12 +72,12 @@ fn kept(store: &Profiles, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i6
     Ok(Some(made))
 }
 
-fn keep(store: &Profiles, times: &[i64]) {
+fn keep(store: &Profiles, times: &[i64]) -> bool {
     let kept: Vec<Value> = times.iter().map(|at| Value::from(*at)).collect();
-    if replaced("store.note_attempts", &[Value::Array(kept)]).is_some() {
-        return; // whatever it raised is let go, as the reference's `_keep` lets it go
+    match replaced("store.note_attempts", &[Value::Array(kept)]) {
+        Some(result) => result.is_ok(),
+        None => store.note_attempts(times).is_ok(),
     }
-    let _ = store.note_attempts(times);
 }
 
 /// `_today(now)`: how many switches in the last DAY seconds, and whether the times kept could not be read - PER_DAY then.
@@ -121,21 +121,22 @@ pub struct Before(Option<Vec<i64>>);
 /// the middle has counted it. The last PER_DAY are kept whatever their age: a clock a day ahead for a moment must not
 /// forget today's. None where nothing could be counted.
 pub fn begin(store: &Profiles, scoped: &Scoped<'_>, now: f64) -> Option<Before> {
-    let before = file(store).ok().flatten();
-    let mut times = match kept(store, scoped, now).ok()? {
-        None => vec![now.trunc() as i64; PER_DAY],
-        Some(found) => found,
-    };
+    let before = file(store).ok()?;
+    let mut times = kept(store, scoped, now).ok()??;
+    if times.iter().filter(|at| now - (**at as f64) < DAY).count() >= PER_DAY {
+        return None;
+    }
     times.push(now.trunc() as i64);
     let skip = times.len().saturating_sub(PER_DAY);
-    keep(store, &times[skip..]);
-    Some(Before(before))
+    keep(store, &times[skip..]).then_some(Before(before))
 }
 
 /// The switch counted by [`begin`] was not made: the times are as they were.
 pub fn take_back(store: &Profiles, before: Before) {
     match before.0 {
-        Some(times) => keep(store, &times),
+        Some(times) => {
+            keep(store, &times);
+        }
         None if replaced("store.note_attempts", &[Value::Array(Vec::new())]).is_some() => {}
         None => {
             let _ = std::fs::remove_file(store.directory.join(profiles::TIMES));

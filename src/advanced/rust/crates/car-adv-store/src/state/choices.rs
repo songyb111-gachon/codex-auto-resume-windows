@@ -461,24 +461,22 @@ impl AdvancedState {
         let now = self.now(at)?;
         self.writing(|connection| {
             let current = current_generation(connection, generation)?;
+            let choice = string(option.key.as_str());
             if py_eq(value, &int(option.default)) && !carried(capability, option.key.as_str()) {
                 sql::exec(
                     connection,
                     "DELETE FROM options WHERE capability=? AND choice=?",
-                    &[capability.clone(), string(option.key.as_str())],
+                    &[capability.clone(), choice],
                 )?;
             } else {
                 sql::exec(
                     connection,
                     "INSERT INTO options (capability, choice, value) VALUES (?,?,?) \
                      ON CONFLICT (capability, choice) DO UPDATE SET value=excluded.value",
-                    &[
-                        capability.clone(),
-                        string(option.key.as_str()),
-                        value.clone(),
-                    ],
+                    &[capability.clone(), choice, value.clone()],
                 )?;
             }
+            super::continuations::option_changed(connection, option.key, value, now)?;
             sql::exec(
                 connection,
                 "UPDATE meta SET generation = generation + 1",

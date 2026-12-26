@@ -228,9 +228,31 @@ impl WakeForReset {
                     && matches!(scoped.state.turned_off_now(capability), Ok(false))
             }) == Some(true)
         };
+        let mut windows = None;
         for rule in rules {
             if acting(sql::get(&rule, "capability")) {
                 found.push(positive(sql::get(&rule, "due_at")));
+                // due_at is set only after a reset. Before then only the next reset is known.
+                if sql::get(&rule, "capability") == &word("reset_message")
+                    && sql::get(&rule, "state") == &word("counting")
+                    && let Some(base) = crate::state::py::small(sql::get(&rule, "base"))
+                    && let Some(ordinal) = crate::state::py::small(sql::get(&rule, "ordinal"))
+                {
+                    if windows.is_none() {
+                        windows = Some(bound.read(|scoped| scoped.state.windows())?);
+                    }
+                    let family = (
+                        sql::get(&rule, "bucket").clone(),
+                        sql::get(&rule, "minutes").clone(),
+                    );
+                    if let Some(row) =
+                        super::resetwatch::find(windows.as_deref().unwrap_or_default(), &family)
+                        && let Some(resets) = crate::state::py::small(sql::get(row, "resets"))
+                        && resets.checked_sub(base) == Some(ordinal - 1)
+                    {
+                        found.push(positive(sql::get(row, "open_reset_at")));
+                    }
+                }
             }
         }
         let meter = if acting(&word(USAGE_PAUSE)) {

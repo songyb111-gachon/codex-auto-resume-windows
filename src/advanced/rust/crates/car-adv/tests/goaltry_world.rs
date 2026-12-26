@@ -98,6 +98,7 @@ struct Codex {
     /// Turns Codex's own goal runtime started after the failed one (no user message; seat goalback, L2's finding A):
     /// core's history shows each as someone else's later turn, and the interruption is no longer the latest failure.
     goal_turns: AtomicUsize,
+    pause_on_set: Mutex<Option<Arc<Mutex<bool>>>>,
 }
 
 impl Codex {
@@ -186,6 +187,9 @@ impl Session for FakeSession {
         })
         .unwrap_or_default();
         if method == goal::SET {
+            if let Some(enabled) = lock(&self.codex.pause_on_set).take() {
+                *lock(&enabled) = false;
+            }
             if let Some(held) = lock(&self.codex.goals).get_mut(&thread) {
                 held.1 = "active".into();
             }
@@ -521,7 +525,7 @@ enum Sent {
 struct Core {
     codex: Arc<Codex>,
     rows: Mutex<HashMap<String, Row>>,
-    enabled: Mutex<bool>,
+    enabled: Arc<Mutex<bool>>,
     observe: Mutex<bool>,
     released: AtomicUsize,
     plug: Guarded,
@@ -846,7 +850,7 @@ impl Case {
         let core = Core {
             codex: Arc::clone(&codex),
             rows: Mutex::new(HashMap::new()),
-            enabled: Mutex::new(true),
+            enabled: Arc::new(Mutex::new(true)),
             observe: Mutex::new(false),
             released: AtomicUsize::new(0),
             plug: Guarded::new(Box::new(made)),
@@ -963,7 +967,9 @@ impl Case {
         *lock(&self.codex.proof) = marker.clone();
         let (queue_id, sent) = match sender {
             Sender::Channel { channel, .. } => {
-                let told = channel.send(THREAD, &Str::from(WORDS), None, &|| true);
+                let told = channel.send(THREAD, &Str::from(WORDS), None, &|| {
+                    *lock(&self.core.enabled)
+                });
                 if text(get_of(&told, "outcome")).as_deref() != Some("accepted") {
                     let before = self.row(id);
                     self.core
@@ -2083,4 +2089,14 @@ fn agent_host_unconfirmed_delete_neither_releases_nor_pauses() {
     assert_eq!(case.state(SESSION_ID), "submission_unknown");
     assert_eq!(case.ordinary(), 1);
     assert!(offered(&case.core, true));
+}
+
+#[test]
+fn pause_during_goal_activation_stops_the_queue_add() {
+    let mut case = Case::new("madv-pause");
+    case.interrupted("i");
+    *lock(&case.codex.pause_on_set) = Some(case.core.enabled.clone());
+    case.tick("i", 0.0);
+    assert_eq!(case.codex.methods(), [goal::SET]);
+    assert_eq!(case.ordinary(), 0);
 }

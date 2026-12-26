@@ -1359,14 +1359,12 @@ impl UsageWrapUp {
         Ok(())
     }
 
-    /// `_still_due(waiting, spared)`: the waiting wrap-ups whose turn is still the latest and still running; every
-    /// other one ends superseded (its conversation's, unless a continuation after the reset waits there).
-    fn still_due(&self, bound: &Bound, waiting: Vec<Row>, spared: &[Value]) -> Vec<Row> {
+    /// Only the waiting wrap-ups whose own turn is still running.
+    fn still_due(&self, bound: &Bound, waiting: Vec<Row>) -> Vec<Row> {
         let Ok(source) = self.source() else {
             return waiting;
         };
         let mut kept = Vec::new();
-        let mut ended: Vec<Value> = Vec::new();
         for row in waiting {
             let thread = cell(&row, "thread_id").clone();
             let latest = match source.latest(&self.world, &thread_text(&thread)) {
@@ -1382,25 +1380,18 @@ impl UsageWrapUp {
             });
             if running {
                 kept.push(row);
-            } else if !ended.iter().any(|held| eq(held, &thread)) {
-                ended.push(thread.clone());
-                if spared.iter().any(|held| eq(held, &thread)) {
-                    continue;
-                }
+            } else {
                 let _ = bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
-                    scoped.state.end_continuations(
-                        &Value::from("superseded"),
+                    scoped.state.end_answer(
+                        cell(&row, "answer_id"),
                         &scoped.capability,
-                        &thread,
-                        &Value::Null,
+                        "superseded",
                     )
                 });
             }
         }
-        kept.into_iter()
-            .filter(|row| !ended.iter().any(|held| eq(held, cell(row, "thread_id"))))
-            .collect()
+        kept
     }
 }
 
@@ -1476,13 +1467,15 @@ impl Code for UsageWrapUp {
             .filter(|row| !is_word(cell(row, "kind"), "after_reset"))
             .collect();
         if !waiting.is_empty() {
-            let spared: Vec<Value> = later
-                .iter()
-                .map(|row| cell(row, "thread_id").clone())
-                .collect();
-            waiting = self.still_due(&bound, waiting, &spared);
+            waiting = self.still_due(&bound, waiting);
         }
-        waiting.extend(later);
+        if !later.is_empty()
+            && bound
+                .call(|scoped| scoped.options())
+                .is_ok_and(|options| num_eq(&option_or(&options, "wrap_after_reset", ON), ON))
+        {
+            waiting.extend(later);
+        }
         let mut found: Vec<Value> = waiting
             .into_iter()
             .filter_map(|row| handed(&Value::Object(row)))

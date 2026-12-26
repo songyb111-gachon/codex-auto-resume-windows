@@ -952,9 +952,19 @@ class AdvAccountDiff(unittest.TestCase):
                 left.append((found, snapshot(profile)))
             (want, want_files), (got, got_files) = left
             self.compare(label, batch, want, got)
-            self.assertEqual(sorted(want_files), sorted(got_files),
-                             "%s: the files left differ (case %s)" % (label, json.dumps(batch[0])[:300]))
-            for name in want_files:
+            if one_by_one:
+                # Compare every byte of files present on only one side too. A switch that failed
+                # after replacement keeps its intent for the next watcher (hunt H10-19).
+                from rustdiff import intended
+                intended.held_where_named(
+                    self, label + ", files only on one side", batch[0],
+                    {key: want_files[key] for key in sorted(want_files.keys() - got_files.keys())},
+                    {key: got_files[key] for key in sorted(got_files.keys() - want_files.keys())},
+                    want_files.keys() == got_files.keys(), label)
+            else:
+                self.assertEqual(sorted(want_files), sorted(got_files),
+                                 "%s: the files left differ (case %s)" % (label, json.dumps(batch[0])[:300]))
+            for name in sorted(want_files.keys() & got_files.keys()):
                 one, other = want_files[name], got_files[name]
                 message = "%s: %s differs (case %s)" % (label, name, json.dumps(batch[0])[:300])
                 if one_by_one and isinstance(one, dict) and isinstance(other, dict) and "dump" in one and "dump" in other:

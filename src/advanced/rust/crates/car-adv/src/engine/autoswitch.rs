@@ -596,10 +596,10 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     let mut found = None;
     if wanted {
         found = Some(put_in(inner, &target, now, false, &mut |store| {
-            wanted = still_wanted(scoped, view, now);
-            if wanted {
+            if still_wanted(scoped, view, now) {
                 begun = times::begin(store, scoped, now);
             }
+            wanted = begun.is_some();
             wanted
         })?);
     }

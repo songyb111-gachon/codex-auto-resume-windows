@@ -2402,3 +2402,27 @@ fn the_advanced_journal_holds_both_bounds_between_prune_passes() {
         assert_eq!(count, expected);
     }
 }
+
+#[test]
+fn pruning_between_passes_keeps_the_last_hours_successes() {
+    let home = Home::new("madv-hour");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for hour in 0..2 {
+        for _ in 0..15 {
+            assert_eq!(enqueue(&home, home.clock() - 7200.0 * (2 - hour) as f64), 1);
+        }
+    }
+    let service = Service(|_: &http::Request| accepted(""));
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    connection
+        .execute(
+            "UPDATE outbox SET at=?1",
+            [home.clock() - 7.0 * 86400.0 + 1.0],
+        )
+        .unwrap();
+    assert_eq!(drain(&home, &secrets, &service), 30);
+    car_adv_store::state::journal::prune(&connection, home.clock() + 2.0).unwrap();
+    assert_eq!(enqueue(&home, home.clock() + 2.0), 1);
+    assert_eq!(pass_at(&home, &secrets, &service, home.clock() + 3.0), 0);
+}

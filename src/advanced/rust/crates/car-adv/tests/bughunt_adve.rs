@@ -1065,3 +1065,86 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
     assert_eq!(opens("open-on", &|_, _| {}), 1);
     assert_eq!(opens("open-off", &|made, _| turned_off(made)), 0);
 }
+
+#[test]
+fn a_stop_completed_before_restart_does_not_stop_the_next_turn() {
+    let log = usage_case("madv-owed", |made, shared| {
+        let view = ScriptView(shared);
+        merged(shared, "ipc", r#"{"stop":["stopped","stopped"]}"#);
+        for n in 0..2 {
+            if n == 1 {
+                *common::lock(&made.clock) += 10.0;
+                merged(
+                    shared,
+                    "turns",
+                    &format!(
+                        r#"{{"running":["{THREAD}"],"latest":{{"{THREAD}":{{
+                    "status":"inProgress","ordinal":43,"turn_id":"33333333-3333-4333-8333-333333333333"
+                }}}}}}"#
+                    ),
+                );
+            }
+            stop(made, shared).with(|inner| {
+                if let Some((targets, window)) = inner.tick_errand(&view) {
+                    inner
+                        .run(&view, &mut shared.guards(), targets, window)
+                        .unwrap();
+                }
+            });
+        }
+    });
+    assert_eq!(calls(&log, "ipc.stop"), 1);
+}
+
+#[test]
+fn a_stale_stop_does_not_end_the_other_windows_turn() {
+    usage_case("madv-newer", |made, shared| {
+        let state = &made.held.state;
+        for (letter, ordinal, minutes) in [("a", 41, 300), ("b", 42, 10080)] {
+            assert!(
+                state
+                    .add_continuation(
+                        &letter.repeat(64).into(),
+                        &"usage_pause".into(),
+                        &"after_reset".into(),
+                        &THREAD.into(),
+                        &"Continue.".into(),
+                        &Value::from(ordinal),
+                        &Value::from(minutes),
+                        &Value::Null
+                    )
+                    .unwrap()
+            );
+        }
+        stop(made, shared).with(|inner| {
+            inner
+                .after_reset(&ScriptView(shared), &mut shared.guards())
+                .unwrap();
+        });
+        let rows = state
+            .continuations(&"usage_pause".into(), &THREAD.into(), &Value::Bool(true))
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["ordinal"], Value::from(42));
+    });
+}
+
+#[test]
+fn a_message_one_reset_away_is_reason_enough_to_wake() {
+    let result = scratch(
+        "madv-wake",
+        r#"{
+        "capability":"wake_for_reset","now":1800000000.0,
+        "armed":["wake_for_reset","reset_message"],
+        "setup":[["add_reset_rule",["reset_message","codex",300,2],{
+            "thread_id":"11111111-1111-4111-8111-111111111111","words":"Continue.",
+            "record_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+            ["change_rule",[1],{"base":3,"adopted_at":1799999900}],
+            ["save_windows",[[{"bucket":"codex","minutes":300,"open_reset_at":1800003600,
+                "open_full":0,"last_closed_at":1799999000,"resets":4,"hits":1,"seen_at":1800000000,"misses":0}]],{}]],
+        "steps":[["tick"],["run"],["due"]]
+    }"#,
+        |case| wake_ops::answer("wk", case).unwrap().unwrap(),
+    );
+    assert_eq!(list(get(&result, "answers"))[2], Value::Float(1800003480.0));
+}

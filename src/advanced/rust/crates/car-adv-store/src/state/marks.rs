@@ -127,4 +127,42 @@ impl AdvancedState {
             )? == 1),
         })
     }
+
+    /// A stop may outlive its watcher. Clear the receipts with the window that owns them.
+    pub fn stop_owed(&self, since: Option<i64>) -> Result<()> {
+        self.writing(|db| {
+            sql::exec(
+                db,
+                "DELETE FROM options WHERE capability='usage_pause' AND choice GLOB 'owed:*'",
+                &[],
+            )?;
+            if let Some(at) = since {
+                sql::exec(
+                    db,
+                    "INSERT INTO options VALUES ('usage_pause','owed:since',?)",
+                    &[int(at)],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Record the attempt before IPC. On restart the running turn could be a new one.
+    pub fn first_stop(&self, thread: &str) -> Result<bool> {
+        self.writing(|db| {
+            if !sql::exists(
+                db,
+                "SELECT 1 FROM options WHERE capability='usage_pause' AND choice='owed:since'",
+                &[],
+            )? {
+                return Ok(true);
+            }
+            let key = format!("owed:asked:{thread}");
+            Ok(sql::exec(
+                db,
+                "INSERT OR IGNORE INTO options VALUES ('usage_pause',?,1)",
+                &[string(&key)],
+            )? == 1)
+        })
+    }
 }

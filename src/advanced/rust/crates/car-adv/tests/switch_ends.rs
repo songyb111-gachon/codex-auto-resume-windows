@@ -42,9 +42,23 @@ impl Tokens for Counter {
     }
 }
 
-struct Seal(Counter);
+struct Seal(Counter, String);
 impl Host for Seal {
     fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure> {
+        if let Value::Object(row) = json(std::str::from_utf8(data).unwrap()) {
+            if self.1 == "madv-failed"
+                && row
+                    .get("failed_at")
+                    .is_some_and(|v| !matches!(v, Value::Null))
+            {
+                return Err(Failure("metadata write failed".into()));
+            }
+            if self.1 == "madv-times"
+                && matches!(row.get("times"), Some(Value::Array(times)) if times.len() == 10)
+            {
+                return Err(Failure("times write failed".into()));
+            }
+        }
         Ok([b"SEALED:", data].concat())
     }
     fn open(&self, blob: &[u8]) -> Result<Vec<u8>, Failure> {
@@ -165,9 +179,12 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
         Box::new(|| NOW),
         Arc::new(Counter(AtomicUsize::new(0))),
     );
-    let host = Arc::new(Seal(Counter(AtomicUsize::new(0))));
+    let host = Arc::new(Seal(Counter(AtomicUsize::new(0)), name.to_owned()));
     let store = Profiles::new(&home, host, Box::new(|| NOW));
     let folder = store.directory.clone();
+    if name == "madv-times" {
+        store.note_attempts(&[NOW as i64 - 10; 9]).unwrap();
+    }
     let plan = Value::from("plus");
     *TARGET.lock().unwrap() = store
         .save(&sign_in("new@x.com"), &Value::from("new@x.com"), &plan)
@@ -220,6 +237,9 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
         armed: None,
     };
     code.look(&scoped, &Waits(gone), NOW).unwrap();
+    if name == "madv-failed" {
+        code.settle(&scoped).unwrap();
+    }
     let left = Left {
         counted_at: counts.lock().unwrap().clone(),
         in_place: std::fs::read(&file).unwrap(),
@@ -253,4 +273,18 @@ fn a_switch_is_counted_before_it_is_made() {
     let not = look("not-closed", "new@x.com", false, false);
     assert_eq!((not.counted_at, not.counted), (vec![1], None));
     assert!(not.in_place == sign_in("cur@x.com"));
+}
+
+#[test]
+fn a_failed_profile_write_does_not_forget_the_put_back() {
+    let left = look("madv-failed", "somebody@x.com", true, true);
+    assert!(left.in_place == sign_in("cur@x.com"));
+}
+
+#[test]
+fn no_tenth_switch_without_a_durable_reservation() {
+    let left = look("madv-times", "new@x.com", false, true);
+    assert!(left.counted_at.is_empty());
+    assert!(left.in_place == sign_in("cur@x.com"));
+    assert_eq!(left.counted, Some(9));
 }

@@ -291,6 +291,7 @@ impl StopInner {
         }
         if !targets.is_empty() {
             self.stop_all(&targets, window.as_ref(), view, guards)?;
+            self.stopped_all();
         }
         let _ = self.after_reset(view, guards);
         Ok(Value::Null)
@@ -361,6 +362,11 @@ impl StopInner {
                     self.not_stopped(window);
                     continue;
                 }
+            }
+            if let Some(bound) = self.bound()
+                && !bound.call(|scoped| scoped.state.first_stop(thread))?
+            {
+                continue;
             }
             let ipc = self.world().ipc.clone();
             let thread_value = Value::from(thread.as_str());
@@ -497,34 +503,13 @@ impl StopInner {
         forget(&mut self.backoff, &going);
     }
 
-    fn end_superseded(&self, thread: &Value) -> Result<(), Raised> {
+    fn end_answer(&self, record: &Value, reason: &str) -> Result<(), Raised> {
         let Some(bound) = self.bound() else {
             return Ok(());
         };
         bound.call(|scoped| {
             scoped.handle().continuations_writing()?;
-            scoped.state.end_continuations(
-                &Value::from("superseded"),
-                &scoped.capability,
-                thread,
-                &Value::Null,
-            )
-        })?;
-        Ok(())
-    }
-
-    fn end_sent(&self, thread: &Value) -> Result<(), Raised> {
-        let Some(bound) = self.bound() else {
-            return Ok(());
-        };
-        bound.call(|scoped| {
-            scoped.handle().continuations_writing()?;
-            scoped.state.end_continuations(
-                &Value::from("sent"),
-                &scoped.capability,
-                thread,
-                &Value::Null,
-            )
+            scoped.state.end_answer(record, &scoped.capability, reason)
         })?;
         Ok(())
     }
@@ -579,7 +564,7 @@ impl StopInner {
                 continue;
             }
             if found == INSTEAD && !unsure {
-                self.end_superseded(&thread_value)?;
+                self.end_answer(&record, "superseded")?;
                 self.count(MESSAGE_INSTEAD);
                 continue;
             }
@@ -617,7 +602,7 @@ impl StopInner {
                 .as_ref()
                 .is_none_or(|latest| !eq(&latest.ordinal, ordinal))
             {
-                self.end_superseded(&thread_value)?;
+                self.end_answer(&record, "superseded")?;
                 if unsure {
                     pop(&mut self.unsure, &record);
                     self.count(MESSAGE_INSTEAD);
@@ -728,7 +713,7 @@ impl StopInner {
             }
             if word == STARTED {
                 pop(&mut self.backoff, &record);
-                self.end_sent(&thread_value)?;
+                self.end_answer(&record, "sent")?;
                 self.count("continued");
             } else {
                 self.backoff_after(&record, failures, now);
@@ -755,7 +740,7 @@ impl StopInner {
             return Ok(());
         };
         if !eq(&latest.ordinal, cell(row, "ordinal")) {
-            self.end_superseded(&thread_value)?;
+            self.end_answer(&record_key(row), "superseded")?;
         }
         Ok(())
     }
@@ -846,7 +831,7 @@ impl StopInner {
                 return Ok(());
             }
             pop(&mut self.backoff, &record);
-            self.end_superseded(&thread_value)?;
+            self.end_answer(&record, "superseded")?;
             self.count(MESSAGE_INSTEAD);
             return Ok(());
         }

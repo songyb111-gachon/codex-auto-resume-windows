@@ -2,10 +2,8 @@
 //! active again - at P16 (a route, while the running app does not hold it), P3 (thread_available's hold while the goal
 //! carries it on; known_failure's VERIFIED_RESET) and P5 (a channel, where M2b passed for the Codex in force).
 //!
-//! What it never does: create a goal, touch its words, or decide - every gate, the claim, the pre-send look and the
-//! launch guard are core's. Core holds the launch guard around the whole route or send here (car-policy's `Route` and
-//! `Channel` take none), so the reference's "consent refused" answer never arises from core (AUDIT-v0628.md); a guard a
-//! caller hands in ([`GoalHands::resume_in`], [`GoalHands::send_in`]: a test seam) is entered as the reference's is.
+//! This never creates a goal or changes its words. Core owns the gates and claim. Its channel guard is
+//! asked again after opening the session and after SET, before ADD. A guard handed in whole is a test seam.
 //!
 //! Its seams ([`GoalWorld`]): the app-server session (`session=`), the goals reader (`home=`: a goal that cannot be read
 //! is no goal), M2b's verdict for the Codex in force (`view=`, `measured=`), and the clock.
@@ -318,27 +316,29 @@ impl GoalHands {
         else {
             return not_started("queue_preflight_failed");
         };
-        if let Some(attempt) = attempt {
-            let written = self.world.tries.as_ref().is_some_and(|tries| {
+        if let Some(attempt) = attempt
+            && !self.world.tries.as_ref().is_some_and(|tries| {
                 tries.begin(
                     &attempt.key,
                     &attempt.engine,
                     &goal_digest(&before.goal_id),
                     (self.world.clock)(),
                 )
-            });
-            if !written {
-                return not_started("queue_preflight_failed");
-            }
+            })
+        {
+            return not_started("queue_preflight_failed");
         }
+        let still = match &look {
+            Look::Again(check) => Some(*check),
+            Look::Within(_) => None,
+        };
         let (mut channel, pending) = match self.opened(look, Some((SET, set_params(thread_id)))) {
             Ok(opened) => opened,
             Err(told) => return told,
         };
-        let written = match pending {
-            Some(pending) => pending.answer(channel.as_mut()),
-            None => Err(SessionError::Refused),
-        };
+        let written = pending
+            .ok_or(SessionError::Refused)
+            .and_then(|p| p.answer(channel.as_mut()));
         let told = match written {
             Err(SessionError::Refused) => Some(not_started("queue_preflight_failed")),
             Err(error) => {
@@ -354,20 +354,20 @@ impl GoalHands {
                     Some(unknown(&error))
                 }
             }
-            Ok(_) => {
-                let after = self.goal(&thread);
-                if after.is_none_or(|after| {
+            Ok(_) => self
+                .goal(&thread)
+                .is_none_or(|after| {
                     after.goal_id != before.goal_id || after.status != GoalStatus::Active.as_str()
-                }) {
-                    Some(result_unknown())
-                } else {
-                    None
-                }
-            }
+                })
+                .then(result_unknown),
         };
         if let Some(told) = told {
             channel.exit();
             return told;
+        }
+        if still.is_some_and(|check| !check()) {
+            channel.exit();
+            return not_started("queue_consent_refused");
         }
         let result = channel.call(ADD, Some(params));
         channel.exit();

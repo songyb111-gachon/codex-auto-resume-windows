@@ -54,3 +54,33 @@ pub fn spend_seen(seen: &Seen, after: Option<&Value>, family: &Family) -> Seen2 
         Seen2::Unmoved
     }
 }
+
+// A crash after mark_asked may have left even the first request unwritten.
+pub(super) fn retry_allowed(
+    family: &Family,
+    row: &Row,
+    looked: &resetwatch::Looked,
+    session: &mut Lazy<'_>,
+) -> bool {
+    let reading = looked
+        .reading
+        .clone()
+        .filter(|reading| car_machine::pyval::truthy(field(reading, "expiry_known")))
+        .or_else(|| {
+            session
+                .get()
+                .ok()
+                .and_then(|channel| read_after(channel.as_mut()))
+        });
+    let Some(reading) = reading else { return false };
+    car_machine::pyval::truthy(field(&reading, "expiry_known"))
+        && num(field(&reading, "credits")).is_ok_and(|n| n > 0.0)
+        && resetwatch::family_window(field(&reading, "windows"), family)
+            .ok()
+            .flatten()
+            .is_some_and(|window| {
+                num(field(&window, "used_percent")).is_ok_and(|used| used >= 100.0)
+                    && !matches!(field(&window, "reset_at"), Value::Null)
+                    && field(&window, "reset_at") == get(row, "open_reset_at")
+            })
+}

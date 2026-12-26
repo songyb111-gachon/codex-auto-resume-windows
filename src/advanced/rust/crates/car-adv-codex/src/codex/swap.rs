@@ -899,9 +899,7 @@ pub fn switch(
 }
 
 /// [`switch`] over an account read that may raise (MSWAP's, on the real home): a raise out of the read before the
-/// restart leaves with no intent made; one out of the read inside the switch leaves as the reference lets it - the
-/// intent ended (`finally`), nothing kept, the error carried out as it was raised (a read inside the restart's
-/// `between` is swallowed by the restart, which then finds nothing swapped).
+/// restart leaves no intent. After replacement, a failure leaves the intent for recovery.
 pub fn switch_reading(
     world: &World,
     store: &Profiles,
@@ -1109,14 +1107,13 @@ fn switch_held(
         done.kept = true;
         Ok(NOT_PUT_BACK)
     })();
-    let answer = match outcome {
-        Err(fault) if fault.is_os() => Ok(FAILED),
-        other => other,
-    };
-    if !done.kept {
+    if !done.kept && (!done.swapped || outcome.is_ok()) {
         store.end();
     }
-    answer
+    match outcome {
+        Err(fault) if fault.is_os() => Ok(FAILED),
+        other => other,
+    }
 }
 
 /// `recover(paths, store, codex_home, read_real=, restart=)`: a switch the watcher did not see finish, settled once,
@@ -1258,15 +1255,14 @@ fn recover_held(
         kept = true;
         Ok(NOT_PUT_BACK)
     })();
-    let answer = match outcome {
+    if !kept && outcome.is_ok() {
+        store.end();
+    }
+    match outcome {
         Ok(word) => Ok(Some(word)),
         Err(fault) if fault.is_os() => Ok(Some(FAILED)),
         Err(fault) => Err(fault),
-    };
-    if !kept {
-        store.end();
     }
-    answer
 }
 
 fn tries_plus(tries: &Value, made: i64) -> Option<Value> {

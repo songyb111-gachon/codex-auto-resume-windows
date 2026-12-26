@@ -1,6 +1,10 @@
 //! The edition's own continuations, and the conversations kept going (`state/continuations.py`).
 
+mod pending;
 use car_machine::json::Value;
+use pending::cancel_pending;
+pub(super) use pending::option_changed;
+use pending::{allowed, finish};
 use rusqlite::Connection;
 
 use super::errors::{Error, Result};
@@ -101,7 +105,7 @@ impl AdvancedState {
         ordinal_chain(ordinal, chain)?;
         let now = self.now(at)?;
         self.writing(|connection| {
-            if Self::taken_key(connection, key)? {
+            if Self::taken_key(connection, key)? || !allowed(connection, capability, kind, thread_id)? {
                 return Ok(false);
             }
             sql::exec(
@@ -295,7 +299,7 @@ impl AdvancedState {
             };
             let row = sql::one(
                 connection,
-                "SELECT n.capability, n.finished_at, c.state AS record_state FROM continuations n \
+                "SELECT n.capability, n.finished_at, n.words, n.thread_id FROM continuations n \
                  JOIN records c ON c.record_id = n.record_id WHERE n.record_id=?",
                 std::slice::from_ref(record_id),
             )?;
@@ -305,6 +309,12 @@ impl AdvancedState {
             }
             let movement = py::py_str(movement);
             if movement == "sent" {
+                // Clearing the words is also the receipt. Replaying the move costs nothing.
+                if py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])
+                    && !matches!(sql::get(&row, "words"), Value::Null)
+                {
+                    Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
+                }
                 sql::exec(
                     connection,
                     "UPDATE continuations SET words=NULL WHERE record_id=?",
@@ -398,7 +408,7 @@ impl AdvancedState {
         at: &Value,
     ) -> Result<i64> {
         let reason = py::closed(reason, ContinuationReason::ALL, "reason")?;
-        let mut clauses = vec!["n.finished_at IS NULL", "c.state=?"];
+        let mut clauses = vec!["c.state=?"];
         let mut values = vec![string(RecordState::Waiting.as_str())];
         if !matches!(capability, Value::Null) {
             clauses.push("n.capability=?");
@@ -413,27 +423,7 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(0);
             };
-            let keys = sql::tuples(
-                connection,
-                &format!(
-                    "SELECT n.record_id FROM continuations n JOIN records c ON c.record_id = n.record_id WHERE {}",
-                    clauses.join(" AND ")
-                ),
-                &values,
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE continuations SET words=NULL, finished_at=?, reason=? WHERE record_id=?",
-                    &[float(now), string(reason), key[0].clone()],
-                )?;
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=? WHERE record_id=?",
-                    &[string(RecordState::Cancelled.as_str()), float(now), key[0].clone()],
-                )?;
-            }
-            Ok(keys.len() as i64)
+            finish(connection, &clauses.join(" AND "), &values, reason, now)
         })
     }
 
@@ -518,42 +508,46 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(false);
             };
-            let row = sql::one(
-                connection,
-                "SELECT count, used FROM keep_going WHERE thread_id=? AND state=?",
-                &[thread_id.clone(), string(KeepState::On.as_str())],
-            )?;
-            let Some(row) = row else { return Ok(false) };
-            let (count, used) = (sql::get(&row, "count"), sql::get(&row, "used"));
-            if car_machine::pyval::less_or_equal(count, used)
-                .map_err(|class| Error::python(class, "'>='"))?
-            {
-                return Ok(false);
-            }
-            let used = py::plus_one(used)?;
-            let spent = car_machine::pyval::less_or_equal(count, &used)
-                .map_err(|class| Error::python(class, "'>='"))?;
-            sql::exec(
-                connection,
-                "UPDATE keep_going SET used=?, state=?, reason=?, finished_at=? WHERE thread_id=?",
-                &[
-                    used,
-                    string(if spent {
-                        KeepState::Done.as_str()
-                    } else {
-                        KeepState::On.as_str()
-                    }),
-                    if spent {
-                        string(KeepReason::CountSpent.as_str())
-                    } else {
-                        Value::Null
-                    },
-                    if spent { float(now) } else { Value::Null },
-                    thread_id.clone(),
-                ],
-            )?;
-            Ok(true)
+            Self::use_one(connection, thread_id, now)
         })
+    }
+
+    fn use_one(connection: &Connection, thread_id: &Value, now: f64) -> Result<bool> {
+        let row = sql::one(
+            connection,
+            "SELECT count, used FROM keep_going WHERE thread_id=? AND state=?",
+            &[thread_id.clone(), string(KeepState::On.as_str())],
+        )?;
+        let Some(row) = row else { return Ok(false) };
+        let (count, used) = (sql::get(&row, "count"), sql::get(&row, "used"));
+        if car_machine::pyval::less_or_equal(count, used)
+            .map_err(|class| Error::python(class, "'>='"))?
+        {
+            return Ok(false);
+        }
+        let used = py::plus_one(used)?;
+        let spent = car_machine::pyval::less_or_equal(count, &used)
+            .map_err(|class| Error::python(class, "'>='"))?;
+        sql::exec(
+            connection,
+            "UPDATE keep_going SET used=?, state=?, reason=?, finished_at=? WHERE thread_id=?",
+            &[
+                used,
+                string(if spent {
+                    KeepState::Done.as_str()
+                } else {
+                    KeepState::On.as_str()
+                }),
+                if spent {
+                    string(KeepReason::CountSpent.as_str())
+                } else {
+                    Value::Null
+                },
+                if spent { float(now) } else { Value::Null },
+                thread_id.clone(),
+            ],
+        )?;
+        Ok(true)
     }
 
     /// `stop_keep_going(reason, thread_id=None, at=None)`: every conversation kept going - or one - stopped.
@@ -578,6 +572,7 @@ impl AdvancedState {
                     &[string(KeepState::Done.as_str()), string(reason), float(now), string(KeepState::On.as_str()), thread],
                 )?
             };
+            cancel_pending(connection, KEEP_GOING, thread_id, now)?;
             Ok(count as i64)
         })
     }
@@ -626,35 +621,17 @@ pub fn end_pending(
     }
     let mut parameters = ended.clone();
     parameters.push(string(RecordState::Waiting.as_str()));
-    let rows = sql::tuples(
+    let filter = format!(
+        "n.capability IN ({}) AND c.state=?",
+        sql::marks(ended.len())
+    );
+    finish(
         connection,
-        &format!(
-            "SELECT n.record_id FROM continuations n JOIN records c ON c.record_id = n.record_id WHERE n.capability \
-             IN ({}) AND n.finished_at IS NULL AND c.state=?",
-            sql::marks(ended.len())
-        ),
+        &filter,
         &parameters,
+        ContinuationReason::TurnedOff.as_str(),
+        now,
     )?;
-    for row in rows {
-        sql::exec(
-            connection,
-            "UPDATE continuations SET words=NULL, finished_at=?, reason=? WHERE record_id=?",
-            &[
-                float(now),
-                string(ContinuationReason::TurnedOff.as_str()),
-                row[0].clone(),
-            ],
-        )?;
-        sql::exec(
-            connection,
-            "UPDATE records SET state=?, finished_at=? WHERE record_id=?",
-            &[
-                string(RecordState::Cancelled.as_str()),
-                float(now),
-                row[0].clone(),
-            ],
-        )?;
-    }
     if kept
         && ended
             .iter()

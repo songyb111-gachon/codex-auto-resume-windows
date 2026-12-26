@@ -371,7 +371,7 @@ impl Inner {
         self.tried
             .retain(|(_, at)| (0.0..resetwatch::READ_SPACING).contains(&(now - at)));
         let mut detailed: Option<Option<Value>> = None;
-        let mut trip = self.spend_unknown(handle, session, guards)?;
+        let mut trip = self.spend_unknown(handle, session, guards, view, &looked)?;
         let rules = handle
             .reset_rules(Some(CAPABILITY), &Value::Bool(true))
             .map_err(failed)?;
@@ -578,21 +578,12 @@ impl Inner {
             {
                 return Ok(None);
             }
-            let early = !self.measured("mu", false);
-            let mut reader = |params: &Value| -> Result<Value, Raised> {
-                let opened = session.get().map_err(|error| session_raise(&error))?;
-                opened
-                    .call(credits::READ, Some(params.clone()))
-                    .map_err(|error| session_raise(&error))
-            };
-            let mut watch = Watch {
-                resets: handle,
-                reader: Some(&mut reader),
-                early,
-                light: false,
-                keep_credits: true,
-            };
-            *detailed = Some(watch.read(&credits::detailed()));
+            *detailed = Some(
+                session
+                    .get()
+                    .ok()
+                    .and_then(|channel| read_after(channel.as_mut())),
+            );
         }
         self.set_tried(&rule_id, now);
         let Some(Some(reading)) = detailed.clone() else {
@@ -898,6 +889,8 @@ impl Inner {
         handle: &Resets,
         session: &mut Lazy<'_>,
         guards: &mut Guards<'_>,
+        view: &dyn View,
+        looked: &resetwatch::Looked,
     ) -> Result<Option<&'static str>, Raised> {
         let now = handle.now();
         for spend in handle
@@ -927,38 +920,26 @@ impl Inner {
                 continue;
             }
             let rule = handle.reset_rule(get(&spend, "rule_id")).map_err(failed)?;
+            let family = (
+                get(&spend, "bucket").clone(),
+                get(&spend, "minutes").clone(),
+            );
+            let id = get(&spend, "spend_id");
             if tries == 1.0
                 && self.measured("mr", true)
-                && handle.stands(get(&spend, "rule_id")).map_err(failed)?
                 && let Some(rule) = &rule
+                && handle.stands(get(&spend, "rule_id")).map_err(failed)?
+                && let Some(row) = resetwatch::find(&looked.rows, &family)
+                && get(row, "hits") == get(&spend, "occasion")
+                && (num(get(rule, "ordinal"))? != 0.0
+                    || now - num(get(rule, "created_at"))? < USE_NOW)
+                && seen::retry_allowed(&family, row, looked, session)
+                && awaits_usage(view)?
+                && handle.retry_credit_spend(id).map_err(failed)?
             {
-                let retried = handle
-                    .retry_credit_spend(get(&spend, "spend_id"))
-                    .map_err(failed)?;
-                if retried {
-                    let family: Family = (
-                        get(&spend, "bucket").clone(),
-                        get(&spend, "minutes").clone(),
-                    );
-                    let stored = handle.windows().map_err(failed)?;
-                    let row = resetwatch::find(&stored, &family)
-                        .filter(|row| !row.is_empty())
-                        .cloned()
-                        .unwrap_or_else(|| resetwatch::blank(&family.0, &family.1));
-                    let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
-                    self.ask(
-                        rule,
-                        &row,
-                        handle,
-                        session,
-                        guards,
-                        get(&spend, "spend_id"),
-                        &key,
-                        true,
-                        None,
-                    )?;
-                    continue;
-                }
+                let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
+                self.ask(rule, row, handle, session, guards, id, &key, true, None)?;
+                continue;
             }
             handle
                 .finish_credit_spend(get(&spend, "spend_id"), "unknown")

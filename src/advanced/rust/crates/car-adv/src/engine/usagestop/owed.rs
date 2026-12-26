@@ -1,8 +1,8 @@
 //! The stop of a window newly held, until it is made or the person is told it was not (bug hunt ADVE-8).
 //!
 //! Which conversations run cannot always be told at the very tick a window becomes held. The stop is owed then: tried
-//! again each tick, for OWED_FOR. It is marked beside the choices too, from the tick the window becomes held to the tick
-//! after its stop, so a watcher that ends in between leaves it to the next one.
+//! again each tick, for OWED_FOR. It is marked beside the choices too, from the tick the window becomes held until the stop
+//! has been made, so a watcher that ends in between leaves it to the next one.
 
 use car_policy::plug::View;
 
@@ -69,6 +69,9 @@ impl StopInner {
                 .extend(found.iter().map(|(thread, _)| thread.clone()));
             self.owed.owed = Some(owed);
         }
+        if all && found.is_empty() {
+            self.mark_owed(None);
+        }
         (found, window)
     }
 
@@ -92,17 +95,20 @@ impl StopInner {
         })
     }
 
-    /// The mark made or taken away; where it cannot be, the stop is owed in this process alone.
+    /// Clear the mark once the entire list was read and processed.
+    pub(super) fn stopped_all(&mut self) {
+        if self.owed.owed.is_none() {
+            self.mark_owed(None);
+        }
+    }
+
     fn mark_owed(&mut self, since: Option<f64>) {
         if since.is_none() && self.owed.marked != Some(true) {
             return;
         }
         let Some(bound) = self.bound() else { return };
         let at = since.map(|since| since.trunc() as i64);
-        if bound
-            .call(|scoped| scoped.state.set_mark(CAPABILITY, SINCE, at))
-            .is_ok()
-        {
+        if bound.call(|scoped| scoped.state.stop_owed(at)).is_ok() {
             self.owed.marked = Some(at.is_some());
         }
     }
