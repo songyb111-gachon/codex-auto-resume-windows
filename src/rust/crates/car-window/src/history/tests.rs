@@ -315,6 +315,17 @@ fn edition_cells_join_before_filtering_and_own_their_clear() {
         assert_eq!(ext.0.get(), 1);
         assert!(d.drain().is_empty());
         assert!(book.dialogs.is_empty());
+        // The edition's rows alone: no recovery of the core's is listed.
+        d.snapshot.as_mut().unwrap().history = Part::Got(vec![]);
+        d.snapshot_revision += 1;
+        for _ in 0..2 {
+            let mut v = view(&mut s, &d, layout);
+            v.plug = &ext;
+            book.update(&mut v);
+            book.send(Message::Press("history.clear"), &d);
+        }
+        assert_eq!(ext.0.get(), 2, "completed messages alone are cleared");
+        assert!(book.dialogs.is_empty());
     })
 }
 

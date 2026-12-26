@@ -321,6 +321,20 @@ impl Skin {
         }
     }
 
+    /// What `paint` draws inside the line round a well at `rect`, whose corner is where it starts from.
+    pub fn in_well(
+        &self,
+        painter: &Painter<'_>,
+        rect: Rect,
+        corner: Corner,
+        paint: impl FnOnce(&Painter<'_>),
+    ) {
+        let line = self.line(painter.scale());
+        self.with_outline(painter, rect, corner, line, |painter, shape| {
+            painter.within(shape, paint);
+        });
+    }
+
     pub fn fill(&self, painter: &Painter<'_>, rect: Rect, corner: Corner, fill: Colour) {
         if fill.a == 0 {
             return;

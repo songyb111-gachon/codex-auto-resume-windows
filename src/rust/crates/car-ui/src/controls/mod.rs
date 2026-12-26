@@ -14,6 +14,7 @@
 //! | [`step`] | the mark before a step | InstallerWindow.cs (`StepMark`) |
 //! | [`progress`] | how far, and how much is left | InstallerWindow.cs (`InstallerBar`), AdvancedMeter.cs |
 //! | [`mark`] | the light in the taskbar's button | Marks.cs (`TaskbarMark`) |
+//! | [`thumb`] | a small picture in a well | AdvancedEditor.cs (`SoftThumb`) |
 //!
 //! A control is a [`Widget`] that also takes [`Input`]s and says what came of them ([`Control::handle`]) as an event of
 //! its own type. It gets its words and its values from the caller, and a value moves only when the caller says so: a
@@ -36,6 +37,7 @@ pub mod progress;
 pub mod step;
 pub mod switch;
 pub mod tab;
+pub mod thumb;
 mod toggle;
 pub mod touch;
 pub mod words;

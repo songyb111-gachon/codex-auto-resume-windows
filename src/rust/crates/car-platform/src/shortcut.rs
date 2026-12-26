@@ -390,7 +390,7 @@ fn utf16_at(info: &[u8], offset: usize) -> Option<String> {
 }
 
 /// The NUL-terminated text at `offset` of `info`, in the system's ANSI code page.
-fn ansi_at(info: &[u8], offset: usize) -> Option<String> {
+pub(crate) fn ansi_at(info: &[u8], offset: usize) -> Option<String> {
     use windows::Win32::Globalization::{
         CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
     };

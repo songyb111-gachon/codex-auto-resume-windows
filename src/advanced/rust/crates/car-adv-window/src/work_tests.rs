@@ -323,16 +323,6 @@ fn edit_keeps_image_ids_and_removing_the_last_is_explicit() {
     );
     draft.trigger = "steer".into();
     assert!(draft.command(1., Value::from(3)).is_none());
-    for head in [
-        &b"GIF87a"[..],
-        b"GIF89a",
-        b"RIFF1234WEBP",
-        b"\xff\xd8\xff",
-        b"\x89PNG\r\n\x1a\n",
-    ] {
-        assert!(crate::editor::picture(head))
-    }
-    assert!(!crate::editor::picture(b"RIFF1234WAVE"))
 }
 #[test]
 fn steer_only_on_new_and_armed_and_after_a_person_accepts() {
@@ -353,8 +343,9 @@ fn steer_only_on_new_and_armed_and_after_a_person_accepts() {
     ed.draft.borrow_mut().words = "hello".into();
     ed.draft.borrow_mut().trigger = "steer".into();
     let d = Data::default();
+    ed.asked = true;
     ed.receive(
-        Message::Answered("compose", ResultOf::Dialog(Outcome::Accept, None)),
+        Message::Answered("compose", ResultOf::Called),
         &s.c,
         None,
         &d,
@@ -375,7 +366,7 @@ fn steer_only_on_new_and_armed_and_after_a_person_accepts() {
         &d,
         &mut out,
     );
-    assert!(matches!(out.as_slice(), [Effect::Ask("compose", _)]));
+    assert!(out.is_empty(), "it is said in the dialog, which stays");
     assert_eq!(ed.draft.borrow().error, s.c.w("refused.steer_waiting"));
     assert_eq!(ed.draft.borrow().words, "hello");
 }

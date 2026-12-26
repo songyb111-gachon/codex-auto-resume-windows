@@ -54,6 +54,8 @@ pub enum ResultOf {
     Windows(Picked),
     Setup(Ended),
     Unavailable,
+    /// Not an answer: the dialog is open still, and calls its page (`Session::call`).
+    Called,
 }
 pub enum Message {
     Press(Key),
@@ -96,6 +98,9 @@ pub enum Effect {
     Setup(Key, Setup),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
+    /// Asked over the dialog this page has open, which stays under it as it is and takes the focus back; as `Ask`, where
+    /// that dialog has gone meanwhile.
+    Over(Key, Ask),
     Call(Key, Call, Work),
     Show(Key),
     Refresh,
@@ -308,6 +313,7 @@ pub struct Book {
     next: u64,
     effects: VecDeque<(Key, Effect)>,
     pub dialogs: VecDeque<(Key, Key, Ask)>,
+    pub over: VecDeque<(Key, Key, Ask)>,
     pub focus: Option<Key>,
     pub(crate) reopen_focus: Option<String>,
     pub rebuild: bool,
@@ -476,11 +482,27 @@ impl Book {
     }
     /// A reply may belong to a page that is no longer mounted.
     pub(crate) fn next_dialog(&mut self, plug: &dyn WindowPlug) -> Option<(Key, Key, Ask)> {
-        let (owner, key, ask) = self.dialogs.pop_front()?;
-        if let Some(page) = self.pages.get_mut(owner) {
-            page.prepare_dialog(key, plug);
+        let next = self.over.pop_front().or_else(|| self.dialogs.pop_front())?;
+        Some(self.prepared(next, plug))
+    }
+    /// What `page` asks over the dialog of its that is open.
+    pub(crate) fn next_over(
+        &mut self,
+        page: Key,
+        plug: &dyn WindowPlug,
+    ) -> Option<(Key, Key, Ask)> {
+        let next = self.over.iter().position(|(owner, ..)| *owner == page)?;
+        let next = self.over.remove(next)?;
+        Some(self.prepared(next, plug))
+    }
+    fn prepared(&mut self, next: (Key, Key, Ask), plug: &dyn WindowPlug) -> (Key, Key, Ask) {
+        if let Some(page) = self.pages.get_mut(next.0) {
+            page.prepare_dialog(next.1, plug);
         }
-        Some((owner, key, ask))
+        next
+    }
+    pub(crate) fn asks(&self) -> bool {
+        !self.dialogs.is_empty() || !self.over.is_empty()
     }
     pub fn dialog(
         &mut self,
@@ -642,6 +664,7 @@ impl Book {
                     self.deliver("tools", Message::Tool(key, payload), d);
                 }
                 Effect::Ask(key, q) => self.dialogs.push_back((k, key, q)),
+                Effect::Over(key, q) => self.over.push_back((k, key, q)),
                 Effect::Call(key, c, work) => self.submit(k, key, c, work, d),
                 Effect::Status => d.ask(Read::Status),
                 Effect::Settings(schema) => {

@@ -1,24 +1,32 @@
 //! Windows-owned prompts. Run on a dedicated STA so the owner's pump stays live.
-use std::path::PathBuf;
+use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
 use windows::{
     Win32::{
         Foundation::HWND,
         System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree},
         UI::{
             Shell::{
-                Common::COMDLG_FILTERSPEC, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT,
-                FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH,
+                Common::COMDLG_FILTERSPEC, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST,
+                FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog,
+                FileSaveDialog, IFileDialog, IFileOpenDialog, IShellItem, SIGDN_FILESYSPATH,
             },
             WindowsAndMessaging::{IDOK, IDYES, MB_OK, MB_YESNO, MessageBoxW},
         },
     },
-    core::HSTRING,
+    core::{HSTRING, PCWSTR},
 };
 pub enum Native {
     File {
         title: String,
         save_as: Option<String>,
         folder: bool,
+    },
+    /// Files that are there already, any number of them, of one kind: `kind` is what it is called, `patterns` as
+    /// "*.png;*.jpg".
+    Files {
+        title: String,
+        kind: String,
+        patterns: String,
     },
     Message {
         title: String,
@@ -29,6 +37,7 @@ pub enum Native {
 #[derive(Debug)]
 pub enum Picked {
     File(PathBuf),
+    Files(Vec<PathBuf>),
     Yes,
     No,
     Cancelled,
@@ -69,13 +78,57 @@ impl Native {
                 } => {
                     let dialog = configure(title, save_as, folder)?;
                     dialog.Show(Some(owner))?;
-                    let raw = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
-                    let text = raw.to_string();
-                    CoTaskMemFree(Some(raw.0.cast()));
-                    Ok(Picked::File(PathBuf::from(text?)))
+                    Ok(Picked::File(path(&dialog.GetResult()?)?))
+                }
+                Native::Files {
+                    title,
+                    kind,
+                    patterns,
+                } => {
+                    let dialog = several(title, kind, patterns)?;
+                    dialog.Show(Some(owner))?;
+                    let chosen = dialog.GetResults()?;
+                    (0..chosen.GetCount()?)
+                        .map(|i| path(&chosen.GetItemAt(i)?))
+                        .collect::<windows::core::Result<_>>()
+                        .map(Picked::Files)
                 }
             }
         }
+    }
+}
+
+/// The file's name, whole: a letter that is half of one keeps it from being another file's.
+fn path(item: &IShellItem) -> windows::core::Result<PathBuf> {
+    // SAFETY: the name is the task allocator's and ours, let go once after it was copied.
+    unsafe {
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let name = OsString::from_wide(raw.as_wide());
+        CoTaskMemFree(Some(raw.0.cast()));
+        Ok(name.into())
+    }
+}
+fn several(
+    title: String,
+    kind: String,
+    patterns: String,
+) -> windows::core::Result<IFileOpenDialog> {
+    // SAFETY: the caller entered the apartment, and the shell copies the
+    // strings and filter before their backing storage goes away.
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        dialog.SetTitle(&HSTRING::from(title))?;
+        let (kind, patterns) = (HSTRING::from(kind), HSTRING::from(patterns));
+        dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+            pszName: PCWSTR(kind.as_ptr()),
+            pszSpec: PCWSTR(patterns.as_ptr()),
+        }])?;
+        dialog.SetFileTypeIndex(1)?;
+        dialog.SetOptions(
+            dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST,
+        )?;
+        Ok(dialog)
     }
 }
 
@@ -141,4 +194,21 @@ impl Native {
             ))
         }
     }
+}
+
+/// Made and asked, never shown.
+#[test]
+fn the_picture_prompt_takes_several_files_that_are_there() {
+    let _sta = crate::ui::Apartment::enter().unwrap();
+    let dialog = several("Add".into(), "Pictures".into(), "*.png;*.jpg".into()).unwrap();
+    // SAFETY: the interface is alive in its creating apartment.
+    let (flags, filter) = unsafe {
+        (
+            dialog.GetOptions().unwrap(),
+            dialog.GetFileTypeIndex().unwrap(),
+        )
+    };
+    assert!(flags.contains(FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM));
+    assert!(!flags.contains(FOS_PICKFOLDERS));
+    assert_eq!(filter, 1);
 }

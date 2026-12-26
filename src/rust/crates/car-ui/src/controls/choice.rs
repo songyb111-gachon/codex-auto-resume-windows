@@ -51,6 +51,7 @@ pub struct Choice {
     stop: bool,
     turn: Glide<f32>,
     touch: Touch,
+    speaks: bool,
 }
 
 /// The colours of a card.
@@ -113,7 +114,14 @@ impl Choice {
             stop: false,
             turn: Glide::at(0.0),
             touch: Touch::new(Keys::Space),
+            speaks: false,
         }
+    }
+
+    /// It says itself what it is, and the keyboard comes to it: where nothing round it speaks for it.
+    pub fn speaking(mut self) -> Choice {
+        self.speaks = true;
+        self
     }
 
     pub fn is_chosen(&self) -> bool {
@@ -158,6 +166,14 @@ impl Widget for Choice {
             self.help.extent(with, room).height + exact(HELP_GAP, with.scale)
         };
         2.0 * exact(PAD, with.scale) + self.name.extent(with, room).height + help
+    }
+
+    fn said(&self) -> crate::access::Said<'_> {
+        if self.speaks {
+            crate::chrome::said(self.access())
+        } else {
+            crate::access::Said::new(crate::access::Role::Text, Widget::name(self))
+        }
     }
 
     fn overhang(&self) -> f32 {

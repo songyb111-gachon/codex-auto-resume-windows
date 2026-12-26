@@ -262,6 +262,10 @@ impl Bar {
         ))
     }
     fn reply(&mut self, k: Key, a: Answer, d: &Data, out: &mut Vec<Effect>) {
+        // The composer that asked for it has been closed.
+        if crate::editor::Editor::handles(k) {
+            return;
+        }
         if k == "clear-history" {
             prompts::report(&self.shared.borrow().c.locale, &a, out);
             out.push(Effect::AfterChange);

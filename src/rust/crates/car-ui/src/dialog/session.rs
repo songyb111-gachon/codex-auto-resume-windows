@@ -91,6 +91,8 @@ pub struct Session {
     queued: Cell<bool>,
     handled_return: Cell<bool>,
     review: Cell<Review>,
+    open: bool,
+    called: Cell<bool>,
     fade: RefCell<Fade>,
     fading: Cell<bool>,
     first: Cell<bool>,
@@ -108,6 +110,7 @@ impl Session {
         saved: Option<NodeId>,
     ) -> Drawn<Rc<Self>> {
         let pair = Rc::new(question.windows(owner, receiver, work, theme)?);
+        let answers = question.manner.answers;
         let state = State {
             hidden: owner.stance() == Stance::Minimised,
             ..Default::default()
@@ -130,7 +133,13 @@ impl Session {
             clock,
             queued: Cell::default(),
             handled_return: Cell::default(),
-            review: Cell::new(Review::Direct),
+            review: Cell::new(if answers == Answers::Taken {
+                Review::Direct
+            } else {
+                Review::Ready
+            }),
+            open: answers == Answers::Open,
+            called: Cell::default(),
             fade: RefCell::default(),
             fading: Cell::new(fading),
             first: Cell::new(true),
@@ -162,6 +171,20 @@ impl Session {
             self.clock.clone(),
             focus,
         ))
+    }
+    /// A dialog over another goes and comes back with it: only the lowest one is told that the window was minimised.
+    pub fn stand_on(&self, lower: &Session) {
+        let hidden = lower.state.get().hidden;
+        if hidden != self.state.get().hidden {
+            self.notify(
+                true,
+                if hidden {
+                    Signal::Minimise
+                } else {
+                    Signal::Restore
+                },
+            );
+        }
     }
     fn pair(&self) -> Option<Rc<Modal>> {
         self.windows.borrow().clone()
@@ -415,17 +438,24 @@ impl Session {
     pub fn clock(&self) -> Rc<Clock> {
         self.clock.clone()
     }
-    pub fn review_answers(&self) {
-        self.review.set(Review::Ready)
-    }
+    /// Nothing in it answers now: its page looks at the answer ([`Answers::Held`]).
     pub fn checking(&self) -> bool {
-        matches!(self.review.get(), Review::Asked | Review::Checking)
+        !self.open && matches!(self.review.get(), Review::Asked | Review::Checking)
+    }
+    /// The page has something to do for the dialog that is more than a change in it. The window tells it so once this
+    /// pass is over, as it tells it an answer, and the dialog stays.
+    pub fn call(&self) {
+        self.called.set(true)
+    }
+    pub fn take_call(&self) -> bool {
+        self.called.take() && !self.state.get().ended
     }
     pub fn requested(&self) -> bool {
         Review::request(&self.review)
     }
     pub fn reviewed(&self, accepted: bool) {
         if Review::complete(&self.review, accepted) {
+            self.send(Action::Return);
             self.send(Action::Accept)
         }
     }

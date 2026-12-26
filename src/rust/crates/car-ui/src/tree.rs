@@ -346,7 +346,7 @@ impl Tree {
         self.node(id).map_or(NONE, |node| &node.style)
     }
 
-    pub(crate) fn widget(&self, id: NodeId) -> Option<&dyn Widget> {
+    pub fn widget(&self, id: NodeId) -> Option<&dyn Widget> {
         self.node(id)?.widget.as_deref()
     }
 
