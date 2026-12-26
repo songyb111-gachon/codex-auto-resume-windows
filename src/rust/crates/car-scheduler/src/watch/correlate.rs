@@ -2,6 +2,39 @@
 
 use super::*;
 
+/// An uncertain receipt still needs watching, but only an existing queue row
+/// can keep the conversation occupied after the reconciliation window.
+pub(super) fn uncertain<H: Host>(host: &mut H, row: &Row, reason: &str, delay: f64) -> Py<()> {
+    let mut extra = Row::new();
+    // During reconciliation keep watching on every pass: neither a delayed
+    // receipt nor a second copy may let a new send overtake this one.
+    let now = host.clock();
+    if let Some(id) = text_of(row, "queue_id")
+        && now - submitted_or(row, now)? > host.option("unknown_reconcile_window_seconds")
+    {
+        let proof = host.proof(row);
+        let item = host.watch_source().queue_row(&thread_of(row), id, &proof)?;
+        if matches!(get(&item, "exists"), Value::Bool(false)) {
+            extra.insert("queue_id".into(), Value::Null);
+        }
+    }
+    if extra.is_empty()
+        && reason == "duplicate_marker"
+        && state_of(row) == Some(RecordState::SubmissionUnknown)
+        && text_of(row, "last_error") == Some(reason)
+    {
+        return Ok(());
+    }
+    host.transition(
+        row,
+        "submission_unknown",
+        Some(reason),
+        Some(delay),
+        None,
+        extra,
+    )
+}
+
 /// `correlate(row, found)`: our marker is in history; record the exact turn it started.
 ///
 /// That turn is the turn of the row holding the marker - never the thread's latest turn, which may already be
@@ -10,20 +43,8 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
     let now = host.clock();
     let thread = thread_of(row);
     let key = key_of(row);
-    let ambiguous = |host: &mut H| {
-        host.transition(
-            row,
-            RecordState::SubmissionUnknown.as_str(),
-            Some("ambiguous_receipt"),
-            Some(900.0),
-            None,
-            Row::new(),
-        )
-    };
+    let ambiguous = |host: &mut H| uncertain(host, row, "ambiguous_receipt", 900.0);
     let ordinal = get(found, "ordinal");
-    if !matches!(ordinal, Value::Null) && pyval::less_or_equal(ordinal, get(row, "ordinal"))? {
-        return ambiguous(host);
-    }
     let (own, theirs) = (get(row, "recovery_client_id"), get(found, "client_id"));
     if truthy(own) && truthy(theirs) && !pyval::eq(own, theirs) {
         return ambiguous(host);
@@ -44,6 +65,17 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
     let turn_id = required(get(found, "turn_id"), text_of(found, "turn_id"))
         .map_err(|fault| fault.class())?
         .to_owned();
+    // A split file's slot identifies it for life. Only later_turns is in time order.
+    let proof = host.proof(row);
+    let turns = host
+        .watch_source()
+        .later_turns(&thread, get(row, "ordinal"), &proof)?;
+    let Some(at) = turns.iter().position(|turn| {
+        text_of(turn, "turn_id") == Some(turn_id.as_str())
+            && pyval::eq(get(turn, "ordinal"), ordinal)
+    }) else {
+        return ambiguous(host);
+    };
     let status = get(found, "status").clone();
     if !truthy(get(found, "starts_turn")) {
         // Our text landed inside a turn somebody else started. That turn is theirs.
@@ -69,17 +101,7 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
         }
         return ambiguous(host);
     }
-    let proof = host.proof(row);
-    let turns = host
-        .watch_source()
-        .later_turns(&thread, get(row, "ordinal"), &proof)?;
-    let mut before_ours = false;
-    for turn in &turns {
-        if host.foreign(row, turn) && pyval::less(get(turn, "ordinal"), ordinal)? {
-            before_ours = true;
-            break;
-        }
-    }
+    let before_ours = turns[..at].iter().any(|turn| host.foreign(row, turn));
     let withdrawn = state_of(row) == Some(RecordState::WithdrawnUnconfirmed);
     let reason = get(row, "withdraw_reason");
     let after_user = before_ours || has_value(SUPERSEDE_WITHDRAWALS, reason);

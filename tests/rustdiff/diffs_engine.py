@@ -17,6 +17,7 @@ those modules themselves, which stay byte for byte (test_released_calls) - and `
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -420,7 +421,49 @@ def tag_codexsim(tag: str, folder: Path) -> Path:
     return path
 
 
-def traces(scenarios: dict) -> tuple:
+def queue_proofs(trace: list) -> list:
+    """H9-1 (A17). Check the private gate member against the actual send before comparing every other
+    byte to the tag. A record in a plug call or notification must carry the same binding as the store."""
+    columns = [col["name"] for col in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]]
+    verified, submitted, proofs = {}, {}, []
+
+    def copies(value):
+        if isinstance(value, list):
+            for item in value:
+                copies(item)
+        elif isinstance(value, dict):
+            gates = value.get("gate_eval")
+            if gates and (value.get("interruption_id"), gates) in verified:
+                value["gate_eval"] = verified[value["interruption_id"], gates]
+            for item in value.values():
+                copies(item)
+
+    for step in trace:
+        for call in step["calls"]:
+            if call[0] == "send":
+                submitted[call[1]] = call[2]
+        for cells in _interruptions(step):
+            row = dict(zip(columns, (cell[1] for cell in cells)))
+            key, gates = row["interruption_id"], row["gate_eval"]
+            if not gates:
+                continue
+            if (key, gates) not in verified:
+                words = submitted.get(row["thread_id"])
+                if words is None or not words.endswith(row["marker"]):
+                    continue
+                digest = hashlib.sha256(words.encode("utf-8")).hexdigest()
+                suffix = ',"words_hash":"' + digest + '"}'
+                if not gates.endswith(suffix):
+                    continue
+                verified[key, gates] = gates[:-len(suffix)] + "}"
+                proofs.append(digest)
+            cells[columns.index("gate_eval")][1] = verified[key, gates]
+        copies(step["calls"])
+        copies(step["notify"])
+    return proofs
+
+
+def traces(scenarios: dict, proofs=None) -> tuple:
     """(reference traces, Rust traces) of every scenario, each a name -> list of steps (or {"failed": why})."""
     with tempfile.TemporaryDirectory(prefix="rustdiff-engine-") as scratch:
         scratch = Path(scratch)
@@ -455,6 +498,11 @@ def traces(scenarios: dict) -> tuple:
             harness.stdin.close()
             harness.wait(timeout=60)
             os.environ.pop(enginerun.LANG, None)
+        for name, trace in actual.items():
+            if isinstance(trace, list):
+                found = queue_proofs(trace)
+                if proofs is not None:
+                    proofs[name] = found
         return expected, actual
 
 
@@ -576,9 +624,9 @@ class EngineTraceDiff(unittest.TestCase):
 
     maxDiff = None
 
-    def check(self, scenarios: dict, label: str):
+    def check(self, scenarios: dict, label: str, proofs=None):
         started = time.monotonic()
-        expected, actual = traces(scenarios)
+        expected, actual = traces(scenarios, proofs)
         steps = sends = moves = 0
         problems = []
         for name in scenarios:
@@ -612,7 +660,10 @@ class EngineTraceDiff(unittest.TestCase):
         s = Scenario("c_text_fallback", options={"max_recovery_attempts": float("nan")}).enable()
         s.loaded(T1).home("fail_transient", T1, TURN_A, completed=int(BASE + 10)).tick().adv(6).tick().adv(31).tick()
         name, spec = s.done()
-        trace = self.check({name: spec}, "continuation text fallback")[name]
+        proofs = {}
+        trace = self.check({name: spec}, "continuation text fallback", proofs)[name]
+        self.assertEqual(len(proofs[name]), 1)
+        intended.held(self, "gate_eval: SHA-256 of the exact submission", None, proofs[name][0])
         sends = [call for step in trace for call in step["calls"] if call[0] == "send"]
         logged = [line for step in trace for line in step["log"]]
         from codex_auto_resume import l10n

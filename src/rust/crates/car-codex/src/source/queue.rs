@@ -71,6 +71,16 @@ impl LocalSource {
 
     /// `queued_rows(thread_id, marker)`: our own queued items: ids and client ids only.
     pub fn queued_rows(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        self.queued_items(thread_id, marker, false)
+    }
+
+    /// The watch also compares the one text item with what it sent. No
+    /// message content leaves this reader, even if the marker survived an edit.
+    pub fn queued_fingerprints(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        self.queued_items(thread_id, marker, true)
+    }
+
+    fn queued_items(&self, thread_id: &str, marker: &str, fingerprint: bool) -> Result<Vec<Map>> {
         Self::identity_of(thread_id, marker)?;
         self.with_db("queue", |connection| {
             let rows = sql::query(
@@ -90,10 +100,14 @@ impl LocalSource {
                         },
                         _ => Value::Null,
                     };
-                    found.push(obj(vec![
+                    let mut item = obj(vec![
                         ("id", queue_id),
                         ("client_id", if ids::is_client_id(&client) { client } else { Value::Null }),
-                    ]));
+                    ]);
+                    if fingerprint {
+                        item.insert("words_hash".into(), crate::payload::queue_words_hash(&payload));
+                    }
+                    found.push(item);
                 }
             }
             Ok(found)

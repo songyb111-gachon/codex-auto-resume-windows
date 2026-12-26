@@ -146,8 +146,29 @@ impl Engine {
             Value::Str(queue) => queue.as_str().unwrap_or_default().to_owned(),
             _ => return Err("TypeError"),
         };
-        let deleted = self.backend.delete_queue(&thread, &queue_id)?;
-        let gone = matches!(deleted, Value::Bool(true))
+        // Plug records carry the original words themselves. A client id,
+        // like a marker, can survive a person's edit.
+        let unchanged = if self.source.queue_fingerprints() {
+            let Ok(words) = Engine::record_words(record) else {
+                return Ok(false);
+            };
+            let hash = car_machine::hash::hex(&car_machine::hash::sha256(words.as_bytes()));
+            self.source
+                .queued_rows(&thread, &Engine::record_proof(record)?)?
+                .iter()
+                .any(|item| {
+                    crate::py::text_of(item, "id") == Some(queue_id.as_str())
+                        && crate::py::text_of(item, "words_hash") == Some(hash.as_str())
+                })
+        } else {
+            true
+        };
+        let deleted = unchanged
+            && matches!(
+                self.backend.delete_queue(&thread, &queue_id)?,
+                Value::Bool(true)
+            );
+        let gone = deleted
             && self
                 .source
                 .marker_rows(&thread, &Engine::record_proof(record)?)?

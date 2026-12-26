@@ -405,3 +405,38 @@ fn an_item_gone_from_the_queue_leaves_no_window() {
         assert_eq!(kept(w), 0);
     });
 }
+
+#[test]
+fn a_person_keeps_their_edit_even_with_our_marker_and_queue_id() {
+    scratch("edited", |w| {
+        let thread = w.conversation();
+        let start = w.clock.now();
+        w.sim
+            .outcome
+            .store(world::QUEUED, std::sync::atomic::Ordering::SeqCst);
+        w.codex(|home| home.fail_usage(&thread, start, start + 600.0));
+        w.tick(1.0);
+        w.tick(700.0);
+        assert_eq!(w.state(&thread).0, "queued");
+        let queue = w.codex(|home| home.root.join("queue_1.sqlite"));
+        let db = rusqlite::Connection::open(queue).unwrap();
+        let changed = db.execute(
+            "UPDATE queued_items SET payload_json=json_set(payload_json, '$.UserInput.content[0].text',
+            'My edit ' || json_extract(payload_json, '$.UserInput.content[0].text')) WHERE thread_id=?1",
+            [&thread]
+        ).unwrap();
+        assert_eq!(changed, 1);
+        restarted(w);
+        w.store.set_enabled(false, w.clock.now()).unwrap();
+        w.watch(1.0);
+        let left: i64 = db
+            .query_row(
+                "SELECT count(*) FROM queued_items WHERE thread_id=?1",
+                [&thread],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 1, "the edited item must remain in Codex");
+        assert_eq!(w.state(&thread).0, "handed_over");
+    });
+}

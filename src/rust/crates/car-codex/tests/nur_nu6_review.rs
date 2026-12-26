@@ -74,8 +74,7 @@ fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
         !failures::snapshot_spent(&found),
         "an earlier turn's 100 % snapshot, contradicted by a turn that ran after it, corroborates: {found:?}"
     );
-    // The failed turn's own snapshot (after the turn that ran) still speaks; and one before a turn that ended in an
-    // error too (it did not run) still speaks; v0.6.26's usage-limit reset hint is untouched by any of it.
+    // Only the failed turn's own snapshot speaks (C9), even after another failure.
     let own = vec![
         snapshot("codex", 100, LATER),
         complete("turn-that-ran-on", false),
@@ -92,7 +91,7 @@ fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
         complete("turn-that-failed-before", true),
         complete("turn-that-failed", true),
     ];
-    assert!(failures::snapshot_spent(&scanned(
+    assert!(!failures::snapshot_spent(&scanned(
         "errored",
         &errored,
         "turn-that-failed"
@@ -158,4 +157,14 @@ fn a_spent_window_of_another_bucket_is_not_this_turns_usage() {
         failures::snapshot_high(&found) && !failures::snapshot_spent(&found),
         "the codex window at 95 % is what the scan says: {found:?}"
     );
+}
+
+#[test]
+fn a_previous_failure_cannot_trigger_a_live_usage_read() {
+    let lines = [
+        snapshot("codex", 95, LATER),
+        complete("first", true),
+        complete("second", true),
+    ];
+    assert!(!failures::snapshot_high(&scanned("high", &lines, "second")));
 }

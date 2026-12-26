@@ -315,6 +315,29 @@ impl<'a> OnceWords<'a> {
         Ok(true)
     }
 
+    /// Where a send may already have taken the words, refuse to confirm a
+    /// deletion that its restore could undo. Check under the same lock; either way
+    /// a launch that fails puts nothing back.
+    pub fn clear<E>(
+        &self,
+        key: &str,
+        absent: impl FnOnce() -> Result<(), E>,
+    ) -> Result<bool, Put<E>> {
+        let mut free = false;
+        let (_, written) = self.change_or(|held| {
+            free = self.forget(key);
+            if !free {
+                return Ok(());
+            }
+            if !held.iter().any(|(each, _)| each == key) {
+                absent()?;
+            }
+            held.retain(|(each, _)| each != key);
+            Ok(())
+        })?;
+        Ok(free && written)
+    }
+
     /// `remove(key)`: true when it holds none afterwards; `Err`, what reading the file raised.
     pub fn remove(&self, key: &str) -> Result<bool, &'static str> {
         let (cleared, written) = self.change(|held| {

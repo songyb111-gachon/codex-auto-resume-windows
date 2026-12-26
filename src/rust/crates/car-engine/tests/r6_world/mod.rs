@@ -84,6 +84,14 @@ pub struct World {
     pub paused: bool,
     pub odd_settings: bool,
     pub failed: bool,
+    pub markers_error: bool,
+    pub parent: Option<Row>,
+    pub progress: Option<bool>,
+    pub marker_error: bool,
+    pub once: Rc<RefCell<Option<Value>>>,
+    pub sent: Rc<RefCell<Option<Str>>>,
+    pub missing: bool,
+    pub lagging: Rc<std::cell::Cell<bool>>,
     pub listed: bool,
     pub settings_error: bool,
     pub agent: bool,
@@ -294,11 +302,11 @@ impl Store for World {
     }
     fn claimed_on_thread(&self, _: &str) -> Py<Vec<Row>> {
         self.note("claimed_on_thread");
-        Ok(Default::default())
+        Ok(self.parent.iter().cloned().collect())
     }
     fn chain_parent(&self, _: &str, _: &str, _: Option<&str>) -> Py<Option<Row>> {
         self.note("chain_parent");
-        Ok(Default::default())
+        Ok(self.parent.clone())
     }
     fn register(&self, _: &Row, _: f64, _: &Register) -> Py<bool> {
         self.note("register");
@@ -406,7 +414,7 @@ impl car_scheduler::Source for World {
 impl Source for World {
     fn latest(&self, _: &str) -> Py<Option<Map>> {
         self.note("latest");
-        Ok(Some(record()))
+        Ok((!self.missing).then(record))
     }
     fn progress(&self, _: &str, _: &Value) -> Py<Map> {
         self.note("progress");
@@ -445,11 +453,14 @@ impl Source for World {
     }
     fn turn_markers(&self, _: &str, _: &str, _: &[String]) -> Py<Vec<String>> {
         self.note("turn_markers");
-        Ok(Default::default())
+        if self.markers_error {
+            return Err("SourceError");
+        }
+        Ok(self.parent.iter().map(|row| s(row, "marker")).collect())
     }
     fn turn_progress(&self, _: &str, _: &str) -> Py<Option<bool>> {
         self.note("turn_progress");
-        Ok(Default::default())
+        Ok(self.progress)
     }
     fn turn_observation(&self, _: &str, _: &str, _: &str) -> Py<Map> {
         self.note("turn_observation");
@@ -457,12 +468,15 @@ impl Source for World {
     }
     fn marker_presence(&self, _: &str, _: &str) -> Py<Map> {
         self.note("marker_presence");
+        if self.marker_error {
+            return Err("SourceError");
+        }
         Ok(Default::default())
     }
     fn projection(&self, thread_id: &str) -> Py<Map> {
         self.note("projection");
         Ok(row(vec![
-            ("fresh", Value::Bool(true)),
+            ("fresh", Value::Bool(!self.lagging.get())),
             ("id", Value::from(thread_id)),
         ]))
     }
@@ -495,7 +509,12 @@ impl Source for World {
     }
     fn detect(&self, _: &Value) -> Py<Option<Map>> {
         self.note("detect");
-        Ok(Some(record()))
+        let mut row = record();
+        if self.parent.is_some() {
+            row.insert("turn_id".into(), "child".into());
+            row.insert("completed_at".into(), Value::Float(NOW - 1.0));
+        }
+        Ok(Some(row))
     }
     fn admissible(&self, _: &Value) -> Py<Option<Map>> {
         self.note("admissible");
@@ -524,8 +543,9 @@ impl Backend for World {
         self.note("usage");
         Ok(Value::Object(row(vec![("available", Value::Bool(true))])))
     }
-    fn send(&self, _: &str, _: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
+    fn send(&self, _: &str, words: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
         self.note("send");
+        self.sent.replace(Some(words.clone()));
         launch_guard.enter(&mut |allowed| {
             assert!(allowed);
             self.note("launch");
@@ -571,15 +591,22 @@ impl Backend for World {
 impl OnceWords for World {
     fn words(&self, _: &str) -> Py<Value> {
         self.note("words");
-        Ok(Value::Null)
+        Ok(self.once.borrow().clone().unwrap_or(Value::Null))
     }
-    fn unchanged(&self, _: &str, _: &Value) -> Py<Value> {
+    fn unchanged(&self, _: &str, seen: &Value) -> Py<Value> {
         self.note("unchanged");
-        Ok(Value::Bool(true))
+        // The menu takes the words away just after the comparison.
+        let current = self.once.borrow_mut().take().unwrap_or(Value::Null);
+        Ok(Value::Bool(current == *seen))
     }
-    fn remove(&self, _: &str, _: &Value) -> Py<Value> {
+    fn remove(&self, _: &str, words: &Value) -> Py<Value> {
         self.note("remove");
-        Ok(Value::Null)
+        let mut held = self.once.borrow_mut();
+        if held.as_ref() != Some(words) {
+            return Ok(Value::Bool(false));
+        }
+        held.take();
+        Ok(Value::Bool(true))
     }
     fn forget(&self, _: &str) -> Py<()> {
         self.note("forget");

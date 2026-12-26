@@ -628,21 +628,8 @@ impl Control {
                 ("set", Value::Bool(set)),
             ])
         };
-        if blank {
-            if !held
-                .remove(&key)
-                .map_err(|class| Failure::Other(class.to_owned()))?
-            {
-                return refuse("the state is busy", "state_busy");
-            }
-            return Ok(reply(false));
-        }
-        self.validated_text(text)?;
         let still_waiting = || -> Res<()> {
-            let row = {
-                let store = self.open_current()?;
-                bound_record(&store, &key, &thread)?
-            };
+            let row = bound_record(&self.open_current()?, &key, &thread)?;
             if pyval::truthy(get(&row, "cancel_requested")) {
                 return refuse("that recovery was cancelled", "cancel_requested");
             }
@@ -657,9 +644,21 @@ impl Control {
             }
             Ok(())
         };
-        still_waiting()?;
-        match held.put(&key, text, None, still_waiting) {
-            Ok(_) => Ok(reply(true)),
+        let result = if blank {
+            held.clear(&key, || {
+                if record(&self.open_current()?, &key)?.is_some_and(|row| among(&row, CLAIMED)) {
+                    return refuse("that recovery is being sent now", "being_sent");
+                }
+                Ok(())
+            })
+        } else {
+            self.validated_text(text)?;
+            still_waiting()?;
+            held.put(&key, text, None, still_waiting)
+        };
+        match result {
+            Ok(true) => Ok(reply(!blank)),
+            Ok(false) => refuse("the state is busy", "state_busy"),
             Err(Put::Guard(failure)) => Err(failure),
             Err(Put::Raised(class)) => Err(Failure::Other(class.to_owned())),
             Err(Put::Words(error)) => match error.code.as_str() {

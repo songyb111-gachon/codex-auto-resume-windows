@@ -42,11 +42,14 @@ fn set(words: &[&str]) -> BTreeSet<String> {
 pub struct CodexSource(pub LocalSource);
 
 impl car_scheduler::Source for CodexSource {
+    fn queue_fingerprints(&self) -> bool {
+        true
+    }
     fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
         codex(LocalSource::marker_rows(&self.0, thread_id, marker))
     }
     fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::queued_rows(&self.0, thread_id, marker))
+        codex(LocalSource::queued_fingerprints(&self.0, thread_id, marker))
     }
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
         codex(LocalSource::queue_row(&self.0, thread_id, queue_id, marker))

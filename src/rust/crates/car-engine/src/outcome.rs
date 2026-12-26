@@ -17,6 +17,21 @@ use crate::{Engine, Row};
 pub const CUT_OFF_BOOT_MARGIN: f64 = BOOT_MARGIN;
 
 impl Engine {
+    // A failure can arrive between observe and collect. Give observe a chance
+    // to record a person's handover before register inherits the counters.
+    pub(crate) fn child_ready(
+        &self,
+        thread: &str,
+        turn: &str,
+        owner: Option<&str>,
+        progress: Option<bool>,
+    ) -> Py<bool> {
+        let Some(parent) = self.store.chain_parent(thread, turn, owner)? else {
+            return Ok(true);
+        };
+        Ok(progress.is_some() && crate::rec::state_of(&parent) != Some(RecordState::TurnStarted))
+    }
+
     // ----------------------------------------------------------- the outcome
     /// `observe(row)`: follow our own recovery turn to its end, reading that turn only.
     pub fn observe(&mut self, row: &Row) -> Py<()> {

@@ -219,6 +219,29 @@ pub fn content_has_marker(content: &Value, marker: &str) -> bool {
     })
 }
 
+/// Only a single plain text item can be the continuation we submitted.
+pub(crate) fn queue_words_hash(payload: &Value) -> Value {
+    let input = dict_field(payload, "UserInput");
+    let Value::Array(items) = dict_field(input, "content") else {
+        return Value::Null;
+    };
+    let [Value::Object(item)] = items.as_slice() else {
+        return Value::Null;
+    };
+    let Value::Str(words) = field(item, "text") else {
+        return Value::Null;
+    };
+    if !pyval::is(field(item, "type"), "text")
+        || pyval::truthy(field(item, "text_elements"))
+        || pyval::truthy(field(item, "textElements"))
+    {
+        return Value::Null;
+    }
+    Value::from(car_machine::hash::hex(&car_machine::hash::sha256(
+        words.as_bytes(),
+    )))
+}
+
 /// `_queue_has_marker(payload, marker)`.
 pub fn queue_has_marker(payload: &Value, marker: &str) -> bool {
     let Value::Object(map) = payload else {

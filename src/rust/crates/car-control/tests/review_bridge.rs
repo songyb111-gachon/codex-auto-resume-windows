@@ -429,3 +429,80 @@ fn a_junction_at_config_is_refused_by_ensure_and_by_the_store() {
         "something was made through the junction: {made:?}"
     );
 }
+
+#[test]
+fn a_deletion_cannot_be_confirmed_while_spent_words_could_be_restored() {
+    let folder = scratch("car-v0629-men1-words");
+    let control = control(&folder, false);
+    let state = folder.join("home").join("config");
+    let key = "01".repeat(32);
+    {
+        let store = car_store::Store::open_with(
+            &state,
+            car_store::Options {
+                migrate: false,
+                check: true,
+                clock: Box::new(|| 1_700_000_100.0),
+                links: Arc::new(NoLinks),
+            },
+        )
+        .expect("opens");
+        store.set_enabled(true, 1_700_000_100.0).unwrap();
+        let mut record = Map::new();
+        for (name, value) in [
+            (
+                "thread_id",
+                Value::from("0a1b2c3d-0001-7000-8000-000000000001"),
+            ),
+            (
+                "turn_id",
+                Value::from("0a1b2c3d-0002-7000-8000-000000000000"),
+            ),
+            ("completed_at", Value::Float(110.0)),
+            ("started_at", Value::Float(105.0)),
+            ("ordinal", Value::from(0i64)),
+            ("interruption_id", Value::from(key.as_str())),
+            ("reset_at", Value::Null),
+            ("limit_type", Value::from("x")),
+            ("uncertain", Value::Bool(false)),
+        ] {
+            record.insert(car_machine::json::Str::new(name), value);
+        }
+        assert!(
+            store
+                .register(
+                    &record,
+                    1_700_000_100.0,
+                    &car_store::records::Register::default()
+                )
+                .unwrap()
+        );
+    }
+
+    let thread = Value::from("0a1b2c3d-0001-7000-8000-000000000001");
+    let id = Value::from(key.as_str());
+    let text = Value::from("Once only");
+    control.set_once_words(&id, &thread, &text).unwrap();
+    let file =
+        car_control::oncewords::OnceWords::of(&control.paths.once_words_file, &*control.host);
+    let connection = rusqlite::Connection::open(state.join("state.sqlite")).unwrap();
+    connection.execute("UPDATE interruptions SET state='submitting',submitted_at=1700000101 WHERE interruption_id=?1",[&key]).unwrap();
+    drop(connection);
+    // While the original is present a deletion still wins, even after reservation.
+    assert!(!file.spend(&key, &car_machine::json::Str::new("Different")).unwrap());
+    control.set_once_words(&id, &thread, &Value::Null).unwrap();
+    assert!(!file.spend(&key, &car_machine::json::Str::new("Once only")).unwrap());
+    assert!(file.words(&key).unwrap().is_none());
+    // The watcher already consumed the words: the deletion is refused, and a launch that fails
+    // puts nothing back.
+    assert!(file.restore(&key, &text, None).unwrap());
+    assert!(file.spend(&key, &car_machine::json::Str::new("Once only")).unwrap());
+    let result = control.set_once_words(&id, &thread, &Value::Null);
+    let restored = file.restore_spent(&key, &text).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        matches!(result,Err(car_control::error::Failure::Control(ref error)) if error.code=="being_sent"),
+        "{result:?}"
+    );
+    assert!(!restored);
+}

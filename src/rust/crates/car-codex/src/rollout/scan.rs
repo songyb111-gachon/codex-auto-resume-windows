@@ -194,11 +194,13 @@ fn read_scan(
             };
             break;
         }
-        // Seat nufix (REVIEW-nu NUR-5): for NU6 the snapshot is the evidence, so it must be the failed turn's own: a turn
-        // that completed after it without an error ran, so the window it showed was not blocking - forget it.
+        // C9: a previous turn's window cannot corroborate this error, even if both turns failed.
         if matches!(ended, Ended::AnyError)
-            && kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && scan.error.is_none()
+            && kind.is_some_and(|word| {
+                pyval::is(word, "task_complete")
+                    || pyval::is(word, "task_started")
+                    || pyval::is(word, "turn_aborted")
+            })
         {
             buckets.clear();
             continue;

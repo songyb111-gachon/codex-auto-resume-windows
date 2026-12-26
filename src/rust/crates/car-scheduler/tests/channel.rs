@@ -66,8 +66,12 @@ impl Plug for Stub {
     }
 }
 
+#[path = "channel/receipts.rs"]
+mod receipts;
+
 #[derive(Default)]
 struct World {
+    later: RefCell<Vec<Map>>,
     rows: RefCell<HashMap<String, Row>>,
     enabled: Cell<bool>,
     /// Codex's queue: (queue id, thread, proof).
@@ -199,7 +203,9 @@ impl Source for World {
         ]))
     }
     fn later_turns(&self, _: &str, _: &Value, _: &str) -> Py<Vec<Map>> {
-        Ok(if self.undetermined.get() {
+        Ok(if !self.later.borrow().is_empty() {
+            self.later.borrow().clone()
+        } else if self.undetermined.get() {
             vec![row_of(&[("kind", Value::from("undetermined"))])]
         } else {
             Vec::new()
@@ -364,8 +370,8 @@ impl Host for Core {
     fn persons_turns(&mut self, _: &str, turns: Vec<Map>) -> Vec<Map> {
         turns
     }
-    fn foreign(&mut self, _: &Row, _: &Map) -> bool {
-        false
+    fn foreign(&mut self, _: &Row, turn: &Map) -> bool {
+        text_of(turn, "kind") == Some("foreign")
     }
     fn valid_interruption(&mut self, _: &Row) -> Py<bool> {
         Ok(true)
@@ -667,6 +673,7 @@ fn f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete() {
         ("starts_turn", Value::Bool(true)),
         ("status", Value::from("inProgress")),
     ]);
+    core.world.later.borrow_mut().push(turn.clone());
     core.world.history.borrow_mut().push((MARKER.into(), turn));
     core.at(160.0);
     assert_eq!(core.state(), "turn_started");

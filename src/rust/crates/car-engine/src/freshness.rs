@@ -337,6 +337,33 @@ impl Engine {
         self.lags.fold(thread_id, &found, self.clock.as_ref())
     }
 
+    /// A missing or partly rebuilt history cannot supersede the failure.
+    /// Require a current projection and either that turn or a successor.
+    pub(crate) fn valid_for_send(&mut self, rec: &Row) -> Py<bool> {
+        if self.valid_interruption(rec)? {
+            return Ok(true);
+        }
+        let id = s(rec, "thread_id");
+        if self.projection_now(&id) != Some(true) {
+            return Err("SourceError");
+        }
+        let Some(latest) = self.source.latest(&id)? else {
+            return Err("SourceError");
+        };
+        if text_of(&latest, "turn_id") == text_of(rec, "turn_id") {
+            // The missing turn may itself have appeared between the reads.
+            if self.valid_interruption(rec)? {
+                return Err("SourceError");
+            }
+        } else if !truthy(get(
+            &self.source.progress(&id, get(rec, "ordinal"))?,
+            "later_turn",
+        )) {
+            return Err("SourceError");
+        }
+        Ok(false)
+    }
+
     /// `projection_fresh(thread_id)`: current enough to decide from; a short lag passes.
     pub fn projection_fresh(&mut self, thread_id: &str) -> Option<bool> {
         let current = self.projection_now(thread_id);
@@ -389,16 +416,47 @@ impl Engine {
         self.for_open_kept(&rows);
         let threads: std::collections::BTreeSet<String> =
             rows.iter().map(|rec| rec.thread().to_owned()).collect();
+        // Settle may already see a caught-up projection. Record the first
+        // observation on each releasable withdrawal before another look.
+        let mut withdrawals: HashMap<&str, Vec<&str>> = HashMap::new();
+        for rec in &rows {
+            if rec.state() == Some(RecordState::WithdrawnUnconfirmed)
+                && truthy(get(rec.row(), "withdraw_deleted"))
+                && text_of(rec.row(), "withdraw_reason").is_some_and(|why| {
+                    car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS.contains(&why)
+                })
+            {
+                withdrawals.entry(rec.thread()).or_default().push(rec.key());
+            }
+        }
+        let remember = |id: &str, current: Option<bool>| -> Py<()> {
+            if current != Some(true) {
+                for key in withdrawals.get(id).into_iter().flatten() {
+                    self.store.update(
+                        key,
+                        &row(vec![("withdraw_reason", "projection_stale".into())]),
+                        Some((self.clock)()),
+                        None,
+                        0,
+                    )?;
+                }
+            }
+            Ok(())
+        };
         if threads.len() < 2 {
             if let Some(id) = threads.first() {
-                self.projection_now(id);
+                remember(
+                    id,
+                    self.lags
+                        .fold(id, &self.source.projection(id), self.clock.as_ref()),
+                )?;
             }
         } else {
             // Only this first look can share rows. Fold before asking for
             // the next item and drop the iterator before watch begins.
             let ids: Vec<_> = threads.into_iter().collect();
             for (id, reading) in ids.iter().zip(self.source.projections(&ids)) {
-                self.lags.fold(id, &reading, self.clock.as_ref());
+                remember(id, self.lags.fold(id, &reading, self.clock.as_ref()))?;
             }
         }
         Ok(())

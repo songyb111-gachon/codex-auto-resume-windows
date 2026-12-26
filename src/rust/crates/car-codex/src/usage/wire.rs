@@ -32,6 +32,7 @@ impl<'a> RateLimits<'a> {
                     (id.as_str().unwrap_or(""), bucket)
                 })
                 .collect(),
+            Some(value) if !matches!(value, Value::Null | Value::Object(_)) => Vec::new(),
             _ => match reply.get("rateLimits").and_then(Bucket::decode) {
                 Some(bucket) => vec![("legacy", Lax::Typed(bucket))],
                 None => Vec::new(),

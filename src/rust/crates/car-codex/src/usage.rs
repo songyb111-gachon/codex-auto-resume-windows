@@ -57,6 +57,15 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
         } else {
             "other"
         };
+        if !matches!(
+            field(bucket, "spendControlReached"),
+            Value::Null | Value::Bool(_)
+        ) || !matches!(
+            field(bucket, "rateLimitReachedType"),
+            Value::Null | Value::Str(_)
+        ) {
+            return Ok(unknown());
+        }
         spending |= matches!(bucket.get("spendControlReached"), Some(Value::Bool(true)));
         explicit_limit |= pyval::is(field(bucket, "rateLimitReachedType"), "rate_limit_reached");
         if [

@@ -142,6 +142,11 @@ pub trait Store {
 
 /// What the watch reads of Codex (`LocalSource`'s methods).
 pub trait Source {
+    /// A native reader can compare the exact words, including after a restart.
+    /// Older read adapters expose only the ids of queued messages.
+    fn queue_fingerprints(&self) -> bool {
+        false
+    }
     fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
     fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map>;

@@ -246,9 +246,7 @@ impl Engine {
             return Ok(None);
         }
         let proofs: Vec<String> = candidates.iter().map(|row| self.proof(row)).collect();
-        let Ok(present) = self.source.turn_markers(thread_id, turn_id, &proofs) else {
-            return Ok(None);
-        };
+        let present = self.source.turn_markers(thread_id, turn_id, &proofs)?;
         let present: BTreeSet<String> = present.into_iter().collect();
         Ok(candidates
             .iter()
@@ -518,6 +516,9 @@ impl Engine {
         let reset = get(&detection, "reset_at").clone();
         let owner = self.owner(&thread, &turn)?;
         let progress = self.source.turn_progress(&thread, &turn)?;
+        if !self.child_ready(&thread, &turn, owner.as_deref(), progress)? {
+            return Ok(());
+        }
         let carry = if owner.is_some() {
             Value::Null
         } else {

@@ -248,20 +248,9 @@ pub fn watch_record<H: Host>(host: &mut H, row: &Row) -> Py<()> {
     if found.len() > 1 {
         // Our unique marker in two places cannot be explained by one send, so no turn is picked. Anything still queued
         // is still taken back.
-        if state_of(row) != Some(RecordState::SubmissionUnknown)
-            || text_of(row, "last_error") != Some("duplicate_marker")
-        {
-            host.transition(
-                row,
-                RecordState::SubmissionUnknown.as_str(),
-                Some("duplicate_marker"),
-                Some(60.0),
-                None,
-                Row::new(),
-            )?;
-        }
+        correlate::uncertain(host, row, "duplicate_marker", 60.0)?;
         for item in host.watch_source().queued_rows(&thread, &marker)? {
-            delete(host, &thread, get(&item, "id"));
+            delete(host, row, &thread, get(&item, "id"));
         }
         return Ok(());
     }
@@ -364,6 +353,9 @@ fn submitted_or(row: &Row, now: f64) -> Py<f64> {
 
 /// `guard_queued(row, queued)`: our item is in Codex's queue. Leave it there only while it is still right.
 pub fn guard_queued<H: Host>(host: &mut H, row: &Row, queued: &[Map]) -> Py<()> {
+    if host.watch_source().queue_fingerprints() && ownership::edited(host, row, queued)? {
+        return Ok(());
+    }
     let reason = if queued.len() > 1 {
         Ok(Some("duplicate_owner".to_owned()))
     } else {
@@ -507,11 +499,16 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
 }
 
 /// `_delete(thread, queue_id)`: whether the backend said the delete happened (`is True`); a failure is no.
-fn delete<H: Host>(host: &mut H, thread: &str, queue_id: &Value) -> bool {
+fn delete<H: Host>(host: &mut H, row: &Row, thread: &str, queue_id: &Value) -> bool {
     let Some(queue_id) = text(queue_id) else {
         // Codex's queue ids are text; any other value could not name a row to delete.
         return false;
     };
+    if host.watch_source().queue_fingerprints()
+        && !ownership::unchanged(host, row, thread, queue_id)
+    {
+        return false;
+    }
     matches!(host.delete_queue(thread, queue_id), Ok(Value::Bool(true)))
 }
 
@@ -530,7 +527,7 @@ pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &
     let key = key_of(row);
     let results: Vec<bool> = queue_ids
         .iter()
-        .map(|queue_id| delete(host, &thread, queue_id))
+        .map(|queue_id| delete(host, row, &thread, queue_id))
         .collect();
     let told = |reason: &str| {
         let mut told = row.clone();
@@ -631,7 +628,7 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         host.sighted(&key);
         // Back in the queue, or never really gone: take it back again.
         for item in &queued {
-            delete(host, &thread, get(item, "id"));
+            delete(host, row, &thread, get(item, "id"));
         }
         // v0.6.27 beta (seat GF2, REVIEW-gf GFR-1; DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)"):
         // an item that came back after Codex said it was deleted is never released - the window below counts from the
@@ -667,7 +664,7 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
     let fresh = host.fresh_throughout(&thread, withdrawn_at);
     let reason = get(row, "withdraw_reason").clone();
     let poll = host.option("conservative_poll_seconds");
-    if !fresh || pyval::is(&reason, "projection_stale") {
+    if !fresh || !truthy(get(row, "withdraw_deleted")) || pyval::is(&reason, "projection_stale") {
         return host.transition(
             row,
             RecordState::SubmissionUnknown.as_str(),
@@ -724,6 +721,7 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
 }
 
 mod correlate;
+mod ownership;
 pub use correlate::correlate;
 
 /// Private evidence attached to the gate vector of an Agents submission.

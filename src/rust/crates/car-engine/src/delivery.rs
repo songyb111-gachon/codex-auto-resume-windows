@@ -95,7 +95,16 @@ impl Engine {
     ) -> Py<Option<Problem>> {
         match self.presend_problem_replaced.as_mut() {
             Some(replaced) => replaced(claim, forced),
-            None => self.presend_problem(claim, forced),
+            // No transport has been entered yet. A failed read gives the
+            // reservation back through the same path as a refused last look.
+            None => match self.presend_problem(claim, forced) {
+                Ok(problem) => Ok(problem),
+                Err(_) => Ok(Some((
+                    "waiting_retry".into(),
+                    "released_before_send".into(),
+                    self.options.state_poll_seconds,
+                ))),
+            },
         }
     }
 
@@ -124,7 +133,7 @@ impl Engine {
             let state = self.waiting_state(claim)?;
             return back(&state, "released_before_send", poll);
         }
-        if !self.valid_interruption(claim)? {
+        if !self.valid_for_send(claim)? {
             let (state, reason) = self.supersede_reason(claim);
             return back(&state, &reason, 0.0);
         }
@@ -301,7 +310,7 @@ impl Engine {
         let spent = match self.once_words.as_ref() {
             Some(once) => once
                 .remove(&key, words)
-                .map(|spent| truthy(&spent))
+                .map(|spent| matches!(spent, Value::Bool(true)))
                 .unwrap_or(false),
             None => false,
         };
@@ -349,6 +358,54 @@ impl Engine {
         if pruned.is_err() {
             self.log(None, "once_words_unavailable", Value::Null);
         }
+    }
+
+    /// Keep only a digest of the exact submission. A marker or client id
+    /// alone can survive a person's edit in Codex. The same claim carries
+    /// the digest after a restart, including on the worker and session paths.
+    pub(crate) fn queue_words(
+        &mut self,
+        claim: &Row,
+        message: String,
+        marker_free: bool,
+        resend: bool,
+    ) -> Py<Option<String>> {
+        let words = if marker_free {
+            message
+        } else {
+            format!("{message}\n\n{}", s(claim, "marker"))
+        };
+        if self.source.queue_fingerprints() {
+            let key = s(claim, "interruption_id");
+            let bind = || -> Py<()> {
+                // A session may have bound its owner since the claim.
+                let current = self.store.get(&key)?.ok_or("ValueError")?;
+                let prefix = text_of(&current, "gate_eval")
+                    .and_then(|g| g.strip_suffix('}'))
+                    .ok_or("ValueError")?;
+                let digest = car_machine::hash::hex(&car_machine::hash::sha256(words.as_bytes()));
+                let updated = format!(r#"{prefix},"words_hash":"{digest}"}}"#);
+                self.store.update(
+                    &key,
+                    &row_of("gate_eval", Value::from(updated)),
+                    None,
+                    None,
+                    0,
+                )
+            };
+            if bind().is_err() {
+                self.after_send(
+                    claim,
+                    &row_pairs(vec![
+                        ("outcome", "not_started".into()),
+                        ("error_code", "queue_consent_refused".into()),
+                    ]),
+                    resend,
+                )?;
+                return Ok(None);
+            }
+        }
+        Ok(Some(words))
     }
 
     /// `_after_send(row, response, resend)`: what came of a send.

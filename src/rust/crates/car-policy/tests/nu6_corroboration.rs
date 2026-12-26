@@ -279,3 +279,19 @@ fn a_corroborated_record_carries_its_mark_and_is_told_by_it() {
     assert!(!is_corroborated(&map("{\"category\": \"usage_limit\"}")));
     assert!(!is_corroborated(&map("{}")));
 }
+
+#[test]
+fn a_refusal_is_never_corroborated_as_a_limit() {
+    for code in [
+        "permissionDenied",
+        "approvalRequired",
+        "userCancelled",
+        "requestAborted",
+        "contentPolicy",
+    ] {
+        assert!(
+            corroborable(&entry("unknown", &format!(r#""{code}""#))).is_none(),
+            "{code}"
+        );
+    }
+}

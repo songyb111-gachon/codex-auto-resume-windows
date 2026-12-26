@@ -225,7 +225,7 @@ impl Engine {
         if self.plugged("submission_safe", rec, &mut vector)? {
             return Ok(());
         }
-        if !self.valid_interruption(row)? {
+        if !self.valid_for_send(row)? {
             let (state, reason) = self.supersede_reason(row);
             return self.transition(row, &state, Some(&reason), None, None, Row::new());
         }
@@ -436,7 +436,7 @@ impl Engine {
         if !sendable {
             return Ok(());
         }
-        if !self.valid_interruption(current)? {
+        if !self.valid_for_send(current)? {
             if !resend {
                 let (state, reason) = self.supersede_reason(current);
                 self.transition(current, &state, Some(&reason), None, None, Row::new())?;
@@ -634,13 +634,10 @@ impl Engine {
         {
             message = plain; // v0.6.16-beta.3: never sent twice
         }
-        self.log(Some(&thread), "queue_submission_started", Value::Null);
-        // Reservation is durable before any external process can accept the message. The conversation and the marker
-        // are the claimed row's, read back after the claim.
-        let words = match &client {
-            Some(_) => message,
-            None => format!("{message}\n\n{}", s(&claim, "marker")),
+        let Some(words) = self.queue_words(&claim, message, client.is_some(), resend)? else {
+            return Ok(());
         };
+        self.log(Some(&thread), "queue_submission_started", Value::Null);
         let claimed_thread = s(&claim, "thread_id");
         if self.pooling {
             // Its receipt is waited for on a worker, and settled by the pool (engine/launches.rs).

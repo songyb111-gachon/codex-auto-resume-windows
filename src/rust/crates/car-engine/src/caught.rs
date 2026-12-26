@@ -133,6 +133,9 @@ impl Store for Caught<dyn Store> {
 }
 
 impl car_scheduler::Source for Caught<dyn Source> {
+    fn queue_fingerprints(&self) -> bool {
+        catch(|| self.0.queue_fingerprints()).unwrap_or(true)
+    }
     held_each! {
         fn marker_rows(thread_id: &str, marker: &str) -> Vec<Map>;
         fn queued_rows(thread_id: &str, marker: &str) -> Vec<Map>;
