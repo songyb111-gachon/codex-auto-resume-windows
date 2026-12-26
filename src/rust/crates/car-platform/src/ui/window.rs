@@ -19,6 +19,7 @@
 
 mod answer;
 mod event;
+mod files;
 mod input;
 pub mod modal;
 mod plan;

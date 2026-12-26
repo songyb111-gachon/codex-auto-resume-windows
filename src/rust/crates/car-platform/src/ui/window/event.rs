@@ -108,6 +108,8 @@ pub enum Event {
     /// While a person moves or sizes the window, or a menu of Windows' is open, Windows runs a loop of its own: a turn of
     /// ours is due.
     Beat,
+    /// Files were dropped on it ([`super::Window::take_files`]): their names, as the program they came from gave them.
+    Files(Vec<std::path::PathBuf>),
     /// Whether anybody can see it, for the animation clock.
     Seen(bool),
     /// The outer corner is another one now.
