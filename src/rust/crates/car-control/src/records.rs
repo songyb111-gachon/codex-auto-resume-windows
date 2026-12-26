@@ -42,7 +42,7 @@ fn held(row: &Row, name: &str) -> Value {
 }
 
 /// `history`'s limit: how many rows the Dashboard's History page shows, too.
-const HISTORY_ROWS: i64 = 200;
+pub(crate) const HISTORY_ROWS: i64 = 200;
 
 /// `receipts(rows)`: what delivery showed of each continuation of one chain, oldest first.
 pub fn receipts(rows: &[Row]) -> Vec<Value> {
@@ -444,6 +444,16 @@ impl Control {
             store.pending()
         }
         .map_err(from_store)?;
+        self.described(store, &state, rows, source)
+    }
+
+    /// Only a full History can have missed a more recent outcome.
+    pub(crate) fn recent_outcomes(&self, source: Option<&LocalSource>) -> Res<Vec<Value>> {
+        let state = self.open(false)?;
+        let crate::layer::State::Current(store) = &state else {
+            return refuse(car_store::open::UPGRADE_PENDING, "upgrade_pending");
+        };
+        let rows = store.recent_outcomes().map_err(from_store)?;
         self.described(store, &state, rows, source)
     }
 

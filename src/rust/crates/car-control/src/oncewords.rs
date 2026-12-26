@@ -317,7 +317,60 @@ impl<'a> OnceWords<'a> {
 
     /// `remove(key)`: true when it holds none afterwards; `Err`, what reading the file raised.
     pub fn remove(&self, key: &str) -> Result<bool, &'static str> {
-        Ok(self.change(|held| held.retain(|(each, _)| each != key))?.1)
+        let (cleared, written) = self.change(|held| {
+            // A clear between consumption and a failed launch revokes restoration too.
+            if !self.forget(key) {
+                return false;
+            }
+            held.retain(|(each, _)| each != key);
+            true
+        })?;
+        Ok(cleared == Some(true) && written)
+    }
+
+    // This empty file holds no words. Only the watcher that just spent them
+    // can restore its in-memory copy, and a clearing writer can revoke that right.
+    fn ticket(&self, key: &str) -> Option<PathBuf> {
+        (ids::read_interruption_id(key).as_deref() == Some(key))
+            .then(|| self.path.with_file_name(format!("once-words-{key}.spent")))
+    }
+
+    pub fn forget(&self, key: &str) -> bool {
+        self.ticket(key)
+            .is_some_and(|path| match std::fs::remove_file(path) {
+                Ok(()) => true,
+                Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+            })
+    }
+
+    pub fn spend(&self, key: &str, seen: &Str) -> Result<bool, &'static str> {
+        let Some(ticket) = self.ticket(key) else {
+            return Ok(false);
+        };
+        let (spent, written) = self.change(|held| {
+            let Some(index) = held
+                .iter()
+                .position(|(each, (text, _))| each == key && text == seen)
+            else {
+                return false;
+            };
+            if !self.forget(key) || std::fs::File::create_new(&ticket).is_err() {
+                return false;
+            }
+            held.remove(index);
+            true
+        })?;
+        if !written && spent == Some(true) {
+            self.forget(key);
+        }
+        Ok(spent == Some(true) && written)
+    }
+
+    pub fn restore_spent(&self, key: &str, words: &Value) -> Result<bool, &'static str> {
+        let Some(ticket) = self.ticket(key) else {
+            return Ok(false);
+        };
+        self.restore_if(key, words, None, || std::fs::remove_file(ticket).is_ok())
     }
 
     /// `unchanged(key, seen)`: whether this interruption's words are still `seen`, read under the file's lock.
@@ -334,12 +387,22 @@ impl<'a> OnceWords<'a> {
 
     /// `restore(key, text, now=None)`: words put back for `key` only if it holds none now.
     pub fn restore(&self, key: &str, text: &Value, now: Option<f64>) -> Result<bool, &'static str> {
+        self.restore_if(key, text, now, || true)
+    }
+
+    fn restore_if(
+        &self,
+        key: &str,
+        text: &Value,
+        now: Option<f64>,
+        allowed: impl FnOnce() -> bool,
+    ) -> Result<bool, &'static str> {
         let Ok(text) = validate_custom(text) else {
             return Ok(false);
         };
         let moment = now.unwrap_or_else(|| self.host.now());
         let (answer, written) = self.change(|held| {
-            if held.iter().any(|(each, _)| each == key) || held.len() >= MAX_ENTRIES {
+            if !allowed() || held.iter().any(|(each, _)| each == key) || held.len() >= MAX_ENTRIES {
                 return false;
             }
             held.push((key.to_owned(), (Str::from(text.as_str()), moment)));
@@ -361,4 +424,36 @@ impl<'a> OnceWords<'a> {
         })?;
         Ok(if written { answer.unwrap_or(0) } else { 0 })
     }
+}
+
+#[test]
+fn hunt_clear_wins_before_spending_and_before_a_failed_launch_returns() {
+    let dir = std::env::temp_dir().join(format!("car-words-hunt-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let host = crate::host::SystemHost::new("");
+    let file = dir.join(FILE_NAME);
+    let held = OnceWords::of(file.to_str().unwrap(), &host);
+    let key = "a".repeat(64);
+    let words = Value::from("first");
+    let seen = Str::from("first");
+    let put = || {
+        held.put(&key, &words, Some(1.), || Ok::<_, ()>(()))
+            .unwrap()
+    };
+    assert!(put());
+    assert_eq!(held.unchanged(&key, Some(&seen)), Ok(Some(true)));
+    assert!(held.remove(&key).unwrap());
+    let spent_after_clear = held.spend(&key, &seen).unwrap();
+    assert!(put());
+    assert!(held.spend(&key, &seen).unwrap());
+    assert!(held.remove(&key).unwrap());
+    let restored_after_clear = held.restore_spent(&key, &words).unwrap();
+    assert!(put());
+    assert!(held.spend(&key, &seen).unwrap());
+    assert!(held.restore_spent(&key, &words).unwrap());
+    assert!(!held.spend(&key, &Str::from("an older draft")).unwrap());
+    assert_eq!(held.words(&key), Ok(Some(seen)));
+    assert!(held.remove(&key).unwrap());
+    std::fs::remove_dir(&dir).unwrap();
+    assert_eq!((spent_after_clear, restored_after_clear), (false, false));
 }

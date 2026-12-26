@@ -57,12 +57,14 @@ pub(crate) struct Output {
 #[derive(Clone, Debug)]
 pub(crate) struct Request {
     pub flags: Vec<String>,
+    pub expected: Option<String>,
     pub page: Option<String>,
 }
 impl Request {
     fn read(flag: &str) -> Self {
         Self {
             flags: vec![flag.into()],
+            expected: None,
             page: None,
         }
     }
@@ -73,13 +75,18 @@ impl Request {
         Self::read("-Versions")
     }
     /// The release the check found, or the pre-release a person said yes to by its version.
-    pub fn update(prerelease: Option<&str>, page: Option<String>) -> Self {
-        let mut flags: Vec<String> = match prerelease {
-            Some(version) => vec!["-Version".into(), version.into()],
-            None => vec!["-Update".into()],
+    pub fn update(version: &str, prerelease: bool, page: Option<String>) -> Self {
+        let mut flags: Vec<String> = if prerelease {
+            vec!["-Version".into(), version.into()]
+        } else {
+            vec!["-Update".into()]
         };
         flags.push("-AskFirst".into());
-        Self { flags, page }
+        Self {
+            flags,
+            page,
+            expected: Some(version.into()),
+        }
     }
     fn picks(&self) -> bool {
         self.flags.first().is_some_and(|f| f == "-Pick")
@@ -375,6 +382,16 @@ impl<'a> Talk<'a> {
             self.docs = Some(docs.trim().into())
         } else if self.request.asks() && line.starts_with("ask: ") {
             let asked = Instant::now();
+            if self
+                .request
+                .expected
+                .as_deref()
+                .is_none_or(|version| line.strip_prefix("ask: install v") != Some(version))
+            {
+                self.agreed = false;
+                self.input.say("later");
+                return asked.elapsed();
+            }
             let notes = self
                 .docs
                 .as_deref()

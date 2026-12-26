@@ -300,7 +300,7 @@ impl Engine {
         let key = s(claim, "interruption_id");
         let spent = match self.once_words.as_ref() {
             Some(once) => once
-                .remove(&key)
+                .remove(&key, words)
                 .map(|spent| truthy(&spent))
                 .unwrap_or(false),
             None => false,
@@ -315,6 +315,18 @@ impl Engine {
         };
         self.log(Some(&s(claim, "thread_id")), event, Value::Null);
         spent
+    }
+
+    pub(crate) fn finish_once_words(&mut self, key: &str, not_started: bool) {
+        if let Some(words) = self.once_sent.remove(key)
+            && let Some(once) = self.once_words.as_ref()
+        {
+            if not_started {
+                let _ = once.restore(key, &words);
+            } else {
+                let _ = once.forget(key);
+            }
+        }
     }
 
     /// `_prune_once_words()`: words of an interruption no longer waiting, deleted (the default home's engine only).
@@ -346,13 +358,7 @@ impl Engine {
         let reserved = self.store.get(&key)?.ok_or("TypeError")?;
         let outcome = get(response, "outcome").clone();
         let outcome_is = |word: &str| text(&outcome) == Some(word);
-        let words = self.once_sent.remove(&key);
-        if let Some(words) = &words
-            && outcome_is("not_started")
-            && let Some(once) = self.once_words.as_ref()
-        {
-            let _ = once.restore(&key, words); // never handed over: they wait for the next one
-        }
+        self.finish_once_words(&key, outcome_is("not_started"));
         if resend && !outcome_is("accepted") {
             return self.after_resend(&reserved, &outcome);
         }

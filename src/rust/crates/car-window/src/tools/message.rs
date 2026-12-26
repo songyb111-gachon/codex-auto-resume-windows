@@ -49,7 +49,7 @@ struct Parts {
     remove: Option<Id>,
 }
 
-pub(super) struct Draft {
+pub(crate) struct Draft {
     locale: String,
     title: String,
     category: String,
@@ -60,6 +60,7 @@ pub(super) struct Draft {
     value: String,
     due: Option<Duration>,
     sent: Option<String>,
+    submitted: Option<(String, bool)>,
 }
 impl Draft {
     pub fn new(w: &Words<'_>, key: &str, row: &Map) -> Option<Self> {
@@ -77,6 +78,8 @@ impl Draft {
         let thread = text(row, "thread_id")?;
         let current = if once {
             None
+        } else if let Some(saved) = w.data.saved_messages.get(thread) {
+            saved.clone()
         } else {
             w.data
                 .snapshot
@@ -104,6 +107,7 @@ impl Draft {
             value: String::new(),
             due: Some(Duration::ZERO),
             sent: None,
+            submitted: None,
         })
     }
     pub fn read(&self) -> Call {
@@ -379,23 +383,28 @@ impl Pane for Draft {
                 }
             }
             Some(("save", answer)) => {
+                let submitted = self.submitted.take();
                 if matches!(answer, Ok(Reply::Ok(_))) {
-                    t.close = true;
-                    return;
+                    if let Some((value, save)) = submitted {
+                        self.current = (save && !value.trim().is_empty()).then(|| value.clone());
+                        t.close = self.value == value;
+                    }
+                } else {
+                    prompts::report_over(&self.locale, &answer, t.out);
                 }
-                prompts::report_over(&self.locale, &answer, t.out);
             }
             _ => {}
         }
         if let Some(id) = t.click
             && (id == p.save || Some(id) == p.remove)
-        {
-            t.submit(
+            && t.submit(
                 "save",
                 self.save((id == p.save).then_some(&self.value)),
                 // DashboardData.CallAsync: sent whatever else is in flight.
                 Work::Beside,
-            );
+            )
+        {
+            self.submitted = Some((self.value.clone(), id == p.save));
         }
         if !*t.saving
             && self.due.is_some_and(|due| t.now >= due)
@@ -503,6 +512,50 @@ mod tests {
                 text(&args(&draft.save(Some(" a\r\n "))), "text"),
                 Some(" a\n ")
             );
+        }
+    }
+    #[test]
+    fn hunt_edits_while_saving_survive_the_reply() {
+        for (key, command) in [
+            ("message", "conversation-message"),
+            ("once_words", "once-words"),
+        ] {
+            for remove in [false, true] {
+                if remove && key == "once_words" {
+                    continue; // The menu removes one-time words without opening this editor.
+                }
+                let mut h = Harness::default();
+                let mut draft = Draft::new(
+                    &Words {
+                        locale: "en",
+                        data: &h.data,
+                    },
+                    key,
+                    &row(),
+                )
+                .unwrap();
+                draft.current = Some("old".into());
+                let mut d = build(&mut draft);
+                let p = draft.parts.as_ref().unwrap();
+                let button = if remove { p.remove.unwrap() } else { p.save };
+                edit(&mut d, "first");
+                h.step(&mut draft, &mut d, 0, Some(button), None);
+                h.one("save");
+                edit(&mut d, "first plus second");
+                let index = if remove {
+                    3
+                } else {
+                    usize::from(key == "once_words")
+                };
+                assert!(!h.step(
+                    &mut draft,
+                    &mut d,
+                    1,
+                    None,
+                    Some(("save", golden(command, index).1))
+                ));
+                assert_eq!(draft.value, "first plus second");
+            }
         }
     }
     #[test]

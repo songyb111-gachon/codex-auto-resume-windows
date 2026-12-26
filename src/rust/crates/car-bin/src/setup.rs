@@ -19,6 +19,7 @@ use crate::argparse::Namespace;
 use crate::cli::{self, App, CliError, Io, Machine, progress};
 
 mod claim;
+mod repair;
 pub use claim::OCCUPIED_NAMES;
 
 pub const PLUGIN_NAME: &str = "codex-auto-resume";
@@ -300,6 +301,7 @@ fn startup_enabled(machine: &Machine, home: &str) -> bool {
 }
 
 fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, CliError> {
+    let _repair = repair::enter(machine)?;
     let home = runtime_home(machine)?;
     if !installed(&home) {
         say(machine, io, "not_installed");

@@ -559,6 +559,7 @@ impl Pane for Versions {
                     .dashboard_status()
                     .and_then(|s| words::watcher(s.as_map()));
                 self.request = Some(Request {
+                    expected: None,
                     flags,
                     page: page(d),
                 });

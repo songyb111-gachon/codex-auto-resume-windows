@@ -218,6 +218,7 @@ struct PendingCall {
     work: Work,
     update: bool,
     stopping: bool,
+    message: Option<String>,
 }
 
 #[derive(Default)]

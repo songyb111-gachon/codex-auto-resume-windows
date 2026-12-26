@@ -276,7 +276,8 @@ impl OnceWords for Caught<dyn OnceWords> {
     held_each! {
         fn words(interruption_id: &str) -> Value;
         fn unchanged(interruption_id: &str, seen: &Value) -> Value;
-        fn remove(interruption_id: &str) -> Value;
+        fn remove(interruption_id: &str, seen: &Value) -> Value;
+        fn forget(interruption_id: &str) -> ();
         fn restore(interruption_id: &str, words: &Value) -> ();
         fn prune(keep: &mut dyn FnMut(&str) -> Py<bool>) -> ();
     }

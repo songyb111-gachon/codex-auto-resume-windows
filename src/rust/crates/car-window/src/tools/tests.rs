@@ -299,6 +299,32 @@ impl Harness {
 }
 
 #[test]
+fn hunt_message_confirmation_reaches_the_selected_pending_row() {
+    use crate::actions::tests::{data, matrix, mount, view};
+    use car_surface::wire::{Part, PendingRow};
+    use car_ui::tree::Widget;
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        let row = row();
+        let id = text(&row, "interruption_id").unwrap().to_owned();
+        d.snapshot.as_mut().unwrap().pending =
+            Part::Got(vec![PendingRow::read(Value::Object(row)).unwrap()]);
+        let mut book = crate::page::Book::default();
+        let mut shell = mount(layout, &d, &mut book);
+        NOTE.set(Some((Some(id), "conversation.set")));
+        book.update(&mut view(&mut shell, &d, layout));
+        assert_eq!(
+            shell
+                .tree
+                .get::<crate::page::Label>(shell.nodes.id("pending.note").unwrap())
+                .unwrap()
+                .name(),
+            d.word(layout.locale, "conversation.set")
+        );
+    })
+}
+
+#[test]
 fn taking_words_away_also_works_after_waiting() {
     let mut tools = Tools::default();
     let mut d = Data::default();

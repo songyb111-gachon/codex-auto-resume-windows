@@ -29,6 +29,7 @@ pub(crate) struct Compatibility {
     last_age: Option<u64>,
 }
 struct Live {
+    received: std::time::Instant,
     view: Map,
     over: Option<(String, f64)>,
 }
@@ -43,7 +44,7 @@ fn reading(view: Option<&Map>) -> Option<(String, f64)> {
 impl Live {
     fn stands(&self, report: Option<&Map>, now: f64) -> bool {
         let at = number(&self.view, "checked_at");
-        if now - at >= 4500. {
+        if !(0.0..4500.).contains(&(now - at)) || self.received.elapsed().as_secs() >= 4500 {
             return false;
         }
         match reading(report) {
@@ -72,6 +73,7 @@ impl Compatibility {
     }
     fn accept(&mut self, m: Map) {
         self.live = Some(Live {
+            received: std::time::Instant::now(),
             over: reading(self.report.as_ref()),
             view: m,
         });

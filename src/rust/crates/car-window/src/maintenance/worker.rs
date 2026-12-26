@@ -66,7 +66,7 @@ pub(super) fn update(
     Update::of(bootstrap::run(root, request, Some((window, &notes))))
 }
 
-struct Held(KeptMutex);
+pub(super) struct Held(KeptMutex);
 impl Drop for Held {
     fn drop(&mut self) {
         self.0.give()
@@ -74,10 +74,12 @@ impl Drop for Held {
 }
 pub(super) fn setup(root: &Path, core: &Path) -> Spawn {
     const HOME: &str = car_installer::start::HOME;
+    const REPAIR: &str = "CODEX_AUTO_RESUME_SETUP_REPAIR";
     let mut env: Vec<_> = std::env::vars_os()
-        .filter(|(key, _)| !key.eq_ignore_ascii_case(HOME))
+        .filter(|(key, _)| !key.eq_ignore_ascii_case(HOME) && !key.eq_ignore_ascii_case(REPAIR))
         .collect();
     env.push((HOME.into(), root.into()));
+    env.push((REPAIR.into(), "1".into()));
     Spawn::new([core.to_string_lossy().as_ref(), "setup", "--keep-state"])
         .with_program_quoted()
         .with_env(env)
@@ -88,9 +90,12 @@ fn repair(root: &Path) -> Repair {
         root,
         car_platform::names::INSTALL_LOCK,
         std::env::var_os("USERPROFILE"),
-        |plan| {
-            bootstrap::launch(plan)
-                .and_then(|child| bootstrap::follow(child, Duration::from_secs(120), None))
+        |plan, held| {
+            // The setup process takes the lock itself before touching the installation.
+            // It must still own it if we stop listening or the Dashboard exits.
+            let child = bootstrap::launch(plan);
+            drop(held);
+            child.and_then(|child| bootstrap::follow(child, Duration::from_secs(120), None))
         },
     )
 }
@@ -99,7 +104,7 @@ pub(super) fn repair_with(
     root: &Path,
     lock: &str,
     profile: Option<std::ffi::OsString>,
-    run: impl FnOnce(&Spawn) -> std::io::Result<Output>,
+    run: impl FnOnce(&Spawn, Held) -> std::io::Result<Output>,
 ) -> Repair {
     let core = crate::start::core(root);
     if !core.is_file() {
@@ -110,8 +115,7 @@ pub(super) fn repair_with(
         return Repair::new("diag.repair_busy");
     }
     let held = Held(gate);
-    let result = run(&setup(root, &core));
-    drop(held);
+    let result = run(&setup(root, &core), held);
     let mut answer = match result {
         Ok(Output {
             end: End::Done(code),

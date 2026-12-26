@@ -28,7 +28,7 @@ mod log;
 pub(crate) mod report;
 pub(crate) mod table;
 use form::{Input, Turn};
-use message::Draft;
+pub(crate) use message::Draft;
 pub use message::{requested, waiting};
 
 // Pending is a separate retained page, with no reply channel in Book.

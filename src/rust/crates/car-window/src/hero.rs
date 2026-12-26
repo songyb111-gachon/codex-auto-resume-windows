@@ -175,7 +175,8 @@ pub fn taskbar(data: &Data, now: f64) -> State {
             }
         }
     }
-    if counts.running > 0 {
+    // The hero covers every handoff in progress. Only Overview counts running turns.
+    if rows.len() > counts.waiting {
         State::Recovering
     } else if counts.next.is_some_and(|t| t <= now) {
         State::Checking

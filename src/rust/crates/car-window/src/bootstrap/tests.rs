@@ -49,10 +49,15 @@ impl Drop for Folder {
     }
 }
 fn update(answer: Option<&str>) -> Request {
-    Request::update(answer, Some("diagnostics".into()))
+    Request::update(
+        answer.unwrap_or("2"),
+        answer.is_some(),
+        Some("diagnostics".into()),
+    )
 }
 fn pick(flags: &[&str]) -> Request {
     Request {
+        expected: None,
         flags: flags.iter().map(|s| s.to_string()).collect(),
         page: None,
     }
@@ -143,6 +148,16 @@ fn talk<'a>(request: &'a Request, window: &'a Window) -> (Talk<'a>, Receiver<Str
     (talk, rx)
 }
 #[test]
+fn hunt_update_cannot_accept_a_newer_download() {
+    let window = Window::answering(true);
+    let request = update(None);
+    let (mut talk, input) = talk(&request, &window);
+    talk.hear("ask: install v3", &mut String::new());
+    assert_eq!(input.try_recv().unwrap(), "later\r\n");
+    assert!(window.notes.lock().unwrap().is_empty());
+}
+
+#[test]
 fn a_question_is_answered_once_and_a_count_is_only_heard() {
     for (agreed, said) in [(true, "install\r\n"), (false, "later\r\n")] {
         let window = Window::answering(agreed);
@@ -153,12 +168,15 @@ fn a_question_is_answered_once_and_a_count_is_only_heard() {
             "Downloading v2",
             "progress: download 3/4",
             "notes: D:\\docs ",
-            "ask: 2",
+            "ask: install v2",
         ] {
             talk.hear(line, &mut printed);
         }
         assert_eq!(input.try_iter().collect::<Vec<_>>(), [said]);
-        assert_eq!(printed, "Downloading v2\nnotes: D:\\docs \nask: 2\n");
+        assert_eq!(
+            printed,
+            "Downloading v2\nnotes: D:\\docs \nask: install v2\n"
+        );
         assert_eq!(window.heard().len(), 4);
         assert_eq!(window.notes.lock().unwrap().len(), 1);
     }
@@ -166,7 +184,7 @@ fn a_question_is_answered_once_and_a_count_is_only_heard() {
     let window = Window::answering(true);
     let request = pick(&["-Pick", "2", "-Edition", "Standard"]);
     let (mut talk, input) = talk(&request, &window);
-    talk.hear("ask: 2", &mut String::new());
+    talk.hear("ask: install v2", &mut String::new());
     assert!(input.try_recv().is_err() && window.notes.lock().unwrap().is_empty());
 }
 /// The bootstrap starts the program itself on `no`: an update that asks for something else than was agreed on, or after
@@ -211,7 +229,7 @@ const HANDOVER: &str = r#"
 'Downloading v2'
 'progress: download 1/2'
 "notes: $PSScriptRoot"
-'ask: 2'
+'ask: install v2'
 $answer = [Console]::In.ReadLine()
 "heard: $answer"
 if ($answer -ne 'install') { 'update: later 1 2'; exit 16 }

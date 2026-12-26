@@ -380,7 +380,7 @@ fn open(
                         }
                         editing.write(&state, &window, &mut surface, &data, true);
                         if let Some(a) = state.borrow_mut().invoke(request, &mut surface, &data) {
-                            actions.push_back(a)
+                            a.queue(&mut actions, &mut surface.book, &data)
                         }
                     }
                     repaint = true;
@@ -408,7 +408,7 @@ fn open(
                         .send(Message::Input(event.clone(), target), &data);
                     let before = state.borrow().router.capture.is_some();
                     if let Some(a) = state.borrow_mut().input(event, &data.page) {
-                        actions.push_back(a)
+                        a.queue(&mut actions, &mut surface.book, &data)
                     }
                     let captured = state.borrow().router.capture.is_some();
                     if before != captured {

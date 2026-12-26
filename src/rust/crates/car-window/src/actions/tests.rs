@@ -491,6 +491,66 @@ fn row_variants_and_explicit_removal_match_the_bridge() {
     assert!(Tier(None).call(&row).argument.contains("\"tier\":null"));
 }
 #[test]
+fn hunt_partial_cancel_names_the_failure() {
+    let d = data("pending");
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    let mut a = Actions::default();
+    a.note_reply(
+        All,
+        &Map::new(),
+        &map(r#"{"requested":3,"cancelled":2,"failed":1}"#),
+        &w,
+    );
+    let note = a.note(&w, None, &[]);
+    assert!(
+        note.contains("Cancelled: 2") && note.contains("Failed: 1"),
+        "{note}"
+    );
+}
+
+#[test]
+fn hunt_another_rescan_waits_for_another_read() {
+    let mut d = data("pending");
+    d.now = 1800000000.;
+    let set = |d: &mut Data, at: i64| {
+        let m = map(&format!(
+            r#"{{"usage_check":{{"source":"rescan","read":"available","at":{at}}}}}"#
+        ));
+        d.snapshot.as_mut().unwrap().pending = Part::Got(vec![
+            car_surface::wire::PendingRow::read(Value::Object(m)).unwrap(),
+        ]);
+    };
+    set(&mut d, 1799999999);
+    let mut a = Actions::default();
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    a.note_reply(
+        Rescan,
+        &Map::new(),
+        &map(r#"{"usage_check":"asked","usage_asked":57}"#),
+        &w,
+    );
+    assert!(a.note(&w, None, &[]).contains("57"));
+    set(&mut d, 1800000001);
+    assert!(
+        !a.note(
+            &Words {
+                locale: "en",
+                data: &d
+            },
+            None,
+            &[]
+        )
+        .contains("57")
+    );
+}
+
+#[test]
 fn rescan_and_usage_acknowledgements_are_scoped_and_expire() {
     let d = data("pending");
     let w = Words {

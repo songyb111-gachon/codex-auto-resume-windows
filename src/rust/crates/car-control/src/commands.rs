@@ -299,6 +299,12 @@ fn dashboard(control: &Control) -> Res<Reply> {
             }
         }
     }
+    if matches!(reply.get("history"), Some(Value::Array(rows)) if rows.len() == crate::records::HISTORY_ROWS as usize)
+        && let Ok(recent) = control.recent_outcomes(labels.as_ref())
+        && !recent.is_empty()
+    {
+        reply.insert("recent".into(), Value::Array(recent));
+    }
     Ok(Reply::Whole(reply))
 }
 

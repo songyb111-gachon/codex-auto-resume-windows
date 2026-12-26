@@ -27,7 +27,12 @@ impl Account {
         std::fs::write(core, "a stand-in, never run").unwrap();
     }
     fn repair(&self, lock: &str, run: impl FnOnce(&Spawn) -> std::io::Result<Output>) -> Repair {
-        worker::repair_with(&self.home(), lock, Some(self.0.clone().into()), run)
+        worker::repair_with(
+            &self.home(),
+            lock,
+            Some(self.0.clone().into()),
+            |plan, _held| run(plan),
+        )
     }
 }
 impl Drop for Account {
@@ -80,6 +85,12 @@ fn repair_runs_the_cores_setup_under_the_install_lock() {
     let answer = account.repair(&name, |plan| {
         assert_eq!(&plan.argv()[1..], ["setup", "--keep-state"]);
         assert_eq!(plan.flags() & CREATE_NO_WINDOW, CREATE_NO_WINDOW);
+        assert!(
+            plan.env()
+                .unwrap()
+                .iter()
+                .any(|(key, value)| key == "CODEX_AUTO_RESUME_SETUP_REPAIR" && value == "1")
+        );
         // Held for as long as setup runs.
         std::thread::scope(|scope| {
             scope.spawn(|| assert!(KeptMutex::new(&name).take().is_err()));
@@ -127,7 +138,9 @@ fn a_finished_repair_says_when_it_could_write_no_entry_in_settings_apps() {
     assert!(answer.no_entry, "no kept uninstaller, so no entry");
     // A repair that failed says nothing about the entry, nor does one of another installation.
     assert!(!account.repair(&name, |_| ended(1, "no")).no_entry);
-    let elsewhere = worker::repair_with(&account.home(), &name, None, |_| ended(0, "state: ok"));
+    let elsewhere = worker::repair_with(&account.home(), &name, None, |_, _held| {
+        ended(0, "state: ok")
+    });
     assert!(!elsewhere.no_entry);
     let kept = car_platform::addremove::kept_script(&account.home());
     std::fs::create_dir_all(kept.parent().unwrap()).unwrap();

@@ -187,11 +187,14 @@ impl Health {
             };
             *changed = codex(w, details);
         } else {
-            for value in [version, startup, peak] {
-                if value.is_empty() {
-                    *value = "-".to_owned()
-                }
+            if version.is_empty() {
+                *version = "-".to_owned()
             }
+            *startup = "-".into();
+            *peak = "-".into();
+            now.clear();
+            upgrade.clear();
+            changed.clear();
             for value in [watcher, last, engine, recovery] {
                 *value = if d.snapshot_wait || d.snapshot.is_some() {
                     "-".into()

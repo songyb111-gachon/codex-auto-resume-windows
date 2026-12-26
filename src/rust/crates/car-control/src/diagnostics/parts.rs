@@ -16,7 +16,11 @@ impl Control {
     }
 
     pub(super) fn bundle_settings(&self) -> Res<Value> {
-        let mut settings = self.get_settings()?;
+        let settings = self.get_settings()?;
+        Ok(Self::public_settings(settings))
+    }
+
+    fn public_settings(mut settings: Map) -> Value {
         let set = |value: Option<&Value>| {
             if value.is_some_and(pyval::truthy) {
                 Value::from("<set>")
@@ -26,8 +30,18 @@ impl Control {
         };
         let exe = set(settings.get("codex_exe"));
         settings.insert(Str::from("codex_exe"), exe);
-        for field in [homes::FIELD, homefind::DISMISSED] {
+        for field in [
+            homes::FIELD,
+            homefind::DISMISSED,
+            "project_keys_always",
+            "project_keys_never",
+        ] {
             if let Some(named) = settings.get(field) {
+                if field.starts_with("project_keys_")
+                    && matches!(named, Value::Array(keys) if keys.is_empty())
+                {
+                    continue;
+                }
                 let count = match named {
                     Value::Array(items) => Value::from(items.len() as i64),
                     _ => Value::Null,
@@ -42,7 +56,7 @@ impl Control {
                 settings.insert(name, value);
             }
         }
-        Ok(Value::Object(settings))
+        Value::Object(settings)
     }
 
     pub(super) fn bundle_status(&self, redact: &Redactor) -> Value {
@@ -202,5 +216,24 @@ impl Control {
             }
         }
         Value::Object(logs)
+    }
+}
+
+#[test]
+fn hunt_project_rules_leave_only_counts_in_each_export() {
+    let fields = ["project_keys_always", "project_keys_never"];
+    for _ in 0..2 {
+        let settings = Map::from(fields.map(|name| {
+            (
+                Str::from(name),
+                Value::Array(vec![Value::from("a".repeat(64))]),
+            )
+        }));
+        let Value::Object(public) = Control::public_settings(settings) else {
+            panic!()
+        };
+        for name in fields {
+            assert_eq!(public[name], Value::from(1i64));
+        }
     }
 }

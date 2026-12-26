@@ -577,9 +577,13 @@ impl OnceWords for World {
         self.note("unchanged");
         Ok(Value::Bool(true))
     }
-    fn remove(&self, _: &str) -> Py<Value> {
+    fn remove(&self, _: &str, _: &Value) -> Py<Value> {
         self.note("remove");
         Ok(Value::Null)
+    }
+    fn forget(&self, _: &str) -> Py<()> {
+        self.note("forget");
+        Ok(())
     }
     fn restore(&self, _: &str, _: &Value) -> Py<()> {
         self.note("restore");

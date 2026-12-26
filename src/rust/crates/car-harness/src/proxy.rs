@@ -899,7 +899,7 @@ impl OnceWords for AskOnceWords {
     fn unchanged(&self, interruption_id: &str, seen: &Value) -> Py<Value> {
         ask("once.unchanged", vec![s(interruption_id), seen.clone()])
     }
-    fn remove(&self, interruption_id: &str) -> Py<Value> {
+    fn remove(&self, interruption_id: &str, _: &Value) -> Py<Value> {
         ask("once.remove", vec![s(interruption_id)])
     }
     fn restore(&self, interruption_id: &str, words: &Value) -> Py<()> {

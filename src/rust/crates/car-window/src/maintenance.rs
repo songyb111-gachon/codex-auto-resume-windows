@@ -256,13 +256,13 @@ impl Maintenance {
                 if !w.data.busy.update() || refused(w, out) {
                     return;
                 }
-                let (version, request) = if preview {
+                let version = if preview {
                     let Some(v) = offer.preview else { return };
-                    let request = Request::update(Some(&v), bootstrap::page(w.data));
-                    (v, request)
+                    v
                 } else {
-                    (offer.latest, Request::update(None, bootstrap::page(w.data)))
+                    offer.latest
                 };
+                let request = Request::update(&version, preview, bootstrap::page(w.data));
                 self.install(version, request, w, out)
             }
             _ => {}
@@ -320,6 +320,24 @@ impl Maintenance {
             .try_recv()
             .unwrap_or_else(|_| Update::other("running", String::new()));
         // Closed for another installation, which this window answers now.
+        if !taken
+            && result.outcome == "later"
+            && !result.latest.is_empty()
+            && result.latest != job.version
+        {
+            self.installing = None;
+            return self.finish(
+                Update {
+                    outcome: "available",
+                    ..result
+                },
+                None,
+                w,
+                compat,
+                reads,
+                out,
+            );
+        }
         if taken || matches!(result.outcome, "later" | "handover-unfinished") {
             self.installing = None;
             return self.fact(result.fact(w));

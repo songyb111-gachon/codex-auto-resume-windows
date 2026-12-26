@@ -231,7 +231,7 @@ fn a_held_task_counts_as_waiting_and_never_as_running() {
     let counts = d.counts().unwrap();
     assert_eq!(
         (counts.waiting, counts.running, counts.next),
-        (3, 1, Some(999995.))
+        (3, 0, Some(999995.))
     );
 }
 

@@ -450,6 +450,15 @@ fn the_windows_worker_runs_the_bootstrap_and_ends_on_its_code() {
     assert!(window.heard().is_empty());
 }
 #[test]
+fn hunt_a_different_download_needs_its_own_offer() {
+    let mut p = Page::new();
+    offered(&mut p);
+    let out = ended(&mut p, 16, "update: later 1 3", false, false);
+    assert!(matches!(&out[..], [Effect::Ask("update", _)]));
+    assert_eq!(p.work.offer.as_ref().unwrap().latest, "3");
+}
+
+#[test]
 fn repair_is_the_installed_cores_own_setup() {
     let root = Path::new(r"D:\Example Folder");
     let repair = worker::setup(root, &crate::start::core(root));

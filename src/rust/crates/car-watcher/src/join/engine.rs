@@ -146,11 +146,18 @@ impl car_engine::OnceWords for Words {
             .unchanged(interruption_id, seen)?
             .map_or(Value::Null, Value::Bool))
     }
-    fn remove(&self, interruption_id: &str) -> Py<Value> {
-        Ok(Value::Bool(self.held().remove(interruption_id)?))
+    fn remove(&self, interruption_id: &str, words: &Value) -> Py<Value> {
+        let Value::Str(seen) = words else {
+            return Ok(Value::Bool(false));
+        };
+        Ok(Value::Bool(self.held().spend(interruption_id, seen)?))
+    }
+    fn forget(&self, interruption_id: &str) -> Py<()> {
+        self.held().forget(interruption_id);
+        Ok(())
     }
     fn restore(&self, interruption_id: &str, words: &Value) -> Py<()> {
-        self.held().restore(interruption_id, words, None)?;
+        self.held().restore_spent(interruption_id, words)?;
         Ok(())
     }
     fn prune(&self, keep: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()> {

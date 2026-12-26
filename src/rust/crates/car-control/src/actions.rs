@@ -431,17 +431,17 @@ impl Control {
         let key = interruption_id(id)?;
         let thread = thread_id(thread)?;
         let store = self.open_current()?;
-        let row = bound_record(&store, &key, &thread)?;
-        store
-            .set_thread_enabled(&thread, enabled, actor, None)
-            .map_err(from_store)?;
+        let Some(row) = store
+            .set_bound_enabled(&key, &thread, enabled, actor)
+            .map_err(from_store)?
+        else {
+            bound_record(&store, &key, &thread)?;
+            return refuse("that recovery was cancelled", "cancel_requested");
+        };
         let found = object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", Value::from(thread.as_str())),
-            (
-                "enabled",
-                Value::Bool(store.thread_enabled(&thread).map_err(from_store)?),
-            ),
+            ("enabled", Value::Bool(enabled)),
             ("state", get(&row, "state").clone()),
         ]);
         drop(store);

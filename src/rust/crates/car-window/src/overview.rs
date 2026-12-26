@@ -99,6 +99,12 @@ impl Page for Overview {
                 }
             }
             Message::Reply("enabled", a) => {
+                if let Ok(Reply::Ok(m)) = &a
+                    && let Some(car_machine::json::Value::Bool(on)) =
+                        object(m, "result").and_then(|r| r.get("enabled"))
+                {
+                    out.push(Effect::Enabled(*on));
+                }
                 prompts::report(&self.locale, &a, out);
                 out.push(Effect::AfterChange)
             }

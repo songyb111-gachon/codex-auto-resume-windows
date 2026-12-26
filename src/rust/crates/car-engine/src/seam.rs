@@ -402,7 +402,11 @@ pub trait OnceWords {
     fn words(&self, interruption_id: &str) -> Py<Value>;
     /// True, False, or None for a file that cannot be had.
     fn unchanged(&self, interruption_id: &str, seen: &Value) -> Py<Value>;
-    fn remove(&self, interruption_id: &str) -> Py<Value>;
+    /// Consume only if the entry under the writer lock still matches the words being sent.
+    fn remove(&self, interruption_id: &str, seen: &Value) -> Py<Value>;
+    fn forget(&self, _interruption_id: &str) -> Py<()> {
+        Ok(())
+    }
     fn restore(&self, interruption_id: &str, words: &Value) -> Py<()>;
     /// `prune(keep)`: every entry `keep` refuses is deleted; an error of `keep` ends the prune with it.
     fn prune(&self, keep: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()>;

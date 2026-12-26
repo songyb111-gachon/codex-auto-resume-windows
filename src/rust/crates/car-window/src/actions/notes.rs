@@ -20,7 +20,7 @@ pub(crate) fn usage_check(w: &Words<'_>, check: &Map) -> Option<String> {
     };
     Some(w.field(key, "time", w.clock_time(number(check, "at"))))
 }
-fn newest(w: &Words<'_>, since: f64) -> Option<String> {
+fn newest(w: &Words<'_>, since: f64) -> Option<(f64, String)> {
     let d = w.data.snapshot.as_ref()?;
     if since <= 0. {
         return None;
@@ -41,14 +41,17 @@ fn newest(w: &Words<'_>, since: f64) -> Option<String> {
             }
         }
     }
-    Some(w.field(
-        match read? {
-            "available" => "rescan.read_available",
-            "still_limited" => "rescan.read_limited",
-            _ => "rescan.read_unknown",
-        },
-        "time",
-        w.clock_time(latest),
+    Some((
+        latest,
+        w.field(
+            match read? {
+                "available" => "rescan.read_available",
+                "still_limited" => "rescan.read_limited",
+                _ => "rescan.read_unknown",
+            },
+            "time",
+            w.clock_time(latest),
+        ),
     ))
 }
 pub(super) struct Note {
@@ -58,6 +61,14 @@ pub(super) struct Note {
     since: f64,
 }
 impl Note {
+    pub fn tool(id: Option<String>, body: String) -> Self {
+        Self {
+            id,
+            body,
+            usage: String::new(),
+            since: 0.,
+        }
+    }
     pub fn new(a: Action, row: &Map, r: &Map, w: &Words<'_>) -> Option<Self> {
         let held = number(r, "held") as i32;
         let held_words = || w.field("result.tier_held", "n", held);
@@ -107,11 +118,25 @@ impl Note {
             } else {
                 "once.removed"
             }),
-            All => w.field("result.cancel_all", "n", number(r, "cancelled") as i32),
+            All => {
+                let mut body = w.field("result.cancel_all", "n", number(r, "cancelled") as i32);
+                let failed = number(r, "failed") as i32;
+                if failed > 0 {
+                    body.push_str(&format!(
+                        " · {}: {}",
+                        w.s("reason.terminal_failure"),
+                        w.embed(failed)
+                    ));
+                }
+                body
+            }
             Rescan => {
                 usage = match check {
                     Some("asked") => {
                         since = w.data.now - 5.;
+                        if let Some((last, _)) = newest(w, since) {
+                            since = last.next_up();
+                        }
                         w.field("rescan.usage_asked", "n", number(r, "usage_asked") as i32)
                     }
                     Some("not_running") => w.s("retry.not_running"),
@@ -139,7 +164,9 @@ impl Note {
         })
     }
     pub fn words(&self, w: &Words<'_>) -> String {
-        let extra = newest(w, self.since).unwrap_or_else(|| self.usage.clone());
+        let extra = newest(w, self.since)
+            .map(|(_, line)| line)
+            .unwrap_or_else(|| self.usage.clone());
         if extra.is_empty() {
             self.body.clone()
         } else {

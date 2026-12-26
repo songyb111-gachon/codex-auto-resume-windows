@@ -104,9 +104,16 @@ impl Model {
         }
         if let Part::Got(history) = &dash.history {
             model.empty = w.s("history.empty");
-            for row in history {
-                let m = row.record().to_row();
-                let at = number(m, "outcome_at");
+            let mut latest: Vec<_> = data
+                .recent
+                .as_ref()
+                .unwrap_or(history)
+                .iter()
+                .map(|row| row.record().to_row())
+                .map(|m| (number(m, "outcome_at"), m))
+                .collect();
+            latest.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (at, m) in latest {
                 if at > 0. {
                     model.recent.push((
                         conversation(m),

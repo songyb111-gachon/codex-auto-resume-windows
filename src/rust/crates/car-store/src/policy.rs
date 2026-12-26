@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
-use crate::machine::vocab::{HOLDS, WAITING};
+use crate::machine::vocab::{HOLDS, TERMINAL, WAITING};
 use crate::machine::{has, hold_for_tier, ids};
 use crate::session::{Store, read_settings};
 use crate::validate::{flag, now as check_now, uuid_text, validated_tier};
@@ -121,17 +121,58 @@ impl Store {
         at: Option<f64>,
     ) -> Result<()> {
         uuid_text(thread_id, "thread_id")?;
-        self.transaction(|connection| {
-            let before = thread_enabled(connection, thread_id)?;
-            execute(
+        self.transaction(|connection| self.write_switch(connection, thread_id, enabled, actor, at))
+    }
+
+    fn write_switch(
+        &self,
+        connection: &Connection,
+        thread_id: &str,
+        enabled: bool,
+        actor: &str,
+        at: Option<f64>,
+    ) -> Result<()> {
+        let before = thread_enabled(connection, thread_id)?;
+        execute(
+            connection,
+            "INSERT INTO threads (thread_id, enabled) VALUES (?,?) ON CONFLICT(thread_id) DO UPDATE SET enabled=excluded.enabled",
+            &[string(thread_id), int(i64::from(enabled))],
+        )?;
+        if enabled && !before {
+            event(
                 connection,
-                "INSERT INTO threads (thread_id, enabled) VALUES (?,?) ON CONFLICT(thread_id) DO UPDATE SET enabled=excluded.enabled",
-                &[string(thread_id), int(i64::from(enabled))],
+                self.now(at)?,
+                "thread_enabled",
+                Event {
+                    actor,
+                    ..Event::default()
+                },
             )?;
-            if enabled && !before {
-                event(connection, self.now(at)?, "thread_enabled", Event { actor, ..Event::default() })?;
+        }
+        Ok(())
+    }
+
+    /// Recheck the click under the same write reservation as the switch.
+    pub fn set_bound_enabled(
+        &self,
+        key: &str,
+        thread_id: &str,
+        enabled: bool,
+        actor: &str,
+    ) -> Result<Option<Row>> {
+        uuid_text(thread_id, "thread_id")?;
+        self.transaction(|connection| {
+            let Some(row) = self.row(connection, key)? else {
+                return Ok(None);
+            };
+            if text_of(&row, "thread_id") != Some(thread_id)
+                || has(TERMINAL, text_of(&row, "state").unwrap_or_default())
+                || (enabled && crate::value::truthy(get(&row, "cancel_requested")))
+            {
+                return Ok(None);
             }
-            Ok(())
+            self.write_switch(connection, thread_id, enabled, actor, None)?;
+            Ok(Some(row))
         })
     }
 

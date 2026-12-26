@@ -5,6 +5,27 @@ use crate::bridge::Mode;
 use car_machine::json::{self, Map, Value};
 use car_surface::wire::Reply;
 
+#[test]
+fn hunt_saved_message_survives_reopening_before_dashboard() {
+    use crate::tools::tests::{golden, row};
+    let mut d = Data::default();
+    let mut b = Book::default();
+    let row = row();
+    let draft = |data: &Data| {
+        crate::tools::Draft::new(
+            &crate::display::Words { locale: "en", data },
+            "message",
+            &row,
+        )
+        .unwrap()
+    };
+    for (value, i) in [(Some("Carry on with the plan, please."), 0), (None, 3)] {
+        b.submit("tools", "save", draft(&d).save(value), Work::Beside, &mut d);
+        b.reply(b.next, golden("conversation-message", i).1, &mut d);
+        assert_eq!(draft(&d).current.as_deref(), value);
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Edition {
     enabled: bool,
@@ -259,9 +280,11 @@ impl Book {
     }
 
     pub(super) fn submit(&mut self, k: Key, key: Key, c: Call, work: Work, d: &mut Data) {
-        if self.pending.values().any(|p| p.page == k && p.tag == key)
-            || (work == Work::Action && d.busy.waiting())
-        {
+        if self.pending.values().any(|p| p.page == k && p.tag == key) {
+            return;
+        }
+        if work == Work::Action && d.busy.waiting() {
+            self.deliver(k, Message::Reply(key, Err(crate::bridge::Error::Lost)), d);
             return;
         }
         let e = &mut self.edition;
@@ -326,6 +349,7 @@ impl Book {
                         | "interruption-recovery"
                         | "startup"
                 ) || (k == "overview" && key == "check"),
+                message: (c.command == "conversation-message").then(|| c.argument.clone()),
             },
         );
         d.submit(Read::Page(self.next), c)
@@ -350,6 +374,18 @@ impl Book {
         }
         if p.work != Work::Read {
             d.busy.change(p.work == Work::Card, false)
+        }
+        if let Some(argument) = p.message
+            && let Ok(Reply::Ok(m)) = &a
+            && let Some(result) = crate::display::object(m, "result")
+            && let Ok(Value::Object(args)) = json::from_str(&argument)
+            && let Some(thread) = crate::display::text(&args, "thread_id")
+            && crate::display::text(result, "thread_id") == Some(thread)
+        {
+            d.saved_messages.insert(
+                thread.into(),
+                crate::display::text(&args, "text").map(str::to_owned),
+            );
         }
         if p.update
             && let Ok(Reply::Ok(m)) = &a

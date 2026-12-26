@@ -17,6 +17,7 @@ fn live_ends_at_report_catchup_change_or_age() {
         |status: &str, stamp: i32| map(&format!(r#"{{"status":"{status}","checked_at":{stamp}}}"#));
     let old = view("absent", 0);
     let live = Live {
+        received: std::time::Instant::now(),
         view: view("ok", 100),
         over: reading(Some(&old)),
     };
@@ -26,6 +27,12 @@ fn live_ends_at_report_catchup_change_or_age() {
     assert!(!live.stands(Some(&view("ok", 100)), 200.));
     assert!(!live.stands(Some(&view("expired", 0)), 200.));
     assert!(!live.stands(None, 4600.));
+    assert!(!live.stands(None, 100. - 86400.));
+    let expired = Live {
+        received: live.received - std::time::Duration::from_secs(4501),
+        ..live
+    };
+    assert!(!expired.stands(None, 200.));
 }
 #[test]
 fn refresh_is_once_or_refused_before_a_call() {

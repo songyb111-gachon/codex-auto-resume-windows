@@ -131,7 +131,7 @@ impl Counts {
                 if at > 0. && counts.next.is_none_or(|n| n > at) {
                     counts.next = Some(at)
                 }
-            } else {
+            } else if row.code().and_then(Str::as_str) == Some("turn_running") {
                 counts.running += 1
             }
         }
@@ -203,12 +203,14 @@ pub struct Data {
     pub words: Option<Strings>,
     pub schema: Option<Vec<Value>>,
     pub settings: Option<Map>,
+    pub(crate) saved_messages: HashMap<String, Option<String>>,
     pub observed: Option<Map>,
     pub settings_failed: bool,
     pub settings_generation: u64,
     pub(crate) settings_error: Option<String>,
     pub(crate) separate_status: bool,
     pub snapshot: Option<Dashboard>,
+    pub(crate) recent: Option<Vec<PendingRow>>,
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
     pub enabled: Option<bool>,
@@ -437,6 +439,10 @@ impl Data {
         }
     }
     pub fn period(&mut self, days: Option<u32>) {
+        if self.stats_days != days {
+            self.stats_wait = true;
+            self.results.remove(&Read::Statistics);
+        }
         self.stats_days = days;
         if self.loading(Read::Statistics) {
             self.stats_again = true
@@ -528,6 +534,11 @@ impl Data {
         if !self.settings_failed || self.settings.is_some() {
             self.settings_error = None;
         }
+        let mut reply = reply;
+        self.recent = match reply.as_mut().and_then(|m| m.shift_remove("recent")) {
+            Some(Value::Array(rows)) => rows.into_iter().map(PendingRow::read).collect(),
+            _ => None,
+        };
         let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
         if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
             if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
@@ -546,6 +557,9 @@ impl Data {
         };
         self.last_good = now;
         if let Part::Got(status) = &dash.status {
+            if matches!(status.as_map().get("settings"), Some(Value::Object(_))) {
+                self.saved_messages.clear();
+            }
             self.enabled = Some(matches!(status.enabled(), Lax::Typed(true)));
             self.busy.managed = matches!(status.managed(),Some(Value::Array(keys)) if keys.contains(&Value::from("DisableUpdateCheck")));
             let status = StatusSnapshot::read(Value::Object(status.as_map().clone())).unwrap();

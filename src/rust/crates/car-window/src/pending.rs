@@ -494,6 +494,10 @@ impl Page for Pending {
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.actions.timeline.update(v);
+        if let Some((id, key)) = crate::tools::take_pending_note() {
+            self.actions.tool_note(id, v.word(key));
+            self.dirty = true;
+        }
         if self.popup.borrow().due(v) {
             self.popup.borrow_mut().route(v, &Event::Beat);
             v.tree.mark(v.nodes.id("pending.menu").unwrap());

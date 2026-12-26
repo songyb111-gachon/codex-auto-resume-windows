@@ -338,6 +338,9 @@ impl Actions {
             self.note = Some(note)
         }
     }
+    pub fn tool_note(&mut self, id: Option<String>, body: String) {
+        self.note = Some(notes::Note::tool(id, body));
+    }
     pub fn selected(&mut self) {
         if self.note.as_ref().is_some_and(|n| n.id.is_none()) {
             self.note = None

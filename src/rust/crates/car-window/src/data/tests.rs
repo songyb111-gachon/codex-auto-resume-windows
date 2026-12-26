@@ -187,7 +187,7 @@ fn independent_parts_and_a_whole_failure() {
         d.counts(),
         Some(Counts {
             waiting: 2,
-            running: 1,
+            running: 0,
             next: Some(2.)
         })
     );

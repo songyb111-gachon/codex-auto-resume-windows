@@ -18,6 +18,18 @@ pub struct ReadFacts {
 }
 
 impl Store {
+    pub fn recent_outcomes(&self) -> Result<Vec<crate::value::Row>> {
+        self.read(|connection| {
+            self.sorted_as(
+                connection,
+                " AND history_hidden_at IS NULL AND outcome_at > 0",
+                " ORDER BY outcome_at DESC, detected_at DESC, interruption_id LIMIT 4",
+                &[],
+                Some,
+            )
+        })
+    }
+
     pub fn settings_facts(&self) -> Result<SettingsFacts> {
         self.read(read_settings_facts)
     }

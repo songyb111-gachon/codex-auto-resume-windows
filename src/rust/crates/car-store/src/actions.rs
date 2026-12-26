@@ -258,7 +258,7 @@ impl Store {
             let target = waiting_state(&row, now)?;
             execute(
                 connection,
-                "UPDATE interruptions SET state=?, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=budget_resets+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
+                "UPDATE interruptions SET state=?, history_hidden_at=NULL, outcome_at=NULL, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=budget_resets+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
                 &[string(target), Value::Float(now), string(interruption_id)],
             )?;
             event(connection, now, "reset_budget", Event {

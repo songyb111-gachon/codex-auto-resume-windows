@@ -369,13 +369,7 @@ impl Engine {
         let key = s(row, "interruption_id");
         let thread = s(row, "thread_id");
         let outcome = text(get(response, "outcome")).map(str::to_owned);
-        let words = self.once_sent.remove(&key);
-        if let Some(words) = &words
-            && outcome.as_deref() == Some("not_started")
-            && let Some(once) = self.once_words.as_ref()
-        {
-            let _ = once.restore(&key, words); // never handed to Codex: they wait for the next one
-        }
+        self.finish_once_words(&key, outcome.as_deref() == Some("not_started"));
         let reserved = self.store.get(&key)?.ok_or("TypeError")?;
         let poll = self.options.state_poll_seconds;
         match outcome.as_deref() {

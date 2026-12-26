@@ -77,6 +77,18 @@ fn recorded_facts_chart_groups_duration_and_spoken_value() {
 }
 
 #[test]
+fn hunt_period_hides_the_last_result_until_the_new_read() {
+    let mut d = opening();
+    d.complete(Read::Statistics, golden("statistics"), 1);
+    assert!(d.results.contains_key(&Read::Statistics));
+    d.period(Some(30));
+    assert!(d.stats_wait);
+    assert!(!d.results.contains_key(&Read::Statistics));
+    d.complete(Read::Statistics, Err(Error::Lost), 2);
+    assert!(!d.stats_wait && !d.results.contains_key(&Read::Statistics));
+}
+
+#[test]
 fn period_ignores_superseded_results_and_escape_keeps_the_selection() {
     let mut d = opening();
     let drawing = Drawing::new().unwrap();

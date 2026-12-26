@@ -123,6 +123,8 @@ fn health_words_preserve_only_reported_facts() {
     d.complete(Read::Dashboard, Err(Error::Lost), 2);
     read(&mut h, &d);
     assert_eq!(h.values[1], word("en", "diag.unknown"));
+    assert_eq!(h.values[5], "-");
+    assert_eq!(h.values[7..9], ["-", ""]);
     assert_eq!(h.values[10], "-");
     for r in READS {
         d.complete(r, golden(r.command()), 3)
@@ -133,6 +135,22 @@ fn health_words_preserve_only_reported_facts() {
     assert_eq!(h.values[11], word("en", "diag.no"));
     assert!(h.notes[1..4].iter().all(String::is_empty));
 }
+#[test]
+fn hunt_compatibility_can_refresh_again_after_a_busy_flush() {
+    let mut d = start();
+    d.drain();
+    let mut book = Book::default();
+    book.page(STANDARD[4]);
+    book.deliver("diagnostics", Message::Press("diag.compat_refresh"), &d);
+    d.busy.change(false, true);
+    book.flush(&mut d, 0);
+    d.drain();
+    d.busy.change(false, false);
+    book.deliver("diagnostics", Message::Press("diag.compat_refresh"), &d);
+    book.flush(&mut d, 1);
+    assert!(d.drain().iter().any(|(_, c)| c.command == "compat-refresh"));
+}
+
 #[test]
 fn start_uses_the_header_status_once_and_tools_keep_their_own_questions() {
     let mut d = start();

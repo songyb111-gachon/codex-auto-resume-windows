@@ -167,7 +167,8 @@ fn one_panic_at_each_boundary() {
     exceptions! {words:
         words("");
         unchanged("", &null);
-        remove("");
+        remove("", &null);
+        forget("");
         restore("", &null);
         prune(&mut |_| Ok(true));
     }

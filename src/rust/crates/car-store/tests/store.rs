@@ -90,6 +90,97 @@ fn a_fresh_state_is_schema_5_and_marked_by_the_watcher() {
 }
 
 #[test]
+fn hunt_restoring_starts_a_visible_wait_without_the_old_outcome() {
+    use car_store::records::Update;
+    let home = scratch("restore");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    let id = key(0);
+    store
+        .register(&record(0, "server_5xx"), NOW, &Register::default())
+        .unwrap();
+    let fail = |at| {
+        let changes = Map::from([
+            ("state".into(), Value::from("retry_budget_exhausted")),
+            ("outcome_at".into(), Value::Float(at)),
+        ]);
+        store.update(&id, &changes, &Update::default()).unwrap();
+    };
+    fail(NOW);
+    store.hide_history(NOW + 1., "gui").unwrap();
+    assert!(store.history(false, 10).unwrap().is_empty());
+    assert!(store.restore_budget(&id, NOW + 2., "gui", 3).unwrap());
+    let row = store.pending().unwrap().pop().unwrap();
+    assert_eq!(
+        (&row["history_hidden_at"], &row["outcome_at"]),
+        (&Value::Null, &Value::Null)
+    );
+    fail(NOW + 3.);
+    assert_eq!(
+        store.history(false, 10).unwrap()[0]["outcome_at"],
+        Value::Float(NOW + 3.)
+    );
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn hunt_a_switch_cannot_undo_another_connections_cancellation() {
+    let home = scratch("bound");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    let other = Store::open_with(&home, pinned(false)).unwrap();
+    store
+        .register(&record(0, "server_5xx"), NOW, &Register::default())
+        .unwrap();
+    let id = key(0);
+    assert!(
+        store
+            .set_bound_enabled(&id, THREAD, true, "gui")
+            .unwrap()
+            .is_some()
+    );
+    other.cancel_thread(THREAD, NOW + 1., "gui").unwrap();
+    let stale = store.set_bound_enabled(&id, THREAD, true, "gui").unwrap();
+    assert!(!other.thread_enabled(THREAD).unwrap());
+    assert!(stale.is_none());
+    drop(other);
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn hunt_latest_outcome_can_be_older_than_two_hundred_detections() {
+    let home = scratch("recent");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    for i in 0..=200 {
+        store
+            .register(
+                &record(i, "server_5xx"),
+                NOW + f64::from(i),
+                &Register::default(),
+            )
+            .unwrap();
+    }
+    for i in [197, 198, 199, 200, 0] {
+        let changes = Map::from([
+            ("state".into(), Value::from("retry_budget_exhausted")),
+            (
+                "outcome_at".into(),
+                Value::Float(NOW + if i == 0 { 400. } else { f64::from(i) }),
+            ),
+        ]);
+        store
+            .update(&key(i), &changes, &Default::default())
+            .unwrap();
+    }
+    let recent = store.recent_outcomes().unwrap();
+    assert_eq!(recent.len(), 4);
+    assert_eq!(recent[0]["interruption_id"], Value::from(key(0)));
+    assert_eq!(recent[1]["interruption_id"], Value::from(key(200)));
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
 fn one_claim_then_possibly_sent() {
     let home = scratch("claim");
     let store = Store::open_with(&home, pinned(false)).unwrap();

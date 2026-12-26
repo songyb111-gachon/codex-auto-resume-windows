@@ -28,6 +28,66 @@ pub enum Action {
     Save,
 }
 
+impl Action {
+    pub(super) fn queue(
+        self,
+        actions: &mut std::collections::VecDeque<Self>,
+        book: &mut super::Book,
+        data: &super::Data,
+    ) {
+        // Row selection changes during input, before the batch of shell actions runs.
+        if let Self::Content(key) = self
+            && (key.starts_with("pending.") || key.starts_with("history."))
+        {
+            book.send(super::Message::Press(key), data);
+        } else {
+            actions.push_back(self);
+        }
+    }
+}
+
+#[test]
+fn hunt_retry_is_bound_before_the_next_selection() {
+    use crate::actions::tests::{data, map, matrix, mount, view};
+    use car_machine::json::Value;
+    use car_surface::wire::{Part, PendingRow};
+    matrix(false, |layout, _, _| {
+        let mut d = data("pending");
+        d.snapshot.as_mut().unwrap().pending = Part::Got(
+            ["a", "b"]
+                .map(|id| {
+                    let mut m = map(r#"{"code":"scheduled","thread_id":"example"}"#);
+                    m.insert("interruption_id".into(), id.into());
+                    PendingRow::read(Value::Object(m)).unwrap()
+                })
+                .into(),
+        );
+        let mut book = super::Book::default();
+        let mut shell = mount(layout, &d, &mut book);
+        let list = crate::actions::table::LIST;
+        shell.nodes.focused = shell.nodes.id(list);
+        let mut actions = std::collections::VecDeque::new();
+        Action::Content("pending.retry").queue(&mut actions, &mut book, &d);
+        book.input(
+            &Event::Key(Key {
+                code: 40,
+                held: Default::default(),
+                down: true,
+                again: false,
+            }),
+            Some(list),
+            &mut view(&mut shell, &d, layout),
+        );
+        for a in actions {
+            if let Action::Content(key) = a {
+                book.send(super::Message::Press(key), &d);
+            }
+        }
+        book.flush(&mut d, 0);
+        assert_eq!(d.drain()[0].1.argument, r#"{"interruption_id":"a"}"#);
+    })
+}
+
 // Platform input arrives in display DIPs. The tree uses the additional
 // accessibility text factor for both layout and drawing.
 pub fn to_tree(mut event: Event, factor: f32) -> Event {
