@@ -470,12 +470,13 @@ pub enum Role {
     Button,
     Chip,
     Body,
+    Reading, // A message a person writes: AdvancedEditor.cs, ReadingLarger.
     Help,
     Count,
 }
 
 impl Role {
-    pub const ALL: [Role; 13] = [
+    pub const ALL: [Role; 14] = [
         Role::Display,
         Role::Title,
         Role::Figure,
@@ -487,6 +488,7 @@ impl Role {
         Role::Button,
         Role::Chip,
         Role::Body,
+        Role::Reading,
         Role::Help,
         Role::Count,
     ];
@@ -495,7 +497,7 @@ impl Role {
         let points = match self {
             Role::Display => 11.5,
             Role::Title => 10.5,
-            Role::Figure => 12.0,
+            Role::Figure | Role::Reading => 12.0,
             _ => 9.0,
         };
         let weight = match self {

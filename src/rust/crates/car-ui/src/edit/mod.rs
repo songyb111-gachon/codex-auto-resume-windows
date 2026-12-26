@@ -14,6 +14,7 @@ mod view;
 mod visual;
 
 use crate::clock::{Clock, Glide};
+use crate::theme::Role;
 use car_platform::ui::{Drawn, clipboard::Clipboard, window::Event};
 use std::cell::{Cell, RefCell};
 
@@ -40,6 +41,8 @@ pub struct Field {
     /// WinForms MaxLength, in UTF-16 units including both units of CRLF.
     pub limit: usize,
     pub placeholder: String,
+    /// What its words are read at: the window's own size, or [`Role::Reading`].
+    pub role: Role,
 }
 
 impl Field {
@@ -49,6 +52,7 @@ impl Field {
             kind,
             limit: 32767,
             placeholder: String::new(),
+            role: Role::Body,
         }
     }
 

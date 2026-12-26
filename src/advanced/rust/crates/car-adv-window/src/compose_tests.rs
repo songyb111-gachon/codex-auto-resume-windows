@@ -359,3 +359,18 @@ fn the_first_refusal_is_said_and_the_good_ones_are_kept() {
     b.dialog.tree.walk(|n| shown |= n.id == said);
     assert!(b.draft.error.is_empty() && !shown);
 }
+
+/// AdvancedEditor.cs 311, ReadingFont: the message is read three points larger than the window's own words, at every text
+/// size, which is folded into the scale. Find's box keeps the window's size, and the message's box its height.
+#[test]
+fn the_message_is_in_the_reading_size() {
+    let b = Bench::new();
+    let id = b.part(|c| c.edit.unwrap());
+    let edit = b.dialog.tree.get::<Editor>(id).unwrap();
+    assert_eq!(edit.field().role, Role::Reading);
+    let size = |role: Role| role.style(Default::default());
+    let (reading, body) = (size(Role::Reading), size(Role::Body));
+    assert_eq!((reading.size, body.size), (16., 12.), "12 and 9 points");
+    assert_eq!(reading.weight, body.weight);
+    assert_eq!(b.dialog.tree.pixels(id).h, 150);
+}
