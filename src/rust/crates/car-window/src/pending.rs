@@ -256,14 +256,15 @@ impl Pending {
             self.actions.start(a, Some(m), false, w, out)
         }
     }
-    fn menu(&mut self, v: &mut View<'_>, k: &str, e: &Event) {
+    fn menu(&mut self, v: &mut View<'_>, k: &str, e: &Event, out: &mut Vec<Effect>) {
         let Some(row) = self.list.row(k) else { return };
         let m = row.record().to_row();
         if actions::edition(m) {
             if matches!(e, Event::Pointer(Pointer::Down { twice: true, .. }))
                 && let Some(ext) = v.plug.list_ext(ListKind::Pending)
+                && ext.open(row)
             {
-                ext.open(row);
+                out.push(Effect::Opened)
             }
             return;
         }
@@ -322,7 +323,7 @@ impl Pending {
                     out,
                 )
             }
-            Some(Hit::Menu(k)) => self.menu(v, &k, e),
+            Some(Hit::Menu(k)) => self.menu(v, &k, e, out),
             _ => {}
         }
     }
@@ -409,7 +410,19 @@ impl Page for Pending {
                 None,
             )
             .unwrap();
+        // The edition's rows bring their own buttons: the chosen row's kind has one slot, which the edition holds.
+        let edition = v.plug.list_ext(ListKind::Pending).is_some();
+        let kind = edition.then(|| {
+            let line = Kind::Row {
+                gap: 6.,
+                place: car_ui::layout::Place::Centre,
+            };
+            let kind = v.tree.add(row, Style::of(line), None).unwrap();
+            v.nodes.name("pending.kind", kind);
+            kind
+        });
         for (key, action, word) in BUTTONS {
+            let bulk = matches!(action, Action::All | Action::Rescan);
             let s = if action == Action::Cancel {
                 actions::cancel_word(&Words {
                     locale: v.locale,
@@ -419,7 +432,7 @@ impl Page for Pending {
                 v.word(word)
             };
             let id = v.button(
-                row,
+                kind.filter(|_| !bulk).unwrap_or(row),
                 key,
                 &s,
                 if action == Action::Retry {
@@ -437,10 +450,12 @@ impl Page for Pending {
                             .ideal
                     })
                     .fold(0., f32::max);
+                // In whole pixels, as the button itself is: the same with either of its words.
+                let width = v.measure.up(width) as f32 / v.room.scale;
                 v.tree.set_style(id, Style::default().least(width, 0.))
             }
         }
-        if v.plug.list_ext(ListKind::Pending).is_some() {
+        if edition {
             v.nodes.extension = v.tree.add(
                 row,
                 Style::of(Kind::Wrap {
