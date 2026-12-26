@@ -8,6 +8,35 @@ use car_ui::{
     theme::{Appearance, Design, SystemColours, Theme},
 };
 use car_words::l10n;
+
+#[test]
+fn lifecycle_an_open_message_reports_only_real_edits() {
+    use car_ui::edit::TextField;
+    for key in ["message", "once_words"] {
+        let mut tools = Tools::default();
+        let mut h = Harness::default();
+        let w = Words {
+            locale: "en",
+            data: &h.data,
+        };
+        let mut draft = Draft::new(&w, key, &row()).unwrap();
+        draft.current = Some("saved\r\nwords".into());
+        tools.open(key, draft, &mut vec![]);
+        let pane = tools.active.as_ref().unwrap().pane.clone();
+        let mut d = build(&mut *pane.borrow_mut());
+        assert!(!tools.dirty());
+        for value in ["saved\nwords", "edited", "", "saved\nwords"] {
+            d.tree
+                .change::<car_ui::edit::Editor>(d.focus.unwrap(), |e| {
+                    e.load(value);
+                    Some(car_ui::tree::Change::Look)
+                });
+            h.step(&mut *pane.borrow_mut(), &mut d, 0, None, None);
+            assert_eq!(tools.dirty(), value != "saved\nwords", "{key} {value}");
+        }
+    }
+}
+
 pub(crate) fn golden(name: &str, i: usize) -> (Map, Answer) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../tests/golden/bridge")

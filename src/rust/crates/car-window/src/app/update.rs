@@ -28,6 +28,8 @@ enum Decision {
 struct Signal {
     heard: bool,
     after_own: bool,
+    refused: bool,
+    retry: bool,
 }
 
 impl Signal {
@@ -43,6 +45,12 @@ impl Signal {
         use Decision::*;
         let first = raised && !self.heard;
         self.heard = raised;
+        if !raised {
+            self.refused = false;
+        } else if self.refused {
+            // Even a fallback WM_CLOSE belongs to this installation until reset.
+            return if self.retry && dirty { Unsaved } else { Wait };
+        }
         if self.after_own && own != Installation::Idle {
             return Wait;
         }
@@ -55,6 +63,8 @@ impl Signal {
             if own != Installation::Idle || reopening {
                 return Wait;
             }
+            self.refused = dirty && raised;
+            self.retry = self.refused;
             return if dirty { Unsaved } else { Reopen };
         }
         if close { Close } else { Wait }
@@ -93,7 +103,7 @@ impl Watch {
             book.installation(),
             UpdateNotice::install_running,
             reopening,
-            book.dirty(),
+            book.dirty() || book.stopping(),
             close,
         ) {
             Decision::Wait => false,
@@ -102,7 +112,7 @@ impl Watch {
                 false
             }
             Decision::Unsaved => {
-                write(root, true, "unsaved");
+                self.signal.retry = !write(root, true, "unsaved");
                 false
             }
             Decision::Reopen => {
@@ -122,19 +132,26 @@ fn file(unsaved: bool, pid: u32) -> String {
     };
     format!("{stem}-{pid}.txt")
 }
-fn write(root: &Path, unsaved: bool, text: &str) {
+fn write(root: &Path, unsaved: bool, text: &str) -> bool {
     let dir = root.join("config");
-    if dir.is_dir() {
-        // As in CloseForUpdate a failed write leaves no authority to
-        // reopen. It does not veto an ordinary window close.
-        let _ = std::fs::write(dir.join(file(unsaved, std::process::id())), text);
-    }
+    dir.is_dir() && std::fs::write(dir.join(file(unsaved, std::process::id())), text).is_ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use Decision::*;
+    #[test]
+    fn lifecycle_failed_unsaved_write_retries_and_vetoes_close_until_reset() {
+        let mut s = Signal::default();
+        assert_eq!(s.decide(true, Idle, || false, false, true, false), Unsaved);
+        // No acknowledgement of the write. Even the fallback WM_CLOSE must wait.
+        assert_eq!(s.decide(true, Idle, || false, false, true, true), Unsaved);
+        s.retry = false;
+        assert_eq!(s.decide(true, Idle, || false, false, true, true), Wait);
+        assert_eq!(s.decide(false, Idle, || false, false, true, true), Close);
+    }
+
     use Installation::*;
 
     #[test]

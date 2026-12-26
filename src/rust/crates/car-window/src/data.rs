@@ -31,6 +31,7 @@ pub enum Read {
     Host,
     Compatibility,
     Status,
+    StatusAt(u64),
     Failure,
     Seen,
     Power,
@@ -50,7 +51,7 @@ impl Read {
             Self::Access => "state-access",
             Self::Host => "host-app",
             Self::Compatibility => "compatibility",
-            Self::Status | Self::Failure => "status",
+            Self::Status | Self::StatusAt(_) | Self::Failure => "status",
             Self::Seen => "failure-seen",
             Self::Power => "power-action",
             Self::Homes => "home-suggestion",
@@ -224,6 +225,10 @@ pub struct Data {
     pub(crate) homes_generation: u64,
     ticks: u64,
     stamp: u64,
+    observing: u64,
+    statuses: usize,
+    latest_status: Option<Read>,
+    status_serial: u64,
     editors: bool,
     visited: HashSet<String>,
     stats_days: Option<u32>,
@@ -303,7 +308,15 @@ impl Data {
     pub(crate) fn submit(&mut self, r: Read, c: Call) {
         self.out.push((r, c))
     }
-    pub(crate) fn ask(&mut self, r: Read) {
+    pub(crate) fn ask(&mut self, mut r: Read) {
+        if r == Read::Status {
+            if self.statuses > 0 && (self.start_hold || self.latest_status != Some(r)) {
+                self.status_serial += 1;
+                r = Read::StatusAt(self.status_serial);
+            }
+            self.latest_status = Some(r);
+            self.statuses += 1;
+        }
         if !self.loading.insert(r)
             && !matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host)
         {
@@ -344,6 +357,9 @@ impl Data {
         }
         self.supplement();
         self.cards();
+        if self.page == "settings" {
+            self.retry_initial();
+        }
         if self.page != "settings"
             && (self.snapshot.is_none() || now.saturating_sub(self.last_good) >= 2000)
         {
@@ -435,10 +451,25 @@ impl Data {
             self.ask(Read::Dashboard)
         }
     }
+    fn retry_initial(&mut self) {
+        if self.settings_failed && self.settings.is_none() && !self.busy.waiting() {
+            use Read::{Describe, Settings};
+            self.ask(if self.schema.is_some() {
+                Settings
+            } else {
+                Describe
+            });
+        }
+    }
     pub fn f5(&mut self) {
         if self.page == "settings" && self.settings_failed && self.schema.is_some() {
             self.ask(Read::Settings);
+        } else {
+            self.retry_initial();
         }
+        self.refresh()
+    }
+    fn refresh(&mut self) {
         self.ask(Read::Dashboard);
         self.supplement()
     }
@@ -450,7 +481,7 @@ impl Data {
             if self.page == "settings" {
                 self.ask(Read::Failure)
             } else {
-                self.f5()
+                self.refresh()
             }
         }
         if self.ticks.is_multiple_of(2)
@@ -460,7 +491,7 @@ impl Data {
             && !self.loading(Read::Observe)
             && self.stamp != stamp
         {
-            self.stamp = stamp;
+            self.observing = stamp;
             self.ask(Read::Observe)
         }
     }
@@ -494,7 +525,9 @@ impl Data {
         self.snapshot_revision += 1;
         self.snapshot_wait = false;
         self.start_detail = None;
-        self.settings_error = None;
+        if !self.settings_failed || self.settings.is_some() {
+            self.settings_error = None;
+        }
         let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
         if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
             if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
@@ -542,6 +575,12 @@ impl Data {
     }
     pub fn complete(&mut self, r: Read, answer: Answer, now: u64) {
         self.loading.remove(&r);
+        if matches!(r, Read::Status | Read::StatusAt(_)) {
+            self.statuses = self.statuses.saturating_sub(1);
+            if self.busy.starting || self.latest_status.is_some_and(|last| last != r) {
+                return;
+            }
+        }
         let detail = match &answer {
             Ok(Reply::Refused(r)) => r.error.as_str().unwrap_or_default().to_owned(),
             _ => String::new(),
@@ -556,7 +595,7 @@ impl Data {
             Read::Describe => {
                 self.busy.change(false, false);
                 self.schema = take("schema").and_then(|v| v.into_array().ok());
-                self.settings_failed = map.is_none();
+                self.settings_failed = self.schema.is_none();
                 self.settings_error = self.settings_failed.then_some(detail);
                 if !self.settings_failed {
                     self.ask(Read::Settings)
@@ -574,6 +613,7 @@ impl Data {
             }
             Read::Observe => {
                 if let Some(Value::Object(settings)) = take("settings") {
+                    self.stamp = self.observing;
                     self.observed = Some(settings)
                 }
             }
@@ -591,7 +631,7 @@ impl Data {
                     }
                 }
             }
-            Read::Status | Read::Failure => {
+            Read::Status | Read::StatusAt(_) | Read::Failure => {
                 let status = take("status").and_then(StatusSnapshot::read);
                 if let Some(s) = &status {
                     if r == Read::Failure || self.snapshot.is_none() {
@@ -601,7 +641,7 @@ impl Data {
                         self.acknowledge(now)
                     }
                 }
-                if r == Read::Status {
+                if r != Read::Failure {
                     self.snapshot_revision += 1;
                     self.separate_status = true;
                     self.start_hold = false;

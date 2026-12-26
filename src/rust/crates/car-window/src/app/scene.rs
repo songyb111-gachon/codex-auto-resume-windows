@@ -1,6 +1,6 @@
 use super::*;
-/// The UIA callbacks take short immutable borrows. The event receiver never
-/// calls into Windows and never borrows the page or an open dialog.
+/// The UIA callbacks take short immutable borrows. A sizing beat may draw
+/// the tree, but never borrows the page or an open dialog.
 pub(super) struct Scene {
     pub(super) providers: RefCell<car_ui::list::providers::Providers>,
     pub(super) shell: Shell,
@@ -83,6 +83,39 @@ impl Scene {
             page.push_str(&data.section)
         }
         self.providers.get_mut().page = Some((self.shell.page, page))
+    }
+    /// During the native sizing loop, keep the mounted controls. The normal
+    /// rebuild chooses new tab breaks and padding once the drag ends.
+    pub(super) fn sizing(&mut self, setter: &Typesetter, (width, height): (i32, i32)) {
+        let sh = &mut self.shell;
+        let (dx, dy) = (width - sh.room.width, height - sh.room.height);
+        let room = Room {
+            width,
+            height,
+            ..sh.room
+        };
+        if !sh.tree.is_stale(room) {
+            return;
+        }
+        let foot = sh.footer.and_then(|[id, _]| sh.tree.holder(id));
+        let mut slots = sh.slots.clone();
+        for (id, rect) in &mut slots {
+            if *id == sh.page {
+                rect.h = (rect.h + dy).max(0);
+            } else if Some(*id) == foot || foot.is_some_and(|f| sh.tree.holder(*id) == Some(f)) {
+                rect.y += dy;
+            }
+            if sh.captions.contains(id)
+                || Some(*id) == sh.pill
+                || sh.footer.is_some_and(|buttons| buttons.contains(id))
+            {
+                rect.x += dx;
+            } else if *id != sh.light && !sh.tabs.contains(id) {
+                rect.w = (rect.w + dx).max(0);
+            }
+        }
+        sh.tree
+            .arrange_slots(room, crate::page::measure(setter, room), &slots);
     }
     pub(super) fn damage(&mut self, visible: bool) -> bool {
         let dirty = self.shell.tree.dirty();
@@ -422,18 +455,26 @@ impl Surface<'_> {
         }
     }
     pub(super) fn paint(&self, canvas: &mut Canvas, s: &mut Scene) -> Drawn<Shown> {
+        Self::draw(&self.skin, &self.setter, canvas, s)
+    }
+    pub(super) fn draw(
+        skin: &Skin,
+        setter: &Typesetter,
+        canvas: &mut Canvas,
+        s: &mut Scene,
+    ) -> Drawn<Shown> {
         let tree = &mut s.shell.tree;
         tree.settle(&s.clock);
         let areas = tree.take_dirty();
-        let ground = self.skin.colour(Token::Canvas);
+        let ground = skin.colour(Token::Canvas);
         canvas.draw(s.clock.now(), &areas, &mut |p, area| {
             p.fill(area, ground);
             let paint = Paint {
                 painter: p,
-                skin: &self.skin,
-                setter: &self.setter,
+                skin,
+                setter,
                 clock: &s.clock,
-                flow: self.room.flow,
+                flow: s.shell.room.flow,
                 text: TextSize::default(),
                 ground,
             };

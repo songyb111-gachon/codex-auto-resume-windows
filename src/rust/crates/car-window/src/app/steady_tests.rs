@@ -5,6 +5,26 @@ use car_machine::json;
 use car_surface::wire::Reply;
 use car_ui::tree::Label;
 
+#[test]
+fn lifecycle_sizing_rearranges_the_existing_page_and_its_footer() {
+    with_settings_scene(|surface, s, _| {
+        let r = s.shell.room;
+        let page = s.shell.page;
+        let save = s.shell.footer.unwrap()[1];
+        let close = s.shell.captions[2];
+        let bounds =
+            |s: &super::super::Scene| [page, save, close].map(|id| s.shell.tree.pixels(id));
+        let [p, b, c] = bounds(s);
+        for (dx, dy) in [(100, 20), (-50, -30), (0, 0)] {
+            s.sizing(&surface.setter, (r.width + dx, r.height + dy));
+            let [page, save, close] = bounds(s);
+            assert_eq!((page.w, page.h), (p.w + dx, p.h + dy));
+            assert_eq!((save.x, save.y), (b.x + dx, b.y + dy));
+            assert_eq!(close.x, c.x + dx);
+        }
+    })
+}
+
 /// The Overview with one recovery due in `left` seconds.
 fn counting(
     left: f64,

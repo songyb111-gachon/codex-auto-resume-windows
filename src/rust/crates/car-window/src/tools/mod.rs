@@ -60,6 +60,9 @@ fn call(command: Key, fields: impl IntoIterator<Item = (&'static str, Value)>) -
 }
 
 pub(crate) trait Pane {
+    fn dirty(&self) -> bool {
+        false
+    }
     fn installation(&self) -> Installation {
         Installation::Idle
     }
@@ -285,6 +288,11 @@ impl Tools {
     }
 }
 impl Page for Tools {
+    fn dirty(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|a| a.pane.borrow().dirty())
+    }
     fn installation(&self) -> Installation {
         self.active
             .as_ref()

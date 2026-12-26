@@ -6,7 +6,39 @@ use car_ui::{
     tree::NodeId,
 };
 
+fn dialog_scale(dpi: Dpi, text: f32) -> f32 {
+    dpi.scale() * text
+}
+fn needs_frame(first: bool, seen: bool) -> bool {
+    first || seen
+}
+#[test]
+fn lifecycle_dialog_pointer_and_button_keep_the_same_centre() {
+    let text = 1.5;
+
+    for dots in [192, 96] {
+        let dpi = Dpi::new(dots);
+        let scale = dialog_scale(dpi, text);
+        let centre = 81.;
+        let x = centre * scale / dpi.scale();
+        let event = input::to_tree(Event::Pointer(Pointer::Moved(ui::Point { x, y: x })), text);
+        let Event::Pointer(Pointer::Moved(at)) = event else {
+            panic!()
+        };
+        assert_eq!(at.x, centre);
+    }
+}
+
+#[test]
+fn lifecycle_hidden_dialog_waits_for_visibility_after_its_first_frame() {
+    assert!(needs_frame(true, false));
+    assert!(!needs_frame(false, false));
+    assert!(needs_frame(false, true));
+}
+
 pub(super) struct Own {
+    first: bool,
+    text: f32,
     editing: Option<Box<editing::Editing>>,
     pub session: Rc<Session>,
     floats: Box<crate::app::floating::Floating>,
@@ -24,6 +56,12 @@ pub(super) enum Under<'a> {
     Dialog(&'a Own),
 }
 impl Own {
+    pub fn drawing(&self) -> bool {
+        needs_frame(
+            self.first,
+            self.session.with_window(|w| w.seen() && w.visible()) == Some(true),
+        )
+    }
     pub fn open(
         make: crate::page::Factory,
         under: Under<'_>,
@@ -110,6 +148,8 @@ impl Own {
             })
             .unwrap()?;
         Ok(Self {
+            first: true,
+            text: surface.room.scale / desk.owner.dpi().scale(),
             editing: Some(Box::new(editing::Editing::new(&session))),
             reader,
             providers,
@@ -155,13 +195,15 @@ impl Own {
         desk: Desk<'_>,
     ) -> Drawn<Option<Outcome>> {
         let Desk {
-            owner,
             clock,
             data,
             drawing,
             work,
+            ..
         } = desk;
         let Own {
+            first,
+            text,
             editing,
             session,
             floats,
@@ -180,7 +222,7 @@ impl Own {
         session.with_window(|w| events.extend(floats.events(w, w.dpi().scale())));
         for event in events {
             faults::heard(&event);
-            let event = input::to_tree(event, surface.room.scale / owner.dpi().scale());
+            let event = input::to_tree(event, *text);
             if let Some(edit) = editing
                 && !held
             {
@@ -346,21 +388,26 @@ impl Own {
                     }
                 }
                 Event::Uncaptured => *down = None,
-                Event::Resized {
-                    size: (width, height),
-                    ..
-                } if width > 0 && height > 0 => {
+                Event::Resized { .. } | Event::Scaled(_) => {
                     if let Some(caption) = session
                         .with_dialog(|d| -> Drawn<_> {
-                            let room = Room {
-                                width,
-                                height,
-                                ..d.room
-                            };
+                            let mut room = d.room;
+                            match event {
+                                Event::Scaled(dpi) => {
+                                    room.scale = dialog_scale(dpi, *text);
+                                    surface.setter.forget();
+                                    surface.skin.forget();
+                                }
+                                Event::Resized { size: (w, h), .. } if w > 0 && h > 0 => {
+                                    room.width = w;
+                                    room.height = h;
+                                }
+                                _ => return Ok(d.caption()),
+                            }
                             let title = d.name().to_owned();
                             let m = measure(&surface.setter, room);
                             d.arrange(&surface.setter, m, room, &title)?;
-                            canvas.resize(width as u32, height as u32, room.scale);
+                            canvas.resize(room.width as u32, room.height as u32, room.scale);
                             Ok(d.caption())
                         })
                         .transpose()?
@@ -378,6 +425,13 @@ impl Own {
             surface
                 .book
                 .deliver(page, Message::Answered(key, ResultOf::Called), data);
+        }
+        if !needs_frame(
+            *first,
+            session.with_window(|w| w.seen() && w.visible()) == Some(true),
+        ) {
+            floats.hide();
+            return Ok(None);
         }
         follow(session, surface, canvas, work)?;
         session
@@ -418,6 +472,7 @@ impl Own {
         }
         if !cfg!(test) {
             session.show()?;
+            *first = false;
         }
         session.with_dialog(|d| {
             if reader.is_asked() || floats.active() {

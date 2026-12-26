@@ -13,6 +13,35 @@ use car_ui::{
 };
 
 #[test]
+fn lifecycle_late_words_wait_for_the_row_and_its_dialog() {
+    let mut d = data("pending");
+    let Part::Got(rows) = &d.snapshot.as_ref().unwrap().pending else {
+        panic!()
+    };
+    let row = rows[0].record().to_row();
+    d.row_request = Some(format!(
+        "message:{}:{}",
+        text(row, "interruption_id").unwrap(),
+        text(row, "thread_id").unwrap()
+    ));
+    let mut b = Book::default();
+    b.page(crate::pages::STANDARD[1]);
+    d.busy.change(false, true);
+    b.deliver("pending", Message::Tick, &d);
+    b.flush(&mut d, 0);
+    d.busy.change(false, false);
+    assert!(b.opening(&d));
+    for _ in 0..2 {
+        b.deliver("pending", Message::Tick, &d);
+        b.flush(&mut d, 0);
+    }
+    assert!(b.opening(&d));
+    assert_eq!(b.dialogs.len(), 1);
+    b.dialogs.clear();
+    assert!(!b.opening(&d));
+}
+
+#[test]
 fn pending_layout_and_destructive_default() {
     let d = data("pending");
     matrix(true, |layout, setter, skin| {

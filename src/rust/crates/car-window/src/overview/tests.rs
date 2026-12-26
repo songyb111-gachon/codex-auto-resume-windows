@@ -353,6 +353,33 @@ fn one(d: &mut Data, command: &str) -> (u64, Call) {
     assert_eq!(call.command, command);
     (id, call)
 }
+#[test]
+fn lifecycle_only_the_post_start_status_explains_the_start() {
+    for old_first in [true, false] {
+        let (mut b, mut d) = drive();
+        d.ask(Read::Status);
+        let old = d.drain()[0].0;
+        action(&mut b, &mut d, Message::Press("start"));
+        let (id, _) = one(&mut d, "start-watcher");
+        b.reply(
+            id,
+            reply(r#"{"ok":true,"result":{"state":"exited"}}"#),
+            &mut d,
+        );
+        b.flush(&mut d, 0);
+        let new = d.drain()[0].0;
+        if old_first {
+            d.complete(old, golden("status"), 1);
+            assert!(d.start_hold && d.start_detail.is_none());
+        }
+        d.complete(new, golden("status"), 2);
+        if !old_first {
+            d.complete(old, Err(Error::Lost), 3);
+        }
+        assert!(!d.start_hold && d.status.is_some());
+        assert_eq!(d.start_detail, Some("start.exited"));
+    }
+}
 fn drive() -> (Book, Data) {
     let mut b = Book::default();
     b.page(STANDARD[0]);

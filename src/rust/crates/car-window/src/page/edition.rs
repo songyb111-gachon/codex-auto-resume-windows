@@ -314,6 +314,18 @@ impl Book {
                 tag: key,
                 work,
                 update: c.command == "update",
+                stopping: matches!(
+                    c.command.as_str(),
+                    "enabled"
+                        | "cancel"
+                        | "cancel-thread"
+                        | "cancel-all"
+                        | "stop-watcher"
+                        | "power-disarm"
+                        | "thread-enabled"
+                        | "interruption-recovery"
+                        | "startup"
+                ) || (k == "overview" && key == "check"),
             },
         );
         d.submit(Read::Page(self.next), c)
@@ -332,6 +344,10 @@ impl Book {
         let Some(p) = self.pending.remove(&id) else {
             return;
         };
+        if p.stopping && !matches!(a, Ok(Reply::Ok(_))) {
+            self.closing = false;
+            self.close = false;
+        }
         if p.work != Work::Read {
             d.busy.change(p.work == Work::Card, false)
         }

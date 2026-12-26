@@ -226,6 +226,9 @@ impl Widget for Quote {
     }
 }
 impl Pane for Draft {
+    fn dirty(&self) -> bool {
+        self.parts.is_some() && self.value != self.current.as_deref().unwrap_or_default()
+    }
     fn build(
         &mut self,
         setter: &Typesetter,
@@ -260,6 +263,10 @@ impl Pane for Draft {
         let mut editor = Editor::new(Field::new(Edit::Multi, name));
         editor.load(self.current.as_deref().unwrap_or_default());
         self.value = editor.value().into();
+        // Compare edits with the line endings the editor actually loaded.
+        if let Some(current) = &mut self.current {
+            current.clone_from(&self.value);
+        }
         let edit = add(tree, body, Style::default().least(0., 140.), editor);
         tree.add(body, Style::default().least(0., 2.), None);
         let counts = tree

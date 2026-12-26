@@ -7,6 +7,88 @@ use car_ui::{
     layout::{Flow, Kind},
     theme::{Appearance, Design},
 };
+#[test]
+fn lifecycle_close_waits_for_the_stop_behind_a_read() {
+    for command in [
+        "enabled",
+        "cancel",
+        "cancel-thread",
+        "cancel-all",
+        "power-disarm",
+        "stop-watcher",
+    ] {
+        let mut book = Book::default();
+        let mut d = Data::default();
+        d.f5();
+        book.effects.push_back((
+            "pending",
+            Effect::Call("record", Call::read(command), Work::Action),
+        ));
+        book.close = true;
+        book.flush(&mut d, 0);
+        assert!(!book.close, "{command}");
+        let sent = d.drain();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0].0, Read::Dashboard);
+        let Read::Page(id) = sent[1].0 else { panic!() };
+        assert_eq!(sent[1].1.command, command);
+        d.complete(
+            Read::Dashboard,
+            crate::data::tests::golden("dashboard"),
+            10_000,
+        );
+        book.flush(&mut d, 10_000);
+        assert!(!book.close);
+        book.reply(id, crate::data::tests::good(r#"{"ok":true}"#), &mut d);
+        book.flush(&mut d, 10_001);
+        assert!(book.close && d.drain().is_empty());
+    }
+}
+#[test]
+fn lifecycle_a_failed_pause_keeps_its_report_open() {
+    let mut book = Book::default();
+    let mut d = Data::default();
+    book.pages
+        .insert("overview", crate::pages::overview::create());
+    book.deliver("overview", Message::Press("overview.toggle"), &d);
+    book.close = true;
+    book.flush(&mut d, 0);
+    assert!(!book.close);
+    book.reply(
+        1,
+        crate::data::tests::good(r#"{"ok":true,"status":{"enabled":true}}"#),
+        &mut d,
+    );
+    book.flush(&mut d, 1);
+    assert!(!book.close);
+    book.reply(2, Err(crate::bridge::Error::Lost), &mut d);
+    book.flush(&mut d, 2);
+    assert!(book.asks() && !book.close);
+}
+
+#[test]
+fn lifecycle_neither_install_starts_over_a_draft_or_closes_it() {
+    struct Edited;
+    impl Page for Edited {
+        fn build(&mut self, _: &mut View<'_>) {}
+        fn dirty(&self) -> bool {
+            true
+        }
+    }
+    for (page, key) in [("tools", "versions"), ("diagnostics", "install")] {
+        let mut book = Book::default();
+        let mut d = Data::default();
+        book.pages.insert("settings", Box::new(Edited));
+        let setup = Setup::new("".as_ref(), "2", None, |_| panic!());
+        book.effects.push_back((page, Effect::Setup(key, setup)));
+        book.flush(&mut d, 0);
+        assert!(book.setup.is_none(), "{key}");
+        book.effects.push_back((page, Effect::Close));
+        book.flush(&mut d, 1);
+        assert!(!book.close && book.dirty());
+    }
+}
+
 struct Sample {
     draft: String,
     selection: usize,

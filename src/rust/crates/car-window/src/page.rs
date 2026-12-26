@@ -180,6 +180,9 @@ pub trait Page {
     fn dirty(&self) -> bool {
         false
     }
+    fn awaiting_row(&self, _generation: u64) -> bool {
+        false
+    }
     fn reopen_note(&self) -> bool {
         false
     }
@@ -214,6 +217,7 @@ struct PendingCall {
     tag: Key,
     work: Work,
     update: bool,
+    stopping: bool,
 }
 
 #[derive(Default)]
@@ -234,6 +238,7 @@ pub struct Book {
     pub(crate) look_changed: bool,
     pub(crate) deferred_note: bool,
     pub(crate) close: bool,
+    closing: bool,
     pub(crate) setup: Option<(Key, Key, Setup)>,
     /// What the setup window over this one is at, and whether it is to close its finished page.
     pub(crate) shown: Installation,
@@ -322,8 +327,21 @@ impl Book {
                 .scroll(id, |p| p.jump((saved.scroll * s.room.scale).round() as i32));
         }
     }
+    pub(crate) fn opening(&self, d: &Data) -> bool {
+        self.asks()
+            || (d.page == "pending"
+                && (d.queued_row.is_some()
+                    || d.row_request.is_some()
+                        && self
+                            .pages
+                            .get("pending")
+                            .is_none_or(|p| p.awaiting_row(d.row_generation))))
+    }
     pub fn current(&self) -> Option<Key> {
         self.current
+    }
+    pub(crate) fn stopping(&self) -> bool {
+        self.pending.values().any(|p| p.stopping)
     }
     pub fn dirty(&self) -> bool {
         self.pages.values().any(|p| p.dirty())
@@ -597,7 +615,10 @@ impl Book {
                     d.ask(Read::Status);
                 }
                 Effect::Refresh => d.f5(),
-                Effect::Close => self.close = true,
+                Effect::Close => self.close = !self.dirty(),
+                Effect::Setup(key, _) if self.dirty() => {
+                    self.deliver(k, Message::Answered(key, ResultOf::Unavailable), d)
+                }
                 Effect::Setup(key, setup) => self.setup = Some((k, key, setup)),
                 Effect::Supplements => d.diagnostics(),
                 Effect::AfterChange => d.after_change(),
@@ -617,6 +638,12 @@ impl Book {
                 Effect::Rebuild if mounted => self.rebuild = true,
                 _ => {}
             }
+        }
+        // Include commands accepted in the same pump as Close, and a pause
+        // that first had to find out whether recovery was enabled.
+        if self.close || self.closing {
+            self.closing = self.stopping();
+            self.close = !self.closing;
         }
     }
 }

@@ -276,16 +276,23 @@ pub(super) struct Replacement {
     began: Instant,
 }
 impl Replacement {
-    pub fn poll(&mut self) -> Handoff {
+    pub fn poll(&mut self, opens: &mut Opens) -> Handoff {
         let found = handover::windows_of(&self.path)
             .into_iter()
             .find(|&(_, pid)| pid == self.child.id());
-        reopen::await_frame(
+        let state = reopen::await_frame(
             self.began.elapsed().as_millis() as u64,
             found.is_some(),
             found.is_some_and(|(w, _)| peer::held_off(w)),
             matches!(self.child.try_wait(), Ok(Some(_))),
-        )
+        );
+        if state == Handoff::Close
+            && !opens
+                .forward(|a| peer::to_an_open_one(&self.path, a.page.as_deref(), a.row.as_deref()))
+        {
+            return Handoff::Hold(50);
+        }
+        state
     }
 }
 

@@ -49,6 +49,12 @@ impl Host {
     pub fn prompting(&self) -> bool {
         matches!(&self.live[..], [live] if matches!(live.kind, Kind::Native(..)))
     }
+    pub fn drawing(&self) -> bool {
+        self.live.iter().any(|live| match &live.kind {
+            Kind::Native(..) => true,
+            Kind::Own(own) => own.drawing(),
+        })
+    }
     pub fn active(&self) -> bool {
         !self.live.is_empty()
     }

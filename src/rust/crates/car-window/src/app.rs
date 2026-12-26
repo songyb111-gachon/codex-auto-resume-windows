@@ -75,6 +75,7 @@ fn open(
     request: Request,
     plug: &dyn WindowPlug,
     view: View,
+    mut opening_lock: Option<car_platform::sync::Mutex>,
     sample: Option<(Client, measure::Probe)>,
 ) -> Drawn<i32> {
     let screens = Screens::now();
@@ -224,19 +225,20 @@ fn open(
         taskbar.originals(icons)
     }
     let mut mark = chrome::TaskbarMark::default();
-    window.show(if behind {
-        Show::Beside
-    } else if request.maximized {
-        Show::Maximised
-    } else {
-        Show::Normal
-    });
+    // Keep the window disabled through the maximise and placement behind
+    // the foreground application. If the hold fails, show without activation.
+    let inactive = (behind && request.maximized).then(|| window.hold_input());
+    window.show(presentation(behind, request.maximized, window.enabled()));
     if behind {
         window.stand_behind_front();
     } else if request.front(false) {
         window.come_forward();
     }
+    drop(inactive);
     let start = Instant::now();
+    let canvas = mail
+        .borrow_mut()
+        .sizing(canvas, &state, &surface, &drawing, start);
     let mut tick = Duration::from_secs(1);
     let mut first = true;
     let mut arrival = arrival::Arrival::new(request.generation);
@@ -246,6 +248,7 @@ fn open(
     let mut note = surface.book.note();
     let mut updates = update::Watch::new(root);
     let mut follow = replacement::Follow::new(&request, surface.skin.theme(), at, &data);
+    let mut opens = Opens::default();
     let mut handoff = None::<replacement::Replacement>;
     let mut hold = None;
     // Kept across a turn that fails: what follows the event or the answer it failed on is still to come.
@@ -265,7 +268,8 @@ fn open(
             updates.poll(root, &mut surface.book, true, String::new);
         }
         if let Some(next) = handoff.as_mut() {
-            match next.poll() {
+            opens.collect(&mail);
+            match next.poll(&mut opens) {
                 reopen::Handoff::Close => return Ok(Some(0)),
                 reopen::Handoff::Resume => {
                     handoff = None;
@@ -276,7 +280,9 @@ fn open(
                 reopen::Handoff::Hold(ms) => {
                     let mut s = state.borrow_mut();
                     s.clock.tick(start.elapsed());
-                    let rest = replacement::hold(&window, &surface, &mut canvas, &mut s, &mail)?;
+                    let mut target = canvas.borrow_mut();
+                    let rest = replacement::hold(&window, &surface, &mut target, &mut s, &mail)?;
+                    drop(target);
                     drop(s);
                     events::rest(Until::Time(rest.min(Duration::from_millis(ms))));
                     return Ok(None);
@@ -329,7 +335,8 @@ fn open(
             match event {
                 // Not while its own run is up: the setup window was told, and says that it is still working.
                 Event::Close if installs.active() || dialogs.prompting() => {}
-                Event::Close | Event::EndSession => return Ok(Some(0)),
+                Event::Close => surface.book.close = true,
+                Event::EndSession => return Ok(Some(0)),
                 Event::Fault(_) => faults::heard(&event),
                 Event::Seen(seen) => {
                     quiet.unseen = !seen;
@@ -365,21 +372,7 @@ fn open(
                     state.borrow_mut().shell.tree.change_all(Change::Look);
                     repaint = true
                 }
-                Event::Open(ask) => {
-                    if window.free() {
-                        if let Some(page) = ask.page
-                            && page != data.page
-                        {
-                            data.show(&page, ms);
-                            rebuild = true
-                        }
-                        if ask.row.is_some() {
-                            data.queued_row = ask.row;
-                            data.after_change()
-                        }
-                    }
-                    window.come_forward();
-                }
+                Event::Open(ask) => opens.queue(ask),
                 Event::Woken => {
                     for request in access.take_requests() {
                         if !window.free() {
@@ -512,7 +505,12 @@ fn open(
             note = surface.book.note();
             rebuild = true
         }
+        if opens.take(window.free(), &surface.book, &mut data, ms) {
+            window.come_forward();
+            rebuild = true;
+        }
         if !plug.hold_reopen()
+            && !opens.blocked(&surface.book, &data)
             && let Some(next) = follow.start(&window, &state.borrow(), &data, plug)
         {
             handoff = Some(next);
@@ -576,7 +574,7 @@ fn open(
             window.set_caption(caption);
             capture(&window, &mail, false);
             s = state.borrow_mut();
-            canvas.resize(
+            canvas.borrow_mut().resize(
                 surface.room.width as u32,
                 surface.room.height as u32,
                 surface.room.scale,
@@ -611,7 +609,7 @@ fn open(
         let tip_wait = floats.tips(&window, &surface, &drawing, &mut s, visible)?;
         let shown = if visible && repaint {
             repaint = false;
-            Some(surface.paint(&mut canvas, &mut s)?)
+            Some(surface.paint(&mut canvas.borrow_mut(), &mut s)?)
         } else {
             None
         };
@@ -636,6 +634,7 @@ fn open(
                     window.drawn();
                     if first {
                         window.open_to_others(|ask| reopen::accepts(ask, true));
+                        drop(opening_lock.take());
                         first = false
                     }
                 }
@@ -665,9 +664,9 @@ fn open(
             wait = wait.min(remaining)
         }
         if floats.active()
-            || dialogs.active()
+            || dialogs.drawing()
             || installs.active()
-            || surface.book.asks()
+            || (!dialogs.active() && surface.book.asks())
             || surface.book.setup.is_some()
         {
             wait = wait.min(Duration::from_millis(16));
@@ -680,6 +679,7 @@ fn open(
         }
         match pace {
             Pace::Frame => {
+                let canvas = canvas.borrow();
                 let handles = canvas.ready().into_iter().collect::<Vec<_>>();
                 events::rest(Until::Frame(&handles));
                 repaint = true

@@ -375,6 +375,9 @@ impl Pending {
     }
 }
 impl Page for Pending {
+    fn awaiting_row(&self, generation: u64) -> bool {
+        self.spent != Some(generation) || self.request.is_some()
+    }
     fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
         match m {
             Message::Virtual(LIST, a, p) => {

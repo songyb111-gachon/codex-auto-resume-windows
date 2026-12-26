@@ -3,6 +3,69 @@ use crate::bridge::Error;
 use Read::*;
 use car_machine::json;
 
+#[test]
+fn lifecycle_initial_settings_retry_is_read_only() {
+    for failed in [Describe, Settings] {
+        for f5 in [true, false] {
+            let mut d = Data::default();
+            d.load("overview", "general", 0, 0);
+            if failed == Settings {
+                d.complete(Describe, golden("describe"), 1);
+            }
+            d.complete(failed, Err(Error::Lost), 2);
+            d.complete(Dashboard, golden("dashboard"), 3);
+            assert!(
+                d.settings_error.is_some(),
+                "the editors are still unavailable"
+            );
+            d.drain();
+            if f5 {
+                d.f5()
+            } else {
+                d.show("settings", 4)
+            }
+            d.f5();
+            let reads = commands(&mut d);
+            assert_eq!(reads.iter().filter(|&&r| r == failed).count(), 1);
+            if failed == Describe {
+                d.complete(Describe, golden("describe"), 5);
+                assert_eq!(commands(&mut d), [Settings]);
+            }
+            d.complete(Settings, golden("settings"), 6);
+            assert!(!d.busy.waiting() && d.settings.is_some() && !d.settings_failed);
+            d.show("settings", 7);
+            d.f5();
+            assert!(
+                commands(&mut d)
+                    .iter()
+                    .all(|r| !matches!(r, Describe | Settings))
+            );
+        }
+    }
+}
+#[test]
+fn lifecycle_observe_commits_only_the_stamp_it_read() {
+    let mut d = Data::new();
+    d.settings = Some(Map::new());
+    for (stamp, success) in [(1, false), (1, true), (2, true)] {
+        d.tick(0, stamp, false);
+        d.tick(0, stamp, false);
+        assert!(commands(&mut d).contains(&Observe));
+        d.complete(
+            Observe,
+            if success {
+                golden("settings")
+            } else {
+                Err(Error::Lost)
+            },
+            0,
+        );
+    }
+    d.tick(0, 2, false);
+    d.tick(0, 2, false);
+    assert!(!commands(&mut d).contains(&Observe));
+}
+
 pub(crate) fn good(s: &str) -> Answer {
     Ok(Reply::read(json::from_str(s).unwrap()).unwrap())
 }

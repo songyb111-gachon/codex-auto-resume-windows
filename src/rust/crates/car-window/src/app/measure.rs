@@ -40,6 +40,7 @@ pub fn opening(transport: impl Transport) -> Drawn<i32> {
         Request::default(),
         &crate::plug::NoPlug,
         View::Outside,
+        None,
         Some((client, probe)),
     )
 }
