@@ -25,7 +25,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod asked;
 pub mod capabilities;
 /// Keep the product runner available beside the Codex account contract.
 pub mod codex {
@@ -36,7 +35,6 @@ pub mod codex {
         pub use car_adv_codex::codex::account::*;
     }
 }
-pub mod control;
 /// Keep the adapter of the live runtime beside the courier's contracts.
 pub mod courier {
     pub use car_adv_courier::courier::*;
@@ -53,7 +51,6 @@ pub mod measure;
 mod memprobe;
 pub mod plug;
 pub mod product;
-pub mod report;
 pub mod runtime;
 /// Compose the store with its live Windows adapter at the original public paths.
 pub mod state {
@@ -68,9 +65,9 @@ pub mod state {
         }
     }
 }
-pub mod surfaces;
 
 pub use car_adv_codex::{autocheck, compatdata};
+pub use car_adv_control::{asked, control, report, surfaces};
 pub use car_adv_hook::hook;
 use car_adv_machine::kept;
 #[cfg(test)]

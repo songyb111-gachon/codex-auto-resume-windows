@@ -138,7 +138,7 @@ SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::
 EXTRACTED = {
     MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform", POLICY: "car-adv-policy",
     STORE: "car-adv-store", CODEX: "car-adv-codex", HOOK: "car-adv-hook",
-    COURIER: "car-adv-courier",
+    COURIER: "car-adv-courier", CONTROL: "car-adv-control",
 }
 COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
 

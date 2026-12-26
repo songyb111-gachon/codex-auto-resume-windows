@@ -52,7 +52,7 @@ ORDINARY = {
     "src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
     "src/advanced/rust/crates/car-adv-courier/src/courier/channels/smtp.rs": (1, "`resolved`: a mail server's name asked of Windows, "
                                                                  "its addresses back"),
-    "src/advanced/rust/crates/car-adv/src/report/github.rs": (2, "`drained`: gh's standard output or error read to its end as "
+    "src/advanced/rust/crates/car-adv-control/src/report/github.rs": (2, "`drained`: gh's standard output or error read to its end as "
                                                           "bytes; `fed`: gh's input written as bytes"),
     "src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (2, "the hook launcher's relays (one start, relay_thread) "
                                                                "and its input's writer: bytes"),

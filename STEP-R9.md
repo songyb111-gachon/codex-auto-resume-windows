@@ -33,3 +33,13 @@ The meter's thresholds are in `control/meter.rs`. The views of the anchor and of
 Tests: library 166, r9_control 3 (a missing and a panicking measuring hand are the same refusal, made twice for two runs, no capability tripped), acctmask_card 5, anchor_last_status 6, bughunt_adve 20, goaltry_surfaces 14, localproof_diagnostics 4, narrowtry_parallel 4, nub_upkeep 9, repeat_host with every bridge command, bridge43_starts, advserve 22.
 
 diffs_advsurface (all three), diffs_advreport_records and diffs_advreport_flow ran 13 tests in 179 s, 2491 EQUAL, 19 INTENDED (GF3, NTC and goaldiag names, as in unit 17), 0 DIFFER and 0 STALE. Proxy files surfaces 33, measure_v020 45, report 32, courier_card 11, rows 19 and usage 47 are green on both lanes. Placement 8 with 300 modules, 692 paths and 44 item pairs. The pins of engine/anchor, engine/usage, engine/usagestop and surfaces go down to 2337, 1729, 999 and 1437. Ratchet rows unchanged. test_rust_proxy_harness, test_rust_windows_languages and test_pyword_scan join the guards of every unit from here.
+
+## 20. Control
+
+`control/**`, `surfaces/**`, `report/**` and `asked` move into car-adv-control, rank 7, over the seven libraries below it, car-codex, car-config, car-control, car-machine, car-platform, car-policy, car-store, car-words and the existing bundled rusqlite. Every file moved unchanged. The product's own surfaces world, runners and live hands stay in car-adv. No edge to the engine or to the measurements.
+
+Four line ceilings, five thread rows, one deep-thread allowance, three panic rows and the one kept-empty language list follow the files. All five planted faults were caught (root left out, wrong owner, second owner, dev edge up, writing call in resets.rs) and the tree was clean after them. Groundwork 21 and 12. Placement 8 with 300 modules, 692 paths and 44 item pairs. The ratchet moved 8/22/0/0 from car-adv (50/698/50/0 to 42/676/50/0) to car-adv-control.
+
+Tests: car-adv's library 151 and control's 15 (166 before the split), acctmask_card 5, bughunt_advs 56, d15_account 9, f6_pins 1, network_guard 1, nu11p_mqr's whole program, r9_control 3, r9_platform 2, repeat_threads 1 and advserve 22.
+
+diffs_advsurface (all three) and diffs_advreport (flow, github, goldens, records) ran 18 tests in 635 s, 2872 EQUAL, 19 INTENDED (the names of unit 17), 0 DIFFER and 0 STALE. Proxy files surfaces 33, report_document 10 and resident_unreadable 3 are green on both lanes. The guards passed (119).
