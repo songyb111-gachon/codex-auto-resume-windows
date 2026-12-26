@@ -18,7 +18,6 @@ use car_config::Paths;
 
 use crate::arming::States;
 use crate::courier::keep;
-pub use crate::product::courier_runtime::SharedAdapter;
 use crate::registry::Registry;
 use crate::state::AdvancedState;
 use crate::vocabulary::OffReason;

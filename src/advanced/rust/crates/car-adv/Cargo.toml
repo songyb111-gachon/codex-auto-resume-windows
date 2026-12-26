@@ -15,6 +15,7 @@ soak-probe = ["car-adv-codex/soak-probe", "car-adv-store/soak-probe", "car-adv-p
 
 [dependencies]
 car-adv-codex = { path = "../car-adv-codex" }
+car-adv-courier = { path = "../car-adv-courier" }
 car-adv-hook = { path = "../car-adv-hook" }
 car-adv-store = { path = "../car-adv-store" }
 car-adv-machine = { path = "../car-adv-machine" }

@@ -69,16 +69,35 @@ Both locked all-target checks passed. car-adv's own courier and remote filters 1
 
 15 passed. diffs_advcourier_pure and diffs_advcourier_state ran 8 tests, 512 EQUAL, 3 INTENDED (ADVS-14 twice, F17-status-not-a-number once, as in unit 10), 0 DIFFER and 0 STALE. Structure and deep threads passed. The Dashboard's cards are compared only through the proxy, which GitHub runs.
 
+## 16. Courier
+
+`courier/**`, with its template, moves into car-adv-courier, rank 6, over car-adv-machine, car-adv-platform, car-adv-policy, car-adv-store, car-codex, car-config, car-machine, car-platform, car-words and the existing bundled rusqlite. 22 of 23 Rust files and the template are byte-identical. `courier/main` loses only the unit 15 re-export, which car-adv's `courier` module now composes beside the contracts. The four line ceilings, five thread rows, two deep-thread allowances and gen_nameprep follow the files. `gen_nameprep.py --check` says the tables are current.
+
+Placement 8 with 288 modules, 661 cross-item paths and 44 item pairs. Groundwork 21 and 11. All five planted faults were caught (root left out, wrong owner, second owner, dev edge up, writing call in api.rs) and the tree was clean after them.
+
+Both locked all-target checks passed. The crate's own tests 12, advgil_waits 3, advhost_idna 3, bughunt_advs 56, d15_courier 4, network_guard 1, r9_platform 2, r9_scoped 1, nu11p_mqr's whole program (it scans every library root) and advserve 22 passed. The ratchet moved 7/50/0/1 from car-adv (57/748/50/1 to 50/698/50/0) to car-adv-courier. The one unsafe is the CSP literal. Edition totals are unchanged at 81/878/64/4.
+
+16 passed. diffs_advcourier (pure, state, mailtime) ran 9 tests in 66 s, 523 EQUAL, 3 INTENDED (ADVS-14 twice, F17-status-not-a-number once), 0 DIFFER and 0 STALE.
+
+Both clippy runs with warnings denied and both fmt checks passed. Structure, panic boundaries, deep threads, repeat coverage, pyword scan and Windows languages passed (105).
+
 ## Gains and retained behaviour
 
 - G1. Store builds without courier, Codex, engine or a report runner. The product supplies one live profile host while file handling stays with the store.
 - G2. Codex builds without the advanced engine, courier or report. The process adapter stays in composition, discovery is shared and the usage reader injects the original chain memory.
+- G3. The hook builds without registry, store or engine, and the courier without Codex reading, control or engine. A send path or an engine call from either is now a manifest change that the structure guard refuses.
 - L1. The old module paths still compile via re-exports, including seal and home installers and the account runner. Rust callers of outbox and feed import CourierScoped. The r9_scoped test checks live borrows. Session comparisons check engine messages and replies. Both first-reader orders and the host retry test passed after extraction.
 - L2. No schema, policy, wire format, command, external version, profile or shipping change. The focused checks above exercise scratch files, refusal classes, read/write order and rollback. No test was removed or weakened.
 
 ## Integration
 
-The full differential, including StatementDiff, test_the_record, older releases and unselected junction fixtures, full car-adv tests, check_rebuild and edition audit are for GitHub. The rediff scripts were syntax checked without starting their full lanes. Next R9 unit is 14.
+The full differential, including StatementDiff, test_the_record, older releases and unselected junction fixtures, full car-adv tests, check_rebuild and edition audit are for GitHub. The rediff scripts were syntax checked without starting their full lanes. The merge of car-v0629-next (0805f1144) had one conflict, the ratchet baseline's base line. Both sides' counts stand.
+
+### What is left after unit 16
+
+- Units 17 to 19 prepare cuts 10 and 11 inside car-adv, 20 extracts car-adv-control, 21 closes the composition. Unit 17 comes first: a borrowed context for control/resets, sendnow, codexstart and opencodex. `control/remote` takes the courier's Runtime contract and has no engine edge left, so it is ready for unit 20. `control/courier` keeps one, to engine/push.
+- `(COURIER, HOOK)` and `(HOOK, PLATFORM)` in PORT_EDGES come only from product/courier and product/hook, which stay composition.
+- Owed to GitHub, besides the list above: the advanced proxy lane, which alone compares the Dashboard's remote cards and the resident's errand, and repeat_threads.
 
 ### The last guard (seat R9E)
 

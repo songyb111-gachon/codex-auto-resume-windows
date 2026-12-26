@@ -75,7 +75,7 @@ courier courier::http
 courier courier::idna
 courier courier::keep credentials state state::py state::sql
 courier courier::launch state::session
-courier courier::main arming credentials product::courier_runtime registry state state::sql statement vocabulary
+courier courier::main arming credentials registry state state::sql statement vocabulary
 courier courier::nameprep_gen
 courier courier::outbox state state::py state::sql vocabulary
 courier courier::page

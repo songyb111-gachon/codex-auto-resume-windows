@@ -37,7 +37,15 @@ pub mod codex {
     }
 }
 pub mod control;
-pub mod courier;
+/// Keep the adapter of the live runtime beside the courier's contracts.
+pub mod courier {
+    pub use car_adv_courier::courier::*;
+
+    pub mod main {
+        pub use crate::product::courier_runtime::SharedAdapter;
+        pub use car_adv_courier::courier::main::*;
+    }
+}
 pub mod engine;
 pub mod evidence;
 pub mod measure;
