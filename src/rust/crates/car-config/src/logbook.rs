@@ -369,9 +369,20 @@ impl Logbook {
     /// `doRollover`: the stream closed, the files moved down, the stream opened again. A file that cannot be moved now
     /// (a reader holds it) stops the rollover there, as an `os.rename` that raises stops Python's; the line is then
     /// written to the log as it is, past the cap, and the next one tries again.
-    fn rollover(&self, stream: &mut Option<File>) {
+    fn rollover(&self, stream: &mut Option<File>, adding: u64) {
+        use std::os::windows::fs::OpenOptionsExt;
         *stream = None;
-        let _ = self.move_down();
+        // A second roller needs read access too. Allow appends and the final rename,
+        // but no competing read handle until the whole backup chain has moved.
+        const SHARE_WRITE_DELETE: u32 = 2 | 4;
+        if let Ok(held) = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_WRITE_DELETE)
+            .open(&self.file)
+            && held.metadata().is_ok_and(|m| m.len() + adding >= MAX_BYTES)
+        {
+            let _ = self.move_down();
+        }
         *stream = append(&self.file);
     }
 
@@ -412,9 +423,9 @@ impl Logbook {
             *stream = append(&self.file);
         }
         let size = fs::metadata(&self.file).map_or(0, |found| found.len());
-        if Path::new(&self.file).is_file() && size + message.chars().count() as u64 + 1 >= MAX_BYTES
-        {
-            self.rollover(&mut stream);
+        let adding = message.chars().count() as u64 + 1;
+        if Path::new(&self.file).is_file() && size + adding >= MAX_BYTES {
+            self.rollover(&mut stream, adding);
         }
         if let Some(open) = stream.as_mut() {
             // The handler's text stream: every "\n" of the record and its terminator written as "\r\n".

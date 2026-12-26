@@ -160,6 +160,8 @@ impl AdvancedState {
         )?;
         if prune_every(connection.last_insert_rowid()) {
             prune(connection, at)?;
+        } else {
+            bound_journal(connection, at - EVENT_MAX_AGE)?;
         }
         Ok(())
     }
@@ -392,11 +394,6 @@ fn count_today(connection: &Connection, capability: &Value, code: &Value, now: f
 /// `_prune(connection, now)`: every bounded table, in one pass.
 pub fn prune(connection: &Connection, now: f64) -> Result<()> {
     let old = now - EVENT_MAX_AGE;
-    sql::exec(
-        connection,
-        "DELETE FROM journal WHERE at < ?",
-        &[float(old)],
-    )?;
     let watched = string(JournalCode::WouldHave.as_str());
     for row in sql::tuples(
         connection,
@@ -410,14 +407,7 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
             &[watched.clone(), row[0].clone(), int(WATCH_LIMIT)],
         )?;
     }
-    let excess = sql::number(connection, "SELECT count(*) FROM journal", &[])? - EVENT_LIMIT;
-    if excess > 0 {
-        sql::exec(
-            connection,
-            "DELETE FROM journal WHERE event_id IN (SELECT event_id FROM journal ORDER BY code IS ?, event_id LIMIT ?)",
-            &[watched.clone(), int(excess)],
-        )?;
-    }
+    bound_journal(connection, old)?;
     sql::exec(
         connection,
         "DELETE FROM sampler WHERE day < ?",
@@ -502,7 +492,6 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
         "at",
         now - SAMPLES_MAX_AGE,
         Some(SAMPLES_LIMIT),
-        "",
     )?;
     sql::exec(
         connection,
@@ -515,52 +504,50 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
         "read_at",
         now - TOKENS_MAX_AGE,
         None,
-        "",
     )?;
-    bound(
+    // Both hourly counters read these rows. A delayed delivery can be recent
+    // even when the notice was raised a week ago.
+    let hour = now - 3600.0;
+    sql::exec(
         connection,
-        "outbox",
-        "at",
-        now - OUTBOX_MAX_AGE,
-        Some(OUTBOX_LIMIT),
-        "state = 'waiting', ",
+        "DELETE FROM outbox WHERE at < ? AND NOT (state='sent' AND coalesce(finished_at, at) > ?)",
+        &[float(now - OUTBOX_MAX_AGE), float(hour)],
     )?;
+    let excess = sql::number(connection, "SELECT count(*) FROM outbox", &[])? - OUTBOX_LIMIT;
+    if excess > 0 {
+        sql::exec(
+            connection,
+            "DELETE FROM outbox WHERE rowid IN (SELECT rowid FROM outbox WHERE at <= ? \
+             AND NOT (state='sent' AND coalesce(finished_at, at) > ?) ORDER BY state='waiting', at, rowid LIMIT ?)",
+            &[float(hour), float(hour), int(excess)],
+        )?;
+    }
     bound(
         connection,
         "opens",
         "at",
         now - OPENS_MAX_AGE,
         Some(OPENS_LIMIT),
-        "",
     )?;
-    bound(
-        connection,
-        "restarts",
-        "at",
-        now - RESTARTS_MAX_AGE,
-        None,
-        "",
-    )?;
+    bound(connection, "restarts", "at", now - RESTARTS_MAX_AGE, None)?;
     bound(
         connection,
         "hook_claims",
         "at",
         now - HOOK_CLAIMS_MAX_AGE,
         None,
-        "",
     )?;
     super::small::prune_steers(connection, now, STEERS_MAX_AGE, STEERS_LIMIT)?;
     Ok(())
 }
 
-/// `_bound(connection, table, column, before, limit, first)`.
+/// `_bound(connection, table, column, before, limit)`.
 fn bound(
     connection: &Connection,
     table: &str,
     column: &str,
     before: f64,
     limit: Option<i64>,
-    first: &str,
 ) -> Result<()> {
     sql::exec(
         connection,
@@ -576,7 +563,7 @@ fn bound(
         sql::exec(
             connection,
             &format!(
-                "DELETE FROM {table} WHERE rowid IN (SELECT rowid FROM {table} ORDER BY {first}{column} LIMIT ?)"
+                "DELETE FROM {table} WHERE rowid IN (SELECT rowid FROM {table} ORDER BY {column} LIMIT ?)"
             ),
             &[int(excess)],
         )?;
@@ -605,6 +592,24 @@ pub fn prune_spend(connection: &Connection, schema: &str, now: f64) -> Result<()
                  WHERE at < ? ORDER BY spend_id LIMIT ?)"
             ),
             &[float(now - DAY), int(excess)],
+        )?;
+    }
+    Ok(())
+}
+
+/// Each write bounds the journal. Other tables keep their own prune schedule.
+fn bound_journal(connection: &Connection, old: f64) -> Result<()> {
+    sql::exec(
+        connection,
+        "DELETE FROM journal WHERE at < ?",
+        &[float(old)],
+    )?;
+    let excess = sql::number(connection, "SELECT count(*) FROM journal", &[])? - EVENT_LIMIT;
+    if excess > 0 {
+        sql::exec(
+            connection,
+            "DELETE FROM journal WHERE event_id IN (SELECT event_id FROM journal ORDER BY code IS ?, event_id LIMIT ?)",
+            &[string(JournalCode::WouldHave.as_str()), int(excess)],
         )?;
     }
     Ok(())

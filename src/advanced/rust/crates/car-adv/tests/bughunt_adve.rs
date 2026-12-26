@@ -962,6 +962,8 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
                     Value::Object(Map::new()),
                     Arc::new(Catalogs::new(String::new(), Box::new(|| "en".to_owned()))),
                 );
+                let writing = shared.clone();
+                let at_write = name == "steer-at-write";
                 let reading = shared.clone();
                 let (thread, client) = (Value::from(THREAD), Value::from(OTHER));
                 made.held
@@ -975,8 +977,18 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
                     )
                     .unwrap();
                 let world = steer::SteerWorld {
-                    steer: Arc::new(move |_, _, _, _| {
-                        count.fetch_add(1, Ordering::SeqCst);
+                    steer: Arc::new(move |_, _, _, guard| {
+                        if at_write {
+                            let off = format!(r#"{{"enabled":{{"{THREAD}":false}}}}"#);
+                            merged(&writing, "view", &off);
+                        }
+                        guard(&mut |permitted| {
+                            if permitted {
+                                count.fetch_add(1, Ordering::SeqCst);
+                            }
+                            Value::Null
+                        })
+                        .unwrap();
                         Ok("steered".to_owned())
                     }),
                     status: Arc::new(|_| Some("inProgress".to_owned())),
@@ -1010,6 +1022,7 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
     );
     // The conversation turned off while Codex's own state was read.
     assert_eq!(steers("steer-during", &|_, _| {}), 0);
+    assert_eq!(steers("steer-at-write", &|_, _| {}), 0);
 
     let opens = |name: &str, between: &dyn Fn(&Case, &Shared)| {
         let opened = Arc::new(AtomicUsize::new(0));

@@ -2076,6 +2076,14 @@ const OWN: i64 = 700;
 const SIGN_IN: &str = "00000000000abcde";
 impl Watcher {
     fn new(home: &Arc<Home>, store: &Arc<Mutex<car_store::Store>>, paused: bool) -> Watcher {
+        Self::with_pause(home, store, Arc::new(move |_| Some(paused)))
+    }
+
+    fn with_pause(
+        home: &Arc<Home>,
+        store: &Arc<Mutex<car_store::Store>>,
+        paused: car_adv::engine::push::Paused,
+    ) -> Watcher {
         use car_adv::capabilities::{Binding, Code};
         use car_adv::engine::push;
         use car_adv_store::state::scoped::Scoped;
@@ -2083,7 +2091,7 @@ impl Watcher {
         let count = started.clone();
         let mut code = push::PushNotices::new(
             home.0.paths.clone(),
-            Arc::new(move |_| Some(paused)),
+            paused,
             Arc::new(move |_, _| {
                 count.fetch_add(1, Ordering::Relaxed);
                 true
@@ -2280,4 +2288,117 @@ fn the_memory_guards_stop_waits_for_the_next_start() {
     ]);
     assert!(matches!(watcher.code.notice(&facts), Ok(Said::Defer)));
     assert_eq!(told(&home), [""; 0]);
+}
+
+#[test]
+fn a_temporarily_unreadable_pause_does_not_lose_the_previous_end() {
+    use car_adv_machine::vocabulary::CourierEvent::StoppedUnexpectedly;
+    let (home, store) = pushed("paused-unreadable", &[StoppedUnexpectedly]);
+    beat(&store, 600, NOW as f64 - 30.0);
+    let first = AtomicBool::new(true);
+    let mut watcher = Watcher::with_pause(
+        &home,
+        &store,
+        Arc::new(move |_| (!first.swap(false, Ordering::Relaxed)).then_some(false)),
+    );
+    watcher.tick();
+    assert!(told(&home).is_empty());
+    beat(&store, OWN, NOW as f64);
+    watcher.tick();
+    watcher.tick();
+    assert_eq!(told(&home), ["stopped_unexpectedly"]);
+}
+
+#[test]
+fn pruning_keeps_the_hour_of_deliveries_even_for_old_notices() {
+    let home = Home::new("sent-lately");
+    let now = home.clock();
+    assert_eq!(enqueue(&home, now - 3601.0), 1);
+    home.0
+        .writing(|db| {
+            db.execute_batch(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<500)
+            INSERT INTO outbox(channel,event,at,tries,state)
+            SELECT channel,event,at,tries,state FROM outbox,n",
+            )
+            .unwrap();
+            db.execute(
+                "UPDATE outbox SET state='sent', finished_at=? WHERE item_id=1",
+                [now],
+            )
+            .unwrap();
+            car_adv_store::state::journal::prune(db, now)
+        })
+        .unwrap();
+    assert_eq!(outbox::sent_lately(&home.0, now).unwrap(), 1);
+    assert_eq!(outbox::due(&home.0, now).unwrap().len(), 499);
+    home.0
+        .writing(|db| car_adv_store::state::journal::prune(db, now + 7.0 * 86400.0))
+        .unwrap();
+    assert!(told(&home).is_empty());
+}
+
+#[test]
+fn a_delayed_title_cannot_rename_the_new_telegram_chat() {
+    let home = Arc::new(Home::new("delayed-name"));
+    let vault = Arc::new(Vault::default());
+    let service = Service(|_: &http::Request| {
+        accepted(&format!(
+            r#"{{"ok":true,"result":[{{"update_id":10,"message":{{"date":{NOW},"chat":{{"id":42,"title":"Old group"}},"text":"/pause"}}}}]}}"#
+        ))
+    });
+    let tasks = Arc::new(Tasks::default());
+    let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), service);
+    let calls = AtomicU64::new(0);
+    let switched = vault.clone();
+    poller.clock = Arc::new(move || {
+        // After the offset and ownership checks, as stands asks about pairing.
+        if calls.fetch_add(1, Ordering::Relaxed) == 2 {
+            Secrets::new(home.registry(), switched.clone())
+                .write(PUSH, &"telegram_chat".into(), &"43".into())
+                .unwrap();
+        }
+        NOW as f64
+    });
+    poller.once(None).unwrap();
+    assert_eq!(vault.get("telegram_chat").as_deref(), Some("43"));
+    assert_eq!(vault.get("telegram_chat_name"), None);
+    assert!(!tasks.paused.load(Ordering::Relaxed));
+}
+
+#[test]
+fn the_advanced_journal_holds_both_bounds_between_prune_passes() {
+    let home = Home::new("journal");
+    let now = home.clock();
+    let null = &Value::Null;
+    home.0
+        .writing(|db| {
+            db.execute("DELETE FROM journal", []).unwrap();
+            db.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<5000)
+            INSERT INTO journal(at,code) SELECT ?, 'armed' FROM n",
+                [now],
+            )
+            .unwrap();
+            Ok(())
+        })
+        .unwrap();
+    for (at, expected) in [(now, 5000), (now + 91.0 * 86400.0, 1)] {
+        home.0
+            .note(
+                &"armed".into(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                &Value::Float(at),
+            )
+            .unwrap();
+        let db = rusqlite::Connection::open(&home.0.path).unwrap();
+        let count: i64 = db
+            .query_row("SELECT count(*) FROM journal", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, expected);
+    }
 }

@@ -86,6 +86,7 @@ pub struct World {
     pub failed: bool,
     pub listed: bool,
     pub settings_error: bool,
+    pub agent: bool,
     pub panic_in_listing: bool,
 }
 
@@ -552,6 +553,9 @@ impl Backend for World {
     }
     fn session_holder(&self) -> Value {
         self.note("session_holder");
+        if self.agent {
+            return Value::Array(vec![7.into(), Value::Float(17.5), "1.2.3".into()]);
+        }
         Value::Null
     }
     fn engine_version(&self) -> Value {

@@ -188,6 +188,10 @@ mod fix72 {
         store
             .set_enabled(true, 1_800_000_000.0)
             .expect("recovery on");
+        let thread = "0a1b2c3d-0006-7000-8000-000000000042";
+        store
+            .set_thread_enabled(thread, false, "gui", Some(1_800_000_001.0))
+            .unwrap();
         let file = folder.join("plugged.sqlite");
         let own = rusqlite::Connection::open(&file).expect("the plug's own connection");
         own.busy_timeout(Duration::from_millis(1500))
@@ -204,6 +208,8 @@ mod fix72 {
         let written = store
             .errand_guard(None, |permitted| {
                 assert!(permitted, "recovery is on");
+                assert!(!store.thread_enabled(thread).unwrap());
+                assert!(!store.connection().is_autocommit());
                 own.execute_batch("INSERT INTO t VALUES (1)")
                     .map_err(|error| error.to_string())
             })

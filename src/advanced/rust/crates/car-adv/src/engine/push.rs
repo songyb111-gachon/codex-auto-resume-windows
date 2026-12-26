@@ -164,6 +164,7 @@ pub struct PushNotices {
     pub paths: Paths,
     /// How the watcher before this one ended: asked once, at the first tick.
     pub before: Option<Before>,
+    pending_end: Option<Ended>,
     binding: Option<Binding>,
     paused: Paused,
     launch: Launch,
@@ -187,6 +188,7 @@ impl PushNotices {
         PushNotices {
             paths,
             before: None,
+            pending_end: None,
             binding: None,
             paused,
             launch,
@@ -195,13 +197,18 @@ impl PushNotices {
 
     /// The one message for the watcher `ended`, written once: a row of either event raised since it was last known says
     /// it was told, where a watcher ended again before its first heartbeat.
-    fn tell_ended(&self, scoped: &Scoped<'_>, ended: Ended) -> Result<(), crate::state::Error> {
+    fn tell_ended(&self, scoped: &Scoped<'_>, ended: Ended) -> Result<bool, crate::state::Error> {
         let (stopped, restarted) = (CourierEvent::StoppedUnexpectedly, CourierEvent::Restarted);
-        if !scoped.armed(&Value::from(CAPABILITY))
-            || (self.paused)(&self.paths) != Some(false)
-            || outbox::raised_since(scoped.state, &[stopped, restarted], ended.seen)?
-        {
-            return Ok(());
+        if !scoped.armed(&Value::from(CAPABILITY)) {
+            return Ok(true);
+        }
+        match (self.paused)(&self.paths) {
+            None => return Ok(false),
+            Some(true) => return Ok(true),
+            Some(false) => {}
+        }
+        if outbox::raised_since(scoped.state, &[stopped, restarted], ended.seen)? {
+            return Ok(true);
         }
         let again = || -> Result<bool, crate::state::Error> {
             let since = scoped.state.restarts_since(&Value::Float(ended.seen))?;
@@ -225,7 +232,7 @@ impl PushNotices {
                 break;
             }
         }
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -300,15 +307,19 @@ impl Code for PushNotices {
     }
 
     /// P8: the courier started where a row of the outbox waits (at most once a minute); at the first, a row for how the
-    /// watcher before this one ended. One that cannot be written costs that message and nothing else.
+    /// watcher before this one ended. Keep the previous heartbeat across a failed
+    /// read or write. By the next tick the current watcher may have replaced it.
     fn tick(&mut self, _view: &dyn View) -> Spoke {
-        let ended = self.before.take().and_then(|before| before(&self.paths));
+        if let Some(before) = self.before.take() {
+            self.pending_end = before(&self.paths);
+        }
         let Some(binding) = &self.binding else {
             return Ok(Said::Defer);
         };
+        let mut settled = false;
         let found = binding.with(|scoped| {
-            if let Some(ended) = ended {
-                let _ = self.tell_ended(scoped, ended);
+            if let Some(ended) = self.pending_end {
+                settled = self.tell_ended(scoped, ended).unwrap_or(false);
             }
             let now = scoped.now();
             match scoped.outbox().waiting(now) {
@@ -316,6 +327,9 @@ impl Code for PushNotices {
                 _ => None,
             }
         });
+        if settled {
+            self.pending_end = None;
+        }
         Ok(match found.flatten() {
             Some(now) => Said::Errand(Box::new(StartErrand {
                 paths: self.paths.clone(),

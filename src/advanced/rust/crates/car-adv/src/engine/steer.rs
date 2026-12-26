@@ -166,7 +166,11 @@ impl Look {
             &thread,
             sql::get(row, "words"),
             sql::get(row, "client_id"),
-            guards,
+            // The pipe may take time to connect. Check the conversation inside
+            // core's write transaction, immediately before handing over the line.
+            &mut |write| {
+                guards(&mut |permitted| write(permitted && enabled(view, &thread) == Some(true)))
+            },
         )
         .unwrap_or_else(|()| Stop::Unconfirmed.as_str().to_owned());
         let (state, why) = outcome(&said);
@@ -216,7 +220,7 @@ impl Look {
         if !(self.world.app_holds)(&thread) {
             return Ok(Some(SteerReason::NotHeld));
         }
-        // Again after those reads: this is the last look before core's guard, which does not ask it.
+        // Refuse before claiming where the change is already visible.
         Ok(off()?.then_some(SteerReason::ConversationOff))
     }
 }
