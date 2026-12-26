@@ -612,17 +612,18 @@ jobs:
 
   fast-check:
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
-    # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's sixteen simulated days on the watcher's
-    # own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
+    # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's twenty-four simulated days on the
+    # watcher's own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
     # events, the light drawn. The fourth part, everything done again and again, runs where it always did: its Rust half in
     # the `rust` job's cargo test, its window half in rust-core's suite. But for the advanced engine's events (repeat_engine):
     # they took 48 minutes of that job's 60 (runs 51671199256, 51673363186), files opened and closed more than anything
     # computed, so they run here since v0.6.29.
     # In three jobs since v0.6.29-beta.3: in one, sixteen days of each edition took 114 and 115 minutes, and twice more than
-    # the 120 it may take (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
-    # it but the rest of `actions`, once (tests/test_fastcheck_parts.py).
+    # 120 (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
+    # it but the rest of `actions`, once (tests/test_fastcheck_parts.py). Twenty-four days take the advanced edition about 48
+    # minutes, 22 more than sixteen (reckoned from run 51910954288): a day grows with the recoveries kept.
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:

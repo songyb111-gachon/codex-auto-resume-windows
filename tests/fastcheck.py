@@ -11,7 +11,7 @@ The parts, each with what it stands for in the 24-hour run:
               and the plants of test_repeat_check and test_repeat_window)
     actions   everything the app does again and again, done N, 2N and 4N times: the engine's events, the whole watcher's ticks and
               commands, the tray, the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
-    days      sixteen simulated days of the watcher on its own heap: every event answered, no second send, no file left or
+    days      twenty-four simulated days of the watcher on its own heap: every event answered, no second send, no file left or
               unbounded, what stays held from day 8 to day 16, committed pages at rest every six hours, two days of planted faults
     real      the real host and core together for nineteen minutes, the light drawn: a day's events (rustdiff/soak.py --short)
 

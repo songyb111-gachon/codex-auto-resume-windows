@@ -17,7 +17,7 @@ use car_policy::plug::Guarded;
 static RECORDING: meter::Recording = meter::Recording;
 
 #[test]
-fn sixteen_days_leave_what_eight_left() {
+fn twenty_four_days_leave_what_eight_left() {
     days::check(
         "standard",
         &|_, _, _| Arc::new(Guarded::null()),

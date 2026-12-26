@@ -6,8 +6,8 @@
 //!
 //! The day's events are tests/rustdiff/soak.py's DAY, one each hour, each judged as the soak judges it: a failure that
 //! is due has one continuation and ends recovered, and a conversation nothing is due on has none. At the end of days
-//! 1, 2, 4, 8 and 16 everything the process holds, has committed and has written to its home is read; what still grows
-//! from day 8 to day 16 is a growth, unless it is the named memory of a limit. Committed pages are sampled
+//! 1, 2, 4, 8 and 24 everything the process holds, has committed and has written to its home is read; what still grows
+//! from day 8 to day 24 is a growth, unless it is the named memory of a limit. Committed pages are sampled
 //! at rest every six hours. The busy reading before each rest shows how many pages the heap gave back.
 #![allow(dead_code)]
 
@@ -85,8 +85,10 @@ const QUIET: u64 = 300;
 /// One new block of so many is written down where a day's keepers are named.
 const SAMPLED: usize = 64;
 /// The days read, the last two of which are judged.
-const READ: [usize; 5] = [1, 2, 4, 8, 16];
+const READ: [usize; 5] = [1, 2, 4, 8, 24];
 const SAMPLES: usize = 4;
+/// Days whose committed pages are not judged: what a watcher takes up once, it has by then.
+const WARM: usize = 7;
 const REST: Duration = Duration::from_millis(500);
 
 // ------------------------------------------------------------------ the engine, as the loop drives it
@@ -716,7 +718,7 @@ fn committed() -> i64 {
         .unwrap_or(0)
 }
 
-/// What may grow, by name: the engine's own memories with a limit, whose entries a day adds and no sixteen days fill
+/// What may grow, by name: the engine's own memories with a limit, whose entries a day adds and no twenty-four days fill
 /// (each limit's own test fills it: repeat/events.rs BOUNDED). Any other of the sizes read may not grow at all.
 pub const CAPPED: [(&str, usize); 8] = [
     ("passed_known", 20_000),
@@ -1205,22 +1207,26 @@ const ANSWERED: [&str; 8] = [
 ///
 /// Compare daily minima after warm-up: pages returned even once that day
 /// were not tied up all day. A bad minimum can affect only
-/// eight of the 36 day-to-day slopes in days 8..16. Adding k bytes a day adds
+/// 16 of the 136 day-to-day slopes in days 8..24. Adding k bytes a day adds
 /// k to every slope. Two-day probes have only one pair of days, so compare
 /// the four matching times instead.
 ///
 /// Also charge a table that arrived once and stayed against the same budget
-/// over the whole interval. At each day boundary discard the highest reading
-/// before it and the lowest after it. Only a gap between the two remaining
-/// ranges counts. A single spike or dip cannot open such a gap on a flat heap.
+/// over the whole interval, or over eight days of a longer one: more days
+/// read must not let a larger table by. At each day boundary discard the
+/// highest reading before it and the lowest after it. Only a gap between the
+/// two remaining ranges counts. A single spike or dip cannot open such a gap
+/// on a flat heap.
 ///
-/// Sixteen days since v0.6.29, eight before: over days 4..8 one source scored 59,392 and 158,378 a day (GitHub,
-/// 2026-12-23) while the blocks and bytes it held were the same to the byte, because the pages at rest move by
-/// up to 1.9 MB within a day. The same limit over twice the days asks the same of the product and leaves that
-/// movement half its share of a slope, or less.
+/// Twenty-four days since v0.6.29-beta.4, sixteen and eight before: over days 4..8 one source scored 59,392 and 158,378
+/// a day (GitHub, 2026-12-23), over days 8..16 the sources of three days between 0 and 123,562 (to 2026-12-26), while
+/// what they held grew by the same 14,400 a day, because the pages at rest move by up to 1.9 MB within a day. Four runs
+/// of 37 to 48 days (committed_long.txt) say what is left once that movement is spread out: 23,000 to 39,000 a day,
+/// 15,000 of it recoveries kept. Over spans of 8 days 4 of their 111 windows passed the limit, of 12 days none of 95
+/// but one came to 89,656, of 16 days none of 79 passed 54,886. The limit is the one it always was.
 fn daily_growth(pages: &[i64]) -> i64 {
     assert!(pages.len() >= 2 * SAMPLES && pages.len().is_multiple_of(SAMPLES));
-    let first = (pages.len() / SAMPLES / 2).saturating_sub(1);
+    let first = (pages.len() / SAMPLES / 2).saturating_sub(1).min(WARM);
     let rested = &pages[first * SAMPLES..];
     let (days, _) = rested.as_chunks::<SAMPLES>();
     let lows: Vec<_> = days.iter().map(|day| *day.iter().min().unwrap()).collect();
@@ -1244,7 +1250,7 @@ fn daily_growth(pages: &[i64]) -> i64 {
         before.sort_unstable();
         after.sort_unstable();
         let step = after[1] - before[before.len() - 2];
-        grew = grew.max(step.div_euclid(span as i64));
+        grew = grew.max(step.div_euclid(span.min(8) as i64));
     }
     grew
 }
@@ -1262,7 +1268,7 @@ fn committed_growth(pages: &[i64], most: i64) -> Option<String> {
 
 #[test]
 fn steady_growth_and_a_late_table_survive_one_bad_reading() {
-    for days in [2, 8, 16] {
+    for days in [2, 8, 16, 24] {
         for rate in [0, 100_000, 100_001, 206_848, 226_304] {
             let mut samples: Vec<_> = (0..days * SAMPLES)
                 .map(|i| 2_000_000 + (i % SAMPLES) as i64 * 4096 + rate * (i / SAMPLES) as i64)
@@ -1286,6 +1292,34 @@ fn steady_growth_and_a_late_table_survive_one_bad_reading() {
             }
         }
     }
+}
+
+/// The four long runs: every twenty-four days in a row of them are under the limit, and are over it with 100,000 a day more.
+#[test]
+fn long_runs_pass_from_any_day_and_fail_with_a_leak() {
+    let mut read = 0;
+    for trace in include_str!("committed_long.txt").lines() {
+        let pages = trace.split_whitespace().skip(1);
+        let pages: Vec<i64> = pages.map(|v| v.parse::<i64>().unwrap() * 1024).collect();
+        assert_eq!(pages.len() % SAMPLES, 0);
+        for from in (0..=pages.len() - 24 * SAMPLES).step_by(SAMPLES) {
+            let window = &pages[from..from + 24 * SAMPLES];
+            let grew = daily_growth(window);
+            assert!(
+                grew <= 60_000,
+                "{trace:.12} from day {}: {grew}",
+                from / SAMPLES
+            );
+            let rising: Vec<_> = window
+                .iter()
+                .enumerate()
+                .map(|(i, page)| page + (i / SAMPLES) as i64 * 100_000)
+                .collect();
+            assert!(daily_growth(&rising) > 100_000);
+            read += 1;
+        }
+    }
+    assert!(read > 70, "{read}");
 }
 
 #[test]
@@ -1397,7 +1431,7 @@ fn fragmented() -> Vec<i64> {
     samples
 }
 
-/// The whole check for one edition, from a program of one test. It runs itself again on the host's own heap: sixteen days
+/// The whole check for one edition, from a program of one test. It runs itself again on the host's own heap: twenty-four days
 /// that are judged, and two with the faults planted, each of which must be named.
 pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     if crate::heap::mine().is_none() {
@@ -1431,7 +1465,7 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     }
     no_pc(edition);
     let faults = std::env::var("CAR_REPEAT_ONLY").as_deref() == Ok("faults");
-    let days = meter::asked("CAR_REPEAT_DAYS", if faults { 2 } else { 16 }) as usize;
+    let days = meter::asked("CAR_REPEAT_DAYS", if faults { 2 } else { 24 }) as usize;
     if faults {
         meter::plant("tick");
     }
