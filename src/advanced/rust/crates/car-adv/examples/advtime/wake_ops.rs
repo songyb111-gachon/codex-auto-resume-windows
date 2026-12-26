@@ -108,7 +108,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
         "wk" => Some(Ok(wk(case))),
         "ua" => Some(Ok(ua(case))),
         "ua.pace" => Some(
-            car_adv::engine::analytics::pace(
+            car_adv::control::analytics::rules::pace(
                 &list(get(case, "samples")),
                 get(case, "row"),
                 f64_of(get(case, "now")).unwrap_or(0.0),
@@ -116,7 +116,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
             .map_err(str::to_owned),
         ),
         "ua.route" => Some(Ok(Value::Str(
-            car_adv::engine::analytics::route(get(case, "verdict")).into(),
+            car_adv::control::analytics::rules::route(get(case, "verdict")).into(),
         ))),
         _ => None,
     }

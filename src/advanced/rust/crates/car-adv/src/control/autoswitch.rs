@@ -16,16 +16,17 @@ use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
+use super::context::Context;
 use super::kit::{field, int, is, object, text};
 use super::resets::{Result, refusal, standing, state};
 use crate::codex::authfile::{self, Fault};
-use crate::engine::autoswitch::{self as engine, best, seen};
 use crate::profiles::{self, DAMAGED, KEEP_SECONDS, LOCK_SECONDS, NEEDS_SIGN_IN, Profiles, READY};
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
+pub mod choice;
 mod commands;
+use choice::{best, seen};
 pub use commands::*;
 
 pub const CAPABILITY: &str = "account_auto_switch";
@@ -87,8 +88,8 @@ pub fn forget_reading(home: &Path) -> Option<Reading> {
     hold().reading.remove(home)
 }
 
-fn home_of(runtime: &Runtime) -> PathBuf {
-    PathBuf::from(&runtime.paths.home)
+fn home_of(runtime: &dyn Context) -> PathBuf {
+    PathBuf::from(&runtime.paths().home)
 }
 
 /// `_saved(runtime)`: the saved accounts of this installation.
@@ -110,7 +111,7 @@ fn profile_error(error: profiles::ProfileError) -> Error {
 
 /// Seat acctmask (#74): whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
 /// off where the state cannot be read.
-pub fn full_email(runtime: &Runtime) -> bool {
+pub fn full_email(runtime: &dyn Context) -> bool {
     state(runtime, "options")
         .and_then(|state| state.options(&text(CAPABILITY)))
         .ok()
@@ -121,12 +122,12 @@ pub fn full_email(runtime: &Runtime) -> bool {
 /// Seat acctmask (#74): the account card's address as the Dashboard shows it beside the saved accounts - the whole
 /// address where Show full email addresses is on, else its mask among the saved accounts' addresses
 /// (`accounts::masks`), so the card and its account's row read the same. Display only.
-pub fn shown_address(runtime: &Runtime, email: &Value) -> Value {
+pub fn shown_address(runtime: &dyn Context, email: &Value) -> Value {
     use crate::state::seam::accounts;
     if full_email(runtime) {
         return accounts::address(email).map_or(Value::Null, Value::Str);
     }
-    let mut emails = saved(&runtime.paths).emails();
+    let mut emails = saved(runtime.paths()).emails();
     emails.push(email.clone());
     accounts::masks(&emails)
         .pop()
@@ -135,14 +136,14 @@ pub fn shown_address(runtime: &Runtime, email: &Value) -> Value {
 }
 
 /// `_kept_standing(runtime)`.
-pub fn kept_standing(runtime: &Runtime) -> bool {
+pub fn kept_standing(runtime: &dyn Context) -> bool {
     STANDING
         .iter()
         .any(|capability| standing(runtime, capability))
 }
 
 /// `_codex_home(runtime)`.
-fn codex_home(runtime: &Runtime) -> Result<PathBuf> {
+fn codex_home(runtime: &dyn Context) -> Result<PathBuf> {
     super::resets::codex_home(runtime).map(PathBuf::from)
 }
 
@@ -189,7 +190,7 @@ fn or_none(read: impl FnOnce() -> Value) -> Value {
 
 /// `view(runtime, store=, codex_home=, usage=, now=)`: advanced-accounts, in every state.
 pub fn view(
-    runtime: &Runtime,
+    runtime: &dyn Context,
     store: Option<&Profiles>,
     usage: Option<Value>,
     now: Option<f64>,
@@ -198,7 +199,7 @@ pub fn view(
     let store = match store {
         Some(store) => store,
         None => {
-            made = saved(&runtime.paths);
+            made = saved(runtime.paths());
             &made
         }
     };
@@ -240,7 +241,7 @@ pub fn view(
         }
         (add_state, reading, switching)
     };
-    let offered = runtime.registry.get(CAPABILITY).is_some();
+    let offered = runtime.registry().get(CAPABILITY).is_some();
     let (switch_state, switch_mask, switch_id) = match switching {
         Some((word, mask, id)) => (text(&word), mask, id),
         None => (Value::Null, Value::Null, Value::Null),
@@ -285,7 +286,7 @@ pub fn view(
 }
 
 /// `_watcher_usage(runtime)`: the watcher's own last usage reading of the account signed in, or None.
-fn watcher_usage(runtime: &Runtime) -> Value {
+fn watcher_usage(runtime: &dyn Context) -> Value {
     or_none(
         || match super::resets::core(runtime).map(|store| store.watcher_status()) {
             Ok(Ok(Some(status))) => status.get("usage").cloned().unwrap_or(Value::Null),
@@ -349,7 +350,7 @@ pub fn in_use(rows: &[Map]) -> Value {
 /// `meters(runtime, store, reading, now, usage=)`: the card's rows with their meters, the next candidate and Read
 /// usage's state.
 pub fn meters(
-    runtime: &Runtime,
+    runtime: &dyn Context,
     store: &Profiles,
     reading: &Reading,
     now: f64,
@@ -481,11 +482,11 @@ pub fn meters(
 }
 
 /// `read(runtime, ...)`: advanced-accounts-read, Read usage.
-pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
+pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     if !kept_standing(runtime) {
         return Ok(refusal(Refusal::NotOn));
     }
-    let store = saved(&runtime.paths);
+    let store = saved(runtime.paths());
     let home = home_of(runtime);
     let now = now.unwrap_or_else(wall).trunc() as i64;
     {
@@ -530,7 +531,7 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
             },
         );
     }
-    let paths = runtime.paths.clone();
+    let paths = runtime.paths().clone();
     let world = crate::surfaces::world();
     let reading_home = home.clone();
     let handed = READ_ALL_OF.get().and_then(|hook| hook(&paths));

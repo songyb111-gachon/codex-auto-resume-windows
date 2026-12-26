@@ -2,7 +2,7 @@
 //! engine/chat's `handed`, `watched` and `paused_by_stop`, engine/resetmessage's `handed`, engine/analytics' `pace`,
 //! engine/wrapwords' `check_custom` and engine/usage's `acting` - against the tag's (tests/rustdiff/diffs_proxy4a_pure.py).
 
-use car_adv::engine::{analytics, chat, resetmessage, usage, wrapwords};
+use car_adv::engine::{chat, resetmessage, usage, wrapwords};
 use car_machine::json::Value;
 
 use crate::util::{Failure, arg};
@@ -53,7 +53,7 @@ pub fn run(op: &str, args: &[Value]) -> Result<Value, Failure> {
                 .map_err(raised),
             _ => Err(Failure::new("TypeError")),
         },
-        "proxy4a.analytics.pace" => analytics::pace(
+        "proxy4a.analytics.pace" => car_adv::control::analytics::rules::pace(
             &list_of(arg(args, 0)?)?,
             arg(args, 1)?,
             float_of(arg(args, 2)?)?,

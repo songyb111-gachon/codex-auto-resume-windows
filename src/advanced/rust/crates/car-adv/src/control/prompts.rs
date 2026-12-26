@@ -46,7 +46,7 @@ fn folder(runtime: &dyn Context) -> &Path {
     Path::new(&runtime.paths().advanced_dir)
 }
 
-/// `images.place(runtime.paths(), prompt, chosen)` - a test's replacement of it where the advanced proxy installed one.
+/// `images.place(runtime.paths, prompt, chosen)` - a test's replacement of it where the advanced proxy installed one.
 fn place(
     runtime: &dyn Context,
     prompt: &Value,

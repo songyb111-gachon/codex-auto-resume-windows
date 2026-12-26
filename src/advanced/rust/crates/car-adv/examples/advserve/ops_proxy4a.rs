@@ -425,7 +425,7 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // seat proxy4a2: `keepgoing.allowed(count, measured)` - its count, or `min(count, UNMEASURED_COUNT)`
         "proxy4a.keepgoing.allowed" => keepgoing_allowed(&nth(args, 0), &nth(args, 1)),
         // seat proxy4a2: `analytics.pace(samples, row, now)`
-        "proxy4a.analytics.pace" => car_adv::engine::analytics::pace(
+        "proxy4a.analytics.pace" => car_adv::control::analytics::rules::pace(
             &list(&nth(args, 0)),
             &nth(args, 1),
             time_of(&nth(args, 2))?,

@@ -682,14 +682,18 @@ fn function(method: &str, args: &[Value], asker: &Asker) -> Result<Value, Fault>
     let at = |index: usize| arg(args, index);
     let said = |index: usize| word(&at(index)).unwrap_or_default().to_owned();
     match method {
-        "fleet.alias_valid" => Ok(Value::Bool(fleet::alias_valid(&at(0)))),
+        "fleet.alias_valid" => Ok(Value::Bool(car_adv::control::fleet::peers::alias_valid(
+            &at(0),
+        ))),
         "fleet.clean" => {
             let stem = word(&at(1)).map(str::to_owned);
             fleet::clean(&at(0), stem.as_deref()).map_err(Fault::class)
         }
         "fleet.document" => fleet::document(&at(0), &at(1)).map_err(Fault::class),
-        "fleet.shown" => Ok(fleet::shown(&at(0), float(&at(1)))),
-        "fleet.waiting_word" => Ok(fleet::waiting_word(&at(0)).map_or(Value::Null, text)),
+        "fleet.shown" => Ok(car_adv::control::fleet::peers::shown(&at(0), float(&at(1)))),
+        "fleet.waiting_word" => {
+            Ok(car_adv::control::fleet::peers::waiting_word(&at(0)).map_or(Value::Null, text))
+        }
         "fleet.folder_problem" => {
             Ok(fleet::folder_problem_own(&at(0), &words(&at(1))).map_or(Value::Null, text))
         }

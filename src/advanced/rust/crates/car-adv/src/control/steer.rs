@@ -127,7 +127,7 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let home = codex_home(runtime);
     // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
-    // and the asker hands it the reference's own `inuse.home(runtime.paths())`, or says its raise (seat proxy5f3);
+    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
     // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
     let running = match crate::asked::ask(
         "control.steer.latest_status",

@@ -463,7 +463,7 @@ fn a_switch_whose_measurement_read_panics_is_refused_unmeasured() {
         "{asked:?}"
     );
     assert_eq!(
-        shared.enter(account::switching),
+        shared.enter(|runtime| account::switching(runtime)),
         None,
         "nothing was left waiting"
     );
@@ -477,7 +477,9 @@ fn a_restart_whose_count_panics_still_runs() {
     let (shared, _) = armed("count", NONE);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
     lock(&FAULTS).arm_clock = true;
@@ -490,7 +492,9 @@ fn a_restart_whose_count_panics_still_runs() {
         "{asked:?}"
     );
     assert_eq!(
-        settled(&shared, account::RESTARTING, account::restarting),
+        settled(&shared, account::RESTARTING, |runtime| account::restarting(
+            runtime
+        )),
         "restarted"
     );
 }
@@ -509,7 +513,12 @@ fn a_switch_whose_start_panics_is_failed() {
     let asked = shared.enter(|runtime| account::switch(runtime).expect("switch"));
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
-    assert_eq!(shared.enter(account::switching).as_deref(), Some("failed"));
+    assert_eq!(
+        shared
+            .enter(|runtime| account::switching(runtime))
+            .as_deref(),
+        Some("failed")
+    );
 }
 
 /// account.py:221-226: a start that raised - restarts.FAILED, STATE_UNAVAILABLE; nothing left restarting.
@@ -519,7 +528,9 @@ fn a_restart_whose_start_panics_is_failed() {
     let (shared, _) = armed("restartstart", NONE);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
     lock(&FAULTS).spawn = true;
@@ -527,7 +538,9 @@ fn a_restart_whose_start_panics_is_failed() {
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
     assert_eq!(
-        shared.enter(account::restarting).as_deref(),
+        shared
+            .enter(|runtime| account::restarting(runtime))
+            .as_deref(),
         Some(car_adv::codex::restart::FAILED)
     );
 }

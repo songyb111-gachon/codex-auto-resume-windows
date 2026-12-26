@@ -30,6 +30,7 @@ use super::wrapwords::{self, Ask, Words, num_eq};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
+use crate::control::meter::{FIVE_HOUR, WEEKLY, WINDOWS};
 use crate::state::scoped::Scoped;
 use crate::statement::Catalogs;
 
@@ -360,9 +361,6 @@ pub const WRAP_UP: &str = "usage_wrap_up";
 pub const PAUSE: &str = "usage_pause";
 pub const ANALYTICS: &str = "usage_analytics";
 pub const EVERY_CONVERSATION: &str = "every_conversation";
-pub const FIVE_HOUR: i64 = 300;
-pub const WEEKLY: i64 = 10080;
-pub const WINDOWS: [i64; 2] = [FIVE_HOUR, WEEKLY];
 pub const POLL_CHOICES: [i64; 7] = [5, 10, 15, 20, 30, 45, 60];
 pub const DEFAULT_POLL: i64 = 15;
 pub const PERCENTS: [i64; 14] = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 96, 97, 98, 99];

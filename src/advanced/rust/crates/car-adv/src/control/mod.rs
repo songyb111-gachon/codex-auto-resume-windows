@@ -16,6 +16,7 @@ pub mod follow;
 pub mod hookplugin;
 pub mod keepgoing;
 pub mod kit;
+pub mod meter;
 pub mod opencodex;
 pub mod powertasks;
 pub mod prompts;

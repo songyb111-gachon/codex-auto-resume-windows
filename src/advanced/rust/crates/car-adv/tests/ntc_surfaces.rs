@@ -354,7 +354,7 @@ fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
 
 #[test]
 fn the_analytics_route_reads_mtok_here_and_the_last_pass() {
-    use car_adv::engine::analytics::{ROUTE, route, route_here};
+    use car_adv::control::analytics::rules::{ROUTE, route, route_here};
     let failed_twice = || {
         let proof = car_adv::engine::localproof::LocalProof::new(Box::new(
             car_adv::engine::localproof::MemoryFile::default(),
@@ -492,7 +492,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         let proof = car_adv::engine::localproof::LocalProof::new(Box::new(
             car_adv::engine::localproof::MemoryFile::default(),
         ));
-        let route = car_adv::engine::analytics::ROUTE;
+        let route = car_adv::control::analytics::rules::ROUTE;
         proof.record_outcome(route, ENGINE, Outcome::Unknown, T0);
         proof.record_outcome(route, ENGINE, Outcome::Contradicted, T0 + 600.0);
         proof.proofs(T0 + 601.0)

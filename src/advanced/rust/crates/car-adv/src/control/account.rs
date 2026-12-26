@@ -8,13 +8,13 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use car_machine::json::{Map, Str, Value};
 
+use super::context::Context;
 use super::kit::{field, object, text};
 use super::resets::{Result, refusal, standing, verdict};
 use crate::codex::account::{
     self as codex_account, CANCELLED, FAILED, OUTCOMES, SIGNED_IN, TIMED_OUT,
 };
 use crate::codex::restart as restarts;
-use crate::runtime::Runtime;
 use crate::vocabulary::{ArmingState, Measurement, Refusal};
 
 pub const CAPABILITY: &str = codex_account::CAPABILITY;
@@ -95,27 +95,27 @@ fn held() -> std::sync::MutexGuard<'static, Held> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-fn home(runtime: &Runtime) -> String {
-    runtime.paths.home.clone()
+fn home(runtime: &dyn Context) -> String {
+    runtime.paths().home.clone()
 }
 
 /// `switching(runtime)`: WAITING while a switch waits, else the last one's outcome word, or None.
-pub fn switching(runtime: &Runtime) -> Option<String> {
+pub fn switching(runtime: &dyn Context) -> Option<String> {
     held().switches.get(&home(runtime)).cloned()
 }
 
 /// `restarting(runtime)`.
-pub fn restarting(runtime: &Runtime) -> Option<String> {
+pub fn restarting(runtime: &dyn Context) -> Option<String> {
     held().restarts.get(&home(runtime)).cloned()
 }
 
-fn armed(runtime: &Runtime) -> bool {
+fn armed(runtime: &dyn Context) -> bool {
     runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
 }
 
 /// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
 /// NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"), MALR not failed there ([`unmeasured`]).
-pub fn offered(runtime: &Runtime) -> bool {
+pub fn offered(runtime: &dyn Context) -> bool {
     // D15 (seat d15f): `try: ... except Exception: return False` - a panic is that raise.
     car_machine::caught::catch(|| {
         armed(runtime)
@@ -128,8 +128,8 @@ pub fn offered(runtime: &Runtime) -> bool {
 /// keeps local evidence (the product's), on a known engine where MALR neither passed nor failed (a FAIL made on another
 /// Codex no longer narrows, Q-B). The person starts it every time and its outcome is read back (the sign-in's read, the
 /// restart's [`NOT_FOLLOWED`]). False in v0.6.26's world and on an engine that cannot be told (AF6).
-pub fn unmeasured(runtime: &Runtime) -> bool {
-    use crate::engine::localproof::{Standing, standing};
+pub fn unmeasured(runtime: &dyn Context) -> bool {
+    use crate::assessment::{Standing, standing};
     let arming = runtime.arming();
     if !arming.keeps_local_proof() {
         return false;
@@ -146,7 +146,7 @@ pub fn unmeasured(runtime: &Runtime) -> bool {
 }
 
 /// `failed(runtime)`: MALR failed.
-pub fn failed(runtime: &Runtime) -> bool {
+pub fn failed(runtime: &dyn Context) -> bool {
     // D15 (seat d15f): `try: ... except Exception: return False`.
     car_machine::caught::catch(|| verdict(runtime, Measurement::Malr) == Some("fail"))
         .unwrap_or(false)
@@ -204,9 +204,9 @@ fn answered(read: &Value) -> bool {
 /// and its config) and it is younger than [`READ_KEPT_FOR`]. A sign-in or sign-out in Codex rewrites the sign-in file,
 /// so the card shows it at the next read, as v0.6.26's did; a read Codex did not answer is never kept, and a world that
 /// cannot say the stamp (the bare one) asks Codex every time. The switch and the restart read Codex themselves.
-pub fn card_read(runtime: &Runtime, now: std::time::Instant) -> Value {
+pub fn card_read(runtime: &dyn Context, now: std::time::Instant) -> Value {
     let world = crate::surfaces::world();
-    let paths = &runtime.paths;
+    let paths = runtime.paths();
     // D15: a stamp that panicked is one that cannot be told - the read asks Codex.
     let stamp = world
         .account_stamp
@@ -243,7 +243,7 @@ pub fn card_read(runtime: &Runtime, now: std::time::Instant) -> Value {
 }
 
 /// `view(runtime)`: advanced-account.
-pub fn view(runtime: &Runtime) -> Result<Value> {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     if !standing(runtime, CAPABILITY) {
         return Ok(refusal(Refusal::NotOn));
     }
@@ -310,7 +310,7 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     );
     found.insert(Str::new("busy"), Value::Array(Vec::new()));
     if button && restartable {
-        let busy = (world.restart_busy)(&runtime.paths);
+        let busy = (world.restart_busy)(runtime.paths());
         found.insert(
             Str::new("busy"),
             Value::Array(busy.into_iter().map(text).collect()),
@@ -320,9 +320,9 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
 }
 
 /// `_count(runtime, code)`: the journal's count, a failure costing nothing.
-fn count(shared: &std::sync::Weak<crate::runtime::Shared>, code: &str) {
+fn count(shared: &std::sync::Weak<dyn super::context::Owner>, code: &str) {
     if let Some(shared) = shared.upgrade() {
-        shared.enter(|runtime| {
+        shared.enter(&mut |runtime| {
             // D15 (seat d15f): `try: runtime.state.counted(...) except Exception: pass`.
             let _ = car_machine::caught::catch(|| {
                 super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[])
@@ -331,7 +331,7 @@ fn count(shared: &std::sync::Weak<crate::runtime::Shared>, code: &str) {
     }
 }
 
-fn not_offered(runtime: &Runtime) -> Value {
+fn not_offered(runtime: &dyn Context) -> Value {
     if !armed(runtime) {
         refusal(Refusal::NotOn)
     } else {
@@ -340,7 +340,7 @@ fn not_offered(runtime: &Runtime) -> Value {
 }
 
 /// `switch(runtime)`: advanced-account-switch.
-pub fn switch(runtime: &Runtime) -> Result<Value> {
+pub fn switch(runtime: &dyn Context) -> Result<Value> {
     if !offered(runtime) {
         return Ok(not_offered(runtime));
     }
@@ -357,10 +357,10 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         held.addresses.remove(&home);
         held.reads.remove(&home);
     }
-    let me = runtime.me.borrow().clone();
+    let me = runtime.owner();
     count(&me, "switch_asked");
     let world = crate::surfaces::world();
-    let paths = runtime.paths.clone();
+    let paths = runtime.paths().clone();
     let job_home = home.clone();
     let job_world = world.clone();
     let job = Box::new(move || {
@@ -405,7 +405,7 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
 }
 
 /// `restart(runtime, argument)`: advanced-account-restart.
-pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn restart(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let Some(Value::Bool(now)) = argument.get("now").cloned() else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
@@ -435,7 +435,7 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         }
     }
     let world = crate::surfaces::world();
-    if !(world.restart_busy)(&runtime.paths).is_empty() {
+    if !(world.restart_busy)(runtime.paths()).is_empty() {
         return Ok(refusal(Refusal::RestartBusy));
     }
     {
@@ -449,9 +449,9 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         }
         held.restarts.insert(home.clone(), RESTARTING.into());
     }
-    let me = runtime.me.borrow().clone();
+    let me = runtime.owner();
     count(&me, "restart_asked");
-    let paths = runtime.paths.clone();
+    let paths = runtime.paths().clone();
     let job_home = home.clone();
     let job_world = world.clone();
     let tried = verdict(runtime, Measurement::Malr) != Some("pass") && unmeasured(runtime);

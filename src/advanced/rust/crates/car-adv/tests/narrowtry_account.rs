@@ -404,7 +404,9 @@ fn switch_and_restart(case: &str, measured: Table, reads: Vec<Value>) -> (String
         Some(&Value::from("waiting")),
         "{switched:?}"
     );
-    let signed = wait(&shared, account::WAITING, account::switching);
+    let signed = wait(&shared, account::WAITING, |runtime| {
+        account::switching(runtime)
+    });
     let mut now = Map::new();
     now.insert(Str::from("now"), Value::Bool(true));
     let asked = shared.enter(|runtime| account::restart(runtime, &now).expect("restart"));
@@ -413,7 +415,9 @@ fn switch_and_restart(case: &str, measured: Table, reads: Vec<Value>) -> (String
         Some(&Value::from("restarting")),
         "{asked:?}"
     );
-    let restarted = wait(&shared, account::RESTARTING, account::restarting);
+    let restarted = wait(&shared, account::RESTARTING, |runtime| {
+        account::restarting(runtime)
+    });
     (signed, restarted, card(&shared))
 }
 

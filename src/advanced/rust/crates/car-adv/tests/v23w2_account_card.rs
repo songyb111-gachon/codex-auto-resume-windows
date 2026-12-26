@@ -370,7 +370,11 @@ fn the_card_asks_codex_again_only_when_its_answer_may_have_changed() {
     assert_eq!(reads(), 9);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     for _ in 0..500 {
-        if shared.enter(account::switching).as_deref() != Some(account::WAITING) {
+        if shared
+            .enter(|runtime| account::switching(runtime))
+            .as_deref()
+            != Some(account::WAITING)
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(10));

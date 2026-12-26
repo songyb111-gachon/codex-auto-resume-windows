@@ -11,3 +11,13 @@ The advanced proxy runs here (`tests/rustdiff/advproxy/ledger.py --run <files>`,
 The three live factories are `capabilities/{codexstart,sendnow,opencodex}`. Control keeps the WMI create (`codexstart::Create`), the send-now request and the button. The F6 construction site is `capabilities/codexstart.rs StartWithCodex::new` and stays the only advanced one beside the measuring hand. The words and limits a card and its engine share are defined beside the card, and the engine names them from there. The value helpers every card uses moved from resets to `control/kit.rs`, which lowers the pin of resets from 857 to 721.
 
 Tests: car-adv's library 166, f6_pins 1, rcnow_credit 14, rcnow_revision 2, narrowtry_credit 17, goaltry_surfaces 14, ntc_surfaces 6, r9_ledger 3, advserve 22. Proxy files send_now 13, chat 12 and keep_going 15 are green on both lanes. diffs_advmake, diffs_advplug and diffs_advsurface ran 8 tests in 318 s, 4 EQUAL, 19 INTENDED (GF3, NTC and goaldiag names only), 0 DIFFER and 0 STALE. Placement 8 with 294 modules, 663 paths and 44 item pairs. The ratchet's rows are unchanged.
+
+## 18. Accounts, analytics, fleet and power tasks
+
+The five cards take `Context`, which now also lends the plug's owner, the fleet's file calls and the capability's own reading of its tasks. The owner is `Weak<dyn Owner>`, taken from the same `runtime.me`. All the weak callback sites stay where they were: account's two counters, the switch's stamp and journal, and the arming's plug (`powertasks::Bound`). A card's job never holds the runtime.
+
+What a card and its engine share moved beside the card: `autoswitch/choice`, `analytics/rules`, `fleet/peers`, `powertasks/list` and the windows in `meter`. The live parts stay in the engine: the fleet's folder calls behind the typed `fleet::Files`, and `PowerAfterTasks` behind `powertasks::Stand`, whose error is the class it raised. Pins of engine/autoswitch, engine/fleet and engine/usage go down to 1001, 1473 and 1786.
+
+tests/r9_control.rs is new. One borrow meets another writer's row and a fault told after it began. A job after the plug let go finds nothing, and the home can be removed.
+
+Tests: library 166, acctmask_card 5, bughunt_adve 20, d15_account 9, d15_request 10, narrowtry_account 7, ntc_surfaces 6, ntr_account 7, r9_control 2, repeat_threads 1, v23w2_account_card 1 and advserve 22. diffs_advtime_analytics (both), diffs_advtime_fleet, diffs_advtime_power and diffs_advaccount_engines ran 14 tests in 1274 s, 661 EQUAL, 97 INTENDED (ADVE-1, ADVE-9, ADVE-10, NTC and NTC6 names), 0 DIFFER and 0 STALE. Proxy files fleet, account_restart, autoswitch_control, analytics and power_tasks are green on both lanes. Placement 8 with 299 modules, 673 paths and 44 item pairs. Ratchet rows unchanged.

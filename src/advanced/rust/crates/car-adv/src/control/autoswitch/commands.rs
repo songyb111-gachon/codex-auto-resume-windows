@@ -3,7 +3,7 @@
 use super::*;
 
 /// `add(runtime, start=, run=)`: advanced-accounts-add, Add an account.
-pub fn add(runtime: &Runtime) -> Result<Value> {
+pub fn add(runtime: &dyn Context) -> Result<Value> {
     if !kept_standing(runtime) {
         return Ok(refusal(Refusal::NotOn));
     }
@@ -15,7 +15,7 @@ pub fn add(runtime: &Runtime) -> Result<Value> {
         }
         held.adding.insert(home.clone(), WAITING.to_owned());
     }
-    let paths = runtime.paths.clone();
+    let paths = runtime.paths().clone();
     let world = crate::surfaces::world();
     let adding = home.clone();
     let job = Box::new(move || {
@@ -41,14 +41,14 @@ pub fn add(runtime: &Runtime) -> Result<Value> {
 }
 
 /// `save(runtime, store=, codex_home=, read_real=)`: advanced-accounts-save, Save the account in use.
-pub fn save(runtime: &Runtime) -> Result<Value> {
+pub fn save(runtime: &dyn Context) -> Result<Value> {
     if !kept_standing(runtime) {
         return Ok(refusal(Refusal::NotOn));
     }
-    let store = saved(&runtime.paths);
+    let store = saved(runtime.paths());
     let home = codex_home(runtime)?;
     let world = crate::surfaces::world();
-    let paths = runtime.paths.clone();
+    let paths = runtime.paths().clone();
     let read_real = move || (world.account_read)(&paths);
     let kept = crate::codex::swap::save_current(&store, &home, &read_real).map_err(fault)?;
     Ok(object(vec![
@@ -60,8 +60,8 @@ pub fn save(runtime: &Runtime) -> Result<Value> {
 
 /// `delete(runtime, argument, store=, codex_home=)`: advanced-accounts-delete, {"id": ...} or {"all": true}, in every
 /// state.
-pub fn delete(runtime: &Runtime, argument: &Value) -> Result<Value> {
-    let store = saved(&runtime.paths);
+pub fn delete(runtime: &dyn Context, argument: &Value) -> Result<Value> {
+    let store = saved(runtime.paths());
     let all = matches!(field(argument, "all"), Value::Bool(true));
     // D15 (seat d15f): `try: codex_home = _codex_home(runtime) except Exception: codex_home = None`.
     let codex = if all {
@@ -102,9 +102,9 @@ pub fn delete(runtime: &Runtime, argument: &Value) -> Result<Value> {
 }
 
 /// `_journal(runtime, word)`: one line of a person's switch, under the automatic switch - or under account_switch.
-fn journal(runtime: &Runtime, word: &str) {
+fn journal(runtime: &dyn Context, word: &str) {
     for capability in STANDING {
-        if runtime.registry.get(capability).is_none() {
+        if runtime.registry().get(capability).is_none() {
             continue;
         }
         // D15: each capability's `try: ... except Exception: pass`.
@@ -123,16 +123,16 @@ fn journal(runtime: &Runtime, word: &str) {
 }
 
 /// `switch(runtime, argument, ...)`: advanced-accounts-switch, Switch to this account.
-pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
+pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
     let profile_id = field(argument, "id");
     let Value::Str(profile_text) = &profile_id else {
         return Ok(refusal(Refusal::OptionInvalid));
     };
     let profile_text = profile_text.as_str().unwrap_or_default().to_owned();
-    if runtime.registry.get(CAPABILITY).is_none() {
+    if runtime.registry().get(CAPABILITY).is_none() {
         return Ok(refusal(Refusal::SwitchUnmeasured));
     }
-    let store = saved(&runtime.paths);
+    let store = saved(runtime.paths());
     let rows = store
         .view_shown(full_email(runtime))
         .map_err(profile_error)?;
@@ -154,7 +154,7 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         return Ok(refusal(Refusal::SignInNotFile));
     }
     let world = crate::surfaces::world();
-    if (world.accounts_busy)(&runtime.paths) {
+    if (world.accounts_busy)(runtime.paths()) {
         return Ok(refusal(Refusal::RestartBusy));
     }
     if (world.other_engine)() {
@@ -185,8 +185,8 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
             (SWITCHING.to_owned(), mask.clone(), profile_id.clone()),
         );
     }
-    let shared = runtime.me.borrow().clone();
-    let paths = runtime.paths.clone();
+    let shared = runtime.owner();
+    let paths = runtime.paths().clone();
     let switching_home = home.clone();
     let kept_mask = mask.clone();
     let kept_id = profile_id.clone();
@@ -200,14 +200,14 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         .and_then(std::result::Result::ok)
         .unwrap_or(crate::codex::swap::FAILED);
         let word = if outcome == crate::codex::swap::SWITCHED {
-            engine::MANUAL_SWITCHED
-        } else if engine::MANUAL_NOTHING.contains(&outcome) {
-            engine::MANUAL_NOT_DONE
+            choice::MANUAL_SWITCHED
+        } else if choice::MANUAL_NOTHING.contains(&outcome) {
+            choice::MANUAL_NOT_DONE
         } else {
-            engine::MANUAL_NOT_FINISHED
+            choice::MANUAL_NOT_FINISHED
         };
         if let Some(shared) = shared.upgrade() {
-            shared.enter(|runtime| {
+            shared.enter(&mut |runtime| {
                 // D15: the stamp's `try: ... except Exception: pass`.
                 let _ = car_machine::caught::catch(|| {
                     if outcome == crate::codex::swap::SWITCHED

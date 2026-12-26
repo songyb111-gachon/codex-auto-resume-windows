@@ -464,10 +464,10 @@ fn acctmask_full_email_is_off_by_default_round_trips_and_refuses_what_it_does_no
     let answer = set_full(&shared, Value::from(1));
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
     assert_eq!(full_value(&shared), Value::from(1));
-    assert!(shared.enter(car_adv::control::autoswitch::full_email));
+    assert!(shared.enter(|runtime| car_adv::control::autoswitch::full_email(runtime)));
     let answer = set_full(&shared, Value::from(2));
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
-    assert!(!shared.enter(car_adv::control::autoswitch::full_email));
+    assert!(!shared.enter(|runtime| car_adv::control::autoswitch::full_email(runtime)));
 }
 
 #[test]
@@ -515,7 +515,9 @@ fn acctmask_the_card_and_its_row_read_the_same_masked_or_whole() {
         Some(&Value::from("waiting")),
         "{switched:?}"
     );
-    wait(&shared, account::WAITING, account::switching);
+    wait(&shared, account::WAITING, |runtime| {
+        account::switching(runtime)
+    });
     *lock(&READS) = vec![account(SAVED[2])];
     let kept = card(&shared);
     assert_eq!(get(&kept, "restart"), Some(&Value::from("ask")), "{kept:?}");

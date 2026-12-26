@@ -110,15 +110,6 @@ pub(crate) fn word(text: &str) -> Value {
     Value::Str(text.into())
 }
 
-/// `value` as a float for a number (`int` or `float`, never a bool); None otherwise.
-pub(crate) fn number(value: &Value) -> Option<f64> {
-    match value {
-        Value::Int(number) => number.as_i64().map(|n| n as f64),
-        Value::Float(number) => Some(*number),
-        _ => None,
-    }
-}
-
 /// `dictionary.get(key)` of an object; None (Python's None) for anything else.
 pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     static NONE: Value = Value::Null;
@@ -130,6 +121,7 @@ pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
 
 pub use crate::codex::home::{CodexHome, install_codex_home};
 pub(crate) use crate::codex::home::{PlatformLinks, codex_home};
+pub(crate) use crate::control::meter::number;
 
 /// The lock of a shared value, whatever a thread that held it last did.
 pub(crate) fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

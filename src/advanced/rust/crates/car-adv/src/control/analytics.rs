@@ -9,16 +9,19 @@ use car_machine::json::{Int, Map, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_machine::pyval;
 
+use super::context::Context;
 use super::kit::{field, get, int, object, text};
+use super::meter::WINDOWS;
 use super::resets::{Result, codex_os, refusal, standing, state};
 use crate::codex::tokens;
 use crate::codex::turns::Turns;
-use crate::engine::analytics::{CAPABILITY, DAYS, DEFAULT_DAYS, MTOK, pace, route};
-use crate::engine::usage::WINDOWS;
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::vocabulary::{Measurement, OptionKey, Refusal, ReportRefusal};
 
+pub mod rules;
+use rules::{DAYS, DEFAULT_DAYS, MTOK, pace, route};
+
+pub const CAPABILITY: &str = "usage_analytics";
 pub const PROJECTS_LIMIT: usize = 50;
 pub const CONVERSATIONS_LIMIT: usize = 50;
 pub const COLUMNS: [&str; 8] = [
@@ -36,7 +39,7 @@ pub const NUMBERS: [&str; 5] = ["input", "cached", "output", "reasoning", "turns
 
 /// `_days(runtime, value)`: the days asked for, or the capability's own choice where none was asked; None for a wrong
 /// one.
-pub fn days_of(runtime: &Runtime, value: &Value) -> Option<i64> {
+pub fn days_of(runtime: &dyn Context, value: &Value) -> Option<i64> {
     let value = if matches!(value, Value::Null) {
         state(runtime, "options")
             .and_then(|state| state.options(&text(CAPABILITY)))
@@ -57,7 +60,7 @@ pub fn days_of(runtime: &Runtime, value: &Value) -> Option<i64> {
 }
 
 /// `_verdict(runtime)`.
-fn verdict(runtime: &Runtime) -> Value {
+fn verdict(runtime: &dyn Context) -> Value {
     match runtime.arming().verdict(MTOK) {
         Ok(Some(word)) => text(word),
         _ => Value::Null,
@@ -65,7 +68,7 @@ fn verdict(runtime: &Runtime) -> Value {
 }
 
 /// The token rows of the last `days` days up to today: a day after it - the clock was set back since - is none of them.
-fn token_days(runtime: &Runtime, now: f64, days: i64) -> Result<Vec<Map>> {
+fn token_days(runtime: &dyn Context, now: f64, days: i64) -> Result<Vec<Map>> {
     let clock = car_platform::localclock::Crt;
     let (first, today) = (first_day(&clock, now, days)?, first_day(&clock, now, 1)?);
     let rows = state(runtime, "token_days")?.token_days(&text(&first))?;
@@ -296,7 +299,7 @@ fn conversation(thread: &Value, lifetime: Value) -> Map {
 }
 
 /// `aggregate(runtime, days, now=)`: the card's numbers, and the homes read.
-pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<String>)> {
+pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec<String>)> {
     let measured = verdict(runtime);
     // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
     // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
@@ -304,16 +307,16 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
     // card's sentence (NARROW-TRY-DESIGN 2.6: "the narrower route, decided at runtime"); absent everywhere else.
     let (way, by_check) = match runtime.arming().local_standing(Measurement::Mtok) {
         Some(here) => {
-            let record = here.record(crate::engine::analytics::ROUTE);
+            let record = here.record(rules::ROUTE);
             let readable = here.seen.is_some();
             (
-                crate::engine::analytics::route_here(here.standing, record, readable),
-                crate::engine::analytics::decided_by_check(here.standing, record, readable),
+                rules::route_here(here.standing, record, readable),
+                rules::decided_by_check(here.standing, record, readable),
             )
         }
         None => (route(&measured), false),
     };
-    let homes = crate::engine::analytics::watched(&runtime.paths);
+    let homes = rules::watched(runtime.paths());
     let mut labels = Labels::new(&homes);
     let rows = if way == "per_day" {
         token_days(runtime, now, days)?
@@ -473,7 +476,7 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
 }
 
 /// `_paces(runtime, now)`: each five-hour and weekly window the meter last read, with its pace.
-fn paces(runtime: &Runtime, now: f64) -> Result<Vec<Value>> {
+fn paces(runtime: &dyn Context, now: f64) -> Result<Vec<Value>> {
     let read = (|| -> Result<_> {
         let rows = state(runtime, "meter")?.meter()?;
         let samples =
@@ -514,7 +517,7 @@ fn paces(runtime: &Runtime, now: f64) -> Result<Vec<Value>> {
 }
 
 /// `_behind(runtime, homes, now)`: whether more is left to read than one pass reads.
-fn behind(runtime: &Runtime, homes: &[String], now: f64) -> bool {
+fn behind(runtime: &dyn Context, homes: &[String], now: f64) -> bool {
     let read = || -> Option<bool> {
         let known = state(runtime, "token_files").ok()?.token_files().ok()?;
         let rollouts =
@@ -545,7 +548,7 @@ fn behind(runtime: &Runtime, homes: &[String], now: f64) -> bool {
 }
 
 /// `view(runtime, days=None)`: advanced-analytics.
-pub fn view(runtime: &Runtime, days: &Value) -> Result<Value> {
+pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
     let Some(days) = days_of(runtime, days) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };

@@ -23,7 +23,7 @@ enum Field {
 }
 
 /// `rows_of(runtime, days, now=)`: the CSV's rows after its header.
-fn rows_of(runtime: &Runtime, days: i64) -> Result<Vec<Vec<Field>>> {
+fn rows_of(runtime: &dyn Context, days: i64) -> Result<Vec<Vec<Field>>> {
     let now = runtime.now();
     let (found, _) = aggregate(runtime, days, now)?;
     let projects = match found.get("projects") {
@@ -185,7 +185,7 @@ pub fn save_whole(path: &std::path::Path, bytes: &[u8], replace: bool) -> std::i
 }
 
 /// `save_csv(runtime, argument)`: advanced-analytics-csv.
-pub fn save_csv(runtime: &Runtime, argument: &Map) -> Result<Value> {
+pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let days = days_of(runtime, argument.get("days").unwrap_or(&Value::Null));
     let path = argument.get("path").cloned().unwrap_or(Value::Null);
     let replace = argument

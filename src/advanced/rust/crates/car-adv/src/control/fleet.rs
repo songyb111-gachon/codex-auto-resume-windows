@@ -12,11 +12,26 @@ use std::time::{Duration, Instant};
 
 use car_machine::json::{Str, Value};
 
+use super::context::Context;
 use super::kit::{field, int, object, text};
 use super::resets::{Result, call, generation, refused_here, stale, standing};
-use crate::engine::fleet::{self, CAPABILITY, HELD, LATE, OK, UNSET};
-use crate::runtime::Runtime;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal, WordingKey};
+
+pub mod peers;
+use peers::{HELD, LATE, OK, UNSET, alias_valid, casefold};
+
+pub const CAPABILITY: &str = "fleet_view";
+/// The fleet's calls on this PC's files, the engine's (`runtime.fleet()`).
+pub trait Files: Send + Sync {
+    /// The homes a synced folder may not be inside of.
+    fn guarded(&self, paths: &car_config::Paths) -> Vec<String>;
+    /// `fleet.folder_problem(folder, guarded)`: why the folder cannot be used, or None.
+    fn folder_problem(&self, folder: &Value, guarded: &[String]) -> Option<&'static str>;
+    /// `fleet.read_seen(paths)`: what the last pass kept, or None.
+    fn read_seen(&self, paths: &car_config::Paths) -> Option<Value>;
+    fn forget_seen(&self, paths: &car_config::Paths);
+    fn remove_old_name(&self, folder: &str, alias: &str) -> bool;
+}
 
 /// `fleet.BOUND`: how long the save waits for the folder, in seconds.
 pub const BOUND: f64 = 5.0;
@@ -109,12 +124,12 @@ fn wording(words: &Value, key: WordingKey) -> Value {
 }
 
 /// `view(runtime, now=None)`: advanced-fleet.
-pub fn view(runtime: &Runtime) -> Result<Value> {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     view_at(runtime, None)
 }
 
 /// `view(runtime, now=now)`: advanced-fleet at the time a caller names (the runtime's clock where it names none).
-pub fn view_at(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
+pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     let read = || -> Result<(ArmingState, Value, Value)> {
         let state = runtime.states(true, &[]).state_of(CAPABILITY);
         let words = call(runtime, "wordings", &[text(CAPABILITY)], &[])?;
@@ -141,10 +156,7 @@ pub fn view_at(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
         Value::Object(map) => map,
         _ => unreachable!("an object"),
     };
-    if state != ArmingState::Armed
-        || !fleet::alias_valid(&alias)
-        || !car_machine::pyval::truthy(&folder)
-    {
+    if state != ArmingState::Armed || !alias_valid(&alias) || !car_machine::pyval::truthy(&folder) {
         return Ok(Value::Object(found));
     }
     let now = now.unwrap_or_else(|| runtime.now());
@@ -154,27 +166,28 @@ pub fn view_at(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
         &[text(CAPABILITY), text(OptionKey::FleetWaiting.as_str())],
         &[],
     )?;
-    let waiting = fleet::waiting_word(&stamp);
-    let seen = fleet::read_seen(&runtime.paths).unwrap_or_else(|| {
-        object(vec![
-            ("ignored", int(0)),
-            ("held", int(0)),
-            ("peers", Value::Array(Vec::new())),
-        ])
-    });
+    let waiting = peers::waiting_word(&stamp);
+    let seen = runtime
+        .fleet()
+        .read_seen(runtime.paths())
+        .unwrap_or_else(|| {
+            object(vec![
+                ("ignored", int(0)),
+                ("held", int(0)),
+                ("peers", Value::Array(Vec::new())),
+            ])
+        });
     let stand = waiting.unwrap_or(if car_machine::pyval::truthy(&field(&seen, "held")) {
         HELD
     } else {
         OK
     });
-    let mine = fleet::casefold(&crate::state::py::py_str(&alias));
+    let mine = casefold(&crate::state::py::py_str(&alias));
     let peers: Vec<Value> = match field(&seen, "peers") {
         Value::Array(items) => items
             .iter()
-            .filter(|each| {
-                fleet::casefold(&crate::state::py::py_str(&field(each, "alias"))) != mine
-            })
-            .map(|each| fleet::shown(each, now))
+            .filter(|each| casefold(&crate::state::py::py_str(&field(each, "alias"))) != mine)
+            .map(|each| peers::shown(each, now))
             .collect(),
         _ => Vec::new(),
     };
@@ -185,19 +198,19 @@ pub fn view_at(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
 }
 
 /// `save(runtime, alias, folder, generation)`: advanced-fleet-save.
-pub fn save(runtime: &Runtime, alias: &Value, folder: &Value, asked: &Value) -> Result<Value> {
+pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value) -> Result<Value> {
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
     if !standing(runtime, CAPABILITY) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let problem = if !fleet::alias_valid(alias) {
+    let problem = if !alias_valid(alias) {
         Some("alias")
     } else {
-        let guarded = fleet::installed().guarded(&runtime.paths);
-        let chosen = folder.clone();
-        bounded(move || fleet::folder_problem(&chosen, &guarded), None).unwrap_or(Some(LATE))
+        let guarded = runtime.fleet().guarded(runtime.paths());
+        let (chosen, files) = (folder.clone(), runtime.fleet());
+        bounded(move || files.folder_problem(&chosen, &guarded), None).unwrap_or(Some(LATE))
     };
     if let Some(problem) = problem {
         let mut found = match refused_here(Refusal::WordingInvalid, runtime) {
@@ -247,7 +260,7 @@ pub fn save(runtime: &Runtime, alias: &Value, folder: &Value, asked: &Value) -> 
             )?;
         }
         if !car_machine::pyval::eq(&was_folder, folder) {
-            fleet::forget_seen(&runtime.paths);
+            runtime.fleet().forget_seen(runtime.paths());
         }
         Ok((was_alias, was_folder))
     })();
@@ -261,13 +274,14 @@ pub fn save(runtime: &Runtime, alias: &Value, folder: &Value, asked: &Value) -> 
     if car_machine::pyval::truthy(&was_alias)
         && !car_machine::pyval::eq(&was_alias, alias)
         && car_machine::pyval::eq(&was_folder, folder)
-        && fleet::alias_valid(&was_alias)
+        && alias_valid(&was_alias)
     {
         let (folder, old) = (
             crate::state::py::py_str(folder),
             crate::state::py::py_str(&was_alias),
         );
-        let _ = bounded(move || fleet::remove_old_name(&folder, &old), None);
+        let files = runtime.fleet();
+        let _ = bounded(move || files.remove_old_name(&folder, &old), None);
     }
     view(runtime)
 }

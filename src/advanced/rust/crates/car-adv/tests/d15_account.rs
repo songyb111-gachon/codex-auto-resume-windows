@@ -417,7 +417,9 @@ fn a_sign_in_that_panics_is_recorded_failed() {
         "{asked:?}"
     );
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "failed"
     );
     let card = shared.enter(|runtime| account::view(runtime).expect("card"));
@@ -435,7 +437,9 @@ fn a_sign_in_that_panics_is_recorded_failed() {
         "{again:?}"
     );
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
 }
@@ -452,11 +456,15 @@ fn a_sign_in_read_that_panics_keeps_signed_in_with_no_account() {
     let (shared, _) = armed("signinread", passed(), faults);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
     assert_eq!(
-        shared.enter(account::restarting).as_deref(),
+        shared
+            .enter(|runtime| account::restarting(runtime))
+            .as_deref(),
         Some(account::ASK)
     );
     let card = shared.enter(|runtime| account::view(runtime).expect("card"));
@@ -471,7 +479,9 @@ fn a_restart_that_panics_is_recorded_failed() {
     let (shared, _) = armed("restart", passed(), Faults::default());
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
     lock(&FAULTS).restart = true;
@@ -483,7 +493,9 @@ fn a_restart_that_panics_is_recorded_failed() {
     );
     let failed = car_adv::codex::restart::FAILED;
     assert_eq!(
-        settled(&shared, account::RESTARTING, account::restarting),
+        settled(&shared, account::RESTARTING, |runtime| account::restarting(
+            runtime
+        )),
         failed
     );
     let card = shared.enter(|runtime| account::view(runtime).expect("card"));
@@ -502,13 +514,17 @@ fn a_restart_read_back_that_panics_stays_restarted() {
     let (shared, _) = armed("readback", Table::new(), Faults::default());
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(
-        settled(&shared, account::WAITING, account::switching),
+        settled(&shared, account::WAITING, |runtime| account::switching(
+            runtime
+        )),
         "signed_in"
     );
     lock(&FAULTS).read = true;
     restart_now(&shared);
     assert_eq!(
-        settled(&shared, account::RESTARTING, account::restarting),
+        settled(&shared, account::RESTARTING, |runtime| account::restarting(
+            runtime
+        )),
         "restarted"
     );
 }

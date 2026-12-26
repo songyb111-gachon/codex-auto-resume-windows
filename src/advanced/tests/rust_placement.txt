@@ -8,7 +8,7 @@ policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
 engine capabilities raised registry state::scoped
 engine capabilities::codexstart control::codexstart
-engine capabilities::live arming control::context registry state state::faults
+engine capabilities::live arming control control::context control::fleet control::powertasks registry state state::faults
 engine capabilities::opencodex control::opencodex
 engine capabilities::replaced
 engine capabilities::report policy registry report::flow report::seam vocabulary
@@ -44,10 +44,12 @@ codex compatdata measured pytime vocabulary
 codex compatdata_nu7_tests proof vocabulary
 machine contracts
 control control
-control control::account arming codex::account codex::kept codex::restart engine::localproof runtime vocabulary
-control control::analytics codex::tokens codex::turns engine::analytics engine::usage pytime runtime state state::journal vocabulary
+control control::account arming assessment codex::account codex::kept codex::restart vocabulary
+control control::analytics codex::tokens codex::turns pytime state state::journal vocabulary
 control control::analytics::csv
-control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap engine::autoswitch profiles runtime state state::seam::accounts state::session vocabulary
+control control::analytics::rules codex::home codex::tokens proof
+control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap profiles state state::seam::accounts state::session vocabulary
+control control::autoswitch::choice codex::authfile codex::swap profiles
 control control::autoswitch::commands codex::swap
 control control::chat codex::conversation codex::turns state vocabulary
 control control::codexstart
@@ -55,13 +57,16 @@ control control::context arming registry state state::faults
 control control::conversations codex::threads codex::turns state vocabulary
 control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials engine::push jsonx state state::py state::sql vocabulary
 control control::earlycheck state vocabulary
-control control::fleet engine::fleet runtime state::py vocabulary
+control control::fleet state::py vocabulary
+control control::fleet::peers codex::turns
 control control::follow state vocabulary
 control control::hookplugin hook::format
 control control::keepgoing state vocabulary
 control control::kit state state::freshness state::sql
+control control::meter
 control control::opencodex
-control control::powertasks codex::threads codex::turns engine::powertasks engine::supervise runtime state vocabulary
+control control::powertasks codex::threads codex::turns state vocabulary
+control control::powertasks::list
 control control::prompts images proof state state::prompts state::py vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
 control control::resets codex::home state state::calls state::freshness state::resets state::schema state::sql vocabulary
@@ -94,15 +99,15 @@ platform credentials contracts
 engine engine
 engine engine::account codex::account codex::authfile codex::live_profiles credentials registry state::errors state::py state::scoped state::seam state::session vocabulary
 engine engine::admitted state::scoped state::sql vocabulary
-engine engine::analytics codex::tokens state vocabulary
+engine engine::analytics codex::tokens control::analytics control::analytics::rules state vocabulary
 engine engine::analytics_ntc6_tests
-engine engine::analytics_ntc_tests
+engine engine::analytics_ntc_tests control::analytics::rules
 engine engine::anchor codex::credits codex::inuse registry state state::sql vocabulary
 engine engine::anchor::held
 engine engine::anchor::printed
 engine engine::anchor::stands
 engine engine::anchor::view
-engine engine::autoswitch codex::account codex::authfile codex::inuse codex::live_profiles codex::restart codex::swap profiles state::errors state::scoped state::session vocabulary
+engine engine::autoswitch codex::account codex::authfile codex::inuse codex::live_profiles codex::restart codex::swap control::autoswitch control::autoswitch::choice profiles state::errors state::scoped state::session vocabulary
 engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
@@ -116,7 +121,7 @@ engine engine::emptyreply codex::lineage codex::turns state::errors state::py st
 engine engine::everyconversation
 engine engine::fallback codex::headless state::scoped state::sql vocabulary
 engine engine::feed courier::launch courier::scoped state::py
-engine engine::fleet codex::turns vocabulary
+engine engine::fleet control::fleet control::fleet::peers control::powertasks::list vocabulary
 engine engine::fleet::retry_tests
 engine engine::fleet::scan_tests
 engine engine::foropen state::scoped state::sql vocabulary
@@ -136,7 +141,7 @@ engine engine::narrowlook measured
 engine engine::oncemore
 engine engine::opentarget state::scoped state::sql vocabulary
 engine engine::parallel state::sql vocabulary
-engine engine::powertasks codex::turns state::sql
+engine engine::powertasks codex::turns control::powertasks control::powertasks::list state::sql
 engine engine::promptqueue control::prompts control::resets images state::errors state::scoped state::sql vocabulary
 engine engine::push courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
 engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
@@ -149,10 +154,10 @@ engine engine::silent codex::headless
 engine engine::steer asked codex::ipc control::steer state::scoped state::sql vocabulary
 engine engine::stopkept
 engine engine::subagent codex::lineage state::errors state::scoped vocabulary
-engine engine::supervise codex::home state state::scoped state::sql win::stopflag
+engine engine::supervise codex::home control::meter state state::scoped state::sql win::stopflag
 engine engine::updatecheck vocabulary
 engine engine::updatecheck::versions
-engine engine::usage codex::credits codex::inuse codex::kept codex::live_profiles codex::session profiles state state::scoped state::session statement
+engine engine::usage codex::credits codex::inuse codex::kept codex::live_profiles codex::session control::meter profiles state state::scoped state::session statement
 engine engine::usage::reader codex::turns
 engine engine::usage::restart
 engine engine::usagestop codex::ipc

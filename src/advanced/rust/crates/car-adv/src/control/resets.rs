@@ -3,7 +3,7 @@
 //! shares with it at the tag (`_refused`, `_stale`, `_on`, `_standing`, `switched_off`).
 //!
 //! Each is the long-lived bridge's, the Dashboard's alone (`surfaces.rs`), against the generation the page read. A
-//! state method a test made raise (`runtime.faults()`, the advanced proxy's `patch.object`) raises here too ([`call`]).
+//! state method a test made raise (`runtime.faults`, the advanced proxy's `patch.object`) raises here too ([`call`]).
 
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -60,7 +60,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 // ------------------------------------------------------------------ what every card shares
 
-/// `runtime.state().<method>(*args, **kwargs)`, as the reference binds them (car-adv `state::calls`), raising where a
+/// `runtime.state.<method>(*args, **kwargs)`, as the reference binds them (car-adv `state::calls`), raising where a
 /// test made the method raise.
 pub fn call(
     runtime: &dyn Context,
@@ -107,7 +107,7 @@ pub fn refused_here(refusal: Refusal, runtime: &dyn Context) -> Value {
     refused(refusal.as_str(), Some(runtime))
 }
 
-/// `runtime.state().meta()["generation"]`.
+/// `runtime.state.meta()["generation"]`.
 pub fn generation(runtime: &dyn Context) -> Result<Value> {
     let meta = state(runtime, "meta")?.meta()?;
     Ok(get(&meta, "generation"))
@@ -137,7 +137,7 @@ pub fn standing(runtime: &dyn Context, capability: &str) -> bool {
     )
 }
 
-/// Core's state, opened for one read (`Store(runtime.paths().state_dir)`).
+/// Core's state, opened for one read (`Store(runtime.paths.state_dir)`).
 pub fn core(runtime: &dyn Context) -> Result<car_store::Store> {
     car_store::Store::open(
         std::path::Path::new(&runtime.paths().state_dir),
@@ -714,7 +714,7 @@ pub fn class_of(class: &str) -> &'static str {
     }
 }
 
-/// `inuse.home(runtime.paths())`: the Codex home the watcher told, else CODEX_HOME's; the reference's raise where none.
+/// `inuse.home(runtime.paths)`: the Codex home the watcher told, else CODEX_HOME's; the reference's raise where none.
 pub fn codex_home(runtime: &dyn Context) -> Result<String> {
     crate::codex::home::codex_home(runtime.paths())
         .map_err(|raised| Error::python(class_of(&raised.class), "no Codex home"))

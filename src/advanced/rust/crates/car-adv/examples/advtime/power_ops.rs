@@ -11,13 +11,17 @@ use crate::common::{error, get, list, lock, object, paths_of, text};
 pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
     let home = text(get(case, "home"));
     Some(Ok(match op {
-        "pt.valid" => Value::Bool(powertasks::valid(get(case, "document"))),
-        "pt.read" => powertasks::read(&paths_of(&home)).unwrap_or(Value::Null),
+        "pt.valid" => Value::Bool(car_adv::control::powertasks::list::valid(get(
+            case, "document",
+        ))),
+        "pt.read" => {
+            car_adv::control::powertasks::list::read(&paths_of(&home)).unwrap_or(Value::Null)
+        }
         "pt.write" => {
             let paths = paths_of(&home);
-            let done = powertasks::write(&paths, get(case, "document"));
+            let done = car_adv::control::powertasks::list::write(&paths, get(case, "document"));
             if matches!(get(case, "remove"), Value::Bool(true)) {
-                powertasks::remove(&paths);
+                car_adv::control::powertasks::list::remove(&paths);
             }
             Value::Bool(done)
         }

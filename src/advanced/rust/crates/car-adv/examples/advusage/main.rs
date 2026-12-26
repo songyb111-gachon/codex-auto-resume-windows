@@ -238,7 +238,7 @@ fn pure(
         "usage.order_problem" => {
             let windows: Vec<i64> = match arg(1) {
                 Value::Array(items) => items.iter().map(|item| num(item) as i64).collect(),
-                _ => usage::WINDOWS.to_vec(),
+                _ => car_adv::control::meter::WINDOWS.to_vec(),
             };
             let (refusal, warning) = usage::order_problem(&row_of(&arg(0)), &windows)?;
             Value::Array(vec![

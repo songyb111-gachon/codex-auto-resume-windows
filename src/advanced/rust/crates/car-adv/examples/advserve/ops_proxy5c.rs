@@ -1173,7 +1173,7 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
                 (arg(&parts, 0), arg(&parts, 1), arg(&parts, 2))
             })
             .collect();
-        return car_adv::engine::autoswitch::best(&candidates)
+        return car_adv::control::autoswitch::choice::best(&candidates)
             .map(|found| found.unwrap_or(Value::Null))
             .map_err(fault);
     }

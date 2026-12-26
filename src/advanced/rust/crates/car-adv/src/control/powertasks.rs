@@ -4,7 +4,8 @@
 //! `advanced-power-tasks` reads what the card shows: the person's own conversations whose latest turn runs now, with
 //! their names, and, while core's power action is armed for tasks, each task and how it stands.
 //! `advanced-power-tasks-arm` arms core's own power action (car-control's `Control`) for the conversations a person
-//! picked - once - and writes the list the capability answers from (`engine::powertasks`). Both the Dashboard's alone;
+//! picked - once - and writes the list the capability answers from ([`list`]).
+//! Both the Dashboard's alone;
 //! turning it off is core's, from anywhere. [`follow`] is what `Edges::power_tasks_follow` calls.
 
 use std::collections::BTreeSet;
@@ -18,16 +19,24 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Edition, Guarded, HookFailed, Plug, Point};
 use car_policy::settings::poweraction;
 
+use super::context::{Context, Owner};
 use super::kit::{field, int, is, is_bool, object, small, text, with};
 use super::resets::{
     Result, class_of, codex_home, codex_os, core, generation, on, refused_here, stale,
 };
 use crate::codex::threads::Threads;
 use crate::codex::turns::Turns;
-use crate::engine::powertasks::{self, CAPABILITY, PowerAfterTasks, TurnHistory};
-use crate::runtime::{Runtime, Shared};
 use crate::state::Error;
 use crate::vocabulary::Refusal;
+
+pub mod list;
+
+pub const CAPABILITY: &str = "power_after_tasks";
+
+/// Each task's end as the capability itself reads it (`PowerAfterTasks.stand`); `Err` is the class it raised.
+pub trait Stand {
+    fn stand(&mut self, document: &Value) -> std::result::Result<Vec<&'static str>, String>;
+}
 
 pub const LIMIT: i64 = 200;
 pub const ACTIONS: [&str; 3] = ["sleep", "hibernate", "shut_down"];
@@ -39,7 +48,7 @@ fn raised(class: &str) -> Error {
 }
 
 /// `_offered(runtime)`: [(thread id, name)] of the person's own conversations whose latest turn runs now, newest first.
-pub fn offered(runtime: &Runtime) -> Result<Vec<(String, String)>> {
+pub fn offered(runtime: &dyn Context) -> Result<Vec<(String, String)>> {
     let store = core(runtime)?;
     let off: BTreeSet<String> = store
         .disabled_threads()
@@ -105,25 +114,11 @@ fn failure(error: Failure) -> Error {
     }
 }
 
-/// `powertasks.make(paths)` as the card holds it: the capability's own reading of each task.
-pub fn code_of(paths: &Paths) -> PowerAfterTasks {
-    let reading = paths.clone();
-    let homes = paths.clone();
-    PowerAfterTasks::new(
-        paths.clone(),
-        Box::new(move || powertasks::core_records(&reading)),
-        Box::new(move || {
-            let home = crate::engine::supervise::codex_home(&homes)?;
-            Ok(Box::new(Turns::new(&home, codex_os())) as Box<dyn TurnHistory>)
-        }),
-    )
-}
-
 /// `view(runtime, code=None)`: advanced-power-tasks.
-pub fn view(runtime: &Runtime, code: Option<&mut PowerAfterTasks>) -> Result<Value> {
+pub fn view(runtime: &dyn Context, code: Option<&mut dyn Stand>) -> Result<Value> {
     let read = || -> std::result::Result<(Vec<(String, String)>, Value), ()> {
         let offered = offered(runtime).map_err(|_| ())?;
-        let armed = armed_of(&runtime.paths).map_err(|_| ())?;
+        let armed = armed_of(runtime.paths()).map_err(|_| ())?;
         Ok((offered, armed))
     };
     let Ok((offered, armed)) = read() else {
@@ -131,20 +126,18 @@ pub fn view(runtime: &Runtime, code: Option<&mut PowerAfterTasks>) -> Result<Val
     };
     let mut shown = Value::Null;
     if !matches!(armed, Value::Null)
-        && let Some(document) = powertasks::read(&runtime.paths)
+        && let Some(document) = list::read(runtime.paths())
         && field(&document, "nonce") == field(&armed, "nonce")
     {
         let mut made;
         let code = match code {
             Some(code) => code,
             None => {
-                made = code_of(&runtime.paths);
-                &mut made
+                made = runtime.power_tasks();
+                made.as_mut()
             }
         };
-        let ends = code
-            .stand(&document)
-            .map_err(|error| raised(&error.class))?;
+        let ends = code.stand(&document).map_err(|class| raised(&class))?;
         let tasks = match field(&document, "tasks") {
             Value::Array(tasks) => tasks,
             _ => Vec::new(),
@@ -194,7 +187,7 @@ fn shape_ok(
     let Value::Array(threads) = threads else {
         return false;
     };
-    if !(1..=powertasks::MOST).contains(&threads.len())
+    if !(1..=list::MOST).contains(&threads.len())
         || !threads
             .iter()
             .all(|thread| matches!(thread, Value::Str(_)) && ids::is_uuid(thread))
@@ -217,7 +210,7 @@ fn shape_ok(
 
 /// `_plug_of(runtime)`: this edition's plug as the arming is asked through - one whose runtime is this one, so core's
 /// check that a plug answers for tasks (P21's `wants`) reads the capability's state as this request does.
-struct Bound(Weak<Shared>);
+struct Bound(Weak<dyn Owner>);
 
 impl Plug for Bound {
     fn edition(&self) -> Edition {
@@ -228,7 +221,9 @@ impl Plug for Bound {
     }
     fn wants(&self, point: Point) -> std::result::Result<bool, HookFailed> {
         let shared = self.0.upgrade().ok_or(HookFailed)?;
-        Ok(shared.enter(|runtime| runtime.wants(point)))
+        let mut wanted = false;
+        shared.enter(&mut |runtime| wanted = runtime.wants(point));
+        Ok(wanted)
     }
 }
 
@@ -277,7 +272,7 @@ pub struct ArmRequest<'a> {
 /// `arm(runtime, threads, action, grace_minutes, failed, interrupted, generation, turns=None)`:
 /// advanced-power-tasks-arm.
 pub fn arm(
-    runtime: &Runtime,
+    runtime: &dyn Context,
     request: &ArmRequest<'_>,
     turns: Option<&mut dyn Latest>,
 ) -> Result<Value> {
@@ -341,8 +336,8 @@ pub fn arm(
         Ok(None) => return Ok(refused_here(Refusal::NoTurnRunning, runtime)),
         Err(()) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    let me = runtime.me.borrow().clone();
-    let layer = layer(&runtime.paths, Guarded::new(Box::new(Bound(me))));
+    let me = runtime.owner();
+    let layer = layer(runtime.paths(), Guarded::new(Box::new(Bound(me))));
     let choice = object(vec![
         ("action", action.clone()),
         ("after", text("any_end")),
@@ -357,10 +352,10 @@ pub fn arm(
         }
         Err(Failure::Other(class)) => return Err(raised(&class)),
     }
-    let armed = armed_of(&runtime.paths).map_err(failure)?;
+    let armed = armed_of(runtime.paths()).map_err(failure)?;
     let present = !matches!(armed, Value::Null);
     let mut document = Map::new();
-    document.insert(Str::new("format"), text(powertasks::FORMAT));
+    document.insert(Str::new("format"), text(list::FORMAT));
     document.insert(
         Str::new("nonce"),
         if present {
@@ -380,14 +375,14 @@ pub fn arm(
     document.insert(Str::new("failed"), failed.clone());
     document.insert(Str::new("interrupted"), interrupted.clone());
     document.insert(Str::new("tasks"), Value::Array(tasks));
-    if !present || !powertasks::write(&runtime.paths, &Value::Object(document)) {
+    if !present || !list::write(runtime.paths(), &Value::Object(document)) {
         disarm(&layer)?;
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     }
     // Turned off while this armed (v0.6.23 audit seatA:B-M8): an arming for tasks never outlives its capability.
     if !on(runtime, CAPABILITY) {
         disarm(&layer)?;
-        powertasks::remove(&runtime.paths);
+        list::remove(runtime.paths());
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     view(runtime, None)
@@ -410,6 +405,6 @@ pub fn follow(paths: &Paths, armed: bool) {
         {
             return;
         }
-        powertasks::remove(paths);
+        list::remove(paths);
     }));
 }
