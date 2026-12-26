@@ -9,14 +9,15 @@
 use std::path::{Path, PathBuf};
 
 use car_adv::capabilities::{Code, Raised};
-use car_adv::codex::account::{self, Opener, Session};
-use car_adv::codex::authfile::Fault;
-use car_adv::codex::swap;
 use car_adv::engine::analytics::UsageAnalytics;
 use car_adv::engine::supervise::{CrashRestart, Flag};
 use car_adv::engine::updatecheck::IdleUpdateCheck;
 use car_adv::engine::wake::{Timer, WakeForReset};
 use car_adv::engine::{account as watch, autoswitch, fleet};
+use car_adv_codex::codex::account;
+use car_adv_codex::codex::account::{Opener, Session};
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::swap;
 use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
@@ -430,7 +431,7 @@ fn clock() -> f64 {
 impl autoswitch::Worldly for NoSwap {
     fn world(&self) -> swap::World<'_> {
         swap::World {
-            tokens: &car_adv::credentials::SystemTokens,
+            tokens: &car_adv_platform::credentials::SystemTokens,
             private: &private,
             pause: &pause,
             inventory: &inventory,
@@ -698,14 +699,16 @@ mod tests {
         let mut events = NoEvents;
         assert!(events.create_event(true, false, "Local\\x").is_err());
         assert!(events.open_event(0x0010_0000, false, "Local\\x").is_err());
-        let mut stop =
-            car_adv::win::stopflag::StopFlag::named("Local\\x".to_owned(), Box::new(NoEvents));
+        let mut stop = car_adv_platform::win::stopflag::StopFlag::named(
+            "Local\\x".to_owned(),
+            Box::new(NoEvents),
+        );
         assert!(!stop.hold());
         assert!(!stop.signalled());
         assert!(!stop.wait(0.0));
         // car-adv's own WakeTimer over them sets nothing and is allowed nothing
         let mut wake =
-            car_adv::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
+            car_adv_platform::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
         assert!(!wake.set(1.0));
         assert!(!wake.allowed());
         assert!(wake.due.is_none());

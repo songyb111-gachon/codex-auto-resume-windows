@@ -7,15 +7,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::control::account;
-use car_adv::engine::localproof::Proofs;
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_control::control::account;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::Proofs;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -129,7 +129,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -172,11 +172,12 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 }
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -348,7 +349,7 @@ fn account(email: &str) -> Value {
 fn scripted() {
     static INSTALLED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     INSTALLED.get_or_init(|| {
-        let mut world = car_adv::surfaces::World::bare();
+        let mut world = car_adv_control::surfaces::World::bare();
         world.account_read = Arc::new(|_| {
             let mut reads = lock(&READS);
             if reads.len() > 1 {
@@ -357,10 +358,13 @@ fn scripted() {
                 reads.first().cloned().unwrap_or(Value::Null)
             }
         });
-        world.account_switch = Arc::new(|_| car_adv::codex::account::SIGNED_IN);
+        world.account_switch = Arc::new(|_| car_adv_codex::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| Vec::new());
-        world.restart_run = Arc::new(|_| (car_adv::codex::restart::RESTARTED, None));
-        assert!(car_adv::surfaces::install_world(world), "installed once");
+        world.restart_run = Arc::new(|_| (car_adv_codex::codex::restart::RESTARTED, None));
+        assert!(
+            car_adv_control::surfaces::install_world(world),
+            "installed once"
+        );
     });
 }
 

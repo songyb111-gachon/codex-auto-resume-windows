@@ -8,12 +8,13 @@
 //!
 //! Pure: no home, no state, no Codex. Run: `cargo test --locked -p car-adv --test rcnow_revision` (in src/advanced/rust).
 
-use car_adv::arming::{Standing, standing};
-use car_adv::autocheck::Results;
-use car_adv::measured::Table;
-use car_adv::registry::{self, BETA_REVISIONS};
-use car_adv::seam::ArmRow;
-use car_adv::vocabulary::{Actor, ArmingState, OffReason};
+use car_adv_codex::autocheck::Results;
+use car_adv_machine::vocabulary::{Actor, ArmingState, OffReason};
+use car_adv_policy::arming::{Standing, standing};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry;
+use car_adv_policy::registry::BETA_REVISIONS;
+use car_adv_policy::seam::ArmRow;
 use car_machine::json::{Map, Value};
 
 const ENGINE: &str = "0.170.0";
@@ -104,7 +105,7 @@ fn a_stored_row_of_revision_one_comes_back_statement_changed() {
     let compat = definition.compat.clone().expect("usage_probe");
     let measured: Table = Table::new();
     let checked = Results::new();
-    let policy = car_adv::policy::none();
+    let policy = car_adv_policy::policy::none();
     let old: Standing = standing(
         &definition,
         Some(&row(1)),

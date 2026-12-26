@@ -4,9 +4,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use car_adv::autocheck::{self, Answer, AskError, Clock, TendError, World, WriteError};
-use car_adv::jsonx::object;
 use car_adv::product;
+use car_adv_codex::autocheck;
+use car_adv_codex::autocheck::{Answer, AskError, Clock, TendError, World, WriteError};
+use car_adv_machine::jsonx::object;
 use car_codex::system::System;
 use car_machine::json::{Map, Value};
 

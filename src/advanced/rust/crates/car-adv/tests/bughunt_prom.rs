@@ -4,7 +4,7 @@ mod gil;
 
 use std::sync::{Arc, Mutex};
 
-use car_adv::state::AdvancedState;
+use car_adv_store::state::AdvancedState;
 use car_machine::json::Value;
 
 // The repeat fixture is shared by both editions. Exercise core with the null plug.
@@ -103,7 +103,7 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     use car_adv::capabilities::Said;
     use car_adv::engine::supervise::{Bound, Direct};
     use car_adv::engine::updatecheck::{CAPABILITY, IdleUpdateCheck, script_of};
-    use car_adv::state::scoped::Scoped;
+    use car_adv_store::state::scoped::Scoped;
     use car_policy::plug::{ReadFailed, View};
     use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -144,7 +144,7 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     let clock = now.clone();
     let state = AdvancedState::new(
         paths.clone(),
-        Arc::new(car_adv::registry::shipped(false).unwrap()),
+        Arc::new(car_adv_policy::registry::shipped(false).unwrap()),
         Box::new(move || clock.load(Ordering::SeqCst) as f64),
         Arc::new(gil::Counter(Mutex::new(0))),
     );

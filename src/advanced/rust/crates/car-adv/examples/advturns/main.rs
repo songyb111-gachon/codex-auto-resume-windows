@@ -11,16 +11,16 @@ mod world;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
 use car_adv::capabilities::{Code, Said};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::AutoResult;
-use car_adv::vocabulary::Verdict;
-use car_adv::vocabulary::{Measurement, OptionKey};
+use car_adv_machine::vocabulary::AutoResult;
+use car_adv_machine::vocabulary::Verdict;
+use car_adv_machine::vocabulary::{Measurement, OptionKey};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Point, ReadFailed, View};
 
@@ -112,7 +112,7 @@ impl car_config::Links for NoLinks {
 /// `secrets.token_hex` as one counter, as the reference's side replaces it.
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         *held += 1;
@@ -221,14 +221,14 @@ fn main() {
         .as_text()
         .expect("catalogs")
         .to_owned();
-    let every: Vec<CapabilityDef> = car_adv::registry::definitions()
+    let every: Vec<CapabilityDef> = car_adv_policy::registry::definitions()
         .into_iter()
         .chain(
-            car_adv::registry::waiting()
+            car_adv_policy::registry::waiting()
                 .into_iter()
                 .map(|(definition, _)| definition),
         )
-        .chain(car_adv::registry::installed_only())
+        .chain(car_adv_policy::registry::installed_only())
         .collect();
     let mut definitions: Vec<CapabilityDef> = Vec::new();
     if let Value::Array(items) = get(&scenario, "capabilities") {
@@ -321,7 +321,7 @@ fn main() {
         Options {
             registry: registry.clone(),
             clock: Arc::new(move || *clock.lock().unwrap_or_else(PoisonError::into_inner)),
-            policy: Arc::new(|| Ok(car_adv::policy::none())),
+            policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
             view: Some(Arc::new(move || Ok(view_json.clone()))),
             measured: Some(Arc::new(move || Ok(table.clone()))),
             live: None,
@@ -548,7 +548,8 @@ fn main() {
                 .map_err(|raise| raise.0.to_owned()),
             "states" => {
                 let found = runtime.states(car_machine::pyval::truthy(&arg(0)), &[]);
-                let mut pairs: Vec<(String, car_adv::vocabulary::ArmingState)> = found.0.clone();
+                let mut pairs: Vec<(String, car_adv_machine::vocabulary::ArmingState)> =
+                    found.0.clone();
                 pairs.sort_by(|a, b| a.0.cmp(&b.0));
                 let mut map = Map::new();
                 for (capability, state) in pairs {

@@ -8,7 +8,7 @@ use car_policy::plug::Alternative;
 
 use super::{Binding, Code, Raised, Said, Spoke};
 use crate::control::kit::{among, field};
-use crate::control::sendnow::fresh;
+use crate::state::freshness::fresh;
 
 /// `SendNow(paths)`: the capability's code, its hook at P7.
 pub struct SendNow {

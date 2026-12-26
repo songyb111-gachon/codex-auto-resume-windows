@@ -11,17 +11,17 @@ use crate::common::{error, get, list, lock, object, paths_of, text};
 pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
     let home = text(get(case, "home"));
     Some(Ok(match op {
-        "pt.valid" => Value::Bool(car_adv::control::powertasks::list::valid(get(
+        "pt.valid" => Value::Bool(car_adv_control::control::powertasks::list::valid(get(
             case, "document",
         ))),
-        "pt.read" => {
-            car_adv::control::powertasks::list::read(&paths_of(&home)).unwrap_or(Value::Null)
-        }
+        "pt.read" => car_adv_control::control::powertasks::list::read(&paths_of(&home))
+            .unwrap_or(Value::Null),
         "pt.write" => {
             let paths = paths_of(&home);
-            let done = car_adv::control::powertasks::list::write(&paths, get(case, "document"));
+            let done =
+                car_adv_control::control::powertasks::list::write(&paths, get(case, "document"));
             if matches!(get(case, "remove"), Value::Bool(true)) {
-                car_adv::control::powertasks::list::remove(&paths);
+                car_adv_control::control::powertasks::list::remove(&paths);
             }
             Value::Bool(done)
         }
@@ -137,8 +137,8 @@ impl TurnHistory for History {
             "status",
             &format!(
                 "{}|{}",
-                car_adv::state::py::py_str(thread),
-                car_adv::state::py::py_str(turn)
+                car_adv_store::state::py::py_str(thread),
+                car_adv_store::state::py::py_str(turn)
             ),
         )
     }
@@ -150,6 +150,6 @@ impl TurnHistory for History {
             Value::Str("latest".into()),
             thread.clone(),
         ]));
-        self.found("latest", &car_adv::state::py::py_str(thread))
+        self.found("latest", &car_adv_store::state::py::py_str(thread))
     }
 }

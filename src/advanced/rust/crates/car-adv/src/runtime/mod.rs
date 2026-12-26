@@ -93,7 +93,7 @@ pub fn tended(capability: &str) -> bool {
         || capability == "account_auto_switch"
 }
 
-pub use crate::registry::sending;
+use crate::registry::sending;
 
 /// `VOUCHED_BY`: the points whose answer carries the send a VERIFIED_RESET at known_failure was answered for.
 pub fn vouched_by(point: Point) -> bool {
@@ -124,8 +124,8 @@ pub(crate) fn caught<T>(result: Result<T, StateError>) -> Py<Option<T>> {
     }
 }
 
-pub use car_adv_machine::Gil;
-pub(crate) use car_adv_machine::outside_the_gil;
+use car_adv_machine::Gil;
+use car_adv_machine::outside_the_gil;
 
 // ------------------------------------------------------------------ the runtime
 
@@ -192,7 +192,7 @@ pub struct Runtime {
     faulted: faults::Faulted<Arc<AdvancedState>>,
     pub state: Arc<AdvancedState>,
     /// What a test made a state method raise (the advanced proxy's `patch.object`).
-    pub faults: Arc<faults::Faults>,
+    pub faults: Arc<crate::state::faults::Faults>,
     pub registry: Arc<Registry>,
     catalogs: Catalogs,
     edges: Box<dyn Edges + Send + Sync>,
@@ -250,7 +250,7 @@ impl Shared {
             Box::new(move || state_clock()),
             options.tokens.clone(),
         ));
-        let faults = Arc::new(faults::Faults::default());
+        let faults = Arc::new(crate::state::faults::Faults::default());
         let shared = Arc::new(Shared {
             gil: Gil::default(),
             runtime: Runtime {

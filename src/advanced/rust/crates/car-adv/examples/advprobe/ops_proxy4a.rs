@@ -53,7 +53,7 @@ pub fn run(op: &str, args: &[Value]) -> Result<Value, Failure> {
                 .map_err(raised),
             _ => Err(Failure::new("TypeError")),
         },
-        "proxy4a.analytics.pace" => car_adv::control::analytics::rules::pace(
+        "proxy4a.analytics.pace" => car_adv_control::control::analytics::rules::pace(
             &list_of(arg(args, 0)?)?,
             arg(args, 1)?,
             float_of(arg(args, 2)?)?,
@@ -61,14 +61,14 @@ pub fn run(op: &str, args: &[Value]) -> Result<Value, Failure> {
         .map_err(raised),
         "proxy4a.wrapwords.check_custom" => match wrapwords::check_custom(arg(args, 0)?) {
             Ok(found) => Ok(Value::Str(found.as_str().into())),
-            Err(error) => Ok(car_adv::jsonx::object([(
+            Err(error) => Ok(car_adv_machine::jsonx::object([(
                 "wording_error",
                 Value::Str(error.code().into()),
             )])),
         },
         "proxy4a.usage.acting" => match arg(args, 0)? {
             Value::Object(options) => {
-                let mut found = car_adv::control::meter::acting(options);
+                let mut found = car_adv_control::control::meter::acting(options);
                 found.sort_unstable();
                 Ok(Value::Array(
                     found

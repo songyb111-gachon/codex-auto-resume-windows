@@ -25,13 +25,13 @@ use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 
-use super::localproof::{Because, Outcome, Route, Standing};
 use super::narrowed::Narrowing;
 use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
 use super::usage::{Bound, field, is_word};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
+use crate::proof::{Because, Outcome, Route, Standing};
 
 mod seen;
 use seen::{Seen2, read_after, spend_seen};

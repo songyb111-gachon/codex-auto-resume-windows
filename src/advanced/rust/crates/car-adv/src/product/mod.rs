@@ -13,6 +13,9 @@
 //! capabilities' own worlds); none is exercised by a test: the tests build [`options`]' pure parts over a scratch home
 //! with stand-ins, and every diff runs the capabilities over their own scripted worlds.
 
+/// What a measurement program that panicked ends with, as an uncaught exception ended pythonw.
+pub const ROLE_RAISED: i32 = crate::codex::wmi_escape::ROLE_RAISED;
+
 pub mod account_runner;
 pub mod courier;
 pub mod courier_runtime;

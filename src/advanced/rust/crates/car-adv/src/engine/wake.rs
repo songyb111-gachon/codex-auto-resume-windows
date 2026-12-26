@@ -340,7 +340,7 @@ impl WakeForReset {
             .iter()
             .any(|lead| sql::py_eq(&value, &Value::Int((*lead).into())));
         Ok(if chosen {
-            super::supervise::number(&value)
+            crate::control::meter::number(&value)
                 .or(match value {
                     Value::Bool(flag) => Some(f64::from(u8::from(flag))),
                     _ => None,

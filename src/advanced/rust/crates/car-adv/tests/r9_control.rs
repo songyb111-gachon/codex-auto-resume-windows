@@ -1,11 +1,11 @@
 //! A card borrows the runtime itself, and a job it starts holds it weakly.
 use std::sync::{Arc, Weak};
 
-use car_adv::control::context::{Context, Owner};
-use car_adv::control::kit::{field, is, text};
-use car_adv::control::resets::call;
-use car_adv::courier::feed;
 use car_adv::runtime::Shared;
+use car_adv_control::control::context::{Context, Owner};
+use car_adv_control::control::kit::{field, is, text};
+use car_adv_control::control::resets::call;
+use car_adv_courier::courier::feed;
 
 fn shared(name: &str) -> (std::path::PathBuf, Arc<Shared>) {
     let home = std::env::temp_dir().join(format!("car-v0629-r9-{name}-{}", std::process::id()));
@@ -69,7 +69,7 @@ fn a_job_never_keeps_the_runtime_or_its_database() {
 /// Neither trips a capability nor holds the runtime's turn.
 #[test]
 fn a_measurement_that_cannot_run_is_a_refusal_and_nothing_else() {
-    use car_adv::vocabulary::BridgeCommand;
+    use car_adv_machine::vocabulary::BridgeCommand;
     use car_machine::json::{Map, Value};
     let (home, shared) = shared("measure");
     let ask = || {
@@ -78,7 +78,7 @@ fn a_measurement_that_cannot_run_is_a_refusal_and_nothing_else() {
             argument.insert("measurement".into(), text("m3"));
             argument.insert("may_spend".into(), Value::Bool(false));
             let command = text(BridgeCommand::Measure.as_str());
-            car_adv::surfaces::bridge(runtime, &command, &Value::Object(argument))
+            car_adv_control::surfaces::bridge(runtime, &command, &Value::Object(argument))
                 .expect("no raise")
                 .expect("an answer")
         })
@@ -91,12 +91,12 @@ fn a_measurement_that_cannot_run_is_a_refusal_and_nothing_else() {
         "{none:?}"
     );
     static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let mut world = car_adv::surfaces::World::bare();
+    let mut world = car_adv_control::surfaces::World::bare();
     world.measuring = Some(Arc::new(|| {
         MADE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         panic!("the live builders");
     }));
-    assert!(car_adv::surfaces::install_world(world));
+    assert!(car_adv_control::surfaces::install_world(world));
     for made in 1..=2 {
         let answer = ask();
         assert!(

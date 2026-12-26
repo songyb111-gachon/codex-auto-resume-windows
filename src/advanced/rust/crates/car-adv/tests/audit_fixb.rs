@@ -11,12 +11,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::{Code, Raised, Said, Spoke};
-use car_adv::measured::Table;
-use car_adv::registry::{self, CapabilityDef};
 use car_adv::runtime::{self, Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry;
+use car_adv_policy::registry::CapabilityDef;
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Point, View};
 
@@ -33,7 +34,7 @@ impl car_config::Links for Links {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         *held += 1;
@@ -116,7 +117,7 @@ fn runtime_on(home: &Path, maker: Arc<car_adv::capabilities::Maker>) -> Arc<Shar
         Options {
             registry: Arc::new(registry::shipped(false).expect("the shipped registry")),
             clock: Arc::new(|| NOW),
-            policy: Arc::new(|| Ok(car_adv::policy::none())),
+            policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
             view: Some(Arc::new(|| Ok(Value::Object(Map::new())))),
             measured: Some(Arc::new(|| Ok(Table::new()))),
             live: None,
@@ -192,13 +193,13 @@ fn f16_a_tended_capability_whose_make_raises_fails_only_its_own_tend() {
 // ------------------------------------------------------------------------------------------------------------ F17
 struct Replies(Option<i64>);
 
-impl car_adv::courier::http::Opener for Replies {
+impl car_adv_courier::courier::http::Opener for Replies {
     fn open(
         &self,
-        _request: &car_adv::courier::http::Request,
+        _request: &car_adv_courier::courier::http::Request,
         _most: usize,
-    ) -> Result<car_adv::courier::http::Answer, car_adv::courier::http::Fault> {
-        Ok(car_adv::courier::http::Answer {
+    ) -> Result<car_adv_courier::courier::http::Answer, car_adv_courier::courier::http::Fault> {
+        Ok(car_adv_courier::courier::http::Answer {
             status: self.0,
             body: Ok(b"ok".to_vec()),
             expired: false,
@@ -208,7 +209,8 @@ impl car_adv::courier::http::Opener for Replies {
 
 #[test]
 fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
-    use car_adv::courier::http::{self, Failure};
+    use car_adv_courier::courier::http;
+    use car_adv_courier::courier::http::Failure;
     let url = "https://ntfy.example.com/a-topic-made-up";
     assert_eq!(
         http::post(url, b"x", &[], 5.0, &Replies(None)),
@@ -229,7 +231,7 @@ fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
 #[test]
 fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
     use car_adv::evidence::{self, Fault, MEASUREMENT_FORMAT};
-    use car_adv::vocabulary::Verdict;
+    use car_adv_machine::vocabulary::Verdict;
     let folder = scratch("f18");
     let target = folder.join("measurement-m1.json");
     // A blocked record whose loaded JSON holds a lone surrogate (escaped, as json.dumps writes one).
@@ -301,17 +303,19 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
     // advanced-reset-go-on over a state that cannot be read: state_unavailable, never a raise.
     let answered = shared.enter(|runtime| {
         let generation =
-            car_adv::state::sql::get(&runtime.state.meta().expect("meta"), "generation").clone();
+            car_adv_store::state::sql::get(&runtime.state.meta().expect("meta"), "generation")
+                .clone();
         runtime.faults.set("reset_rule", true);
-        let answer = car_adv::control::resets::go_on(runtime, &Value::from(1i64), &generation);
+        let answer =
+            car_adv_control::control::resets::go_on(runtime, &Value::from(1i64), &generation);
         runtime.faults.set("reset_rule", false);
         answer.map(|answer| refusal_of(&answer))
     });
     assert_eq!(answered.ok(), Some(Some("state_unavailable".to_owned())));
     // advanced-conversations where no Codex home can be named: state_unavailable, never a raise.
-    car_adv::engine::supervise::install_codex_home(Box::new(|_| Err(Raised::new("RuntimeError"))));
+    car_adv_codex::codex::home::install_codex_home(Box::new(|_| Err(Raised::new("RuntimeError"))));
     let answered = shared.enter(|runtime| {
-        car_adv::control::conversations::view(runtime).map(|answer| refusal_of(&answer))
+        car_adv_control::control::conversations::view(runtime).map(|answer| refusal_of(&answer))
     });
     assert_eq!(answered.ok(), Some(Some("state_unavailable".to_owned())));
     drop(shared);
@@ -321,7 +325,7 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
 // ------------------------------------------------------------------------------------------------------------- F8
 #[test]
 fn f8_the_registry_checks_wordings_requires_and_sends() {
-    use car_adv::vocabulary::{CapabilityKind, WordingKey};
+    use car_adv_machine::vocabulary::{CapabilityKind, WordingKey};
     let shipped = registry::shipped(false).expect("the shipped registry");
     for definition in &shipped.definitions {
         assert_eq!(
@@ -386,8 +390,8 @@ fn f7_a_catalog_or_config_that_is_not_utf8_is_one_that_cannot_be_read() {
     )
     .expect("config");
     assert_eq!(
-        car_adv::codex::authfile::usable(&folder).map_err(|fault| fault.class),
-        Ok(car_adv::codex::authfile::UNREADABLE)
+        car_adv_codex::codex::authfile::usable(&folder).map_err(|fault| fault.class),
+        Ok(car_adv_codex::codex::authfile::UNREADABLE)
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

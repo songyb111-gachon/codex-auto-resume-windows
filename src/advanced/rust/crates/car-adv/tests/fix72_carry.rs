@@ -18,9 +18,9 @@ mod gil;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use car_adv::registry;
-use car_adv::state::AdvancedState;
-use car_adv::state::seam::Tokens;
+use car_adv_policy::registry;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::seam::Tokens;
 use car_machine::json::{Map, Value};
 use car_policy::plug::Guarded;
 

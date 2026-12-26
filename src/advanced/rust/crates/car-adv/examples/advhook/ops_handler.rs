@@ -7,9 +7,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use car_adv::hook::handler::{self, Hands};
-use car_adv::jsonx::object;
-use car_adv::vocabulary::HookOutcome;
+use car_adv_hook::hook::handler;
+use car_adv_hook::hook::handler::Hands;
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::HookOutcome;
 use car_machine::json::{Map, Str, Value};
 
 use crate::util::{Failure, Out, arg, list, map, tagged_float, text};

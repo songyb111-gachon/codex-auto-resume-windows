@@ -38,8 +38,8 @@ pub const DUE_FOR: f64 = 86400.0;
 /// message that goes by Codex's own queue behind a running turn (After this turn, or "Add it to Codex's queue now"):
 /// delivered VERIFIED, unknown UNKNOWN, None for every other end (cancelled, taken back, superseded, handed over) and for
 /// a message that waits for the turn to end instead.
-pub fn after_turn_outcome(row: &Row, movement: &str) -> Option<super::localproof::Outcome> {
-    use super::localproof::Outcome;
+pub fn after_turn_outcome(row: &Row, movement: &str) -> Option<crate::proof::Outcome> {
+    use crate::proof::Outcome;
     let outcome = match movement {
         "delivered" => Outcome::Verified,
         "unproven" => Outcome::Unknown,
@@ -784,7 +784,7 @@ pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<
 mod ntc_tests {
     //! What a queued message's end tells of After this turn (v0.6.27 beta.2, seat nt-c; PQ's F-cases).
     use super::after_turn_outcome;
-    use crate::engine::localproof::Outcome;
+    use crate::proof::Outcome;
     use crate::state::sql::{Row, key, string};
 
     fn row(trigger: &str, while_running: Option<&str>) -> Row {

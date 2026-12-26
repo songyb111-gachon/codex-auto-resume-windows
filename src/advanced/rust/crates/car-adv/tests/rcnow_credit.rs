@@ -19,17 +19,19 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::engine::credits::ResetCredit;
-use car_adv::engine::localproof::{LocalProof, MemoryFile, Outcome, Route};
+use car_adv::engine::localproof::{LocalProof, MemoryFile};
 use car_adv::engine::narrowed::Narrowing;
 use car_adv::engine::usage;
-use car_adv::measured::Table;
-use car_adv::registry;
-use car_adv::state::AdvancedState;
-use car_adv::state::calls::{self, Call};
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{Measurement, Verdict};
+use car_adv_machine::vocabulary::{Measurement, Verdict};
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::{Outcome, Route};
+use car_adv_policy::registry;
+use car_adv_policy::statement::Catalogs;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 

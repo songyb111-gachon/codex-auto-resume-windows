@@ -45,6 +45,15 @@ pub fn paths_of(home: &str, project_root: &Path) -> Option<Paths> {
     Paths::new(Some(home), &project_root.to_string_lossy(), &env, os).ok()
 }
 
+/// The hook role: `hook/handler.py` `main(argv)` over the live hands ([`hands_for`]).
+pub fn main(
+    argv: &[String],
+    stdin: Box<dyn std::io::Read + Send>,
+    out: &mut dyn std::io::Write,
+) -> i32 {
+    crate::hook::handler::main(argv, stdin, out, None, Some(hands_for))
+}
+
 /// What the handler's `main` makes the hands of a `--home` with (`hands_for`).
 pub fn hands_for(home: &str) -> Option<Arc<dyn Hands>> {
     let root = super::project_root();
@@ -66,7 +75,7 @@ impl Hands for LiveHands {
             let found = runtime
                 .arming()
                 .current(None, None)
-                .get(crate::engine::hookclaims::CAPABILITY);
+                .get(crate::state::seam::hooks::HOOK_CAPABILITY);
             runtime.state.close();
             found
         });

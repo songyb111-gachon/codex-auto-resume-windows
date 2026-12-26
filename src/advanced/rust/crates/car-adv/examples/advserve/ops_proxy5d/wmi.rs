@@ -7,8 +7,9 @@
 //! failed: the probe ends with nothing started) - no helper, no WMI create, no heartbeat process. The waits come with
 //! each call as the test has them patched (car-adv `wmi_escape::tune`).
 
-use car_adv::codex::wmi_escape::{
-    self, Chain, Handle, PythonRole, Raised, RoleHands, Route, Tuned,
+use car_adv_codex::codex::wmi_escape;
+use car_adv_codex::codex::wmi_escape::{
+    Chain, Handle, PythonRole, Raised, RoleHands, Route, Tuned,
 };
 use car_machine::json::Value;
 

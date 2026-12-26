@@ -5,9 +5,11 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::jsonx::object;
-use car_adv::win::stopflag::{self, StopFlag};
-use car_adv::win::waketimer::{self, WakeTimer};
+use car_adv_machine::jsonx::object;
+use car_adv_platform::win::stopflag;
+use car_adv_platform::win::stopflag::StopFlag;
+use car_adv_platform::win::waketimer;
+use car_adv_platform::win::waketimer::WakeTimer;
 use car_machine::json::Value;
 use car_platform::wake::{Call, EventKernel, Handle, PowerSettings, Raised, Scheme, TimerKernel};
 

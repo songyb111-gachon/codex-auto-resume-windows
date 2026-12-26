@@ -28,8 +28,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 use car_adv::capabilities::{Code, Raised};
-use car_adv::control::fleet as card;
 use car_adv::engine::fleet::{self, Access, Folder, Stat, Temporary, Worker, Wrote};
+use car_adv_control::control::fleet as card;
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value, from_str, to_string};
 
@@ -682,17 +682,21 @@ fn function(method: &str, args: &[Value], asker: &Asker) -> Result<Value, Fault>
     let at = |index: usize| arg(args, index);
     let said = |index: usize| word(&at(index)).unwrap_or_default().to_owned();
     match method {
-        "fleet.alias_valid" => Ok(Value::Bool(car_adv::control::fleet::peers::alias_valid(
-            &at(0),
-        ))),
+        "fleet.alias_valid" => Ok(Value::Bool(
+            car_adv_control::control::fleet::peers::alias_valid(&at(0)),
+        )),
         "fleet.clean" => {
             let stem = word(&at(1)).map(str::to_owned);
             fleet::clean(&at(0), stem.as_deref()).map_err(Fault::class)
         }
         "fleet.document" => fleet::document(&at(0), &at(1)).map_err(Fault::class),
-        "fleet.shown" => Ok(car_adv::control::fleet::peers::shown(&at(0), float(&at(1)))),
+        "fleet.shown" => Ok(car_adv_control::control::fleet::peers::shown(
+            &at(0),
+            float(&at(1)),
+        )),
         "fleet.waiting_word" => {
-            Ok(car_adv::control::fleet::peers::waiting_word(&at(0)).map_or(Value::Null, text))
+            Ok(car_adv_control::control::fleet::peers::waiting_word(&at(0))
+                .map_or(Value::Null, text))
         }
         "fleet.folder_problem" => {
             Ok(fleet::folder_problem_own(&at(0), &words(&at(1))).map_or(Value::Null, text))

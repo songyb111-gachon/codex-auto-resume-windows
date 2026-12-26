@@ -13,7 +13,7 @@ use super::kit::{object, text};
 use crate::vocabulary::{ArmingState, OverrideKind, Refusal};
 
 pub const CAPABILITY: &str = "send_now";
-pub use crate::state::freshness::{LIFETIME, fresh, fresh_columns};
+use crate::state::freshness::LIFETIME;
 pub const REQUESTED: &str = "requested";
 
 /// `wake(paths)`: wake the watcher, as Retry now does (core's control/actions.py); Err where the event cannot be

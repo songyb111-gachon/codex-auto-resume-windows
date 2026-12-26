@@ -4,9 +4,9 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use car_adv::jsonx::object;
-use car_adv::registry;
-use car_adv::state::AdvancedState;
+use car_adv_machine::jsonx::object;
+use car_adv_policy::registry;
+use car_adv_store::state::AdvancedState;
 use car_machine::json::Value;
 
 /// [home, the name of a file put where `ensure()` makes a folder, or null] -> {"written": v} or {"raised", "state",
@@ -55,7 +55,7 @@ pub fn ensure(home: &Path, blocked: &Value) -> Value {
 /// `lan_addresses()`.
 pub fn lan() -> Value {
     Value::Array(
-        car_adv::courier::api::lan_addresses()
+        car_adv_courier::courier::api::lan_addresses()
             .into_iter()
             .map(|address| Value::from(address.as_str()))
             .collect(),
@@ -81,7 +81,7 @@ pub fn idna(names: &Value) -> Value {
         texts(names)
             .iter()
             .map(|name| {
-                car_adv::courier::idna::encode(name)
+                car_adv_courier::courier::idna::encode(name)
                     .map_or(Value::Null, |text| text.as_str().into())
             })
             .collect(),
@@ -108,7 +108,8 @@ pub fn lan_named(names: &Value, canned: &Value) -> Value {
                     asked.lock().unwrap().push(handed.into());
                     Some(canned.clone())
                 };
-                let addresses = car_adv::courier::api::lan_addresses_with(Some(name), &lookup);
+                let addresses =
+                    car_adv_courier::courier::api::lan_addresses_with(Some(name), &lookup);
                 object([
                     (
                         "addresses",

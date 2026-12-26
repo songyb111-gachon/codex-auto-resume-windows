@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use car_adv::codex::authfile::Fault;
-use car_adv::state::seam::Tokens;
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_store::state::seam::Tokens;
 use car_machine::json::{Map, Str, Value};
 
 static LOG: Mutex<Vec<Value>> = Mutex::new(Vec::new());
@@ -38,10 +38,10 @@ pub fn take_log() -> Vec<Value> {
 /// The request's world: the token counter's seed and the saved accounts' clock.
 pub fn set_world(world: &Value) {
     if let Value::Object(map) = world {
-        if let Some(seed) = map.get("tokens").and_then(car_adv::state::py::small) {
+        if let Some(seed) = map.get("tokens").and_then(car_adv_store::state::py::small) {
             SEED.store(seed as u64, Ordering::SeqCst);
         }
-        if let Some(clock) = map.get("clock").and_then(car_adv::state::py::as_f64) {
+        if let Some(clock) = map.get("clock").and_then(car_adv_store::state::py::as_f64) {
             *CLOCK
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = clock;
@@ -105,7 +105,7 @@ pub fn rel(path: &Path) -> String {
 /// `{"hex": ...}` anywhere in a value made bytes as the store carries them (a list of numbers).
 pub fn unhex(value: &Value) -> Value {
     if let Some(data) = bytes(value) {
-        return car_adv::profiles::bytes_value(&data);
+        return car_adv_store::profiles::bytes_value(&data);
     }
     match value {
         Value::Array(items) => Value::Array(items.iter().map(unhex).collect()),

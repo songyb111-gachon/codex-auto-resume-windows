@@ -13,13 +13,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::{ArmRequest, Reacknowledge};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::{ArmRequest, Reacknowledge};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -203,7 +203,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -262,12 +262,13 @@ fn runtime_with(
     world: &Arc<World>,
     edges: Box<dyn Edges + Send + Sync>,
 ) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let table = measured();
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -563,14 +564,14 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
     let base = home("diagnostics");
     let world = world(NEW, None);
     let shared = runtime(&base, &world);
-    let shown = shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
     assert_eq!(shown.get("compat_data"), None);
     let label = object(&[
         ("label", Value::from("old")),
         ("sequence", Value::from(5_i64)),
     ]);
     *lock(&world.old) = Some(label.clone());
-    let shown = shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
     assert_eq!(shown.get("compat_data"), Some(&label));
     drop(shared);
     let tag = runtime_with(
@@ -579,7 +580,7 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
         Box::new(TagEdges(TestEdges(Arc::clone(&world)))),
     );
     assert_eq!(
-        tag.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
+        tag.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
             .get("compat_data"),
         None,
         "v0.6.26's world says nothing of it"
@@ -592,7 +593,8 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
 
 fn system(base: &Path) -> (car_config::Paths, car_adv::product::edges::SystemEdges) {
     let paths = paths_of(base);
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     let edges = car_adv::product::edges::SystemEdges::new(paths.clone(), &root, registry);
     (paths, edges)
@@ -608,8 +610,8 @@ fn record(engine: Option<&str>, results: &str, tried_at: f64) -> String {
     format!(
         "{{\"format\": \"{}\", \"revision\": {}, \"key\": [\"d\", 1, 2], \"tries\": 1, \"tried_at\": {tried_at}, \
          \"engine\": {engine}, \"checked_at\": {checked}, \"results\": {results}, \"gone\": {{}}}}",
-        car_adv::autocheck::FORMAT,
-        car_adv::autocheck::REVISION
+        car_adv_codex::autocheck::FORMAT,
+        car_adv_codex::autocheck::REVISION
     )
 }
 
@@ -624,7 +626,7 @@ fn the_product_reads_the_automatic_checks_record() {
         "no record yet"
     );
     std::fs::create_dir_all(&paths.advanced_dir).expect("advanced folder");
-    let file = car_adv::autocheck::record_path(Path::new(&paths.advanced_dir));
+    let file = car_adv_codex::autocheck::record_path(Path::new(&paths.advanced_dir));
     for (written, wanted) in [
         (
             record(Some(OLD), "{\"m1\": \"pass\"}", now - 9_000.0),
@@ -677,20 +679,20 @@ fn the_product_adopts_an_expired_newer_download_and_labels_it_old() {
     };
     let published = now - 100.0 * 86_400.0;
     let recorded = format!("{}Z", &iso(published - 7200.0)[..16]);
-    let evidence = car_adv::compatdata::evidence_path(NEW, "mimg");
+    let evidence = car_adv_codex::compatdata::evidence_path(NEW, "mimg");
     let document = format!(
         "{{\"format\": \"{}\", \"sequence\": 7, \"published_at\": \"{}\", \"expires_at\": \"{}\", \
          \"min_product\": \"0.6.20\", \"engines\": [{{\"version\": \"{NEW}\", \"measurements\": {{\"mimg\": \
          {{\"verdict\": \"fail\", \"recorded_at\": \"{recorded}\", \"evidence\": \"{evidence}\"}}}}}}]}}",
-        car_adv::compatdata::FORMAT,
+        car_adv_codex::compatdata::FORMAT,
         iso(published),
         iso(now - 86_400.0)
     );
-    std::fs::write(state.join(car_adv::compatdata::DOWNLOAD), &document).expect("download");
+    std::fs::write(state.join(car_adv_codex::compatdata::DOWNLOAD), &document).expect("download");
     assert_eq!(edges.compat_data_old(), None, "a reader adopts nothing");
     let table = edges.table_for(Some(NEW)).expect("table");
-    assert!(!state.join(car_adv::compatdata::DOWNLOAD).exists());
-    assert!(state.join(car_adv::compatdata::ADOPTED).exists());
+    assert!(!state.join(car_adv_codex::compatdata::DOWNLOAD).exists());
+    assert!(state.join(car_adv_codex::compatdata::ADOPTED).exists());
     assert_eq!(
         table.get(&Measurement::Mimg).map(|(verdict, _)| *verdict),
         Some(Verdict::Fail)

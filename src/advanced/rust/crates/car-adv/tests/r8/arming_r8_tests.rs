@@ -2,10 +2,11 @@
 //! The real forwarding layer is between the scripted state and Arming throughout.
 use super::*;
 use crate::arming::{ArmRequest, Arming, CoreView, KeepRequest, Lent, Memo, States};
-use crate::runtime::faults::{Faulted, Faults};
+use crate::runtime::faults::Faulted;
 use crate::seam::{
     ArmRow, ContinuationRow, Meta, Move, OverrideRow, ResetRule, StateFault, StatePort, StateResult,
 };
+use crate::state::faults::Faults;
 use crate::vocabulary::{
     Actor, ArmingState, ArmingWarning, ContinuationReason, OffReason, OverrideKind, PromptReason,
     Refusal, RuleReason, RuleState, SteerReason, WordingKey,

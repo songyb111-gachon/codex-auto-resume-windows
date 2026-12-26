@@ -5,8 +5,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use car_adv::jsonx::object;
-use car_adv::report::github::{Call, Jobs, ProcessRunner, RunError, Runner};
+use car_adv_control::report::github::{Call, Jobs, ProcessRunner, RunError, Runner};
+use car_adv_machine::jsonx::object;
 use car_machine::json::Value;
 
 /// car-platform's job, as the product adopts gh into it.
@@ -127,7 +127,7 @@ pub fn beside(case: &Value) -> Value {
     };
     let get = |index: usize| parts.get(index).cloned().unwrap_or(Value::Null);
     let (argv, count, timeout) = (texts(&get(0)), number(&get(1)) as usize, number(&get(2)));
-    let gil = Arc::new(car_adv::runtime::Gil::default());
+    let gil = Arc::new(car_adv_machine::Gil::default());
     let started = Instant::now();
     let threads: Vec<_> = (0..count)
         .map(|_| {

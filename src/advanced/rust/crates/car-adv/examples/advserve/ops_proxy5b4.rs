@@ -25,12 +25,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use car_adv::courier::api;
-use car_adv::courier::http::{Answer, Fault as Faulted, Opener, Request};
-use car_adv::courier::main::SharedRuntime;
-use car_adv::courier::resident::{self, Served as _};
-use car_adv::courier::telegram::{self, Poller, Stop, Words};
-use car_adv::credentials::{SecretError, Secrets, TARGET_PREFIX};
+use car_adv_courier::courier::api;
+use car_adv_courier::courier::http::{Answer, Fault as Faulted, Opener, Request};
+use car_adv_courier::courier::main::SharedRuntime;
+use car_adv_courier::courier::resident;
+use car_adv_courier::courier::resident::Served as _;
+use car_adv_courier::courier::telegram;
+use car_adv_courier::courier::telegram::{Poller, Stop, Words};
+use car_adv_platform::credentials::{SecretError, Secrets, TARGET_PREFIX};
 use car_machine::json::{Map, Value};
 use car_platform::credman::{self, Backend, CredError};
 
@@ -128,12 +130,12 @@ impl Opener for Seen {
     }
 }
 
-fn catalogs(line: &Value) -> car_adv::statement::Catalogs {
+fn catalogs(line: &Value) -> car_adv_policy::statement::Catalogs {
     let directory = word(field(line, "catalogs"))
         .unwrap_or("locales")
         .to_owned();
     let current = word(field(line, "language")).unwrap_or("en").to_owned();
-    car_adv::statement::Catalogs::new(&directory, Box::new(move || current.clone()))
+    car_adv_policy::statement::Catalogs::new(&directory, Box::new(move || current.clone()))
 }
 
 fn poller_new(line: &Value) -> Result<Value, Fault> {
@@ -365,7 +367,7 @@ fn server_start(line: &Value) -> Result<Value, Fault> {
                 Value::Object(catalog) => catalog.clone(),
                 _ => Map::new(),
             };
-            car_adv::courier::page::render(&catalog, field(&found, "locale"))
+            car_adv_courier::courier::page::render(&catalog, field(&found, "locale"))
         }),
         replaced: Some(Arc::new(AskedReplaced {
             asker: asker.clone(),
@@ -438,10 +440,12 @@ fn api_rules(method: &str, line: &Value) -> Result<Value, Fault> {
                 Value::Object(catalog) => catalog,
                 _ => Map::new(),
             };
-            Ok(match car_adv::courier::page::render(&catalog, &arg(1)) {
-                Ok(made) => bytes(&made),
-                Err(()) => object([("raised", text("UnicodeEncodeError"))]),
-            })
+            Ok(
+                match car_adv_courier::courier::page::render(&catalog, &arg(1)) {
+                    Ok(made) => bytes(&made),
+                    Err(()) => object([("raised", text("UnicodeEncodeError"))]),
+                },
+            )
         }
         other => Err(Fault::new("AttributeError", other)),
     }

@@ -14,9 +14,11 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use car_adv::report::document::{self, Facts, Fault as DocFault};
-use car_adv::report::reading::Refused;
-use car_adv::report::records::{self, Bounds, World};
+use car_adv_control::report::document;
+use car_adv_control::report::document::{Facts, Fault as DocFault};
+use car_adv_control::report::reading::Refused;
+use car_adv_control::report::records;
+use car_adv_control::report::records::{Bounds, World};
 use car_machine::json::Value;
 
 use crate::wire::{self, field, text, word};
@@ -98,7 +100,7 @@ struct AskedView<'a> {
     kept: &'a Kept,
 }
 
-impl car_adv::report::reading::WatcherView for AskedView<'_> {
+impl car_adv_control::report::reading::WatcherView for AskedView<'_> {
     fn view(&self) -> Option<Value> {
         match ask(self.line, "view", vec![]) {
             Ok(found) => match field(&found, "view") {

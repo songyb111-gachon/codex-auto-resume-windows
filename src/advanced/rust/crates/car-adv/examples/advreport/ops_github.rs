@@ -8,10 +8,11 @@
 
 use std::sync::{Arc, Condvar, Mutex};
 
-use car_adv::jsonx::object;
-use car_adv::report::github::{
-    self, Answer, Call, GhError, Inspected, Ready, RunError, Runner, blob_sha,
+use car_adv_control::report::github;
+use car_adv_control::report::github::{
+    Answer, Call, GhError, Inspected, Ready, RunError, Runner, blob_sha,
 };
+use car_adv_machine::jsonx::object;
 use car_codex::system::PolicyOs;
 use car_machine::json::{Map, Options, Str, Value, to_string};
 
@@ -262,7 +263,9 @@ fn program(
                                 Some(Value::Str(word)) if word.as_str() == Some("error") => {
                                     GhError::Raised("RuntimeError".to_owned())
                                 }
-                                _ => GhError::Refused(car_adv::vocabulary::ReportRefusal::NotOn),
+                                _ => GhError::Refused(
+                                    car_adv_machine::vocabulary::ReportRefusal::NotOn,
+                                ),
                             });
                         }
                     }

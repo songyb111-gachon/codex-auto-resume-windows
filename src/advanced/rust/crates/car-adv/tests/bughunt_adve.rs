@@ -325,7 +325,7 @@ fn nothing_is_switched_when_the_wait_or_the_yes_went_during_the_search() {
     let off = format!(r#"{{"records_in":[{wait}]}}"#);
     let mut turned = |_: usize, made: &Case| {
         for state in ["armed", "off"] {
-            let dashboard = car_adv::state::arming::Move {
+            let dashboard = car_adv_store::state::arming::Move {
                 actor: Value::from("dashboard"),
                 ..Default::default()
             };
@@ -404,7 +404,7 @@ fn a_changed_clock_neither_adds_switches_nor_stops_them_for_days() {
 mod world;
 
 use car_adv::engine::{supervise::Direct, usage::Bound, usagestop::UsageStop};
-use car_adv::statement::Catalogs;
+use car_adv_policy::statement::Catalogs;
 use std::sync::Arc;
 use world::{ScriptView, Shared};
 
@@ -695,7 +695,7 @@ fn each_conversation_is_asked_again_right_before_its_own_stop() {
     assert_eq!(unread, (1, true));
     let turned = stopped_after("turned", |made, _| {
         for state in ["armed", "off"] {
-            let dashboard = car_adv::state::arming::Move {
+            let dashboard = car_adv_store::state::arming::Move {
                 actor: Value::from("dashboard"),
                 ..Default::default()
             };
@@ -848,7 +848,7 @@ fn a_held_window_is_a_reason_to_wake_only_while_the_stop_is_on() {
 #[cfg(windows)]
 #[test]
 fn a_frame_in_slow_parts_is_given_up_at_its_one_deadline() {
-    use car_adv::codex::ipc::{Channel, Fail, Stop};
+    use car_adv_codex::codex::ipc::{Channel, Fail, Stop};
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let name = format!("car-v0629-hunt-adve-{}", std::process::id());
@@ -917,7 +917,7 @@ fn errand_after(
 
 fn turned_off(made: &Case) {
     for state in ["armed", "off"] {
-        let dashboard = car_adv::state::arming::Move {
+        let dashboard = car_adv_store::state::arming::Move {
             actor: Value::from("dashboard"),
             ..Default::default()
         };

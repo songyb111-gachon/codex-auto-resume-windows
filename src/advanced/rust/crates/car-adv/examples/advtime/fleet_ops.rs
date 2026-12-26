@@ -29,7 +29,7 @@ fn pure(case: &Map) -> Value {
     let arguments = list(&homed(get(case, "arguments"), &home));
     let at = |index: usize| arguments.get(index).cloned().unwrap_or(Value::Null);
     match text(get(case, "name")).as_str() {
-        "alias_valid" => Value::Bool(car_adv::control::fleet::peers::alias_valid(&at(0))),
+        "alias_valid" => Value::Bool(car_adv_control::control::fleet::peers::alias_valid(&at(0))),
         "clean" => {
             let stem = match at(1) {
                 Value::Str(text) => Some(text.as_str().unwrap_or_default().to_owned()),
@@ -38,8 +38,10 @@ fn pure(case: &Map) -> Value {
             fleet::clean(&at(0), stem.as_deref()).unwrap_or_else(class)
         }
         "document" => fleet::document(&at(0), &at(1)).unwrap_or_else(class),
-        "shown" => car_adv::control::fleet::peers::shown(&at(0), f64_of(&at(1)).unwrap_or(0.0)),
-        "waiting_word" => car_adv::control::fleet::peers::waiting_word(&at(0))
+        "shown" => {
+            car_adv_control::control::fleet::peers::shown(&at(0), f64_of(&at(1)).unwrap_or(0.0))
+        }
+        "waiting_word" => car_adv_control::control::fleet::peers::waiting_word(&at(0))
             .map_or(Value::Null, |word| Value::Str(word.into())),
         "folder_problem" => fleet::folder_problem(&at(0), &fleet::guarded_homes(&paths))
             .map_or(Value::Null, |word| Value::Str(word.into())),
@@ -69,7 +71,8 @@ fn pure(case: &Map) -> Value {
         }
         "remove_old_name" => Value::Bool(fleet::remove_old_name(&text(&at(0)), &text(&at(1)))),
         "seen" => {
-            let count = |value: &Value| car_adv::state::py::small(value).unwrap_or(0) as usize;
+            let count =
+                |value: &Value| car_adv_store::state::py::small(value).unwrap_or(0) as usize;
             match fleet::write_seen(
                 &paths,
                 f64_of(&at(0)).unwrap_or(0.0),

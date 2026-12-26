@@ -2,12 +2,13 @@
 
 use car_machine::json::Value;
 
-use crate::engine::localproof::{LocalProof, MemoryFile, key_of};
-use crate::jsonx::int;
+use crate::engine::localproof::{LocalProof, MemoryFile};
 use crate::measured::Table;
+use crate::proof::key_of;
 use crate::proof::{Outcome, Proofs, RECORDING, ROUTES, Route};
-use crate::proof_view::diagnostics_field;
 use crate::vocabulary::{Measurement, Verdict};
+use car_adv_machine::jsonx::int;
+use car_adv_policy::proof_view::diagnostics_field;
 
 const T0: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.171.0";

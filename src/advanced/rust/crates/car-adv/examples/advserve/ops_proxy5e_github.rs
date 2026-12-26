@@ -6,10 +6,11 @@
 
 use std::sync::Arc;
 
-use car_adv::report::github::{
-    self, Answer, Call, GhError, Inspected, ProcessRunner, Ready, RunError, Runner, SystemJobs,
+use car_adv_control::report::github;
+use car_adv_control::report::github::{
+    Answer, Call, GhError, Inspected, ProcessRunner, Ready, RunError, Runner, SystemJobs,
 };
-use car_adv::vocabulary::ReportRefusal;
+use car_adv_machine::vocabulary::ReportRefusal;
 use car_machine::json::{Map, Str, Value};
 
 use crate::wire::{field, word};

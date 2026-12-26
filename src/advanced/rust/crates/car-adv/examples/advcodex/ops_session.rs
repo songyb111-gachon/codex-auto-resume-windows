@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use car_adv::codex::session::{Channel, Session, SessionError, Submitted, submitted};
-use car_adv::jsonx::object;
-use car_adv::vocabulary::{Measurement, parse};
+use car_adv_codex::codex::session::{Channel, Session, SessionError, Submitted, submitted};
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{Measurement, parse};
 use car_codex::system::System;
 use car_codex::transport::Backend;
 use car_machine::json::{Map, Value};

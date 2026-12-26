@@ -1,8 +1,8 @@
 //! `codex/protocol`'s ops: `pr.tables`, `pr.reply_to`, `pr.methods_for`, `pr.methods_for_capability`, `pr.grants_nothing`.
 
-use car_adv::codex::protocol;
-use car_adv::jsonx::object;
-use car_adv::vocabulary::{Measurement, parse};
+use car_adv_codex::codex::protocol;
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{Measurement, parse};
 use car_machine::json::{Map, Value};
 
 use crate::{Context, Failure, Out, arg, text};

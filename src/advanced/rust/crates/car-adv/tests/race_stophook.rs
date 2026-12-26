@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use car_adv::hook::handler::{Budget, Hands, main_within};
-use car_adv::vocabulary::HookOutcome;
+use car_adv_hook::hook::handler::{Budget, Hands, main_within};
+use car_adv_machine::vocabulary::HookOutcome;
 use car_machine::json::{Map, Str, Value};
 
 const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";

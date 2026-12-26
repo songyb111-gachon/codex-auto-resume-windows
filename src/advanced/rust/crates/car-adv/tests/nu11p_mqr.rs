@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use car_adv::measure::{self, BackendView, Raised, Request, Seams, Timing, World};
-use car_adv::vocabulary::{Measurement, Verdict};
+use car_adv_machine::vocabulary::{Measurement, Verdict};
 use car_codex::errors::{Error, Result};
 use car_codex::system::System;
 use car_codex::transport::Backend;
@@ -1504,7 +1504,8 @@ fn the_carry_is_of_the_same_codex_only(c: &mut Checks) {
 /// MQR is release evidence made once: no capability rests on it, so no warning of any capability's statement can come
 /// of it - whatever the measured table says of it.
 fn no_capability_rests_on_it(c: &mut Checks) {
-    use car_adv::{arming, autocheck, measured, registry};
+    use car_adv_codex::autocheck;
+    use car_adv_policy::{arming, measured, registry};
     let definitions = registry::definitions();
     let all_but = |extra: Option<Verdict>| {
         let mut table = measured::Table::new();
@@ -1616,7 +1617,7 @@ fn no_capability_rests_on_it(c: &mut Checks) {
 mod roots;
 
 fn the_methods_row(c: &mut Checks) {
-    let allowed = car_adv::codex::protocol::methods_for(Measurement::Mqr);
+    let allowed = car_adv_codex::codex::protocol::methods_for(Measurement::Mqr);
     let wanted = [
         "thread/queue/add",
         "thread/queue/list",
@@ -1626,7 +1627,7 @@ fn the_methods_row(c: &mut Checks) {
         "the_methods_row: MQR may call the queue's add, list and delete - and nothing of an account or a goal",
         wanted.iter().all(|method| allowed.contains(method))
             && !allowed.iter().any(|method| method.starts_with("account/") || method.starts_with("thread/goal/"))
-            && car_adv::codex::protocol::MEASUREMENT_METHODS
+            && car_adv_codex::codex::protocol::MEASUREMENT_METHODS
                 .iter()
                 .filter(|(measurement, _)| *measurement == Measurement::Mqr)
                 .count()

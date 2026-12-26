@@ -97,7 +97,8 @@ fn view(case: &Map) -> Value {
         crate::common::lock(&asked).push(Value::Int(pid.into()));
         running.contains(&pid)
     };
-    let found = car_adv::surfaces::supervised::view(armed, &PathBuf::from(&paths.logs_dir), &there);
+    let found =
+        car_adv_control::surfaces::supervised::view(armed, &PathBuf::from(&paths.logs_dir), &there);
     object(vec![
         ("view", found),
         ("asked", Value::Array(crate::common::lock(&asked).clone())),

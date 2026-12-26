@@ -50,10 +50,9 @@ use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, py, spend, sql};
 use crate::vocabulary::{ArmingState, HookOutcome};
 
-pub use crate::state::seam::hooks::HOOK_CAPABILITY as CAPABILITY;
+use crate::state::seam::hooks::HOOK_CAPABILITY as CAPABILITY;
 pub const DAY: f64 = 86400.0;
 /// How long a block holds core back from the same interruption: core's own spacing between two claims on one conversation.
-pub use crate::state::seam::hooks::HOLD_SECONDS;
 /// How long the hook waits for the claim's lock before it passes.
 pub const BUSY_SECONDS: f64 = 0.5;
 pub const CORE_FILE: &str = "state.sqlite";
@@ -103,7 +102,7 @@ fn replaced() -> Option<Rc<Replaced>> {
     REPLACED.with(|held| held.borrow().clone())
 }
 
-pub use crate::state::seam::hooks::{held, spent_on};
+use crate::state::seam::hooks::spent_on;
 
 fn readable(path: &Path) -> bool {
     path.is_file()

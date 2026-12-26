@@ -525,11 +525,11 @@ pub type Guarded = Box<dyn Fn(&Paths) -> Vec<String> + Send + Sync>;
 /// The product's guarded folders: the home, `inuse.home(paths)` and `config.codex_home()`.
 pub fn guarded_homes(paths: &Paths) -> Vec<String> {
     let mut homes = vec![paths.home.clone()];
-    if let Ok(home) = super::supervise::codex_home(paths) {
+    if let Ok(home) = crate::codex::home::codex_home(paths) {
         homes.push(home);
     }
     let env = |name: &str| std::env::var(name).ok();
-    let os = car_config::Os::here(false, Arc::new(super::supervise::PlatformLinks));
+    let os = car_config::Os::here(false, Arc::new(crate::codex::home::PlatformLinks));
     if let Ok(home) = car_config::codex::codex_home(&env, &os) {
         homes.push(home);
     }
@@ -1215,7 +1215,7 @@ impl FleetView {
             let now = bound.now()?;
             let last =
                 bound.read(|scoped| scoped.stamped(&word(OptionKey::LastFleetWrite.as_str())))?;
-            if let Some(last) = super::supervise::number(&last)
+            if let Some(last) = crate::control::meter::number(&last)
                 && 0.0 <= now - last
                 && now - last < EVERY
             {
@@ -1297,8 +1297,8 @@ impl FleetView {
                     Wrote::Refused(_) => return Err(Access::Other),
                 }
                 if word_found == OK {
-                    let at = super::supervise::number(field(&value, "written_at")).unwrap_or(1.0);
-                    wrote = Some((at.trunc() as i64).max(1));
+                    let at = crate::control::meter::number(field(&value, "written_at"));
+                    wrote = Some((at.unwrap_or(1.0).trunc() as i64).max(1));
                 }
                 let mut step = || self.step();
                 let (kept, found_ignored, held) = read_peers(&folder, alias, &mut step)?;

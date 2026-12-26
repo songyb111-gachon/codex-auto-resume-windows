@@ -17,10 +17,8 @@ use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-pub use crate::courier::remote::{
-    API, API_ACTION_CODES, API_ACTIONS, API_CODES, API_LAN, DEFAULT_PORT, GAVE_UP_WORD, HOUR,
-    PORT_RANGE, RESIDENT, RESTARTS, START_WORD, STARTING, TELEGRAM, TELEGRAM_CODES,
-    TELEGRAM_CONTINUE, TELEGRAM_CONTINUE_CODES, setup_time, starts, stopped,
+use crate::courier::remote::{
+    API, GAVE_UP_WORD, RESTARTS, START_WORD, STARTING, TELEGRAM, setup_time, starts,
 };
 use crate::state::sql::string;
 

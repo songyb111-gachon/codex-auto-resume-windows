@@ -4,9 +4,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::codex::headless::{self, AppLook, Follower, HeadlessRun};
-use car_adv::codex::session::{Channel, SessionError};
-use car_adv::jsonx::object;
+use car_adv_codex::codex::headless;
+use car_adv_codex::codex::headless::{AppLook, Follower, HeadlessRun};
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Map, Value};
 
 use crate::{Context, Failure, Out, arg, bad, text};
@@ -132,10 +133,10 @@ impl Channel for Fake {
             let key = stop.first().cloned().unwrap_or(Value::Null);
             let reason = match stop.get(1) {
                 Some(Value::Str(word)) => {
-                    car_adv::vocabulary::RunEnd::parse(word.as_str().unwrap_or(""))
-                        .unwrap_or(car_adv::vocabulary::RunEnd::Interrupted)
+                    car_adv_machine::vocabulary::RunEnd::parse(word.as_str().unwrap_or(""))
+                        .unwrap_or(car_adv_machine::vocabulary::RunEnd::Interrupted)
                 }
-                _ => car_adv::vocabulary::RunEnd::Interrupted,
+                _ => car_adv_machine::vocabulary::RunEnd::Interrupted,
             };
             let key = (!matches!(key, Value::Null)).then_some(key);
             let stopped = self.follower.stop(key.as_ref(), reason);

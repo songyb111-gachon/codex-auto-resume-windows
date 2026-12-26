@@ -78,14 +78,15 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use car_adv::arming::{ArmRequest, KeepRequest};
 use car_adv::capabilities::{Code, Said};
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::state::AdvancedState;
-use car_adv::state::calls::{self, Call};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::OffReason;
+use car_adv_machine::vocabulary::OffReason;
+use car_adv_policy::arming::{ArmRequest, KeepRequest};
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::statement::Catalogs;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Channel, Errand, Point, Route, StartRoute};
 
@@ -197,8 +198,8 @@ impl Fault {
     }
 }
 
-impl From<car_adv::state::Error> for Fault {
-    fn from(error: car_adv::state::Error) -> Fault {
+impl From<car_adv_store::state::Error> for Fault {
+    fn from(error: car_adv_store::state::Error) -> Fault {
         Fault {
             class: error.class().to_owned(),
             message: error.message(),
@@ -297,10 +298,10 @@ fn build_of(line: &Value) {
     let found = match field(build, "version") {
         Value::Null => None,
         version => word(field(build, "tables"))
-            .and_then(car_adv::state::builds::tables_named)
+            .and_then(car_adv_store::state::builds::tables_named)
             .map(|tables| (integer(version), tables)),
     };
-    car_adv::state::builds::set(found);
+    car_adv_store::state::builds::set(found);
     let statements = match field(build, "statements") {
         Value::Object(map) => map
             .iter()
@@ -308,7 +309,7 @@ fn build_of(line: &Value) {
             .collect(),
         _ => Vec::new(),
     };
-    car_adv::state::builds::set_statements(statements);
+    car_adv_store::state::builds::set_statements(statements);
 }
 
 fn dispatch(line: &Value) -> Result<Value, Fault> {
@@ -391,7 +392,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
             let armed =
                 |other: &Value| car_machine::pyval::truthy(&ask_scoped("armed", Some(other)));
             let call_in = |state: &AdvancedState| {
-                let scoped = car_adv::state::scoped::Scoped {
+                let scoped = car_adv_store::state::scoped::Scoped {
                     state,
                     capability: field(line, "capability").clone(),
                     on: has("on").then_some(&on as &dyn Fn() -> bool),
@@ -564,8 +565,8 @@ fn clock_of(session: i64) -> impl Fn() -> f64 + Send + Sync + Clone + 'static {
     move || ask_value(session, "clock").map_or(0.0, |now| float(&now))
 }
 
-fn policy_of(found: &Value) -> car_adv::policy::Policy {
-    car_adv::policy::Policy {
+fn policy_of(found: &Value) -> car_adv_policy::policy::Policy {
+    car_adv_policy::policy::Policy {
         forbid: matches!(field(found, "forbid"), Value::Bool(true)),
         force_shadow: matches!(field(found, "force_shadow"), Value::Bool(true)),
         allowed: match field(found, "allowed") {
@@ -588,13 +589,13 @@ fn open(line: &Value) -> Result<Value, Fault> {
                 paths,
                 registry,
                 Box::new(clock),
-                Arc::new(car_adv::credentials::SystemTokens),
+                Arc::new(car_adv_platform::credentials::SystemTokens),
             )))
         }
         "runtime" => {
             let has = |name: &str| matches!(field(line, name), Value::Bool(true));
             let source = move |name: &'static str| -> car_adv::runtime::ViewSource {
-                Arc::new(move || ask_value(id, name).map_err(|_| car_adv::seam::Unavailable))
+                Arc::new(move || ask_value(id, name).map_err(|_| car_adv_policy::seam::Unavailable))
             };
             let catalogs = word(field(line, "catalogs"))
                 .map(str::to_owned)
@@ -606,14 +607,14 @@ fn open(line: &Value) -> Result<Value, Fault> {
                 policy: Arc::new(move || {
                     ask_value(id, "policy")
                         .map(|found| policy_of(&found))
-                        .map_err(|_| car_adv::seam::Unavailable)
+                        .map_err(|_| car_adv_policy::seam::Unavailable)
                 }),
                 view: has("view").then(|| source("view")),
                 measured: has("measured").then(|| -> car_adv::runtime::MeasuredSource {
                     Arc::new(move || {
                         ask_value(id, "measured")
                             .map(|found| proxied::table_of(&found))
-                            .map_err(|_| car_adv::seam::Unavailable)
+                            .map_err(|_| car_adv_policy::seam::Unavailable)
                     })
                 }),
                 live: has("live").then(|| source("live")),
@@ -672,7 +673,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         Some(code)
                     },
                 ),
-                tokens: Arc::new(car_adv::credentials::SystemTokens),
+                tokens: Arc::new(car_adv_platform::credentials::SystemTokens),
                 log: Some(Arc::new(move |said: &str| {
                     let _ = wire::ask("log", vec![("session", int(id)), ("line", text(said))]);
                 })),
@@ -757,7 +758,7 @@ fn with_view<R>(view: Value, body: impl FnOnce() -> R) -> R {
     body()
 }
 
-fn states_pairs(states: &car_adv::arming::States) -> Value {
+fn states_pairs(states: &car_adv_policy::arming::States) -> Value {
     Value::Array(
         states
             .0
@@ -879,10 +880,10 @@ fn runtime_call(
         // S7.3a: `surfaces.<part>(runtime, ...)` - `answer` (name, facts), `bridge` (command, argument), `mcp`
         // (facts), and each view of a runtime alone. An answer is {"value"} or {"defer"} (DEFER).
         "surface" => {
-            use car_adv::surfaces;
+            use car_adv_control::surfaces;
             let part = c.need(Some(0), "part")?;
             let answer =
-                |found: Result<Option<Value>, car_adv::state::Error>| -> Result<Value, Fault> {
+                |found: Result<Option<Value>, car_adv_store::state::Error>| -> Result<Value, Fault> {
                     Ok(match found? {
                         Some(found) => object([("value", found)]),
                         None => object([("defer", Value::Bool(true))]),
@@ -1254,7 +1255,7 @@ fn arming_call(
 ) -> Result<Value, Fault> {
     let c = Call { args, kwargs };
     let engine = runtime.arming();
-    let undecodable = |_| Fault::class(car_adv::statement::Undecodable::CLASS);
+    let undecodable = |_| Fault::class(car_adv_policy::statement::Undecodable::CLASS);
     let maybe = |value: Value| match value {
         Value::Null => None,
         other => Some(other),
@@ -1381,7 +1382,7 @@ fn arming_call(
             let capability = c.need(Some(0), "capability")?;
             let reason = c.need(Some(1), "reason")?;
             let reason = word(&reason)
-                .and_then(car_adv::vocabulary::parse::<OffReason>)
+                .and_then(car_adv_machine::vocabulary::parse::<OffReason>)
                 .ok_or_else(|| Fault::class("ValueError"))?;
             match engine.trip(word(&capability).unwrap_or_default(), reason) {
                 Ok(done) => Value::Bool(done),
@@ -1435,13 +1436,15 @@ fn arming_call(
     })
 }
 
-impl From<car_adv::seam::StateFault> for Fault {
-    fn from(fault: car_adv::seam::StateFault) -> Fault {
+impl From<car_adv_policy::seam::StateFault> for Fault {
+    fn from(fault: car_adv_policy::seam::StateFault) -> Fault {
         match fault {
-            car_adv::seam::StateFault::State => Fault::class("StateError"),
-            car_adv::seam::StateFault::Stale => Fault::class("StaleGeneration"),
-            car_adv::seam::StateFault::Other { class, message } => Fault::new(class, &message),
-            car_adv::seam::StateFault::Refused(why) => Fault {
+            car_adv_policy::seam::StateFault::State => Fault::class("StateError"),
+            car_adv_policy::seam::StateFault::Stale => Fault::class("StaleGeneration"),
+            car_adv_policy::seam::StateFault::Other { class, message } => {
+                Fault::new(class, &message)
+            }
+            car_adv_policy::seam::StateFault::Refused(why) => Fault {
                 class: "Refused".to_owned(),
                 message: String::new(),
                 word: Some(why.as_str().to_owned()),

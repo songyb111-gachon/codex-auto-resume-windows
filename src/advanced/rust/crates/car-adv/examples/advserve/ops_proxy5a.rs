@@ -11,10 +11,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Said};
-use car_adv::codex::headless::{self, Ended, Follower, HeadlessRun, Shown};
-use car_adv::codex::tokens;
 use car_adv::engine::usage::UsageMeter;
-use car_adv::vocabulary::{ClosedWord, RunEnd};
+use car_adv_codex::codex::headless;
+use car_adv_codex::codex::headless::{Ended, Follower, HeadlessRun, Shown};
+use car_adv_codex::codex::tokens;
+use car_adv_machine::vocabulary::{ClosedWord, RunEnd};
 use car_codex::system::PolicyOs;
 use car_machine::json::{Int, Map, Value};
 use car_machine::localclock::{LocalClock, Tm};
@@ -390,7 +391,7 @@ struct Seen {
     elsewhere: Vec<String>,
 }
 
-impl car_adv::codex::inuse::Looked for Seen {
+impl car_adv_codex::codex::inuse::Looked for Seen {
     fn codex_exe(&self) -> Option<String> {
         self.exe.clone()
     }
@@ -402,7 +403,7 @@ impl car_adv::codex::inuse::Looked for Seen {
 fn inuse_call(name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
         "elsewhere" => Ok(Value::Array(
-            car_adv::codex::inuse::elsewhere(word(&arg(args, 0)))
+            car_adv_codex::codex::inuse::elsewhere(word(&arg(args, 0)))
                 .into_iter()
                 .map(|each| text(&each))
                 .collect(),
@@ -416,7 +417,7 @@ fn inuse_call(name: &str, args: &[Value]) -> Result<Value, Fault> {
                     .filter_map(|each| word(each).map(str::to_owned))
                     .collect(),
             };
-            car_adv::codex::inuse::saw(word(&arg(args, 0)), &looked);
+            car_adv_codex::codex::inuse::saw(word(&arg(args, 0)), &looked);
             Ok(Value::Null)
         }
         _ => Err(Fault::new(
@@ -492,7 +493,7 @@ pub fn follower_by(session: i64) -> Option<Arc<Follower>> {
 
 fn run_end(word_of: &Value) -> Result<RunEnd, Fault> {
     word(word_of)
-        .and_then(car_adv::vocabulary::parse::<RunEnd>)
+        .and_then(car_adv_machine::vocabulary::parse::<RunEnd>)
         .ok_or_else(|| Fault::class("ValueError"))
 }
 
@@ -832,7 +833,7 @@ impl car_adv::engine::headless::Follows for AskFollows {
                         .unwrap_or(capability)
                         .to_owned(),
                     end: word(field(found, "end"))
-                        .and_then(car_adv::vocabulary::parse::<RunEnd>)?,
+                        .and_then(car_adv_machine::vocabulary::parse::<RunEnd>)?,
                     model_restored: match field(found, "model_restored") {
                         Value::Null => None,
                         other => Some(car_machine::pyval::truthy(other)),
@@ -862,7 +863,8 @@ impl car_adv::engine::headless::TurnsReader for AskTurns {
     fn latest(
         &self,
         thread_id: &Value,
-    ) -> Result<Option<car_adv::codex::turns::Turn>, car_adv::engine::headless::Unreadable> {
+    ) -> Result<Option<car_adv_codex::codex::turns::Turn>, car_adv::engine::headless::Unreadable>
+    {
         match world_ask(
             self.session,
             &self.capability,

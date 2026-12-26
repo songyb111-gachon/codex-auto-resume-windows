@@ -12,7 +12,8 @@ use car_machine::pyval;
 use super::context::Context;
 use super::kit::{field, get, int, object, text};
 use super::meter::WINDOWS;
-use super::resets::{Result, codex_os, refusal, standing, state};
+use super::resets::{Result, refusal, standing, state};
+use crate::codex::home::codex_os;
 use crate::codex::tokens;
 use crate::codex::turns::Turns;
 use crate::state::Error;
@@ -240,7 +241,7 @@ fn add(a: &Value, b: &Value) -> Result<Value> {
 }
 
 fn number(map: &Map, name: &str) -> f64 {
-    super::resets::number_of(map.get(name).unwrap_or(&Value::Null)).unwrap_or(0.0)
+    crate::state::freshness::number_of(map.get(name).unwrap_or(&Value::Null)).unwrap_or(0.0)
 }
 
 /// `(x or 0)` as a number.
@@ -502,8 +503,9 @@ fn paces(runtime: &dyn Context, now: f64) -> Result<Vec<Value>> {
         );
     }
     found.sort_by(|a, b| {
-        let minutes =
-            |item: &Value| super::resets::number_of(&field(item, "minutes")).unwrap_or(0.0);
+        let minutes = |item: &Value| {
+            crate::state::freshness::number_of(&field(item, "minutes")).unwrap_or(0.0)
+        };
         let bucket = |item: &Value| match field(item, "bucket") {
             Value::Str(text) => text,
             _ => Str::new(""),

@@ -9,10 +9,10 @@ use car_machine::pyval;
 use super::context::Context;
 use super::kit::{among, field, get, int, length, list, object, shown, text, with};
 use super::resets::{
-    Result, arg, call, codex_home, codex_os, generation, on, refused_here, stale, switched_off,
-    wake,
+    Result, arg, call, codex_home, generation, on, refused_here, stale, switched_off, wake,
 };
 use crate::codex::conversation::Conversation;
+use crate::codex::home::codex_os;
 use crate::codex::turns::Failure;
 use crate::state::Error;
 use crate::vocabulary::{ChatReason, ChatState, Refusal};

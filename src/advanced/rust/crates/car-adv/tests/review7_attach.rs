@@ -23,9 +23,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use car_adv::registry::{self, Registry};
-use car_adv::state::AdvancedState;
-use car_adv::state::seam::Tokens;
+use car_adv_policy::registry;
+use car_adv_policy::registry::Registry;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::seam::Tokens;
 use car_machine::json::Value;
 
 #[derive(Debug)]
@@ -77,7 +78,8 @@ fn attach_does_not_wait_for_another_threads_transaction() {
         Box::new(|| 1_800_000_000.0),
         Arc::new(Counter(Mutex::new(0))) as Arc<dyn Tokens>,
     ));
-    let generation = car_adv::state::sql::get(&state.meta().expect("meta"), "generation").clone();
+    let generation =
+        car_adv_store::state::sql::get(&state.meta().expect("meta"), "generation").clone();
     state
         .set_global_hourly(
             &Value::from(5),

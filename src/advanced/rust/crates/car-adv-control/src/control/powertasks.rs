@@ -21,9 +21,8 @@ use car_policy::settings::poweraction;
 
 use super::context::{Context, Owner};
 use super::kit::{field, int, is, is_bool, object, small, text, with};
-use super::resets::{
-    Result, class_of, codex_home, codex_os, core, generation, on, refused_here, stale,
-};
+use super::resets::{Result, class_of, codex_home, core, generation, on, refused_here, stale};
+use crate::codex::home::codex_os;
 use crate::codex::threads::Threads;
 use crate::codex::turns::Turns;
 use crate::state::Error;

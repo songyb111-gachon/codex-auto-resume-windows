@@ -41,15 +41,17 @@ pub fn run(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // own Codex home)
         "page.latest_status" => {
             let home = word(&arg(args, 0)).unwrap_or_default().to_owned();
-            Ok(car_adv::control::steer::latest_status(&home, &arg(args, 1))
-                .map_or(Value::Null, |status| text(&status)))
+            Ok(
+                car_adv_control::control::steer::latest_status(&home, &arg(args, 1))
+                    .map_or(Value::Null, |status| text(&status)),
+            )
         }
         // `sendnow.wake(paths)`: the named event of the home's state folder, signalled
         "page.wake" => {
             let mut line = Map::new();
             line.insert(Str::new("home"), arg(args, 0));
             let paths = crate::paths_of(&Value::Object(line))?;
-            car_adv::control::sendnow::wake(&paths)
+            car_adv_control::control::sendnow::wake(&paths)
                 .map(Value::Bool)
                 .map_err(|()| Fault::class("OSError"))
         }
@@ -59,7 +61,7 @@ pub fn run(op: &str, args: &[Value]) -> Result<Value, Fault> {
 
 /// `body` with car-adv's `asked` seam answered by the test of `session`, the one before it put back after.
 pub fn asking<T>(session: i64, body: impl FnOnce() -> T) -> T {
-    let asker: car_adv::asked::Asker = Rc::new(move |name: &str, args: &[Value]| {
+    let asker: car_adv_control::asked::Asker = Rc::new(move |name: &str, args: &[Value]| {
         let found = wire::ask(
             "world",
             vec![
@@ -81,8 +83,8 @@ pub fn asking<T>(session: i64, body: impl FnOnce() -> T) -> T {
             None => Ok(field(&found, "value").cloned().unwrap_or(Value::Null)),
         })
     });
-    let before = car_adv::asked::install(Some(asker));
+    let before = car_adv_control::asked::install(Some(asker));
     let done = body();
-    car_adv::asked::install(before);
+    car_adv_control::asked::install(before);
     done
 }

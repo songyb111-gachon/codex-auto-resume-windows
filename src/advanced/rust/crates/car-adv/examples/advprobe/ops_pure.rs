@@ -2,16 +2,18 @@
 
 use std::collections::BTreeMap;
 
-use car_adv::arming::{self, Standing};
-use car_adv::autocheck::{self, Results, Settled};
-use car_adv::jsonx::{int, maybe_text, text, texts};
-use car_adv::measured::Table;
-use car_adv::policy::Policy;
-use car_adv::seam::ArmRow;
-use car_adv::vocabulary::{
+use car_adv_codex::autocheck;
+use car_adv_codex::autocheck::{Results, Settled};
+use car_adv_machine::jsonx::{int, maybe_text, text, texts};
+use car_adv_machine::vocabulary::{
     Actor, ArmingState, ArmingWarning, AutoResult, ClosedWord, Measurement, OffReason, Verdict,
     parse,
 };
+use car_adv_policy::arming;
+use car_adv_policy::arming::Standing;
+use car_adv_policy::measured::Table;
+use car_adv_policy::policy::Policy;
+use car_adv_policy::seam::ArmRow;
 use car_machine::json::Value;
 use car_policy::plug::Point;
 

@@ -11,13 +11,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::engine::localproof::{Outcome, Proofs, Route};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::{Outcome, Proofs, Route};
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -129,7 +129,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -182,7 +182,7 @@ fn runtime_without(
     measured: Table,
     hidden: &[&str],
 ) -> Arc<Shared> {
-    let offered: Vec<CapabilityDef> = car_adv::registry::definitions()
+    let offered: Vec<CapabilityDef> = car_adv_policy::registry::definitions()
         .into_iter()
         .filter(|definition| !hidden.contains(&definition.id.as_str()))
         .collect();
@@ -190,7 +190,7 @@ fn runtime_without(
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -215,11 +215,11 @@ fn world(engine: Option<&str>, seen: Option<Option<Proofs>>) -> Arc<World> {
 }
 
 fn status(shared: &Shared) -> Map {
-    shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"))
+    shared.enter(|runtime| car_adv_control::surfaces::status(runtime).expect("status"))
 }
 
 fn diagnostics(shared: &Shared) -> Map {
-    shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
+    shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
 }
 
 /// keep_going: three verified and one unknown on the engine in force, the unknown last; subagent_parent: one

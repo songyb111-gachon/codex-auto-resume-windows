@@ -33,8 +33,10 @@ use car_adv::engine::analytics::{self, ProjectSource, UsageAnalytics};
 use car_adv::engine::supervise::{Bound, CrashRestart, Flag};
 use car_adv::engine::updatecheck::{self, Answered, CheckHands, Checking, IdleUpdateCheck};
 use car_adv::engine::wake::{Timer, WakeForReset};
-use car_adv::win::stopflag::{self, StopFlag};
-use car_adv::win::waketimer::{self, WakeTimer};
+use car_adv_platform::win::stopflag;
+use car_adv_platform::win::stopflag::StopFlag;
+use car_adv_platform::win::waketimer;
+use car_adv_platform::win::waketimer::WakeTimer;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::{LocalClock, Tm};
@@ -577,7 +579,7 @@ fn supervise_view(line: &Value) -> Result<Value, Fault> {
         hand.ask("p5g_process_there", vec![Value::from(pid)])
             .is_ok_and(|found| truthy(&found))
     };
-    Ok(car_adv::surfaces::supervised::view(
+    Ok(car_adv_control::surfaces::supervised::view(
         armed,
         Path::new(&logs),
         &there,
@@ -993,8 +995,10 @@ fn analytics_code(hand: Hand) -> UsageAnalytics {
     // the module's PASS_BYTES as the test has it at each pass (`p5g_pass_bytes`)
     .with_pass_bytes(Box::new(move || {
         match bytes.ask("p5g_pass_bytes", Vec::new()) {
-            Ok(Value::Int(found)) => found.as_i64().unwrap_or(car_adv::codex::tokens::PASS_BYTES),
-            _ => car_adv::codex::tokens::PASS_BYTES,
+            Ok(Value::Int(found)) => found
+                .as_i64()
+                .unwrap_or(car_adv_codex::codex::tokens::PASS_BYTES),
+            _ => car_adv_codex::codex::tokens::PASS_BYTES,
         }
     }))
 }

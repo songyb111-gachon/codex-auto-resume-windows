@@ -43,3 +43,35 @@ Four line ceilings, five thread rows, one deep-thread allowance, three panic row
 Tests: car-adv's library 151 and control's 15 (166 before the split), acctmask_card 5, bughunt_advs 56, d15_account 9, f6_pins 1, network_guard 1, nu11p_mqr's whole program, r9_control 3, r9_platform 2, repeat_threads 1 and advserve 22.
 
 diffs_advsurface (all three) and diffs_advreport (flow, github, goldens, records) ran 18 tests in 635 s, 2872 EQUAL, 19 INTENDED (the names of unit 17), 0 DIFFER and 0 STALE. Proxy files surfaces 33, report_document 10 and resident_unreadable 3 are green on both lanes. The guards passed (119).
+
+## 21. The composition closed
+
+car-adv is what is live: capabilities, engine, evidence, measure, plug, product and runtime, with the soak's memory probe. Its lib.rs has no public re-export. The three facades (`codex::account`, `courier::main`, `state::seam::accounts`) are gone, and the product runner, the shared adapter and the live profile host are named where they are. Tests and examples of car-adv name each library themselves. A use-tree rewriter moved 144 files, rustfmt and the compiler checked it.
+
+The forwards left by units 6 to 19 inside the crates are gone too: goal, goaltry, hookclaims, localproof, remote, supervise, `runtime::faults`, `runtime::{Gil, sending}`, `control::remote`, `control::resets` and `control::sendnow`. The programs keep their one advanced dependency: the hook role calls `product::hook::main`, the measuring program takes `product::ROLE_RAISED`. Only the stub, an example, names car-adv-control as a dev dependency.
+
+Two public re-exports stay on purpose. `capabilities::Raised` is the error type of the `Code` contract declared beside it. `product::{project_root, project_root_of, version}` are what the programs ask of the product, which may name only car-adv.
+
+No generated table moved in this part. The memory probe and its features needed no change.
+
+Tests: the nine libraries' own 231 (151 car-adv, 25 codex, 15 control, 12 courier, 12 policy, 7 platform, 7 store, 1 hook, 1 machine), car-adv-bin 20, and of car-adv acctmask_card 5, bughunt_adve 20, bughunt_advs 56, d15_courier 4, d15_engine 7, goaltry_surfaces 14, goaltry_world 28, localproof_diagnostics 4, localproof_statement 4, ntc_surfaces 6, nu11p_mqr's whole program, nub_upkeep 9, r9_control 3, r9_evidence 2, r9_ledger 3, r9_platform 2, r9_scoped 1, race_stophook 2 and advserve 22. The soak feature compiles. gen_advpolicy, gen_advstore and gen_nameprep say their tables are current. Both clippy runs with warnings denied, repeat_days and repeat_engine named with them, and both fmt checks passed.
+
+diffs_advsurface, diffs_advhook, diffs_advcourier and diffs_advmake ran 22 tests in 804 s, 1930 EQUAL, 22 INTENDED (the names of units 16 and 17), 0 DIFFER and 0 STALE. Twelve proxy files are green on both lanes: surfaces 33, remote_setup_floor 4, two_residents 2, hook_input 16, hook_claim 15, ledger 29, registry 65, requires 15, chat 12, send_now 13, resident_state_busy 3 and account_card_findings 8.
+
+Placement 8 with 300 modules, 725 paths and 45 item pairs. Groundwork 21 and 12. The ratchet passed with the rows of unit 20. Pins of control/resets and engine/goal go down to 717 and 812. The guards (154 tests with repeat coverage, tag amendments and the advanced stack beside them) found one thing, surfaces.rs one line past its pin. Two imports became one, and structure (58), clippy and control's tests passed again. The comparisons and proxy files ran on the build before that import.
+
+## Gains and retained behaviour
+
+- G4. Control builds without the engine, the runtime, a capability's code or the measurements. The compiler refuses an edge back.
+- G5. A card can be tested over any `Context`. A job's hold on the runtime is weak by type, not by care.
+- G6. One name for each item. car-adv forwards nothing, so a moved path cannot be read by accident.
+- L3. No card, route, refusal, wire answer, file format, script or schema changed. The comparisons, the proxy files and the tests named above are the check. No strong cycle and no snapshot of runtime state was added (tests/r9_control.rs).
+- L4. No test was removed or weakened. Tests that handed a card as a function value hand a closure now, because the card takes a trait object.
+
+## Integration
+
+The branch stands on `6af8e349c`. car-v0629-next has moved since (88a8ed6d2 when this was written), in the window crates. No window crate and no standard Cargo.lock was touched here.
+
+Owed to GitHub: the whole differential with StatementDiff, test_the_record, the rest of car-adv's tests, the whole proxy lane with its page files (they need the C# window), check_rebuild, the edition audit, and `what_gh_started_does_not_outlast_its_time_limit`.
+
+Units 22 to 28 wait for the end of the C# window. Nothing of 17 to 21 is left.

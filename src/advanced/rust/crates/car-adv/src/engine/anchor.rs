@@ -327,7 +327,7 @@ pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
     for reading in [first, second] {
         let (five, weekly) = windows_of(reading_get(reading, "windows")?)?;
         let at = reading_get(reading, "at")?;
-        let (Some(five), Some(at)) = (five, super::supervise::number(at)) else {
+        let (Some(five), Some(at)) = (five, crate::control::meter::number(at)) else {
             return Ok(UNREADABLE);
         };
         if let Some(weekly) = weekly
@@ -1468,7 +1468,7 @@ fn int_value(value: &Value) -> Option<i64> {
 }
 
 fn number_value(value: &Value) -> Option<f64> {
-    super::supervise::number(value)
+    crate::control::meter::number(value)
 }
 
 impl WindowAnchor {

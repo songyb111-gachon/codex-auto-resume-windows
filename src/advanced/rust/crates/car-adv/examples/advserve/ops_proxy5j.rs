@@ -20,10 +20,10 @@
 
 use std::rc::Rc;
 
-use car_adv::ledger::Answer;
 use car_adv::runtime::claim::with_replaced_claim;
-use car_adv::state::sql::{Elsewhere, Ran, run_elsewhere};
-use car_adv::state::{AdvancedState, Error, spend};
+use car_adv_store::ledger::Answer;
+use car_adv_store::state::sql::{Elsewhere, Ran, run_elsewhere};
+use car_adv_store::state::{AdvancedState, Error, spend};
 use car_machine::json::{Map, Str, Value};
 use rusqlite::Connection;
 
@@ -329,9 +329,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 /// of the test (`{"ask": "p5j_replaced"}`, the runtime of the request being answered); what it raised is the state's
 /// fault (`StaleGeneration` stale, any other a refusal of the state).
 pub fn install() {
-    car_adv::runtime::faults::install_replaced(Box::new(|method, keywords| {
+    car_adv_store::state::faults::install_replaced(Box::new(|method, keywords| {
         let Some(session) = crate::ops_proxy4b::current() else {
-            return Err(car_adv::seam::StateFault::State);
+            return Err(car_adv_policy::seam::StateFault::State);
         };
         let mut said = Map::new();
         for (name, value) in keywords {
@@ -346,8 +346,8 @@ pub fn install() {
             ],
         )
         .map_err(|raised| match raised.class.as_str() {
-            "StaleGeneration" => car_adv::seam::StateFault::Stale,
-            _ => car_adv::seam::StateFault::State,
+            "StaleGeneration" => car_adv_policy::seam::StateFault::Stale,
+            _ => car_adv_policy::seam::StateFault::State,
         })
     }));
 }

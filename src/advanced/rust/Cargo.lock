@@ -43,6 +43,7 @@ name = "car-adv-bin"
 version = "0.0.0"
 dependencies = [
  "car-adv",
+ "car-adv-control",
  "car-bin",
  "car-config",
  "car-control",

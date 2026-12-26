@@ -9,14 +9,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::engine::goaltry::{Came, Results, WINDOW_SECONDS};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
+use car_adv_policy::try_result::{Came, Results, WINDOW_SECONDS};
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -160,7 +160,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -206,11 +206,12 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 
 /// The real runtime over `base`, every shipped capability in its registry, the world and the table given.
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -445,7 +446,7 @@ fn no_other_capability_gains_a_word_or_a_part() {
     let can = runtime(&base, &world(Some(ENGINE), true), m2_here());
     let cannot_base = home("others-cannot");
     let cannot = runtime(&cannot_base, &world(Some(ENGINE), false), m2_here());
-    for definition in car_adv::registry::definitions()
+    for definition in car_adv_policy::registry::definitions()
         .into_iter()
         .filter(|each| each.id != GOAL)
     {
@@ -535,7 +536,7 @@ fn the_window_the_words_name_is_the_try_s() {
 }
 
 fn diagnostics(shared: &Shared) -> Map {
-    shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
+    shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
 }
 
 #[test]
@@ -602,7 +603,8 @@ fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results()
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
     let base = home("real");
     let paths = paths_of(&base);
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let edges = car_adv::product::edges::SystemEdges::new(paths.clone(), &base, registry);
     assert!(edges.goal_try());
     assert_eq!(edges.goal_tries(), Vec::<Results>::new(), "no file");
@@ -749,13 +751,14 @@ fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
     let base = home("refused");
     let paths = paths_of(&base);
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let trying = world(Some(ENGINE), true);
     let measured = m2_here();
     let options = Options {
         registry: Arc::clone(&registry),
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(&trying);
             Some(Arc::new(move || Ok(world.view())))
@@ -841,7 +844,7 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
     let trying = world(Some(ENGINE), true);
     let shared = runtime(&base, &trying, m2_here());
     let status = |shared: &Shared| {
-        shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"))
+        shared.enter(|runtime| car_adv_control::surfaces::status(runtime).expect("status"))
     };
     assert_eq!(
         status(&shared).get("goal_tries"),

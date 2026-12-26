@@ -8,11 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::{Raised, Said, Spoke};
 use car_adv::engine::supervise::{Bound, Direct};
-use car_adv::registry;
-use car_adv::state::AdvancedState;
-use car_adv::state::calls::{self, Call};
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
+use car_adv_policy::registry;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 
@@ -44,7 +45,7 @@ pub fn list(value: &Value) -> Vec<Value> {
 }
 
 pub fn f64_of(value: &Value) -> Option<f64> {
-    car_adv::state::py::as_f64(value)
+    car_adv_store::state::py::as_f64(value)
 }
 
 pub fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

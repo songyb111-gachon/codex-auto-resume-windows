@@ -116,10 +116,6 @@ pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     }
 }
 
-pub use crate::codex::home::{CodexHome, install_codex_home};
-pub(crate) use crate::codex::home::{PlatformLinks, codex_home};
-pub(crate) use crate::control::meter::number;
-
 /// The lock of a shared value, whatever a thread that held it last did.
 pub(crate) fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)

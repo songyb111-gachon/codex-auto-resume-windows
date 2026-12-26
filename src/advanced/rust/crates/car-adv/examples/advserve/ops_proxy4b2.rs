@@ -113,14 +113,14 @@ fn home(paths: &car_config::Paths) -> Result<String, Raised> {
 
 /// What advserve installs at its start (main).
 pub fn install() {
-    car_adv::engine::supervise::install_codex_home(Box::new(home));
-    car_adv::runtime::faults::install_class(Box::new(class_raises));
+    car_adv_codex::codex::home::install_codex_home(Box::new(home));
+    car_adv_store::state::faults::install_class(Box::new(class_raises));
 }
 
 // ------------------------------------------------------------------ measure.run, its hands asked of the test
 
 use car_adv::measure::{self, BackendView, MeasureSession, Res, SessionFactory, Timing};
-use car_adv::vocabulary::Measurement;
+use car_adv_machine::vocabulary::Measurement;
 
 /// One question to the test's side of a `p4b2` call (advproxy `proxy4b2_measure._Asker`): `{"value": ...}` or
 /// `{"raised": class, "adapter", "method", "code"}` - what the test's own hand, session or clock did.
@@ -531,7 +531,7 @@ pub fn fault_of(raised: &measure::Raised) -> crate::Fault {
 fn measure_run(line: &Value) -> Result<Value, crate::Fault> {
     let asker = field(line, "asker").clone();
     let measurement = wire::word(field(line, "measurement"))
-        .and_then(car_adv::vocabulary::parse::<Measurement>)
+        .and_then(car_adv_machine::vocabulary::parse::<Measurement>)
         .ok_or_else(|| crate::Fault::class("ValueError"))?;
     let mut seams = seams(line, &asker)?;
     let versions = match field(line, "versions") {

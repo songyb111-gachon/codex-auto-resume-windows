@@ -6,13 +6,13 @@
 //! of the Secrets object the test handed (its `read`, `write`, `delete`) - never a Credential Manager entry. What the
 //! test's object raised is raised again by its class where the reference lets it out.
 //!
-//! `card.*` - control/courier.py's five commands (car_adv::control::courier); the pairing code, the courier's start
+//! `card.*` - control/courier.py's five commands (car_adv_control::control::courier); the pairing code, the courier's start
 //! and run asked of the test (its `start=`/`run=`, else its patch of `courier.launch`, else nothing is started).
-//! `keep.*` - courier/keep.py's rules (car_adv::courier::keep) over the asked Secrets or the session's state.
+//! `keep.*` - courier/keep.py's rules (car_adv_courier::courier::keep) over the asked Secrets or the session's state.
 
 use std::sync::Arc;
 
-use car_adv::credentials::{Secrets, TARGET_PREFIX};
+use car_adv_platform::credentials::{Secrets, TARGET_PREFIX};
 use car_machine::json::Value;
 use car_platform::credman::{Backend, CredError};
 
@@ -101,14 +101,14 @@ impl Backend for Asked {
     }
 }
 
-fn shipped() -> Result<car_adv::registry::Registry, Fault> {
-    car_adv::registry::shipped(false).map_err(|_| Fault::class("RegistryError"))
+fn shipped() -> Result<car_adv_policy::registry::Registry, Fault> {
+    car_adv_policy::registry::shipped(false).map_err(|_| Fault::class("RegistryError"))
 }
 
 /// The runtime or state a request's session holds.
 fn with_state<R>(
     line: &Value,
-    work: impl FnOnce(&car_adv::state::AdvancedState) -> Result<R, Fault>,
+    work: impl FnOnce(&car_adv_store::state::AdvancedState) -> Result<R, Fault>,
 ) -> Result<R, Fault> {
     let session = session(line)?;
     match &session.kind {
@@ -126,7 +126,7 @@ pub(crate) fn runtime_of(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, 
 
 /// The card's seams, asked of the test: the pairing code, the courier's start and its run.
 fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::control::courier as card;
+    use car_adv_control::control::courier as card;
     let asker = field(line, "asker").clone();
     let shared = runtime_of(line)?;
     let code = || match ask(&asker, "code", vec![]) {
@@ -171,7 +171,7 @@ fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
 }
 
 fn keep_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::courier::keep;
+    use car_adv_courier::courier::keep;
     let asker = field(line, "asker").clone();
     let backend = Asked::new(&asker);
     let registry = shipped()?;

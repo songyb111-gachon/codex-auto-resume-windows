@@ -15,7 +15,7 @@ mod util;
 
 use std::io::{Read, Write};
 
-use car_adv::jsonx::object;
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Options, Value, from_str, to_string};
 
 use util::Failure;
@@ -62,7 +62,7 @@ fn main() {
             Ok(Err(failure)) => object([("error", failure.class.into())]),
             Err(payload) => object([(
                 "error",
-                car_adv::state::port::raised(&*payload)
+                car_adv_store::state::port::raised(&*payload)
                     .map_or("Panic", |raised| raised.class)
                     .into(),
             )]),

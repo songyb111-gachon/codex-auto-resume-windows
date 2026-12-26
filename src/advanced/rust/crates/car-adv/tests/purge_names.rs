@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use car_adv::compatdata::{ADOPTED, DOWNLOAD};
+use car_adv_codex::compatdata::{ADOPTED, DOWNLOAD};
 use car_config::Links;
 use car_config::paths::{OWNER_MARKER, Os, Paths};
 

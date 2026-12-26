@@ -23,10 +23,9 @@ use car_policy::classify::gates::{HELD, WAIT, decode_gates};
 use car_policy::plug::Surface;
 
 use crate::arming::{ArmRequest, KeepRequest};
-use crate::control::context::Live;
 use crate::control::kit::{field, get, int, is, list, object, text, with};
-use crate::control::meter;
 use crate::control::resets::{self as kit, Result, arg, call, refusal};
+use crate::control::{context::Live, meter};
 use crate::state::Error;
 use crate::vocabulary::{
     Actor, ArmingState, BridgeCommand, McpTool, Measurement, NoteCode, OffReason, Refusal, Verdict,
@@ -519,8 +518,8 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
         ]));
         let warned = get(row, "warned_at");
         let reset = get(row, "reset_at");
-        let recent =
-            kit::number_of(&warned).is_some_and(|at| 0.0 <= now - at && now - at < NOTICE_FOR);
+        let recent = crate::state::freshness::number_of(&warned)
+            .is_some_and(|at| 0.0 <= now - at && now - at < NOTICE_FOR);
         if acts
             && !matches!(warned, Value::Null)
             && recent
@@ -530,8 +529,8 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
             let key = format!(
                 "{}:{}:{}",
                 crate::state::py::py_str(bucket),
-                kit::number_of(minutes).map_or(0, |at| at.trunc() as i64),
-                kit::number_of(&reset).map_or(0, |at| at.trunc() as i64)
+                crate::state::freshness::number_of(minutes).map_or(0, |at| at.trunc() as i64),
+                crate::state::freshness::number_of(&reset).map_or(0, |at| at.trunc() as i64)
             );
             notices.push(object(vec![
                 ("key", text(&key)),
@@ -568,10 +567,11 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
 pub fn notice_view(runtime: &dyn Live) -> Map {
     let mut found = Map::new();
     let open = crate::control::opencodex::CAPABILITY;
-    if runtime.registry().get(open).is_some() && armed(runtime, open) {
-        if runtime.opens_codex() == Some(true) {
-            found.insert(Str::new("open_codex"), Value::Bool(true));
-        }
+    if runtime.registry().get(open).is_some()
+        && armed(runtime, open)
+        && runtime.opens_codex() == Some(true)
+    {
+        found.insert(Str::new("open_codex"), Value::Bool(true));
     }
     let chat = crate::control::chat::CAPABILITY;
     if runtime.registry().get(chat).is_some() && armed(runtime, chat) {
@@ -981,7 +981,7 @@ impl Reader {
             Some(Err(_)) => None,
             None => {
                 let home = kit::codex_home(runtime).ok()?;
-                car_codex::source::LocalSource::new(kit::codex_os(), &home, None)
+                car_codex::source::LocalSource::new(crate::codex::home::codex_os(), &home, None)
                     .ok()
                     .map(Reader::Local)
             }

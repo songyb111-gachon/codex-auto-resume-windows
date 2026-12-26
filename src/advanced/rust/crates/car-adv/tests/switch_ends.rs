@@ -8,15 +8,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use car_adv::codex::account::{Opener, Session};
-use car_adv::codex::authfile::Fault;
-use car_adv::codex::swap::World;
 use car_adv::engine::autoswitch::{self, AutoSwitch, Hands, Seams, Worldly};
-use car_adv::profiles::Profiles;
-use car_adv::state::AdvancedState;
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
-use car_adv::state::seam::accounts::{Failure, Host};
+use car_adv_codex::codex::account::{Opener, Session};
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::swap::World;
+use car_adv_store::profiles::Profiles;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::seam::accounts::{Failure, Host};
 use car_machine::json::Value;
 use car_policy::plug::{ReadFailed, View};
 
@@ -161,7 +161,7 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
     .unwrap();
     let state = AdvancedState::new(
         paths.clone(),
-        Arc::new(car_adv::registry::shipped(false).unwrap()),
+        Arc::new(car_adv_policy::registry::shipped(false).unwrap()),
         Box::new(|| NOW),
         Arc::new(Counter(AtomicUsize::new(0))),
     );

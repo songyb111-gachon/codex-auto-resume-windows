@@ -3,9 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::autocheck::{self, Results, WriteError};
-use car_adv::measured::Table;
-use car_adv::vocabulary::{AutoResult, Measurement, Verdict, parse};
+use car_adv_codex::autocheck;
+use car_adv_codex::autocheck::{Results, WriteError};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, Verdict, parse};
+use car_adv_policy::measured::Table;
 use car_machine::json::Value;
 
 use super::{arg, number, object, ok, whole};

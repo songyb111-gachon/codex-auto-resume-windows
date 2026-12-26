@@ -25,7 +25,7 @@ use std::sync::{Mutex, PoisonError};
 
 use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::powertasks::{PowerAfterTasks, TurnHistory};
-use car_adv::state::session::AdvancedState;
+use car_adv_store::state::session::AdvancedState;
 use car_config::Paths;
 use car_machine::json::Value;
 
@@ -184,7 +184,7 @@ fn replaced(
     state: &AdvancedState,
     method: &str,
     args: Vec<Value>,
-) -> Option<car_adv::state::errors::Result<Value>> {
+) -> Option<car_adv_store::state::errors::Result<Value>> {
     let session = {
         let held = REPLACED.lock().unwrap_or_else(PoisonError::into_inner);
         let (session, path, methods) = held.as_ref()?.get(&address(state))?;
@@ -202,7 +202,7 @@ fn replaced(
                 ("args", Value::Array(args)),
             ],
         )
-        .map_err(|raised| car_adv::state::standin::raised(&raised.class)),
+        .map_err(|raised| car_adv_store::state::standin::raised(&raised.class)),
     )
 }
 
@@ -260,6 +260,6 @@ fn method_replaced(
 
 /// What advserve installs at its start (main).
 pub fn install() {
-    car_adv::state::asked::install(Box::new(replaced));
+    car_adv_store::state::asked::install(Box::new(replaced));
     car_adv::capabilities::replaced::install(Box::new(method_replaced));
 }

@@ -22,7 +22,7 @@ use std::time::Duration;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 /// The outer bound (`BoundMilliseconds`): the handler answers within its own two seconds or passes
-/// (`car_adv::hook::handler::BUDGET_SECONDS`); this is for a core that never got that far.
+/// (`car_adv_hook::hook::handler::BUDGET_SECONDS`); this is for a core that never got that far.
 pub const BOUND: Duration = Duration::from_millis(8000);
 /// How long the relays are given to finish once the child has ended (`output.Join(2000)`).
 pub const JOIN: Duration = Duration::from_millis(2000);

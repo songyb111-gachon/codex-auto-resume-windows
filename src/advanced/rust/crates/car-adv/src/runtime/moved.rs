@@ -130,7 +130,8 @@ impl Runtime {
     /// (`Arming::local_standing`: never a v0.6.26 world) and MT is not settled on that Codex (no PASS, no FAIL made on
     /// it); written after core's move, outside every state transaction. Nothing here changes what is sent.
     fn after_turn_seen(&self, moved: &crate::state::sql::Row, movement: &str) {
-        use crate::engine::localproof::{LocalProof, Route, Standing};
+        use crate::engine::localproof::LocalProof;
+        use crate::proof::{Route, Standing};
         let Some(outcome) = crate::engine::promptqueue::after_turn_outcome(moved, movement) else {
             return;
         };

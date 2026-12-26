@@ -27,8 +27,8 @@
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Raised, Said};
-use car_adv::codex::ipc::{Gate, GateRaised};
 use car_adv::engine::steer::{self, SteerWorld};
+use car_adv_codex::codex::ipc::{Gate, GateRaised};
 use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::{Guards, HookFailed};
@@ -161,7 +161,7 @@ pub fn steer_code(paths: &Paths, session: i64, capability: &str) -> Option<Box<d
 
 /// While a request whose `state_replaced` names methods runs: car-adv's `asked` answers `state.<name>` of those by the
 /// test's replacement; any other name is not asked (None, car-adv's own). The asker before it comes back at the end.
-pub struct Replaced(Option<Option<car_adv::asked::Asker>>);
+pub struct Replaced(Option<Option<car_adv_control::asked::Asker>>);
 
 impl Replaced {
     pub fn enter(line: &Value) -> Replaced {
@@ -176,39 +176,40 @@ impl Replaced {
         let (false, Some(session)) = (named.is_empty(), session) else {
             return Replaced(None);
         };
-        let asker: car_adv::asked::Asker = std::rc::Rc::new(move |name: &str, args: &[Value]| {
-            if !named.iter().any(|each| each == name) {
-                return None;
-            }
-            let found = wire::ask(
-                "world",
-                vec![
-                    ("session", int(session)),
-                    ("capability", text("p5f3")),
-                    ("seam", text("patched")),
-                    (
-                        "args",
-                        Value::Array(vec![text(name), Value::Array(args.to_vec())]),
-                    ),
-                ],
-            )
-            .ok()?;
-            if field(&found, "patched") != &Value::Bool(true) {
-                return None;
-            }
-            Some(match word(field(&found, "raised")) {
-                Some(class) => Err(class.to_owned()),
-                None => Ok(field(&found, "value").clone()),
-            })
-        });
-        Replaced(Some(car_adv::asked::install(Some(asker))))
+        let asker: car_adv_control::asked::Asker =
+            std::rc::Rc::new(move |name: &str, args: &[Value]| {
+                if !named.iter().any(|each| each == name) {
+                    return None;
+                }
+                let found = wire::ask(
+                    "world",
+                    vec![
+                        ("session", int(session)),
+                        ("capability", text("p5f3")),
+                        ("seam", text("patched")),
+                        (
+                            "args",
+                            Value::Array(vec![text(name), Value::Array(args.to_vec())]),
+                        ),
+                    ],
+                )
+                .ok()?;
+                if field(&found, "patched") != &Value::Bool(true) {
+                    return None;
+                }
+                Some(match word(field(&found, "raised")) {
+                    Some(class) => Err(class.to_owned()),
+                    None => Ok(field(&found, "value").clone()),
+                })
+            });
+        Replaced(Some(car_adv_control::asked::install(Some(asker))))
     }
 }
 
 impl Drop for Replaced {
     fn drop(&mut self) {
         if let Some(before) = self.0.take() {
-            car_adv::asked::install(before);
+            car_adv_control::asked::install(before);
         }
     }
 }
@@ -216,9 +217,9 @@ impl Drop for Replaced {
 /// The test's core view of a sweep, asked by its id (`core_view.get(key)`).
 struct AskedCore(ProxyView);
 
-impl car_adv::arming::CoreView for AskedCore {
-    fn get(&self, key: &str) -> Result<Value, car_adv::seam::Unavailable> {
-        car_policy::plug::View::get(&self.0, key).map_err(|_| car_adv::seam::Unavailable)
+impl car_adv_policy::arming::CoreView for AskedCore {
+    fn get(&self, key: &str) -> Result<Value, car_adv_policy::seam::Unavailable> {
+        car_policy::plug::View::get(&self.0, key).map_err(|_| car_adv_policy::seam::Unavailable)
     }
 }
 

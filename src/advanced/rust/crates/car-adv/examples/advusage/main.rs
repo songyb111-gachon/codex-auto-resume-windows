@@ -18,13 +18,15 @@ use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::{
     capacity, continued, credits, earlyreset, resetmessage, resetwatch, usage, usagestop, wrapwords,
 };
-use car_adv::jsonx::object;
-use car_adv::registry::{self, Registry};
-use car_adv::state::calls::{self, Call};
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
-use car_adv::state::{AdvancedState, Error};
-use car_adv::statement::Catalogs;
+use car_adv_machine::jsonx::object;
+use car_adv_policy::registry;
+use car_adv_policy::registry::Registry;
+use car_adv_policy::statement::Catalogs;
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::{AdvancedState, Error};
 use car_machine::json::{Map, Value};
 use car_policy::plug::Errand;
 
@@ -208,7 +210,7 @@ fn pure(
             let row = (!matches!(row, Value::Null)).then(|| row_of(&row));
             Value::Bool(resetwatch::due(&row_of(&arg(0)), row.as_ref())?)
         }
-        "usage.percent" => car_adv::control::meter::percent(
+        "usage.percent" => car_adv_control::control::meter::percent(
             &row_of(&arg(0)),
             car_store::value::text(&arg(1)).unwrap_or_default(),
             &arg(2),
@@ -217,14 +219,14 @@ fn pure(
         "usage.reached" => {
             let threshold = arg(1);
             let threshold = (!matches!(threshold, Value::Null)).then_some(threshold);
-            Value::Bool(car_adv::control::meter::reached(
+            Value::Bool(car_adv_control::control::meter::reached(
                 &row_of(&arg(0)),
                 threshold.as_ref(),
                 num(&arg(2)),
             )?)
         }
         "usage.acting" => Value::Array(
-            car_adv::control::meter::acting(&row_of(&arg(0)))
+            car_adv_control::control::meter::acting(&row_of(&arg(0)))
                 .into_iter()
                 .map(Value::from)
                 .collect(),
@@ -238,7 +240,7 @@ fn pure(
         "usage.order_problem" => {
             let windows: Vec<i64> = match arg(1) {
                 Value::Array(items) => items.iter().map(|item| num(item) as i64).collect(),
-                _ => car_adv::control::meter::WINDOWS.to_vec(),
+                _ => car_adv_control::control::meter::WINDOWS.to_vec(),
             };
             let (refusal, warning) = usage::order_problem(&row_of(&arg(0)), &windows)?;
             Value::Array(vec![
@@ -316,7 +318,7 @@ fn write_accounts(home: &Path, accounts: &Value) {
     let Value::Object(files) = accounts else {
         return;
     };
-    let folder = home.join(car_adv::profiles::FOLDER);
+    let folder = home.join(car_adv_store::profiles::FOLDER);
     let _ = std::fs::create_dir_all(&folder);
     for (name, value) in files {
         let target = folder.join(car_machine::pytext::py_str(&Value::Str(name.clone())));
@@ -378,7 +380,7 @@ fn main() {
     ));
     let shared = Shared::new(get(&request, "world").clone(), catalogs);
     // seat proxy5c2: the saved accounts' files, sealed with the stand-in on both sides (never DPAPI)
-    car_adv::state::seam::accounts::install_seal(Box::new(|data: &[u8], sealing: bool| {
+    car_adv_codex::codex::live_profiles::install_seal(Box::new(|data: &[u8], sealing: bool| {
         if sealing {
             let mut sealed = b"SEALED:".to_vec();
             sealed.extend_from_slice(data);
@@ -386,7 +388,7 @@ fn main() {
         }
         data.strip_prefix(b"SEALED:")
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| car_adv::state::seam::accounts::Failure("not sealed".into()))
+            .ok_or_else(|| car_adv_store::state::seam::accounts::Failure("not sealed".into()))
     }));
     if let Value::Object(world) = get(&request, "world")
         && let Some(accounts) = world.get("accounts")
@@ -705,11 +707,11 @@ fn local_narrowing(paths: &car_config::Paths, local: &Map) -> car_adv::engine::n
         Some(Value::Str(found)) => found.as_str().map(str::to_owned),
         _ => None,
     };
-    let mut table = car_adv::measured::Table::new();
+    let mut table = car_adv_policy::measured::Table::new();
     if let Some(Value::Object(measured)) = local.get("measured") {
         for (name, entry) in measured.iter() {
             let Some(measurement) =
-                car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default())
+                car_adv_machine::vocabulary::Measurement::parse(name.as_str().unwrap_or_default())
             else {
                 continue;
             };
@@ -718,7 +720,7 @@ fn local_narrowing(paths: &car_config::Paths, local: &Map) -> car_adv::engine::n
                 Some(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
                 _ => String::new(),
             };
-            if let Some(verdict) = car_adv::vocabulary::Verdict::parse(&word(0)) {
+            if let Some(verdict) = car_adv_machine::vocabulary::Verdict::parse(&word(0)) {
                 table.insert(measurement, (verdict, word(1)));
             }
         }

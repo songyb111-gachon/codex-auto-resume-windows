@@ -13,7 +13,7 @@
 //! word the reader knows gets the person's count, and the engine's record gains a verified reading; a plan with a status
 //! the reader does not know keeps to three and the record a contradicted one (which closes the route); a conversation
 //! with no plan gets the person's count only where the engine's record holds K verified readings in a row
-//! (`localproof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
+//! (`crate::proof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -26,11 +26,11 @@ use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
     waiting_records, word,
 };
-use super::localproof::{Outcome, Route};
 use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::control::keepgoing::allowed;
 use crate::engine::continued::words_pass;
+use crate::proof::{Outcome, Route};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{ContinuationKind, GoalStatus, KeepReason, KeepState, Measurement};

@@ -71,7 +71,7 @@ pub fn waiting(runtime: &dyn Context) -> i64 {
 
 /// `engine.steer.latest_status(home, thread)`: the status of the conversation's latest turn, or None.
 pub fn latest_status(home: &str, thread: &Value) -> Option<String> {
-    let turns = crate::codex::turns::Turns::new(home, super::resets::codex_os());
+    let turns = crate::codex::turns::Turns::new(home, crate::codex::home::codex_os());
     match turns.latest(thread) {
         Ok(Some(turn)) => Some(turn.status),
         _ => None,

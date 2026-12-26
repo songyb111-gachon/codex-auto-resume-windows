@@ -7,8 +7,9 @@
 
 use std::sync::Arc;
 
-use car_adv::engine::localproof::{LocalProof, Outcome, Route};
+use car_adv::engine::localproof::LocalProof;
 use car_adv::engine::narrowed;
+use car_adv_policy::proof::{Outcome, Route};
 use car_config::Paths;
 
 const NOW: f64 = 1_764_000_000.0;

@@ -12,15 +12,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::control::account;
-use car_adv::engine::localproof::Proofs;
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_control::control::account;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::Proofs;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -133,7 +133,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -177,13 +177,13 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
     // The waiting capabilities `measured` lets out are offered too (the saved accounts' switch).
-    let mut definitions = car_adv::registry::definitions();
-    definitions.extend(car_adv::registry::offered(&measured));
+    let mut definitions = car_adv_policy::registry::definitions();
+    definitions.extend(car_adv_policy::registry::offered(&measured));
     let registry = Arc::new(Registry::new(definitions).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(clock),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -295,7 +295,7 @@ fn clock() -> f64 {
 }
 
 /// The measurements' table (the runtime's `measured`): Some while it reads, a panic once armed.
-fn measured_of(table: &Table) -> Result<Table, car_adv::seam::Unavailable> {
+fn measured_of(table: &Table) -> Result<Table, car_adv_policy::seam::Unavailable> {
     {
         let mut held = lock(&FAULTS);
         let once = std::mem::replace(&mut held.measured_once, false);
@@ -312,15 +312,17 @@ static CODEX_HOMES: Mutex<Option<PathBuf>> = Mutex::new(None);
 fn scripted() {
     static INSTALLED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     INSTALLED.get_or_init(|| {
-        car_adv::state::seam::accounts::install_seal(Box::new(|data: &[u8], _| Ok(data.to_vec())));
-        car_adv::engine::supervise::install_codex_home(Box::new(|_| {
+        car_adv_codex::codex::live_profiles::install_seal(Box::new(|data: &[u8], _| {
+            Ok(data.to_vec())
+        }));
+        car_adv_codex::codex::home::install_codex_home(Box::new(|_| {
             assert!(!faults().codex_home, "the Codex home could not be told");
             lock(&CODEX_HOMES)
                 .as_ref()
                 .map(|home| home.to_string_lossy().into_owned())
                 .ok_or_else(|| car_adv::capabilities::Raised::new("OSError"))
         }));
-        let mut world = car_adv::surfaces::World::bare();
+        let mut world = car_adv_control::surfaces::World::bare();
         world.account_read = Arc::new(|_| {
             let mut held = lock(&FAULTS);
             if held.arm_measured {
@@ -333,7 +335,7 @@ fn scripted() {
                 ("email", Value::from("new@example.com")),
             ])
         });
-        world.account_switch = Arc::new(|_| car_adv::codex::account::SIGNED_IN);
+        world.account_switch = Arc::new(|_| car_adv_codex::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| {
             let mut held = lock(&FAULTS);
             if held.arm_clock {
@@ -341,7 +343,7 @@ fn scripted() {
             }
             Vec::new()
         });
-        world.restart_run = Arc::new(|_| (car_adv::codex::restart::RESTARTED, None));
+        world.restart_run = Arc::new(|_| (car_adv_codex::codex::restart::RESTARTED, None));
         world.spawn = Arc::new(|job| {
             assert!(!faults().spawn, "the thread could not be started");
             std::thread::Builder::new()
@@ -350,10 +352,13 @@ fn scripted() {
                 .is_ok()
         });
         world.accounts_add = Arc::new(|_, _| Ok(Some("added".to_owned())));
-        world.accounts_put_in = Arc::new(|_, _, _, _| Ok(car_adv::codex::swap::SWITCHED));
+        world.accounts_put_in = Arc::new(|_, _, _, _| Ok(car_adv_codex::codex::swap::SWITCHED));
         world.accounts_busy = Arc::new(|_| false);
         world.other_engine = Arc::new(|| false);
-        assert!(car_adv::surfaces::install_world(world), "installed once");
+        assert!(
+            car_adv_control::surfaces::install_world(world),
+            "installed once"
+        );
     });
 }
 
@@ -409,7 +414,7 @@ fn word_of(card: &Value, name: &str) -> Option<String> {
 }
 
 fn accounts(runtime: &car_adv::runtime::Runtime) -> Value {
-    car_adv::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
+    car_adv_control::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
         .expect("the card")
 }
 
@@ -541,7 +546,7 @@ fn a_restart_whose_start_panics_is_failed() {
         shared
             .enter(|runtime| account::restarting(runtime))
             .as_deref(),
-        Some(car_adv::codex::restart::FAILED)
+        Some(car_adv_codex::codex::restart::FAILED)
     );
 }
 
@@ -558,13 +563,15 @@ fn a_read_usage_whose_start_panics_is_unknown() {
             ..NONE
         },
     );
-    let asked = shared
-        .enter(|runtime| car_adv::control::autoswitch::read(runtime, Some(T0)).expect("read"));
+    let asked = shared.enter(|runtime| {
+        car_adv_control::control::autoswitch::read(runtime, Some(T0)).expect("read")
+    });
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
     // Under the runtime's own home: `Paths` resolves the folder, so a short-spelled TEMP (a runner's) is another key.
     let home = shared.enter(|runtime| PathBuf::from(&runtime.paths.home));
-    let reading = car_adv::control::autoswitch::reading_of(&home).and_then(|reading| reading.state);
+    let reading =
+        car_adv_control::control::autoswitch::reading_of(&home).and_then(|reading| reading.state);
     assert_eq!(reading.as_deref(), Some("unknown"));
 }
 
@@ -579,7 +586,8 @@ fn an_add_whose_start_panics_is_not_added() {
             ..NONE
         },
     );
-    let asked = shared.enter(|runtime| car_adv::control::autoswitch::add(runtime).expect("add"));
+    let asked =
+        shared.enter(|runtime| car_adv_control::control::autoswitch::add(runtime).expect("add"));
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
     let card = shared.enter(accounts);
@@ -595,7 +603,7 @@ fn an_add_whose_start_panics_is_not_added() {
 fn a_switch_to_whose_start_panics_leaves_nothing_switching() {
     let _serial = lock(&SERIAL);
     let (shared, base) = armed("switchtostart", NONE);
-    let store = car_adv::control::autoswitch::saved(&paths_of(&base));
+    let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     let id = store
         .save(
             br#"{"auth_mode":"chatgpt"}"#,
@@ -607,7 +615,8 @@ fn a_switch_to_whose_start_panics_leaves_nothing_switching() {
     let mut argument = Map::new();
     argument.insert(Str::from("id"), Value::from(id.as_str()));
     let asked = shared.enter(|runtime| {
-        car_adv::control::autoswitch::switch(runtime, &Value::Object(argument)).expect("switch")
+        car_adv_control::control::autoswitch::switch(runtime, &Value::Object(argument))
+            .expect("switch")
     });
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
@@ -641,7 +650,7 @@ fn the_accounts_card_whose_codex_home_panics_says_unreadable() {
 fn a_delete_all_whose_codex_home_panics_still_deletes() {
     let _serial = lock(&SERIAL);
     let (shared, base) = armed("deleteall", NONE);
-    let store = car_adv::control::autoswitch::saved(&paths_of(&base));
+    let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     store
         .save(
             br#"{"auth_mode":"chatgpt"}"#,
@@ -653,7 +662,7 @@ fn a_delete_all_whose_codex_home_panics_still_deletes() {
     let argument = object(&[("all", Value::Bool(true))]);
     let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         shared.enter(|runtime| {
-            car_adv::control::autoswitch::delete(runtime, &argument).expect("delete")
+            car_adv_control::control::autoswitch::delete(runtime, &argument).expect("delete")
         })
     }));
     *lock(&FAULTS) = NONE;

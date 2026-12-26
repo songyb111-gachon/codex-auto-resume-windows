@@ -1,8 +1,10 @@
 //! A capability's definition as JSON (the shape `gen_advpolicy.py` dumps, and the diffs make mutants of), both ways.
 
-use car_adv::jsonx::{int, maybe_text, object, text, texts};
-use car_adv::registry::{CapabilityDef, Ceilings, OptionDef};
-use car_adv::vocabulary::{CapabilityKind, ClosedWord, Measurement, OptionKey, WordingKey, parse};
+use car_adv_machine::jsonx::{int, maybe_text, object, text, texts};
+use car_adv_machine::vocabulary::{
+    CapabilityKind, ClosedWord, Measurement, OptionKey, WordingKey, parse,
+};
+use car_adv_policy::registry::{CapabilityDef, Ceilings, OptionDef};
 use car_machine::json::Value;
 use car_policy::plug::Point;
 

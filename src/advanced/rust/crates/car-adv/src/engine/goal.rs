@@ -31,7 +31,7 @@ use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
 use car_policy::plug::{Alternative, Channel, Route, Still};
 
-use super::goaltry::{Came, GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
+use super::goaltry::{GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
 use super::markerfree::{
     LaunchGuard, Look, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
     text_input,
@@ -39,6 +39,7 @@ use super::markerfree::{
 use crate::capabilities::{Code, Raised, Said, Spoke};
 use crate::codex::session::SessionError;
 use crate::vocabulary::GoalStatus;
+use crate::{assessment::M2bWord, try_result::Came};
 
 pub const CAPABILITY: &str = "goal_continuation";
 pub const SET: &str = "thread/goal/set";
@@ -60,8 +61,6 @@ pub struct GoalSeen {
 
 /// `Goals(home).read(thread_id)`, every failure None (`_goal`: a goal that cannot be read is no goal).
 pub type GoalLook = Arc<dyn Fn(&Value) -> Option<GoalSeen> + Send + Sync>;
-
-pub use crate::assessment::{M2bWord, m2b_word};
 
 /// `app_holds(paths, thread)`: whether the running app holds a conversation now; None where that cannot be told.
 pub type HeldLook = Arc<dyn Fn(&Value) -> Option<bool> + Send + Sync>;
@@ -683,7 +682,7 @@ pub fn make_with(paths: &Paths, world: GoalWorld) -> Option<Box<dyn Code>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{M2bWord, m2b_word};
+    use crate::assessment::{M2bWord, m2b_word};
     use crate::autocheck::Results;
     use crate::measured::Table;
     use crate::vocabulary::{AutoResult, Measurement, Verdict};

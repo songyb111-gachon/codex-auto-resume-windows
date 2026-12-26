@@ -10,11 +10,7 @@ use crate::courier::address::{self, web_view};
 use crate::courier::keep;
 use crate::courier::main::Runtime;
 use crate::courier::remote as resident_code;
-pub use crate::courier::remote::{
-    ACTOR, API, API_ACTIONS, API_LAN, Failed, Layer, TELEGRAM, TELEGRAM_CONTINUE, TOKEN,
-    alias_place, cancel, lift_pause, listing, metrics, pause, pending, release, resolve, snapshot,
-    stale,
-};
+use crate::courier::remote::{API, API_ACTIONS, API_LAN, TELEGRAM, TELEGRAM_CONTINUE, TOKEN};
 use crate::courier::resident::{BOUND, LAN_KEYS, TAKEN};
 use crate::credentials::Secrets;
 use crate::jsonx::object;

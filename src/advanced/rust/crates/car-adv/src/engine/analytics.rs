@@ -10,7 +10,7 @@
 //!
 //! v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.6 "UA", DECISIONS.md "The seven narrowed capabilities" Q-A/Q-B): in a
 //! world that keeps local evidence ([`ProofSeam`]: the product's, never a v0.6.26 diff's), MTOK narrows only where it
-//! FAILED on the Codex in force (`localproof::standing`'s FailHere); a FAIL made on another Codex reads as unsettled and
+//! FAILED on the Codex in force (`crate::proof::standing`'s FailHere); a FAIL made on another Codex reads as unsettled and
 //! the rollouts are read. Each pass then checks what it read as MTOK's automatic half would ([`tokens::Check`]) and
 //! keeps the outcome in `localproof.json` for `usage_analytics.per_day` on that engine: a pass with a clean file
 //! VERIFIED; a pass whose files held token counts and none held up UNKNOWN the first time and CONTRADICTED from the
@@ -26,11 +26,12 @@ use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
 
-use super::localproof::{LocalProof, Outcome, Record, Standing};
+use super::localproof::LocalProof;
 use super::supervise::{Bound, lock, raised, word};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::tokens;
 use crate::control::analytics::rules::{MTOK, ROUTE, watched};
+use crate::proof::{Outcome, Record, Standing};
 use crate::vocabulary::OptionKey;
 
 pub const CAPABILITY: &str = crate::control::analytics::CAPABILITY;
@@ -129,7 +130,7 @@ struct Inner {
 /// `tokens.PASS_BYTES` as a harness has it now (test seam, seat proxy5g).
 pub type PassBytes = Box<dyn Fn() -> i64 + Send + Sync>;
 
-/// How MTOK stands for the Codex in force, and that Codex (`localproof::standing` over the view and the table in
+/// How MTOK stands for the Codex in force, and that Codex (`crate::proof::standing` over the view and the table in
 /// force); asked once a pass.
 pub type StandingNow = Arc<dyn Fn() -> (Option<String>, Standing) + Send + Sync>;
 

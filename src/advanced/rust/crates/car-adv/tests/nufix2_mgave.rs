@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use car_adv::measure::{self, BackendView, Raised, Request, Seams, Timing, World};
-use car_adv::vocabulary::Measurement;
+use car_adv_machine::vocabulary::Measurement;
 use car_machine::json::{Map, Value};
 
 const THREAD: &str = "019a0000-0000-7000-8000-0000000000a1";

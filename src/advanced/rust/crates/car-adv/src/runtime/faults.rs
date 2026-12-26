@@ -16,9 +16,7 @@ use crate::vocabulary::{
     PromptReason, RuleReason, RuleState, SteerReason, WordingKey,
 };
 
-pub use crate::state::faults::{
-    Class, Faults, Replaced, ReplacedCall, class_raises, install_class, install_replaced,
-};
+use crate::state::faults::Faults;
 
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.
 /// Production owns the state through an Arc. A test may lend its scripted port instead.

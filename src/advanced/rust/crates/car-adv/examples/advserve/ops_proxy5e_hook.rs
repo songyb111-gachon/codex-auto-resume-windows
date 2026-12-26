@@ -13,10 +13,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::control::hookplugin::{self, Files, Real};
-use car_adv::hook::format::{self, HookFormat};
-use car_adv::hook::handler::{self, Budget, Hands};
-use car_adv::vocabulary::HookOutcome;
+use car_adv_control::control::hookplugin;
+use car_adv_control::control::hookplugin::{Files, Real};
+use car_adv_hook::hook::format;
+use car_adv_hook::hook::format::HookFormat;
+use car_adv_hook::hook::handler;
+use car_adv_hook::hook::handler::{Budget, Hands};
+use car_adv_machine::vocabulary::HookOutcome;
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
 
 use crate::wire::{field, word};

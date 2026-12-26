@@ -13,9 +13,10 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use car_adv::courier::channels::{self, smtp};
-use car_adv::courier::http::Opener;
-use car_adv::credentials::Secrets;
+use car_adv_courier::courier::channels;
+use car_adv_courier::courier::channels::smtp;
+use car_adv_courier::courier::http::Opener;
+use car_adv_platform::credentials::Secrets;
 use car_machine::json::{Map, Str, Value};
 
 use crate::ops_proxy5b::Asked;
@@ -32,12 +33,12 @@ fn ask(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, S
     wire::ask("p5b", all).map_err(|raised| raised.class)
 }
 
-fn catalogs(line: &Value) -> car_adv::statement::Catalogs {
+fn catalogs(line: &Value) -> car_adv_policy::statement::Catalogs {
     let directory = word(field(line, "catalogs"))
         .unwrap_or("locales")
         .to_owned();
     let current = word(field(line, "language")).unwrap_or("en").to_owned();
-    car_adv::statement::Catalogs::new(&directory, Box::new(move || current.clone()))
+    car_adv_policy::statement::Catalogs::new(&directory, Box::new(move || current.clone()))
 }
 
 fn opener_of(line: &Value) -> Arc<dyn Opener> {
@@ -173,7 +174,7 @@ fn shared_of(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, Fault> {
 
 fn with_state<R>(
     line: &Value,
-    work: impl FnOnce(&car_adv::state::AdvancedState) -> Result<R, Fault>,
+    work: impl FnOnce(&car_adv_store::state::AdvancedState) -> Result<R, Fault>,
 ) -> Result<R, Fault> {
     match &session(line)?.kind {
         Kind::State(state) => work(state),
@@ -181,7 +182,7 @@ fn with_state<R>(
     }
 }
 
-fn failure(found: &car_adv::courier::http::Failure) -> Value {
+fn failure(found: &car_adv_courier::courier::http::Failure) -> Value {
     crate::ops_proxy4b4::failure_value(found)
 }
 
@@ -235,11 +236,11 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             )
         }
         "channels.send" => {
-            let registry =
-                car_adv::registry::shipped(false).map_err(|_| Fault::class("RegistryError"))?;
+            let registry = car_adv_policy::registry::shipped(false)
+                .map_err(|_| Fault::class("RegistryError"))?;
             let secrets = Secrets::new(&registry, backend.clone());
             let Value::Object(row) = arg(args, 1) else {
-                return Ok(failure(&car_adv::courier::http::Failure::raised(
+                return Ok(failure(&car_adv_courier::courier::http::Failure::raised(
                     "TypeError",
                 )));
             };
@@ -253,9 +254,9 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
         }
         "channels.test" => {
             let shared = shared_of(line)?;
-            let adapter = car_adv::courier::main::SharedAdapter::new(shared);
+            let adapter = car_adv::product::courier_runtime::SharedAdapter::new(shared);
             let secrets = Secrets::new(
-                car_adv::courier::main::Runtime::registry(&adapter),
+                car_adv_courier::courier::main::Runtime::registry(&adapter),
                 backend.clone(),
             );
             let channel = word(&arg(args, 0)).unwrap_or_default().to_owned();
@@ -267,9 +268,9 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
         }
         "channels.drain" => {
             let shared = shared_of(line)?;
-            let adapter = car_adv::courier::main::SharedAdapter::new(shared);
+            let adapter = car_adv::product::courier_runtime::SharedAdapter::new(shared);
             let secrets = Secrets::new(
-                car_adv::courier::main::Runtime::registry(&adapter),
+                car_adv_courier::courier::main::Runtime::registry(&adapter),
                 backend.clone(),
             );
             let now = match arg(args, 0) {
@@ -285,9 +286,9 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
         }
         "channels.pair" => {
             let shared = shared_of(line)?;
-            let adapter = car_adv::courier::main::SharedAdapter::new(shared);
+            let adapter = car_adv::product::courier_runtime::SharedAdapter::new(shared);
             let secrets = Secrets::new(
-                car_adv::courier::main::Runtime::registry(&adapter),
+                car_adv_courier::courier::main::Runtime::registry(&adapter),
                 backend.clone(),
             );
             let clock = || match ask(&asker, "clock", vec![]) {
@@ -307,7 +308,7 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
         "outbox.enqueue" => {
             let at = float(&arg(args, 4));
             with_state(line, |state| {
-                car_adv::courier::outbox::enqueue(
+                car_adv_courier::courier::outbox::enqueue(
                     state,
                     &list(&arg(args, 0)),
                     &arg(args, 1),
@@ -322,7 +323,7 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
         "outbox.refusals_today" => {
             let now = float(&arg(args, 1));
             with_state(line, |state| {
-                car_adv::courier::outbox::refusals_today(state, &arg(args, 0), now)
+                car_adv_courier::courier::outbox::refusals_today(state, &arg(args, 0), now)
                     .map(|found| ok(Value::from(found)))
                     .map_err(Fault::from)
             })
@@ -334,7 +335,7 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
                 .map(|each| word(each).map(str::to_owned))
                 .collect();
             Ok(ok(argv
-                .and_then(|argv| car_adv::courier::main::parse(&argv))
+                .and_then(|argv| car_adv_courier::courier::main::parse(&argv))
                 .map_or(Value::Null, |found| {
                     let mut map = Map::new();
                     map.insert(Str::new("home"), text(&found.home));
@@ -363,9 +364,9 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
                 },
             };
             Ok(with_smtp(line, || {
-                ok(Value::from(i64::from(car_adv::courier::main::main_with(
-                    &argv, &world,
-                ))))
+                ok(Value::from(i64::from(
+                    car_adv_courier::courier::main::main_with(&argv, &world),
+                )))
             }))
         }
         other => Err(Fault::new("AttributeError", other)),
@@ -378,7 +379,7 @@ struct AskedWorld {
     asker: Value,
     backend: Arc<Asked>,
     opener: Arc<dyn Opener>,
-    catalogs: car_adv::statement::Catalogs,
+    catalogs: car_adv_policy::statement::Catalogs,
     local: car_platform::localclock::Crt,
     /// `--serve`: whether the test handed `server=` (seat proxy5b3), and its `rounds`.
     server: bool,
@@ -396,11 +397,11 @@ impl Drop for Held {
     }
 }
 
-impl car_adv::courier::main::World for AskedWorld {
+impl car_adv_courier::courier::main::World for AskedWorld {
     fn runtime(
         &self,
         paths: &car_config::Paths,
-    ) -> Result<car_adv::courier::main::SharedRuntime, ()> {
+    ) -> Result<car_adv_courier::courier::main::SharedRuntime, ()> {
         let found =
             ask(&self.asker, "runtime", vec![("home", text(&paths.home))]).map_err(|_| ())?;
         let id = match found {
@@ -410,7 +411,9 @@ impl car_adv::courier::main::World for AskedWorld {
         let mut line = Map::new();
         line.insert(Str::new("session"), Value::from(id));
         let shared = shared_of(&Value::Object(line)).map_err(|_| ())?;
-        Ok(Arc::new(car_adv::courier::main::SharedAdapter::new(shared)))
+        Ok(Arc::new(
+            car_adv::product::courier_runtime::SharedAdapter::new(shared),
+        ))
     }
 
     fn backend(&self) -> Arc<dyn car_platform::credman::Backend> {
@@ -425,7 +428,7 @@ impl car_adv::courier::main::World for AskedWorld {
         Box::new(NoWire)
     }
 
-    fn catalogs(&self) -> &car_adv::statement::Catalogs {
+    fn catalogs(&self) -> &car_adv_policy::statement::Catalogs {
         &self.catalogs
     }
 
@@ -452,7 +455,7 @@ impl car_adv::courier::main::World for AskedWorld {
         );
     }
 
-    fn server(&self) -> car_adv::courier::resident::ServerFactory {
+    fn server(&self) -> car_adv_courier::courier::resident::ServerFactory {
         crate::ops_proxy4b3::server_factory(self.asker.clone(), self.server, Default::default())
     }
 
@@ -470,7 +473,7 @@ impl car_adv::courier::main::World for AskedWorld {
         .map_err(|_| ())
     }
 
-    fn poller(&self) -> car_adv::courier::resident::Poller {
+    fn poller(&self) -> car_adv_courier::courier::resident::Poller {
         Arc::new(|_, _| {})
     }
 
@@ -500,7 +503,7 @@ impl car_adv::courier::main::World for AskedWorld {
     fn replaced_work(
         &self,
         paths: &car_config::Paths,
-        found: &car_adv::courier::main::Found,
+        found: &car_adv_courier::courier::main::Found,
     ) -> Option<Result<i32, ()>> {
         let mut said = Map::new();
         said.insert(Str::new("home"), text(&found.home));

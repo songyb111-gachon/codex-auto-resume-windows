@@ -8,7 +8,8 @@ use car_policy::classify::gates::{HELD, NOT_CHECKED, PASS, WAIT, decode_gates};
 
 use super::context::Context;
 use super::kit::{get, int, is, object, plus, text};
-use super::resets::{call, number_of, wake};
+use super::resets::{call, wake};
+use crate::state::freshness::number_of;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
 pub const CAPABILITY: &str = "early_reset";

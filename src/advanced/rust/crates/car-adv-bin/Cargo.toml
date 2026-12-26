@@ -44,6 +44,7 @@ car-platform = { path = "../../../../rust/crates/car-platform" }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
+car-adv-control = { path = "../car-adv-control" }
 car-config = { path = "../../../../rust/crates/car-config" }
 car-control = { path = "../../../../rust/crates/car-control" }
 car-machine = { path = "../../../../rust/crates/car-machine" }

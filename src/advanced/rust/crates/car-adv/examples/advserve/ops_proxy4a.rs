@@ -17,10 +17,11 @@ use std::sync::Arc;
 use car_adv::capabilities::{Binding, Code, Raised, Said};
 use car_adv::engine::earlyreset::EarlyReset;
 use car_adv::engine::{admitted, capacity, foropen, oncemore, parallel, sessions};
-use car_adv::registry::Registry;
-use car_adv::state::AdvancedState;
-use car_adv::state::scoped::Scoped;
-use car_adv::state::standin::{self, StandIn};
+use car_adv_policy::registry::Registry;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::standin;
+use car_adv_store::state::standin::StandIn;
 use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::Point;
@@ -116,7 +117,7 @@ struct AskStandIn {
 }
 
 impl StandIn for AskStandIn {
-    fn call(&self, method: &str, args: Vec<Value>) -> car_adv::state::Result<Value> {
+    fn call(&self, method: &str, args: Vec<Value>) -> car_adv_store::state::Result<Value> {
         wire::ask(
             "standin",
             vec![
@@ -144,7 +145,7 @@ pub(crate) fn standin_binding(session: i64, capability: &str) -> Result<Binding,
                 _ => f64::NAN,
             }
         }),
-        Arc::new(car_adv::credentials::SystemTokens),
+        Arc::new(car_adv_platform::credentials::SystemTokens),
     );
     state.standin = Some(asker);
     let state = Arc::new(state);
@@ -405,27 +406,29 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // `protocol.methods_for(measurement)`: `Measurement(measurement)` raises ValueError for what is none
         "proxy4a.protocol.methods_for" => {
             let measurement = word(&nth(args, 0))
-                .and_then(car_adv::vocabulary::Measurement::parse)
+                .and_then(car_adv_machine::vocabulary::Measurement::parse)
                 .ok_or_else(|| Fault::class("ValueError"))?;
-            Ok(methods(car_adv::codex::protocol::methods_for(measurement)))
+            Ok(methods(car_adv_codex::codex::protocol::methods_for(
+                measurement,
+            )))
         }
         // `protocol.methods_for_capability(capability)`: a capability with no row may call nothing; `.get` of what
         // cannot be hashed raises TypeError
         "proxy4a.protocol.methods_for_capability" => match nth(args, 0) {
             Value::Array(_) | Value::Object(_) => Err(Fault::class("TypeError")),
-            Value::Str(capability) => {
-                Ok(methods(car_adv::codex::protocol::methods_for_capability(
+            Value::Str(capability) => Ok(methods(
+                car_adv_codex::codex::protocol::methods_for_capability(
                     capability.as_str().unwrap_or_default(),
-                )))
-            }
-            _ => Ok(methods(car_adv::codex::protocol::methods_for_capability(
-                "",
-            ))),
+                ),
+            )),
+            _ => Ok(methods(
+                car_adv_codex::codex::protocol::methods_for_capability(""),
+            )),
         },
         // seat proxy4a2: `keepgoing.allowed(count, measured)` - its count, or `min(count, UNMEASURED_COUNT)`
         "proxy4a.keepgoing.allowed" => keepgoing_allowed(&nth(args, 0), &nth(args, 1)),
         // seat proxy4a2: `analytics.pace(samples, row, now)`
-        "proxy4a.analytics.pace" => car_adv::control::analytics::rules::pace(
+        "proxy4a.analytics.pace" => car_adv_control::control::analytics::rules::pace(
             &list(&nth(args, 0)),
             &nth(args, 1),
             time_of(&nth(args, 2))?,
@@ -434,7 +437,7 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // seat proxy4a2: `usage.acting(options)`; `options.get` of what is not a dict raises AttributeError
         "proxy4a.usage.acting" => match nth(args, 0) {
             Value::Object(options) => Ok(Value::Array(
-                car_adv::control::meter::acting(&options)
+                car_adv_control::control::meter::acting(&options)
                     .into_iter()
                     .map(|minutes| Value::Int(minutes.into()))
                     .collect(),
@@ -446,7 +449,7 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // seat proxy4a2: what the watcher told (the plug's `codex`), kept in car-adv's registry as in the reference's
         "proxy4a.inuse.tell" => {
             let os = car_config::Os::here(false, Arc::new(crate::Links));
-            car_adv::codex::inuse::tell(
+            car_adv_codex::codex::inuse::tell(
                 word(&nth(args, 0)).unwrap_or_default(),
                 word(&nth(args, 1)).unwrap_or_default(),
                 word(&nth(args, 2)).unwrap_or_default(),
@@ -456,7 +459,7 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
             .map_err(|_| Fault::class("OSError"))
         }
         "proxy4a.inuse.forget" => {
-            car_adv::codex::inuse::forget(word(&nth(args, 0)).unwrap_or_default());
+            car_adv_codex::codex::inuse::forget(word(&nth(args, 0)).unwrap_or_default());
             Ok(Value::Null)
         }
         op if op.starts_with("proxy4a.wrapwords.") => {
@@ -469,10 +472,10 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
 /// A read's answer: the value, or `{"unavailable": reason}` (the forwarder raises the reference's TurnsUnavailable),
 /// or a raise of its class.
 fn turns_read<T>(
-    found: car_adv::codex::turns::Read<T>,
+    found: car_adv_codex::codex::turns::Read<T>,
     each: impl FnOnce(T) -> Value,
 ) -> Result<Value, Fault> {
-    use car_adv::codex::turns::Failure;
+    use car_adv_codex::codex::turns::Failure;
     match found {
         Ok(value) => Ok(each(value)),
         Err(Failure::Unavailable(reason)) => Ok(object([("unavailable", text(&reason))])),
@@ -480,7 +483,7 @@ fn turns_read<T>(
     }
 }
 
-fn turn_value(turn: car_adv::codex::turns::Turn) -> Value {
+fn turn_value(turn: car_adv_codex::codex::turns::Turn) -> Value {
     let kinds = turn
         .kinds
         .into_iter()
@@ -506,7 +509,8 @@ fn texts(found: Vec<String>) -> Value {
 
 /// `codex/turns.py`'s reads over the test's Codex home (car-adv `codex::turns::Turns`, core's `PolicyOs`).
 fn turns_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::codex::turns::{self, Turns};
+    use car_adv_codex::codex::turns;
+    use car_adv_codex::codex::turns::Turns;
     if name == "booted_of" {
         let folder = word(&nth(args, 0)).unwrap_or_default().to_owned();
         return Ok(turns::booted_of(std::path::Path::new(&folder)));
@@ -514,7 +518,7 @@ fn turns_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
     let home = word(&nth(args, 0))
         .ok_or_else(|| Fault::class("TypeError"))?
         .to_owned();
-    let reader = Turns::new(&home, car_adv::control::resets::codex_os());
+    let reader = Turns::new(&home, car_adv_codex::codex::home::codex_os());
     match name {
         "latest" => turns_read(reader.latest(&nth(args, 1)), |found| {
             found.map_or(Value::Null, turn_value)
@@ -544,9 +548,9 @@ fn turns_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
         }),
         // `codex.lineage.Lineage(home).children(parent)`
         "children" => {
-            let lineage = car_adv::codex::lineage::Lineage {
+            let lineage = car_adv_codex::codex::lineage::Lineage {
                 home: home.clone(),
-                os: car_adv::control::resets::codex_os(),
+                os: car_adv_codex::codex::home::codex_os(),
             };
             turns_read(lineage.children(&nth(args, 1)), |found| {
                 Value::Array(
@@ -592,7 +596,8 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
     }
     let directory = word(&nth(args, 0)).unwrap_or_default().to_owned();
     let current = word(&nth(args, 1)).unwrap_or("en").to_owned();
-    let catalogs = car_adv::statement::Catalogs::new(&directory, Box::new(move || current.clone()));
+    let catalogs =
+        car_adv_policy::statement::Catalogs::new(&directory, Box::new(move || current.clone()));
     let words = Words {
         catalogs: &catalogs,
         clock: &car_platform::localclock::Crt,
@@ -637,7 +642,7 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
 /// `count if measured else min(count, UNMEASURED_COUNT)`: Python's `min` keeps `count` unless the bound is less
 /// than it, and a count that cannot be compared with a number raises TypeError.
 fn keepgoing_allowed(count: &Value, measured: &Value) -> Result<Value, Fault> {
-    use car_adv::control::keepgoing::{UNMEASURED_COUNT, allowed};
+    use car_adv_control::control::keepgoing::{UNMEASURED_COUNT, allowed};
     if car_machine::pyval::truthy(measured) {
         return Ok(count.clone());
     }

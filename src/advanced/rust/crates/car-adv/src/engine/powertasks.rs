@@ -473,7 +473,7 @@ pub fn of(paths: &Paths) -> PowerAfterTasks {
         paths.clone(),
         Box::new(move || core_records(&reading)),
         Box::new(move || {
-            let home = super::supervise::codex_home(&homes)?;
+            let home = crate::codex::home::codex_home(&homes)?;
             Ok(Box::new(crate::codex::turns::Turns::new(
                 &home,
                 std::sync::Arc::new(car_codex::system::PolicyOs),

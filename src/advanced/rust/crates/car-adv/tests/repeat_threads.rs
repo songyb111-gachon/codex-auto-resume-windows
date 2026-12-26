@@ -13,11 +13,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use car_adv::codex::headless::{self, Follower, Run};
-use car_adv::codex::session::{Channel, SessionError};
-use car_adv::control::remote::{Failed, Layer};
-use car_adv::courier::api;
-use car_adv::courier::resident::Served;
+use car_adv_codex::codex::headless;
+use car_adv_codex::codex::headless::{Follower, Run};
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_courier::courier::api;
+use car_adv_courier::courier::remote::{Failed, Layer};
+use car_adv_courier::courier::resident::Served;
 use car_machine::json::{Map, Value};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -88,9 +89,9 @@ fn api_request() -> Box<dyn FnMut()> {
         car_adv::runtime::Shared::new(paths.clone(), car_adv::product::options(&paths, &root));
     Box::new(move || {
         let service = api::Service {
-            runtime: Arc::new(car_adv::courier::main::SharedAdapter::new(Arc::clone(
-                &shared,
-            ))),
+            runtime: Arc::new(car_adv::product::courier_runtime::SharedAdapter::new(
+                Arc::clone(&shared),
+            )),
             port: 0,
             lan: false,
             layer: Arc::new(NoLayer),
@@ -207,7 +208,10 @@ fn child_output() -> Box<dyn FnMut()> {
 /// One access of the fleet's shared folder, waited for with its limit.
 fn fleet_access() -> Box<dyn FnMut()> {
     Box::new(|| {
-        assert_eq!(car_adv::control::fleet::bounded(|| 7, Some(60.0)), Ok(7));
+        assert_eq!(
+            car_adv_control::control::fleet::bounded(|| 7, Some(60.0)),
+            Ok(7)
+        );
     })
 }
 

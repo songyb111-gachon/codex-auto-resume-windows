@@ -5,11 +5,12 @@ use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use car_adv::codex::authfile::Fault;
-use car_adv::codex::swap::{self, World};
-use car_adv::profiles::Profiles;
-use car_adv::state::seam::Tokens;
-use car_adv::state::seam::accounts::{Failure, Host};
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::swap;
+use car_adv_codex::codex::swap::World;
+use car_adv_store::profiles::Profiles;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::seam::accounts::{Failure, Host};
 use car_machine::json::Value;
 
 use crate::script::{Counter, Script, log, rel, text, unhex};
@@ -82,7 +83,7 @@ fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
 /// `ids[value]` where `value` is an int (IndexError past the end), else `value` itself.
 fn ids_at(ids: &[String], value: &Value) -> Result<Value, Fault> {
     match value {
-        Value::Int(_) => car_adv::state::py::small(value)
+        Value::Int(_) => car_adv_store::state::py::small(value)
             .and_then(|at| {
                 let at = if at < 0 { ids.len() as i64 + at } else { at };
                 usize::try_from(at).ok().and_then(|at| ids.get(at))
@@ -294,7 +295,9 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         "sw.read_answer" => with_world(arg(args, 0), |world| {
             let read =
                 crate::raising_reader(std::rc::Rc::new(RefCell::new(Script::new(arg(args, 1)))));
-            let tries = car_adv::state::py::small(arg(args, 2)).unwrap_or(0).max(0) as usize;
+            let tries = car_adv_store::state::py::small(arg(args, 2))
+                .unwrap_or(0)
+                .max(0) as usize;
             swap::read_answer_reading(world, &read, tries)
         }),
         "sw.read_profile" => {
@@ -395,7 +398,7 @@ impl swap::BackendFor for BackendFor {
     fn backend(
         &self,
         home: &Path,
-    ) -> Result<Box<dyn car_adv::codex::account::Backend + '_>, Fault> {
+    ) -> Result<Box<dyn car_adv_codex::codex::account::Backend + '_>, Fault> {
         log(vec![text("backend"), text(&rel(home))]);
         self.0.borrow_mut().take("make", Value::Null)?;
         Ok(Box::new(crate::Backend {

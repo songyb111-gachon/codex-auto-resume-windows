@@ -20,7 +20,7 @@ use std::sync::{Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 
-pub use crate::try_result::{Came, Results, WINDOW_SECONDS};
+use crate::try_result::{Came, Results, WINDOW_SECONDS};
 use crate::try_result::{engine_text, number_of, text_of};
 
 /// The file's name, in the installation's advanced folder (the purge takes it with the folder's other files).

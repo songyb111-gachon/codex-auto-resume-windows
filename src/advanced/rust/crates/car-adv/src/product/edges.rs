@@ -92,7 +92,7 @@ impl Edges for SystemEdges {
         self.views()?.default_view()
     }
 
-    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+    fn local_proofs(&self) -> Option<Option<crate::proof::Proofs>> {
         // Read only: the watcher's `LocalProof` is the one writer; a reader never ends an attempt nor rewrites the file.
         Some(crate::engine::localproof::peek(
             &crate::engine::localproof::RealFile {
@@ -217,7 +217,7 @@ impl Edges for SystemEdges {
         true
     }
 
-    fn goal_tries(&self) -> Vec<crate::engine::goaltry::Results> {
+    fn goal_tries(&self) -> Vec<crate::try_result::Results> {
         // Read only - the watcher's `GoalTries` is the file's one writer; a surface never expires or rewrites it. A file
         // missing, too large or damaged is read as no tries (E10's reading).
         use crate::engine::goaltry::{RealFile, Tries, TriesFile};
@@ -250,7 +250,7 @@ pub fn sending_points() -> Vec<Point> {
     Point::ALL
         .iter()
         .copied()
-        .filter(|point| crate::runtime::sending(*point).is_some())
+        .filter(|point| crate::registry::sending(*point).is_some())
         .collect()
 }
 

@@ -1,6 +1,8 @@
 //! What a card of `control/` is lent of the advanced runtime (`runtime` in the reference): the runtime itself, seen
 //! through this, for one call inside its turn. Nothing here is a copy: each answer is the runtime's own at the ask.
 
+#![allow(clippy::result_unit_err)] // the reference raises; what it raises is not read
+
 use std::sync::{Arc, Weak};
 
 use car_config::Paths;

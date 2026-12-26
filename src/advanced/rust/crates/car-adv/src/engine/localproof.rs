@@ -51,10 +51,12 @@ use crate::measured::Table;
 #[cfg(test)]
 use crate::vocabulary::{Measurement, Verdict};
 
-pub use crate::proof::*;
+use crate::proof::*;
 
 #[path = "localproof_file.rs"]
 mod file;
+#[cfg(test)]
+use car_adv_policy::proof_view::{shows, statement_field};
 pub use file::{MemoryFile, ProofFile, RealFile};
 
 /// What a reader that never writes (the Dashboard's statement, Diagnostics) sees of the file: its records, or None where
@@ -239,8 +241,6 @@ impl LocalProof {
         self.with(now, |proofs| (proofs.pending.len(), false)).0
     }
 }
-
-pub use crate::proof_view::{shows, statement_field};
 
 #[cfg(test)]
 #[path = "localproof_tests.rs"]

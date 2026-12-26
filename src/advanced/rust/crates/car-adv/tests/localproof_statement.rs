@@ -9,13 +9,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::engine::localproof::{Outcome, Proofs, Route};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::{Outcome, Proofs, Route};
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -127,7 +127,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -170,11 +170,12 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 }
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -229,7 +230,7 @@ fn kept(engine: &str) -> Proofs {
 #[test]
 fn nothing_seen_is_v0626s_statement_key_for_key() {
     let base = home("none");
-    let ids: Vec<String> = car_adv::registry::definitions()
+    let ids: Vec<String> = car_adv_policy::registry::definitions()
         .into_iter()
         .map(|definition| definition.id)
         .collect();
@@ -353,7 +354,7 @@ fn an_unreadable_file_is_said_on_every_narrowed_capability_and_opens_nothing() {
         &world(Some(ENGINE), Some(None)),
         Table::new(),
     );
-    for route in car_adv::engine::localproof::ROUTES {
+    for route in car_adv_policy::proof::ROUTES {
         let local = get(&statement(&shared, route.capability), "local")
             .unwrap_or_else(|| panic!("{}", route.capability))
             .clone();

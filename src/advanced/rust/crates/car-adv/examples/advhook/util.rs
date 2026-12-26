@@ -113,9 +113,12 @@ pub fn tagged_float(value: &Value) -> Result<f64, Failure> {
 /// A float as the channel carries it.
 pub fn untag(value: f64) -> Value {
     if value.is_nan() {
-        car_adv::jsonx::object([("$float", "nan".into())])
+        car_adv_machine::jsonx::object([("$float", "nan".into())])
     } else if value.is_infinite() {
-        car_adv::jsonx::object([("$float", (if value > 0.0 { "inf" } else { "-inf" }).into())])
+        car_adv_machine::jsonx::object([(
+            "$float",
+            (if value > 0.0 { "inf" } else { "-inf" }).into(),
+        )])
     } else {
         Value::Float(value)
     }

@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use car_adv::codex::authfile;
-use car_adv::credentials::{SecretError, Secrets};
-use car_adv::registry::{Registry, definitions};
-use car_adv::state::seam::accounts;
+use car_adv_codex::codex::authfile;
+use car_adv_platform::credentials::{SecretError, Secrets};
+use car_adv_policy::registry::{Registry, definitions};
+use car_adv_store::state::seam::accounts;
 use car_machine::json::Value;
 use car_platform::credman::Memory;
 
@@ -37,7 +37,7 @@ fn one_refusal_precedes_both_replacements_and_nothing_is_left_beside_the_origina
         CALLS.fetch_add(1, Ordering::SeqCst);
         Some(std::io::Error::other("refused before replacement"))
     }));
-    let auth = authfile::write_atomic(&path, b"new", &car_adv::credentials::SystemTokens);
+    let auth = authfile::write_atomic(&path, b"new", &car_adv_platform::credentials::SystemTokens);
     assert_eq!(
         auth,
         Err(authfile::Fault::new(
@@ -46,7 +46,7 @@ fn one_refusal_precedes_both_replacements_and_nothing_is_left_beside_the_origina
         ))
     );
     assert_eq!(std::fs::read(&path).unwrap(), b"old");
-    let host = accounts::Windows {
+    let host = car_adv_codex::codex::live_profiles::Windows {
         directory: directory.clone(),
     };
     assert_eq!(

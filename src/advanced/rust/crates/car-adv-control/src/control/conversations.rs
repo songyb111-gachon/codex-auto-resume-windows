@@ -8,7 +8,8 @@ use car_machine::json::Value;
 
 use super::context::Context;
 use super::kit::{int, object, text};
-use super::resets::{Result, codex_home, codex_os, core, refusal};
+use super::resets::{Result, codex_home, core, refusal};
+use crate::codex::home::codex_os;
 use crate::codex::threads::Threads;
 use crate::codex::turns::Failure;
 use crate::state::Error;

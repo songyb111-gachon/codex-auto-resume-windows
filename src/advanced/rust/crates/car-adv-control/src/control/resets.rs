@@ -82,8 +82,6 @@ pub fn state<'a>(runtime: &'a dyn Context, method: &str) -> Result<&'a AdvancedS
     Ok(runtime.state())
 }
 
-pub use crate::state::freshness::number_of;
-
 /// `_refused(refusal, runtime=None)`: the refusal, and the generation where the runtime can read it.
 pub fn refused(refusal: &str, runtime: Option<&dyn Context>) -> Value {
     let mut map = Map::new();
@@ -697,8 +695,6 @@ pub fn counts(runtime: &dyn Context) -> Map {
     );
     map
 }
-
-pub use crate::codex::home::codex_os;
 
 /// A raise's class as the static name the state's errors carry.
 pub fn class_of(class: &str) -> &'static str {

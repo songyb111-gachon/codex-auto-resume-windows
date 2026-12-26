@@ -14,7 +14,8 @@ use car_machine::vocab_gen::domain_states::{TERMINAL, WAITING as WAITING_STATES}
 use super::context::Context;
 use super::kit::{among, get, is, is_int, shown, text, with};
 use super::prompts::CAPABILITY;
-use super::resets::{Result, codex_home, codex_os, refused_here, standing};
+use super::resets::{Result, codex_home, refused_here, standing};
+use crate::codex::home::codex_os;
 use crate::vocabulary::{PromptReason, PromptState, Refusal};
 
 pub const STEPS: usize = 12;
@@ -110,7 +111,9 @@ fn turn_of(found: Option<&[Value]>) -> (&'static str, Value, Value, Value) {
 
 fn number(value: &Value) -> Option<f64> {
     match value {
-        Value::Int(_) | Value::Float(_) | Value::Bool(_) => super::resets::number_of(value),
+        Value::Int(_) | Value::Float(_) | Value::Bool(_) => {
+            crate::state::freshness::number_of(value)
+        }
         _ => None,
     }
 }
