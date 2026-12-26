@@ -70,7 +70,8 @@ fn the_stored_look_is_read_as_the_settings_layer_reads_it_in_one_parse() {
         r#"{{"theme":"dark","custom_message":"{}"}}"#,
         "a".repeat(4 << 20)
     );
-    let cases: [(&str, Option<&[u8]>, &str, &str, bool); 32] = [
+    type Case<'a> = (&'a str, Option<&'a [u8]>, &'a str, &'a str, bool);
+    let cases: [Case<'_>; 32] = [
         ("missing", None, "system", "soft", false),
         ("dark", Some(br#"{"theme": "dark"}"#), "dark", "soft", false),
         (

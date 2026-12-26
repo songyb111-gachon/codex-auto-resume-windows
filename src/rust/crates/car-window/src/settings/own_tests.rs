@@ -138,7 +138,7 @@ fn stored(name: &str, value: &str) -> Data {
     d
 }
 fn field_key(s: &Settings, name: &str) -> Key {
-    *s.rows.names.iter().find(|(_, n)| *n == name).unwrap().0
+    s.rows.names.iter().find(|(_, n)| *n == name).unwrap().0
 }
 
 #[test]
