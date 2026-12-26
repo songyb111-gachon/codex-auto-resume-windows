@@ -52,6 +52,9 @@ GUID_ALLOWLIST = {"src/gui/app.manifest",
                   "src/gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
                   "src/gui/HostApp.cs",
                   "src/setup/window/setup.manifest",
+                  "src/rust/crates/car-bin/app.manifest",          # the same three manifests' ids in the Rust programs (v0.6.29)
+                  "src/rust/crates/car-bin/host.manifest",
+                  "src/rust/crates/car-installer/setup.manifest",
                   "src/codex_auto_resume/shortcut.py",
                   "scripts/build/smoke_archive.py",
                   "src/codex_auto_resume/notify.py",

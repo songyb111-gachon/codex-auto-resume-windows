@@ -89,8 +89,7 @@ def pe_importing(subsystem: int, dlls=(), delayed=(), dll: bool = False) -> byte
 
 
 def stand_ins(folder: Path, edition: str, extra: dict | None = None) -> dict:
-    """Stand-in binaries for one edition: the paths rust_release's --bins, --legacy-bins, --window and --mcp-launcher
-    take. `extra` maps a file name to bytes put at its end."""
+    """Stand-in binaries for one edition: the private inputs to stage_edition. `extra` maps a file name to bytes put at its end."""
     extra = extra or {}
     bins, legacy_bins = folder / ("bins-" + edition), folder / "legacy"
     bins.mkdir(parents=True, exist_ok=True)
@@ -215,6 +214,14 @@ class LayoutTests(unittest.TestCase):
             self.assertIn(said["setup"], names(archive))
             self.assertLessEqual(len(read(archive, "setup-handover.json")), 65536)
 
+    def test_every_carried_catalog_is_the_one_compiled_into_the_windows(self):
+        catalogs = ROOT / "src/rust/crates/car-words/locales"
+        for archive in (self.standard, self.advanced):
+            with zipfile.ZipFile(archive) as bundle:
+                for catalog in catalogs.glob("*.json"):
+                    self.assertEqual(bundle.read("payload/app/src/codex_auto_resume/locales/" + catalog.name),
+                                     catalog.read_bytes(), catalog.name)
+
     def test_the_payload_root_holds_the_window_and_its_icon_alone(self):
         for archive in (self.standard, self.advanced):
             root = sorted(name for name in names(archive) if name.count("/") == 1 and name.startswith("payload/"))
@@ -297,10 +304,12 @@ class LayoutTests(unittest.TestCase):
         for edition, name in (("standard", "codex-auto-resume.exe"), ("standard", "codex-auto-resume-setup.exe"),
                               ("standard", "car_core.dll"), ("advanced", "codex-auto-resume-measure.exe"),
                               ("standard", "python.exe"), ("standard", "pythonw.exe"),
-                              ("standard", "codex-auto-resume-link.exe"), ("standard", "launcher.exe")):
+                              ("standard", "codex-auto-resume-link.exe"), ("standard", "launcher.exe"),
+                              ("standard", "window-standard.exe"), ("advanced", "window-advanced.exe"),
+                              ("standard", "host.exe")):
             with self.subTest(name), tempfile.TemporaryDirectory(prefix="car-rust-release-") as work:
                 given = stand_ins(Path(work), edition)
-                place = {"launcher.exe": given["launcher"]}.get(name) or next(
+                place = {given[k].name: given[k] for k in ("launcher", "host", "window")}.get(name) or next(
                     folder / name for folder in (given["bins"], given["legacy"]) if (folder / name).is_file())
                 place.write_bytes(place.read_bytes() + b"\0" + rust_release.PROOF_REGISTRY + b"\0")
                 with self.assertRaisesRegex(SystemExit, r"the installer proofs' build \(car-proof-registry-build\)"):
@@ -446,7 +455,7 @@ class AuditTests(unittest.TestCase):
         spaced = sorted(literal for literal in cls.tree.literals
                         if literal.isascii() and " " in literal.strip() and not rust_edition_audit.plain_word(literal))
         ours = cls.core.rust_all(spaced)
-        cls.leaks = [literal for literal in spaced if literal not in ours and not cls.core.csharp(rust_release.HOST, literal)]
+        cls.leaks = [literal for literal in spaced if literal not in ours]
 
     @classmethod
     def tearDownClass(cls):
@@ -500,28 +509,27 @@ class AuditTests(unittest.TestCase):
     def test_a_literal_the_standard_core_declares_is_the_cores_in_every_binary_that_carries_it(self):
         # Integration 13's package job: 126 findings, every one a literal the standard product declares too - the
         # protocol's fields (client_id, inProgress), the vocabulary (terminal_invalid, verified_reset), the catalogs'
-        # words (Sent to Codex), a locked crate's message (libsqlite3-sys' "Error code"), and in the C# host its own
-        # parameter `timeoutMs`. Each is the core's where the binary is made from; none is allowed by a list.
+        # words (Sent to Codex) and a locked crate's message (libsqlite3-sys' "Error code").
         audit = rust_edition_audit.audit
         declared = ["client_id", "inProgress", "terminal_invalid", "verified_reset", "Sent to Codex", "{n} min",
                     "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"]
         for literal in declared:
             self.assertIn(literal, self.tree.literals, literal)
-        # "timeout" was such a literal until the standard window got one of its own (v0.6.28: why a Dashboard helper was
-        # replaced), and no other is left that only the host names: the inventory is given it here.
-        tree = dataclasses.replace(self.tree, literals=self.tree.literals | {"timeout"})
         self.assertEqual(self.core.rust_all(declared), set(declared))
-        self.assertTrue(self.core.csharp(rust_release.HOST, "timeout"))
-        self.assertFalse(self.core.csharp(audit.WINDOW, "timeout"))
+        self.assertTrue({"car-window", "car-tray", "car-installer"} <= set(self.core.crates))
         carried = " ".join(declared).encode("utf-8")
         standard = build(self.folder / "declared", "standard",
-                         extra={"car_core.dll": carried, "codex-auto-resume.exe": carried, "launcher.exe": carried,
-                                "host.exe": b"timeoutMs"})
-        found, _ = rust_edition_audit.check_executables(audit.entries(standard), tree, self.core)
-        self.assertEqual([line for line in found if line.startswith("(d)")], [])
-        window = build(self.folder / "declared-window", "standard", extra={"window-standard.exe": b"timeoutMs"})
-        found, _ = rust_edition_audit.check_executables(audit.entries(window), tree, self.core)
-        self.assertEqual(found, ["(d) payload/CodexAutoResumeSettings.exe holds the literal 'timeout'"])
+                         extra={name: carried for name in ["car_core.dll", "codex-auto-resume.exe", "launcher.exe",
+                                                           "host.exe", "window-standard.exe"]})
+        found, _ = rust_edition_audit.check_executables(audit.entries(standard), self.tree, self.core)
+        self.assertEqual(found, [])
+        # No C# metadata exemption. A unique literal in either GUI binary is a finding, even inside a longer string.
+        tree = dataclasses.replace(self.tree, literals=self.tree.literals | {"uniqueTimeoutMs"})
+        for entry in (rust_release.WINDOW, rust_release.HOST):
+            entries = audit.entries(standard)
+            entries[entry] += b"prefixUnique uniqueTimeoutMsSuffix"
+            found, _ = rust_edition_audit.check_executables(entries, tree, self.core)
+            self.assertEqual(found, ["(d) %s holds the literal 'uniqueTimeoutMs'" % entry])
 
     def test_a_literal_only_the_advanced_tree_declares_is_found_in_every_executable(self):
         audit = rust_edition_audit.audit
@@ -590,6 +598,16 @@ const AFTER: &str = "after the tests";
              rust_edition_audit.REQUIRED_ADVANCED[0]: b"#", "payload/app/extra.txt": b"x"})
         self.assertEqual(found, ["(f) payload/app/docs/x.md differs in the advanced archive",
                                  "(f) the advanced archive adds payload/app/extra.txt outside its own places"])
+
+    def test_only_the_window_is_per_edition_and_the_host_is_shared(self):
+        standard = {rust_release.WINDOW: b"standard", rust_release.HOST: b"shared"}
+        advanced = {**standard, rust_edition_audit.REQUIRED_ADVANCED[0]: b"#"}
+        self.assertEqual(rust_edition_audit.check_superset(standard, advanced),
+                         ["(f) the advanced archive carries the standard window"])
+        advanced[rust_release.WINDOW] = b"advanced"
+        advanced[rust_release.HOST] = b"other"
+        self.assertEqual(rust_edition_audit.check_superset(standard, advanced),
+                         ["(f) %s differs in the advanced archive" % rust_release.HOST])
 
     def test_an_advanced_archive_with_the_standard_core_is_refused(self):
         """Seat relsmoke: the core and the DLL link car-adv in the advanced build; the standard bytes there are an
@@ -675,6 +693,8 @@ def built_programs(edition: str) -> dict:
     for name, entry in tuple(rust_release.LEGACY_BINARIES.items()) + tuple(rust_release.LINK_BINARIES.items()):
         found[entry] = rust_release.built("standard") / name
     found[rust_release.MCP_LAUNCHER] = rust_release.built("standard") / make_release.MCP_EXE
+    found[rust_release.HOST] = rust_release.built("standard") / rust_release.HOST_EXE
+    found[rust_release.WINDOW] = rust_release.built(edition) / rust_release.WINDOW_EXES[edition]
     return found
 
 
@@ -688,7 +708,7 @@ class ImportTests(unittest.TestCase):
     def stage(self, edition: str, name: str, image: bytes) -> None:
         with tempfile.TemporaryDirectory(prefix="car-rust-imports-") as work:
             given = stand_ins(Path(work) / "in", edition)
-            place = {"launcher.exe": given["launcher"]}.get(name) or next(
+            place = {given[k].name: given[k] for k in ("launcher", "host", "window")}.get(name) or next(
                 folder / name for folder in (given["bins"], given["legacy"]) if (folder / name).is_file())
             place.write_bytes(image)
             rust_release.stage_edition(Path(work) / "stage", edition, VERSION, bins=given["bins"], legacy=given["legacy"],
@@ -698,7 +718,22 @@ class ImportTests(unittest.TestCase):
     PROGRAMS = (("standard", "codex-auto-resume.exe", 3, False), ("standard", "codex-auto-resume-setup.exe", 2, False),
                 ("standard", "car_core.dll", 2, True), ("advanced", "codex-auto-resume-measure.exe", 2, False),
                 ("standard", "python.exe", 3, False), ("standard", "pythonw.exe", 2, False),
-                ("standard", "codex-auto-resume-link.exe", 2, False), ("standard", "launcher.exe", 3, False))
+                ("standard", "codex-auto-resume-link.exe", 2, False), ("standard", "launcher.exe", 3, False),
+                ("standard", "window-standard.exe", 2, False), ("advanced", "window-advanced.exe", 2, False),
+                ("standard", "host.exe", 2, False))
+
+    def test_the_graphics_imports_are_only_for_the_programs_that_draw(self):
+        for program, dll in (("car_core.dll", "d2d1.dll"), ("codex-auto-resume.exe", "d3d11.dll"),
+                             ("host.exe", "d3d11.dll")):
+            with self.subTest(program=program), self.assertRaisesRegex(SystemExit, dll):
+                self.stage("standard", program, pe_importing(3 if program.endswith("-resume.exe") else 2, [dll],
+                                                            dll=program.endswith(".dll")))
+
+    def test_both_windows_and_the_shared_host_refuse_a_console(self):
+        for edition, name in (("standard", "window-standard.exe"), ("advanced", "window-advanced.exe"),
+                              ("standard", "host.exe"), ("advanced", "host.exe")):
+            with self.subTest(edition=edition, name=name), self.assertRaisesRegex(SystemExit, "subsystem 3, not 2"):
+                self.stage(edition, name, pe(3))
 
     def test_the_reader_names_the_import_and_the_delay_load_tables(self):
         image = pe_importing(3, ["KERNEL32.dll", "VCRUNTIME140.dll"], ["WINHTTP.dll"])
@@ -761,6 +796,215 @@ class ImportTests(unittest.TestCase):
                     self.assertIn("kernel32.dll", rust_release.imports(image), "the import table was not read")
                     self.assertEqual(rust_release.foreign_imports(image, network=edition == "advanced" and entry in own),
                                      [], path)
+
+
+class SearchedFirstTests(unittest.TestCase):
+    """A setup program lies in Downloads: what Windows loads before its first line is a KnownDLL, every one."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.system = Path(folder.name)
+        for name, dlls, late in (("shell32.dll", ["win32u.dll", "api-ms-win-core-x-l1-1-0.dll"], ["sspicli.dll"]),
+                                 ("win32u.dll", [], []), ("wtsapi32.dll", ["sspicli.dll"], []), ("sspicli.dll", [], [])):
+            (self.system / name).write_bytes(pe_importing(2, dlls, late, dll=True))
+
+    def found(self, dlls, late=(), known=("win32u.dll",)):
+        return rust_release.searched_first(pe_importing(2, dlls, late), self.system, set(known))
+
+    def test_known_dlls_and_late_ones_pass(self):
+        self.assertEqual(self.found(["KERNEL32.dll", "shell32.dll", "api-ms-win-core-synch-l1-2-0.dll"], ["wtsapi32.dll"]), [])
+
+    def test_one_that_is_not_known_everywhere_is_named_and_so_is_what_comes_with_it(self):
+        self.assertEqual(self.found(["wtsapi32.dll"], known=("wtsapi32.dll",)),
+                         ["wtsapi32.dll (the program)", "sspicli.dll (wtsapi32.dll)"])
+        self.assertEqual(self.found(["shell32.dll"], known=()), ["win32u.dll (shell32.dll)"])
+        self.assertEqual(self.found(["api-ms-win-crt-math-l1-1-0.dll"]), ["api-ms-win-crt-math-l1-1-0.dll (the program)"])
+
+    def test_this_windows_knows_what_every_windows_does(self):
+        self.assertLessEqual(rust_release.KNOWN_EVERYWHERE, rust_release.known_here())
+
+    def test_both_setup_programs_built_here(self):
+        import make_setup
+        for edition in rust_release.EDITIONS:
+            path = rust_release.OUT / make_setup.setup_name(edition, rust_release.version())
+            with self.subTest(edition):
+                if not path.is_file():
+                    self.skipTest("not built here: " + path.name)
+                self.assertEqual(rust_release.searched_first(path.read_bytes()), [])
+
+
+class LinkedWindowTests(unittest.TestCase):
+    """Read the Cargo artifacts without starting a program or loading its DLLs."""
+
+    def test_the_bootstrap_check_refuses_a_missing_or_console_window_or_host(self):
+        with tempfile.TemporaryDirectory() as folder:
+            archive = Path(folder) / "programs.zip"
+            for entry in (rust_release.WINDOW, rust_release.HOST):
+                for kind in (None, 2, 3):
+                    with zipfile.ZipFile(archive, "w") as bundle:
+                        for name in (rust_release.WINDOW, rust_release.HOST):
+                            if name != entry or kind is not None:
+                                bundle.writestr(name, pe(kind if name == entry else 2))
+                    problems = rust_legacy_bootstraps.check_windows(archive)
+                    if kind == 2:
+                        self.assertEqual(problems, [])
+                    else:
+                        self.assertEqual(len(problems), 1)
+                        self.assertIn(entry, problems[0])
+
+    def test_the_linked_windows_have_their_own_resources_and_loader_policy(self):
+        for edition, name in (("standard", rust_release.HOST_EXE), *rust_release.WINDOW_EXES.items()):
+            with self.subTest(edition=edition, name=name):
+                path = rust_release.built(edition) / name
+                if not path.is_file():
+                    self.skipTest("not built here: " + name)
+                image = rust_release.WindowImage(path.read_bytes())
+                host = name == rust_release.HOST_EXE
+                image.check(rust_release.HOST_EXE if host else make_release.GUI_EXE,
+                            "Codex Auto Resume watcher host" if host else
+                            "Codex Auto Resume settings (%s edition)" % edition.title(),
+                            rust_release.version(),
+                            ROOT / "src/rust/crates/car-bin" / ("host.manifest" if host else "app.manifest"),
+                            ROOT / "assets/codex-auto-resume.ico")
+                manifest = image.read(24, 1)
+                self.assertIn(b'level="asInvoker" uiAccess="false"', manifest)
+                self.assertIn(b">true</longPathAware>", manifest)
+                self.assertEqual(manifest.count(b"<supportedOS "), 2)
+                self.assertEqual(b"<dpiAware" in manifest, not host)
+                self.assertEqual(b">permonitorv2,permonitor</dpiAwareness>" in manifest, not host)
+                self.assertEqual(b">SegmentHeap</heapType>" in manifest, host)
+                self.assertNotIn("mscoree.dll", rust_release.imports(image.data))
+
+    def test_the_release_carriers_hold_the_correct_zip_and_digest(self):
+        import hashlib
+        import make_setup
+        import winget_manifests
+        version = rust_release.version()
+        for edition in ("standard", "advanced"):
+            with self.subTest(edition=edition):
+                path = rust_release.OUT / make_setup.setup_name(edition, version)
+                if not path.is_file():
+                    self.skipTest("not built here: " + path.name)
+                data = path.read_bytes()
+                image = rust_release.WindowImage(data)
+                image.check(path.name, "Codex Auto Resume setup (%s edition)" % edition.title(),
+                            version, ROOT / make_setup.NATIVE_MANIFEST, ROOT / make_setup.ICON)
+                manifest = image.read(24, 1)
+                self.assertIn(b'level="asInvoker" uiAccess="false"', manifest)
+                self.assertIn(b">true</longPathAware>", manifest)
+                self.assertIn(b">permonitorv2,permonitor</dpiAwareness>", manifest)
+                self.assertEqual(manifest.count(b"<supportedOS "), 1)
+                self.assertNotIn("mscoree.dll", rust_release.imports(data))
+                self.assertEqual(rust_release.foreign_imports(data), [])
+                archive = path.parent / rust_release.archive_name(edition, version)
+                start, end = make_setup.carried_span(data)
+                self.assertEqual(image.resource(10, 101), (start, end))
+                self.assertEqual(archive.read_bytes(), data[start:end])
+                outside = data[:start] + data[end:]
+                self.assertIn(archive.name.encode("utf-8"), outside)
+                self.assertIn(hashlib.sha256(archive.read_bytes()).hexdigest().encode("ascii"), outside)
+                self.assertEqual(winget_manifests.read_sidecar(path.parent, edition, version),
+                                 hashlib.sha256(data).hexdigest())
+                with self.assertRaises(ValueError):
+                    make_setup.carried(data[:end - 1])
+                with self.assertRaises(ValueError):
+                    image.resource(10, 102)
+                # The exact data extent excludes both alignment and anything appended to a PE.
+                self.assertEqual(make_setup.carried(data + b"PK\x03\x04decoy"), archive.read_bytes())
+                with zipfile.ZipFile(archive) as bundle:
+                    self.assertEqual(rust_legacy_bootstraps.check_windows(archive), [])
+                    self.assertEqual(bundle.read(rust_release.WINDOW),
+                                     (rust_release.built(edition) / rust_release.WINDOW_EXES[edition]).read_bytes())
+                    self.assertEqual(bundle.read(rust_release.HOST),
+                                     (rust_release.built("standard") / rust_release.HOST_EXE).read_bytes())
+
+
+class NativeCarrierLoaderTests(unittest.TestCase):
+    """The release carrier's read-only module hook verifies and extracts the ZIP but never calls Install.cmd."""
+
+    def test_both_carriers_load_no_dll_from_downloads_or_the_current_directory(self):
+        import make_setup
+        import shutil
+        from test_setup import PLANTED, same, system32
+
+        for edition in rust_release.EDITIONS:
+            source = rust_release.OUT / make_setup.setup_name(edition, rust_release.version())
+            with self.subTest(edition=edition), tempfile.TemporaryDirectory() as folder:
+                if not source.is_file():
+                    self.skipTest("not built here: " + source.name)
+                root = Path(folder)
+                home, current, temp = root / "Downloads", root / "current", root / "temp"
+                for directory in (home, current, temp, root / "profile", root / "local", root / "codex"):
+                    directory.mkdir()
+                exe = home / source.name
+                shutil.copyfile(source, exe)
+                # Every DLL the program names, at the start or late, and all that come with them (an API set's hosts too).
+                hosts = ["kernelbase.dll", "ucrtbase.dll", "shcore.dll"]
+                named = rust_release.imports(source.read_bytes()) + hosts + [name.lower() for name in PLANTED]
+                planted = [name for name in rust_release.closure(named) if (system32() / name).is_file()]
+                self.assertLessEqual({"sspicli.dll", "wtsapi32.dll", "dcomp.dll", "icuuc.dll"}, set(planted))
+                if (system32() / "microsoft.internal.warppal.dll").is_file():       # dcomp.dll's, on newer Windows
+                    self.assertIn("microsoft.internal.warppal.dll", planted)
+                for name in planted:
+                    for directory in (home, current):
+                        shutil.copyfile(system32() / name, directory / name)
+                for name in ("bcrypt.dll", "profapi.dll", "CRYPTSP.dll", "CRYPTBASE.dll", "mscoree.dll"):
+                    for directory in (home, current):
+                        self.assertTrue((directory / name).is_file(), name)
+                env = dict(os.environ, TEMP=str(temp), TMP=str(temp), USERPROFILE=str(root / "profile"),
+                           LOCALAPPDATA=str(root / "local"), CODEX_HOME=str(root / "codex"),
+                           CAR_NO_REAL_REGISTRY=str(root / "registry"))
+                for cwd in (home, current):
+                    done = subprocess.run([str(exe), "--loaded-modules"], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                          capture_output=True, timeout=180, creationflags=NO_WINDOW)
+                    self.assertEqual((done.returncode, done.stderr), (0, b""))
+                    modules = [Path(path) for path in json.loads(done.stdout.decode("utf-8"))]
+                    nearby = [path for path in modules if same(path.parent, home) or same(path.parent, current)]
+                    self.assertEqual(nearby, [exe])
+                    names = [path.name.lower() for path in modules]
+                    self.assertIn("bcrypt.dll", names)
+                    self.assertIn("kernel32.dll", names)
+                    self.assertNotIn("mscoree.dll", names)
+                    # Each late one was loaded in this run, not only spared.
+                    late = {name for name in rust_release.imports(source.read_bytes(), (rust_release.LATE,))
+                            if not name.startswith("api-ms-")}
+                    self.assertIn("wtsapi32.dll", late)
+                    self.assertLessEqual(late, set(names))
+                    for name in planted:
+                        taken = [path for path in modules if path.name.lower() == name.lower()]
+                        self.assertLessEqual(len(taken), 1, name)
+                        for path in taken:
+                            self.assertTrue(same(path.parent, system32()), path)
+                    self.assertEqual(list(temp.iterdir()), [])
+                # The same read-only hook must reject a damaged resource before extracting any file.
+                damaged = bytearray(source.read_bytes())
+                start, end = make_setup.carried_span(damaged)
+                damaged[(start + end) // 2] ^= 1
+                broken = home / "damaged.exe"
+                broken.write_bytes(damaged)
+                done = subprocess.run([str(broken), "--loaded-modules"], cwd=current, env=env,
+                                      stdin=subprocess.DEVNULL, capture_output=True, timeout=180,
+                                      creationflags=NO_WINDOW)
+                self.assertEqual((done.returncode, done.stdout), (43, b""))
+                self.assertIn(b"SHA-256", done.stderr)
+                self.assertEqual(list(temp.iterdir()), [])
+                # A Windows without one of the late DLLs, or with one that lacks a function: a sentence and 40, never the
+                # exception a late import ends in.
+                for there, gone in ((b"dcomp.dll\0", b"dcomq.dll\0"), (b"\0D2D1CreateFactory\0", b"\0D2D1CreateFactorz\0")):
+                    with self.subTest(gone=gone):
+                        image = source.read_bytes()
+                        start, end = make_setup.carried_span(image)
+                        self.assertEqual((image[:start] + image[end:]).count(there), 1)
+                        lacking = home / "lacking.exe"
+                        lacking.write_bytes(image[:start].replace(there, gone) + image[start:end]
+                                            + image[end:].replace(there, gone))
+                        done = subprocess.run([str(lacking), "--loaded-modules"], cwd=current, env=env,
+                                              stdin=subprocess.DEVNULL, capture_output=True, timeout=180,
+                                              creationflags=NO_WINDOW)
+                        self.assertEqual((done.returncode, done.stdout), (40, b""))
+                        self.assertIn(b"dcomq.dll" if b"dcom" in gone else b"d2d1.dll", done.stderr.lower())
+                        self.assertEqual(list(temp.iterdir()), [])
 
 
 @unittest.skipUnless(tags_present(), "no tag from v0.5.2 in this checkout")

@@ -258,11 +258,6 @@ jobs:
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
           (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-      - name: Build each edition's settings window and the MCP launcher
-        shell: pwsh
-        run: |
-          ./scripts/build/make_gui.ps1
-          ./scripts/build/make_gui.ps1 -Edition advanced
       # No --version: scripts/build/rust_release.py, rust_edition_audit.py and rust_legacy_bootstraps.py each take the manifest's
       # (.codex-plugin/plugin.json), so every pre-release and the final pack under their own version, a release's call too.
       - name: Build both Rust archives and their Setup exes

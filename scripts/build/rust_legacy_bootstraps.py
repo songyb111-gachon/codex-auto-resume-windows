@@ -302,6 +302,19 @@ def entry_from_archive(standard: Path, work: Path) -> tuple[Path, Path]:
     return target, core
 
 
+def check_windows(archive: Path) -> list:
+    """Old updaters check the root name. Also check the host required by the installed setup
+    and both GUI subsystems, without starting either program."""
+    found = []
+    with zipfile.ZipFile(archive) as bundle:
+        for entry in (rust_release.WINDOW, rust_release.HOST):
+            if bundle.namelist().count(entry) != 1:
+                found.append("%s needs exactly one %s" % (archive.name, entry))
+            elif rust_release.subsystem(bundle.read(entry)) != 2:
+                found.append("%s: %s is not a Windows GUI program" % (archive.name, entry))
+    return found
+
+
 def run(dist: Path, version: str, refs=(), entry: bool = True, already: list | None = None) -> tuple[list, dict]:
     """(findings, the means each bootstrap takes the archives by). `entry` False leaves (c) out: for archives of
     stand-in binaries, which cannot run."""
@@ -318,6 +331,7 @@ def run(dist: Path, version: str, refs=(), entry: bool = True, already: list | N
         already.extend(repeated)
     bootstraps = [legacy.lift(ROOT, tag) for tag in tags] + lifted
     found = legacy.check(bootstraps, version, standard, advanced)
+    found += check_windows(standard) + check_windows(advanced)
     bridged = [bootstrap for bootstrap in bootstraps if knows_handover(bootstrap)]
     found += check_handover(bridged, version, standard, advanced)
     if entry:

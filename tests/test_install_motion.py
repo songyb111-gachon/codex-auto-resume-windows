@@ -401,23 +401,31 @@ class ShippedTests(unittest.TestCase):
                 self.assertNotIn("InstallerRender", (ROOT / name).read_text(encoding="utf-8"))
 
     def test_the_setup_build_never_hands_the_shim_to_the_compiler(self):
-        """What make_setup.build gives csc, caught before csc runs: every source is the setup program's own."""
+        """What make_setup.build gives cargo, caught before cargo runs: the setup program's own binary and nothing else -
+        no C# source, and no feature, so the Rust window's own picture job (car-installer's `render-job`) stays out too."""
+        import rust_release
+        import tempfile
+        import tomllib
         seen = []
 
         def caught(arguments, **_kwargs):
-            seen.extend(arguments)
-            return subprocess.CompletedProcess(arguments, 1, b"", b"stopped by the test")
+            seen.append(list(arguments))
+            return subprocess.CompletedProcess(arguments, 1, "", "stopped by the test")
         archive = ROOT / "scripts" / "build" / "motion" / "install-en.json"          # any file: it is only read
-        with mock.patch.object(make_setup, "compiler", return_value=Path("csc.exe")), \
-                mock.patch.object(make_setup.subprocess, "run", side_effect=caught), \
-                mock.patch.object(make_setup, "normalize_pe"):
-            import tempfile
-            with tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
-                make_setup.build(archive, Path(out), "standard", "0.0.0")
-        sources = [Path(item).name for item in seen if item.endswith(".cs")]
-        self.assertIn("Setup.cs", sources)
-        self.assertIn("InstallerWindow.cs", sources)
-        self.assertNotIn(Path(motion.SHIM).name, sources)
+        with mock.patch.object(rust_release.subprocess, "run", side_effect=caught), \
+                tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
+            make_setup.build(archive, Path(out), "standard", "0.0.0")
+        self.assertEqual(seen, [["cargo", "build", "--release", "--locked", "-p", "car-installer", "--bin", "car-setup-carrier"]])
+        crate = ROOT / "src" / "rust" / "crates" / "car-installer"
+        manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertNotIn("default", manifest["features"])
+        self.assertEqual([each["required-features"] for each in manifest["example"]], [["render-job"]])
+        gate = '#[cfg(any(test, feature = "render-job"))]\npub mod render_job;\n'
+        self.assertIn(gate, (crate / "src" / "lib.rs").read_text(encoding="utf-8"))
+        for path in [crate / "build.rs", *sorted((crate / "src").rglob("*.rs"))]:
+            if path.stem != "render_job" and path.parent.name != "render_job":
+                with self.subTest(path.name):
+                    self.assertNotIn("InstallerRender", path.read_text(encoding="utf-8"))
 
     def test_the_shim_is_not_a_gui_source_and_is_compiled_only_by_the_generator(self):
         self.assertFalse((ROOT / "src" / "gui" / Path(motion.SHIM).name).exists())

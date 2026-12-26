@@ -332,12 +332,21 @@ fn config(exe: &Path) -> Option<String> {
 
 fn checked<'a>(
     guarded: bool,
+    late: Result<(), String>,
     beside: impl FnOnce() -> Option<String>,
     route: Option<&Route>,
     read: impl FnOnce() -> Option<Carried<'a>>,
 ) -> Result<(&Route, Carried<'a>), (i32, String)> {
     if !guarded {
         return Err((UNGUARDED, NO_DLLS.into()));
+    }
+    if let Err(dll) = late {
+        return Err((
+            UNGUARDED,
+            format!(
+                "This setup program stops here: Windows did not load {dll} from the System32 folder, or the one there lacks something this program needs."
+            ),
+        ));
     }
     if let Some(config) = beside() {
         return Err((
@@ -356,7 +365,11 @@ fn checked<'a>(
     Ok((route, archive))
 }
 
-pub fn entry(guarded: bool, show: impl FnOnce(Carried<'static>, Vec<String>, bool) -> i32) -> i32 {
+pub fn entry(
+    guarded: bool,
+    late: Result<(), String>,
+    show: impl FnOnce(Carried<'static>, Vec<String>, bool) -> i32,
+) -> i32 {
     let mut args = std::env::args_os()
         .skip(1)
         .map(|s| s.to_string_lossy().into_owned())
@@ -379,6 +392,7 @@ pub fn entry(guarded: bool, show: impl FnOnce(Carried<'static>, Vec<String>, boo
     };
     let (route, archive) = match checked(
         guarded,
+        late,
         || std::env::current_exe().ok().and_then(|exe| config(&exe)),
         route.as_ref(),
         Carried::embedded,
@@ -391,7 +405,7 @@ pub fn entry(guarded: bool, show: impl FnOnce(Carried<'static>, Vec<String>, boo
     }
     setup::watch();
     let code = archive.start(
-        &std::env::temp_dir(),
+        &setup::temp(),
         route,
         &args,
         &mut Output::silent(&console_write),

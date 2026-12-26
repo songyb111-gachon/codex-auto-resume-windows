@@ -6,7 +6,8 @@ one command a release's verification runs - `python scripts/build/smoke_archive.
 
     python scripts/build/smoke_archive.py build\dist\rust\CodexAutoResume-v0.6.27-alpha-win-x64.zip 0.6.27-alpha
 
-What it proves is what v0.6.26's smoke proved for the Python archive, the Rust way, and each check keeps its meaning:
+For just the archive, PE and document checks, use rust_smoke_archive.py --inspect ZIP VERSION.
+This mode starts no product and reads no machine registrations.
 
 * the version: the manifest declares the expected version (as before), and every program of ours in the payload -
   the window, the MCP launcher and, new with the Rust payload, the core, its setup and link programs, the watcher host,
@@ -371,67 +372,80 @@ class Run:
                     pass
 
 
+def inspect_archive(archive: Path, run: Run):
+    """Static archive and PE checks. No product, registry, watcher or Codex access."""
+    workspace, expected, check = run.workspace, run.expected, run.check
+    with zipfile.ZipFile(archive) as bundle:
+        names = bundle.namelist()
+        bundle.extractall(workspace / "unpacked")
+    unpacked = workspace / "unpacked"
+    payload = unpacked / "payload"
+    check("the archive is Rust-shaped (the core and setup-handover.json, no auto_resume.py)", rust_shaped(names))
+    manifest = json.loads((unpacked / MANIFEST).read_text(encoding="utf-8-sig"))
+    check("the manifest declares the expected version", manifest.get("version") == expected,
+          "manifest says %s" % manifest.get("version"))
+    marker = json.loads((unpacked / MARKER).read_text(encoding="utf-8"))
+    edition = marker.get("edition")
+    check("the handover marker names this version and an edition",
+          marker.get("version") == expected and edition in ("standard", "advanced"), json.dumps(marker))
+    for name in LAUNCHERS:
+        check("%s is at the archive's root" % name, name in names)
+    programs = dict(PROGRAMS, **(ADVANCED_PROGRAMS if edition == "advanced" else {}))
+    if edition == "standard":
+        for name in ADVANCED_PROGRAMS:
+            check("the standard archive carries no %s" % name, name not in names)
+    missing = [name for name in programs if name not in names]
+    check("every program of ours is in the payload", not missing, ", ".join(missing))
+    present = [name for name in programs if name in names]
+    wrong = []
+    for name in present:
+        want, what = programs[name]
+        try:
+            kind, dll = subsystem(unpacked / name)
+        except (OSError, ValueError) as exc:
+            wrong.append("%s: %s" % (name, exc))
+            continue
+        if kind != want or dll != name.endswith(".dll"):
+            wrong.append("%s (%s): subsystem %d%s, wanted %d" % (name, what, kind, " DLL" if dll else "", want))
+    check("each program's subsystem (windowless ones open no console)", not wrong, "; ".join(wrong))
+    resources = version_resources([unpacked / name for name in present])
+    unversioned = []
+    for name in present:
+        problem = version_problem(resources.get(os.path.normcase(str(unpacked / name))), expected)
+        if problem:
+            unversioned.append("%s: %s" % (name, problem))
+    check("every program carries this version and the publisher", not unversioned, "; ".join(unversioned))
+    carried = set(names)
+    readme = (unpacked / README).read_text(encoding="utf-8")
+    tree = ROOT if (ROOT / ".git").exists() else None
+    problems = link_problems(readme, "payload/app", carried, expected, tree)
+    check("the README links only to what the archive carries or to the tag", not problems, "; ".join(problems))
+    changelog = (unpacked / CHANGELOG).read_text(encoding="utf-8")
+    problem = changelog_problem(changelog, expected)
+    problems = link_problems(changelog, "payload/app/docs", carried, expected, tree)
+    check("the CHANGELOG is this release's entry and its links lead somewhere", problem is None and not problems,
+          "; ".join(filter(None, [problem] + problems)))
+    return unpacked, payload, edition, present, resources
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if len(argv) == 3 and argv[0] == "--inspect":
+        with tempfile.TemporaryDirectory(prefix="car-smoke-inspect-") as scratch:
+            run = Run(Path(scratch), argv[2])
+            inspect_archive(Path(argv[1]), run)
+            for failure in run.failures:
+                print("FAILED " + failure)
+            return 1 if run.failures else 0
+    if len(argv) != 2 or argv[0].startswith("--"):
+        raise SystemExit("usage: rust_smoke_archive.py [--inspect] ARCHIVE VERSION")
     archive, expected = Path(argv[0]), argv[1]
     before = machine_state()
     workspace = Path(tempfile.mkdtemp(prefix="car-smoke-rust-"))
     run = Run(workspace, expected)
     check = run.check
     try:
-        with zipfile.ZipFile(archive) as bundle:
-            names = bundle.namelist()
-            bundle.extractall(workspace / "unpacked")
-        unpacked = workspace / "unpacked"
-        payload = unpacked / "payload"
-        check("the archive is Rust-shaped (the core and setup-handover.json, no auto_resume.py)", rust_shaped(names))
-        manifest = json.loads((unpacked / MANIFEST).read_text(encoding="utf-8-sig"))
-        check("the manifest declares the expected version", manifest.get("version") == expected,
-              "manifest says %s" % manifest.get("version"))
-        marker = json.loads((unpacked / MARKER).read_text(encoding="utf-8"))
-        edition = marker.get("edition")
-        check("the handover marker names this version and an edition",
-              marker.get("version") == expected and edition in ("standard", "advanced"), json.dumps(marker))
-        for name in LAUNCHERS:
-            check("%s is at the archive's root" % name, name in names)
-
-        programs = dict(PROGRAMS, **(ADVANCED_PROGRAMS if edition == "advanced" else {}))
-        if edition == "standard":
-            for name in ADVANCED_PROGRAMS:
-                check("the standard archive carries no %s" % name, name not in names)
-        missing = [name for name in programs if name not in names]
-        check("every program of ours is in the payload", not missing, ", ".join(missing))
-        present = [name for name in programs if name in names]
-        wrong = []
-        for name in present:
-            want, what = programs[name]
-            try:
-                kind, dll = subsystem(unpacked / name)
-            except (OSError, ValueError) as exc:
-                wrong.append("%s: %s" % (name, exc))
-                continue
-            if kind != want or dll != name.endswith(".dll"):
-                wrong.append("%s (%s): subsystem %d%s, wanted %d" % (name, what, kind, " DLL" if dll else "", want))
-        check("each program's subsystem (windowless ones open no console)", not wrong, "; ".join(wrong))
-        resources = version_resources([unpacked / name for name in present])
-        unversioned = []
-        for name in present:
-            problem = version_problem(resources.get(os.path.normcase(str(unpacked / name))), expected)
-            if problem:
-                unversioned.append("%s: %s" % (name, problem))
-        check("every program carries this version and the publisher", not unversioned, "; ".join(unversioned))
-
-        carried = set(names)
-        readme = (unpacked / README).read_text(encoding="utf-8")
-        tree = ROOT if (ROOT / ".git").exists() else None
-        problems = link_problems(readme, "payload/app", carried, expected, tree)
-        check("the README links only to what the archive carries or to the tag", not problems, "; ".join(problems))
-        changelog = (unpacked / CHANGELOG).read_text(encoding="utf-8")
-        problem = changelog_problem(changelog, expected)
-        problems = link_problems(changelog, "payload/app/docs", carried, expected, tree)
-        check("the CHANGELOG is this release's entry and its links lead somewhere", problem is None and not problems,
-              "; ".join(filter(None, [problem] + problems)))
-
+        unpacked, payload, edition, present, resources = inspect_archive(archive, run)
         # The scratch installation: the payload's contents at the home, as an install puts them; the record `setup`
         # writes beside them (runtime.json, which the host's launcher reads first - its file part only, none of setup's
         # registrations); and quiet settings.
@@ -446,6 +460,10 @@ def main(argv=None) -> int:
             Path(env[name]).mkdir(parents=True, exist_ok=True)
         check("every child's environment stays in the workspace, every guard set",
               not environment_problems(env, workspace), "; ".join(environment_problems(env, workspace)))
+        # Both parsers refuse an unknown switch before contacting a peer or loading the core.
+        for program in (home / "CodexAutoResumeSettings.exe", home / "app/bin/CodexAutoResume.exe"):
+            code, _, both = run.program([program, "--unknown-release-probe"], env)
+            check(program.name + " refuses an unknown switch before startup", code == 2, "exit %s %s" % (code, both))
         core = home / "app" / "bin" / "codex-auto-resume.exe"
         said = []
 

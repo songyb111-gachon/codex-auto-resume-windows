@@ -264,13 +264,29 @@ fn switches_hooks_and_exit_codes_are_disjoint() {
 #[test]
 fn stops_in_order_before_reading_the_resource_or_opening_a_folder() {
     let never = || panic!("archive requested");
-    let dll = checked(false, || panic!("checked config"), None, never);
+    let dll = checked(false, Ok(()), || panic!("checked config"), None, never);
     assert_eq!(dll.err(), Some((40, NO_DLLS.into())));
-    let cfg = checked(true, || Some("setup.exe.config".into()), None, never);
+    let late = checked(
+        true,
+        Err("dcomp.dll".into()),
+        || panic!("checked config"),
+        None,
+        never,
+    );
+    let (code, msg) = late.err().unwrap();
+    assert_eq!(code, 40);
+    assert!(msg.contains("dcomp.dll"));
+    let cfg = checked(
+        true,
+        Ok(()),
+        || Some("setup.exe.config".into()),
+        None,
+        never,
+    );
     let (code, msg) = cfg.err().unwrap();
     assert_eq!(code, 41);
     assert!(msg.contains("setup.exe.config"));
-    let args = checked(true, || None, None, never);
+    let args = checked(true, Ok(()), || None, None, never);
     assert_eq!(args.err(), Some((42, REFUSED.into())));
     for route in [
         Route::Window,
@@ -278,11 +294,12 @@ fn stops_in_order_before_reading_the_resource_or_opening_a_folder() {
         Route::Modules,
         Route::Into("test".into()),
     ] {
-        let archive = checked(true, || None, Some(&route), || None);
+        let archive = checked(true, Ok(()), || None, Some(&route), || None);
         assert_eq!(archive.err(), Some((43, BAD_DIGEST.into())));
         let bytes = zip();
         let ready = checked(
             true,
+            Ok(()),
             || None,
             Some(&route),
             || {

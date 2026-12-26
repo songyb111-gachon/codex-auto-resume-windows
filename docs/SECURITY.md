@@ -969,12 +969,14 @@ version resource described below are new in v0.6.0.
   two folders, with and without `src/advanced/`, and compares them byte for byte. Two
   different MSVC linker builds are not expected to give the same bytes: rebuild with the one the
   tag's run used.
-- **Reproducible executables.** From v0.6.0. The in-box C# compiler stamps every build with the
+- **Reproducible C# executables.** From v0.6.0 to v0.6.28; from v0.6.29 the settings windows, the watcher
+  host and the setup programs are Rust binaries too, as above, and the release build builds both
+  workspaces twice and refuses to publish if any program differs. The in-box C# compiler stamps every build with the
   time and a random module id (MVID). `scripts/build/normalize_pe.py` fixes the PE timestamp and derives
   the MVID from the module's content, so the C# executables - the settings windows and, from
-  v0.6.27, the watcher host - depend only on their source and the
-  compiler build (which the build log records), and the release build compiles them twice and
-  refuses to publish if the two builds differ. Text files are checked out with CRLF everywhere
+  v0.6.27, the watcher host - depended only on their source and the
+  compiler build (which the build log records), and the release build compiled them twice and
+  refused to publish if the two builds differed. Text files are checked out with CRLF everywhere
   (`.gitattributes`), because their line endings are part of the archive's bytes. Two full builds
   from fresh clones on one machine, with the same compiler, Python and zlib, produced
   byte-identical archives. For v0.6.0, the archive GitHub's runner published and a rebuild on another Windows machine had the same SHA-256 - a

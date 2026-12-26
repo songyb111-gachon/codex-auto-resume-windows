@@ -882,14 +882,13 @@ Codex 앱이 패널을 그곳에 제대로 보여 주는지 재는 측정 MP1~MP
 체크아웃에서 바로 실행하지 않습니다. 코어는 설치본이 두는 자리, 곧 `app\src\codex_auto_resume\` 옆의
 `app\bin\`에서 자기 데이터를 찾으므로, 빌드한 것은 설치해서 씁니다. 빌드에는 Rust 1.100.0(`rustup`이
 `src/rust/rust-toolchain.toml`을 보고 설치합니다)과 그 `x86_64-pc-windows-msvc` 대상을 위한 Visual Studio C++
-빌드 도구, Windows의 .NET Framework에 들어 있는 C# 컴파일러, 빌드 스크립트를 돌릴 Python(CI는 3.14.10)이
+빌드 도구, 빌드 스크립트를 돌릴 Python(CI는 3.14.10)이
 필요합니다. Git Bash에서, CI가 표준판을 빌드하는 순서대로:
 
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
 python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 

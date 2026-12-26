@@ -20,3 +20,6 @@ car-platform = { path = "../car-platform", features = ["ui"] }
 car-surface = { path = "../car-surface" }
 car-ui = { path = "../car-ui" }
 car-words = { path = "../car-words" }
+
+[build-dependencies]
+serde_json = { version = "1", default-features = false, features = ["std"] }

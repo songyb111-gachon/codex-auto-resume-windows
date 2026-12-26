@@ -29,6 +29,45 @@ pub fn system32_only() -> bool {
     }
 }
 
+/// Load every DLL this program was linked to load late, and find every function it takes from each: the name of the first
+/// that cannot be had. After an Ok no late import can fail, which would end the program with an exception nothing here
+/// can catch; before it none may be called. The DLLs stay loaded. Ok where nothing was linked so (every other program).
+pub fn load_late() -> Result<(), String> {
+    use windows::{Win32::System::LibraryLoader::GetProcAddress, core::PCSTR};
+    // SAFETY: the null module is this x64 executable, mapped whole and read-only for the life of the process, and its
+    // headers and delay import table (directory 13: name at 4, name table at 16, both ending with a zero) are the linker's.
+    unsafe {
+        let Ok(module) = GetModuleHandleW(None) else {
+            return Err("its own image".into());
+        };
+        let base = module.0.cast::<u8>().cast_const();
+        let long = |at: usize| base.add(at).cast::<u32>().read_unaligned() as usize;
+        let mut row = long(long(60) + 24 + 112 + 13 * 8);
+        while row != 0 && long(row + 4) != 0 {
+            let name = PCSTR(base.add(long(row + 4)));
+            let failed = || String::from_utf8_lossy(name.as_bytes()).into_owned();
+            let dll =
+                LoadLibraryExA(name, None, LOAD_LIBRARY_SEARCH_SYSTEM32).map_err(|_| failed())?;
+            let mut at = long(row + 16);
+            loop {
+                let symbol = base.add(at).cast::<u64>().read_unaligned();
+                if symbol == 0 {
+                    break;
+                }
+                let wanted = if symbol >> 63 == 1 {
+                    PCSTR((symbol & 0xffff) as *const u8)
+                } else {
+                    PCSTR(base.add(symbol as usize + 2))
+                };
+                GetProcAddress(dll, wanted).ok_or_else(failed)?;
+                at += 8;
+            }
+            row += 32;
+        }
+    }
+    Ok(())
+}
+
 /// Read the filesystem's spelling, including any available 8.3 aliases.
 pub fn short_path(path: &std::path::Path) -> Option<PathBuf> {
     spelled(path, true)

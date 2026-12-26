@@ -281,7 +281,8 @@ def check_graph(root: Path, members: set[str], expected: dict[str, set[str]]) ->
         for package in meta["packages"]:
             name = package["name"]
             if name in expected and name not in {"car-adv", "car-adv-host", "car-adv-bin"}:
-                deps = {dep["name"] for dep in package["dependencies"]}
+                deps = {dep["name"] for dep in package["dependencies"]
+                        if not (name == "car-adv-window" and dep["kind"] == "build" and dep["name"] == "serde_json")}
                 # The graph above records workspace edges. The store, Codex and the courier also open SQLite directly.
                 declared = expected[name] | ({"rusqlite"} if name in {"car-adv-store", "car-adv-codex", "car-adv-courier"} else set())
                 if deps != declared:

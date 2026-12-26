@@ -164,6 +164,7 @@ dependencies = [
  "car-ui",
  "car-window",
  "car-words",
+ "serde_json",
 ]
 
 [[package]]
@@ -251,6 +252,7 @@ dependencies = [
  "car-platform",
  "car-ui",
  "car-words",
+ "serde_json",
 ]
 
 [[package]]
@@ -349,6 +351,7 @@ dependencies = [
  "car-surface",
  "car-ui",
  "car-words",
+ "serde_json",
 ]
 
 [[package]]

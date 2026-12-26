@@ -707,10 +707,25 @@ class SetupStartTests(unittest.TestCase):
         self.source = _read("src/setup/window/Setup.cs")
         self.window = _read("src/setup/window/SetupWindow.cs")
         self.builder = _read("scripts/build/make_setup.py")
+        # v0.6.29: the setup program a release ships is cargo's (car-installer), started by rust_release.standard_build.
+        self.carrier = _read("src/rust/crates/car-installer/src/bin/car-setup-carrier.rs")
+        cargo = _read("scripts/build/rust_release.py")
+        self.cargo_build = cargo[cargo.index("def standard_build("):cargo.index("def build(edition")]
+        self.no_window = 'NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)' in cargo
 
     def test_it_is_a_windows_program_the_person_starts(self):
-        self.assertIn('"/target:winexe"', self.builder)
-        self.assertNotIn('"/target:exe"', self.builder)
+        self.assertIn('\n#![windows_subsystem = "windows"]\n', self.carrier.replace("\r\n", "\n"))
+        self.assertEqual(self.carrier.count("windows_subsystem"), 1)
+        self.assertIn('"-p", "car-installer", "--bin", "car-setup-carrier"', self.builder)
+        # And the built file is read before it is kept: WindowImage takes the Windows subsystem alone.
+        self.assertIn("pe = rust_release.WindowImage(image)", self.builder)
+        with mock.patch.object(sys, "path", [str(ROOT / "scripts" / "build"), *sys.path]):
+            import rust_release
+        console = bytearray(1024)
+        console[:2], console[60:64] = b"MZ", (64).to_bytes(4, "little")
+        console[64:68], console[64 + 92:64 + 94] = b"PE\0\0", (3).to_bytes(2, "little")
+        with self.assertRaisesRegex(ValueError, "expected a Windows GUI program"):
+            rust_release.WindowImage(bytes(console))
 
     def test_its_one_start_has_no_window(self):
         starts = self.source.split("new ProcessStartInfo(")[1:]
@@ -738,9 +753,11 @@ class SetupStartTests(unittest.TestCase):
         self.assertNotIn("Process.Start(", once)
 
     def test_its_build_gets_no_window(self):
-        self.assertIn('NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)', self.builder)
-        self.assertEqual(self.builder.count("subprocess.run("), 1)
-        self.assertIn("creationflags=NO_WINDOW)", self.builder)
+        self.assertTrue(self.no_window)
+        self.assertNotIn("subprocess", self.builder, "make_setup.py starts nothing but through standard_build")
+        self.assertIn("built = rust_release.standard_build(", self.builder)
+        self.assertEqual(self.cargo_build.count("subprocess.run("), 1)
+        self.assertIn("creationflags=NO_WINDOW)", self.cargo_build)
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows consoles")

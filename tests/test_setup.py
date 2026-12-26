@@ -1,4 +1,8 @@
-"""The one-file installers: scripts/build/make_setup.py and src/setup/window/Setup.cs.
+"""The one-file installers: scripts/build/make_setup.py and the program it builds, car-installer's car-setup-carrier.
+
+v0.6.29: that program is the Rust one, and every class that builds and runs a setup program here builds and runs that one,
+around the same TEST archives and with the same answers wanted. src/setup/window/Setup.cs, which it replaced, is still what the
+install pictures are drawn from; SourceTests holds it as before.
 
 Each release ships CodexAutoResume-Setup-v<version>.exe and CodexAutoResume-Advanced-Setup-v<version>.exe: the
 edition's release ZIP, byte for byte, inside a small program that unpacks it into a new folder of its own and
@@ -13,6 +17,7 @@ runs that archive's Install.cmd there. What is held here:
   everything into, with the arguments it was given, passes its exit code and its output back and removes the
   folder; it refuses an argument cmd would read as more than a word, damaged bytes, an entry that climbs out of
   its folder, and a folder - or a junction - that is already there.
+* CarrierSourceTests - what the Rust program's source has to say where a run cannot show it.
 * DllTests - copies of Windows' own DLLs beside it and in the current folder, as a DLL of one of their names
   could be waiting in Downloads: none is loaded from either (the --loaded-modules hook), and a .config beside
   it stops it.
@@ -29,6 +34,7 @@ person to close, so they went with it; the window is not closed while Install.cm
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -41,6 +47,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +62,11 @@ import languages  # noqa: E402
 import make_setup  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+CARGO = shutil.which("cargo")
+# The release's own profile links the whole program anew for each archive (fat LTO, one unit), minutes on a runner. The same
+# sources and flags are built here without that; the release build's own bytes are held by `make_setup.py --check` in
+# release.yml and by tests/test_rust_release.py.
+QUICK = {"CARGO_PROFILE_RELEASE_LTO": "off", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16", "CARGO_PROFILE_RELEASE_OPT_LEVEL": "1"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SOURCE = (ROOT / make_setup.SOURCE).read_text(encoding="utf-8")
 WINDOW = (ROOT / make_setup.WINDOW).read_text(encoding="utf-8")
@@ -120,10 +132,21 @@ class Scratch:
         installer window, which these tests never open."""
         if not (arguments and arguments[0].startswith("--")) and "-Silent" not in arguments:
             arguments = arguments + ("-Silent",)
-        environment = dict(os.environ, TEMP=str(self.temp), TMP=str(self.temp),
-                           SETUP_TEST_RECORD=str(self.record), SETUP_TEST_EXIT=str(exit_code))
         return subprocess.run([str(exe), *arguments], capture_output=True, stdin=subprocess.DEVNULL,
-                              cwd=str(cwd or self.base), env=environment, timeout=180, creationflags=NO_WINDOW)
+                              cwd=str(cwd or self.base), env=self.environment(exit_code), timeout=180, creationflags=NO_WINDOW)
+
+    def environment(self, exit_code: int) -> dict:
+        """The program's own surroundings: scratch folders for everything it reads a place of, and no CAR_NO_REAL_LAUNCH.
+        The Rust lanes set that guard for every test, and the setup program obeys it; what it starts here is the TEST
+        archive's own stand-ins (TEST_ENTRIES), nothing of ours, so for these starts alone the guard is left out."""
+        places = {name: self.base / name.lower() for name in ("USERPROFILE", "LOCALAPPDATA", "CODEX_HOME")}
+        for place in places.values():
+            place.mkdir(exist_ok=True)
+        environment = dict(os.environ, TEMP=str(self.temp), TMP=str(self.temp), SETUP_TEST_RECORD=str(self.record),
+                           SETUP_TEST_EXIT=str(exit_code), CAR_NO_REAL_REGISTRY=str(self.base / "registry"),
+                           **{name: str(place) for name, place in places.items()})
+        environment.pop("CAR_NO_REAL_LAUNCH", None)
+        return environment
 
     def recorded(self) -> list:
         return self.record.read_text(encoding="mbcs", errors="replace").splitlines() if self.record.exists() else []
@@ -132,13 +155,18 @@ class Scratch:
         return sorted(path.name for path in self.temp.iterdir())
 
 
+def build(archive: Path, out: Path, edition: str, version: str) -> Path:
+    with mock.patch.dict(os.environ, QUICK):
+        return make_setup.build(archive, out, edition, version)
+
+
 def build_around(entries: dict, folder: Path, edition: str = "standard", name: str = "Test-v9.9.9-win-x64.zip"):
     folder.mkdir(parents=True, exist_ok=True)
     archive = write_zip(folder / name, entries)
-    return archive, make_setup.build(archive, folder / ("out-" + edition), edition, VERSION)
+    return archive, build(archive, folder / ("out-" + edition), edition, VERSION)
 
 
-@unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
+@unittest.skipUnless(CARGO, "the Rust toolchain is not available")
 class BuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -154,17 +182,21 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(make_setup.carried(self.image), self.archive.read_bytes())
         digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
         start, end = make_setup.carried_span(self.image)
-        self.assertIn(digest.encode("utf-16-le"), self.image[:start] + self.image[end:])
+        self.assertIn(digest.encode("ascii"), self.image[:start] + self.image[end:])
 
     def test_building_it_leaves_the_archive_as_it_was(self):
         self.assertEqual(self.archive.read_bytes(), write_zip(self.work / "again.zip", TEST_ENTRIES).read_bytes())
 
     def test_two_builds_of_one_archive_are_one_file_and_another_archive_another(self):
-        time.sleep(1.1)   # the compiler's timestamp has one-second resolution; straddle one
-        again = make_setup.build(self.archive, self.work / "again", "standard", VERSION)
+        time.sleep(1.1)   # a linker's timestamp has one-second resolution; straddle one
+        # From a copy in another folder: cargo would hand back the program it has just linked for the same path.
+        copy = self.work / "copy" / self.archive.name
+        copy.parent.mkdir()
+        shutil.copyfile(self.archive, copy)
+        again = build(copy, self.work / "again", "standard", VERSION)
         self.assertEqual(again.read_bytes(), self.image)
         other = write_zip(self.work / "Other-v9.9.9-win-x64.zip", dict(TEST_ENTRIES, **{"extra.txt": b"more"}))
-        self.assertNotEqual(make_setup.build(other, self.work / "other", "standard", VERSION).read_bytes(),
+        self.assertNotEqual(build(other, self.work / "other", "standard", VERSION).read_bytes(),
                             self.image)
 
     def test_a_program_that_is_not_one_is_refused_by_the_reader(self):
@@ -188,14 +220,14 @@ class BuildTests(unittest.TestCase):
                          "CodexAutoResume-Advanced-Setup-v0.6.11-beta.2.exe")
         self.assertEqual(self.exe.name, "CodexAutoResume-Setup-v9.9.9.exe")
         self.assertIn("Codex Auto Resume setup (Standard edition)".encode("utf-16-le"), self.image)
-        advanced = make_setup.build(self.archive, self.work / "advanced", "advanced", VERSION).read_bytes()
+        advanced = build(self.archive, self.work / "advanced", "advanced", VERSION).read_bytes()
         self.assertIn("Codex Auto Resume setup (Advanced edition)".encode("utf-16-le"), advanced)
         self.assertNotIn("(Advanced edition)".encode("utf-16-le"), self.image)
         with self.assertRaises(ValueError):
             make_setup.version_source("standard", "0.6.11-beta.1")
 
 
-@unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
+@unittest.skipUnless(CARGO, "the Rust toolchain is not available")
 class HandOffTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -223,6 +255,22 @@ class HandOffTests(unittest.TestCase):
         self.assertEqual(self.scratch.left(), [], "the folder is removed afterwards")
         self.assertIn(("unpacking %s into %s" % (self.archive.name, folder)).encode("mbcs"), done.stdout)
         self.assertIn(b"said by Install.cmd\r\n", done.stdout, "what Install.cmd prints is passed on")
+
+    def test_the_folder_is_said_in_whole_names_where_temp_is_spelled_short(self):
+        """GitHub's TEMP is under RUNNER~1; what the program says and hands on names the folder as Windows does."""
+        self.scratch.temp = self.scratch.temp / "a long folder name"
+        self.scratch.temp.mkdir()
+        whole = self.scratch.temp.resolve()
+        name = ctypes.create_unicode_buffer(32768)
+        self.assertTrue(ctypes.windll.kernel32.GetShortPathNameW(str(whole), name, len(name)))
+        if "~" not in Path(name.value).name:
+            self.skipTest("this volume keeps no short names")
+        self.scratch.temp = Path(name.value)
+        done = self.scratch.run(self.exe)
+        self.assertEqual(done.returncode, 7, done.stderr)
+        folder = Path(self.scratch.recorded()[1][len("cd=["):-1])
+        self.assertEqual(folder.parent, whole)
+        self.assertIn(("into %s\r\n" % folder).encode("mbcs"), done.stdout)
 
     def test_install_cmds_exit_code_is_its_own(self):
         for code in (0, 1, 14):
@@ -293,7 +341,7 @@ class HandOffTests(unittest.TestCase):
                 self.assertEqual(self.scratch.run(self.exe, "--unpack-into", name).returncode, 42)
 
 
-@unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
+@unittest.skipUnless(CARGO, "the Rust toolchain is not available")
 class DllTests(unittest.TestCase):
     """The setup program is downloaded and started from Downloads, where anything else downloaded lies too.
     Windows looks for a DLL that is not one of its KnownDLLs in the program's own folder first, so the first
@@ -319,7 +367,11 @@ class DllTests(unittest.TestCase):
         self.exe = self.here / self.built.name
         shutil.copy2(self.built, self.exe)
         self.copied = []
-        for name in PLANTED:
+        # v0.6.29: and every DLL the program names or that comes with one it names (sspicli.dll came so, from here).
+        import rust_release
+        named = rust_release.closure([name.lower() for name in PLANTED] + rust_release.imports(self.built.read_bytes()))
+        self.planted = PLANTED + tuple(name for name in named if name not in [each.lower() for each in PLANTED])
+        for name in self.planted:
             source = system32() / name
             if source.is_file():
                 for folder in (self.here, self.current):
@@ -340,19 +392,19 @@ class DllTests(unittest.TestCase):
                 taken = {}
                 for module in modules:
                     taken.setdefault(module.name.lower(), []).append(module)
-                # .NET's own and CNG's, for the SHA-256, are loaded on any Windows, and the unpacking's: the
-                # start was exercised, not skipped.
-                for name in ("mscoree.dll", "bcrypt.dll"):
+                # CNG's, for the SHA-256, is loaded on any Windows: the start was exercised, not skipped. The unpacking
+                # is the program's own code since v0.6.29, and .NET, which was loaded for both, is not there at all.
+                for name in ("kernel32.dll", "bcrypt.dll"):
                     self.assertIn(name, taken)
-                self.assertTrue(any("compression" in name for name in taken), sorted(taken))
-                for name in PLANTED:
+                self.assertEqual([name for name in taken if name in ("mscoree.dll", "clr.dll") or "compression" in name], [])
+                for name in self.planted:
                     for module in taken.get(name.lower(), []):
                         self.assertTrue(same(module.parent, system32()), module)
                     self.assertLessEqual(len(taken.get(name.lower(), [])), 1, name)
                 self.assertEqual(self.scratch.left(), [], "the hook's folder is removed too")
 
     def test_a_config_file_beside_it_stops_it(self):
-        """.NET reads <program>.config beside a program before Main; this one never comes with one, so one
+        """.NET read <program>.config beside a program before Main; this one never comes with one, so one
         beside it is someone else's file, and the program stops, saying so, before it unpacks anything."""
         self.assertEqual(self.scratch.run(self.exe, "--unpack-into", "first").returncode, 0)
         config = Path(str(self.exe) + ".config")
@@ -375,9 +427,9 @@ LONG_ENTRIES = {"Install.cmd": (b"@echo off\r\n>>\"%SETUP_TEST_RECORD%\" echo cd
                 "payload/app/src/codex_auto_resume/domain/compat_vocabulary.py": b"y = 2\n"}
 
 
-@unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
+@unittest.skipUnless(CARGO, "the Rust toolchain is not available")
 class LongTempTests(unittest.TestCase):
-    """.NET Framework's file functions and CreateDirectory stop at 260 characters for a file (248 for a folder)
+    """Windows' file functions stop at 260 characters for a file (248 for a folder)
     unless a path is given by its \\\\?\\ name. A temporary folder of about 155 characters was enough to stop
     the setup program with 45 before anything ran; so was running this suite from a long TEMP."""
 
@@ -405,7 +457,7 @@ class LongTempTests(unittest.TestCase):
         self.assertEqual(scratch.left(), [], "the folder is removed afterwards")
 
 
-@unittest.skipUnless(CSC.is_file(), "the in-box C# compiler is not available")
+@unittest.skipUnless(CARGO, "the Rust toolchain is not available")
 class SilentTests(unittest.TestCase):
     """With -Silent, a stop waits for no one: a damaged copy says why on its error output and ends by itself with
     its own code, opening no window. Without it the stop is said in a message box (Say.Stopped), which is a
@@ -432,7 +484,7 @@ class SilentTests(unittest.TestCase):
         self.assertIn(b"its SHA-256 differs", done.stderr)
 
     def test_the_guides_way_to_run_it_from_powershell_waits_and_gives_the_exit_code(self):
-        """The setup program is a Windows program (/target:winexe), so `& Setup.exe -Silent` in PowerShell returns
+        """The setup program is a Windows program (the Windows subsystem), so `& Setup.exe -Silent` in PowerShell returns
         at once with no $LASTEXITCODE, while the guide promised it prints and ends with its code. The guide now
         gives the waiting form; it is run here as written, in PowerShell, around a test archive whose Install.cmd
         says a line and ends with 7 - and the bare form beside it, which does not wait."""
@@ -453,11 +505,9 @@ class SilentTests(unittest.TestCase):
             with self.subTest(name):
                 scratch = Scratch(self)
                 shutil.copyfile(exe, scratch.base / "CodexAutoResume-Setup-vX.Y.Z.exe")
-                environment = dict(os.environ, TEMP=str(scratch.temp), TMP=str(scratch.temp),
-                                   SETUP_TEST_RECORD=str(scratch.record), SETUP_TEST_EXIT="7")
                 done = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command",
                                        form + "; 'code=' + $LASTEXITCODE"], capture_output=True, stdin=subprocess.DEVNULL,
-                                      cwd=str(scratch.base), env=environment, timeout=180, creationflags=NO_WINDOW)
+                                      cwd=str(scratch.base), env=scratch.environment(7), timeout=180, creationflags=NO_WINDOW)
                 out = done.stdout.decode("utf-8", "replace")
                 if name == "the bare form":
                     self.assertNotIn("code=7", out, "PowerShell waited for a Windows program after all")
@@ -607,6 +657,46 @@ class SourceTests(unittest.TestCase):
         self.assertLess(started.index("Folder.Fresh("), started.index("Unpacking.Into(archive, folder.Path)"))
         self.assertIn("finally", started)
         self.assertIn("folder.Remove()", started[started.index("finally"):])
+
+
+class CarrierSourceTests(unittest.TestCase):
+    """The Rust setup program: the order of its start and what it starts, as SourceTests holds them for Setup.cs."""
+
+    @classmethod
+    def setUpClass(cls):
+        crate = ROOT / "src" / "rust" / "crates" / "car-installer" / "src"
+        read = lambda *parts: crate.joinpath(*parts).read_text(encoding="utf-8").replace("\r\n", "\n")  # noqa: E731
+        cls.main, cls.carrier, cls.install = (read("bin", "car-setup-carrier.rs"), read("carrier.rs"),
+                                              read("install.rs").split("#[cfg(test)]\nmod stand_in;")[0])
+
+    def test_dlls_come_from_system32_alone_before_anything_else_or_it_stops(self):
+        body = self.main[self.main.index("fn main() {"):]
+        self.assertLess(body.index("car_platform::setup::system32_only()"), body.index("run_deep("))
+        # Then the DLLs linked to be loaded late, all of them, before anything can call into one.
+        self.assertLess(body.index("car_platform::setup::system32_only()"), body.index("car_platform::setup::load_late()"))
+        self.assertLess(body.index("car_platform::setup::load_late()"), body.index("run_deep("))
+        self.assertIn("car_installer::carrier::entry(guarded, late,", body)
+        checked = self.carrier[self.carrier.index("fn checked<'a>("):self.carrier.index("pub fn entry(")]
+        order = [checked.index(part) for part in ("if !guarded {", "Err(dll) = late", "= beside()", "= route else", "= read() else")]
+        self.assertEqual(order, sorted(order))
+        entry = self.carrier[self.carrier.index("pub fn entry("):]
+        self.assertLess(entry.index("match checked("), entry.index("archive.start("))
+        self.assertLess(entry.index("match checked("), entry.index("return show("))
+
+    def test_it_starts_only_install_cmd_and_the_archives_own_setup_program_that_answers(self):
+        self.assertEqual(re.findall(r"Spawn::(\w+)\(", self.install), ["new", "install_cmd"])
+        self.assertIn('folder.join("payload/app/bin/codex-auto-resume-setup.exe")', self.install)
+        self.assertIn('Spawn::new([program.as_ref(), "-Answers"])', self.install)
+        for text in (self.main, self.carrier, self.install):
+            for other in ("Command::new", "ShellExecute", "runas"):
+                self.assertNotIn(other, text)
+
+    def test_its_manifest_asks_for_no_elevation_and_its_codes_are_setup_cs_s(self):
+        manifest = (ROOT / make_setup.NATIVE_MANIFEST).read_text(encoding="utf-8")
+        self.assertIn('level="asInvoker"', manifest)
+        codes = re.findall(r"pub const \w+: i32 = (\d+);", self.carrier)
+        self.assertEqual(codes, [str(code) for code in range(40, 47)])
+        self.assertLessEqual(set(codes), set(re.findall(r"internal const int \w+ = (\d+);", SOURCE)))
 
 
 class ReleaseTests(unittest.TestCase):

@@ -387,8 +387,10 @@ def check_digests(standard: dict, advanced: Inventory) -> list:
 
 
 def _spells(haystack: str, name: str) -> bool:
+    if name not in haystack:
+        return False
     if name in (PACKAGE, SKILL, SENTINEL):
-        return name in haystack
+        return True
     return re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(name), haystack) is not None
 
 
@@ -599,7 +601,7 @@ def check_setups(standard_zip: bytes, advanced_zip: bytes, standard_setup: bytes
             continue
         if image[start:end] != archive:
             found.append("(h) the %s setup program does not carry the %s archive byte for byte" % (label, label))
-        if hashlib.sha256(archive).hexdigest().encode("utf-16-le") not in image[:start] + image[end:]:
+        if hashlib.sha256(archive).hexdigest().encode("ascii") not in image[:start] + image[end:]:
             found.append("(h) the %s setup program does not hold the %s archive's SHA-256" % (label, label))
         if label != "standard":
             continue
@@ -689,8 +691,9 @@ def audit(standard: Path, advanced: Path, root: Path = ROOT, rebuild=rebuild_sta
             found += check_setup_rebuild(setups[0], rebuilt.parent / setups[0].name)
     found += check_superset(ours, theirs)
     if setups:
-        found += check_setups(standard.read_bytes(), advanced.read_bytes(), setups[0].read_bytes(),
-                              setups[1].read_bytes(), tree)
+        # The setup programs are the Rust ones around either kind of archive (v0.6.29), so they are read by its rule.
+        import rust_edition_audit
+        found += rust_edition_audit.check_setups(standard, advanced, setups, root, tree)
     return found
 
 

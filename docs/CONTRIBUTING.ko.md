@@ -203,21 +203,18 @@ v0.5.7까지의 모든 압축 파일은 action을 움직이는 태그로 참조�
 ```bash
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
 (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
 python scripts/build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
 python scripts/build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
 python scripts/build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
-v0.6.27부터의 릴리스 워크플로 순서입니다. 처음 둘은 판마다의 Rust 코어를 빌드합니다. 작업 공간마다
-`codex-auto-resume.exe`, `codex-auto-resume-setup.exe`, `car_core.dll`이 나오고, 표준 작업 공간에서는 car-legacy(예전
+v0.6.29부터의 릴리스 워크플로 순서입니다. 처음 둘은 판마다의 모든 프로그램을 빌드합니다. 작업 공간마다
+`codex-auto-resume.exe`, `codex-auto-resume-setup.exe`, `car_core.dll`, 대시보드가 나오고, 표준 작업 공간에서는 워처 호스트 `CodexAutoResume.exe`, car-legacy(예전
 버전의 업데이터와 등록이 시작하는 대역 프로그램 `python.exe`와 `pythonw.exe`), `codex-auto-resume-link.exe`, MCP 런처
-`codex-auto-resume-mcp.exe`도 나옵니다. `make_gui.ps1`은 `CodexAutoResumeSettings.exe`와 워처 호스트 `CodexAutoResume.exe`를
-빌드하고, 표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓고, C# 프로그램을 재현 가능하게 만들고(아래 참고), 사용한
-컴파일러와 각 실행 파일의 SHA-256을 출력합니다. 그 단계 때문에 `PATH`에 `python`이 있어야 합니다. `make_release.py --rust`는
+`codex-auto-resume-mcp.exe`도 나옵니다. v0.6.28까지는 대시보드와 워처 호스트가 C# 프로그램이어서 두 단계 사이에
+`scripts/build/make_gui.ps1`이 빌드했고, 그림에 나오는 창은 지금도 이 스크립트로 빌드합니다. `make_release.py --rust`는
 나머지 인수를 `scripts/build/rust_release.py`에 넘기고, 그것이 페이로드를 조립해 ZIP과 그 SHA-256을 `build/dist/`에 씁니다.
-`--setup`을 주면 판마다의 설치 마법사인 `CodexAutoResume-Setup-v<version>.exe`와 `CodexAutoResume-Advanced-Setup-v<version>.exe`도
+`--setup`을 주면 cargo가 그 ZIP을 담아 링크한 판마다의 설치 마법사인 `CodexAutoResume-Setup-v<version>.exe`와 `CodexAutoResume-Advanced-Setup-v<version>.exe`도
 `.sha256` 파일과 함께 나옵니다. `--rust` 없는 `make_release.py`는 지금도 고정된 embeddable Python을 내려받아 v0.6.26의
 Python 압축 파일을 빌드하지만, 릴리스 워크플로는 더는 그것을 실행하지 않습니다.
 
@@ -280,14 +277,14 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 
 ### 빌드를 재현 가능하게 만들기
 
-빌드는, 새로 clone한 사본에서 같은 빌드의 기본 포함 컴파일러와 같은 Python 빌드, 그리고 v0.6.27부터는
-같은 Rust 도구 모음과 MSVC 링커로 빌드하면 같은
+빌드는, 새로 clone한 사본에서 같은 Python 빌드, v0.6.27부터는 같은 Rust 도구 모음과 MSVC 링커, 그리고
+v0.6.28까지는 같은 빌드의 기본 포함 컴파일러로 빌드하면 같은
 소스가 바이트 하나까지 같은 압축 파일을 만들고, 그래서 태그를 다시 빌드한 결과를 공개된 다이제스트와
 비교할 수 있도록 설계되어 있습니다. 그것이 어디까지 확인되었는지는 아래에 적어 두었습니다. 이것은
 소스에 `normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
 그런 것이 없습니다. 이것이 기대는 것들은 이렇습니다.
 
-- **실행 파일.** Windows에 기본 포함된 C# 컴파일러에는 `/deterministic` 스위치가 없고, 같은 소스를 두
+- **C# 실행 파일.** v0.6.28까지 적용됩니다. Windows에 기본 포함된 C# 컴파일러에는 `/deterministic` 스위치가 없고, 같은 소스를 두
   번 빌드하면, 측정한 바로는 정확히 두 필드가 다릅니다. COFF 헤더의 타임스탬프와, 모듈에 무작위로 찍히는 MVID입니다.
   `scripts/build/normalize_pe.py`가 앞의 것을 상수로, 뒤의 것을 모듈 자신의 내용에서 얻은 GUID로 바꿉니다.
   MVID에 대해서는 Roslyn의 `/deterministic`이 하는 것과 같은 방식입니다. 두 필드는 PE와 CLI 메타데이터를
@@ -322,7 +319,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 어디까지 확인되었는지도 적어 둡니다. 로컬 빌드 두 번과, 따로 clone한 사본에서 한 빌드가 똑같은 실행
 파일을 만들었습니다. 그리고 압축 파일을 쓰는 코드가 같은 zlib(1.3.1)로, 공개된 압축 파일 하나를 그
 항목들로부터 바이트 하나까지 똑같이 다시 만들어 냈습니다. GitHub의 runner가 로컬 빌드와 같은
-바이트를 만드는지는 확인되지 않았습니다. 그것은 Windows에 기본 포함된 컴파일러의 빌드에 달려
+바이트를 만드는지는 확인되지 않았습니다. 그것은 v0.6.28까지는 Windows에 기본 포함된 컴파일러의 빌드에 달려
 있고(`make_gui.ps1`이 컴파일러를 출력하는 이유가 그것입니다), 압축 파일을 쓰는 Python에도 달려
 있습니다.
 
