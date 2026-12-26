@@ -55,6 +55,13 @@ impl View<'_> {
         self.nodes.stops.push(id);
         id
     }
+    /// LogsButton: whose a View logs... is, for a screen reader.
+    pub fn describe(&mut self, id: NodeId, of: &str) {
+        self.tree.change::<Spoken<Button>>(id, |b| {
+            b.0.describe(of);
+            None
+        })
+    }
     /// A button SetBusy names, which waits for the action in flight.
     pub fn enable(&mut self, id: NodeId, enabled: bool) {
         let ability = if !enabled {

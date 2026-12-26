@@ -143,6 +143,7 @@ fn regression_remote_help_obeys_continue_permission() {
 }
 #[test]
 fn regression_power_log_shortcut() {
+    use car_ui::{chrome::Spoken, controls::button::Button, tree::Widget};
     let mut f = feature("power_after_tasks", "advanced-power-tasks", "{}");
     f.c.read_statement(
         "power_after_tasks",
@@ -151,7 +152,10 @@ fn regression_power_log_shortcut() {
     let d = Data::default();
     view(&d, &Advanced::default(), |v| {
         f.build(v);
-        assert!(v.nodes.id("feature.logs").is_some());
+        let id = v.nodes.id("feature.logs").unwrap();
+        let button = v.tree.get::<Spoken<Button>>(id).unwrap();
+        // Whose they are, for a screen reader: the feature's own name.
+        assert_eq!(button.said().help, f.c.name("power_after_tasks"));
     });
     let out = send(&mut f, &d, Message::Press("feature.logs"));
     assert!(matches!(out.as_slice(),[Effect::Tool("logs",v)] if string(v)==Some("power action")));
