@@ -237,7 +237,13 @@ impl Control {
     /// `acknowledge_failure(now=None, baseline=False)`: record that a person has seen every failure so far. The
     /// time only moves forward, and both processes that write it take one named lock.
     pub fn acknowledge_failure(&self, now: Option<f64>, baseline: bool) -> Res<Value> {
-        let now = now.unwrap_or_else(|| self.host.now());
+        self.record_seen(now.unwrap_or_else(|| self.host.now()), baseline, None)
+    }
+    /// An icon click acknowledges only the failures in its displayed snapshot.
+    pub fn acknowledge_through(&self, through: f64) -> Res<Value> {
+        self.record_seen(self.host.now(), false, Some(through))
+    }
+    fn record_seen(&self, now: f64, baseline: bool, through: Option<f64>) -> Res<Value> {
         let path = self.failure_seen_path();
         let reply = |seen: Option<f64>, written: bool| {
             let mut map = Map::new();
@@ -256,12 +262,14 @@ impl Control {
         if !path.parent().is_some_and(Path::is_dir) {
             return Ok(reply(seen, false));
         }
-        let newest = if baseline {
+        let newest = if baseline || through.is_some() {
             None
         } else {
             self.newest_failure()
         };
-        let lock = self.host.lock(&path.to_string_lossy(), 2.0).ok();
+        let Ok(lock) = self.host.lock(&path.to_string_lossy(), 2.0) else {
+            return Ok(reply(seen, false));
+        };
         let outcome = (|| -> Res<Value> {
             *self.seen.borrow_mut() = None;
             let (seen, why) = self.seen_file()?;
@@ -269,7 +277,7 @@ impl Control {
                 return Ok(reply(seen, false));
             }
             let believed = seen.filter(|found| *found <= now + SEEN_SKEW);
-            let value = [believed, Some(now), newest]
+            let value = [believed, Some(through.unwrap_or(now)), newest]
                 .into_iter()
                 .flatten()
                 .reduce(f64::max)
@@ -282,5 +290,33 @@ impl Control {
         })();
         drop(lock);
         outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_timed_out_writer_cannot_replace_the_seen_time() {
+        let made = crate::twin_common::made("car-v0629-mtry-seen");
+        let path = made.control.paths.failure_seen_file.clone();
+        std::fs::create_dir_all(Path::new(&path).parent().unwrap()).unwrap();
+        let host = made.host.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                let _held = host.lock(&path, 2.).unwrap();
+                tx.send(()).unwrap();
+                let _ = wait.recv_timeout(std::time::Duration::from_secs(12));
+            });
+            rx.recv().unwrap();
+            let result = made.control.acknowledge_failure(Some(50.), false);
+            release.send(()).unwrap();
+            assert!(result.is_ok());
+            assert_eq!(made.control.failure_seen_at().unwrap(), None);
+        });
+        made.control.acknowledge_failure(Some(60.), false).unwrap();
+        assert_eq!(made.control.failure_seen_at().unwrap(), Some(60.));
     }
 }

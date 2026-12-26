@@ -290,3 +290,32 @@ fn ledger_numbers_failure_does_not_break_actions() {
     assert_eq!(rx.recv_timeout(limit).unwrap(), Action::Stop);
     a.log.flush(limit);
 }
+
+#[test]
+fn closed_waits_for_a_write_that_is_still_running() {
+    let core = Arc::new(Fake::default());
+    let actions = Actions::isolated(core.clone());
+    let (release, wait) = mpsc::channel();
+    let (entered, inside) = mpsc::channel();
+    let (done, finished) = mpsc::channel();
+    actions.ask(Action::Toggle(false), move |_| {
+        entered.send(()).unwrap();
+        let _ = wait.recv_timeout(Duration::from_secs(5));
+        done.send(()).unwrap();
+    });
+    inside.recv_timeout(Duration::from_secs(5)).unwrap();
+    actions.acknowledge(None, Action::Closed);
+    let closed = || core.actions.lock().unwrap().contains(&Action::Closed);
+    let start = Instant::now();
+    while !closed() && start.elapsed() < Duration::from_millis(100) {
+        std::thread::yield_now();
+    }
+    let early = closed();
+    let _ = release.send(());
+    assert!(!early);
+    while !closed() {
+        assert!(start.elapsed() < Duration::from_secs(5));
+        std::thread::yield_now();
+    }
+    assert!(finished.recv_timeout(Duration::from_secs(5)).is_ok());
+}

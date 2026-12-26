@@ -83,7 +83,7 @@ pub enum Action {
     Popup(PopupCall, Value),
     DisarmPower,
     MarkSeen,
-    FailureSeen,
+    FailureSeen(f64),
     Log(String),
     Numbers(u64),
 }
@@ -128,7 +128,10 @@ impl Action {
             }
             Self::DisarmPower => "disarm_power",
             Self::MarkSeen => "mark_seen",
-            Self::FailureSeen => "failure_seen",
+            Self::FailureSeen(at) => {
+                put("through", at.into());
+                "failure_seen"
+            }
             Self::Log(line) => {
                 put("line", line.into());
                 "log"

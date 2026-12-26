@@ -141,6 +141,28 @@ fn tree(plan: &Plan, vm: &Value, at: (i32, i32)) -> Vec<car_platform::ui::access
     }
     nodes
 }
+#[cfg(not(test))]
+fn allowed() -> bool {
+    use car_surface::notice_presence::{Answers, card_allowed};
+    let found = car_platform::presence::snapshot(Some(car_surface::notify::aumid()));
+    let int = |v: Option<i32>| v.map_or(Value::Null, Value::from);
+    let flag = |v: Option<bool>| v.map_or(Value::Null, Value::Bool);
+    card_allowed(&Answers {
+        setting: true.into(),
+        tray_present: true.into(),
+        notification_state: int(found.notification_state),
+        notification_mode: int(found.notification_mode),
+        app_notifications: int(found.app_notifications),
+        screen_reader: flag(found.screen_reader),
+        remote_session: flag(found.remote_session),
+        session_locked: flag(found.session_locked),
+    })
+}
+#[cfg(test)]
+fn allowed() -> bool {
+    crate::stage::presence::ALLOWED.get()
+}
+
 struct Picture {
     layers: Layers,
     halo: Halo,
@@ -161,6 +183,7 @@ pub(crate) struct Card {
     last: Option<(i32, i32, u8, i64, i32)>,
     next_light: f64,
     breath: bool,
+    reply: Option<std::sync::mpsc::Receiver<Value>>,
 }
 impl Card {
     pub fn new(notice: &Value, screen: Screen, icon: &Icon, now: f64) -> Result<Self, ()> {
@@ -190,6 +213,7 @@ impl Card {
             last: None,
             next_light: now,
             breath: false,
+            reply: None,
         })
     }
     fn prepare(
@@ -260,6 +284,23 @@ impl Card {
 }
 impl Slot<Card> {
     fn clicked(&mut self, actions: &Actions, now: f64, request: Option<Action>) {
+        use car_surface::notice_uris::{parse_cancel_uri, parse_power_stop_uri};
+        if self.clicked || self.body.reply.is_some() {
+            return;
+        }
+        if let Some(Action::NoticeAction(uri)) = &request {
+            let value = Value::from(uri.as_str());
+            if parse_cancel_uri(&value).is_some() || parse_power_stop_uri(&value).is_some() {
+                let (tx, rx) = std::sync::mpsc::channel();
+                self.body.reply = Some(rx);
+                self.motion.hold_left = model::UNTIL_CLICKED;
+                self.seen = true;
+                actions.ask(Action::NoticeAction(uri.clone()), move |v| {
+                    let _ = tx.send(v);
+                });
+                return;
+            }
+        }
         if self.take_click(now)
             && let Some(a) = request
         {
@@ -267,7 +308,31 @@ impl Slot<Card> {
         }
     }
     pub fn messages(&mut self, actions: &Actions, now: f64) -> bool {
+        use std::sync::mpsc::TryRecvError;
         let mut refresh = false;
+        if let Some(rx) = &self.body.reply {
+            match rx.try_recv() {
+                Err(TryRecvError::Empty) => {}
+                result => {
+                    self.body.reply = None;
+                    let reply = result.unwrap_or(Value::Null);
+                    if flag(&reply, "ok")
+                        && matches!(
+                            text(&reply, "result"),
+                            "cancelled" | "already_finished" | "stopped" | "ignored"
+                        )
+                    {
+                        self.take_click(now);
+                    } else {
+                        let words = car_words::l10n::catalog(text(&self.body.vm, "locale"));
+                        if let Some(line) = words.get("action.failed") {
+                            set(&mut self.body.vm, "line", line.as_str());
+                        }
+                        refresh = true;
+                    }
+                }
+            }
+        }
         for req in self.body.layer.requests() {
             if req.act == Act::Press
                 && let Some(a) = click(&self.body.vm, access::index(req.key))
@@ -298,7 +363,7 @@ impl Slot<Card> {
                     point,
                     down: true,
                 } => {
-                    c.ui.down = c.hit(point).map(action);
+                    c.ui.down = Some(c.hit(point).map_or(Value::Null, action));
                     c.dirty = true
                 }
                 Input::Button {
@@ -309,7 +374,7 @@ impl Slot<Card> {
                     let target = c.hit(point);
                     let pressed = c.ui.down.take();
                     c.dirty = true;
-                    if target.map(action) == pressed {
+                    if pressed == Some(target.map_or(Value::Null, action)) {
                         let request = click(&c.vm, target);
                         self.clicked(actions, now, request)
                     }
@@ -326,6 +391,13 @@ impl Slot<Card> {
         refresh
     }
     pub fn present(&mut self, clock: &Clock, now: f64) -> Result<Option<Duration>, ()> {
+        let reduced = clock.motion() != car_ui::clock::Motion::All
+            || self.body.canvas.skin.theme().is_contrast();
+        if self.body.reduced != reduced {
+            self.body.reduced = reduced;
+            self.motion.reduced = reduced;
+            self.body.dirty = true;
+        }
         let frame = self.motion.frame(now).map_err(|_| ())?;
         if self.motion.gone() {
             return Ok(None);
@@ -378,6 +450,10 @@ impl Slot<Card> {
                 c.layer.update(tree(&c.plan, &c.vm, at), None)
             }
             let pad = pic.layers.pad;
+            // A delayed entrance may still be transparent when the host first paints.
+            if !self.seen && c.last.is_none_or(|k| k.2 == 0) && alpha > 0 && !allowed() {
+                return Err(());
+            }
             c.layer
                 .show(&pic.layers.joined, (at.0 - pad, at.1 - pad), alpha)
                 .map_err(|_| ())?;

@@ -102,11 +102,15 @@ pub fn icon_answers(control: &Control, snapshot: &mut Map) {
     };
     snapshot.insert("failure_unseen".into(), Value::Bool(failed));
     snapshot.insert("unconfirmed_unseen".into(), Value::Bool(unconfirmed));
-    snapshot.insert("power_armed".into(), power_armed(control));
+    let power = control.power_view().ok().flatten();
+    let counting = matches!(&power,Some(Value::Object(view)) if matches!(view.get("shown"),
+        Some(Value::Object(shown)) if shown.get("phase")==Some(&Value::from("grace"))));
+    snapshot.insert("power_countdown".into(), counting.into());
+    snapshot.insert("power_armed".into(), power_armed(power));
 }
 
-fn power_armed(control: &Control) -> Value {
-    let Ok(Some(Value::Object(view))) = control.power_view() else {
+fn power_armed(power: Option<Value>) -> Value {
+    let Some(Value::Object(view)) = power else {
         return Value::Null;
     };
     let Some(Value::Object(armed)) = view.get("armed") else {
@@ -182,6 +186,28 @@ fn turn(popup: &Popup) -> Option<MutexGuard<'_, Shared>> {
     }
 }
 
+pub(crate) fn refresh_words(
+    popup: &Popup,
+    pending: &mut Option<Catalog>,
+    events: &crate::events::Events,
+) {
+    if pending.is_none() {
+        return;
+    }
+    let Some(mut popup) = turn(popup) else {
+        return;
+    };
+    let Some(catalog) = pending.take() else {
+        return;
+    };
+    popup.adopt(&catalog);
+    events.queue_strings(&catalog);
+    if let Some(last) = popup.snapshot.clone() {
+        let field = Value::Object(popup.field(crate::clock::wall()).map);
+        events.queue_snapshot(Value::Object(last), field);
+    }
+}
+
 fn outcome(verdict: &str, payload: Value) -> [Value; 2] {
     [Value::from(verdict), payload]
 }
@@ -193,6 +219,14 @@ pub struct Field {
 }
 
 impl Shared {
+    pub(crate) fn sync_switch(&self, snapshot: &mut Map) {
+        if !self.model.read_failed
+            && let Some(Value::Object(status)) = &self.model.status
+            && let Some(on @ Value::Bool(_)) = status.get("enabled")
+        {
+            snapshot.insert("enabled".into(), on.clone());
+        }
+    }
     fn draw(&mut self, snapshot: &Map, now: f64) -> Value {
         let field = self.field(now);
         self.snapshot = Some(snapshot.clone());
@@ -232,12 +266,33 @@ impl Shared {
             current: &self.language.clone(),
             clock: &clock,
         };
-        let view = match self.model.view(&ctx, &Value::Float(now)) {
+        let mut view = match self.model.view(&ctx, &Value::Float(now)) {
             Ok(view) => Value::Object(view),
             Err(_) => Value::Null,
         };
         let mut menus = Vec::new();
-        if let Value::Object(found) = &view
+        if self.model.read_failed
+            && let Value::Object(found) = &mut view
+        {
+            found.insert(
+                "error".into(),
+                self.model
+                    .strings
+                    .get("pending.unavailable")
+                    .cloned()
+                    .unwrap_or(Value::Null),
+            );
+            found.insert("toggle_busy".into(), true.into());
+            if let Some(Value::Array(tasks)) = found.get_mut("tasks") {
+                for task in tasks {
+                    if let Value::Object(row) = task {
+                        row.insert("busy".into(), true.into());
+                    }
+                }
+            }
+        }
+        if !self.model.read_failed
+            && let Value::Object(found) = &view
             && let Some(Value::Array(tasks)) = found.get("tasks")
         {
             for task in tasks {
@@ -264,7 +319,11 @@ impl Shared {
         );
         Field {
             map: field,
-            readiness: self.model.readiness(),
+            readiness: if self.model.read_failed {
+                Readiness::ReadFailed
+            } else {
+                self.model.readiness()
+            },
         }
     }
 
@@ -300,7 +359,7 @@ impl Shared {
         if let Value::Array(items) = args {
             action.extend(items.iter().cloned());
         }
-        if !self.model.begin(&action).unwrap_or(false) {
+        if self.model.read_failed || !self.model.begin(&action).unwrap_or(false) {
             answer.insert("ok".into(), Value::Bool(false));
             answer.insert("outcome".into(), Value::Null);
             return Value::Object(answer);
@@ -593,7 +652,11 @@ mod tests {
             inside
                 .recv_timeout(std::time::Duration::from_secs(10))
                 .expect("the click reached its store write");
+            let mut pending = Some(catalog());
+            let events = crate::events::Events::new();
             let asked = std::time::Instant::now();
+            refresh_words(&popup, &mut pending, &events);
+            assert!(pending.is_some());
             let turn = tray_view(&popup, &tick, &snapshot, 1_700_000_000.0);
             assert!(
                 asked.elapsed() < std::time::Duration::from_secs(1),
@@ -603,6 +666,8 @@ mod tests {
             assert_eq!(tick.reads.load(std::sync::atomic::Ordering::SeqCst), 0);
             let _ = release.send(());
             let said = acting.join().expect("the click");
+            refresh_words(&popup, &mut pending, &events);
+            assert!(pending.is_none());
             assert!(matches!(&said, Value::Object(map) if map.contains_key("ok")));
         });
         assert!(tray_view(&popup, &tick, &snapshot, 1_700_000_000.0).is_some());

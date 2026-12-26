@@ -97,10 +97,18 @@ pub(crate) fn next(order: &[Value], current: Option<&Value>, back: bool) -> Opti
 #[derive(Default)]
 pub(super) struct Press {
     pub down: Option<Value>,
+    order: Option<Vec<Value>>,
 }
 impl Press {
-    pub fn release(&mut self, hit: Option<Value>) -> Option<Value> {
-        self.down.take().filter(|k| Some(k) == hit.as_ref())
+    pub fn at(view: &PopupView, down: Option<Value>) -> Self {
+        let order = down.as_ref().and_then(|key| action_for(view, key));
+        Self { down, order }
+    }
+    pub fn release(&mut self, hit: Self) -> Option<Vec<Value>> {
+        let pressed = std::mem::take(self);
+        pressed
+            .order
+            .filter(|order| pressed.down == hit.down && hit.order.as_ref() == Some(order))
     }
 }
 pub(super) fn action_for(view: &PopupView, target: &Value) -> Option<Vec<Value>> {
@@ -194,7 +202,15 @@ pub(super) fn fields(parts: &[Value]) -> Option<Call> {
 #[derive(Default)]
 pub(super) struct Model {
     pub field: Option<PopupField>,
-    busy: Vec<(Busy, bool)>,
+    busy: Vec<(Busy, Option<u64>)>,
+    revision: u64,
+}
+fn revision(v: &Value) -> Option<u64> {
+    if let Value::Int(n) = get(v, "revision") {
+        n.as_i64().and_then(|i| i.try_into().ok())
+    } else {
+        None
+    }
 }
 impl Model {
     pub fn display_snapshot(&mut self, v: &Value) -> bool {
@@ -216,7 +232,14 @@ impl Model {
         let Some(field) = PopupField::read(v.clone()) else {
             return false;
         };
-        self.busy.retain(|(_, answered)| !*answered);
+        if let Some(n) = revision(v) {
+            if n < self.revision {
+                return false;
+            }
+            self.revision = n;
+        }
+        self.busy
+            .retain(|(_, answered)| answered.is_none_or(|n| n > self.revision));
         self.field = Some(field);
         true
     }
@@ -226,7 +249,7 @@ impl Model {
             if self.busy.iter().any(|(k, _)| k == key) {
                 return None;
             }
-            self.busy.push((key.clone(), false))
+            self.busy.push((key.clone(), None))
         }
         Some(call)
     }
@@ -234,7 +257,9 @@ impl Model {
         if let Some(k) = key
             && let Some((_, answered)) = self.busy.iter_mut().find(|(b, _)| *b == k)
         {
-            *answered = true
+            *answered = Some(revision(reply).unwrap_or(0));
+            self.busy
+                .retain(|(_, r)| r.is_none_or(|n| n == 0 || n > self.revision));
         }
         if flag(reply, "ok") {
             None

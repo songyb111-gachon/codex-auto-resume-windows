@@ -253,7 +253,12 @@ pub fn card_event(id: i64, notice: &Notice) -> Value {
     };
     let mut map = Map::new();
     map.insert("id".into(), Value::from(id));
-    map.insert("key".into(), notice.key.clone());
+    let key = if notice.kind == crate::afterwork::GRACE {
+        Value::from(crate::afterwork::GRACE)
+    } else {
+        notice.key.clone()
+    };
+    map.insert("key".into(), key);
     map.insert("title".into(), notice.title.clone());
     map.insert("stays".into(), Value::Bool(notice.stays));
     map.insert("view".into(), Value::Object(view));

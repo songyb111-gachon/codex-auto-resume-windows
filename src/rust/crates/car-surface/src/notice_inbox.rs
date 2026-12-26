@@ -93,6 +93,12 @@ impl<T: Clone + PartialEq> Inbox<T> {
         }
     }
 
+    /// Hand over one whole wake, or let the posters take their notices back.
+    pub fn take_if_fits(&self, room: usize) -> Option<Vec<T>> {
+        let mut inside = self.lock();
+        (inside.waiting.len() <= room).then(|| inside.waiting.drain(..).collect())
+    }
+
     /// `take()`: everything posted since the last call, oldest first. Called on the icon's thread.
     pub fn take(&self) -> Vec<T> {
         self.lock().waiting.drain(..).collect()
@@ -113,6 +119,7 @@ mod tests {
             assert!(inbox.post(each));
         }
         assert!(!inbox.post(9));
+        assert!(inbox.take_if_fits(7).is_none());
         assert_eq!(inbox.take().len(), 8);
         inbox.attach(Arc::new(|| false));
         assert!(!inbox.post(3));

@@ -140,3 +140,97 @@ fn ledger_popup_lone_omits_just_the_shadow() {
     }
     assert!(visible);
 }
+
+fn standing_card() -> Slot<Card> {
+    let icon = stage::icon();
+    let mut v = notice();
+    let mut view = get(&v, "view").clone();
+    set(&mut view, "click", "face");
+    set(&mut v, "view", view);
+    let card = Card::new(&v, Screen::read(&icon).unwrap(), &icon, 0.).unwrap();
+    let mut slot = Slot::new(card, (300, 100), &v, 0., false, 6000.);
+    slot.motion.move_to(0., vec![0, 0], 0.);
+    slot
+}
+
+#[test]
+fn leaving_cancels_the_card_body_press() {
+    let (actions, _) = stage::actions();
+    let mut slot = standing_card();
+    let press = |down| Input::Button {
+        right: false,
+        point: (100, 70),
+        down,
+    };
+    slot.body
+        .layer
+        .events
+        .borrow_mut()
+        .extend([press(true), Input::Leave, press(false)]);
+    slot.messages(&actions, 1.);
+    assert!(!slot.seen);
+    slot.body
+        .layer
+        .events
+        .borrow_mut()
+        .extend([press(true), press(false)]);
+    slot.messages(&actions, 2.);
+    assert!(slot.seen);
+}
+#[test]
+fn an_open_card_tracks_changes_in_motion() {
+    let clock = Clock::new(Motion::All);
+    let mut slot = standing_card();
+    for motion in [Motion::All, Motion::OnceOnly, Motion::Nothing, Motion::All] {
+        clock.set_motion(motion);
+        slot.present(&clock, 500.).unwrap();
+        assert_eq!(slot.motion.reduced, motion != Motion::All);
+        assert_eq!(slot.body.breath, motion == Motion::All);
+    }
+}
+
+#[test]
+fn a_refused_card_stop_remains_available_for_retry() {
+    let (actions, _rx) = stage::actions();
+    let mut slot = standing_card();
+    let stop = Action::NoticeAction("codex-auto-resume:power-stop?n=aaaaaaaaaaaaaaaa".into());
+    slot.clicked(&actions, 10., Some(stop));
+    assert!(!slot.motion.is_final);
+    let start = std::time::Instant::now();
+    while text(&slot.body.vm, "line") == "Example" {
+        slot.messages(&actions, 11.);
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+    assert_eq!(
+        text(&slot.body.vm, "line"),
+        text(&stage::catalog("en"), "action.failed")
+    );
+    assert!(!slot.motion.is_final);
+}
+
+#[test]
+fn a_presentation_starting_while_a_card_waits_suppresses_its_first_frame() {
+    let mut slot = standing_card();
+    stage::presence::ALLOWED.set(false);
+    assert!(slot.present(&Clock::new(Motion::All), 500.).is_err());
+    assert!(slot.body.layer.frames.borrow().is_empty());
+    assert!(!slot.seen);
+}
+
+#[test]
+fn a_worker_that_never_started_leaves_the_cancel_button_on_screen() {
+    let mut slot = standing_card();
+    let (actions, rx) = stage::actions();
+    let (send, answer) = std::sync::mpsc::channel();
+    slot.body.reply = Some(answer);
+    drop(send);
+    assert!(slot.messages(&actions, 10.));
+    assert_eq!(
+        text(&slot.body.vm, "line"),
+        text(&stage::catalog("en"), "action.failed")
+    );
+    assert!(!slot.motion.is_final);
+    let cancel = Action::NoticeAction(format!("codex-auto-resume:cancel?i={}", "a".repeat(64)));
+    slot.clicked(&actions, 11., Some(cancel.clone()));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), cancel);
+}

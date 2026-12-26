@@ -22,12 +22,19 @@ pub(crate) struct Slot<T> {
     pub size: (i64, i64),
     id: Option<Value>,
     key: String,
-    clicked: bool,
+    pub(crate) clicked: bool,
     replaced: bool,
     pushed: bool,
 }
 impl<T> Slot<T> {
-    fn new(body: T, size: (i64, i64), notice: &Value, now: f64, reduced: bool, hold: f64) -> Self {
+    pub(crate) fn new(
+        body: T,
+        size: (i64, i64),
+        notice: &Value,
+        now: f64,
+        reduced: bool,
+        hold: f64,
+    ) -> Self {
         let hold = if flag(notice, "stays") {
             model::UNTIL_CLICKED
         } else {
@@ -115,6 +122,10 @@ fn admit<T>(slots: &mut Vec<Slot<T>>, mut new: Slot<T>, now: f64) -> (usize, f64
     (index, delay)
 }
 fn restack<T>(slots: &mut [Slot<T>], screen: Screen, now: f64, delay: f64) {
+    // No place is reserved for a departing card after this layout.
+    for s in slots.iter_mut().filter(|s| s.motion.phase == "exit") {
+        let _ = s.motion.retire(now, false);
+    }
     let sizes: Vec<_> = slots
         .iter()
         .filter(|s| s.living())
@@ -324,6 +335,22 @@ impl Stack {
     }
 }
 impl Cards for Stack {
+    fn snapshot(&mut self, snapshot: &Value) {
+        // A start and its withdrawal can arrive between two paints.
+        if get(snapshot, "power_countdown") == &Value::Bool(false) {
+            let now = self.now();
+            for slot in self.slots.iter_mut().filter(|s| s.key == "power_grace") {
+                slot.replaced = true;
+                let _ = slot.motion.retire(now, true);
+            }
+        }
+    }
+    fn settle(&mut self) {
+        let now = self.now();
+        for s in &mut self.slots {
+            s.messages(&self.actions, now);
+        }
+    }
     fn show(&mut self, notice: &Value, icon: &Icon) {
         let before = sample();
         if matches!(catch(|| self.add(notice, icon)), Ok(Ok(()))) {

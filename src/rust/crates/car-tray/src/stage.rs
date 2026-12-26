@@ -25,7 +25,7 @@ pub mod desktop {
         true
     }
     pub fn pointer() -> Pixels {
-        Pixels::new(900, 670, 1, 1)
+        POINTER.get()
     }
     pub fn contrast() -> Option<[car_platform::ui::Colour; 7]> {
         CONTRAST.get().then_some([Colour::rgb(10, 20, 30); 7])
@@ -33,13 +33,16 @@ pub mod desktop {
 }
 pub mod presence {
     use super::*;
-    thread_local! {pub static SAVER:Cell<Option<bool>>=const{Cell::new(None)};}
+    thread_local! {pub static ALLOWED:Cell<bool>=const{Cell::new(true)};pub static SAVER:Cell<Option<bool>>=const{Cell::new(None)};}
     pub fn still() -> bool {
         SAVER.get().unwrap_or(false)
     }
 }
 #[derive(Default)]
 pub struct Tray {
+    pub missing: Cell<bool>,
+    pub calls: RefCell<Vec<Change>>,
+    pub refuse: Cell<bool>,
     pub messages: RefCell<VecDeque<Message>>,
 }
 impl Tray {
@@ -47,7 +50,7 @@ impl Tray {
         Ok(Self::default())
     }
     pub fn rect(&self) -> Option<Pixels> {
-        Some(Pixels::new(898, 660, 20, 20))
+        (!self.missing.get()).then_some(Pixels::new(898, 660, 20, 20))
     }
     pub fn prefer_dark(&self, _: bool) -> bool {
         true
@@ -56,8 +59,9 @@ impl Tray {
     pub fn frame_size(&self) -> Option<i32> {
         None
     }
-    pub fn notify(&self, _: Change, _: &str, _: bool) -> bool {
-        true
+    pub fn notify(&self, change: Change, _: &str, _: bool) -> bool {
+        self.calls.borrow_mut().push(change);
+        !self.refuse.take()
     }
     pub fn replace(&mut self, _: Option<Image>, _: Change, _: &str, _: bool) {}
     pub fn take(&self) -> VecDeque<Message> {
@@ -73,7 +77,11 @@ impl Core for Sink {
         0
     }
     fn post(&self, action: Action) -> Value {
+        let card = matches!(action, Action::NoticeAction(_));
         let _ = self.0.send(action);
+        if card {
+            return crate::wire::object([("ok", true.into()), ("result", "refused".into())]);
+        }
         crate::wire::object([("ok", true.into())])
     }
 }
@@ -91,6 +99,7 @@ use car_platform::ui::{
 thread_local! {
     pub static NATIVE:Cell<usize>=const{Cell::new(0)};
     pub static ERROR:Cell<Option<&'static str>>=const{Cell::new(None)};
+    pub static POINTER:Cell<Pixels>=Cell::new(Pixels::new(900,670,1,1));
     pub static TEXT:Cell<f64>=const{Cell::new(1.)};
     pub static DAY:Cell<(i64,i64,i64)>=const{Cell::new((2026,5,9))};
     pub static CONTRAST:Cell<bool>=const{Cell::new(false)};

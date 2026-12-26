@@ -135,3 +135,30 @@ fn ledger_icon_bgra_matches_reference() {
         assert!(motion.pixels(age).unwrap().is_none());
     }
 }
+
+#[test]
+fn retry_after_a_shell_refusal() {
+    let mut icon = crate::stage::icon();
+    let tick = |icon: &mut Icon| {
+        icon.message(Message::Timer(SECOND), false);
+    };
+    icon.tray.calls.take();
+    icon.tray.refuse.set(true);
+    icon.add();
+    tick(&mut icon);
+    assert_eq!(
+        icon.tray
+            .calls
+            .take()
+            .iter()
+            .filter(|c| **c == Change::Add)
+            .count(),
+        2
+    );
+    icon.tray.refuse.set(true);
+    icon.modify();
+    tick(&mut icon);
+    assert!(icon.tray.calls.take().len() >= 2);
+    tick(&mut icon);
+    assert!(icon.tray.calls.take().is_empty());
+}

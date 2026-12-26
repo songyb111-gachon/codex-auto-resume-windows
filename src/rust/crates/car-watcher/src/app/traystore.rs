@@ -80,7 +80,7 @@ impl App {
                 store,
                 &look,
                 before,
-                &snapshot,
+                &mut snapshot,
                 now,
             ) else {
                 return Ok(());

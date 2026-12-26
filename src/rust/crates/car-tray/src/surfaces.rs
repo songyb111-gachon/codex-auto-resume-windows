@@ -44,6 +44,8 @@ pub trait Popup {
     fn openings(&self) -> u64;
 }
 pub trait Cards {
+    fn snapshot(&mut self, _: &Value) {}
+    fn settle(&mut self) {}
     fn show(&mut self, notice: &Value, icon: &Icon);
     fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration>;
 }
@@ -66,6 +68,7 @@ struct Views {
     last: Option<Value>,
     broken: bool,
     want_seen: bool,
+    through: Option<f64>,
 }
 impl Views {
     fn acknowledge(&mut self, presented: bool) -> bool {
@@ -215,6 +218,7 @@ impl Host {
         let (Some(icon), Some(factory)) = (&mut self.icon, &self.factory) else {
             return;
         };
+        let was_visible = self.views.visible();
         let result = catch(|| {
             self.views.open(why, icon.rect(), || {
                 factory.popup(&icon.content, self.actions.clone())
@@ -230,9 +234,14 @@ impl Host {
                 .write("tray popup unavailable (RuntimeError)");
         } else if why != Open::Double {
             // Seen once it stands on the screen; the click that closes it has seen it there.
+            self.views.through = icon.through;
             self.views.want_seen = icon.unseen() && shown(&self.views.popup);
-            if icon.unseen() && !self.views.want_seen {
-                self.actions.post(Action::FailureSeen);
+            if was_visible
+                && icon.unseen()
+                && !self.views.want_seen
+                && let Some(at) = self.views.through
+            {
+                self.actions.post(Action::FailureSeen(at));
                 icon.refresh(self.views.attention())
             }
         }
@@ -404,8 +413,11 @@ impl Host {
             match self.views.frame(|p| p.tick(&self.clock, i)) {
                 Ok((wait, seen)) => {
                     ask(wait);
-                    if seen && i.unseen() {
-                        self.actions.post(Action::FailureSeen);
+                    if seen
+                        && i.unseen()
+                        && let Some(at) = self.views.through
+                    {
+                        self.actions.post(Action::FailureSeen(at));
                         i.refresh(self.views.attention());
                     }
                 }
@@ -449,6 +461,9 @@ impl Surfaces for Host {
     fn snapshot(&mut self, s: &Value, popup: &Value) {
         if let Some(i) = &mut self.icon {
             i.content.snapshot = s.clone();
+            if let Some(cards) = &mut self.cards {
+                cards.snapshot(s);
+            }
             self.views.snapshot(popup)
         }
     }
@@ -489,6 +504,19 @@ impl Surfaces for Host {
     fn close(&mut self) {
         if !self.life.end() {
             return;
+        }
+        self.settle();
+        if let Some(cards) = &mut self.cards {
+            let _ = catch(|| cards.settle());
+        }
+        if let Some(Some(id)) = self.native.as_ref().and_then(menu_window::Native::poll) {
+            self.act(id)
+        }
+        if let Some(Outcome::Chosen(id)) = dismiss_menu(&mut self.menu, |m| {
+            let _ = catch(|| m.tick(&self.clock));
+            m.take()
+        }) {
+            self.act(id)
         }
         let detached = self.cards.is_some().then_some(Action::CardsDetached);
         if let Some(cards) = self.cards.take()

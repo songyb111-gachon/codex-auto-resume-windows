@@ -14,7 +14,7 @@ use car_platform::{
 };
 use std::{
     path::Path,
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant},
 };
 
@@ -42,6 +42,7 @@ pub struct Actions {
     pub log: Log,
     core: Arc<dyn Core>,
     bell: Waker,
+    writes: Arc<Mutex<Vec<mpsc::Receiver<()>>>>,
 }
 impl Actions {
     #[cfg(test)]
@@ -50,11 +51,32 @@ impl Actions {
             log: Log::start(core.clone(), |_| {}),
             core,
             bell: HostWindow::new().unwrap().waker(),
+            writes: Default::default(),
         }
     }
     /// The completion runs on this worker too. Queue its data for tick.
     pub fn ask(&self, action: Action, receive: impl FnOnce(Value) + Send + 'static) {
-        self.worker(move |core| receive(core.post(action)))
+        // Reserve a place before spawning. Dropping the sender also covers a failed spawn or panic.
+        let writing = matches!(
+            action,
+            Action::Toggle(_) | Action::DisarmPower | Action::Popup(..) | Action::NoticeAction(_)
+        );
+        let token = writing.then(|| {
+            let (tx, rx) = mpsc::channel();
+            let mut writes = self.writes.lock().unwrap();
+            writes.retain(|r| matches!(r.try_recv(), Err(mpsc::TryRecvError::Empty)));
+            writes.push(rx);
+            tx
+        });
+        self.worker(move |core| {
+            receive(core.post(action));
+            drop(token);
+        })
+    }
+    fn finish_writes(&self) {
+        for pending in self.writes.lock().unwrap().drain(..) {
+            let _ = pending.recv();
+        }
     }
     fn worker(&self, work: impl FnOnce(&dyn Core) + Send + 'static) {
         let this = self.clone();
@@ -67,7 +89,8 @@ impl Actions {
         })
         .is_err()
         {
-            self.log.write("tray action failed (RuntimeError)")
+            self.log.write("tray action failed (RuntimeError)");
+            self.bell.wake();
         }
     }
     pub fn post(&self, action: Action) {
@@ -77,7 +100,13 @@ impl Actions {
     /// workers are scheduled in reverse order. Neither wait is on the STA.
     pub(crate) fn acknowledge(&self, cards: Option<Action>, ack: Action) {
         let log = self.log.clone();
-        self.worker(move |core| acknowledge(core, cards, ack, &log));
+        let actions = self.clone();
+        self.worker(move |core| {
+            if ack == Action::Closed {
+                actions.finish_writes();
+            }
+            acknowledge(core, cards, ack, &log)
+        });
     }
     pub fn waker(&self) -> Waker {
         self.bell.clone()
@@ -163,6 +192,7 @@ fn drive(
         core: core.clone(),
         log: log.clone(),
         bell: host.waker(),
+        writes: Default::default(),
     };
     let mut ui = make(actions.clone());
     let (tx, rx) = mpsc::channel();
@@ -206,7 +236,11 @@ fn drive(
             log.write("tray action failed (RuntimeError)")
         }) {
             Drain::Wait => {}
-            Drain::Exit(code) => return Some(code),
+            Drain::Exit(code) => {
+                // The watcher's bounded wait for Closed can expire during a store write.
+                actions.finish_writes();
+                return Some(code);
+            }
             Drain::Lost => return None,
         }
         let now = Instant::now();

@@ -265,16 +265,17 @@ impl Watcher {
 
     /// The last snapshot again, at once, with the icon's answers asked again and the popup's view drawn from what the
     /// click changed - where a tray snapshot was sent before.
-    fn snapshot_now(&self, control: &car_control::Control) {
-        let mut popup = crate::surface::held(&self.popup);
+    fn snapshot_now(&self, control: &car_control::Control, popup: &mut crate::surface::Shared) {
         let Some(mut last) = popup.snapshot.clone() else {
             return;
         };
         crate::surface::icon_answers(control, &mut last);
+        popup.sync_switch(&mut last);
         popup.snapshot = Some(last.clone());
-        let field = Value::Object(popup.field(crate::clock::wall()).map);
-        drop(popup);
-        self.events.queue_snapshot(Value::Object(last), field);
+        let mut field = popup.field(crate::clock::wall()).map;
+        field.insert("revision".into(), popup.acted.count().into());
+        self.events
+            .queue_snapshot(Value::Object(last), Value::Object(field));
     }
 
     /// The watcher's paths, once it runs.
@@ -515,6 +516,8 @@ mod tests {
         drop(app);
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    mod tray;
     /// portfixc: with no profile (USERPROFILE and HOMEPATH unset) the launcher's `codex_home()` (watcher_launcher.py:
     /// `Path(value).expanduser()` / `os.environ.get("USERPROFILE") or str(Path.home())`) and the App's lock folder
     /// (`Path(os.environ.get("LOCALAPPDATA") or Path.home())`, read in `App.__init__`) raise RuntimeError as the reference

@@ -245,3 +245,36 @@ fn ledger_focus_deadline() {
     f.shown(Some(4), ms(900));
     assert_eq!(f.poll(ms(1400), || None, |_, _| panic!()), None);
 }
+
+#[test]
+fn a_reused_place_cannot_return_on_hover() {
+    let mut cards = vec![slot(1, "a", false)];
+    let now = model::ENTRANCE_MS + 6001.;
+    cards[0].motion.frame(now).unwrap();
+    assert_eq!(cards[0].motion.phase, "exit");
+    admit(&mut cards, slot(2, "b", true), now);
+    restack(&mut cards, screen(), now, 0.);
+    cards[0].hover = true;
+    hover(&mut cards, now + 1.);
+    assert_eq!(cards.iter().filter(|s| s.living()).count(), 1);
+}
+
+#[test]
+fn a_countdown_is_withdrawn_when_the_watcher_leaves_grace() {
+    let (actions, _) = crate::stage::actions();
+    let mut stack = Stack::new(actions);
+    let mut icon = crate::stage::icon();
+    let notice = decode(
+        r#"{"id":1,"stays":true,"key":"power_grace","view":{"title":"Example","locale":"en","line":"Waiting","actions":[]}}"#,
+    );
+    stack.add(&notice, &icon).unwrap();
+    let clock = Clock::new(car_ui::clock::Motion::All);
+    icon.content.snapshot = decode(r#"{"power_countdown":true}"#);
+    // The host drains both snapshots before the next paint.
+    stack.snapshot(&icon.content.snapshot);
+    assert!(stack.slots[0].living());
+    icon.content.snapshot = decode(r#"{"power_countdown":false}"#);
+    stack.snapshot(&icon.content.snapshot);
+    stack.step(&clock, &icon);
+    assert!(!stack.slots.iter().any(Slot::living));
+}

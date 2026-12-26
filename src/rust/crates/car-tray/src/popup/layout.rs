@@ -478,3 +478,31 @@ pub fn layout(view: &PopupView, scale: f64, locale: &str, m: &dyn Measure) -> La
         rows,
     }
 }
+
+/// Keep the opening scale until a larger view would put controls out of reach.
+pub(super) fn fitted(
+    fit: &mut Option<f64>,
+    base: f64,
+    text: f64,
+    room: [i32; 2],
+    make: impl Fn(f64) -> Layout,
+) -> Layout {
+    let mut scale = fit.unwrap_or(base);
+    let mut layout = make(scale);
+    let ratio = |[w, h]: [i32; 2]| (room[0] as f64 / w as f64).min(room[1] as f64 / h as f64);
+    if fit.is_none() {
+        scale = base * text.min(ratio(layout.plan.size)).max(1.);
+        if scale > base {
+            layout = make(scale);
+        }
+    }
+    let floor = base * 0.25;
+    while scale > floor && ratio(layout.plan.size) < 1. {
+        scale = (scale * ratio(layout.plan.size))
+            .min(scale - 0.01)
+            .max(floor);
+        layout = make(scale);
+    }
+    *fit = Some(scale);
+    layout
+}

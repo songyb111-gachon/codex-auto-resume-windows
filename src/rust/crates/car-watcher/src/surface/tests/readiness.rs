@@ -46,7 +46,13 @@ fn real_popup_readiness_matches_the_event_even_after_a_failed_refresh() {
     shared.read(&control, now);
     assert!(shared.model.read_failed);
     assert_eq!(shared.model.rows, retained);
+    check(&mut shared, Readiness::ReadFailed);
+    let unavailable = shared.field(now).map;
+    assert_eq!(unavailable.get("menus"), Some(&Value::Array(vec![])));
+    control.rows = Some(Vec::new());
+    shared.read(&control, now);
     check(&mut shared, Readiness::Ready);
+    assert_eq!(shared.model.rows, Some(Vec::new()));
     shared.model.status = None;
     check(&mut shared, Readiness::NoStatus);
 }

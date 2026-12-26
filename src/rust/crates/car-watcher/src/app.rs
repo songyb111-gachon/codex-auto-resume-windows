@@ -195,12 +195,13 @@ pub struct App {
     /// read was good yet - the reference's False, which no stamp equals, so even a missing file is read then.
     settings_stamp: Option<car_policy::settings::Stamp>,
     mutex: Option<car_platform::sync::Mutex>,
-    stop: Option<car_platform::sync::StopEvent>,
+    stop: Option<Rc<car_platform::sync::StopEvent>>,
     wake: Option<car_platform::sync::WakeEvent>,
     /// The Codex home's lock, shared with the engines' `home_lock` question.
     home_lock: Rc<RefCell<Option<car_platform::homelock::HomeLock>>>,
     lock_dir: String,
     tray: bool,
+    pending_words: Option<crate::surface::Catalog>,
     /// `self.settings`, as the notifier reads it on its own thread at every event.
     shared_settings: Arc<std::sync::Mutex<Map>>,
     notices: crate::plugnotices::PlugNotices,
@@ -299,6 +300,7 @@ impl App {
                 .to_string_lossy()
                 .into_owned(),
             tray: false,
+            pending_words: None,
             demo: None,
             shared_settings: Arc::new(std::sync::Mutex::new(Map::new())),
             popup: start.popup,
@@ -516,13 +518,11 @@ impl World for App {
         if self.events.stop_asked() {
             let _ = stop.signal();
         }
-        self.stop = Some(stop);
+        self.stop = Some(Rc::new(stop));
         Ok(())
     }
     fn exit_stop(&mut self) {
-        if let Some(mut stop) = self.stop.take() {
-            stop.exit();
-        }
+        self.stop = None;
     }
     fn enter_wake(&mut self) -> Result<(), Adapter> {
         let mut wake =
@@ -693,16 +693,8 @@ impl World for App {
         let settings = Value::Object(self.settings.clone());
         self.events.queue_settings(&settings);
         if self.settings.get("interface_language") != previous.as_ref() && self.tray {
-            // `refresh_settings` on a language change, and the snapshot right after it, in those words (DECISIONS.md:
-            // the core sends a snapshot right after each `strings` event).
-            let catalog = crate::surface::catalog();
-            self.events.queue_strings(&catalog);
-            let mut popup = crate::surface::held(&self.popup);
-            popup.adopt(&catalog);
-            if let Some(last) = popup.snapshot.clone() {
-                let field = Value::Object(popup.field(crate::clock::wall()).map);
-                self.events.queue_snapshot(Value::Object(last), field);
-            }
+            self.pending_words = Some(crate::surface::catalog());
+            crate::surface::refresh_words(&self.popup, &mut self.pending_words, &self.events);
         }
         self.info("settings reloaded");
     }
@@ -761,9 +753,13 @@ impl World for App {
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
+        let stop = self.stop.clone();
+        let events = self.events.clone();
+        let stopped = move || events.stop_asked() || stop.as_ref().is_none_or(|s| s.wait(0.));
+        let port = crate::afterwork::AtRequest(crate::afterwork::ThisPowerdown, stopped);
         Ok(AfterWork::new(
             Box::new(self.control()),
-            Box::new(crate::afterwork::ThisPowerdown),
+            Box::new(port),
             Box::new(crate::clock::wall),
         ))
     }
@@ -830,6 +826,7 @@ impl World for App {
         self.tray
     }
     fn update_tray(&mut self, store: &Store, blocked: bool) {
+        crate::surface::refresh_words(&self.popup, &mut self.pending_words, &self.events);
         self.tick_snapshot(store, blocked);
     }
     fn edition_surface(&mut self, store: &Store) {

@@ -50,9 +50,14 @@ fn ledger_popup_fit_and_held_scene() {
         .collect::<Vec<_>>();
     set(&mut view, "tasks", Value::Array(tasks));
     set(&mut full, "view", view);
-    win.snapshot(&full);
+    win.snapshot(&field());
     win.layout(&clock, &icon).unwrap();
     assert_eq!(win.display.surface.as_ref().unwrap().fit, Some(fit));
+    win.snapshot(&full);
+    win.layout(&clock, &icon).unwrap();
+    let reduced = win.display.surface.as_ref().unwrap().fit.unwrap();
+    assert!(reduced < fit);
+    assert!(win.painted().unwrap().layout.plan.size[1] <= 940);
     win.hide();
     assert!(win.display.surface.is_none() && !win.visible());
     win.open(Open::Show, icon.rect()).unwrap();
@@ -196,5 +201,77 @@ fn a_native_menu_closed_from_another_program_takes_the_popup_with_it() {
         win.row_tick(&clock);
         assert!(win.display.native.is_none());
         assert_eq!(win.visible(), !left);
+    }
+}
+
+#[test]
+fn a_held_switch_cannot_reverse_its_order() {
+    for key in [decode(r#"["toggle"]"#), decode(r#"["check","a"]"#)] {
+        let (mut win, icon, clock, _rx) = standing();
+        let layout = &win.painted().unwrap().layout;
+        let r = layout.plan.targets[layout.keys.iter().position(|k| k == &key).unwrap()].1;
+        let press = |down| Input::Button {
+            point: ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2),
+            right: false,
+            down,
+        };
+        win.input(press(true), &icon, &clock);
+        let mut next = field();
+        let mut view = get(&next, "view").clone();
+        let mut task = list(get(&view, "tasks"))[0].clone();
+        set(&mut task, "checked", false);
+        set(&mut view, "tasks", Value::Array(vec![task]));
+        set(&mut view, "paused", true);
+        set(&mut next, "view", view);
+        win.snapshot(&next);
+        win.layout(&clock, &icon).unwrap();
+        win.input(press(false), &icon, &clock);
+        assert!(win.waiting.is_empty(), "{key:?}");
+    }
+}
+
+#[test]
+fn a_missing_shell_rect_does_not_chase_the_pointer() {
+    let (mut win, icon, clock, _) = standing();
+    icon.tray.missing.set(true);
+    win.hide();
+    win.open(Open::Show, None).unwrap();
+    win.tick(&clock, &icon).unwrap();
+    let origin = win.painted().unwrap().origin;
+    stage::POINTER.set(Pixels::new(120, 120, 1, 1));
+    win.layout(&clock, &icon).unwrap();
+    assert_eq!(win.painted().unwrap().origin, origin);
+}
+#[test]
+fn growing_rows_keep_all_buttons_inside_the_work_area() {
+    stage::TEXT.set(2.);
+    let (mut win, icon, clock, _) = standing();
+    let mut f = field();
+    let mut v = get(&f, "view").clone();
+    let task = list(get(&v, "tasks"))[0].clone();
+    set(&mut v, "tasks", Value::Array(vec![]));
+    set(&mut f, "view", v.clone());
+    win.snapshot(&f);
+    win.open(Open::Show, icon.rect()).unwrap();
+    win.tick(&clock, &icon).unwrap();
+    let tasks = (0..3)
+        .map(|n| {
+            let mut row = task.clone();
+            set(&mut row, "interruption_id", n.to_string());
+            row
+        })
+        .collect();
+    set(&mut v, "tasks", Value::Array(tasks));
+    set(&mut f, "view", v);
+    win.snapshot(&f);
+    win.layout(&clock, &icon).unwrap();
+    let p = win.painted().unwrap();
+    for (_, r) in &p.layout.plan.targets {
+        assert!(
+            p.origin.1 + r[1] >= 0 && p.origin.1 + r[3] <= 940,
+            "{:?} {:?}",
+            p.origin,
+            r
+        );
     }
 }

@@ -99,6 +99,7 @@ pub(crate) struct Window {
     model: Model,
     waiting: Vec<Pending>,
     anchor: Option<Pixels>,
+    pointer: (i32, i32),
     display: Display,
     aside: Aside,
     aside_on: bool,
@@ -120,6 +121,7 @@ impl Window {
             model: Model::default(),
             waiting: vec![],
             anchor: None,
+            pointer: (0, 0),
             display: Display::default(),
             aside: Aside::default(),
             aside_on: false,
@@ -262,10 +264,20 @@ impl Window {
     }
     fn input(&mut self, event: Input, icon: &Icon, clock: &Clock) {
         let hit = |point| self.painted().and_then(|p| p.layout.hit(point));
+        let press = |point| {
+            self.painted()
+                .map(|p| Press::at(&p.view, p.layout.hit(point)))
+                .unwrap_or_default()
+        };
         match event {
             Input::Lost { .. } if self.display.native.is_some() => return,
             Input::Dismiss | Input::Hide | Input::Lost { .. } | Input::Key(27) => self.hide(),
-            Input::Screen | Input::Settings => self.refresh = true,
+            Input::Screen => {
+                self.pointer = paint::pointer();
+                self.anchor = icon.rect();
+                self.refresh = true;
+            }
+            Input::Settings => self.refresh = true,
             Input::Move(point) => {
                 let now = hit(point);
                 if now == self.display.hover {
@@ -279,8 +291,7 @@ impl Window {
                 right: false,
                 down: true,
             } => {
-                let pressed = hit(point);
-                self.display.press.down = pressed;
+                self.display.press = press(point);
                 self.gate.keyboard = false;
                 if self.painted().is_some_and(|p| {
                     p.layout.plan.items.iter().any(|i| {
@@ -295,9 +306,9 @@ impl Window {
                 right: false,
                 down: false,
             } => {
-                let target = hit(point);
-                if let Some(k) = self.display.press.release(target) {
-                    self.activate(&k)
+                let target = press(point);
+                if let Some(parts) = self.display.press.release(target) {
+                    self.run(&parts)
                 }
             }
             Input::Button {
@@ -389,11 +400,8 @@ impl Window {
             self.refresh = false;
         }
         let theme = s.canvas.skin.theme();
-        let day = if theme.design() != Design::Classic && !theme.is_contrast() {
-            icon::day()
-        } else {
-            None
-        };
+        let seasonal = theme.design() != Design::Classic && !theme.is_contrast();
+        let day = seasonal.then(icon::day).flatten();
         let aside = self
             .aside_on
             .then(|| text(&self.c.catalog, "status.aside"))
@@ -406,8 +414,9 @@ impl Window {
             self.since = clock.now();
             self.light = light.into()
         }
-        let point = paint::pointer();
-        let anchor = icon.rect().or(self.anchor).map(edges);
+        let point = self.pointer;
+        self.anchor = icon.rect().or(self.anchor);
+        let anchor = self.anchor.map(edges);
         let monitor =
             paint::screen(anchor.unwrap_or([point.0, point.1, point.0 + 1, point.1 + 1]))?;
         let base = monitor.dpi.dots() as f64 / 96.;
@@ -416,26 +425,15 @@ impl Window {
             s.canvas.set_scale(scale);
             layout::layout(&view, scale, &self.c.locale, &s.canvas)
         };
-        let mut layout = make(s.fit.unwrap_or(base));
-        if s.fit.is_none() {
-            let [w, h] = layout.plan.size;
-            let fit = s
-                .canvas
-                .text_scale()
-                .min((monitor.work.w - 2 * gap) as f64 / w as f64)
-                .min((monitor.work.h - 2 * gap) as f64 / h as f64)
-                .max(1.);
-            s.fit = Some(base * fit);
-            if fit > 1. {
-                layout = make(base * fit)
-            }
-        }
-        if self
-            .display
-            .focus
-            .as_ref()
-            .is_some_and(|k| !layout.keys.contains(k))
-        {
+        let layout = layout::fitted(
+            &mut s.fit,
+            base,
+            s.canvas.text_scale(),
+            [monitor.work.w - 2 * gap, monitor.work.h - 2 * gap],
+            make,
+        );
+        let focus = &self.display.focus;
+        if focus.as_ref().is_some_and(|k| !layout.keys.contains(k)) {
             self.display.focus = None
         }
         if self.gate.keyboard && self.display.focus.is_none() {
@@ -598,6 +596,7 @@ impl Popup for Window {
     }
     fn open(&mut self, why: Open, anchor: Option<Pixels>) -> Drawn<()> {
         self.anchor = anchor;
+        self.pointer = paint::pointer();
         self.gate.open(why, self.epoch.elapsed());
         if !self.gate.visible || self.gate.pending.is_some() {
             self.reset()
@@ -627,7 +626,8 @@ impl Popup for Window {
         self.replies();
         if self.model.display_snapshot(v) {
             self.dirty = true;
-            if get(v, "view") == &Value::Null {
+            let view = get(v, "view");
+            if view == &Value::Null || !text(view, "error").is_empty() {
                 self.display.menu = None;
                 self.display.native = None;
                 self.display.press = Press::default();

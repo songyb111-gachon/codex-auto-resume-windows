@@ -153,7 +153,7 @@ pub(crate) fn tick_view(
     store: &Store,
     look: &Look,
     before: u64,
-    snapshot: &Map,
+    snapshot: &mut Map,
     now: f64,
 ) -> Option<Value> {
     // The click may have finished between the read and try_lock. Decide under the same lock
@@ -161,6 +161,7 @@ pub(crate) fn tick_view(
     let mut shared = turn(popup)?;
     if shared.acted.count() != before {
         shared.read(&live, now);
+        shared.sync_switch(snapshot);
     } else {
         shared.read(
             &ControlPopup {

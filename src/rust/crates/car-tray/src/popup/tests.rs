@@ -111,12 +111,10 @@ fn pressed_row_cannot_be_retargeted_to_its_replacement() {
     let order = [a.clone(), b.clone()];
     assert_eq!(next(&order, None, true), Some(b.clone()));
     assert_eq!(next(&order, Some(&b), false), Some(a.clone()));
-    let mut p = Press {
-        down: Some(a.clone()),
-    };
-    assert!(p.release(Some(b)).is_none());
-    assert!(p.release(Some(a.clone())).is_none());
     let shown = m.overlay(None, None).unwrap();
+    let mut p = Press::at(&shown, Some(a.clone()));
+    assert!(p.release(Press::at(&shown, Some(b))).is_none());
+    assert!(p.release(Press::at(&shown, Some(a.clone()))).is_none());
     m.snapshot(&decode(
         r#"{"view":{"tasks":[]},"menus":[],"read":true,"attention":false}"#,
     ));
@@ -265,4 +263,28 @@ fn a_busy_switch_is_named_and_a_removed_provider_key_cannot_hit_another_row() {
     );
     assert!(next.iter().all(|n| n.key != row), "nor its line another's");
     assert_eq!(tree.target(switch.key), None);
+}
+
+#[test]
+fn a_matching_snapshot_and_reply_unlock_in_either_order() {
+    for first in [false, true] {
+        let mut m = Model::default();
+        let mut v = snapshot(true);
+        m.snapshot(&v);
+        let parts = ["enabled".into(), false.into()];
+        let c = m.begin(&parts).unwrap();
+        crate::plan::set(&mut v, "revision", 7);
+        m.snapshot(&v);
+        crate::plan::set(&mut v, "revision", 8);
+        if first {
+            m.snapshot(&v);
+        }
+        assert!(m.begin(&parts).is_none());
+        m.finish(c.key, &c.kind, &decode(r#"{"ok":true,"revision":8}"#));
+        if !first {
+            assert!(m.begin(&parts).is_none());
+            m.snapshot(&v);
+        }
+        assert!(m.begin(&parts).is_some());
+    }
 }

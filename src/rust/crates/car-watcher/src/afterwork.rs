@@ -81,7 +81,8 @@ pub trait Powerdown {
     fn last_error(&self) -> Res<Value>;
 }
 
-/// This PC.
+mod request;
+pub(crate) use request::AtRequest;
 pub struct ThisPowerdown;
 
 impl Powerdown for ThisPowerdown {
@@ -530,10 +531,8 @@ impl AfterWork {
     /// `_end`: the batch ends without the power action, as `result` says.
     fn end(&mut self, armed: &Value, result: &str, now: f64, look: &Look) -> Res<()> {
         self.stop_countdown(result, look);
-        if !self
-            .control
-            .power_batch_end(&key(armed, "nonce")?, result, now)?
-        {
+        let nonce = key(armed, "nonce")?;
+        if !self.control.power_batch_end(&nonce, result, now)? {
             return Ok(());
         }
         self.forget();
@@ -561,12 +560,8 @@ impl AfterWork {
         });
         self.show(armed, shown_map("grace", None, Some(until)))?;
         self.said = None;
-        self.line(
-            "power_countdown",
-            Some(py_str(&action)),
-            Some(py_str(&grace)),
-            look,
-        );
+        let seconds = Some(py_str(&grace));
+        self.line("power_countdown", Some(py_str(&action)), seconds, look);
         raise(
             look,
             GRACE,
@@ -586,10 +581,8 @@ impl AfterWork {
     /// last notice, and Windows asked, once.
     fn finish(&mut self, armed: &Value, now: f64, look: &mut Look) -> Res<()> {
         self.countdown = None;
-        let Some(ended) = self
-            .control
-            .power_batch_finish(&key(armed, "nonce")?, now)?
-        else {
+        let nonce = key(armed, "nonce")?;
+        let Some(ended) = self.control.power_batch_finish(&nonce, now)? else {
             self.line(
                 "power_countdown_ended",
                 Some("unwritten".into()),
@@ -612,11 +605,15 @@ impl AfterWork {
         self.line("power_now", Some(py_str(&action)), None, look);
         let _ =
             crate::fail::guarded(|| (look.notice)(NOW, map([("action", action.clone())]), true));
-        let done = matches!(
-            crate::fail::guarded(|| self.port.act(&action)),
-            Ok(Value::Bool(true))
-        );
-        if !done {
+        let result = if Self::paused(look.store, look.settings, look.managed).unwrap_or(true) {
+            Ok(Value::Null)
+        } else {
+            crate::fail::guarded(|| self.port.act(&action))
+        };
+        if matches!(result, Ok(Value::Null)) {
+            self.control.power_refused((self.clock)())?;
+            self.line("power_countdown_ended", Some(INPUT.into()), None, look);
+        } else if !matches!(result, Ok(Value::Bool(true))) {
             let error = crate::fail::guarded(|| self.port.last_error()).unwrap_or(Value::Null);
             let error = match &error {
                 Value::Int(_) if !pyval::less(&error, &Value::from(0)).unwrap_or(true) => {
@@ -736,3 +733,6 @@ fn line_to(
         crate::fail::quietly(|| log(&line));
     }
 }
+
+#[cfg(test)]
+mod final_input;

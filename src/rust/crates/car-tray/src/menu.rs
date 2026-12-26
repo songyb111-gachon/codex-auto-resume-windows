@@ -60,7 +60,10 @@ pub fn items(
             word("menu.pause", "Pause recovery")
         },
     ));
-    let armed = text(get(snapshot, "power_armed"), "action");
+    let armed = match get(snapshot, "power_armed") {
+        old @ Value::Object(_) => text(old, "action"),
+        _ => text(snapshot, "power_armed"),
+    };
     let fallback = match armed {
         "sleep" => "Don't sleep after recoveries",
         "hibernate" => "Don't hibernate after recoveries",

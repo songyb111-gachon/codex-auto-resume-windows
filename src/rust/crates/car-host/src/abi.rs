@@ -272,14 +272,13 @@ pub enum ActionKind {
     NoticeAction,
     /// `{id, shown}`: `notifier.complete` (notifier.py:472).
     NoticeComplete,
-    /// `{call, args}`: one of [`POPUP_CALLS`], done as `perform` does it (ui/popup/model.py:372), with the popup's own
-    /// `pending_source`.
+    /// `{call, args}` runs one of [`POPUP_CALLS`] with the popup's own pending source.
     Popup,
     /// The menu's `disarm_power_action(actor="tray")` (ui/tray/menu.py:202).
     DisarmPower,
     /// The popup marking what it showed as seen (ui/tray/clicks.py).
     MarkSeen,
-    /// The popup marking the failure it showed as seen.
+    /// `{through}` marks only the failure shown at the click.
     FailureSeen,
     /// `{line}`: one line of the watcher's log from the surfaces (runtime/app.py:644 `log=self.logger.info`), answered
     /// by `Watcher::info`; `{"ok": false}` where the watcher has no home to log in (the host then notes it in
@@ -336,6 +335,7 @@ impl ActionKind {
     /// The fields it reads beside `action`.
     pub const fn fields(self) -> &'static [&'static str] {
         match self {
+            ActionKind::FailureSeen => &["through"],
             ActionKind::Toggle => &["paused"],
             ActionKind::OpenDashboard => &["page", "row"],
             ActionKind::OpenChat => &["thread"],

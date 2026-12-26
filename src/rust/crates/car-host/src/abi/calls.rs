@@ -265,7 +265,7 @@ fn act_of(kind: ActionKind, fields: &Map) -> car_watcher::api::Act<'_> {
         ActionKind::Popup => Act::Popup(fields),
         ActionKind::DisarmPower => Act::DisarmPower,
         ActionKind::MarkSeen => Act::MarkSeen,
-        ActionKind::FailureSeen => Act::FailureSeen,
+        ActionKind::FailureSeen => Act::FailureSeen(fields),
         ActionKind::Log => Act::Log(fields),
         ActionKind::Numbers => Act::Numbers(fields),
     }
@@ -370,4 +370,13 @@ mod tests {
             );
         }
     }
+}
+
+#[test]
+fn the_failure_time_reaches_the_watcher() {
+    let request = car_machine::compat::loads(r#"{"action":"failure_seen","through":42}"#).unwrap();
+    assert_eq!(
+        Action::parse(&request).unwrap().fields,
+        vec![Value::from(42)]
+    );
 }

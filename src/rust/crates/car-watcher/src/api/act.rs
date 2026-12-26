@@ -16,7 +16,7 @@ pub enum Act<'a> {
     Popup(&'a Map),
     DisarmPower,
     MarkSeen,
-    FailureSeen,
+    FailureSeen(&'a Map),
     Log(&'a Map),
     Numbers(&'a Map),
 }
@@ -37,7 +37,7 @@ impl<'a> Act<'a> {
             "popup" => Self::Popup(fields),
             "disarm_power" => Self::DisarmPower,
             "mark_seen" => Self::MarkSeen,
-            "failure_seen" => Self::FailureSeen,
+            "failure_seen" => Self::FailureSeen(fields),
             "log" => Self::Log(fields),
             "numbers" => Self::Numbers(fields),
             _ => return None,
@@ -135,6 +135,15 @@ impl Watcher {
                     };
                     if done {
                         self.acted.finished();
+                        let mut shared = crate::surface::held(&self.popup);
+                        if matches!(action, Act::Toggle(_)) {
+                            let popup = crate::surface::ControlPopup {
+                                control: &control,
+                                source: self.names(),
+                            };
+                            shared.read(&popup, crate::clock::wall());
+                        }
+                        self.snapshot_now(&control, &mut shared);
                     }
                     answer(done)
                 }
@@ -152,21 +161,31 @@ impl Watcher {
                         control: &control,
                         source,
                     };
-                    let said = crate::surface::held(&self.popup).act(
-                        &popup,
-                        &call,
-                        &args,
-                        crate::clock::wall(),
-                    );
-                    self.snapshot_now(&control);
+                    let mut shared = crate::surface::held(&self.popup);
+                    let mut said = shared.act(&popup, &call, &args, crate::clock::wall());
+                    self.snapshot_now(&control, &mut shared);
+                    if let Value::Object(map) = &mut said {
+                        map.insert("revision".into(), shared.acted.count().into());
+                    }
                     said
                 }
                 None => answer(false),
             },
-            Act::FailureSeen | Act::MarkSeen => match self.control() {
-                Some(control) => match control.acknowledge_failure(None, false) {
+            Act::FailureSeen(_) | Act::MarkSeen => match self.control() {
+                Some(control) => match if let Act::FailureSeen(fields) = action
+                    && let Some(at) = fields.get("through").filter(|v| !matches!(v, Value::Null))
+                {
+                    let Some(at) =
+                        car_store::value::number(at).filter(|v| v.is_finite() && *v >= 0.)
+                    else {
+                        return answer(false);
+                    };
+                    control.acknowledge_through(at)
+                } else {
+                    control.acknowledge_failure(None, false)
+                } {
                     Ok(_) => {
-                        self.snapshot_now(&control);
+                        self.snapshot_now(&control, &mut crate::surface::held(&self.popup));
                         answer(true)
                     }
                     Err(failure) => {

@@ -222,7 +222,9 @@ impl Content {
     }
 }
 fn register(mut notify: impl FnMut(Change, bool) -> bool, hover: &Hover, old: bool) -> bool {
-    notify(Change::Add, !hover.custom(old));
+    if !notify(Change::Add, !hover.custom(old)) {
+        return false;
+    }
     let v4 = notify(Change::Version, false);
     if hover.custom(v4) {
         notify(Change::Modify, false);
@@ -244,6 +246,8 @@ pub struct Icon {
     pub content: Content,
     actions: Actions,
     version4: bool,
+    registered: bool,
+    retry_modify: bool,
     hover: Hover,
     session: Session,
     ambient: std::cell::RefCell<car_ui::still::Ambient>,
@@ -253,6 +257,7 @@ pub struct Icon {
     last: String,
     failed: bool,
     unconfirmed: bool,
+    pub through: Option<f64>,
 }
 impl Icon {
     pub fn create(e: &Value, actions: Actions) -> Option<Self> {
@@ -262,6 +267,8 @@ impl Icon {
             actions,
             content: Content::new(e),
             version4: false,
+            registered: false,
+            retry_modify: false,
             hover: Hover::default(),
             session: Session::default(),
             ambient: Default::default(),
@@ -271,6 +278,7 @@ impl Icon {
             last: String::new(),
             failed: false,
             unconfirmed: false,
+            through: None,
         };
         this.add();
         this.tray.timer(SECOND, Some(1000));
@@ -317,20 +325,37 @@ impl Icon {
         self.last.clear()
     }
     pub fn add(&mut self) {
-        self.last = self.parts().tooltip();
+        let tip = self.parts().tooltip();
+        let mut success = false;
         self.version4 = register(
-            |change, system| self.tray.notify(change, &self.last, system),
+            |change, system| {
+                let ok = self.tray.notify(change, &tip, system);
+                if change != Change::Version {
+                    success = ok
+                }
+                ok
+            },
             &self.hover,
             self.version4,
         );
+        self.record(success, &tip);
+        self.retry_modify = !success && self.version4;
+    }
+    fn record(&mut self, ok: bool, tip: &str) {
+        self.retry_modify = !ok;
+        self.registered = ok;
+        if ok {
+            tip.clone_into(&mut self.last)
+        } else {
+            self.motion.key = None;
+        }
     }
     fn modify(&mut self) {
-        self.last = self.parts().tooltip();
-        self.tray.notify(
-            Change::Modify,
-            &self.last,
-            !self.hover.custom(self.version4),
-        );
+        let tip = self.parts().tooltip();
+        let ok = self
+            .tray
+            .notify(Change::Modify, &tip, !self.hover.custom(self.version4));
+        self.record(ok, &tip);
     }
     pub fn tip_failed(&mut self) {
         self.hover.broken = true;
@@ -341,6 +366,15 @@ impl Icon {
     }
     pub fn refresh(&mut self, attention: bool) {
         (self.failed, self.unconfirmed) = self.content.alerts();
+        let marks = get(&self.content.snapshot, "failures");
+        self.through = [
+            (self.failed, "failed_at"),
+            (self.unconfirmed, "unconfirmed_at"),
+        ]
+        .into_iter()
+        .filter(|(shown, _)| *shown)
+        .filter_map(|(_, key)| crate::wire::number(get(marks, key)))
+        .reduce(f64::max);
         let shown = self.shown();
         if let Some(frames) = &self.motion.frames {
             let contrast = desktop::contrast().is_some();
@@ -369,6 +403,20 @@ impl Icon {
         self.paint(true);
     }
     fn paint(&mut self, refresh: bool) {
+        if !self.registered {
+            if !refresh {
+                return;
+            }
+            if self.retry_modify {
+                self.modify();
+            }
+            if !self.registered {
+                self.add();
+            }
+            if !self.registered {
+                return;
+            }
+        }
         let ms = self.epoch.elapsed().as_secs_f64() * 1000.;
         let next = match self.motion.pixels(ms) {
             Ok(frame) => frame.map(Some),
@@ -383,11 +431,12 @@ impl Icon {
         if refresh {
             let tip = self.parts().tooltip();
             if let Some(frame) = next {
-                self.tray.replace(frame, Change::Modify, &tip, system)
+                self.tray.replace(frame, Change::Modify, &tip, system);
+                self.last = tip;
             } else if self.last != tip {
-                self.tray.notify(Change::Modify, &tip, system);
+                let ok = self.tray.notify(Change::Modify, &tip, system);
+                self.record(ok, &tip);
             }
-            self.last = tip;
         } else if let Some(frame) = next {
             self.tray.replace(frame, Change::Frame, "", false)
         }

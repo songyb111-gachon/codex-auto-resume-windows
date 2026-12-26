@@ -190,7 +190,13 @@ fn ledger_commands_and_failure_seen() {
     }
     for flag in ["failure_unseen", "unconfirmed_unseen"] {
         let icon = h.icon.as_mut().unwrap();
-        icon.content.snapshot = crate::wire::object([("failures", 1.into()), (flag, true.into())]);
+        icon.content.snapshot = crate::wire::object([
+            (
+                "failures",
+                decode(r#"{"failed_at":12,"unconfirmed_at":12}"#),
+            ),
+            (flag, true.into()),
+        ]);
         icon.refresh(false);
         assert!(icon.unseen());
         h.act(6);
@@ -198,7 +204,7 @@ fn ledger_commands_and_failure_seen() {
         h.draw();
         assert_eq!(
             rx.recv_timeout(Duration::from_secs(2)).unwrap(),
-            Action::FailureSeen
+            Action::FailureSeen(12.)
         );
         h.draw();
         assert!(!h.views.want_seen);
@@ -218,8 +224,10 @@ fn the_click_that_closes_the_popup_has_seen_the_failure() {
     let (mut h, rx) = host();
     let fails = |h: &mut Host, on: bool| {
         let icon = h.icon.as_mut().unwrap();
-        icon.content.snapshot =
-            crate::wire::object([("failures", 1.into()), ("failure_unseen", on.into())]);
+        icon.content.snapshot = crate::wire::object([
+            ("failures", decode(r#"{"failed_at":20}"#)),
+            ("failure_unseen", on.into()),
+        ]);
         icon.refresh(false)
     };
     let popup = crate::popup::Window::new(&h.icon.as_ref().unwrap().content, h.actions.clone());
@@ -238,7 +246,7 @@ fn the_click_that_closes_the_popup_has_seen_the_failure() {
     assert!(!h.views.visible());
     assert_eq!(
         rx.recv_timeout(Duration::from_secs(2)).unwrap(),
-        Action::FailureSeen
+        Action::FailureSeen(20.)
     );
     h.actions.log.flush(Duration::from_secs(1));
 }
@@ -276,4 +284,71 @@ fn ledger_menu_retry_and_hover() {
     h.menu();
     assert_eq!(NATIVE.get(), 3);
     h.actions.log.flush(Duration::from_secs(1));
+}
+
+#[test]
+fn close_takes_the_pending_release_before_destroying_the_popup() {
+    let (mut h, _rx) = host();
+    assert!(h.life.begin());
+    let told = Rc::new(RefCell::new(vec![]));
+    h.views.popup = Some(Box::new(StandIn(told.clone(), true)));
+    h.close();
+    assert_eq!(told.take(), ["settle"]);
+}
+
+#[test]
+fn power_menu_understands_the_watchers_snapshot() {
+    for armed in ["sleep", "hibernate", "shut_down", "", "unknown"] {
+        let snapshot = crate::wire::object([(
+            "power_armed",
+            if armed.is_empty() {
+                Value::Null
+            } else {
+                armed.into()
+            },
+        )]);
+        let entries = menu::items(&snapshot, &Value::Null, 0., true, true);
+        let off = entries
+            .iter()
+            .any(|v| crate::wire::get(v, "id") == &Value::from(5));
+        assert_eq!(
+            off,
+            matches!(armed, "sleep" | "hibernate" | "shut_down"),
+            "{armed}"
+        );
+    }
+}
+
+#[test]
+fn a_suppressed_open_never_acknowledges_a_failure() {
+    let (mut h, rx) = host();
+    let popup = crate::popup::Window::new(&h.icon.as_ref().unwrap().content, h.actions.clone());
+    h.views.popup = Some(Box::new(popup));
+    h.views.snapshot(&decode(
+        r#"{"read":true,"attention":false,"view":{"title":"Example","tasks":[]},"menus":[]}"#,
+    ));
+    let select = Open::Select { keyboard: false };
+    h.open(select);
+    h.draw();
+    h.open(select);
+    let icon = h.icon.as_mut().unwrap();
+    icon.content.snapshot = decode(r#"{"failures":{"failed_at":10},"failure_unseen":true}"#);
+    icon.refresh(false);
+    h.open(select);
+    assert!(!h.views.visible());
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+}
+
+#[test]
+fn seen_names_only_the_failure_shown_at_the_click() {
+    let (mut h, rx) = host();
+    let icon = h.icon.as_mut().unwrap();
+    icon.content.snapshot = decode(r#"{"failures":{"failed_at":10},"failure_unseen":true}"#);
+    icon.refresh(false);
+    h.act(6);
+    h.icon.as_mut().unwrap().content.snapshot =
+        decode(r#"{"failures":{"failed_at":20},"failure_unseen":true}"#);
+    h.draw();
+    let request = rx.recv_timeout(Duration::from_secs(5)).unwrap().request();
+    assert_eq!(crate::wire::get(&request, "through"), &Value::from(10.));
 }
