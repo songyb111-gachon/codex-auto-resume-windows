@@ -5,6 +5,7 @@ use crate::bridge::Transport;
 use car_platform::{ownnumbers, ownprocess};
 
 const COUNT: usize = 300;
+const FRAME: Duration = Duration::from_millis(16);
 fn failure(step: &'static str) -> ui::DrawError {
     ui::DrawError { step, code: -1 }
 }
@@ -148,6 +149,10 @@ impl Probe {
             if let Going::Over(_) = events::pump() {
                 return Err(failure("probe interrupted"));
             }
+            // One frame at a time, as the window's own loop waits for the chain (Pace::Frame): frames handed over faster
+            // than the card takes them make its driver keep about 30 MB of queue that the window never has.
+            canvas.wait(1000);
+            std::thread::sleep(FRAME);
             let start = Instant::now();
             draw(surface, canvas, s, data)?;
             *elapsed = start.elapsed();
