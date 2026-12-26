@@ -134,12 +134,12 @@ pub(super) fn tail(raw: &str) -> String {
     }
     s[start..].into()
 }
-pub(super) fn headline(w: &Words<'_>, code: i32, version: &str) -> String {
+/// InstallerWords.Outcome, for a run that did not succeed.
+pub(super) fn headline(code: i32) -> &'static str {
     match code {
-        0 => w.field("installer.done.installed_version", "version", version),
-        -1 => w.s("installer.done.not_started"),
-        -2 => w.s("installer.done.still_running"),
-        _ => w.field("installer.done.failed", "code", code),
+        car_installer::NOT_STARTED => "installer.done.not_started",
+        car_installer::STILL_RUNNING => "installer.done.still_running",
+        _ => "installer.done.failed",
     }
 }
 pub(super) fn conversion(w: &Words<'_>, counts: [u32; 5], done: bool) -> String {
@@ -191,7 +191,7 @@ pub(super) fn failure(
                 why = tail(log)
             }
             if why.is_empty() {
-                why = headline(w, pick.code, "")
+                why = w.field(headline(pick.code), "code", pick.code)
             }
             lines.push(why);
             lines.join("\r\n\r\n")

@@ -18,10 +18,11 @@ fn home_of(args: &[String], image: &Path) -> PathBuf {
         .into()
 }
 fn watcher(args: &[String]) -> bool {
-    args.is_empty()
-        || args == ["run"]
-        || args == ["run", "--supervised-child"]
-        || matches!(args,[flag,home,run] if flag=="--home"&&!home.is_empty()&&run=="run")
+    let command = match args {
+        [flag, home, rest @ ..] if flag == "--home" && !home.is_empty() => rest,
+        _ => args,
+    };
+    command.is_empty() || command == ["run"] || command == ["run", "--supervised-child"]
 }
 fn request(args: &[String], image: &Path) -> String {
     encode(&object([
@@ -155,6 +156,20 @@ fn no_pump_on_load_error_panic_or_refusal() {
         assert_eq!(code, if stage == 4 { 7 } else { 1 });
         assert_eq!(report.get(), (stage < 4).then_some(stage == 0));
     }
+}
+#[test]
+fn home_prefix_keeps_all_watcher_forms() {
+    for rest in [&[][..], &["run"][..], &["run", "--supervised-child"][..]] {
+        let args = ["--home", "D:/ExampleUser"]
+            .iter()
+            .chain(rest)
+            .map(|s| s.to_string())
+            .collect::<Vec<_>>();
+        assert!(watcher(&args));
+    }
+    assert!(!watcher(
+        &["--home", "path", "run", "--unknown"].map(String::from)
+    ));
 }
 #[test]
 fn arguments_and_contract_precede_the_message_loop() {

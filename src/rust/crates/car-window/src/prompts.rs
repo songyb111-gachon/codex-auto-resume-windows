@@ -13,6 +13,15 @@ use car_ui::{
 };
 
 pub fn say(locale: &str, key: Key, body: String, affirm: Option<&str>) -> Effect {
+    question(locale, key, body, affirm, false)
+}
+
+/// Dashboard.Dialog with its own dismissal makes that the primary button.
+pub fn careful(locale: &str, key: Key, body: String, affirm: &str) -> Effect {
+    question(locale, key, body, Some(affirm), true)
+}
+
+fn question(locale: &str, key: Key, body: String, affirm: Option<&str>, careful: bool) -> Effect {
     let close = word(locale, "action.close");
     let cancel = word(locale, "action.cancel");
     let accept = affirm.map(str::to_owned);
@@ -23,12 +32,16 @@ pub fn say(locale: &str, key: Key, body: String, affirm: Option<&str>) -> Effect
                 None => dialog::Answer::Notice,
                 Some(accept) => dialog::Answer::Question {
                     accept,
-                    cancel: if accept.eq_ignore_ascii_case(&cancel) {
+                    cancel: if !careful && accept.eq_ignore_ascii_case(&cancel) {
                         &close
                     } else {
                         &cancel
                     },
-                    weight: Weight::Primary,
+                    weight: if careful {
+                        Weight::Plain
+                    } else {
+                        Weight::Primary
+                    },
                     start_on_cancel: false,
                 },
             };

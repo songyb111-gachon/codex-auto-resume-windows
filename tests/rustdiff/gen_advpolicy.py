@@ -1,4 +1,4 @@
-"""Generate the advanced edition's tables for car-adv (S7.1b), from the reference tag's own advanced package.
+"""Generate the advanced edition's tables for car-adv-policy (S7.1b), from the reference tag's own advanced package.
 
     python -X utf8 tests/rustdiff/gen_advpolicy.py --write      # write the five generated files
     python -X utf8 tests/rustdiff/gen_advpolicy.py --check      # fail when a file differs from what the tag gives
@@ -10,11 +10,11 @@ advanced, every home a scratch folder) and dumps, as JSON:
 * `vocabulary`: every enum of advanced/vocabulary.py (members in definition order) and its four set/tuple constants
                                                                            -> car-adv-machine/src/vocabulary_gen.rs
 * `measured`:   measured.MEASURED, the build-time table of what each measurement found
-                                                                           -> car-adv/src/measured_gen.rs
+                                                                           -> car-adv-policy/src/measured_gen.rs
 * `registry`:   each capability of registry.DEFINITIONS, WAITING, INSTALLED_ONLY and SHOWN_ORDER as data (every field
-                but `make`, the factory the plug seat attaches) and registry's constants -> car-adv/src/registry_gen.rs
+                but `make`, the factory the plug seat attaches) and registry's constants -> car-adv-policy/src/registry_gen.rs
 * `statement`:  the catalog key lists (statement.PAGE_KEYS, CONTINUATION_KEYS, EDITION_KEYS)
-                                                                           -> car-adv/src/statement_gen.rs
+                                                                           -> car-adv-policy/src/statement_gen.rs
 (autocheck.CHECKS is no longer generated: S7.2c's car-adv/src/autocheck.rs holds the whole table, and
 diffs_advcodex_autocheck.py holds every row of it to the tag's.)
 
@@ -32,7 +32,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src"
+CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-policy" / "src"
 
 DUMP = r'''
 import enum, json, sys

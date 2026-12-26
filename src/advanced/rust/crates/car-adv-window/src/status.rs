@@ -20,13 +20,7 @@ fn advanced(s: &Dashboard) -> Option<&Map> {
     }
 }
 pub fn digits(n: i64) -> String {
-    n.to_string()
-        .as_bytes()
-        .rchunks(3)
-        .rev()
-        .map(|s| std::str::from_utf8(s).unwrap())
-        .collect::<Vec<_>>()
-        .join(",")
+    crate::analytics::Numbers::user().count(n)
 }
 impl Advanced {
     pub fn applied(&self, data: Option<&Dashboard>) {
@@ -51,7 +45,11 @@ impl Catalog {
         if !numeric(m, "checked_at") {
             return self.w("early.none");
         }
-        let d = Data::default();
+        let mut d = Data::default();
+        d.now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs_f64();
         let at = time(self, &d, number(m, "checked_at"));
         let key = match get(m, "read") {
             "available" if yes(m, "lifted") => "early.lifted",
@@ -74,6 +72,7 @@ impl Catalog {
     pub fn log_query(&self) -> Option<&'static str> {
         match self.open.as_str() {
             "window_anchor" => Some("window anchor"),
+            "power_after_tasks" => Some("power action"),
             "idle_update_check" => Some("weekly update check"),
             _ => None,
         }
@@ -200,7 +199,7 @@ pub const PROOF: PageSpec = PageSpec {
 };
 impl Page for Proof {
     fn build(&mut self, v: &mut View<'_>) {
-        let Some(m) = status(v.data).and_then(|a| object(a, "local_proof")) else {
+        let Some(status) = status(v.data) else {
             return;
         };
         let Some(words) = v.plug.catalog() else {
@@ -210,6 +209,18 @@ impl Page for Proof {
             locale: v.locale.into(),
             words,
             ..Default::default()
+        };
+        if let Some(goals) = object(status, "goal_tries") {
+            let lines = c.goals(v.data, goals);
+            if !lines.is_empty() {
+                let p = card(v, v.host, c.w("diagnostics.goal_tries.title"));
+                for s in lines {
+                    line(v, p, s, Token::Ink)
+                }
+            }
+        }
+        let Some(m) = object(status, "local_proof") else {
+            return;
         };
         let lines = c.proof(v.data, m);
         if lines.is_empty() {

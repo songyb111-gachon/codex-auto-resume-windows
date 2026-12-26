@@ -3,7 +3,7 @@
 use crate::{
     dropdown,
     frame::*,
-    keep_on::button,
+    keep_on::row_button,
     model::*,
     options::{edit, named, row},
     page::Features,
@@ -57,12 +57,8 @@ const BOXES: [(Key, Key, bool); 9] = [
     ("email.from", "from", false),
     ("email.to", "to", false),
 ];
-const EVENTS: [Key; 31] = [
-    "push.0", "push.1", "push.2", "push.3", "push.4", "push.5", "push.6", "push.7", "push.8",
-    "push.9", "push.10", "push.11", "push.12", "push.13", "push.14", "push.15", "push.16",
-    "push.17", "push.18", "push.19", "push.20", "push.21", "push.22", "push.23", "push.24",
-    "push.25", "push.26", "push.27", "push.28", "push.29", "push.30",
-];
+// The event mask is a nonnegative i32 on the wire.
+const EVENT_BITS: usize = i32::BITS as usize - 1;
 #[derive(Default)]
 pub struct Courier {
     pub code: Option<String>,
@@ -90,6 +86,32 @@ fn mask(m: &Map, r: &Map) -> i32 {
     option(m, "push_events").unwrap_or_else(|| int(r, "events"))
 }
 impl Features {
+    // Editors also have a page copy for rebuilds. Keep it only while
+    // the same channel is actually present on a live card.
+    pub fn prune_secrets(&mut self) {
+        let active = !self.hidden && self.c.row().is_some_and(standing);
+        let card = self
+            .c
+            .cards
+            .get("advanced-courier")
+            .filter(|_| active && self.c.open == "push_notices");
+        self.fields.edits.retain(|key, _| {
+            !BOXES.iter().any(|(k, _, _)| k == key)
+                || card.is_some_and(|r| {
+                    maps(r, "channels")
+                        .any(|ch| Some(get(ch, "channel")) == key.split_once('.').map(|p| p.0))
+                })
+        });
+        if card.is_none_or(|r| !maps(r, "channels").any(|ch| get(ch, "channel") == "telegram")) {
+            self.courier.code = None;
+        }
+        if !active
+            || self.c.open != "telegram_remote"
+            || !self.c.cards.contains_key("advanced-remote-pair-state")
+        {
+            self.remote.code = None;
+        }
+    }
     fn courier_data(&self) -> Option<(&Map, &Map)> {
         let m = self.c.row()?;
         if !standing(m) || self.c.open != "push_notices" {
@@ -133,7 +155,7 @@ impl Features {
                     Token::Accent,
                 );
             }
-            toggle(v, panel, k, name, option(m, k) == Some(1), true);
+            toggle(v, panel, k, name.clone(), option(m, k) == Some(1), true);
             for (key, label, secret) in BOXES {
                 if !key.starts_with(k) {
                     continue;
@@ -170,7 +192,7 @@ impl Features {
                 );
                 named(v, "courier.port", id)
             }
-            button(
+            row_button(
                 v,
                 panel,
                 save,
@@ -180,6 +202,7 @@ impl Features {
                     "courier.save"
                 }),
                 true,
+                &name,
             );
             if k == "telegram" {
                 let tg = object(r, "telegram");
@@ -194,12 +217,12 @@ impl Features {
                 };
                 line(v, panel, note, Token::Secondary);
                 if tg.is_some_and(|t| yes(t, "token_saved")) {
-                    button(v, panel, "courier.pair", &c.w("courier.pair"), true);
+                    row_button(v, panel, "courier.pair", &c.w("courier.pair"), true, &name);
                 }
             }
             if saved {
-                button(v, panel, test, &c.w("courier.test"), true);
-                button(v, panel, forget, &c.w("courier.forget"), true);
+                row_button(v, panel, test, &c.w("courier.test"), true, &name);
+                row_button(v, panel, forget, &c.w("courier.forget"), true, &name);
             }
             if let Some(result) = self.courier.results.get(k) {
                 line(
@@ -216,8 +239,9 @@ impl Features {
         }
         let events = card(v, p, c.w("courier.events"));
         let bits = mask(m, r);
-        for (i, (item, k)) in order.iter().zip(EVENTS).enumerate() {
+        for (i, item) in order.iter().take(EVENT_BITS).enumerate() {
             if let Some(name) = string(item) {
+                let k = c.bind(slot("push.", i), name);
                 let bit = 1 << i;
                 let label = text(&c.words, &format!("page.push.{name}")).unwrap_or(name);
                 toggle(v, events, k, label.into(), bits & bit != 0, bits != bit);
@@ -228,9 +252,19 @@ impl Features {
         let Some((m, r)) = self.courier_data() else {
             return;
         };
-        if let Some(i) = EVENTS.iter().position(|s| *s == k) {
+        if let Some(i) = k
+            .strip_prefix("push.")
+            .and_then(|s| s.parse::<usize>().ok())
+            .filter(|i| *i < EVENT_BITS)
+        {
+            let Some(name) = self.c.target(k) else {
+                return;
+            };
+            if items(r, "event_order").get(i).and_then(string) != Some(&name) {
+                return self.tell(self.c.w("refused.choice"), out);
+            }
             let bits = mask(m, r) ^ (1 << i);
-            if bits != 0 && items(r, "event_order").get(i).and_then(string).is_some() {
+            if bits != 0 {
                 self.act("advanced-option", self.c.option("push_events", bits), out)
             }
         } else if CHANNELS.iter().any(|keys| keys.0 == k) {
@@ -343,7 +377,8 @@ fn the_last_event_cannot_be_switched_off_and_no_secret_is_retained() {
         ),
     );
     let mut out = vec![];
-    f.courier_option(EVENTS[0], &mut out);
+    crate::work_tests::draw(&mut f, &car_window::data::Data::default());
+    f.courier_option("push.0", &mut out);
     assert!(out.is_empty());
     let mut e = f
         .fields

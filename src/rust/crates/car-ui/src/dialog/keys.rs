@@ -115,9 +115,6 @@ impl Dialog {
             .find_map(|(_, id)| self.press(*id))
     }
     pub(crate) fn press(&self, id: NodeId) -> Option<Outcome> {
-        if self.progress.is_some() {
-            return None;
-        }
         if id == self.close {
             return Some(Outcome::Cancel);
         }
@@ -132,8 +129,47 @@ impl Dialog {
             None
         }
     }
+    pub(super) fn own_button(&self) -> bool {
+        self.focus.is_some_and(|id| {
+            Some(id) != self.accept
+                && Some(id) != self.cancel
+                && (self.tree.get::<Spoken<Button>>(id).is_some()
+                    || self.tree.get::<Button>(id).is_some()
+                    || self.tree.get::<Spoken<controls::link::Link>>(id).is_some())
+        })
+    }
+    /// Give controls hosted by a dialog their own keys before trying its default.
+    pub fn page_key(&self, k: Key) -> bool {
+        if matches!(k.code, 13 | 27) {
+            let mut open = false;
+            self.tree.walk(|seen| {
+                if let Some(w) = seen.widget {
+                    open |= w.said().opened == Some(access::Opened::Open);
+                }
+            });
+            if open {
+                return true;
+            }
+        }
+        if k.code == 13 && self.own_button() {
+            return true;
+        }
+        match k.code {
+            13 => self
+                .focus
+                .and_then(|id| self.tree.get::<Editor>(id))
+                .is_some_and(|e| e.field().multiline() && e.field().writable()),
+            32 => self.focus.is_none_or(|id| {
+                Some(id) != self.choice && self.tree.get::<AnswerButton>(id).is_none()
+            }),
+            _ => false,
+        }
+    }
     /// WinForms also processes repeat keydowns. Only the session commits an answer.
-    pub(crate) fn key(&mut self, clock: &Clock, key: Key) -> Option<Outcome> {
+    pub fn key(&mut self, clock: &Clock, key: Key) -> Option<Outcome> {
+        if self.page_key(key) {
+            return None;
+        }
         let lost = self.repair(clock);
         if key.code == 32 && !key.held.alt && !key.held.control {
             let id = self.focus?;
@@ -177,19 +213,5 @@ impl Dialog {
             ),
             _ => None,
         }
-    }
-    pub(crate) fn advance(&mut self, clock: &Clock, fraction: f64) -> Option<Outcome> {
-        let progress = self.progress?;
-        if fraction >= 1. {
-            self.progress = None;
-        }
-        self.tree.change::<Spoken<Progress>>(progress, |p| {
-            if fraction >= 1. {
-                p.0.finish(clock)
-            } else {
-                p.0.set(clock, fraction)
-            }
-        });
-        (fraction >= 1.).then_some(Outcome::Done)
     }
 }

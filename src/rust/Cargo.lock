@@ -232,6 +232,7 @@ name = "car-window"
 version = "0.0.0"
 dependencies = [
  "car-brand",
+ "car-installer",
  "car-machine",
  "car-platform",
  "car-surface",

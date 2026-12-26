@@ -190,7 +190,7 @@ impl Carried<'static> {
         })
     }
     pub fn logged(&self, args: &[String], hear: &mut dyn FnMut(Delivery)) -> i32 {
-        let temp = std::env::temp_dir();
+        let temp = setup::temp();
         let log = fresh_log(&temp);
         let mut out = Output {
             log,

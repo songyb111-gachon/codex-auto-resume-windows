@@ -55,9 +55,9 @@ PLACED = {
     # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
     "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
-    "compat_views": POLICY, "seam": POLICY,
+    "compat_views": POLICY, "seam": POLICY, "assessment": POLICY,
     # the foundations: Python's JSON and time, and the shared borrow guard
-    "contracts": MACHINE, "turn": MACHINE, "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE,
+    "raised": MACHINE, "contracts": MACHINE, "turn": MACHINE, "jsonx": MACHINE, "kept": MACHINE, "pytime": MACHINE,
     # tables generated from the tag at build time, beside the module each feeds
     "vocabulary_gen": MACHINE, "measured_gen": POLICY, "registry_gen": POLICY, "standards_gen": POLICY,
     "statement_gen": POLICY,
@@ -81,17 +81,16 @@ PLACED = {
     # seat b3int (I15 split): measure.rs's audit M2b tests (seat fixb's F21/F22), moved unchanged to a test-only file
     # of their own (`#[cfg(test)] #[path] mod audit_m2b_tests`, `#![cfg(test)]`) as the m2b-try tests were
     "measure_audit_m2b_tests": TOOLING,
-    # seat nu-b: arming.rs's NU9 tests and compatdata.rs's NU7 tests, test-only files of their own (`#[cfg(test)]
-    # #[path] mod`): the NU9 tests beside arming, on the item the Python placement gives arming.py; the NU7 tests read
-    # back engine::localproof's store, which compatdata itself never reaches, so they sit on the tooling item (as
-    # evidence_o3) rather than give codex an edge to the engine
-    "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
+    # NU7 now uses the policy proof model directly, without the engine's live evidence store.
+    "arming_nu9_tests": POLICY, "compatdata_nu7_tests": CODEX,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
-    "arming_nur_tests": POLICY,
+    "arming_nur_tests": POLICY, "arming_words_tests": POLICY,
+    "registry_beta_tests": POLICY,
     # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
     "arming_localproof": POLICY,
+    "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
     # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
     "measure_route": TOOLING,
@@ -100,7 +99,8 @@ PLACED = {
     # seat mqrdisp (2026-12-10): MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
     "measure_route_send": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
-    "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
+    "product::account_runner": ENGINE, "product::courier_runtime": ENGINE, "product": ENGINE,
+    "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     # seat smallbeh (b8b766f35): product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
     # source_tree_tests`) that keeps product/mod.rs under its pin - beside product, on its item
     "product::source_tree_tests": ENGINE,
@@ -119,17 +119,11 @@ PLACED = {
 PORT_EDGES = {
     (COURIER, STORE): "the courier's modules (api, channels, feed, keep, launch, main, outbox, resident, telegram) open "
                       "their rows through state's session, sql and py helpers; the Python courier imports no state module",
-    # seat auditfix (c98a091aa, AUDIT-LEFT W2), found by seat b3int's merge: the one-turn session waits on Codex outside
-    # the runtime's Gil, as CPython lets the GIL go while subprocess and a pipe wait
-    (CODEX, ENGINE): "codex::session lets the advanced runtime's Gil go (runtime::outside_the_gil) while it starts and "
-                     "waits on Codex's server",
     (COURIER, HOOK): "product::courier (the courier role's live world) reads product::hook's live hands",
     (CONTROL, TOOLING): "surfaces and product::surfaces run the card's measurement (measure, product::measuring) "
                         "themselves; in the Python only the engine's runtime imports measure",
     (HOOK, PLATFORM): "product::hook (the Stop hook's live hands) reads credentials' Credential Manager",
-    (PLATFORM, POLICY): "credentials' Secrets take the registry (`Secrets(registry, backend)`), as the reference's "
-                        "credentials.py is handed it",
-    (PLATFORM, STORE): "credentials read the state's accounts seam (state::seam)",
+    (PLATFORM, MACHINE): "credentials borrow membership and implement the shared token contract",
     (TOOLING, HOOK): "product::measuring's Stop-hook hand writes hook::format's line (M4's note)",
 }
 
@@ -138,7 +132,11 @@ SUPER_PATH = re.compile(r"(?<![A-Za-z0-9_:])((?:super::)+)((?:[a-z_][a-z0-9_]*::
 
 
 # Only extracted responsibilities move. Live composition stays with the engine.
-EXTRACTED = {MACHINE: "car-adv-machine"}
+EXTRACTED = {
+    MACHINE: "car-adv-machine", PLATFORM: "car-adv-platform", POLICY: "car-adv-policy",
+    STORE: "car-adv-store", CODEX: "car-adv-codex", HOOK: "car-adv-hook",
+    COURIER: "car-adv-courier",
+}
 COMPOSITION = {"product::courier", "product::hook", "product::surfaces"}
 
 

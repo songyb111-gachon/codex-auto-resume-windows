@@ -9,7 +9,6 @@ use crate::{
     controls::{
         self, By, Input,
         button::{Button, Weight},
-        progress::Progress,
         words::{Margin, Words},
     },
     edit::{Editor, Field, Kind as EditKind, TextField},
@@ -254,7 +253,6 @@ pub enum Answer<'a> {
         weight: Weight,
         start_on_cancel: bool,
     },
-    Wait,
 }
 pub struct Prompt<'a> {
     pub title: &'a str,
@@ -325,6 +323,7 @@ pub struct Choice<'a> {
     pub when_checked: &'a str,
 }
 pub struct Dialog {
+    ink_cache: measure::Ink,
     pub choice: Option<NodeId>,
     messages: Option<[String; 2]>,
     pub tree: Tree,
@@ -338,7 +337,6 @@ pub struct Dialog {
     pub cancel: Option<NodeId>,
     pub default: Option<NodeId>,
     pub focus: Option<NodeId>,
-    pub progress: Option<NodeId>,
     pub room: Room,
     pub sizing: Sizing,
     pub(crate) wants_max: bool,
@@ -487,7 +485,7 @@ impl Dialog {
                 label,
             )
         };
-        let (mut accept, mut cancel, mut default, mut progress) = (None, None, None, None);
+        let (mut accept, mut cancel, mut default) = (None, None, None);
         let mut keys = vec![];
         let above = |gap| Edges {
             top: exact(gap),
@@ -550,16 +548,6 @@ impl Dialog {
                     accept
                 };
             }
-            Answer::Wait => {
-                let style = column().pad(above(8.));
-                let holder = tree.add(card, style, None).unwrap();
-                progress = Some(add(
-                    &mut tree,
-                    holder,
-                    Style::default().least(0., exact(10.)),
-                    Spoken(Progress::new(prompt.title)),
-                ));
-            }
             Answer::Notice | Answer::Page { .. } => {}
         }
         let room = Room {
@@ -570,6 +558,7 @@ impl Dialog {
         };
         tree.arrange(room, m);
         let mut dialog = Self {
+            ink_cache: Default::default(),
             choice,
             messages,
             tree,
@@ -584,7 +573,6 @@ impl Dialog {
             default,
             keys,
             focus: default,
-            progress,
             room,
             sizing,
             wants_max: max_word.is_some(),
@@ -668,5 +656,4 @@ pub use keys::tab;
 pub enum Outcome {
     Accept,
     Cancel,
-    Done,
 }

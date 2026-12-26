@@ -151,9 +151,7 @@ impl Audit<'_> {
         }
         let mut checks = Checks::new(self.room.scale, self.room.flow);
         checks.dialog(&d, self.setter, m.text);
-        checks
-            .lines
-            .extend(audit::audit(tag, &d.tree, self.skin, m, self.room.flow));
+        checks.tree(tag, &d.tree, self.skin, m, self.room.flow);
         self.check(tag, checks.lines);
     }
     fn dialogs(&self, d: &Data) {
@@ -428,4 +426,66 @@ fn dialogs_every_catalog_design_light_scale_and_text() {
 #[test]
 fn twenty_power_states_every_catalog_design_light_scale_and_text() {
     matrix(|a, d| a.power(d))
+}
+
+#[test]
+fn ledger_settings_boolean_faces() {
+    use car_ui::controls::{check::Check, switch::Switch};
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Dark, Design::Soft, None));
+    let mut data = populated();
+    for locale in ["en", "ar"] {
+        let flow = Flow::of(locale);
+        let setter = Typesetter::new(
+            &drawing,
+            locale,
+            if flow == Flow::LeftToRight {
+                Reading::LeftToRight
+            } else {
+                Reading::RightToLeft
+            },
+        );
+        let clock = Clock::new(Motion::Nothing);
+        let a = Audit {
+            locale,
+            setter: &setter,
+            skin: &skin,
+            clock: &clock,
+            room: Room {
+                width: 1000,
+                height: 618,
+                scale: 1.,
+                flow,
+            },
+        };
+        let hero = Hero::read(locale, &data, data.now);
+        let mut seen = std::collections::HashSet::new();
+        for name in SECTIONS {
+            data.section = name.into();
+            let shell = a.layout(false).build(&data, &hero, &NoPlug);
+            for &(key, id) in &shell.nodes.named {
+                let check = shell.tree.get::<Spoken<Check>>(id).is_some();
+                let switch = shell.tree.get::<Spoken<Switch>>(id).is_some();
+                if !(check || switch) {
+                    continue;
+                }
+                let boxed = key == STAY
+                    || key.starts_with("setting.notify_")
+                    || key.starts_with("setting.recover_");
+                assert_eq!((check, switch), (boxed, !boxed), "{locale} {key}");
+                seen.insert(key);
+            }
+        }
+        for key in [
+            STAY,
+            "setting.__startup",
+            "setting.notify_result",
+            "setting.recover_timeout",
+            "setting.show_tray",
+            "setting.notifications",
+            "homes.suggest.switch",
+        ] {
+            assert!(seen.contains(key), "{locale} {key} {seen:?}");
+        }
+    }
 }

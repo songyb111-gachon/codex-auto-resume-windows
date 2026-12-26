@@ -10,9 +10,7 @@ pub struct SystemCodex {
 
 impl SystemCodex {
     fn turns(&self, home: &str) -> Turns {
-        let mut turns = Turns::new(home, Arc::new(PolicyOs));
-        turns.chains = self.chains.clone();
-        turns
+        Turns::new(home, Arc::new(PolicyOs)).with_chains(self.chains.clone())
     }
 
     fn reader(&self, home: &str) -> Result<LocalSource, Raised> {

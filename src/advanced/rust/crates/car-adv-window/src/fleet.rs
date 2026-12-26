@@ -241,8 +241,10 @@ pub const OVERVIEW: PageSpec = PageSpec {
 };
 impl Page for Overview {
     fn build(&mut self, v: &mut View<'_>) {
+        self.warm.shared = crate::lists::shared(v);
         let c = &mut self.warm.c;
         c.locale = v.locale.into();
+        c.preference = preference(v.data);
         if let Some(flag) = v.plug.shared_flag("feed") {
             self.warm.feed = flag;
         }
@@ -250,6 +252,14 @@ impl Page for Overview {
             c.words = v.plug.catalog().unwrap_or_default()
         }
         v.plug.adopt_catalog(v.locale, &c.words);
+        // A hidden extension leaves no gutter below the Overview grid.
+        // Keep the host mounted for the next snapshot or fleet reply.
+        if self.feed.is_none()
+            && !(self.on && self.fleet.is_some())
+            && let Some(root) = v.tree.holder(v.host)
+        {
+            v.tree.set_style(root, column(0.));
+        }
         if c.words.is_empty() {
             return;
         }
@@ -268,6 +278,7 @@ impl Page for Overview {
                 if matches!(msg, Message::Shown) || self.revision != d.snapshot_revision =>
             {
                 self.revision = d.snapshot_revision;
+                self.warm.counts(out);
                 let badge = status(d);
                 if self.warm.c.words.is_empty()
                     || self.warm.c.list.is_empty()
@@ -288,7 +299,7 @@ impl Page for Overview {
                     self.on = enabled;
                     out.push(Effect::Rebuild)
                 }
-                if enabled && !self.reading && d.now >= self.next {
+                if enabled && !self.reading && due(d.now, self.next, 60.) {
                     self.reading = true;
                     self.next = d.now + 60.;
                     if let Effect::Call(_, request, work) =

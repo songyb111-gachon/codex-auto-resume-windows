@@ -386,3 +386,72 @@ fn opening_and_pill_drive_the_mounted_light_only_when_motion_is_allowed() {
         assert!(s.shell.day_band().is_none());
     }
 }
+
+/// DaySixPressSourceTests: on a special day the sixth press is the day's own, and it moves only where something may.
+#[test]
+fn the_sixth_press_of_a_day_moves_only_where_motion_may_and_never_in_high_contrast() {
+    use crate::plug::NoPlug;
+    use car_platform::ui::Colour;
+    use car_ui::theme::{Day, Design, SystemColours, Theme};
+    let drawing = Drawing::new().unwrap();
+    let c = Colour::rgb;
+    let contrast = Appearance::Contrast(SystemColours {
+        window: c(0, 0, 0),
+        window_text: c(255, 255, 255),
+        window_frame: c(255, 255, 255),
+        control: c(0, 0, 0),
+        grey_text: c(63, 242, 63),
+        highlight: c(26, 235, 255),
+        highlight_text: c(0, 0, 0),
+    });
+    for (appearance, motion, moves) in [
+        (Appearance::Light, Motion::All, true),
+        (Appearance::Dark, Motion::All, true),
+        (Appearance::Light, Motion::Nothing, false),
+        (contrast, Motion::All, false),
+        (contrast, Motion::Nothing, false),
+    ] {
+        let day = Some(Day::NewYear);
+        let mut surface = Surface {
+            book: Book::default(),
+            egg_day: day,
+            locale: "en",
+            plug: &NoPlug,
+            skin: Skin::new(&drawing, Theme::new(appearance, Design::Soft, day)),
+            setter: Typesetter::new(&drawing, "en", Reading::LeftToRight),
+            room: Room {
+                width: 1000,
+                height: 618,
+                flow: Flow::LeftToRight,
+                scale: 1.,
+            },
+            commands: Default::default(),
+        };
+        let mut data = Data::new();
+        data.complete(Read::Dashboard, crate::data::tests::golden("dashboard"), 0);
+        let hero = Hero::read("en", &data, 0.);
+        let clock = Rc::new(Clock::new(motion));
+        let mut s = Scene {
+            providers: Default::default(),
+            shell: surface.build(&data, &clock, &hero),
+            clock,
+            hero,
+            router: Router::default(),
+        };
+        let shows = |s: &Scene| {
+            let all = s.shell.tree.rect(s.shell.tree.root());
+            car_ui::days::damage(&s.clock, 1., all, || 0.).is_some()
+        };
+        let mut a = Arrival::new(1);
+        for press in 1..=6 {
+            assert!(!shows(&s), "before press {press}");
+            s.clock.tick(Duration::from_millis(press * 300));
+            a.press(&mut s, &surface, &mut data);
+        }
+        assert_eq!(shows(&s), moves, "{appearance:?} {motion:?}");
+        let begin = 1800 + if moves { DELAY } else { 0 };
+        let line = word("en", "status.aside_egg_new_year");
+        assert!(!line.is_empty());
+        assert_eq!(a.aside, Some((begin, line)), "said either way");
+    }
+}

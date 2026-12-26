@@ -93,21 +93,7 @@ pub fn tended(capability: &str) -> bool {
         || capability == "account_auto_switch"
 }
 
-/// `SENDING`: the points whose answer, if not a restriction, leads to a send of the record it was given, and which
-/// argument the record is.
-pub fn sending(point: Point) -> Option<usize> {
-    match point {
-        Point::Gates => Some(1),
-        Point::Text
-        | Point::Sender
-        | Point::Schedule
-        | Point::Outcome
-        | Point::Delivery
-        | Point::Unloaded
-        | Point::Admission => Some(0),
-        _ => None,
-    }
-}
+pub use crate::registry::sending;
 
 /// `VOUCHED_BY`: the points whose answer carries the send a VERIFIED_RESET at known_failure was answered for.
 pub fn vouched_by(point: Point) -> bool {

@@ -239,7 +239,17 @@ impl Lines {
 }
 
 pub(crate) fn uninstall(plan: &Spawn, out: &mut Output<'_>) -> i32 {
-    pass(plan, Wait::Window, out, &mut launch).unwrap_or(crate::NOT_STARTED)
+    uninstall_with(plan, out, &mut launch)
+}
+fn uninstall_with(plan: &Spawn, out: &mut Output<'_>, start: &mut Launch<'_>) -> i32 {
+    match pass(plan, Wait::Window, out, start) {
+        Ok(code) => code,
+        Err(SpawnError::Os(error)) => {
+            out.line(&crate::lines::windows(&error));
+            crate::NOT_STARTED
+        }
+        Err(SpawnError::Timeout) => crate::NOT_STARTED,
+    }
 }
 
 fn pass(
@@ -269,6 +279,34 @@ pub(crate) fn install(folder: &Path, args: &[String], out: &mut Output<'_>) -> i
     install_with(folder, args, out, &home(), &mut launch)
 }
 
+// The answer belongs to this setup until a live installer takes it.
+// The root's persistent ownership marker is independent of this token.
+struct Claim<'a> {
+    home: &'a Path,
+    token: String,
+}
+impl<'a> Claim<'a> {
+    fn from_answer(home: &'a Path, env: &Environment) -> Option<Self> {
+        let value = |name: &str| env.iter().find(|(k, _)| k == name)?.1.to_str();
+        let said = Path::new(value(CLAIMS[0])?);
+        if !crate::look::ordinary(home, false)
+            || home.canonicalize().ok()? != said.canonicalize().ok()?
+        {
+            return None;
+        }
+        Some(Self {
+            home,
+            token: value(CLAIMS[2])?.to_owned(),
+        })
+    }
+}
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        if !self.token.is_empty() {
+            let _ = setup::return_claim(self.home, &self.token);
+        }
+    }
+}
 fn install_with(
     folder: &Path,
     args: &[String],
@@ -282,6 +320,15 @@ fn install_with(
             "This setup program stops here: the archive it carries has no Install.cmd.",
         );
     }
+    let spawn = match Spawn::install_cmd(folder, args) {
+        Ok(spawn) => spawn,
+        Err(e) => {
+            return out.stop(
+                NOT_STARTED,
+                &format!("This setup program stops here: Install.cmd could not be started ({e})."),
+            );
+        }
+    };
     let mut env = environment(std::env::vars_os(), out.window());
     if let Err(refusal) = asked(folder, args, &mut env, installed, start) {
         for line in refusal {
@@ -289,6 +336,7 @@ fn install_with(
         }
         return 1;
     }
+    let mut claim = Claim::from_answer(installed, &env);
     if setup::closing() {
         return NOT_STARTED;
     }
@@ -297,14 +345,17 @@ fn install_with(
     } else {
         Wait::Silent
     };
-    let result = Spawn::install_cmd(folder, args)
-        .map_err(SpawnError::Os)
-        .and_then(|spawn| {
-            let cmd = spawn
-                .with_env(env)
-                .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-            pass(&cmd, wait, out, start)
-        });
+    let cmd = spawn
+        .with_env(env)
+        .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
+    let result = pass(&cmd, wait, out, start);
+    if matches!(
+        result,
+        Ok(STILL_RUNNING | crate::HANDED_OVER) | Err(SpawnError::Timeout)
+    ) && let Some(c) = &mut claim
+    {
+        c.token.clear();
+    }
     match result {
         Ok(code) => code,
         Err(SpawnError::Os(e)) => out.stop(

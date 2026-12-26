@@ -153,7 +153,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn(label, table[KEY], "the unticked sentence names the box")
 
     def test_the_key_is_in_the_generated_page_keys_and_every_translation_basis(self):
-        generated = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "statement_gen.rs").read_text(encoding="utf-8")
+        generated = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-policy" / "src" / "statement_gen.rs").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'"%s"' % re.escape(KEY), generated)), 1)
         english = self.tables()["en"]
         import hashlib

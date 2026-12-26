@@ -19,6 +19,42 @@ impl Measure for Font {
     }
 }
 #[test]
+fn modal_tracking_leaves_the_host_free_to_deliver_and_close() {
+    use std::sync::mpsc;
+    let (tx, rx) = mpsc::channel();
+    let (ring, bell) = mpsc::channel();
+    let limit = Duration::from_secs(5);
+    let menu = Native::start(
+        move |_| rx.recv_timeout(limit).ok(),
+        move || ring.send(()).unwrap(),
+    )
+    .unwrap();
+    assert!(menu.poll().is_none());
+    tx.send(2).unwrap();
+    bell.recv_timeout(limit).unwrap();
+    assert_eq!(menu.poll(), Some(Some(2)));
+}
+#[test]
+fn mnemonic_cancels_the_previous_hover() {
+    let rows = decode(
+        r#"[{"text":"How","enabled":true,"items":[{"text":"One","enabled":true,"id":1}]},{"text":"Postpone","enabled":true,"items":[{"text":"Two","enabled":true,"id":2}]}]"#,
+    );
+    let clock = Clock::new(Motion::Nothing);
+    let plan = menu::layout(list(&rows), 1., "en", &Font, None);
+    let mut m = menu::control(list(&rows), "Title", &Font, 1.);
+    m.show(&clock, false);
+    let (nodes, _) = access::menu(&plan, "Title", "Press", (0, 0), m.current(), None);
+    let p = nodes[1].at;
+    route(&mut m, &plan, &clock, Input::Move((p.x + 2, p.y + 2)));
+    assert_eq!(
+        route(&mut m, &plan, &clock, Input::Letter('p')),
+        Reply::Child(1)
+    );
+    clock.tick(Duration::from_secs(1));
+    m.rested(&clock);
+    assert_eq!(m.child(), Some(1));
+}
+#[test]
 fn accessible_hits_follow_the_drawn_rows_and_actions() {
     let rows = decode(
         r#"[{"text":"Status","enabled":false,"id":0},null,{"text":"A & B","enabled":true,"checked":true,"id":9},{"text":"More","enabled":true,"items":[{"text":"Menu","enabled":true,"id":10}]}]"#,
@@ -96,4 +132,57 @@ fn both_menu_paths_take_the_same_snapshot_and_commands() {
     );
     assert_eq!(menu::action(5, false), Some(Wire::DisarmPower));
     assert_eq!(menu::action(6, false), None);
+}
+
+#[test]
+fn ledger_menu_lifecycle() {
+    let icon = crate::stage::icon();
+    let c = &icon.content;
+    let entries = menu::items(&c.snapshot, &c.catalog, 0., true, true);
+    let clock = Clock::new(Motion::All);
+    let mut m = MenuWindow::open(entries, c, (900, 670), false, &clock).unwrap();
+    let frame = |m: &MenuWindow| m.pages[0].layer.frames.borrow().last().unwrap().1;
+    assert_eq!(frame(&m), 0);
+    clock.tick(Duration::from_millis(160));
+    m.pages[0]
+        .layer
+        .events
+        .borrow_mut()
+        .push_back(Input::Key(0x28));
+    m.tick(&clock).unwrap();
+    assert_eq!(frame(&m), 255);
+    assert!(m.pages[0].layer.focus.get().is_some());
+    m.pages[0]
+        .layer
+        .events
+        .borrow_mut()
+        .extend([Input::Key(13), Input::Key(13)]);
+    m.tick(&clock).unwrap();
+    assert_eq!(m.take(), Some(Outcome::Chosen(1)));
+    assert!(!m.visible() && !m.done() && m.pages[0].layer.closing.get());
+    clock.tick(Duration::from_millis(240));
+    m.tick(&clock).unwrap();
+    assert!(m.done() && m.take().is_none());
+}
+#[test]
+fn ledger_menu_english_fallback() {
+    let catalog = crate::stage::catalog("en");
+    for power in ["sleep", "hibernate", "shut_down", ""] {
+        for enabled in [true, false] {
+            let mut status = decode(r#"{"waiting":1,"running":2}"#);
+            set(&mut status, "enabled", enabled);
+            set(
+                &mut status,
+                "power_armed",
+                crate::wire::object([("action", power.into())]),
+            );
+            let labels = |words: &Value| {
+                menu::items(&status, words, 0., true, true)
+                    .into_iter()
+                    .skip(1)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(labels(&Value::Null), labels(&catalog));
+        }
+    }
 }

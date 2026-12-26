@@ -15,6 +15,7 @@ mod fleet;
 mod frame;
 mod input;
 mod keep_on;
+mod kept;
 mod meter;
 mod model;
 mod remote;
@@ -25,28 +26,52 @@ mod switch;
 mod usage;
 mod wrap;
 use car_machine::json::Map;
+mod chat;
+mod chat_page;
+mod compose;
+mod editor;
+mod examples;
+mod find;
+mod follow;
 mod options;
 mod page;
+mod power_tasks;
+mod resets;
 mod rules;
+mod scenes;
+mod schedule;
+mod work;
+
+mod joined;
+mod lists;
+mod runs;
 #[cfg(test)]
 mod tests;
+mod watch;
+#[cfg(test)]
+mod work_tests;
 
 #[derive(Default)]
 pub struct Advanced {
+    lists: lists::Lists,
     capability: RefCell<Option<String>>,
     chat: RefCell<Option<String>>,
     words: RefCell<model::Catalog>,
+    kept: kept::Kept,
     early: RefCell<Option<Map>>,
     asked: std::cell::Cell<bool>,
     feed: std::rc::Rc<std::cell::Cell<bool>>,
     holding: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
-const PAGES: &[PageSpec] = &[PageSpec {
-    name: "advanced",
-    tab: "page.nav",
-    create: page::create,
-}];
+const PAGES: &[PageSpec] = &[
+    PageSpec {
+        name: "advanced",
+        tab: "page.nav",
+        create: page::create,
+    },
+    chat_page::PAGE,
+];
 
 fn thread_id(s: &str) -> bool {
     s.len() == 36
@@ -59,25 +84,81 @@ fn thread_id(s: &str) -> bool {
         })
 }
 impl WindowPlug for Advanced {
+    fn split_page(&self, page: &str) -> bool {
+        page == "advanced"
+    }
     fn render_state(&self, name: &str) -> bool {
-        name == "advanced"
+        matches!(name, "advanced" | "chat")
+    }
+    /// Chat's room while no listing has said yet whether it shows.
+    fn held_tabs(&self) -> &[PageSpec] {
+        if self.lists.shared.borrow().known {
+            &[]
+        } else {
+            &PAGES[1..]
+        }
+    }
+    fn adopt_listing(&self, result: &Map) {
+        let mut state = self.lists.shared.borrow_mut();
+        state.adopt("advanced-list", result, &car_window::data::Data::default());
+    }
+    fn hero(&self, h: &mut car_window::hero::Hero) {
+        chat::hero(&self.lists.shared.borrow(), h)
     }
     fn pages(&self) -> &[PageSpec] {
-        PAGES
+        if chat::armed(&self.lists.shared.borrow().c) {
+            PAGES
+        } else {
+            &PAGES[..1]
+        }
     }
     fn adopt_catalog(&self, locale: &str, words: &Map) {
         if !words.is_empty() {
             let mut c = self.words.borrow_mut();
             c.locale = locale.into();
             c.words.clone_from(words);
+            let mut state = self.lists.shared.borrow_mut();
+            state.c.locale = locale.into();
+            state.c.words.clone_from(words);
         }
     }
     fn catalog(&self) -> Option<Map> {
         let c = self.words.borrow();
         (!c.words.is_empty()).then(|| c.words.clone())
     }
+    fn opens(&self, root: &std::path::Path) {
+        self.kept.opens(root)
+    }
+    fn kept_catalog(&self, locale: &str) -> Option<Map> {
+        self.kept.read(locale)
+    }
+    fn keep_catalog(&self, locale: &str, words: &Map) {
+        self.kept.write(locale, words)
+    }
+    fn forget_catalog(&self) {
+        self.words.borrow_mut().words.clear();
+        self.lists.shared.borrow_mut().c.words.clear();
+    }
     fn snapshot(&self, data: Option<&car_surface::wire::Dashboard>) {
-        self.applied(data)
+        self.applied(data);
+        self.lists.snapshot(data);
+    }
+    fn page_state(&self) -> Option<std::rc::Rc<dyn std::any::Any>> {
+        Some(self.lists.shared.clone())
+    }
+    fn list_ext(&self, list: car_window::plug::ListKind) -> Option<&dyn car_window::plug::ListExt> {
+        Some(self.lists.extension(list))
+    }
+    fn timeline_line(&self, row: &car_surface::wire::PendingRow, line: &mut String) {
+        let m = row.record().to_row();
+        if model::get(m, "code") == "withdraw" && model::get(m, "reason") == "channel_not_taken" {
+            let word = self.words.borrow().w("timeline.channel_not_taken");
+            *line = if word.is_empty() {
+                "Taken back: Codex did not take the continuation in time. It is sent the ordinary way once nothing ran.".into()
+            } else {
+                word
+            };
+        }
     }
     fn shared_flag(&self, key: &str) -> Option<std::rc::Rc<std::cell::Cell<bool>>> {
         match key {
@@ -111,6 +192,13 @@ impl WindowPlug for Advanced {
         Some(status::PROOF)
     }
     fn tab_text(&self, key: &str) -> Option<String> {
+        if key == "page.chat.nav" {
+            return Some(
+                car_window::display::text(&self.words.borrow().words, key)
+                    .unwrap_or("Chat")
+                    .into(),
+            );
+        }
         (key == "page.nav").then(|| {
             car_window::display::text(&self.words.borrow().words, key)
                 .unwrap_or("Advanced features")
@@ -200,5 +288,21 @@ mod arguments {
         };
         assert_eq!((again.page, again.focus), (req.page, req.focus));
         assert!(parse(vec!["--unknown".into()]).is_err());
+        // The setup window's entries are the same in this edition: its program is the one Apps and a handover start.
+        for (line, code) in [
+            (vec!["--uninstall", "script"], 31),
+            (vec!["--uninstall-from", "home", "10"], 31),
+            (vec!["--uninstall"], 31),
+            (vec!["--setup-progress", "another"], 32),
+        ] {
+            let line: Vec<_> = line.into_iter().map(String::from).collect();
+            let ended = car_window::start::first(
+                &line,
+                |s, r| plug.argument(s, r),
+                |_| 31,
+                |kind| if kind == "another" { 32 } else { 0 },
+            );
+            assert_eq!(ended.err(), Some(code), "{line:?}");
+        }
     }
 }

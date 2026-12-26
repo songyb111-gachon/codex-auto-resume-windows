@@ -52,8 +52,10 @@ STANDARD = {
     "car-ui": {"car-brand", "car-platform", "car-words"},
     # W4a uses machine JSON, catalog words and the shared Windows drawing stack, below car-window.
     "car-installer": {"car-brand", "car-machine", "car-platform", "car-ui", "car-words"},
-    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words.
-    "car-window": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
+    # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
+    # car-installer's.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface
@@ -87,12 +89,27 @@ STANDARD = {
                     "car-words"},
 }
 # Exact direct edges. Only the composition crate takes the full set of standard libraries.
-# car-ui is no library of theirs: the advanced programs open no window of their own yet, and it would link Direct2D.
+# Only the edition window needs car-ui and Direct2D.
 LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
-ADVANCED_RANK = {"car-adv-machine": 1, "car-adv": 8, "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9}
+ADVANCED_RANK = {
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6, "car-adv": 8,
+    "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
+}
 ADVANCED = {
-    "car-adv": set(LIBS) | {"car-adv-machine"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
+                             "car-adv-codex", "car-adv-courier", "car-adv-hook"},
     "car-adv-machine": {"car-machine"},
+    "car-adv-hook": {"car-adv-machine", "car-codex", "car-machine", "car-platform", "car-policy"},
+    "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                     "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
+                     "car-surface"},
+    "car-adv-courier": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                        "car-config", "car-machine", "car-platform", "car-words"},
+    "car-adv-store": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-config", "car-machine",
+                     "car-platform", "car-policy", "car-store"},
+    "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
+    "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
+                       "car-platform", "car-policy", "car-words"},
     # The edition window reads the bridge. No edge into the edition engine.
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.
@@ -266,8 +283,10 @@ def check_graph(root: Path, members: set[str], expected: dict[str, set[str]]) ->
             if name in expected and name not in {"car-adv", "car-adv-host", "car-adv-bin"}:
                 deps = {dep["name"] for dep in package["dependencies"]
                         if not (name == "car-adv-window" and dep["kind"] == "build" and dep["name"] == "serde_json")}
-                if deps != expected[name]:
-                    fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(expected[name])}")
+                # The graph above records workspace edges. The store, Codex and the courier also open SQLite directly.
+                declared = expected[name] | ({"rusqlite"} if name in {"car-adv-store", "car-adv-codex", "car-adv-courier"} else set())
+                if deps != declared:
+                    fail(f"{name}: declared dependencies {sorted(deps)}, expected {sorted(declared)}")
         # the standard crates reached by path must have exactly the standard edges
         for name in named - set(expected):
             if name not in STANDARD:

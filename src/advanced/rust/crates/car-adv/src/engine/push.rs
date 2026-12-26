@@ -21,6 +21,7 @@ use car_policy::plug::{Errand, Guards, HookFailed, Point, View};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::courier::outbox;
+use crate::courier::scoped::CourierScoped;
 use crate::state::scoped::Scoped;
 use crate::state::sql;
 use crate::vocabulary::{CourierChannel, CourierEvent};

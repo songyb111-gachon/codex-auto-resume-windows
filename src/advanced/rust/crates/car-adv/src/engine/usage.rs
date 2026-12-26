@@ -515,7 +515,7 @@ fn family_of_spend(spend: &Row) -> Family {
 /// seconds; None where neither is kept or the saved accounts cannot be read (any raise of the reference's is None). The
 /// product's [`World::switched`]: the saved accounts of `paths.home` with the product's own host.
 pub fn switched_at(paths: &Paths) -> Option<f64> {
-    switched_in(&crate::state::seam::accounts::live_profiles(
+    switched_in(&crate::codex::live_profiles::live_profiles(
         std::path::Path::new(&paths.home),
     ))
 }

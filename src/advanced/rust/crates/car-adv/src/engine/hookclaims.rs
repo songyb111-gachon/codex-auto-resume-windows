@@ -17,7 +17,7 @@
 //! only and quiet hours from the settings file and the policy keys (`policy`: nothing is written, the hook passes), and, on
 //! core's record of the interruption where there is one, its consent and budget gates.
 //!
-//! SEAT S7.3c. `held` and `spent_on` are moved here from `state/seam/hooks.rs` (which re-exports them); the administrator's
+//! SEAT S7.3c. `held` and `spent_on` are shared with the ledger in `state/seam/hooks.rs`; the administrator's
 //! policy keys are the seam [`World::managed`] (`control/policy.managed_policy`, read from the registry by car-control's host).
 //! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait of S7.2a and is not here; what it calls is
 //! [`blocked_at`] and `hookplugin::follow`.
@@ -43,17 +43,17 @@ use rusqlite::Connection;
 
 use crate::ledger::{ceiling_reached, held_by_records};
 use crate::registry::{CORE_COOLDOWN_SECONDS, CORE_DAILY_CAP, Registry};
-use crate::state::errors::{Error, Result};
+use crate::state::errors::Result;
 use crate::state::records::own_paced;
 use crate::state::schema::ATTACHED;
 use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, py, spend, sql};
 use crate::vocabulary::{ArmingState, HookOutcome};
 
-pub const CAPABILITY: &str = "stop_hook_continuation";
+pub use crate::state::seam::hooks::HOOK_CAPABILITY as CAPABILITY;
 pub const DAY: f64 = 86400.0;
 /// How long a block holds core back from the same interruption: core's own spacing between two claims on one conversation.
-pub const HOLD_SECONDS: f64 = 900.0;
+pub use crate::state::seam::hooks::HOLD_SECONDS;
 /// How long the hook waits for the claim's lock before it passes.
 pub const BUSY_SECONDS: f64 = 0.5;
 pub const CORE_FILE: &str = "state.sqlite";
@@ -103,54 +103,7 @@ fn replaced() -> Option<Rc<Replaced>> {
     REPLACED.with(|held| held.borrow().clone())
 }
 
-/// `held(connection, schema, interruption_id, now)`: P11, inside core's claim with this edition's file attached as `schema`:
-/// whether the hook blocked the turn of `interruption_id` within HOLD_SECONDS - then core's claim of it is held, whatever the
-/// capability's state.
-pub fn held(
-    connection: &Connection,
-    schema: &str,
-    interruption_id: &Value,
-    now: f64,
-) -> Result<bool> {
-    let row = sql::first(
-        connection,
-        &format!("SELECT at FROM {schema}.hook_claims WHERE interruption_id=? AND outcome=?"),
-        &[
-            interruption_id.clone(),
-            py::word(HookOutcome::Blocked.as_str()),
-        ],
-    )?;
-    Ok(match row {
-        None => false,
-        Some(values) => match py::as_f64(&values[0]) {
-            Some(at) => (0.0..HOLD_SECONDS).contains(&(now - at)),
-            None if matches!(values[0], Value::Null) => {
-                return Err(Error::type_error(
-                    "unsupported operand type(s) for -: 'float' and 'NoneType'",
-                ));
-            }
-            None => return Err(Error::type_error("unsupported operand type(s) for -")),
-        },
-    })
-}
-
-/// `spent_on(connection, schema, thread_id, now)`: (the hook's continuations in `thread_id` in the last day, when the latest
-/// was or None): what the caps on one conversation count of it, beside core's claims and this edition's records.
-pub fn spent_on(
-    connection: &Connection,
-    schema: &str,
-    thread_id: &Value,
-    now: f64,
-) -> Result<(i64, Value)> {
-    let row = sql::first(
-        connection,
-        &format!("SELECT count(*), max(at) FROM {schema}.spend WHERE capability=? AND thread_id=? AND at>?"),
-        &[py::word(CAPABILITY), thread_id.clone(), sql::float(now - DAY)],
-    )?
-    .unwrap_or_default();
-    let count = row.first().and_then(py::small).unwrap_or(0);
-    Ok((count, row.get(1).cloned().unwrap_or(Value::Null)))
-}
+pub use crate::state::seam::hooks::{held, spent_on};
 
 fn readable(path: &Path) -> bool {
     path.is_file()

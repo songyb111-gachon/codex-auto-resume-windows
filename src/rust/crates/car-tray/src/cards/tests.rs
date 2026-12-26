@@ -19,6 +19,28 @@ fn slot(id: i32, key: &str, sticky: bool) -> Slot<()> {
     Slot::new((), (336, 180), &notice(id, key, sticky), 0., false, 6000.)
 }
 #[test]
+fn queued_click_survives_replacement_or_overflow_once() {
+    for key in ["a", "d"] {
+        let mut slots = vec![
+            slot(3, "c", false),
+            slot(2, "b", false),
+            slot(1, "a", false),
+        ];
+        admit(&mut slots, slot(4, key, false), 50.);
+        let old = slots.iter_mut().find(|s| s.id == Some(1.into())).unwrap();
+        assert!(old.motion.is_final);
+        assert!(old.take_click(51.));
+        assert!(!old.take_click(52.));
+        assert!(
+            slots
+                .iter()
+                .find(|s| s.id == Some(4.into()))
+                .unwrap()
+                .living()
+        );
+    }
+}
+#[test]
 fn a_failed_replacement_leaves_the_previous_card_live() {
     let mut slots = vec![slot(1, "a", true), slot(2, "b", false)];
     restack(&mut slots, screen(), 0., 0.);
@@ -152,4 +174,74 @@ fn three_live_cards_retarget_the_slide_on_a_smaller_monitor() {
     assert!(cards[0].motion.place(1000.).unwrap()[0] < 0);
     assert_eq!(second.scale(2.), 1.5);
     assert_eq!(screen().scale(2.), 2.);
+}
+#[test]
+fn each_notice_in_a_burst_gets_a_frame() {
+    #[derive(Default)]
+    struct Burst(Vec<Slot<()>>, Vec<Action>);
+    impl Surfaces for Burst {
+        fn start(&mut self, _: &Value) {}
+        fn snapshot(&mut self, _: &Value, _: &Value) {}
+        fn settings(&mut self, _: &Value) {}
+        fn strings(&mut self, _: &Value) {}
+        fn close(&mut self) {}
+        fn notice(&mut self, v: &Value) {
+            admit(
+                &mut self.0,
+                Slot::new((), (300, 100), v, 0., true, 6000.),
+                0.,
+            );
+            restack(&mut self.0, screen(), 0., 0.);
+        }
+        fn paint_cards(&mut self) {
+            visit(
+                &mut self.0,
+                |s| {
+                    assert!(s.motion.place(0.).is_some());
+                    s.seen = s.motion.frame(0.).unwrap().alpha >= 1.;
+                    Ok(())
+                },
+                |a| self.1.push(a),
+            );
+        }
+    }
+    let mut burst = Burst::default();
+    for id in 1..=4 {
+        deliver(
+            &object([
+                ("kind", "notice".into()),
+                (
+                    "notice",
+                    object([("id", id.into()), ("key", id.to_string().into())]),
+                ),
+            ]),
+            &mut burst,
+        );
+    }
+    burst.paint_cards();
+    assert_eq!(
+        burst.1,
+        (1..=4)
+            .map(|id| Action::NoticeComplete {
+                id: id.into(),
+                shown: true
+            })
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn ledger_focus_deadline() {
+    let ms = Duration::from_millis;
+    let mut f = Follow::default();
+    f.shown(Some(1), ms(0));
+    f.shown(Some(2), ms(200));
+    f.shown(None, ms(300));
+    assert_eq!(f.poll(ms(500), || panic!(), |_, _| panic!()), Some(ms(200)));
+    let mut seen = vec![];
+    assert_eq!(f.poll(ms(700), || Some(3), |a, b| seen.push((a, b))), None);
+    assert_eq!(seen, [(1, 3)]);
+    assert_eq!(f.poll(ms(800), || panic!(), |_, _| panic!()), None);
+    f.shown(Some(4), ms(900));
+    assert_eq!(f.poll(ms(1400), || None, |_, _| panic!()), None);
 }

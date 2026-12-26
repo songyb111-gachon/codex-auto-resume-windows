@@ -88,7 +88,20 @@ impl Widget for Menu {
         if self.uses_native(hc) {
             return;
         }
-        w.skin.card(p, r);
+        if self.tray {
+            w.skin.body(
+                p,
+                r,
+                Body {
+                    corner: Corner::Card,
+                    fill: c(Token::Card),
+                    edge: c(Token::Line),
+                    depth: None,
+                },
+            );
+        } else {
+            w.skin.card(p, r);
+        }
         for (i, (item, row)) in self.items.iter().zip(self.rows(r, s)).enumerate() {
             if item.is_rule() {
                 let inset = exact(PAD, s);

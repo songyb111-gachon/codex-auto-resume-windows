@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 car-brand = { path = "../car-brand" }
+car-installer = { path = "../car-installer" }
 car-machine = { path = "../car-machine" }
 car-platform = { path = "../car-platform", features = ["ui"] }
 car-surface = { path = "../car-surface" }

@@ -40,7 +40,7 @@ pub struct Checks {
     pub lines: Vec<String>,
     dpi: Dpi,
     rtl: bool,
-    limited: bool,
+    pub(super) limited: bool,
 }
 fn intersects(a: Pixels, b: Pixels) -> bool {
     let both = a.common(b);
@@ -152,9 +152,16 @@ impl Checks {
             "first tab inset",
         );
         self.require(
-            v.tabs
-                .windows(2)
-                .all(|pair| self.end(pair[0]) <= self.along(pair[1])),
+            v.tabs.windows(2).all(|pair| {
+                let [a, b] = [pair[0], pair[1]];
+                if a.y == b.y {
+                    self.end(a) <= self.along(b)
+                } else {
+                    b.y >= a.bottom()
+                        && b.bottom() <= v.row.bottom()
+                        && (self.along(b) - self.along(v.hero) - inset).abs() <= 1
+                }
+            }),
             "tab reading order",
         );
         let Some(pill) = v.pill else {

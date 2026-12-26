@@ -297,6 +297,7 @@ impl Menu {
         if !self.open || !self.items.get(i).is_some_and(Item::usable) {
             return Reply::Pass;
         }
+        self.hover = None;
         self.current = Some(i);
         if !self.items[i].children.is_empty() {
             self.child = Some(i);
@@ -519,6 +520,7 @@ pub fn place(
     position(area, size, sides, y, flow)
 }
 mod draw;
+pub mod field;
 mod native;
 #[cfg(test)]
 mod tests;

@@ -368,3 +368,119 @@ fn update_supplies_the_look_before_another_poll_without_replacing_the_editors() 
         assert!(std::mem::take(&mut book.look_changed));
     }
 }
+
+#[test]
+fn ledger_page_editor_returns_only_to_the_asked_field() {
+    use car_ui::edit::{Action, Editor, Field, Kind, TextField};
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let room = Room {
+        width: 600,
+        height: 450,
+        scale: 1.,
+        flow: Flow::LeftToRight,
+    };
+    let mut editor = Editor::new(Field::new(Kind::Line, ""));
+    editor.load("abc");
+    let mut tree = Tree::new(Style::default(), Some(Box::new(editor.clone())));
+    let id = tree.root();
+    let other = tree
+        .add(id, Style::default(), Some(Box::new(editor)))
+        .unwrap();
+    let mut v = View {
+        tree: &mut tree,
+        host: id,
+        nodes: &mut Nodes::default(),
+        data: &Data::default(),
+        locale: "en",
+        theme: &Theme::new(Appearance::Light, Design::Soft, None),
+        clock: &Clock::new(Motion::Nothing),
+        room,
+        measure: measure(&setter, room),
+        plug: &Plug,
+    };
+    for mouse in [None, Some(car_platform::ui::Point::new(10., 12.))] {
+        let event = Event::Menu(mouse);
+        assert_eq!(v.edit_menu(id, &event), car_ui::edit::Reply::Menu);
+        assert_eq!(v.nodes.menu_request.take().unwrap().0, id);
+        for target in [other, id] {
+            v.nodes.menu_choice = Some((id, Action::All));
+            assert_eq!(
+                v.edit_menu(target, &event),
+                if target == id {
+                    car_ui::edit::Reply::Taken
+                } else {
+                    car_ui::edit::Reply::Menu
+                }
+            );
+        }
+        assert_eq!(v.tree.get::<Editor>(id).unwrap().selection().range(), 0..3);
+        assert!(
+            v.tree
+                .get::<Editor>(other)
+                .unwrap()
+                .selection()
+                .range()
+                .is_empty()
+        );
+    }
+}
+
+/// UiFaults: what a page fails at ends there. What it had asked for by then is done, and the pages beside it go on.
+#[test]
+fn a_page_that_fails_leaves_the_rest_of_the_window_alive() {
+    use crate::faults::{self, tests::Home};
+    struct Fails;
+    impl Page for Fails {
+        fn build(&mut self, _: &mut View<'_>) {
+            panic!("built")
+        }
+        fn update(&mut self, _: &mut View<'_>) {
+            panic!("updated")
+        }
+        fn receive(&mut self, _: Message, _: &Data, out: &mut Vec<Effect>) {
+            out.push(Effect::Enabled(true));
+            panic!("received")
+        }
+    }
+    struct Lives;
+    impl Page for Lives {
+        fn build(&mut self, _: &mut View<'_>) {}
+        fn receive(&mut self, _: Message, _: &Data, out: &mut Vec<Effect>) {
+            out.push(Effect::Show("history"));
+        }
+    }
+    let home = Home::new();
+    faults::watch();
+    faults::follow(&home.0);
+    let spec = |name, create| PageSpec {
+        name,
+        tab: "",
+        create,
+    };
+    let mut book = Book::default();
+    let mut data = crate::actions::tests::data("overview");
+    book.page(spec("fails", || Box::new(Fails)));
+    book.page(spec("lives", || Box::new(Lives)));
+    book.deliver("fails", Message::Tick, &data);
+    book.deliver("lives", Message::Tick, &data);
+    book.flush(&mut data, 0);
+    assert_eq!(data.enabled, Some(true));
+    assert_eq!(data.page, "history");
+    // A whole window with a page that cannot even be built: its header and its tabs stand all the same.
+    crate::actions::tests::matrix(false, |layout, _, _| {
+        let mut book = Book::default();
+        book.pages.insert("overview", Box::new(Fails));
+        let data = crate::actions::tests::data("overview");
+        let hero = crate::hero::Hero::read("en", &data, data.now);
+        let shell = layout.mount(&data, &hero, &crate::plug::NoPlug, &mut book);
+        assert_eq!(shell.tabs.len(), 6);
+        assert!(shell.tree.pixels(shell.tabs[5]).w > 0);
+    });
+    let written = home.written();
+    let said: Vec<_> = written
+        .lines()
+        .filter(|line| !line.starts_with("the window") && !line.starts_with(' '))
+        .collect();
+    assert_eq!(said, ["received", "built"]);
+}

@@ -558,3 +558,35 @@ fn sweep(p: &Paint<'_, '_>, i: &Value, ms: u64) {
         b.fill_circle(point(covered), unit * 3.4, ink.at(opacity));
     }
 }
+
+#[test]
+fn ledger_held_switch_reaches_its_target_now() {
+    let theme = Theme::new(
+        car_ui::theme::Appearance::Dark,
+        car_ui::theme::Design::Soft,
+        None,
+    );
+    for motion in [Motion::All, Motion::OnceOnly, Motion::Nothing] {
+        let clock = Clock::new(motion);
+        let mut state = MotionState::default();
+        let mut plan = Plan {
+            scale: 1.,
+            rtl: false,
+            size: [60, 40],
+            card: [0, 0, 60, 40],
+            targets: vec![],
+            items: vec![decode(r#"{"kind":"switch","checked":false,"target":"s"}"#)],
+        };
+        let ui = Interaction::default();
+        state.follow(&clock, &plan, &ui, &theme);
+        set(&mut plan.items[0], "checked", true);
+        state.follow(&clock, &plan, &ui, &theme);
+        assert_eq!(state.moving(&clock), motion == Motion::All);
+        assert_eq!(
+            state.switches[0].1.value(&clock),
+            if motion == Motion::All { 0. } else { 1. }
+        );
+        clock.tick(TRANSITION);
+        assert_eq!(state.switches[0].1.value(&clock), 1.);
+    }
+}

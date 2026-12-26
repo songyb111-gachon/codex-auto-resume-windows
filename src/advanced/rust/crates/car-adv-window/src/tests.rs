@@ -294,6 +294,7 @@ fn option_refusal_leaves_the_accepted_choice() {
     l.insert("capabilities".into(), vec![Value::from(row.clone())].into());
     f.c.adopt(l);
     let mut out = vec![];
+    crate::work_tests::draw(&mut f, &Data::default());
     f.choose("choice.0", None, &mut out);
     assert_eq!(
         one(out, "advanced-option", true),
@@ -388,6 +389,7 @@ fn saved_first_then_current_and_delete_stops_on_first_refusal() {
         map(r#"{"done":true,"button":true,"restart":"ask","busy":["hold"]}"#),
     );
     assert!(send(&mut f, Message::Press("restart.now")).is_empty());
+    crate::work_tests::draw(&mut f, &Data::default());
     for key in ["profile.0", "profile.1", "accounts.delete"] {
         send(&mut f, Message::Press(key));
     }
@@ -612,4 +614,64 @@ fn refused_courier_save_reads_only_the_channel_status_and_leaves_empty_boxes() {
         "{}"
     );
     assert!(f.fields.edits.is_empty());
+}
+
+#[test]
+fn regression_hidden_channel_drops_its_credentials() {
+    use car_ui::edit::Kind;
+    for lost in [
+        "off",
+        "missing",
+        "failed",
+        "hidden",
+        "advanced-disarm",
+        "advanced-disarm-all",
+    ] {
+        let mut f = special("push_notices");
+        reply(&mut f, "advanced-watch-log", Map::new());
+        reply(
+            &mut f,
+            "advanced-courier",
+            map(r#"{"done":true,"channels":[{"channel":"telegram"},{"channel":"webhook"}]}"#),
+        );
+        for key in [
+            "telegram.token",
+            "webhook.url",
+            "webhook.token",
+            "email.password",
+            "ntfy.url",
+        ] {
+            let e = f.fields.field(key, "", Kind::Password, 512, "example");
+            f.fields.edits.insert(key, e);
+        }
+        f.courier.code = Some("example".into());
+        if lost == "hidden" {
+            f.hidden()
+        } else if lost.starts_with("advanced-") {
+            f.act(lost, f.c.capability(), &mut vec![]);
+            reply(&mut f, lost, map(r#"{"done":true}"#));
+        } else if lost == "off" {
+            f.refresh(&mut vec![]);
+            reply(
+                &mut f,
+                "advanced-list",
+                map(r#"{"done":true,"capabilities":[{"id":"push_notices","state":"off"}]}"#),
+            );
+        } else {
+            f.card_read("advanced-courier", Map::new(), &mut vec![]);
+            reply(
+                &mut f,
+                "advanced-courier",
+                if lost == "missing" {
+                    map(r#"{"done":true,"channels":[]}"#)
+                } else {
+                    Map::new()
+                },
+            );
+        }
+        assert!(
+            f.fields.edits.is_empty() && f.courier.code.is_none(),
+            "{lost}"
+        );
+    }
 }

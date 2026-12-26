@@ -9,6 +9,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use car_machine::json::{self, Map, Value};
+// The watcher's loop holds its state connection, so the cache every check here takes off is SQLite's own count.
+use car_store::memprobe::page_caches as held;
 
 use crate::common;
 use crate::meter::{self, Bounded, Found, Seeded, asked, plant, wanted};
@@ -438,15 +440,15 @@ impl Run<'_> {
             return;
         }
         let began = Instant::now();
-        let found = meter::check(name, self.rounds, self.bounded, &|| 0, act);
+        let found = meter::check(name, self.rounds, self.bounded, &held, act);
         self.tell(&found);
         // Its fault: the replies of this action are never handed back.
         plant(NEVER_FREED);
         let few = PLANTED.min(self.rounds / 2);
-        let mut found = meter::check(name, few, self.bounded, &|| 0, act);
+        let mut found = meter::check(name, few, self.bounded, &held, act);
         if !found.named("car_core::abi") {
             // Something let go between two readings hid it: as many rounds as the action itself is judged by.
-            found = meter::check(name, self.rounds, self.bounded, &|| 0, act);
+            found = meter::check(name, self.rounds, self.bounded, &held, act);
         }
         plant("");
         if !found.named("car_core::abi") {
@@ -477,6 +479,8 @@ pub fn said(command: &str, argument: serde_json::Value) -> serde_json::Value {
 /// The whole check of one edition's watcher. `more` are the edition's own commands; `ready` sets the edition up once
 /// the watcher has had its first tick.
 pub fn all(edition: &str, more: &[Command], bounded: &Bounded, ready: &dyn Fn()) {
+    // The advanced edition attaches a file of its own to the state's connection.
+    meter::capped(1 + i64::from(edition == "advanced"));
     let scratch = common::scratch(
         &format!("repeat-{edition}"),
         Some(r#"{"show_tray": true, "notifications": false, "notification_card": false}"#),
@@ -607,7 +611,7 @@ fn mixed(
             }
         }
     };
-    let found = meter::check("host-mixed", rounds, run.bounded, &|| 0, &mut round);
+    let found = meter::check("host-mixed", rounds, run.bounded, &held, &mut round);
     run.tell(&found);
     println!("    {:.1} s", began.elapsed().as_secs_f64());
 }
@@ -643,10 +647,10 @@ impl Run<'_> {
             assert!(watcher.ended(), "the watcher ends");
             watcher.join();
         };
-        let found = meter::check("host-watcher-cycle", 3, self.bounded, &|| 0, &mut cycle);
+        let found = meter::check("host-watcher-cycle", 3, self.bounded, &held, &mut cycle);
         self.tell(&found);
         plant("watcher.start");
-        let found = meter::check("host-watcher-cycle", 2, self.bounded, &|| 0, &mut cycle);
+        let found = meter::check("host-watcher-cycle", 2, self.bounded, &held, &mut cycle);
         plant("");
         if !found.named("planted_leak") {
             self.wrong.push(format!(

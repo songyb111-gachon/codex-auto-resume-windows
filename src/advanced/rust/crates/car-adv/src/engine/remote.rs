@@ -10,7 +10,6 @@
 
 #![allow(clippy::result_unit_err)]
 
-use std::path::Path;
 use std::sync::Arc;
 
 use car_config::Paths;
@@ -18,88 +17,12 @@ use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+pub use crate::courier::remote::{
+    API, API_ACTION_CODES, API_ACTIONS, API_CODES, API_LAN, DEFAULT_PORT, GAVE_UP_WORD, HOUR,
+    PORT_RANGE, RESIDENT, RESTARTS, START_WORD, STARTING, TELEGRAM, TELEGRAM_CODES,
+    TELEGRAM_CONTINUE, TELEGRAM_CONTINUE_CODES, setup_time, starts, stopped,
+};
 use crate::state::sql::string;
-
-pub const API: &str = "local_api";
-pub const API_ACTIONS: &str = "local_api_actions";
-pub const API_LAN: &str = "local_api_lan";
-pub const TELEGRAM: &str = "telegram_remote";
-pub const TELEGRAM_CONTINUE: &str = "telegram_continue";
-pub const RESIDENT: [&str; 2] = [API, TELEGRAM];
-pub const DEFAULT_PORT: i64 = 47615;
-pub const PORT_RANGE: (i64, i64) = (1024, 65535);
-/// Starts after the first in one hour, at most.
-pub const RESTARTS: usize = 3;
-pub const HOUR: f64 = 3600.0;
-/// Seconds a start is given to take its mutex before another is tried.
-pub const STARTING: f64 = 30.0;
-pub const START_WORD: &str = "resident_started";
-pub const GAVE_UP_WORD: &str = "gave_up";
-pub const API_CODES: [&str; 7] = [
-    START_WORD,
-    GAVE_UP_WORD,
-    "started",
-    "stopped",
-    "port_taken",
-    "locked",
-    "unreadable",
-];
-pub const API_ACTION_CODES: [&str; 3] = ["paused", "cancelled", "list_again"];
-pub const TELEGRAM_CODES: [&str; 11] = [
-    START_WORD,
-    GAVE_UP_WORD,
-    "started",
-    "stopped",
-    "status",
-    "listed",
-    "cancelled",
-    "paused",
-    "list_again",
-    "ignored",
-    "unreadable",
-];
-pub const TELEGRAM_CONTINUE_CODES: [&str; 2] = ["continued", "pause_lifted"];
-
-/// `setup_time(paths)`: when setup last ran for this installation (its runtime.json's time), as a whole second.
-pub fn setup_time(paths: &Paths) -> Option<i64> {
-    let modified = std::fs::metadata(Path::new(&paths.home).join("runtime.json"))
-        .ok()?
-        .modified()
-        .ok()?;
-    let seconds = match modified.duration_since(std::time::UNIX_EPOCH) {
-        Ok(since) => since.as_secs_f64(),
-        Err(before) => -before.duration().as_secs_f64(),
-    };
-    Some(seconds.trunc() as i64)
-}
-
-/// `starts(journal_times, now, since)`: when a resident was started in the last hour (and since `since`), oldest first.
-pub fn starts(
-    journal_times: &dyn Fn(&str, &str, f64) -> Vec<f64>,
-    now: f64,
-    since: Option<i64>,
-) -> Vec<f64> {
-    let floor = match since {
-        None => now - HOUR,
-        Some(since) => (now - HOUR).max(since as f64),
-    };
-    let mut found: Vec<f64> = RESIDENT
-        .iter()
-        .flat_map(|capability| journal_times(capability, START_WORD, floor))
-        .filter(|at| 0.0 <= now - at && now - at < HOUR && *at >= floor)
-        .collect();
-    found.sort_by(f64::total_cmp);
-    found
-}
-
-/// `stopped(journal_times, now, since)`: started as often as an hour allows - the card's `stopped`.
-pub fn stopped(
-    journal_times: &dyn Fn(&str, &str, f64) -> Vec<f64>,
-    now: f64,
-    since: Option<i64>,
-) -> bool {
-    starts(journal_times, now, since).len() > RESTARTS
-}
 
 /// Whether a resident answers its mutex (`courier/resident.running`), and how one is started (`launch.start(paths,
 /// "--serve")`): the seams a test fills.

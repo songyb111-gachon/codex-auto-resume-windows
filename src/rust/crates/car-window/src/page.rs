@@ -2,6 +2,7 @@
 use crate::{
     bridge::{Answer, Call},
     data::{Data, Read},
+    faults::guard,
     header::Shell,
     pages::PageSpec,
     plug::WindowPlug,
@@ -30,8 +31,11 @@ use std::{
     collections::{HashMap, VecDeque},
     time::Duration,
 };
+mod edition;
 mod fact;
+mod install;
 pub use fact::Fact;
+pub use install::{Ended, Setup};
 pub(crate) fn choice(part: car_ui::list::providers::Part) -> Option<usize> {
     if let car_ui::list::providers::Part::Choice(i) = part {
         Some(i)
@@ -48,16 +52,14 @@ pub enum Ask {
 pub enum ResultOf {
     Dialog(Outcome, Option<bool>),
     Windows(Picked),
+    Setup(Ended),
     Unavailable,
 }
 pub enum Message {
     Press(Key),
     Input(Event, Option<Key>),
-    Access(
-        Key,
-        car_ui::access::Act,
-        Option<car_ui::list::providers::Part>,
-    ),
+    Access(Key, car_ui::access::Act),
+    Virtual(Key, car_ui::access::Act, car_ui::list::providers::Part),
     Reply(Key, Answer),
     Answered(Key, ResultOf),
     Tool(Key, car_machine::json::Value),
@@ -70,18 +72,26 @@ pub enum Work {
     Card,
     Read,
 }
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Installation {
+    #[default]
     Idle,
     Finished,
     Running,
 }
-pub enum Finish {
-    HandedOver,
-    OpenDashboard,
+pub enum VersionFact {
+    Installing,
+    Restore,
+    Installed(String),
 }
 pub enum Effect {
-    Finish(Finish),
+    Version(VersionFact),
+    Demo(Box<crate::data::Demo>),
+    DemoTick,
+    /// The new version's Dashboard is open, or on its way: this one closes.
+    Close,
+    /// Run in the setup window, over this one. `Answered` says how it ended.
+    Setup(Key, Setup),
     Tool(Key, car_machine::json::Value),
     Ask(Key, Ask),
     Call(Key, Call, Work),
@@ -92,7 +102,7 @@ pub enum Effect {
     Enabled(bool),
     /// Re-read just the status, or the settings after saving or restoring.
     Status,
-    Settings,
+    Settings(Vec<car_machine::json::Value>),
     /// An edit has moved mouse handling to the page, until release or Uncaptured.
     Capture(bool),
     Starting,
@@ -109,10 +119,11 @@ pub struct DialogAction {
     pub part: Option<car_ui::list::providers::Part>,
 }
 pub trait Page {
+    fn version(&mut self, _fact: VersionFact, _data: &Data) {}
     fn installation(&self) -> Installation {
         Installation::Idle
     }
-    fn dismiss_finish(&mut self) {}
+    fn hidden(&mut self) {}
     fn dialog_access(
         &mut self,
         _key: Key,
@@ -126,7 +137,13 @@ pub trait Page {
         self.receive(m, v.data, out)
     }
     fn build(&mut self, view: &mut View<'_>);
+    /// A list extension can request selection, but only the owning table
+    /// can update its selection, actions and details together.
+    fn take_selection(&mut self, _view: &View<'_>) -> Option<Message> {
+        None
+    }
     fn update(&mut self, _view: &mut View<'_>) {}
+    fn prepare_dialog(&mut self, _key: Key, _plug: &dyn WindowPlug) {}
     fn receive(&mut self, _message: Message, _data: &Data, _out: &mut Vec<Effect>) {}
     fn input(
         &mut self,
@@ -171,34 +188,8 @@ impl Page for Empty {
     fn build(&mut self, _: &mut View<'_>) {}
 }
 
-#[derive(Default)]
-pub struct Nodes {
-    pub owner: isize,
-    pub origin: Option<(i32, i32)>,
-    pub named: Vec<(Key, NodeId)>,
-    pub buttons: Vec<NodeId>,
-    pub stops: Vec<NodeId>,
-    pub focused: Option<NodeId>,
-    pub tips: HashMap<NodeId, Tip>,
-    pub scroll: Option<NodeId>,
-    pub extension: Option<NodeId>,
-    pub hover: Option<(NodeId, car_platform::ui::Point)>,
-}
-impl Nodes {
-    pub fn key(&self, id: NodeId) -> Option<Key> {
-        self.named.iter().find(|(_, node)| *node == id).map(|p| p.0)
-    }
-    pub fn id(&self, key: &str) -> Option<NodeId> {
-        self.named
-            .iter()
-            .find(|(name, _)| *name == key)
-            .map(|p| p.1)
-    }
-    pub fn name(&mut self, key: Key, id: NodeId) {
-        self.named.retain(|(k, n)| *k != key && *n != id);
-        self.named.push((key, id))
-    }
-}
+mod nodes;
+pub use nodes::Nodes;
 pub struct View<'a> {
     pub tree: &'a mut Tree,
     pub host: NodeId,
@@ -212,6 +203,33 @@ pub struct View<'a> {
     pub plug: &'a dyn WindowPlug,
 }
 impl View<'_> {
+    /// First pass asks the host to track outside the tree borrow. On return,
+    /// commit through the same page logic as typing, including policy checks.
+    pub fn edit_menu(&mut self, id: NodeId, event: &Event) -> car_ui::edit::Reply {
+        use car_ui::{
+            edit::{Action, Reply},
+            menu::field::{self, FieldMenu},
+        };
+        let Event::Menu(mouse) = event else {
+            return Reply::Pass;
+        };
+        if let Some((target, action)) = self.nodes.menu_choice.take() {
+            if target == id {
+                field::apply(self.tree, id, action, self.nodes.owner);
+                if !matches!(action, Action::All | Action::Copy)
+                    || self.tree.get::<car_ui::edit::Editor>(id).is_some()
+                {
+                    return Reply::Taken;
+                }
+            }
+        } else if let Some(menu) =
+            FieldMenu::from_tree(self.tree, id, *mouse, self.room, self.nodes.owner)
+        {
+            self.nodes.menu_request = Some((id, menu));
+        }
+        // A request or selection alone must not schedule a numeric write.
+        Reply::Menu
+    }
     pub fn button(&mut self, parent: NodeId, key: Key, text: &str, weight: Weight) -> NodeId {
         let id = self
             .tree
@@ -272,13 +290,19 @@ pub struct Book {
     effects: VecDeque<(Key, Effect)>,
     pub dialogs: VecDeque<(Key, Key, Ask)>,
     pub focus: Option<Key>,
+    pub(crate) reopen_focus: Option<String>,
     pub rebuild: bool,
     pub(crate) look_changed: bool,
     pub(crate) deferred_note: bool,
-    pub(crate) finished: Option<Finish>,
+    pub(crate) close: bool,
+    pub(crate) setup: Option<(Key, Key, Setup)>,
+    /// What the setup window over this one is at, and whether it is to close its finished page.
+    pub(crate) shown: Installation,
+    pub(crate) dismissed: bool,
     pub capture: Option<bool>,
     drag: Option<Key>,
     worker_busy: bool,
+    edition: edition::Edition,
 }
 impl Book {
     pub fn page(&mut self, spec: PageSpec) -> &mut dyn Page {
@@ -289,14 +313,24 @@ impl Book {
     }
     pub fn mount(&mut self, spec: PageSpec, v: &mut View<'_>) {
         self.drag = None;
-        self.current = Some(spec.name);
+        let newly_exposed =
+            self.current == Some("overview") && spec.name == "overview" && self.extension.is_none();
+        if let Some(old) = self.current.replace(spec.name)
+            && old != spec.name
+            && let Some(page) = self.pages.get_mut(old)
+        {
+            page.hidden();
+        }
         self.owners.clear();
         let page = self.page(spec);
-        page.build(v);
-        page.update(v);
+        guard(|| {
+            page.build(v);
+            page.update(v);
+        });
         use crate::plug::ListKind;
         let extra = match spec.name {
-            "overview" => v.plug.overview_cards(),
+            "overview" if self.tabs_ready() => v.plug.overview_cards(),
+            "diagnostics" if self.tabs_ready() => v.plug.diagnostics_cards(),
             "pending" => v.plug.list_ext(ListKind::Pending).and_then(|e| e.parts()),
             "history" => v.plug.list_ext(ListKind::History).and_then(|e| e.parts()),
             _ => None,
@@ -306,14 +340,21 @@ impl Book {
             v.host = host;
             let from = v.nodes.named.len();
             let p = self.page(e);
-            p.build(v);
-            p.update(v);
+            guard(|| p.build(v));
+            guard(|| self.update_extension(e.name, v));
+            if spec.name == "overview" {
+                edition::place_facts(v);
+            }
             for &(key, _) in &v.nodes.named[from..] {
                 self.owners.insert(key, e.name);
             }
             v.host = original;
             (e.name, host)
         });
+        if newly_exposed && let Some((name, _)) = self.extension {
+            self.deliver(name, Message::Shown, v.data);
+        }
+        self.warm(v);
         self.focus = self
             .focus
             .filter(|name| v.nodes.id(name).is_some())
@@ -348,33 +389,38 @@ impl Book {
     pub fn dirty(&self) -> bool {
         self.pages.values().any(|p| p.dirty())
     }
+    /// The window that is up says it best; around it, the page that asked for it does.
     pub(crate) fn installation(&self) -> Installation {
+        if self.shown != Installation::Idle {
+            return self.shown;
+        }
         self.pages
             .values()
             .map(|p| p.installation())
             .max()
-            .unwrap_or(Installation::Idle)
+            .unwrap_or_default()
     }
     pub(crate) fn dismiss_finish(&mut self) {
-        for p in self
-            .pages
-            .values_mut()
-            .filter(|p| p.installation() == Installation::Finished)
-        {
-            p.dismiss_finish()
-        }
+        self.dismissed = self.shown == Installation::Finished
     }
     pub fn note(&self) -> bool {
         self.deferred_note || self.pages.values().any(|p| p.reopen_note())
     }
+    fn update_extension(&mut self, key: Key, v: &mut View<'_>) {
+        if let Some(selection) = self.pages.get_mut(key).unwrap().take_selection(v) {
+            self.perform(selection, v);
+            self.pages.get_mut(self.current.unwrap()).unwrap().update(v);
+        }
+        self.pages.get_mut(key).unwrap().update(v);
+    }
     pub fn update(&mut self, v: &mut View<'_>) {
         if let Some(p) = self.current.and_then(|name| self.pages.get_mut(name)) {
-            p.update(v)
+            guard(|| p.update(v));
         }
         if let Some((key, host)) = self.extension {
             let original = v.host;
             v.host = host;
-            self.pages.get_mut(key).unwrap().update(v);
+            guard(|| self.update_extension(key, v));
             v.host = original;
         }
     }
@@ -409,6 +455,14 @@ impl Book {
             .get_mut(page)
             .is_some_and(|p| p.dialog_access(key, s, r))
     }
+    /// A reply may belong to a page that is no longer mounted.
+    pub(crate) fn next_dialog(&mut self, plug: &dyn WindowPlug) -> Option<(Key, Key, Ask)> {
+        let (owner, key, ask) = self.dialogs.pop_front()?;
+        if let Some(page) = self.pages.get_mut(owner) {
+            page.prepare_dialog(key, plug);
+        }
+        Some((owner, key, ask))
+    }
     pub fn dialog(
         &mut self,
         page: Key,
@@ -419,7 +473,7 @@ impl Book {
     ) {
         let mut effects = vec![];
         if let Some(p) = self.pages.get_mut(page) {
-            p.dialog(key, session, event, d, &mut effects)
+            guard(|| p.dialog(key, session, event, d, &mut effects));
         }
         self.effects.extend(effects.into_iter().map(|e| (page, e)));
     }
@@ -461,7 +515,9 @@ impl Book {
         used
     }
     pub fn perform(&mut self, m: Message, v: &mut View<'_>) {
-        let Message::Access(key, ..) = &m else { return };
+        let (Message::Access(key, _) | Message::Virtual(key, ..)) = &m else {
+            return;
+        };
         let Some(owner) = self.owners.get(key).copied().or(self.current) else {
             return;
         };
@@ -481,13 +537,16 @@ impl Book {
     }
     pub fn send(&mut self, m: Message, d: &Data) {
         if matches!(m, Message::Tick) {
+            if d.demo.is_some() {
+                self.effects.push_back(("diagnostics", Effect::DemoTick));
+            }
             let mut hidden: Vec<_> = self
                 .pages
                 .iter()
                 .filter_map(|(&k, p)| {
                     (Some(k) != self.current
                         && self.extension.is_none_or(|(e, _)| e != k)
-                        && p.working())
+                        && (p.working() || self.edition.tick(k)))
                     .then_some(k)
                 })
                 .collect();
@@ -496,7 +555,10 @@ impl Book {
                 self.deliver(k, Message::Tick, d)
             }
         }
-        if let Message::Press(key) | Message::Access(key, _, _) | Message::Input(_, Some(key)) = &m
+        if let Message::Press(key)
+        | Message::Access(key, _)
+        | Message::Virtual(key, ..)
+        | Message::Input(_, Some(key)) = &m
             && let Some(owner) = self.owners.get(key)
         {
             self.deliver(owner, m, d);
@@ -516,24 +578,9 @@ impl Book {
     pub fn deliver(&mut self, k: Key, m: Message, d: &Data) {
         if let Some(p) = self.pages.get_mut(k) {
             let mut out = Vec::new();
-            p.receive(m, d, &mut out);
+            // What it asked for before it failed is done all the same.
+            guard(|| p.receive(m, d, &mut out));
             self.effects.extend(out.into_iter().map(|e| (k, e)));
-        }
-    }
-    pub fn reply(&mut self, id: u64, a: Answer, d: &mut Data) {
-        if let Some(p) = self.pending.remove(&id) {
-            let work = p.work;
-            if work != Work::Read {
-                d.busy.change(work == Work::Card, false)
-            }
-            if p.update
-                && let Ok(car_surface::wire::Reply::Ok(m)) = &a
-                && let Some(car_machine::json::Value::Object(settings)) = m.get("settings")
-            {
-                d.observed = Some(settings.clone());
-                self.look_changed = true;
-            }
-            self.deliver(p.page, Message::Reply(p.tag, a), d)
         }
     }
     fn set_capture(&mut self, owner: Key, on: bool) {
@@ -550,6 +597,25 @@ impl Book {
             let mounted =
                 self.current == Some(k) || self.extension.is_some_and(|(name, _)| name == k);
             match e {
+                Effect::Version(fact) => {
+                    if let Some(diagnostics) = self.pages.get_mut("diagnostics") {
+                        diagnostics.version(fact, d);
+                    }
+                }
+                Effect::Tool("demo", _) => self
+                    .effects
+                    .push_front((k, Effect::Call("demo", Call::read("demo"), Work::Action))),
+                Effect::Demo(mut demo) => {
+                    d.snapshot_revision += 1;
+                    demo.select = Some(d.snapshot_revision);
+                    d.demo = Some(*demo);
+                    self.effects.push_front((k, Effect::Show("pending")));
+                }
+                Effect::DemoTick => {
+                    if d.demo_tick() {
+                        self.effects.push_front((k, Effect::Show("history")));
+                    }
+                }
                 Effect::Tool(key, payload) => {
                     self.pages
                         .entry("tools")
@@ -557,29 +623,12 @@ impl Book {
                     self.deliver("tools", Message::Tool(key, payload), d);
                 }
                 Effect::Ask(key, q) => self.dialogs.push_back((k, key, q)),
-                Effect::Call(key, c, work) => {
-                    if self.pending.values().any(|p| p.page == k && p.tag == key)
-                        || (work == Work::Action && d.busy.waiting())
-                    {
-                        continue;
-                    }
-                    if work != Work::Read {
-                        d.busy.change(work == Work::Card, true)
-                    }
-                    self.next += 1;
-                    self.pending.insert(
-                        self.next,
-                        PendingCall {
-                            page: k,
-                            tag: key,
-                            work,
-                            update: c.command == "update",
-                        },
-                    );
-                    d.submit(Read::Page(self.next), c)
-                }
+                Effect::Call(key, c, work) => self.submit(k, key, c, work, d),
                 Effect::Status => d.ask(Read::Status),
-                Effect::Settings => d.ask(Read::Settings),
+                Effect::Settings(schema) => {
+                    d.schema = Some(schema);
+                    d.ask(Read::Settings)
+                }
                 Effect::Capture(on) if mounted => self.set_capture(k, on),
                 Effect::Enabled(value) => d.enabled = Some(value),
                 Effect::Starting => {
@@ -592,7 +641,8 @@ impl Book {
                     d.ask(Read::Status);
                 }
                 Effect::Refresh => d.f5(),
-                Effect::Finish(f) => self.finished = Some(f),
+                Effect::Close => self.close = true,
+                Effect::Setup(key, setup) => self.setup = Some((k, key, setup)),
                 Effect::Supplements => d.diagnostics(),
                 Effect::AfterChange => d.after_change(),
                 Effect::Section(section) => d.select_section(section),
@@ -618,65 +668,3 @@ pub fn measure(setter: &Typesetter, room: Room) -> Measuring<'_> {
 }
 #[cfg(test)]
 mod tests;
-
-impl Nodes {
-    pub fn point(&mut self, e: &Event, tree: &Tree, c: &Clock) {
-        use car_platform::ui::window::Pointer;
-        let next = match e {
-            Event::Pointer(Pointer::Moved(at)) => tree
-                .at(*at)
-                .filter(|id| self.tips.contains_key(id))
-                .map(|id| (id, *at)),
-            Event::Pointer(Pointer::Left | Pointer::Down { .. } | Pointer::Wheel { .. })
-            | Event::Focus(false) => None,
-            _ => return,
-        };
-        if next.map(|x| x.0) != self.hover.map(|x| x.0) {
-            if let Some((id, _)) = self.hover.take()
-                && let Some(t) = self.tips.get_mut(&id)
-            {
-                t.leave(c);
-            }
-            if let Some((id, _)) = next {
-                self.tips.get_mut(&id).unwrap().enter(c, car_ui::tip::DELAY)
-            }
-            self.hover = next;
-        }
-    }
-    pub fn deadline(&self, c: &Clock) -> Option<Duration> {
-        self.tips
-            .get(&self.hover?.0)?
-            .deadline()
-            .map(|d| d.saturating_sub(c.now()))
-    }
-    pub fn tooltip(
-        &mut self,
-        c: &Clock,
-        room: Room,
-        setter: &Typesetter,
-    ) -> Option<(&Tip, car_platform::ui::Rect)> {
-        use car_platform::ui::{Pixels, Rect};
-        let (id, at) = self.hover?;
-        let tip = self.tips.get_mut(&id)?;
-        tip.tick(c);
-        if !tip.is_open() {
-            return None;
-        }
-        let s = room.scale;
-        let p = tip.place(
-            &measure(setter, room),
-            Pixels::new(0, 0, room.width, room.height),
-            ((at.x * s) as i32, (at.y * s) as i32),
-            room.flow,
-        );
-        Some((
-            tip,
-            Rect::new(
-                p.x as f32 / s,
-                p.y as f32 / s,
-                p.w as f32 / s,
-                p.h as f32 / s,
-            ),
-        ))
-    }
-}

@@ -1,5 +1,7 @@
 //! HostSurfaces and TrayIcon.
 //! Neither the icon nor an individual view runs a second event loop.
+#[cfg(test)]
+use crate::stage::desktop;
 use crate::{
     icon::{self, Content, Icon, Input},
     menu,
@@ -11,7 +13,9 @@ use crate::{
     words,
 };
 use car_machine::{caught::catch, json::Value};
-use car_platform::ui::{Drawn, Pixels, desktop, tray::Message};
+#[cfg(not(test))]
+use car_platform::ui::desktop;
+use car_platform::ui::{Drawn, Pixels, tray::Message};
 use car_ui::{
     clock::{Clock, Motion},
     theme::Appearance,
@@ -27,13 +31,14 @@ pub enum Open {
 
 pub trait Popup {
     fn visible(&self) -> bool;
+    fn pending(&self) -> bool;
     fn attention(&self) -> bool;
     fn open(&mut self, why: Open, anchor: Option<Pixels>) -> Drawn<()>;
     fn hide(&mut self);
     fn strings(&mut self, c: &Content);
     fn snapshot(&mut self, view: &Value);
     fn settings(&mut self, settings: &Value);
-    fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration>;
+    fn tick(&mut self, clock: &Clock, icon: &Icon) -> Drawn<(Option<Duration>, bool)>;
     fn openings(&self) -> u64;
 }
 pub trait Cards {
@@ -58,8 +63,34 @@ struct Views {
     popup: Option<Box<dyn Popup>>,
     last: Option<Value>,
     broken: bool,
+    want_seen: bool,
 }
 impl Views {
+    fn acknowledge(&mut self, presented: bool) -> bool {
+        presented && std::mem::take(&mut self.want_seen)
+    }
+    fn frame(
+        &mut self,
+        tick: impl FnOnce(&mut dyn Popup) -> Drawn<(Option<Duration>, bool)>,
+    ) -> Result<(Option<Duration>, bool), ()> {
+        let Some(p) = self.popup.as_mut() else {
+            return Ok((None, false));
+        };
+        match catch(|| tick(&mut **p)) {
+            Ok(Ok((wait, painted))) => {
+                if !p.visible() && !p.pending() {
+                    self.want_seen = false;
+                }
+                Ok((wait, self.acknowledge(painted)))
+            }
+            _ => {
+                self.broken = true;
+                self.popup = None;
+                self.want_seen = false;
+                Err(())
+            }
+        }
+    }
     fn visible(&self) -> bool {
         self.popup.as_ref().is_some_and(|p| p.visible())
     }
@@ -69,6 +100,7 @@ impl Views {
             .is_some_and(|p| p.visible() && p.attention())
     }
     fn hide(&mut self) {
+        self.want_seen = false;
         if let Some(p) = &mut self.popup {
             p.hide()
         }
@@ -122,6 +154,7 @@ pub struct Host {
     epoch: Instant,
     tip: Option<Tip>,
     menu: Option<MenuWindow>,
+    native: Option<menu_window::Native>,
     paused: bool,
     menu_broken: bool,
     dark: Option<bool>,
@@ -129,6 +162,12 @@ pub struct Host {
     views: Views,
     cards: Option<Box<dyn Cards>>,
     icon: Option<Icon>,
+}
+fn dismiss_menu<M>(
+    old: &mut Option<M>,
+    finish: impl FnOnce(&mut M) -> Option<Outcome>,
+) -> Option<Outcome> {
+    old.take().as_mut().and_then(finish)
 }
 impl Host {
     pub fn new(actions: Actions) -> Self {
@@ -140,6 +179,7 @@ impl Host {
             epoch: Instant::now(),
             tip: None,
             menu: None,
+            native: None,
             paused: false,
             menu_broken: false,
             dark: None,
@@ -164,6 +204,8 @@ impl Host {
             }
             return;
         }
+        // Saver can change between the second tick and a click.
+        self.motion();
         let (Some(icon), Some(factory)) = (&mut self.icon, &self.factory) else {
             return;
         };
@@ -178,9 +220,13 @@ impl Host {
             self.actions
                 .log
                 .write("tray popup unavailable (RuntimeError)");
-        } else if why != Open::Double && icon.unseen() {
-            self.actions.post(Action::FailureSeen);
-            icon.refresh(self.views.attention())
+        } else if why != Open::Double {
+            self.views.want_seen = icon.unseen()
+                && self
+                    .views
+                    .popup
+                    .as_ref()
+                    .is_some_and(|p| p.visible() || p.pending());
         }
     }
     fn act(&mut self, id: u32) {
@@ -191,9 +237,15 @@ impl Host {
         }
     }
     fn menu(&mut self) {
+        self.native = None;
         self.tip = None;
+        if let Some(Outcome::Chosen(id)) = dismiss_menu(&mut self.menu, |m| {
+            let _ = catch(|| m.tick(&self.clock));
+            m.take()
+        }) {
+            self.act(id)
+        }
         self.views.hide();
-        self.menu = None;
         let Some(icon) = &self.icon else { return };
         let view = icon.shown();
         self.paused = words::paused(&view);
@@ -222,9 +274,7 @@ impl Host {
                 }
             }
         }
-        if let Some(id) = icon.tray.native(&menu_window::native(&entries), at) {
-            self.act(id)
-        }
+        self.native = menu_window::Native::open(&entries, at, None, &self.actions);
     }
     fn input(&mut self, input: Input) {
         match input {
@@ -232,7 +282,10 @@ impl Host {
             Input::Double => self.open(Open::Double),
             Input::Menu => self.menu(),
             Input::Tip(point) => {
-                if self.views.visible() || self.menu.as_ref().is_some_and(MenuWindow::visible) {
+                if self.native.is_some()
+                    || self.views.visible()
+                    || self.menu.as_ref().is_some_and(MenuWindow::visible)
+                {
                     return;
                 }
                 if let Some(icon) = &mut self.icon {
@@ -251,6 +304,7 @@ impl Host {
             }
             Input::Restart => {
                 self.tip = None;
+                self.native = None;
                 self.views.hide();
                 if let Some(icon) = &mut self.icon {
                     icon.add()
@@ -273,15 +327,22 @@ impl Host {
         }
     }
     fn messages(&mut self) {
+        if let Some(chosen) = self.native.as_ref().and_then(menu_window::Native::poll) {
+            self.native = None;
+            if let Some(id) = chosen {
+                self.act(id)
+            }
+        }
         let Some(icon) = &mut self.icon else { return };
         icon.built(self.views.attention());
         let messages = icon.tray.take();
         for message in messages {
+            let Some(icon) = &mut self.icon else { break };
+            let input = icon.message(message, self.views.attention());
             if matches!(message, Message::Timer(1) | Message::Session(_)) {
                 self.motion()
             }
-            let Some(icon) = &mut self.icon else { break };
-            if let Some(input) = icon.message(message, self.views.attention()) {
+            if let Some(input) = input {
                 self.input(input)
             }
         }
@@ -325,8 +386,18 @@ impl Host {
                     }
                 }
             }
-            if let Some(p) = &mut self.views.popup {
-                ask(p.tick(&self.clock, i))
+            match self.views.frame(|p| p.tick(&self.clock, i)) {
+                Ok((wait, seen)) => {
+                    ask(wait);
+                    if seen && i.unseen() {
+                        self.actions.post(Action::FailureSeen);
+                        i.refresh(self.views.attention());
+                    }
+                }
+                Err(()) => self
+                    .actions
+                    .log
+                    .write("tray popup unavailable (RuntimeError)"),
             }
             if let Some(c) = &mut self.cards {
                 ask(c.tick(&self.clock, i))
@@ -389,6 +460,12 @@ impl Surfaces for Host {
             }
         }
     }
+    fn paint_cards(&mut self) {
+        if let (Some(cards), Some(icon)) = (&mut self.cards, &self.icon) {
+            self.clock.tick(self.epoch.elapsed());
+            cards.tick(&self.clock, icon);
+        }
+    }
     fn notice(&mut self, notice: &Value) {
         if let (Some(c), Some(icon)) = (&mut self.cards, &self.icon) {
             c.show(notice, icon)
@@ -407,6 +484,7 @@ impl Surfaces for Host {
                 .write("notification card cleanup failed (RuntimeError)")
         }
         self.menu = None;
+        self.native = None;
         self.tip = None;
         if let Some(p) = self.views.popup.take()
             && catch(|| drop(p)).is_err()

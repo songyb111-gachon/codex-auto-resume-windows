@@ -1,11 +1,11 @@
-"""Write (or check) the advanced store's generated Rust file from a tag (seat S7.1a, car-adv `state/`).
+"""Write (or check) the advanced store's generated Rust file from a tag (seat S7.1a, car-adv-store `state/`).
 
     python -X utf8 tests/rustdiff/gen_advstore.py --write [--ref v0.6.26]
     python -X utf8 tests/rustdiff/gen_advstore.py --check [--ref v0.6.26]
 
 One file, read out of the tag's own `state/schema.py` in a process of its own (advref.run), never typed by hand:
 
-* `src/advanced/rust/crates/car-adv/src/state/schema_gen.rs` - every public constant of `state/schema.py` that is a
+* `src/advanced/rust/crates/car-adv-store/src/state/schema_gen.rs` - every public constant of `state/schema.py` that is a
   number, a word, a list of words or a table of columns: the CREATE statements and every upgrade step exactly as
   the tag builds them (the dumps compare `sqlite_master` text, so a statement is the tag's bytes or it is wrong).
 
@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
 
 from rustdiff import advref, reference  # noqa: E402
 
-STATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "state"
+STATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv-store" / "src" / "state"
 SCHEMA = STATE / "schema_gen.rs"
 
 READ = r'''

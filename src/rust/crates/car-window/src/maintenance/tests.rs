@@ -16,16 +16,6 @@ fn fake(job: Job) -> Receiver<Event> {
             "compatibility: refreshed 23\nupdate: available 1 2",
             "",
         )),
-        Job::Install {
-            version,
-            preview,
-            locale,
-        } => {
-            assert_eq!(version, "2");
-            assert_eq!(locale, "en");
-            assert!(!preview);
-            Event::Checked(Update::parse(0, "update: available 1 2", ""))
-        }
     };
     tx.send(event).unwrap();
     rx
@@ -65,6 +55,42 @@ impl Page {
         );
         out
     }
+}
+/// The update a person said yes to, as the shell is asked to run it.
+fn offered(p: &mut Page) -> crate::page::Setup {
+    p.send(Message::Press("action.check_updates"));
+    p.send(Message::Tick);
+    p.send(Message::Reply("live", golden("compatibility")));
+    assert!(p.send(answer("update", false)).len() == 1);
+    p.send(Message::Press("action.check_updates"));
+    p.send(Message::Tick);
+    p.send(Message::Reply("live", golden("compatibility")));
+    let mut out = p.send(answer("update", true));
+    let Some(Effect::Setup("install", setup)) = out.pop() else {
+        panic!()
+    };
+    assert!(out.is_empty());
+    setup
+}
+/// The window's worker ends as `code` and `said`, and the window closes.
+fn ended(p: &mut Page, code: i32, said: &str, dashboard: bool, taken: bool) -> Vec<Effect> {
+    let (tx, run) = mpsc::channel();
+    let result = Update::parse(code, said, "");
+    let code = result.ending();
+    tx.send(result).unwrap();
+    p.work.installing.as_mut().unwrap().run = run;
+    assert!(p.work.installing() && p.work.working() && p.work.busy());
+    let out = p.send(Message::Answered(
+        "install",
+        ResultOf::Setup(Ended {
+            code: Some(code),
+            dashboard,
+            taken,
+            ..Ended::default()
+        }),
+    ));
+    assert!(!p.work.installing());
+    out
 }
 fn answer(k: Key, yes: bool) -> Message {
     Message::Answered(
@@ -199,18 +225,28 @@ fn live_once_four_reads_then_offer_install_status_and_dashboard() {
         assert_eq!(call, Call::read(k));
     }
     assert!(p.send(live()).is_empty());
-    assert!(matches!(
-        &p.send(answer("update", true))[..],
-        [Effect::Ask("install-wait", _)]
-    ));
-    assert!(p.work.busy());
-    assert!(
-        p.send(Message::Answered("install-wait", ResultOf::Unavailable))
-            .is_empty()
+    let mut out = p.send(answer("update", true));
+    let Some(Effect::Setup("install", setup)) = out.pop() else {
+        panic!()
+    };
+    assert!(out.is_empty() && p.work.busy());
+    // An update, from the version here to the one the check found, which asks once more with what is new.
+    let flow = &setup.flow;
+    assert!(!flow.another && !flow.relay);
+    assert_eq!(flow.facts.version, "2");
+    assert_eq!(
+        flow.pages(),
+        [
+            car_installer::Page::Progress,
+            car_installer::Page::Notes,
+            car_installer::Page::Finish
+        ]
     );
     assert!(p.send(answer("update", true)).is_empty());
+    assert!(p.send(Message::Press("action.check_updates")).is_empty());
+    let out = ended(&mut p, 0, "update: available 1 2", false, false);
     assert!(
-        matches!(&p.send(Message::Tick)[..],[Effect::Call("installed",c,Work::Read)] if c==&Call::read("status"))
+        matches!(&out[..],[Effect::Call("installed",c,Work::Read)] if c==&Call::read("status"))
     );
     assert!(matches!(
         &p.send(Message::Reply("installed", golden("status")))[..],
@@ -341,135 +377,88 @@ fn last_line_and_exit_code_agree_or_fail_closed() {
     assert_eq!(answer::tail(&"a".repeat(401), "").len(), 400);
 }
 #[test]
-fn notes_are_readable_and_consumed_once() {
-    assert_eq!(notes::section("## v2.3\nwrong\n## v2 release\n\n- **One**\n  wrapped\n- [A](url) + \u{60}*\u{60}\n## v1\nold","2").unwrap(),
-        "v2 release\r\n\r\n• One wrapped\r\n• A + *");
-    let mut p = Page::new();
-    let (tx, rx) = mpsc::channel();
-    let (reply, got) = mpsc::channel();
-    p.work.worker = Some(rx);
-    tx.send(Event::Notes(None, reply)).unwrap();
-    assert!(matches!(
-        &p.send(Message::Tick)[..],
-        [Effect::Ask("notes", _)]
-    ));
-    assert!(matches!(
-        &p.send(answer("notes", true))[..],
-        [Effect::Ask("install-wait", _)]
-    ));
-    assert!(got.recv().unwrap());
-    assert!(p.send(answer("notes", true)).is_empty());
-    assert!(got.try_recv().is_err());
-    let mut bar = progress::Progress::default();
-    bar.line("Downloading v2");
-    for line in [
-        "progress: download 20/10",
-        "progress: download 0/0",
-        "progress: verify 1/1",
-    ] {
-        bar.line(line);
-        assert_eq!(bar.at, 0.1)
+fn each_ending_of_the_setup_window_has_its_card_and_its_next_step() {
+    fn opens(page: Option<&str>) -> bool {
+        assert_eq!(page, Some("diagnostics"));
+        true
     }
-    assert!(bar.line("progress: download 1/2"));
-    assert_eq!(bar.at, 0.175);
-    bar.line("Checking the installation");
-    bar.line("progress: check 2/2");
-    assert_eq!(bar.at, 0.99);
+    fn refuses(_: Option<&str>) -> bool {
+        false
+    }
+    let fact = |p: &Page, key: &str| {
+        let w = Words {
+            locale: "en",
+            data: &p.d,
+        };
+        assert_eq!(
+            p.work.fact.as_deref(),
+            Some(w.field(key, "version", "2").as_str())
+        );
+    };
+    for (code, line, dashboard, taken, card, closes) in [
+        // The setup program opened the new Dashboard, or this one does: this window, the old one's, closes.
+        (17, "handover 1 2 0", false, false, "installed", true),
+        (0, "available 1 2", true, false, "installed", true),
+        // Put off, or a setup program that did not finish: the window said how, the release is still there.
+        (16, "later 1 2", false, false, "available", false),
+        (17, "handover 1 2 19", false, false, "available", false),
+        (19, "available 1 2", false, false, "unavailable", false),
+        // Another installation asked for the finished page: it is answered, and nothing is opened here.
+        (0, "available 1 2", true, true, "installed", false),
+    ] {
+        let mut p = Page::new();
+        p.d.page = "diagnostics".into();
+        p.work.dashboard = Some(opens);
+        offered(&mut p);
+        fact(&p, "diag.update_installing");
+        let out = ended(&mut p, code, &format!("update: {line}"), dashboard, taken);
+        fact(&p, &format!("diag.update_{card}"));
+        assert_eq!(matches!(&out[..], [Effect::Close]), closes, "{line}");
+        assert!(closes || out.is_empty(), "{line}");
+        assert!(!p.work.busy());
+    }
+    // Installed, and the new Dashboard did not open: said here, with whether the watcher changed hands.
+    let mut p = Page::new();
+    p.work.dashboard = Some(refuses);
+    offered(&mut p);
+    let out = ended(&mut p, 0, "update: available 1 2", true, false);
+    assert!(matches!(
+        &out[..],
+        [Effect::Call("installed", _, Work::Read)]
+    ));
+    // The window gone before its run ended, and one that could not be shown.
+    for (answer, said) in [
+        (ResultOf::Setup(Ended::default()), 0),
+        (ResultOf::Unavailable, 1),
+    ] {
+        let mut p = Page::new();
+        offered(&mut p);
+        let out = p.send(Message::Answered("install", answer));
+        assert_eq!(out.len(), said);
+        assert!(!p.work.busy() && !p.work.installing());
+    }
+}
+/// The worker the shell hands the window runs this installation's bootstrap; there is none beside this test.
+#[test]
+fn the_windows_worker_runs_the_bootstrap_and_ends_on_its_code() {
+    let window = crate::bootstrap::tests::Window::answering(true);
+    let mut p = Page::new();
+    let setup = offered(&mut p);
+    assert_eq!((setup.work)(&window), car_installer::NOT_STARTED);
+    let result = p.work.installing.as_ref().unwrap().run.try_recv().unwrap();
+    assert_eq!(result.outcome, "incomplete");
+    assert!(window.heard().is_empty());
 }
 #[test]
-fn no_real_start_only_the_allowed_switches_environment_and_one_handover() {
-    use car_platform::spawn::Spawn;
+fn repair_is_the_installed_cores_own_setup() {
     let root = Path::new(r"D:\Example Folder");
-    let core = crate::start::core(root);
-    let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-    let script = root.join(r"app\scripts\bootstrap.ps1");
-    let env = |s: &Spawn, key: &str| {
-        s.env()
-            .unwrap()
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.to_string_lossy().into_owned())
-    };
-    let repair = start::repair(root, &core);
+    let repair = worker::setup(root, &crate::start::core(root));
     assert_eq!(&repair.argv()[1..], ["setup", "--keep-state"]);
-    assert_eq!(
-        env(&repair, "CODEX_AUTO_RESUME_PLUGIN_HOME").unwrap(),
-        root.to_str().unwrap()
-    );
-    let run_id = "0123456789abcdef0123456789abcdef";
-    for (args, expected) in [
-        (None, vec!["-CheckOnly"]),
-        (Some((run_id, None)), vec!["-Update", "-AskFirst"]),
-        (
-            Some((run_id, Some("1.2.3-beta"))),
-            vec!["-Version", "1.2.3-beta", "-AskFirst"],
-        ),
-    ] {
-        let spec = start::bootstrap(root, shell, &script, args);
-        assert_ne!(spec.flags() & car_platform::spawn::CREATE_NO_WINDOW, 0);
-        assert_eq!(
-            &spec.argv()[1..6],
-            [
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File"
-            ]
-        );
-        assert_eq!(&spec.argv()[7..], expected);
-        assert_eq!(
-            env(&spec, "CODEX_AUTO_RESUME_UPDATING_PAGE").as_deref(),
-            args.map(|_| "diagnostics")
-        );
-        assert_eq!(
-            env(&spec, "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP").as_deref(),
-            args.map(|_| run_id)
-        );
-        assert_eq!(
-            env(&spec, "CODEX_AUTO_RESUME_PROGRESS_LINES").as_deref(),
-            args.map(|_| "1")
-        );
-    }
-    let line = format!(
-        r"{root}\codex-auto-resume-{run_id}\unpacked\app\Setup.exe -Handover update -Edition standard -SkipStartup",
-        root = root.display()
-    );
-    let choose = |s: &str| start::program(s, root, run_id, |_, _| true);
-    for bad in [
-        line.replace(run_id, "other"),
-        line.replace("Setup.exe", r"..\Setup.exe"),
-        line.replace("Setup.exe", "Setup.exe."),
-        line.replace("update", "another"),
-        format!("{line} -DeleteSavedAccounts"),
-        format!("{line} -AllowEditionChange"),
-    ] {
-        assert!(choose(&bad).is_none())
-    }
-    assert!(start::program(&line, root, run_id, |p, _| !p.ends_with("app")).is_none());
-    let mut handover = start::Handover::default();
-    let (path, args) = handover.once(true, || choose(&line)).unwrap();
-    assert!(handover.once(true, || Some(())).is_none());
-    let mut cancelled = start::Handover::default();
-    assert!(cancelled.once(false, || Some(())).is_none());
-    assert!(cancelled.once(true, || Some(())).is_none());
-    let setup = start::setup(root, &path, args).unwrap();
-    assert_eq!(
-        &setup.argv()[1..],
-        [
-            "-Handover",
-            "update",
-            "-Edition",
-            "standard",
-            "-SkipStartup"
-        ]
-    );
-    assert_eq!(
-        env(&setup, "__COMPAT_LAYER").as_deref(),
-        Some("RunAsInvoker")
-    );
-    assert!(env(&setup, "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP").is_none());
-    assert!(env(&setup, "CODEX_AUTO_RESUME_PROGRESS_LINES").is_none());
+    let home = |(key, _): &&(std::ffi::OsString, std::ffi::OsString)| {
+        key.eq_ignore_ascii_case(car_installer::start::HOME)
+    };
+    let set: Vec<_> = repair.env().unwrap().iter().filter(home).collect();
+    assert!(matches!(&set[..], [(_, value)] if value == root));
 }
 
 #[test]
@@ -489,11 +478,7 @@ fn handover_exit_codes_and_watcher_identity_are_independent_of_the_version() {
     ] {
         let answer = Update::parse(17, &format!("update: handover 1 2 {word}"), "");
         assert_eq!(answer.code, code);
-        assert!(answer.installer_words(&w).contains(&w.field(
-            "installer.done.failed",
-            "code",
-            code
-        )));
+        assert_eq!(answer.ending(), code);
     }
     let watcher = |pid: i32, started: i32| {
         json::from_str(&format!(
@@ -506,6 +491,7 @@ fn handover_exit_codes_and_watcher_identity_are_independent_of_the_version() {
     let job = Installing {
         before: identity(&watcher(1, 2)),
         version: "2".into(),
+        run: mpsc::channel().1,
     };
     for (m, expected) in [
         (watcher(1, 2), "same"),
@@ -534,7 +520,7 @@ fn handover_exit_codes_and_watcher_identity_are_independent_of_the_version() {
     );
 }
 #[test]
-fn maintenance_dialog_audit_questions_notes_notices_and_wait() {
+fn maintenance_dialog_audit_questions_and_notices() {
     let d = Data::new();
     let mut planted = false;
     matrix(|l, skin, setter| {
@@ -547,8 +533,6 @@ fn maintenance_dialog_audit_questions_notes_notices_and_wait() {
             ("repair", "confirm.repair"),
             ("update", "confirm.update"),
             ("preview", "confirm.prerelease"),
-            ("notes", "installer.update.no_notes"),
-            ("install-wait", "diag.update_installing"),
             ("notice", "diag.repair_no_entry"),
         ] {
             let body = w
@@ -586,4 +570,14 @@ fn maintenance_dialog_audit_questions_notes_notices_and_wait() {
         }
     });
     assert!(planted)
+}
+
+#[test]
+fn mend_check_keeps_global_busy_through_live_read() {
+    let mut p = Page::new();
+    p.send(Message::Press("action.check_updates"));
+    p.send(Message::Tick);
+    assert!(p.work.working());
+    p.send(Message::Reply("live", golden("compatibility")));
+    assert!(!p.work.working());
 }

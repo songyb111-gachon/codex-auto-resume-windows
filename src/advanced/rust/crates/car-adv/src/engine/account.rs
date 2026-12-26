@@ -417,7 +417,7 @@ pub fn live_seams(paths: &Paths) -> Seams {
                 .map_err(|error| Fault::new("StoreError", &error.to_string()))
         }),
         ours: Box::new(move |identity: &Value, after: &Value| {
-            crate::state::seam::accounts::live_profiles(std::path::Path::new(&switching.home))
+            crate::codex::live_profiles::live_profiles(std::path::Path::new(&switching.home))
                 .switched_to(identity, after)
                 .unwrap_or(false)
         }),

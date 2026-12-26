@@ -21,6 +21,17 @@ pub trait ListExt {
     }
 }
 pub trait WindowPlug {
+    /// State owned by this window, shared by the edition's page factories only.
+    fn page_state(&self) -> Option<std::rc::Rc<dyn std::any::Any>> {
+        None
+    }
+    /// Tabs not yet visible whose translated widths still count in HoldTabs.
+    fn held_tabs(&self) -> &[PageSpec] {
+        &[]
+    }
+    /// A fresh successful capability listing can settle a held tab, even
+    /// while the Overview extension is the only reader.
+    fn adopt_listing(&self, _result: &car_machine::json::Map) {}
     fn pages(&self) -> &[PageSpec] {
         &[]
     }
@@ -33,12 +44,24 @@ pub trait WindowPlug {
     fn catalog(&self) -> Option<car_machine::json::Map> {
         None
     }
+    /// The window opens in this installation; never a picture's.
+    fn opens(&self, _root: &std::path::Path) {}
+    /// The catalog as it was answered last time, for the first frame; it is kept for what it was answered for alone.
+    fn kept_catalog(&self, _locale: &str) -> Option<car_machine::json::Map> {
+        None
+    }
+    fn keep_catalog(&self, _locale: &str, _words: &car_machine::json::Map) {}
+    fn forget_catalog(&self) {}
     fn diagnostics_cards(&self) -> Option<PageSpec> {
         None
     }
     /// Drain a read requested by a list during View::update.
     fn take_read(&self) -> Option<crate::bridge::Call> {
         None
+    }
+    /// Place a split page flush with the tab strip and trailing edge.
+    fn split_page(&self, _page: &str) -> bool {
+        false
     }
     fn tab_text(&self, _key: &str) -> Option<String> {
         None

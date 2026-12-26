@@ -20,40 +20,6 @@ use car_window::{
     page::{Effect, Key, Label, View},
 };
 use std::collections::HashMap;
-const SLOTS: [Key; 32] = [
-    "choice.0",
-    "choice.1",
-    "choice.2",
-    "choice.3",
-    "choice.4",
-    "choice.5",
-    "choice.6",
-    "choice.7",
-    "choice.8",
-    "choice.9",
-    "choice.10",
-    "choice.11",
-    "choice.12",
-    "choice.13",
-    "choice.14",
-    "choice.15",
-    "choice.16",
-    "choice.17",
-    "choice.18",
-    "choice.19",
-    "choice.20",
-    "choice.21",
-    "choice.22",
-    "choice.23",
-    "choice.24",
-    "choice.25",
-    "choice.26",
-    "choice.27",
-    "choice.28",
-    "choice.29",
-    "choice.30",
-    "choice.31",
-];
 #[derive(Default)]
 pub struct Fields {
     pub layer: dropdown::Layer,
@@ -90,13 +56,22 @@ pub fn edit(v: &mut View<'_>, p: Id, key: Key, e: Editor, width: f32) {
 }
 impl Fields {
     pub fn field(&self, key: Key, title: &str, kind: Edit, limit: usize, initial: &str) -> Editor {
-        self.edits.get(key).cloned().unwrap_or_else(|| {
-            let mut f = Field::new(kind, title);
-            f.limit = limit;
-            let mut e = Editor::new(f);
-            e.load(initial);
-            e
-        })
+        let old = self.edits.get(key);
+        if let Some(e) = old
+            && e.field().limit == limit
+            && e.field().kind == kind
+        {
+            return e.clone();
+        }
+        let mut f = Field::new(kind, title);
+        f.limit = limit;
+        let mut e = Editor::new(f);
+        e.load(old.map_or(initial, TextField::value));
+        if let Some(old) = old {
+            let selection = old.selection();
+            e.select(selection.anchor, selection.caret);
+        }
+        e
     }
     pub fn value(&self, key: Key) -> &str {
         self.edits.get(key).map_or("", TextField::value)
@@ -140,8 +115,8 @@ impl Catalog {
                     "" | "push_events" | "ntfy" | "webhook" | "telegram" | "email" | "full_email"
                 )
             })
-            .zip(SLOTS)
-            .map(|(o, k)| (k, o))
+            .enumerate()
+            .map(|(i, o)| (slot("choice.", i), o))
             .chain(self.full_email().map(|o| ("full.email", o)))
     }
     pub fn label(&self, k: &str) -> String {
@@ -235,6 +210,7 @@ impl Features {
         let card = card(v, p, c.w("options"));
         v.nodes.name("choices", card);
         for (slot, o) in c.choices() {
+            c.bind(slot, get(o, "key"));
             let k = get(o, "key");
             let title = c.label(k);
             let id = if toggle(k) {
@@ -271,18 +247,27 @@ impl Features {
             line(v, card, c.w("option.full_email_note"), Token::Secondary);
         }
     }
-    pub fn choose(&mut self, slot: Key, index: Option<usize>, out: &mut Vec<Effect>) {
+    pub fn choose(&mut self, slot: Key, choice: Option<&str>, out: &mut Vec<Effect>) {
         let c = &self.c;
-        let Some((_, o)) = c.choices().find(|(s, _)| *s == slot) else {
+        let Some(id) = c
+            .target(slot)
+            .filter(|_| slot.starts_with("choice.") || slot == "full.email")
+        else {
             return;
+        };
+        let Some((_, o)) = c.choices().find(|(_, o)| get(o, "key") == id) else {
+            return self.tell(c.w("refused.choice"), out);
         };
         let key = get(o, "key");
         let n = if toggle(key) {
             if on(o) { 2 } else { 1 }
-        } else if let Some(n) = index.and_then(|i| values(o).get(i).copied()) {
+        } else if let Some(n) = choice
+            .and_then(|s| s.parse().ok())
+            .filter(|n| values(o).contains(n))
+        {
             n
         } else {
-            if index == Some(values(o).len())
+            if choice == Some("custom")
                 && let Some(custom) = crate::usage::Custom::new(c, o)
             {
                 out.push(custom.ask(c));
@@ -294,7 +279,7 @@ impl Features {
     }
     pub fn hourly(&mut self, now: f64, out: &mut Vec<Effect>) {
         if let Some((n, at)) = self.fields.hourly
-            && now >= at
+            && due(now, at, 0.7)
         {
             self.fields.hourly = None;
             if (1..=self.c.max_hourly()).contains(&n) && n != int(&self.c.list, "global_hourly") {
@@ -309,6 +294,22 @@ impl Features {
             }
         }
     }
+    pub fn edit_access(&mut self, key: Key, act: Act, v: &mut View<'_>) {
+        if v.data.busy.waiting() {
+            return;
+        }
+        let Some(id) = v.nodes.id(key) else { return };
+        v.tree.change::<Editor>(id, |e| {
+            let write = matches!(act, Act::Write(_));
+            if !e.perform(act).unwrap_or(false) {
+                return None;
+            }
+            if write {
+                self.fields.edits.insert(key, e.clone());
+            }
+            Some(Change::Look)
+        });
+    }
     pub fn access(&mut self, k: Key, act: Act, now: f64, out: &mut Vec<Effect>) {
         match act {
             Act::Set(n) if k == "hourly" => {
@@ -318,9 +319,17 @@ impl Features {
             Act::Press | Act::Toggle | Act::Choose => {
                 self.courier_option(k, out);
                 self.choose(k, None, out);
-                self.profile_action(k, now, out);
+                self.check_row(k, now, out);
             }
             _ => {}
+        }
+    }
+    fn check_row(&mut self, slot: Key, now: f64, out: &mut Vec<Effect>) {
+        let before = out.len();
+        self.power_action(slot, out);
+        self.profile_action(slot, now, out);
+        if slot.starts_with("task.pick.") || slot.starts_with("profile.") {
+            self.row_outcome(slot, before, out);
         }
     }
     pub fn sync_fields(&mut self, v: &mut View<'_>) {
@@ -374,7 +383,7 @@ impl Features {
             .or(self.fields.down)
             .or_else(|| k.and_then(|k| v.nodes.id(k)))
             .or_else(|| {
-                (!matches!(e, Event::Pointer(_)))
+                (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
                     .then_some(v.nodes.focused)
                     .flatten()
             });
@@ -405,7 +414,7 @@ impl Features {
                 i,
             );
             if r.event.is_some() {
-                self.profile_action(slot, v.data.now, out)
+                self.check_row(slot, v.data.now, out)
             }
             return r.taken || r.event.is_some();
         }
@@ -432,15 +441,21 @@ impl Features {
                 .fields
                 .layer
                 .feed(v.tree, id, v.room, v.clock, e, input);
-            if let Some(index) = pick {
+            if let Some(index) = pick
+                && let Some(value) = v
+                    .tree
+                    .get::<dropdown::Field>(id)
+                    .and_then(|f| f.value_at(index))
+            {
                 if slot == "api.host" {
-                    self.remote_pick(index)
+                    self.remote_pick(value)
                 }
                 if slot == "courier.port" {
                     self.courier.port587 = index == 1;
                 }
-                self.pick_rule(slot, index);
-                self.choose(slot, Some(index), out);
+                self.draft.pick(slot, index);
+                self.pick_rule(slot, index, value);
+                self.choose(slot, Some(value), out);
                 out.push(Effect::Rebuild);
             }
             return used;
@@ -448,6 +463,7 @@ impl Features {
         if toggle && let Some(i) = input {
             let r = controls::tell::<Toggle>(v.tree, id, v.clock, v.room.flow, i);
             if r.event.is_some() {
+                self.power_action(slot, out);
                 self.courier_option(slot, out);
                 self.choose(slot, None, out)
             }
@@ -456,9 +472,29 @@ impl Features {
         if !edit && !number {
             return false;
         }
-        let used = input::editor(v.tree, id, v.clock, v.room, e, input);
+        let before = v
+            .tree
+            .get::<Editor>(id)
+            .filter(|e| !self.fields.edits.contains_key(slot) && !e.value().is_empty())
+            .map(|e| e.value().to_owned());
+        use car_ui::edit::Reply;
+        let used = match v.edit_menu(id, e) {
+            Reply::Menu => return true,
+            Reply::Taken => true,
+            Reply::Pass => input::editor(v.tree, id, v.clock, v.room, e, input),
+        };
         if let Some(editor) = v.tree.get::<Editor>(id) {
-            self.fields.edits.insert(slot, editor.clone());
+            if self
+                .fields
+                .edits
+                .get(slot)
+                .map(TextField::value)
+                .or(before.as_deref())
+                .unwrap_or_default()
+                != editor.value()
+            {
+                self.fields.edits.insert(slot, editor.clone());
+            }
         } else if used {
             let max = self.c.max_hourly();
             v.tree.change::<Number>(id, |n| {

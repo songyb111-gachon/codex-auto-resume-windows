@@ -45,7 +45,9 @@ pub fn request_text(page: Option<&str>, row: Option<&str>) -> String {
     }
 }
 
-struct Search {
+struct Search<'a> {
+    /// Which program a process runs.
+    image: &'a dyn Fn(u32) -> Option<String>,
     name: String,
     target: String,
     images: HashMap<u32, bool>,
@@ -82,7 +84,7 @@ fn judge(window: HWND, lparam: LPARAM) {
         let matches = match known {
             Some(matches) => matches,
             None => {
-                let matches = crate::kernel::process_image(pid).is_some_and(|image| {
+                let matches = (search.image)(pid).is_some_and(|image| {
                     normcase(&basename(&image)) == search.name && spelled(&image) == search.target
                 });
                 search.images.insert(pid, matches);
@@ -104,9 +106,15 @@ fn basename(text: &str) -> String {
 /// `[(window, pid)]` for the top-level, visible, unowned Windows Forms windows of processes running `exe`. Sends
 /// nothing to any of them.
 pub fn windows_of(exe: &str) -> Vec<(isize, u32)> {
+    windows_by(exe, &|process| crate::kernel::process_image(process))
+}
+
+/// The same, of the programs `image` says the processes run.
+pub(crate) fn windows_by(exe: &str, image: &dyn Fn(u32) -> Option<String>) -> Vec<(isize, u32)> {
     let target = spelled(exe);
     let name = normcase(&basename(&target));
     let mut search = Search {
+        image,
         name,
         target,
         images: HashMap::new(),

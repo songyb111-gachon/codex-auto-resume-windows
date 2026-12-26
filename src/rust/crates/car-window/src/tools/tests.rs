@@ -2,7 +2,7 @@ use super::*;
 use crate::page::measure;
 use car_platform::ui::{Colour, Drawing, text::Reading};
 use car_ui::{
-    audit::{self, Checks},
+    audit::Checks,
     dialog::{self, Outcome},
     layout::Flow,
     theme::{Appearance, Design, SystemColours, Theme},
@@ -52,8 +52,7 @@ pub(crate) fn checks(d: &Dialog, setter: &Typesetter, skin: &Skin) -> Vec<String
         }
         c.walk(&d.tree, &order, back);
     }
-    c.lines
-        .extend(audit::audit("tools", &d.tree, skin, m, d.room.flow));
+    c.tree("tools", &d.tree, skin, m, d.room.flow);
     c.lines
 }
 pub(crate) fn matrix(mut test: impl FnMut(&str, &Typesetter, Room, &Skin) -> Vec<String>) {
@@ -252,7 +251,6 @@ impl Harness {
             reading: &mut self.reads,
             saving: &mut self.saved,
             close: false,
-            progress: None,
             cursor: None,
         };
         p.turn(&mut t);
@@ -303,4 +301,140 @@ fn taking_words_away_also_works_after_waiting() {
         out.pop(),
         Some(Effect::Call("unpostpone", _, Work::Action))
     ));
+}
+
+#[test]
+fn the_install_is_the_setup_windows_and_yields_to_another_installer() {
+    struct Job(Installation, bool);
+    impl Pane for Job {
+        fn installation(&self) -> Installation {
+            self.0
+        }
+        fn finish(&mut self, a: ResultOf, _: &Data, _: &mut Vec<Effect>) {
+            self.0 = match (self.0, a) {
+                (Installation::Idle, ResultOf::Dialog(..)) => {
+                    self.1 = true;
+                    Installation::Running
+                }
+                (Installation::Running, ResultOf::Setup(ended)) => {
+                    assert!(ended.taken);
+                    Installation::Idle
+                }
+                _ => panic!("a second install"),
+            }
+        }
+        fn reopen(&self) -> bool {
+            self.0 == Installation::Running
+        }
+        fn setup(&mut self) -> Option<Setup> {
+            std::mem::take(&mut self.1).then(|| Setup::new("".as_ref(), "2", None, |_| 0))
+        }
+        fn build(&mut self, _: &Typesetter, _: Measuring<'_>, _: Room, _: &Skin) -> Drawn<Dialog> {
+            unreachable!()
+        }
+        fn turn(&mut self, _: &mut Turn<'_>) {
+            unreachable!()
+        }
+    }
+    let mut t = Tools::default();
+    let mut out = vec![];
+    t.open("versions", Job(Installation::Idle, false), &mut out);
+    let answer = |t: &mut Tools, a: ResultOf, out: &mut Vec<Effect>| {
+        out.clear();
+        t.receive(Message::Answered("versions", a), &Data::new(), out);
+    };
+    answer(&mut t, ResultOf::Dialog(Outcome::Accept, None), &mut out);
+    assert!(matches!(
+        out.as_slice(),
+        [
+            Effect::Version(VersionFact::Installing),
+            Effect::Setup("versions", _)
+        ]
+    ));
+    assert!(t.working());
+    let ended = crate::page::Ended {
+        code: Some(0),
+        taken: true,
+        ..Default::default()
+    };
+    answer(&mut t, ResultOf::Setup(ended), &mut out);
+    assert!(!t.working());
+    assert!(matches!(
+        out.as_slice(),
+        [Effect::Version(VersionFact::Restore)]
+    ));
+}
+
+#[test]
+fn provider_writes_the_edit_and_a_save_press_reaches_the_pane_once() {
+    use car_ui::access::Act;
+    let mut h = Harness::default();
+    let mut draft = Draft::new(
+        &Words {
+            locale: "en",
+            data: &h.data,
+        },
+        "once_words",
+        &row(),
+    )
+    .unwrap();
+    let mut d = build(&mut draft);
+    let editor = d.focus.unwrap();
+    let save = d
+        .stops()
+        .into_iter()
+        .find(|&id| Some(id) != d.cancel && d.tree.get::<form::Face>(id).is_some())
+        .unwrap();
+    for (id, act) in [(editor, Act::Write("example".into())), (save, Act::Press)] {
+        assert!(form::access(
+            &mut d,
+            &mut h.input,
+            &crate::page::DialogAction {
+                id,
+                act,
+                part: None
+            }
+        ));
+    }
+    let click = h.input.route(
+        &mut d,
+        None,
+        &mut CopySink(&mut h.clip),
+        std::time::Duration::ZERO,
+    );
+    assert_eq!(click, Some(save));
+    h.step(&mut draft, &mut d, 0, click, None);
+    assert_eq!(text(&args(&h.one("save")), "text"), Some("example"));
+    assert!(
+        h.input
+            .route(
+                &mut d,
+                None,
+                &mut CopySink(&mut h.clip),
+                std::time::Duration::ZERO
+            )
+            .is_none()
+    );
+}
+#[test]
+fn the_shell_consumes_a_handover_once() {
+    let mut tools = Tools::default();
+    let mut h = Harness::default();
+    let mut out = vec![];
+    tools.open("versions", crate::versions::tests::handed(&mut h), &mut out);
+    out.clear();
+    assert!(tools.installation() == Installation::Running);
+    for _ in 0..2 {
+        let ended = crate::page::Ended {
+            code: Some(car_installer::HANDED_OVER),
+            ..Default::default()
+        };
+        tools.receive(
+            Message::Answered("versions", ResultOf::Setup(ended)),
+            &Data::new(),
+            &mut out,
+        );
+    }
+    assert!(matches!(out.as_slice(), [Effect::Close]));
+    assert!(!crate::versions::take_close());
 }

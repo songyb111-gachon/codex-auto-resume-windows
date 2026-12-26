@@ -26,6 +26,11 @@ pub enum Part {
     Drop,
     Choice(usize),
 }
+/// The visible row label appended to the accessible name of its buttons.
+/// A row can keep short button captions even when names must stand alone.
+pub struct ButtonContext(pub String);
+impl Widget for ButtonContext {}
+
 #[derive(Default)]
 pub struct Providers {
     next: u64,
@@ -159,6 +164,12 @@ impl Providers {
         for index in 0..nodes.len() {
             let owner = nodes[index].key;
             let id = NodeId::of(owner);
+            if nodes[index].said.role == Role::Button
+                && let Some(context) = tree.holder(id).and_then(|p| tree.get::<ButtonContext>(p))
+            {
+                let said = &mut nodes[index].said;
+                said.name = format!("{} {}", said.name, context.0).into();
+            }
             let at = Where {
                 clock,
                 scale,
@@ -296,6 +307,23 @@ impl Providers {
         self.old.clear();
         (nodes, focused)
     }
+    /// A menu in its own HWND uses the same item identities and semantics
+    /// as one projected through its owner.
+    pub(crate) fn standalone(
+        &mut self,
+        menu: &Menu,
+        at: Where<'_>,
+    ) -> (Vec<Node<'static>>, Option<Key>) {
+        self.begin(true);
+        let clip = pixels(at.rect, at.scale);
+        let mut root = node(ISOLATED, ISOLATED, menu.said().into_owned(), clip, clip);
+        root.parent = None;
+        let mut nodes = vec![root];
+        let mut focus = None;
+        self.menu_entries(menu, at, ISOLATED, None, clip, &mut nodes, &mut focus);
+        (nodes, focus)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn menu_entries(
         &mut self,

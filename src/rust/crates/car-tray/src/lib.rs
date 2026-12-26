@@ -15,6 +15,8 @@ pub mod popup;
 pub mod pump;
 mod render;
 mod scene;
+#[cfg(test)]
+mod stage;
 pub mod start;
 pub mod surfaces;
 pub mod tip;

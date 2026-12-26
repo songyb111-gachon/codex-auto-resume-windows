@@ -62,3 +62,84 @@ pub(super) fn capture(w: &Window, mail: &RefCell<Mail>, on: bool) {
         }
     }
 }
+
+pub fn run(args: &[String], plug: &dyn WindowPlug) -> i32 {
+    faults::watch();
+    faults::guard(|| begin(args, plug)).unwrap_or(1)
+}
+
+fn begin(args: &[String], plug: &dyn WindowPlug) -> i32 {
+    let exe = std::env::current_exe();
+    let root = exe.as_deref().ok().and_then(Path::parent);
+    if let Some(root) = root.filter(|root| start::core(root).is_file()) {
+        faults::follow(root);
+    }
+    // Every window of this program, the setup window's too, is one button in the taskbar.
+    desktop::identify("CodexAutoResume.Settings");
+    let request = match start::first(
+        args,
+        |a, r| plug.argument(a, r),
+        |named| match named {
+            Some((path, parent)) => car_installer::remove::run(path, parent),
+            None => car_installer::remove::refused(),
+        },
+        car_installer::handover::run,
+    ) {
+        Ok(request) => request,
+        Err(code) => return code,
+    };
+    let (Ok(exe), Some(root)) = (&exe, root) else {
+        return 1;
+    };
+    let _aware = PerMonitor::enter();
+    if let Some(ask) = start::hand_over(args, &request, false)
+        && start::ask_peer(exe, &ask)
+    {
+        return 0;
+    }
+    let view = start::outside(args, false, start::host, desktop::outside);
+    if view == View::Relaunched {
+        return 0;
+    }
+    if !start::core(root).is_file() {
+        desktop::error(
+            TITLE,
+            &format!(
+                "Codex Auto Resume is not installed in this location.\r\n\r\n{}",
+                root.display()
+            ),
+        );
+        return 1;
+    }
+    match open(root, request, plug, view, None) {
+        Ok(code) => code,
+        Err(e) => {
+            faults::fault(e);
+            1
+        }
+    }
+}
+
+pub(super) fn initial_data(
+    client: &Client,
+) -> Drawn<(Data, Drawing, String, mpsc::Receiver<Answer>)> {
+    let mut data = Data::new();
+    data.now = seconds();
+    let (tx, rx) = mpsc::channel();
+    if let Some((_, call)) = data.drain().pop() {
+        let _ = client.ask(call, move |result| {
+            let _ = tx.send(result);
+        });
+    }
+    let drawing = Drawing::new()?;
+    if let Ok(answer) = rx.recv_timeout(Duration::from_secs(5)) {
+        data.complete(Read::Strings, answer, 0)
+    }
+    let locale = data
+        .words
+        .as_ref()
+        .and_then(|w| w.language.as_str())
+        .unwrap_or("en")
+        .to_owned();
+    Ok((data, drawing, locale, rx))
+}

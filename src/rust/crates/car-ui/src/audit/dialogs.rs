@@ -151,8 +151,7 @@ fn questions_and_notices() {
     assert_eq!(log.selection().range(), 0..0);
 }
 #[test]
-fn queue_and_completion() {
-    let c = Clock::new(Motion::All);
+fn a_queue_keeps_its_order_and_gives_the_focus_back() {
     let mut owner = Tree::new(Style::default(), None);
     let saved = owner.add(
         owner.root(),
@@ -162,17 +161,11 @@ fn queue_and_completion() {
         ))),
     );
     let mut queue = Queue::default();
-    let a = queue.ask(prompt("One", Answer::Wait), saved).unwrap();
+    let a = queue.ask(prompt("One", Answer::Notice), saved).unwrap();
     let b = queue.ask(prompt("Two", Answer::Notice), None).unwrap();
     assert_eq!(queue.front().unwrap().0, a);
-    assert_eq!(queue.front().unwrap().1.advance(&c, 0.4), None);
     queue.minimise(true);
     assert!(!queue.visible());
-    assert_eq!(
-        queue.front().unwrap().1.advance(&c, 1.),
-        Some(Outcome::Done)
-    );
-    assert_eq!(queue.front().unwrap().1.advance(&c, 1.), None);
     assert!(queue.finish(a));
     assert_eq!(queue.front().unwrap().0, b);
     assert!(!queue.finish(a));
@@ -182,11 +175,11 @@ fn queue_and_completion() {
     assert!(queue.finish(b));
     assert_eq!(queue.restore(&owner), saved);
     assert_eq!(queue.restore(&owner), None);
-    let t = queue.ask(prompt("Three", Answer::Wait), saved).unwrap();
+    let t = queue.ask(prompt("Three", Answer::Notice), saved).unwrap();
     owner.remove(saved.unwrap());
     queue.finish(t);
     assert_eq!(queue.restore(&owner), None);
-    let t = queue.ask(prompt("Four", Answer::Wait), saved).unwrap();
+    let t = queue.ask(prompt("Four", Answer::Notice), saved).unwrap();
     queue.owner_closed();
     assert!(!queue.finish(t));
     assert!(queue.front().is_none());
@@ -335,9 +328,6 @@ fn winforms_keys() {
     assert_eq!(d.key(&c, key(27)), None);
     d.tree.remove(b);
     assert_eq!(d.key(&c, key(27)), Some(Outcome::Cancel));
-    let mut wait = prompt("Wait", Answer::Wait);
-    assert_eq!(wait.key(&c, key(27)), None);
-    assert_eq!(wait.press(wait.close), None);
     let long = prompt(
         "Choose",
         Answer::Question {
@@ -497,17 +487,15 @@ fn hidden_sessions() {
     };
     let parent = ask(question(Weight::Primary));
     let child = parent
-        .nested(&sink, prompt("Wait", Answer::Wait), work, &theme)
+        .nested(&sink, prompt("Note", Answer::Notice), work, &theme)
         .unwrap()
         .unwrap();
     assert_eq!(parent.with_window(Window::enabled), Some(false));
-    child.advance(parent.ticket, 1.);
-    child.key(key(27));
     assert_eq!(child.take(child.ticket), None);
-    child.advance(child.ticket, 1.);
-    child.advance(child.ticket, 1.);
+    child.key(key(27));
+    child.key(key(27));
     assert_eq!(child.take(parent.ticket), None);
-    assert_eq!(child.take(child.ticket), Some(Outcome::Done));
+    assert_eq!(child.take(child.ticket), Some(Outcome::Cancel));
     assert_eq!(child.take(child.ticket), None);
     assert_eq!(parent.with_window(Window::enabled), Some(true));
     parent.key(key(13));

@@ -3,11 +3,13 @@
 
 pub mod actions;
 pub mod app;
+mod bootstrap;
 pub mod bridge;
 pub mod compat;
 pub mod data;
 pub mod day;
 pub mod display;
+mod faults;
 pub mod header;
 pub mod hero;
 pub mod maintenance;

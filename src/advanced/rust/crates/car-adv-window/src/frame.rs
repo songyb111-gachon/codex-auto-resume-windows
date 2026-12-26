@@ -40,6 +40,29 @@ pub fn fit(
     }
     tree.arrange_slots(room, m, &[(split, at)]);
 }
+// The native list card casts onto its own side of the split. The
+// independently painted detail viewport covers the rest of that lift.
+struct Rail;
+impl Widget for Rail {
+    fn overhang(&self) -> f32 {
+        Card.overhang()
+    }
+    fn ground(&self, skin: &car_ui::paint::Skin) -> Option<car_platform::ui::Colour> {
+        Card.ground(skin)
+    }
+    fn paint_lift(&self, p: &car_ui::tree::Paint<'_, '_>, at: car_platform::ui::Rect) {
+        let reach = self.overhang();
+        let mut side = at.grown(reach);
+        side.w -= reach;
+        if p.flow == car_ui::layout::Flow::RightToLeft {
+            side.x = at.x;
+        }
+        p.painter.clipped(side, |_| Card.paint_lift(p, at));
+    }
+    fn paint(&self, p: &car_ui::tree::Paint<'_, '_>, at: car_platform::ui::Rect) {
+        Card.paint(p, at);
+    }
+}
 pub const LIST: Key = "advanced.list";
 const COMMANDS: [Key; 4] = ["turn_on", "watch", "turn_off", "all_off"];
 pub fn column(gap: f32) -> Style {
@@ -72,6 +95,9 @@ pub fn card(v: &mut View<'_>, p: Id, title: String) -> Id {
     id
 }
 pub fn line(v: &mut View<'_>, p: Id, s: String, token: Token) {
+    prose(v, p, s, token, 2., 8.);
+}
+pub fn prose(v: &mut View<'_>, p: Id, s: String, token: Token, top: f32, bottom: f32) {
     if s.is_empty() {
         return;
     }
@@ -80,8 +106,8 @@ pub fn line(v: &mut View<'_>, p: Id, s: String, token: Token) {
         p,
         column(0.)
             .pad(Edges {
-                top: 2.,
-                bottom: 8.,
+                top,
+                bottom,
                 ..Edges::default()
             })
             .widest(600.),
@@ -89,11 +115,26 @@ pub fn line(v: &mut View<'_>, p: Id, s: String, token: Token) {
     put(v, b, Style::default(), crate::wrap::Prose::new(s, token));
 }
 pub fn caption(v: &mut View<'_>, p: Id, s: String) {
+    section(v, p, s, 10.);
+}
+fn logs(v: &mut View<'_>, head: Id) {
+    let row = group(
+        v,
+        head,
+        wrap().pad(Edges {
+            top: 8.,
+            bottom: 4.,
+            ..Default::default()
+        }),
+    );
+    v.button(row, "feature.logs", &v.word("logs.view"), Weight::Plain);
+}
+fn section(v: &mut View<'_>, p: Id, s: String, top: f32) {
     let b = group(
         v,
         p,
         column(0.).pad(Edges {
-            top: 10.,
+            top,
             bottom: 4.,
             ..Edges::default()
         }),
@@ -110,25 +151,25 @@ pub fn fact(v: &mut View<'_>, p: Id, key: String, value: String) {
         v,
         p,
         Style::of(Kind::Row {
-            gap: 12.,
+            gap: 18.,
             place: Place::Centre,
         })
-        .pad(Edges::of(4., 0.)),
-    );
-    put(
-        v,
-        row,
-        Style::default().grow(1),
-        Label::new(key, Role::Body, Token::Secondary),
+        .pad(Edges::of(3., 0.)),
     );
     put(
         v,
         row,
         Style::default(),
+        Label::new(key, Role::Body, Token::Secondary),
+    );
+    put(
+        v,
+        row,
+        Style::default().grow(1),
         Label::new(value, Role::Body, Token::Ink),
     );
 }
-fn at<'a>(v: &View<'a>, id: Id) -> Where<'a> {
+pub(crate) fn at<'a>(v: &View<'a>, id: Id) -> Where<'a> {
     Where {
         clock: v.clock,
         flow: v.room.flow,
@@ -181,9 +222,9 @@ impl Features {
                 Column::new(&title, weight, min, widest)
             })
             .collect();
-        let rail = needed
-            .max((v.room.width as f32 / m.scale - 33.) * 0.375)
-            .min(360.);
+        // ShareAdvanced counts the full split, including the detail gutter.
+        let split = v.room.width - (16. * m.scale).round_ties_even() as i32;
+        let rail = needed.max((split * 3 / 8) as f32 / m.scale).min(360.);
         let mut list = List::new(
             c.w("nav"),
             cols,
@@ -191,12 +232,19 @@ impl Features {
             m.measure.font_height(Role::Body.style(m.text)),
         );
         list.locale = v.locale.into();
-        let box_id = put(
+        list.left_chips = true;
+        let rail_box = group(
             v,
             p,
-            column(0.).pad(Edges::all(8.)).least(rail, 0.).widest(rail),
-            Card,
+            column(0.)
+                .pad(Edges {
+                    top: 6.,
+                    ..Default::default()
+                })
+                .least(rail, 0.)
+                .widest(rail),
         );
+        let box_id = put(v, rail_box, column(0.).pad(Edges::all(8.)).grow(1), Rail);
         let id = put(v, box_id, Style::default().grow(1), list);
         v.nodes.name(LIST, id);
         v.nodes.stops.push(id);
@@ -210,6 +258,7 @@ impl Features {
         });
     }
     pub fn build_frame(&self, v: &mut View<'_>) {
+        self.c.targets.borrow_mut().clear();
         let c = &self.c;
         v.tree.set_style(v.host, column(0.));
         let viewport = group(v, v.host, Style::default().grow(1));
@@ -259,7 +308,7 @@ impl Features {
             v,
             v.host,
             wrap().pad(Edges {
-                top: 10.,
+                top: 12.,
                 ..Edges::default()
             }),
         );
@@ -355,43 +404,68 @@ impl Features {
             && matches!(get(m, "by"), "tripwire" | "engine_change")
         {
             let why = c.w(&format!("tripped.{}", get(m, "reason")));
-            line(
+            prose(
                 v,
                 head,
                 if why.is_empty() { c.w("tripped") } else { why },
                 Token::Accent,
+                8.,
+                0.,
             );
         }
         c.keep(v, head, m);
         if let Some(key) = c.policy() {
-            line(v, head, c.w(key), Token::Accent);
+            prose(v, head, c.w(key), Token::Accent, 8., 0.);
         }
         if let Some(s) = c.statement() {
-            line(v, head, c.check(s), Token::Ink);
-            line(v, head, c.tried(s, v.data), Token::Ink);
+            let check = c.check(s);
+            let tried_top = if check.is_empty() { 8. } else { 0. };
+            prose(v, head, check, Token::Ink, 8., 4.);
+            prose(v, head, c.tried(s, v.data), Token::Ink, tried_top, 4.);
             if let Some(w) = object(s, "warnings")
                 && maps(w, "items").next().is_some()
             {
                 caption(v, head, text(w, "title").unwrap_or("Warnings").into());
                 for row in maps(w, "items") {
-                    line(
+                    prose(
                         v,
                         head,
                         text(row, "text")
                             .unwrap_or_else(|| get(row, "warning"))
                             .into(),
                         Token::Ink,
+                        2.,
+                        4.,
                     );
                 }
                 line(v, head, get(w, "note").into(), Token::Secondary);
             }
             if c.log_query().is_some() {
-                crate::keep_on::button(v, head, "feature.logs", &v.word("logs.view"), true);
+                logs(v, head);
             }
             let about = card(v, p, c.w("about"));
-            for f in maps(s, "fields").filter(|f| !get(f, "text").is_empty()) {
-                caption(v, about, get(f, "title").into());
+            for (i, f) in maps(s, "fields")
+                .filter(|f| !get(f, "text").is_empty())
+                .enumerate()
+            {
+                section(
+                    v,
+                    about,
+                    get(f, "title").into(),
+                    if i == 0 { 0. } else { 10. },
+                );
                 line(v, about, get(f, "text").into(), Token::Ink);
+            }
+            if crate::scenes::scenes(
+                c,
+                &car_window::display::Words {
+                    locale: v.locale,
+                    data: v.data,
+                },
+            )
+            .is_some()
+            {
+                crate::keep_on::button(v, about, "examples", &c.w("example.button"), true);
             }
             let names = c.names(&ids(m, "requires"));
             if !names.is_empty() {
@@ -404,7 +478,7 @@ impl Features {
             }
         } else if c.unread.contains(id) {
             if c.log_query().is_some() {
-                crate::keep_on::button(v, head, "feature.logs", &v.word("logs.view"), true);
+                logs(v, head);
             }
             let about = card(v, p, c.w("about"));
             line(v, about, c.w("statement_unavailable"), Token::Secondary);
@@ -435,14 +509,46 @@ impl Features {
         }
         self.limits(v, limits);
         c.waiting(v, p, m);
+        c.runs_card(v, p, m);
+        if id == "codex_chat" && get(m, "state") == "armed" {
+            let panel = card(v, p, c.w("chat.title"));
+            crate::keep_on::button(v, panel, "chat.open", &c.w("chat.open"), true)
+        }
+        self.special_cards(v, p, m);
         self.courier_card(v, p);
         self.analytics_card(v, p);
         c.account(v, p);
+        self.power_card(v, p, m);
         self.saved_accounts(v, p, m);
         self.fleet_card(v, p, m);
         self.remote_card(v, p, m);
         self.options(v, p);
         self.rules(v, p, m);
+        c.watch_card(v, p, m);
+    }
+    pub fn list_access(
+        &mut self,
+        act: Act,
+        part: Option<Part>,
+        v: &mut View<'_>,
+        out: &mut Vec<Effect>,
+    ) {
+        let Some(id) = v.nodes.id(LIST) else { return };
+        let pos = at(v, id);
+        let mut selected = None;
+        v.tree.change::<List>(id, |l| {
+            let choose = matches!(act, Act::Choose | Act::Press);
+            l.perform(pos, part.as_ref(), if choose { Act::Choose } else { act });
+            if choose {
+                selected = l.selected().map(|r| r.key.clone())
+            }
+            Some(Change::Look)
+        });
+        if let Some(id) = selected
+            && self.c.rows().any(|m| get(m, "id") == id)
+        {
+            self.open(id, out)
+        }
     }
     pub fn list_input(
         &mut self,

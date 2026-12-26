@@ -16,15 +16,24 @@ use car_window::{
 };
 use std::collections::VecDeque;
 
+mod changes;
+
 pub fn create() -> Box<dyn Page> {
-    Box::<Features>::default()
+    let mut f = Box::<Features>::default();
+    f.remote.private_copy = Some(car_platform::ui::clipboard::put_private);
+    f
 }
 #[derive(Default)]
 pub(crate) struct Features {
     pub c: Catalog,
+    pub draft: crate::work::Draft,
+    pub examples: crate::examples::Examples,
+    pub editor: Option<crate::editor::Editor>,
+    pub shared: Option<crate::lists::Shared>,
     pub feed: std::rc::Rc<std::cell::Cell<bool>>,
     pub hold: std::rc::Rc<std::cell::Cell<bool>>,
     pub report: crate::report::Report,
+    pub hidden: bool,
     pub courier: crate::courier::Courier,
     pub remote: crate::remote::Remote,
     pub analytics: crate::analytics::Analytics,
@@ -65,7 +74,7 @@ impl Features {
         }
     }
     fn poll_accounts(&mut self, now: f64, out: &mut Vec<Effect>) {
-        if now < self.accounts.next || self.reading.is_some() {
+        if !due(now, self.accounts.next, 2.) || self.reading.is_some() {
             return;
         }
         self.accounts.next = now + 2.;
@@ -103,10 +112,13 @@ impl Features {
         }
         self.fields.edits.retain(|key, _| {
             key.starts_with("wrap_custom_")
+                || *key == "message.words"
                 || key.starts_with("fleet.")
                 || matches!(*key, "report.login" | "report.word")
         });
+        self.draft.reset_power();
         self.c.select(id);
+        self.prune_secrets();
         self.scroll_top = true;
         self.retry = None;
         self.refresh(out);
@@ -119,6 +131,16 @@ impl Features {
             self.refresh(out)
         } else if let Some(arm) = self.retry.take() {
             self.arm(arm, d, out)
+        }
+    }
+    pub fn counts(&mut self, out: &mut Vec<Effect>) {
+        if self
+            .shared
+            .as_ref()
+            .is_some_and(|s| s.borrow_mut().counts_changed())
+        {
+            self.card_read("advanced-resets", Map::new(), out);
+            self.card_read("advanced-prompts", Map::new(), out);
         }
     }
     fn more(&mut self) {
@@ -135,35 +157,13 @@ impl Features {
         if get(m, "kind") != "action" {
             self.queue.push_back(("advanced-watch-log", c.capability()));
         }
-        if matches!(
-            c.open.as_str(),
-            crate::account::ACCOUNT | crate::account::AUTO
-        ) {
-            self.queue.push_back(("advanced-accounts", Map::new()));
-            if c.open == crate::account::ACCOUNT && standing(m) {
-                self.queue.push_back(("advanced-account", Map::new()));
-            }
-        }
-        if standing(m) {
-            match c.open.as_str() {
-                "local_api" => self.queue.push_back(("advanced-api", Map::new())),
-                "telegram_remote" => self
-                    .queue
-                    .push_back(("advanced-remote-pair-state", Map::new())),
-                _ => {}
-            }
-        }
-        if c.open == "push_notices" {
-            self.queue.push_back(("advanced-courier", Map::new()));
-        }
-        if c.open == "fleet_view" {
-            self.queue.push_back(("advanced-fleet", Map::new()));
-        }
-        if c.open == "usage_analytics" {
-            self.queue.push_back(("advanced-analytics", Map::new()));
-        }
-        if c.open == "usage_wrap_up" {
-            self.queue.push_back(("advanced-wordings", c.capability()));
+        c.tail(m, &mut self.queue);
+    }
+    // An entire card may vanish between a read and rebuilding the tree.
+    // A bound press which then has no handler still needs a refusal.
+    pub fn row_outcome(&self, key: Key, before: usize, out: &mut Vec<Effect>) {
+        if before == out.len() && self.c.targets.borrow().contains_key(key) {
+            self.tell(self.c.w("refused.choice"), out);
         }
     }
     pub fn tell(&self, body: String, out: &mut Vec<Effect>) {
@@ -201,157 +201,37 @@ impl Features {
         if self.action.is_some() {
             return;
         }
-        self.action = Some((key, crate::courier::retained(key, &args)));
-        out.push(call(key, args, true));
-    }
-    fn changed(&mut self, cmd: Key, args: Map, result: &Map, out: &mut Vec<Effect>) {
-        if matches!(
-            cmd,
-            "advanced-api" | "advanced-api-token-new" | "advanced-remote-pair-start"
-        ) {
-            return self.remote_reply(cmd, &args, result, out);
-        }
-        if cmd == "advanced-analytics-csv" {
-            return self.csv_done(result);
-        }
-        if cmd.starts_with("advanced-courier") {
-            return self.courier_reply(cmd, &args, result, out);
-        }
-        if cmd.starts_with("advanced-account") {
-            return self.account_reply(cmd, &args, result, out);
-        }
-        let c = &mut self.c;
-        let done = yes(result, "done");
-        let name = c.name(get(&args, "capability"));
-        if cmd == "advanced-arm"
-            && let Some(q) = self.confirm.take()
+        // Book coalesces pending calls by tag. A status read must never
+        // take a copy reply or cause the copy request to be discarded.
+        let retained = crate::courier::retained(key, &args);
+        let mut request = call(key, args, true);
+        let mut tag = key;
+        if key == "advanced-api"
+            && let Effect::Call(k, _, _) = &mut request
         {
-            if done {
-                let key = match (yes(&args, "keep_on"), q.arm.state, q.needs.is_empty()) {
-                    (true, _, true) => "keep_on",
-                    (true, _, false) => "keep_on_with",
-                    (_, "shadow", _) => "watch",
-                    (_, _, true) => "on",
-                    _ => "on_with",
-                };
-                self.note = c
-                    .fill(&format!("done.{key}"), "name", name)
-                    .replace("{names}", &c.names(&q.needs));
-            } else if matches!(
-                get(result, "refusal"),
-                "stale_generation"
-                    | "stale_revision"
-                    | "stale_confirmation"
-                    | "requirement_refused"
-            ) {
-                for id in q.needs {
-                    c.statements.remove(&id);
-                }
-                if q.arm.round < 2 {
-                    self.retry = Some(Arm {
-                        round: q.arm.round + 1,
-                        ..q.arm
-                    });
-                }
-            }
-        } else if done {
-            self.note = match cmd {
-                "advanced-disarm-all" => c.w("done.all_off"),
-                "advanced-disarm" => {
-                    let also = c.names(&ids(result, "also_off"));
-                    c.fill(
-                        if also.is_empty() {
-                            "done.off"
-                        } else {
-                            "done.also_off"
-                        },
-                        "name",
-                        name,
-                    )
-                    .replace("{names}", &also)
-                }
-                "advanced-option" if get(result, "warning") == "stop_before_words" => {
-                    c.w("warn.stop_before_words")
-                }
-                "advanced-option" => c.fill("done.option", "name", name),
-                "advanced-ceiling" => c.fill("done.hourly", "n", int(&args, "global_hourly")),
-                "advanced-rule-add" => {
-                    self.fields.edits.retain(|key, _| {
-                        key.starts_with("wrap_custom_")
-                            || key.starts_with("fleet.")
-                            || matches!(*key, "report.login" | "report.word")
-                    });
-                    self.rule_kind = 0;
-                    c.w("done.rule_added")
-                }
-                "advanced-rule-remove" => c.w("done.rule_removed"),
-                "advanced-keep-on" => c.fill(
-                    if yes(&args, "keep_on") {
-                        "done.keep_on"
-                    } else {
-                        "done.keep_on_off"
-                    },
-                    "name",
-                    name,
-                ),
-                "advanced-send-now" => c.w("done.send_now"),
-                "advanced-wording" => {
-                    self.fields.edits.remove(get(&args, "key"));
-                    c.fill("done.wording", "name", name)
-                }
-                "advanced-fleet-save" => {
-                    self.fields.edits.remove("fleet.folder");
-                    self.fields.edits.remove("fleet.alias");
-                    c.w("fleet.saved")
-                }
-                _ => String::new(),
-            };
+            tag = crate::remote::COPY;
+            *k = tag;
         }
-        self.refresh(out);
-        if !done && self.retry.is_none() {
-            let message = match (cmd, get(result, "refusal")) {
-                ("advanced-option", "stale_generation") => self.c.w("refused.choice"),
-                ("advanced-option", "option_invalid") => self.c.w("refused.option"),
-                ("advanced-option", "option_order") => self.c.w("refused.option_order"),
-                ("advanced-ceiling", "stale_generation") => self.c.w("refused.hourly"),
-                (
-                    "advanced-rule-add" | "advanced-rule-remove",
-                    "unknown_rule" | "stale_generation",
-                ) => self.c.w("refused.choice"),
-                ("advanced-rule-add", "rules_full") => self.c.w("rules.full"),
-                (
-                    "advanced-rule-add",
-                    k @ ("rule_shape" | "rule_known" | "rule_decision" | "rule_range"
-                    | "rule_overlap"),
-                ) => self.c.w(&format!("refused.{k}")),
-                (_, "not_on") => self.c.w("refused.not_on"),
-                ("advanced-wording", "wording_invalid") => {
-                    let why = self
-                        .c
-                        .w(&format!("refused.wording.{}", get(result, "problem")));
-                    if why.is_empty() {
-                        self.c.w("refused.other")
-                    } else {
-                        why
-                    }
-                }
-                ("advanced-fleet-save", _) => {
-                    let problem = get(result, "problem");
-                    let s = self.c.fleet_stand(problem);
-                    if problem == "alias" {
-                        self.c.w("fleet.refused_alias")
-                    } else if !s.is_empty() {
-                        s
-                    } else {
-                        self.c.card_error(result)
-                    }
-                }
-                _ => self.c.refusal(result),
-            };
-            self.tell(message, out)
-        }
+        self.action = Some((tag, retained));
+        out.push(request);
     }
     fn reply(&mut self, cmd: Key, a: Answer, d: &Data, out: &mut Vec<Effect>) {
+        if cmd == "schedule.listing" {
+            if let Some(s) = &self.shared {
+                s.borrow_mut()
+                    .adopt("advanced-prompts", &crate::schedule::result(a), d)
+            }
+            return;
+        }
+        if cmd == "power-disarm" {
+            if matches!(a, Ok(Reply::Ok(_))) {
+                self.note = self.c.w("done.reset_cancelled");
+            } else {
+                prompts::report(&self.c.locale, &a, out);
+            }
+            self.card_read("advanced-power-tasks", Map::new(), out);
+            return;
+        }
         if cmd == "advanced-feed-refresh" {
             return;
         }
@@ -383,16 +263,41 @@ impl Features {
             let (_, args) = self.action.take().unwrap();
             if cmd.starts_with("advanced-report-") {
                 self.report_started(cmd, &r, d.now)
-            } else {
+            } else if !self.special_done(cmd, &r, out) {
                 self.changed(cmd, args, &r, out);
             }
             out.push(Effect::Rebuild);
             return;
         }
+        if matches!(
+            cmd,
+            "advanced-api" | "advanced-courier" | "advanced-remote-pair-state"
+        ) {
+            r.shift_remove("code");
+            // Never retain a private field, even in a malformed status answer.
+            r.shift_remove("copy_url");
+            r.shift_remove("copy_token");
+        }
         if self.reading != Some(cmd) {
             return;
         }
         self.reading = None;
+        if let Some(s) = &self.shared {
+            s.borrow_mut().adopt(cmd, &r, d)
+        }
+        if cmd == "advanced-conversations" {
+            if self.owner == self.c.open {
+                let sheet = crate::find::Sheet::find(&self.c, &r);
+                out.push(sheet.ask(&self.c, "reset.find"));
+                self.draft.find = Some(sheet);
+            }
+            self.next(d, out);
+            return;
+        }
+        if cmd == "advanced-power-tasks" && car_window::display::object(&r, "armed").is_some() {
+            self.draft.reset_power();
+            self.draft.ticks.clear()
+        }
         let done = yes(&r, "done");
         let mut rebuild = true;
         match cmd {
@@ -408,6 +313,10 @@ impl Features {
             "advanced-list" => {
                 rebuild = self.c.list != r;
                 self.c.adopt(r);
+                if self.c.open != "power_after_tasks" || !self.c.row().is_some_and(standing) {
+                    self.draft.reset_power();
+                }
+                self.on_listing(out);
                 if self
                     .c
                     .rows()
@@ -471,6 +380,25 @@ impl Features {
     }
 }
 impl Page for Features {
+    fn perform(&mut self, m: Message, v: &mut View<'_>, out: &mut Vec<Effect>) {
+        use car_ui::access::Act;
+        match m {
+            Message::Access(crate::frame::LIST, act) if !v.data.busy.waiting() => {
+                self.list_access(act, None, v, out)
+            }
+            Message::Virtual(crate::frame::LIST, act, part) if !v.data.busy.waiting() => {
+                self.list_access(act, Some(part), v, out)
+            }
+            Message::Access(k, a @ (Act::Write(_) | Act::ShowText(..) | Act::SelectText(_))) => {
+                self.edit_access(k, a, v)
+            }
+            _ => self.receive(m, v.data, out),
+        }
+    }
+    fn hidden(&mut self) {
+        self.hidden = true;
+        self.prune_secrets();
+    }
     fn render(
         &mut self,
         f: car_ui::render_job::window::Frame<'_>,
@@ -483,7 +411,11 @@ impl Page for Features {
         }
     }
     fn build(&mut self, v: &mut View<'_>) {
+        self.hidden = false;
+        self.prune_secrets();
+        self.shared = crate::lists::shared(v);
         self.c.locale = v.locale.into();
+        self.c.preference = preference(v.data);
         if let Some(feed) = v.plug.shared_flag("feed") {
             self.feed = feed;
         }
@@ -496,6 +428,13 @@ impl Page for Features {
         if self.c.words.is_empty() {
             self.c.words = v.plug.catalog().unwrap_or_default();
         }
+        if self
+            .shared
+            .as_ref()
+            .is_some_and(|s| std::mem::take(&mut s.borrow_mut().chat_note))
+        {
+            self.note = self.c.w("done.chat")
+        }
         self.reveal = true;
         self.fields.reset();
         v.plug.adopt_catalog(v.locale, &self.c.words);
@@ -503,7 +442,8 @@ impl Page for Features {
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.sync_fields(v);
-        self.update_frame(v)
+        self.update_frame(v);
+        self.reset_update(v)
     }
     fn input(
         &mut self,
@@ -522,6 +462,19 @@ impl Page for Features {
         _: &Data,
         _: &mut Vec<Effect>,
     ) {
+        if let Some(editor) = &mut self.editor {
+            editor.route(key, s, e)
+        }
+        if key == "examples"
+            && let Some(e) = e
+        {
+            self.examples.route(s, e)
+        }
+        if key == "reset.find"
+            && let Some(f) = &mut self.draft.find
+        {
+            f.route(s, e)
+        }
         if key == "custom"
             && let Some(c) = self.custom.as_mut()
         {
@@ -529,38 +482,57 @@ impl Page for Features {
         }
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
+        if let Some(editor) = &mut self.editor
+            && matches!(&m,Message::Answered(k,_)|Message::Reply(k,_) if crate::editor::Editor::handles(k))
+        {
+            match editor.receive(m, &self.c, self.shared.as_ref(), d, out) {
+                crate::editor::Finish::Open => {}
+                crate::editor::Finish::Closed => self.editor = None,
+                crate::editor::Finish::Saved(note) => {
+                    self.note = note;
+                    self.editor = None;
+                    self.refresh(out)
+                }
+            }
+            return;
+        }
         if matches!(m, Message::Tick) && !d.busy.waiting() {
             self.poll_report(d.now, out);
-            self.hourly(d.now, out);
+            if self.action.is_none() && self.confirm.is_none() && self.question.is_none() {
+                self.hourly(d.now, out);
+            }
             self.poll_accounts(d.now, out);
         }
         match m {
-            Message::Access(k, a, _) if !d.busy.waiting() => self.access(k, a, d.now, out),
+            Message::Access(k, a) if !d.busy.waiting() => self.access(k, a, d.now, out),
             Message::Answered("report.save", r) => self.save_report(r, out),
             Message::Answered("analytics.csv", r) => self.save_csv(r, out),
             Message::Answered("fleet.pick", r) => self.picked_folder(r, out),
+            Message::Answered("reset.find", r) => self.found(r, out),
             Message::Answered("custom", r) => self.custom_done(r, out),
-            Message::Shown => {
+            Message::Shown | Message::Tick
+                if matches!(m, Message::Shown) || self.revision != d.snapshot_revision =>
+            {
                 self.revision = d.snapshot_revision;
+                self.counts(out);
                 self.refresh(out);
                 if matches!(
                     self.c.open.as_str(),
-                    "send_now" | "window_anchor" | "crash_restart"
+                    "send_now"
+                        | "power_after_tasks"
+                        | "window_anchor"
+                        | "crash_restart"
+                        | "headless_run"
+                        | "compact_continue"
+                        | "model_fallback"
                 ) {
                     out.push(Effect::Rebuild)
                 }
             }
-            Message::Tick if self.revision != d.snapshot_revision => {
-                self.revision = d.snapshot_revision;
-                self.refresh(out);
-                if matches!(
-                    self.c.open.as_str(),
-                    "send_now" | "window_anchor" | "crash_restart"
-                ) {
-                    out.push(Effect::Rebuild)
-                }
+            Message::Reply(cmd, a) => {
+                self.reply(cmd, a, d, out);
+                self.prune_secrets();
             }
-            Message::Reply(cmd, a) => self.reply(cmd, a, d, out),
             Message::Press(k)
                 if !d.busy.waiting()
                     && self.action.is_none()
@@ -585,6 +557,7 @@ impl Page for Features {
             Message::Press(k)
                 if !d.busy.waiting() && self.action.is_none() && self.question.is_none() =>
             {
+                let before = out.len();
                 self.rule_action(k, out);
                 self.courier_action(k, out);
                 self.report_action(k, out);
@@ -594,7 +567,9 @@ impl Page for Features {
                 self.account_action(k, out);
                 self.profile_action(k, d.now, out);
                 self.save_words(k, out);
+                self.work_press(k, d, out);
                 self.kept_action(k, d, out);
+                self.row_outcome(k, before, out);
             }
             Message::Answered("advanced.confirm", r) => {
                 if let Some((cmd, args)) = self.question.take()
@@ -606,10 +581,11 @@ impl Page for Features {
             }
             Message::Answered("arm", result) => {
                 if let Some(q) = &self.confirm
-                    && self.action.is_none()
+                    && self.action.as_ref().is_none_or(|a| a.0 != "advanced-arm")
                 {
                     if let ResultOf::Dialog(Outcome::Accept, tick) = result
                         && !d.busy.waiting()
+                        && self.action.is_none()
                         && q.arm.id == self.c.open
                         && self.c.admits(q.arm.state)
                     {

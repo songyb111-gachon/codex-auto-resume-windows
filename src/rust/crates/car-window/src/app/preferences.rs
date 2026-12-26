@@ -34,13 +34,22 @@ fn stored(file: std::path::PathBuf) -> Map {
         .unwrap_or_default()
 }
 
-pub fn local_version(root: &Path, hero: &mut crate::hero::Hero) {
+/// SettingsPage.ShowLocalVersion: the version and the edition as this installation's own files say them, on the pill from the
+/// first frame. The status has the last word.
+pub fn local_version(
+    root: &Path,
+    data: &crate::data::Data,
+    locale: &str,
+    hero: &mut crate::hero::Hero,
+) {
     let app = root.join("app");
     let manifest = stored(app.join(".codex-plugin/plugin.json"));
     let Some(version) = string(&manifest, "version").filter(|v| !v.is_empty()) else {
         return;
     };
     hero.version = crate::hero::release(version).to_owned();
+    hero.edition = (car_installer::look::edition(&app) == car_installer::Edition::Advanced)
+        .then(|| data.word(locale, "edition.advanced"));
 }
 
 impl Preferences {
@@ -84,6 +93,10 @@ impl Preferences {
         );
         Self::resolve(map, request, monitor, registry, contrast)
     }
+    pub(super) fn reduced(map: &Map) -> bool {
+        map.get("reduce_motion") == Some(&Value::Bool(true))
+            || string(map, "design") == Some("still")
+    }
     fn resolve(
         map: &Map,
         r: &Request,
@@ -92,8 +105,7 @@ impl Preferences {
         contrast: Option<SystemColours>,
     ) -> Self {
         let saved = string(map, "design");
-        let reduced =
-            map.get("reduce_motion") == Some(&Value::Bool(true)) || saved == Some("still");
+        let reduced = Self::reduced(map);
         let theme = r.theme.as_deref().or_else(|| string(map, "theme"));
         let design = r
             .design
@@ -141,19 +153,91 @@ impl Preferences {
     }
 }
 
-#[test]
-fn command_line_wins_and_still_keeps_reduced_motion() {
-    use car_platform::{
-        registry::FakeRegistry,
-        ui::{Pixels, dpi::Dpi},
-    };
+#[cfg(test)]
+fn plain_monitor() -> Monitor {
+    use car_platform::ui::{Pixels, dpi::Dpi};
     let screen = Pixels::new(0, 0, 1920, 1080);
-    let m = Monitor {
+    Monitor {
         whole: screen,
         work: screen,
         dpi: Dpi::PLAIN,
         first: true,
-    };
+    }
+}
+
+/// Theme.Current: Windows' own app mode, where the theme follows it.
+#[test]
+fn the_app_mode_is_read_where_windows_keeps_it() {
+    use car_platform::registry::FakeRegistry;
+    let m = plain_monitor();
+    let map = Map::from_iter([("theme".into(), Value::from("system"))]);
+    for (stored, drawn) in [
+        (Some(Stored::Int(0)), Appearance::Dark),
+        (Some(Stored::Int(1)), Appearance::Light),
+        (None, Appearance::Light),
+    ] {
+        let reg = FakeRegistry::new();
+        if let Some(value) = stored {
+            reg.seed(
+                Root::CurrentUser,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                &[("AppsUseLightTheme", value, TYPE_DWORD)],
+            );
+        }
+        for map in [&map, &Map::new()] {
+            let p = Preferences::resolve(map, &Request::default(), &m, &reg, None);
+            assert_eq!(p.theme.appearance(), drawn);
+        }
+        // One that is chosen does not ask Windows.
+        for (theme, drawn) in [("dark", Appearance::Dark), ("light", Appearance::Light)] {
+            let map = Map::from_iter([("theme".into(), Value::from(theme))]);
+            let p = Preferences::resolve(&map, &Request::default(), &m, &reg, None);
+            assert_eq!(p.theme.appearance(), drawn);
+        }
+    }
+}
+
+/// Design.Drawn: high contrast draws none, so a change of it opens no window again.
+#[test]
+fn under_high_contrast_every_design_is_the_same_look() {
+    use car_platform::{registry::FakeRegistry, ui::Colour};
+    let m = plain_monitor();
+    let contrast = Some(SystemColours {
+        window: Colour::rgb(0, 0, 0),
+        window_text: Colour::rgb(255, 255, 255),
+        window_frame: Colour::rgb(255, 255, 255),
+        control: Colour::rgb(0, 0, 0),
+        grey_text: Colour::rgb(63, 242, 63),
+        highlight: Colour::rgb(26, 235, 255),
+        highlight_text: Colour::rgb(0, 0, 0),
+    });
+    for design in Design::ALL {
+        let map = Map::from_iter([("design".into(), Value::from(design.name()))]);
+        let resolve = |contrast| {
+            Preferences::resolve(
+                &map,
+                &Request::default(),
+                &m,
+                &FakeRegistry::new(),
+                contrast,
+            )
+            .theme
+        };
+        let drawn = resolve(contrast);
+        assert_eq!(drawn.design(), Design::Soft);
+        assert!(drawn.is_contrast());
+        assert_eq!(
+            resolve(None).design(),
+            design,
+            "the setting stays what it was"
+        );
+    }
+}
+
+#[test]
+fn command_line_wins_and_still_keeps_reduced_motion() {
+    use car_platform::registry::FakeRegistry;
+    let m = plain_monitor();
     let reg = FakeRegistry::new();
     let r = Request {
         theme: Some("dark".into()),

@@ -173,6 +173,7 @@ pub fn editor(
     let mut route = |edit: &mut Editor| {
         taken = matches!(
             edit.route(e, clock, &clicks, &mut System(owner)),
+            // The window routes WM_CONTEXTMENU separately, including menu keys.
             Ok(EditReply::Taken)
         );
         taken.then_some(Change::Look)
@@ -303,12 +304,17 @@ impl Settings {
                 toggle(v, key, *on)
             }
         }
-        if let Some(f) = self.model.field("notices_stay")
-            && self.section == "general"
-        {
+        for (button, field) in [("clear.global", GLOBAL), ("clear.reason", LOCAL)] {
+            if let (Some(id), Some(edit)) = (v.nodes.id(button), v.nodes.id(field)) {
+                v.enable(id, v.nodes.stops.contains(&edit));
+            }
+        }
+        if !self.rows.stays.is_empty() {
             let chosen = list(&self.model.values, "notices_stay");
-            for (k, id) in STAY.into_iter().zip(list(f, "kinds")) {
-                toggle(v, k, chosen.contains(&id))
+            for (&node, kind) in &self.rows.stays {
+                v.tree.change::<Spoken<Check>>(node, |c| {
+                    c.0.set_on(v.clock, chosen.contains(&kind.as_str()))
+                });
             }
         }
         if let Some(id) = v.nodes.id("warn.high_limits") {
@@ -393,7 +399,11 @@ impl Settings {
             return used;
         }
         if v.tree.get::<Editor>(id).is_some() || v.tree.get::<Number>(id).is_some() {
-            let taken = editor(v.tree, id, v.clock, v.room, e, input, v.nodes.owner);
+            let taken = match v.edit_menu(id, e) {
+                EditReply::Menu => return true,
+                EditReply::Taken => true,
+                EditReply::Pass => editor(v.tree, id, v.clock, v.room, e, input, v.nodes.owner),
+            };
             if let Some(edit) = v.tree.get::<Editor>(id)
                 && let Some(c) = &mut self.continuation
             {
@@ -447,7 +457,9 @@ impl Settings {
             }
         }
         let (taken, clicked) = feed(v.tree, id, v.clock, v.room, i);
-        if clicked {
+        if clicked && k == STAY {
+            self.toggle_stay(id);
+        } else if clicked {
             self.press(k, v.data, out)
         }
         taken || clicked

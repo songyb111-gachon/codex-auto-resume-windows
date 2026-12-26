@@ -118,8 +118,10 @@ impl Placement {
         let Ok(exe) = std::env::current_exe() else {
             return false;
         };
-        self.overflowed(&reg, || names(&reg), &exe.to_string_lossy(), Instant::now()) == Some(true)
-            && !open()
+        hidden(
+            self.overflowed(&reg, || names(&reg), &exe.to_string_lossy(), Instant::now()),
+            open,
+        )
     }
     fn promoted(&self, reg: &dyn Registry) -> Option<bool> {
         let mut answer = None;
@@ -180,6 +182,12 @@ impl Placement {
         self.promoted(reg).map(|on| !on)
     }
 }
+fn hidden(overflowed: Option<bool>, open: impl FnOnce() -> bool) -> bool {
+    overflowed == Some(true) && !open()
+}
+fn visible(shown: bool, cloak: Option<u32>) -> bool {
+    shown && cloak.unwrap_or(0) == 0
+}
 fn open() -> bool {
     for class in [
         w!("TopLevelWindowForOverflowXamlIsland"),
@@ -195,11 +203,12 @@ fn open() -> bool {
                 };
                 after = Some(hwnd);
                 let mut cloak = 0u32;
-                if IsWindowVisible(hwnd).as_bool()
-                    && (DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloak).cast(), 4)
-                        .is_err()
-                        || cloak == 0)
-                {
+                if visible(
+                    IsWindowVisible(hwnd).as_bool(),
+                    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloak).cast(), 4)
+                        .ok()
+                        .map(|_| cloak),
+                ) {
                     return true;
                 }
             }
@@ -245,4 +254,18 @@ fn uid_and_path_match_and_an_unknown_placement_is_cached_for_thirty_seconds() {
         p.overflowed(&reg, || panic!(), image, t + Duration::from_secs(31)),
         Some(false)
     );
+}
+
+#[test]
+fn ledger_overflow_flyout() {
+    assert!(!hidden(None, || panic!()));
+    assert!(!hidden(Some(false), || panic!()));
+    for (shown, cloak, expected) in [
+        (true, Some(0), false),
+        (false, None, true),
+        (true, Some(1), true),
+        (true, None, false),
+    ] {
+        assert_eq!(hidden(Some(true), || visible(shown, cloak)), expected);
+    }
 }

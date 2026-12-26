@@ -46,8 +46,8 @@ fn sizes(runtime: &Runtime) -> Sizes {
         ("adv_texted", runtime.texted.borrow().len()),
         ("adv_noted", runtime.noted.borrow().len()),
         ("adv_skipped", runtime.skipped.borrow().len()),
-        ("adv_owed", runtime.memo.owed.borrow().len()),
-        ("adv_ids_leaked", held(&crate::arming::LEAKED).len()),
+        ("adv_owed", runtime.memo.probe_owed()),
+        ("adv_ids_leaked", crate::arming::Memo::probe_leaked_ids()),
         ("adv_codex_kept", crate::codex::kept::probe_kept()),
         (
             "adv_proofs",

@@ -106,8 +106,10 @@ STANDARD_GRAPH = {
     "car-ui": {"car-brand", "car-platform", "car-words"},
     # W4a uses machine JSON, catalog words and the shared Windows drawing stack, below car-window.
     "car-installer": {"car-brand", "car-machine", "car-platform", "car-ui", "car-words"},
-    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words.
-    "car-window": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
+    # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
+    # car-installer's.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
@@ -125,8 +127,20 @@ STANDARD_GRAPH = {
                     "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
-    "car-adv": set(LIBS) | {"car-adv-machine"},
+    "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
+                             "car-adv-codex", "car-adv-courier", "car-adv-hook"},
     "car-adv-machine": {"car-machine"},
+    "car-adv-hook": {"car-adv-machine", "car-codex", "car-machine", "car-platform", "car-policy"},
+    "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                     "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
+                     "car-surface"},
+    "car-adv-courier": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
+                        "car-config", "car-machine", "car-platform", "car-words"},
+    "car-adv-store": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-config", "car-machine",
+                     "car-platform", "car-policy", "car-store"},
+    "car-adv-platform": {"car-adv-machine", "car-machine", "car-platform"},
+    "car-adv-policy": {"car-adv-machine", "car-codex", "car-config", "car-machine",
+                       "car-platform", "car-policy", "car-words"},
     "car-adv-window": {"car-window", "car-ui", "car-surface", "car-brand", "car-machine", "car-platform", "car-words"},
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     "car-adv-host": {"car-adv", "car-host", "car-platform", "car-policy"},
@@ -143,7 +157,8 @@ RANK = {
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
-    "car-adv-machine": 1, "car-adv": 8, "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6, "car-adv": 8,
+    "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 DEV_ONLY = {"car-harness"}
 # What the engine must not reach, by name in its manifest and its source (B17: no sqlite3, ctypes, subprocess).
@@ -341,15 +356,15 @@ ADVANCED_MAY_SPELL = {
     # (package, file under src) -> the functions that may spell a writing call; "" for data. The tables of methods and the schema
     # check, the headless run (a turn it starts itself), the open session's resume, the restore fallback, and every
     # measurement (measure*.rs: a measurement drives a scratch conversation on purpose).
-    ("car-adv", "autocheck.rs"): {""}, ("car-adv", "codex/protocol.rs"): {""},
+    ("car-adv-codex", "autocheck.rs"): {""}, ("car-adv-codex", "codex/protocol.rs"): {""},
     ("car-adv", "measure.rs"): {"m2b", "m3", "m6", "m7"},
     ("car-adv", "measure_held.rs"): {"add_all", "add_one", "m4", "mc1", "mqg", "mqo", "msteer"},
     ("car-adv", "measure_history.rs"): {"m3b", "mx"},
     ("car-adv", "measure_looks.rs"): {"ordinary_continuation"},
     ("car-adv", "measure_scratch.rs"): {"mb2", "mf", "mimg", "resumed_model"},
     ("car-adv", "measure_stage4.rs"): {"m6b"},
-    ("car-adv", "codex/headless.rs"): {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
-    ("car-adv", "codex/session.rs"): {"Session::submit"}, ("car-adv", "engine/fallback.rs"): {"Restore::run"},
+    ("car-adv-codex", "codex/headless.rs"): {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
+    ("car-adv-codex", "codex/session.rs"): {"Session::submit"}, ("car-adv", "engine/fallback.rs"): {"Restore::run"},
     # The two channels that queue a message for a conversation through the Codex client's own queue call.
     ("car-adv", "engine/goal.rs"): {""}, ("car-adv", "engine/markerfree.rs"): {""},
 }
@@ -1050,6 +1065,16 @@ class ScannerTests(unittest.TestCase):
 
     def test_a_function_is_named_with_the_type_its_impl_is_for(self):
         self.assertEqual([self.src.qualified(i) for i, name, _c, _q in self.src.calls({"go"})], ["Holder::send"])
+
+    def test_a_test_only_field_ends_at_its_comma_and_the_code_after_it_is_read(self):
+        fields = ("struct Held { kept: u8, #[cfg(test)] made: Map<u8, u8>, also: u8, #[cfg(test)] last: usize }\n"
+                  "impl Held { fn go(&self) { a.send(thread); } }\n"
+                  "fn arms(x: u8) { match x { #[cfg(test)] 1 => b.send(thread), _ => c.send(thread, 1) } }\n"
+                  "#[cfg(test)] fn bound<T>() where T: Copy, u8: Into<T> { d.send(thread); }\n")
+        src = rustscan.Source(fields, "planted.rs")
+        words = [t.text for t in src.tokens if t.kind == "id"]
+        self.assertEqual([w for w in ("kept", "made", "Map", "also", "last", "bound") if w in words], ["kept", "also"])
+        self.assertEqual([count for _i, _n, count, _q in src.calls({"send"})], [1, 2])
 
     def test_the_arguments_of_a_call_are_counted_not_the_commas_inside_them(self):
         src = rustscan.Source("fn f() { a.send(thread, (1, 2), [3, 4], g(5, 6)); b.send(); c.send(x,); }", "planted.rs")

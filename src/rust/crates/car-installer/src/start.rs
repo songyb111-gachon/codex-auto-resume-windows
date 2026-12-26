@@ -3,17 +3,17 @@ use crate::{lines, look::ordinary};
 use car_platform::spawn::{Spawn, SpawnError, SystemStarter};
 use std::{
     ffi::OsString,
-    fs::OpenOptions,
-    os::windows::fs::OpenOptionsExt,
+    fs::{File, Metadata, OpenOptions},
+    os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
 
 pub const VARIABLE: &str = "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP";
 pub const LINE: &str = "setup: start ";
-const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
-const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
-const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
+pub const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
+pub const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
+pub const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 const COMPAT: &str = "__COMPAT_LAYER";
 
 pub struct Start {
@@ -29,6 +29,24 @@ fn segment(s: &str) -> bool {
         && simple(s.as_bytes()[0])
         && simple(s.as_bytes()[s.len() - 1])
         && s.bytes().all(|c| simple(c) || c == b'.')
+}
+/// The program open for reading, so that nobody writes over it between the look at it and its start. Where another
+/// program has it open some way that does not allow that, it is started all the same, and Windows has the last word;
+/// a link in its place is not.
+fn held(program: &Path) -> Result<Option<File>, i32> {
+    let file = OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .custom_flags(0x00200000)
+        .open(program)
+        .ok();
+    match &file {
+        Some(open) if !open.metadata().is_ok_and(|m| plain(&m)) => Err(5),
+        _ => Ok(file),
+    }
+}
+fn plain(m: &Metadata) -> bool {
+    m.is_file() && m.file_attributes() & 0x400 == 0
 }
 impl Start {
     pub fn new(
@@ -160,21 +178,9 @@ impl Start {
         self.dispatch(
             line,
             agreed,
-            |s| self.program(s, &std::env::temp_dir(), ordinary),
+            |s| self.program(s, &car_platform::setup::temp(), ordinary),
             |spawn| {
-                let _held = OpenOptions::new()
-                    .read(true)
-                    .share_mode(1)
-                    .custom_flags(0x00200000)
-                    .open(&spawn.argv()[0])
-                    .map_err(|e| e.raw_os_error().unwrap_or(0))?;
-                use std::os::windows::fs::MetadataExt;
-                if !_held
-                    .metadata()
-                    .is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
-                {
-                    return Err(5);
-                }
+                let _held = held(Path::new(&spawn.argv()[0]))?;
                 let mut child = SystemStarter.launch(spawn).map_err(|error| match error {
                     SpawnError::Os(e) => e.raw_os_error().unwrap_or(0),
                     _ => 0,
@@ -280,6 +286,62 @@ mod tests {
         );
         assert_eq!(env.len(), 3);
         assert!(!env.iter().any(|(_, v)| v == "old"));
+    }
+    /// Every word the Dashboard's own gate refused before this one took its place.
+    #[test]
+    fn each_word_and_each_folder_on_the_way_is_held() {
+        let g = gate("-Pick 0.6.22 -Edition Standard -Force -DeleteSavedAccounts");
+        let temp = Path::new(r"D:\Example Folder");
+        let good = format!(
+            r"{}\codex-auto-resume-{}\unpacked\Release.1\Setup.exe -Handover another -Edition standard -SkipStartup -AllowEditionChange -DeleteSavedAccounts",
+            temp.display(),
+            g.token()
+        );
+        let plan = g.program(&good, temp, |_, _| true).unwrap();
+        assert_eq!(
+            plan.argv()[1..].join(" "),
+            good.split_once(".exe ").unwrap().1
+        );
+        assert_ne!(plan.flags() & car_platform::spawn::CREATE_NO_WINDOW, 0);
+        for (from, to) in [
+            (g.token(), "different"),
+            ("Release.1", ".."),
+            ("Release.1", "x."),
+            (r"Release.1\Setup.exe", r"Release.1\..\Setup.exe"),
+            ("Setup.exe", "Setup.exe."),
+            ("Setup.exe", "other.cmd"),
+            ("Setup.exe", "setup:app.exe"),
+            ("another", "update"),
+            ("standard", "advanced"),
+            ("-SkipStartup", "-Unknown"),
+            ("-AllowEditionChange", "-SkipStartup"),
+        ] {
+            let bad = good.replace(from, to);
+            assert!(g.program(&bad, temp, |_, _| true).is_none(), "{bad}");
+        }
+        let there = |p: &Path, _: bool| !p.ends_with("Release.1");
+        assert!(g.program(&good, temp, there).is_none());
+        let kept = gate("-Pick 0.6.22 -Edition Standard -Force");
+        let good = good.replace(g.token(), kept.token());
+        assert!(kept.program(&good, temp, |_, _| true).is_none());
+        let good = good.replace(" -DeleteSavedAccounts", "");
+        assert!(kept.program(&good, temp, |_, _| true).is_some());
+    }
+    #[test]
+    fn a_program_someone_has_open_is_still_started_and_one_held_here_is_not_written_over() {
+        let name = format!("car-v0629-hand-{}", gate("-Update").token());
+        let dir = crate::folder::Folder::fresh(&std::env::temp_dir(), &name).unwrap();
+        let file = dir.path.join("Setup.exe");
+        std::fs::write(&file, b"program").unwrap();
+        let write = || OpenOptions::new().write(true).open(&file);
+        {
+            let _held = held(&file).unwrap().unwrap();
+            assert!(write().is_err());
+        }
+        let open = write().unwrap();
+        assert!(held(&file).unwrap().is_none());
+        drop(open);
+        assert!(held(&dir.path.join("gone.exe")).unwrap().is_none());
     }
     #[test]
     fn once_only_and_a_refusal_has_no_retry() {

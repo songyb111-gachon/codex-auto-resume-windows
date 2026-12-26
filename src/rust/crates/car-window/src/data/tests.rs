@@ -222,3 +222,17 @@ fn only_the_next_status_releases_the_settings_error() {
         word("en", "status.unavailable")
     );
 }
+
+#[test]
+fn mend_sleep_ends_at_the_last_preview_deadline() {
+    use std::time::Duration;
+    let ms = Duration::from_millis;
+    let mut d = Data::new();
+    d.schedule_preview(10, "old".into());
+    d.schedule_preview(40, "new".into());
+    assert_eq!(d.wait(ms(1000), ms(90)), ms(300));
+    assert_eq!(d.wait(ms(100), ms(90)), ms(10));
+    assert!(d.wait(ms(1000), ms(400)).is_zero());
+    d.preview_due(400);
+    assert_eq!(d.wait(ms(1000), ms(400)), ms(600));
+}

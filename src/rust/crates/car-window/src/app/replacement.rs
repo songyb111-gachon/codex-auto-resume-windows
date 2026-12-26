@@ -39,6 +39,7 @@ pub(super) struct Follow {
     target: Option<Look>,
     first: bool,
     pending: bool,
+    reduced: Option<bool>,
     scale: Option<(f64, f64)>,
 }
 
@@ -58,6 +59,7 @@ impl Follow {
             target: None,
             first: false,
             pending: false,
+            reduced: None,
             scale: None,
         }
     }
@@ -95,10 +97,19 @@ impl Follow {
         self.target = Some(drawn(theme, Some(language)));
         self.next.theme = string(map, "theme").map(str::to_owned);
         self.next.design = string(map, "design").map(str::to_owned);
+        self.reduced = Some(Preferences::reduced(map));
         self.first = first;
         self.pending = true;
     }
 
+    pub fn motion(&mut self, quiet: &mut Quiet, clock: &Clock) {
+        if let Some(reduced) = self.reduced.take()
+            && quiet.reduced != reduced
+        {
+            quiet.reduced = reduced;
+            clock.set_motion(Motion::of(*quiet));
+        }
+    }
     pub fn text_changed(&mut self, from: f32, to: f32) {
         self.scale = Some((from.into(), to.into()));
     }
@@ -185,9 +196,14 @@ impl Follow {
         plug: &dyn WindowPlug,
     ) -> String {
         self.remember_window(window, scene, data);
+        self.recorded(|next| plug.reopen_arguments(next), data)
+    }
+    /// The command line the installer starts the window with after an update. One that could not leave another app's view
+    /// comes back knowing it (HostApp.StuckInside), and late words are the reopen's of this process alone.
+    fn recorded(&self, edition: impl Fn(&Request) -> Vec<String>, data: &Data) -> String {
         let mut next = self.next.clone();
         next.generation = self.check.next(false);
-        next.arguments(&plug.reopen_arguments(&next), false, false)
+        next.arguments(&edition(&next), data.stuck.is_some(), false)
             .join(" ")
     }
     pub fn deferred_note(&self) -> bool {
@@ -260,10 +276,57 @@ impl Replacement {
     }
 }
 
+/// One pass of the window that waits for the new one. It takes no input, and what comes for it stays in the line should it
+/// go on; but it is drawn, or its light would stand still. How long until it moves again.
+pub(super) fn hold(
+    window: &Window,
+    surface: &Surface<'_>,
+    canvas: &mut Canvas,
+    s: &mut Scene,
+    mail: &RefCell<Mail>,
+) -> Drawn<Duration> {
+    let mut mail = mail.borrow_mut();
+    let before = mail.0.len();
+    mail.0.retain(|event| *event != Event::Paint);
+    if mail.0.len() != before {
+        s.shell.tree.change_all(Change::Look);
+    }
+    drop(mail);
+    let seen = window.seen();
+    if s.damage(seen) && seen && surface.paint(canvas, s)? == Shown::Yes {
+        window.drawn();
+    }
+    Ok(match s.clock.take_pace() {
+        Pace::Frame if seen => Duration::from_millis(16),
+        Pace::Breath if seen => car_ui::clock::BREATH,
+        _ => Duration::MAX,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use car_ui::theme::Design;
+    #[test]
+    fn mend_motion_follows_saved_settings_without_reopening() {
+        let theme = Theme::new(Appearance::Light, Design::Soft, None);
+        let mut f = Follow::new(
+            &Request::default(),
+            &theme,
+            Pixels::new(2, 2, 800, 420),
+            &Data::new(),
+        );
+        let mut map = Map::new();
+        let mut quiet = Quiet::default();
+        let clock = Clock::new(Motion::All);
+        for (on, expected) in [(true, Motion::Nothing), (false, Motion::All)] {
+            map.insert("reduce_motion".into(), Value::Bool(on));
+            f.remember(&map, false, &theme);
+            f.motion(&mut quiet, &clock);
+            assert_eq!(clock.motion(), expected);
+            assert!(!f.needed());
+        }
+    }
     #[test]
     fn only_a_new_look_retries_an_early_exit() {
         let light = Theme::new(Appearance::Light, Design::Soft, None);
@@ -344,5 +407,34 @@ mod tests {
             f.late_words(&data);
             assert_eq!(f.needed(), !late_words);
         }
+    }
+    #[test]
+    fn the_updates_record_says_a_stuck_window_is_and_never_speaks_of_late_words() {
+        let theme = Theme::new(Appearance::Dark, Design::Classic, None);
+        let request = Request {
+            page: Some("history".into()),
+            generation: 4,
+            ..Request::default()
+        };
+        let mut data = Data::new();
+        let mut f = Follow::new(&request, &theme, Pixels::new(3, 4, 800, 420), &data);
+        f.check.late = true;
+        let edition = |_: &Request| vec!["--page=advanced".to_owned()];
+        let free = f.recorded(edition, &data);
+        assert_eq!(
+            free,
+            "--page=advanced --page=history --bounds=3,4,800,420 --theme=system --design=soft --reopened=1"
+        );
+        data.stuck = Some("a host app".into());
+        let stuck = f.recorded(edition, &data);
+        assert_eq!(stuck, format!("{free} --outside"));
+        let args: Vec<_> = stuck.split(' ').map(String::from).collect();
+        let started = crate::start::outside(
+            &args,
+            false,
+            || Some("a host app".into()),
+            |_| panic!("tried to leave a second time"),
+        );
+        assert_eq!(started, View::Stuck("a host app".into()));
     }
 }

@@ -3,6 +3,8 @@ use super::{
     layout::{self, Layout},
     tree::Tree,
 };
+#[cfg(test)]
+use crate::stage::Layer;
 use crate::{
     draw::{Frame, Interaction, MotionState},
     halo::Halo,
@@ -17,11 +19,13 @@ use crate::{
     words,
 };
 use car_machine::{caught::catch, json::Value};
+#[cfg(not(test))]
+use car_platform::ui::tray::layer::Layer;
 use car_platform::ui::{
     Drawn, Pixels,
     access::Act,
     edge::layer::Picture,
-    tray::layer::{Input, Kind, Layer},
+    tray::layer::{Input, Kind},
 };
 use car_surface::{popup::placement, wire::PopupView};
 use car_ui::{
@@ -71,6 +75,7 @@ struct Layered {
     animated: bool,
     plain: bool,
     last_at: Option<(i32, i32)>,
+    presented: bool,
     opened: Duration,
 }
 struct RowMenu {
@@ -80,6 +85,7 @@ struct RowMenu {
 #[derive(Default)]
 struct Display {
     menu: Option<RowMenu>,
+    native: Option<(menu_window::Native, Vec<Value>)>,
     surface: Option<Layered>,
     press: Press,
     hover: Option<Value>,
@@ -171,7 +177,7 @@ impl Window {
         }
     }
     fn context(&mut self, at: Option<(i32, i32)>, icon: &Icon, clock: &Clock) {
-        if self.display.menu.is_some() {
+        if self.display.native.is_some() || self.display.menu.is_some() {
             return;
         }
         let Some((entries, point)) = self.painted().and_then(|p| {
@@ -209,15 +215,22 @@ impl Window {
         ));
         if let Some(s) = &self.display.surface
             && let Some(shown) = &s.shown
-            && let Some(id) =
-                s.layer
-                    .row_menu(&menu_window::native(&rows), point, shown.layout.plan.rtl)
-            && let Some(action) = commands.get(id as usize - 1)
+            && let Some(menu) =
+                menu_window::Native::open(&rows, point, Some(shown.layout.plan.rtl), &self.actions)
         {
-            self.run(list(action))
+            self.display.native = Some((menu, commands))
         }
     }
     fn row_tick(&mut self, clock: &Clock) -> Option<Duration> {
+        if let Some((native, commands)) = &self.display.native {
+            let picked = native.poll()?;
+            let action = picked.and_then(|id| commands.get(id as usize - 1)).cloned();
+            self.display.native = None;
+            if let Some(a) = action {
+                self.run(list(&a))
+            }
+            return None;
+        }
         let m = self.display.menu.as_mut()?;
         let Ok(Ok(wait)) = catch(|| m.window.tick(clock)) else {
             self.display.menu = None;
@@ -245,6 +258,7 @@ impl Window {
     fn input(&mut self, event: Input, icon: &Icon, clock: &Clock) {
         let hit = |point| self.painted().and_then(|p| p.layout.hit(point));
         match event {
+            Input::Lost { .. } if self.display.native.is_some() => return,
             Input::Dismiss | Input::Hide | Input::Lost { .. } | Input::Key(27) => self.hide(),
             Input::Screen | Input::Settings => self.refresh = true,
             Input::Move(point) => {
@@ -353,6 +367,7 @@ impl Window {
             animated: false,
             plain: false,
             last_at: None,
+            presented: false,
             opened: clock.now(),
         });
         self.dirty = true;
@@ -542,6 +557,7 @@ impl Window {
             self.dirty = true;
             return Ok(Some(Duration::ZERO));
         }
+        s.presented = alpha > 0;
         let mut wait = self.check.saturating_sub(now);
         if opening || moving {
             wait = wait.min(Duration::from_millis(16))
@@ -565,6 +581,9 @@ pub(crate) fn opening(age: Duration, scale: f64, held: bool) -> (u8, i32, bool) 
 impl Popup for Window {
     fn visible(&self) -> bool {
         self.gate.visible
+    }
+    fn pending(&self) -> bool {
+        self.gate.pending.is_some()
     }
     fn attention(&self) -> bool {
         self.model.field.as_ref().is_some_and(|f| f.attention)
@@ -597,29 +616,37 @@ impl Popup for Window {
     }
     fn snapshot(&mut self, v: &Value) {
         self.replies();
-        self.dirty |= self.model.snapshot(v)
+        if self.model.display_snapshot(v) {
+            self.dirty = true;
+            if get(v, "view") == &Value::Null {
+                self.display.menu = None;
+                self.display.native = None;
+                self.display.press = Press::default();
+                self.display.focus = None;
+                self.display.hover = None;
+                if let Some(s) = &mut self.display.surface {
+                    s.shown = None;
+                }
+            }
+        }
     }
-    fn tick(&mut self, clock: &Clock, icon: &Icon) -> Option<Duration> {
+    fn tick(&mut self, clock: &Clock, icon: &Icon) -> Drawn<(Option<Duration>, bool)> {
         self.replies();
         let now = self.epoch.elapsed();
-        let result = catch(|| {
-            if self.gate.present(self.model.field.as_ref(), now) {
-                self.start(clock)?
-            }
-            if !self.visible() {
-                return Ok(self.gate.pending.filter(|at| *at > now).map(|at| at - now));
-            }
-            self.render(clock, icon)
-        });
-        if let Ok(Ok(wait)) = result {
-            wait
-        } else {
-            self.hide();
-            self.actions
-                .log
-                .write("tray popup unavailable (RuntimeError)");
-            None
+        if self.gate.present(self.model.field.as_ref(), now) {
+            self.start(clock)?
         }
+        if !self.visible() {
+            return Ok((
+                self.gate.pending.filter(|at| *at > now).map(|at| at - now),
+                false,
+            ));
+        }
+        let wait = self.render(clock, icon)?;
+        Ok((
+            wait,
+            self.display.surface.as_ref().is_some_and(|s| s.presented),
+        ))
     }
 }
 
@@ -659,3 +686,6 @@ fn row_menu_uses_the_visible_row_and_current_rise_in_both_directions() {
         assert_eq!(get(&call.action.request(), "args"), &decode(r#"["old",1]"#));
     }
 }
+
+#[cfg(test)]
+mod ledger;

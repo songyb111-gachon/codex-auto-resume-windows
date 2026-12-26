@@ -50,7 +50,7 @@ pub(super) fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value
         let usage = swap::usage_of(&reply).map_err(fault_raised)?;
         Ok(!matches!(usage.get("available"), None | Some(Value::Null)))
     };
-    let store = crate::state::seam::accounts::live_profiles(Path::new(&paths.home));
+    let store = crate::codex::live_profiles::live_profiles(Path::new(&paths.home));
     let first = read_real()?;
     let email = email_lower(&first)?;
     let given = first.clone();

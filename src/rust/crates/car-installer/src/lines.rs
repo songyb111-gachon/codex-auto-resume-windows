@@ -62,6 +62,19 @@ pub fn refusal(program: &str, error: i32, installed: bool) -> [String; 4] {
         "       \"Code signing\" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing".into(),
     ]
 }
+/// Windows' own sentence for `error`, as .NET's Win32Exception.Message says it: without Rust's number after it, and
+/// without its final stop.
+pub fn windows(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => text
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(&text)
+            .trim_end_matches(|c: char| c <= ' ' || c == '.')
+            .to_owned(),
+        None => text,
+    }
+}
 pub fn handover_line(from: &str, version: &str, code: i32) -> String {
     fn word(s: &str) -> &str {
         if s.is_empty() { "-" } else { s }

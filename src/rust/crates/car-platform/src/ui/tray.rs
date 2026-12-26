@@ -24,6 +24,7 @@ use windows::{
 pub mod fonts;
 pub mod layer;
 mod native;
+pub use native::Tracking;
 pub mod notice;
 mod placement;
 mod plain;

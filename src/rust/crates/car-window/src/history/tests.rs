@@ -406,7 +406,7 @@ fn wrapped_drop_has_one_provider_per_choice_and_keeps_the_same_key() {
         let id = s.nodes.id(key).unwrap();
         s.nodes.focused = Some(id);
         b.perform(
-            Message::Access(key, Act::Open, None),
+            Message::Access(key, Act::Open),
             &mut view(&mut s, &d, layout),
         );
         b.update(&mut view(&mut s, &d, layout));
@@ -422,7 +422,7 @@ fn wrapped_drop_has_one_provider_per_choice_and_keeps_the_same_key() {
             assert_eq!(*last.get_or_insert(chosen[0]), chosen[0]);
         }
         b.perform(
-            Message::Access(key, Act::Press, Some(Target::Choice(1))),
+            Message::Virtual(key, Act::Press, Target::Choice(1)),
             &mut view(&mut s, &d, layout),
         );
         let (nodes, _) = routes.read(&s.tree, layout.clock, "", Some(id), s.room.flow);

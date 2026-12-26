@@ -16,14 +16,12 @@ pub(super) enum Action {
     OwnerClosed,
     Lost,
     ReceiverGone,
-    Complete,
     Accept,
     Child,
     Return,
 }
 #[derive(Clone, Copy, Default, Debug)]
 pub(super) struct State {
-    pub wait: bool,
     pub hidden: bool,
     pub visible: bool,
     pub ended: bool,
@@ -47,13 +45,11 @@ impl State {
             VeilFailed => self.bare = true,
             Child => self.child = true,
             Return => self.child = false,
-            Close | Accept if self.wait || self.child => return None,
-            Complete if !self.wait => return None,
+            Close | Accept if self.child => return None,
             _ => {
                 self.ended = true;
                 self.visible = false;
                 return Some(match e {
-                    Complete => Outcome::Done,
                     Accept => Outcome::Accept,
                     _ => Outcome::Cancel,
                 });
@@ -93,6 +89,7 @@ pub struct Session {
     saved: Cell<Option<NodeId>>,
     clock: Rc<Clock>,
     queued: Cell<bool>,
+    handled_return: Cell<bool>,
     review: Cell<Review>,
     fade: RefCell<Fade>,
     fading: Cell<bool>,
@@ -112,7 +109,6 @@ impl Session {
     ) -> Drawn<Rc<Self>> {
         let pair = Rc::new(question.windows(owner, receiver, work, theme)?);
         let state = State {
-            wait: question.progress.is_some(),
             hidden: owner.stance() == Stance::Minimised,
             ..Default::default()
         };
@@ -133,6 +129,7 @@ impl Session {
             saved: Cell::new(saved),
             clock,
             queued: Cell::default(),
+            handled_return: Cell::default(),
             review: Cell::new(Review::Direct),
             fade: RefCell::default(),
             fading: Cell::new(fading),
@@ -168,6 +165,10 @@ impl Session {
     }
     fn pair(&self) -> Option<Rc<Modal>> {
         self.windows.borrow().clone()
+    }
+    pub fn input_method(&self) -> Option<car_platform::ui::ime::Session<'static>> {
+        self.pair()
+            .map(|p| car_platform::ui::ime::attach_dialog(p.dialog.clone()))
     }
     pub fn with_window<T>(&self, f: impl FnOnce(&Window) -> T) -> Option<T> {
         self.pair().map(|p| f(&p.dialog))
@@ -278,18 +279,7 @@ impl Session {
             self.send(match out {
                 Outcome::Accept => Action::Accept,
                 Outcome::Cancel => Action::Close,
-                Outcome::Done => Action::Complete,
             })
-        }
-    }
-    pub fn advance(&self, ticket: Ticket, fraction: f64) {
-        if ticket == self.ticket
-            && self
-                .with_dialog(|d| d.advance(&self.clock, fraction))
-                .flatten()
-                == Some(Outcome::Done)
-        {
-            self.send(Action::Complete)
         }
     }
     pub fn checked(&self) -> Option<bool> {
@@ -441,26 +431,23 @@ impl Session {
     }
     pub fn dispatch(&self, event: &car_platform::ui::window::Event) -> bool {
         use car_platform::ui::window::Event;
+        // A hosted button handles the key itself. Its translated character
+        // must not activate it a second time (including after focus moves).
+        if let Event::Key(k) = event {
+            self.handled_return.set(
+                k.down
+                    && k.code == 13
+                    && !k.held.alt
+                    && !k.held.control
+                    && self.question.try_borrow().is_ok_and(|d| d.own_button()),
+            );
+        }
         match event {
+            Event::Text('\r') if self.handled_return.replace(false) => true,
             Event::Key(k)
                 if !k.held.alt && !k.held.control && matches!(k.code, 9 | 13 | 27 | 32) =>
             {
-                if k.code == 13
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus
-                            .and_then(|id| d.tree.get::<Editor>(id))
-                            .is_some_and(|e| e.field().multiline() && e.field().writable())
-                    })
-                {
-                    return false;
-                }
-                if k.code == 32
-                    && self.question.try_borrow().is_ok_and(|d| {
-                        d.focus.is_none_or(|id| {
-                            Some(id) != d.choice && d.tree.get::<AnswerButton>(id).is_none()
-                        })
-                    })
-                {
+                if self.question.try_borrow().is_ok_and(|d| d.page_key(*k)) {
                     return false;
                 }
                 self.key(*k);

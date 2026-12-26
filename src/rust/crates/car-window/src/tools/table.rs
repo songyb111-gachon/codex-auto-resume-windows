@@ -209,7 +209,7 @@ impl Table {
                     across,
                     ..
                 })) if at.rect.contains(*p) => {
-                    l.wheel(at, (notches * 120.) as i32, Wheel::Lines(3), *across);
+                    l.wheel(at, (notches * 120.) as i32, Wheel::system(), *across);
                 }
                 Some(Event::Text(ch)) if focused => {
                     l.letter(at, *ch);

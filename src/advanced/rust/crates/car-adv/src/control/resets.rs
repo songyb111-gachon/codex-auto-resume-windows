@@ -205,13 +205,7 @@ pub fn minus(a: &Value, b: &Value) -> Result<Value> {
     }
 }
 
-/// A number's value (a bool is one, as Python's `True - 1`).
-pub fn number_of(value: &Value) -> Option<f64> {
-    match value {
-        Value::Bool(on) => Some(f64::from(u8::from(*on))),
-        _ => pyval::Num::of(value).map(|number| number.as_f64()),
-    }
-}
+pub use crate::state::freshness::number_of;
 
 /// `isinstance(value, (int, float)) and not isinstance(value, bool)`.
 pub fn is_time(value: &Value) -> bool {
@@ -840,10 +834,7 @@ pub fn counts(runtime: &Runtime) -> Map {
     map
 }
 
-/// car-codex's reader of the system (`PolicyOs`), as every reader of a Codex home here is made in the product.
-pub fn codex_os() -> crate::codex::turns::SharedOs {
-    Arc::new(car_codex::system::PolicyOs)
-}
+pub use crate::codex::home::codex_os;
 
 /// A raise's class as the static name the state's errors carry.
 pub fn class_of(class: &str) -> &'static str {

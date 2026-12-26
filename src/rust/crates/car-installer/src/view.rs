@@ -13,6 +13,7 @@ use car_platform::ui::{
     window::{Kind, Plan},
 };
 use car_ui::{
+    access::Key,
     chrome::{self, CaptionButton, Spoken},
     clock::Clock,
     controls::{
@@ -205,6 +206,48 @@ impl View {
         }
         self.read_list(c, &mut nodes, &mut focus);
         (nodes, focus)
+    }
+    pub fn published<'a>(
+        &'a self,
+        w: &Window,
+        c: &Clock,
+    ) -> (Vec<car_ui::access::Node<'a>>, Option<car_ui::access::Key>) {
+        let (mut nodes, focus) = self.read(w, c);
+        let publish = |key| {
+            self.actions
+                .iter()
+                .find(|(_, id)| id.key() == key)
+                .map_or(key, |(action, _)| Self::action_key(w, *action))
+        };
+        for n in &mut nodes {
+            n.key = publish(n.key);
+            n.parent = n.parent.map(publish);
+        }
+        (nodes, focus.map(publish))
+    }
+    // A rebuilt tree reuses slots. Only the same action on the same page
+    // may receive an outstanding automation request, even after a relayout.
+    fn action_key(w: &Window, a: Action) -> Key {
+        Key(((1 + w.page as u64) << 32) | a as u64)
+    }
+    pub fn local_key(&self, w: &Window, key: Key) -> Option<Key> {
+        if crate::language::item(key).is_some() {
+            return self
+                .node(Action::Language)
+                .filter(|&id| {
+                    self.tree
+                        .get::<car_ui::combo::Combo>(id)
+                        .is_some_and(car_ui::combo::Combo::is_open)
+                })
+                .map(|_| key);
+        }
+        if self.commands.iter().any(|id| id.key() == key) {
+            return Some(key);
+        }
+        self.actions
+            .iter()
+            .find(|(a, _)| Self::action_key(w, *a) == key)
+            .map(|(_, id)| id.key())
     }
     pub fn node(&self, a: Action) -> Option<NodeId> {
         self.actions.iter().find(|p| p.0 == a).map(|p| p.1)

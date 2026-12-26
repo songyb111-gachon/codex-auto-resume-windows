@@ -171,11 +171,18 @@ pub struct Reading {
     pub handles: i64,
 }
 
-/// What one connection's page cache may hold: car-store's cap (CACHE_SIZE_KIB, 256) and SQLite's headers on its pages.
+/// What one database's page cache may hold: car-store's cap (CACHE_SIZE_KIB, 256) and SQLite's headers on its pages.
 const CACHE_CAP: i64 = 300 * 1024;
 
-/// `cache`: the page cache of the connection the action keeps open, taken off SQLite's own total up to its cap. What it
-/// holds above the cap stays in, and grows with the state file where the cap is gone.
+/// The databases whose caps a reading may take off: state.sqlite's, and the file an edition attaches beside it.
+static CAPPED: AtomicI64 = AtomicI64::new(1);
+
+pub fn capped(databases: i64) {
+    CAPPED.store(databases, Ordering::SeqCst);
+}
+
+/// `cache`: what SQLite holds in the page caches of the connections the action keeps open, taken off its own total up to
+/// their caps. What they hold above the caps stays in, and grows with a file where its cap is gone.
 pub fn read(cache: i64) -> Reading {
     let (blocks, bytes) = (BLOCKS.load(Ordering::SeqCst), BYTES.load(Ordering::SeqCst));
     let sqlite = car_store::memprobe::sqlite_memory().0;
@@ -186,7 +193,7 @@ pub fn read(cache: i64) -> Reading {
     Reading {
         blocks,
         bytes,
-        sqlite: sqlite - cache.min(CACHE_CAP),
+        sqlite: sqlite - cache.min(CACHE_CAP * CAPPED.load(Ordering::SeqCst)),
         native: heaps - bytes - sqlite,
         handles: car_platform::win::handle_count().map_or(0, i64::from),
     }
