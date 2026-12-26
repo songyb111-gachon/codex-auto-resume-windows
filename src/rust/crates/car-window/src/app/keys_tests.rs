@@ -154,6 +154,28 @@ fn tab_takes_a_choice_of_the_messages_lists_and_goes_on() {
     })
 }
 
+#[test]
+fn ctrl_tab_goes_to_the_next_page_and_takes_no_row_of_an_open_list() {
+    with_settings_scene(|surface, s, d| {
+        ready(surface, s, d);
+        let list = "setting.interface_language";
+        let id = s.shell.nodes.id(list).unwrap();
+        s.router.focus(&mut s.shell, &s.clock, id, By::Keyboard);
+        surface.contents(s, d);
+        for code in [115, 40] {
+            press(surface, s, d, key(code, false));
+        }
+        let mut e = key(9, false);
+        if let Event::Key(k) = &mut e {
+            k.held.control = true
+        }
+        assert!(!surface.route(s, d, &e, Some(list)));
+        assert!(s.input(e, &d.page).is_some());
+        surface.contents(s, d);
+        assert!(!surface.book.dirty());
+    })
+}
+
 /// DashboardData.SetBusy names what waits for an action in flight. Everything else goes on.
 #[test]
 fn only_the_buttons_set_busy_names_wait_for_an_action() {
