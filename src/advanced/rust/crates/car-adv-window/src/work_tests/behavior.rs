@@ -389,3 +389,55 @@ fn regression_late_chat_off_leaves_pending_alone() {
             .any(|e| matches!(e, Effect::Show(_)))
     );
 }
+
+/// History with completed messages and no finished recovery: the button is on, asks with their count and deletes them.
+#[test]
+fn clear_with_completed_messages_alone_asks_and_clears_them() {
+    use car_ui::{
+        controls::{Ability, Control, button::Button},
+        tree::Widget,
+    };
+    let plug = Advanced::default();
+    plug.lists.shared.replace(ready());
+    let mut d = data(r#"{"ok":true,"status":{},"pending":[],"history":[],"week":{}}"#);
+    d.page = "history".into();
+    plug.snapshot(d.snapshot.as_ref());
+    let mut book = car_window::page::Book::default();
+    view(&d, &plug, |v| {
+        book.mount(car_window::pages::STANDARD[2], v);
+        book.update(v);
+        let id = v.nodes.id("history.clear").unwrap();
+        let button = v.tree.get::<car_ui::chrome::Spoken<Button>>(id).unwrap();
+        assert_eq!(button.0.touch().ability(), Ability::Ready);
+        book.send(Message::Press("history.clear"), v.data);
+        book.update(v);
+        book.send(Message::Tick, v.data);
+    });
+    book.flush(&mut d, 0);
+    let (page, key, ask) = book.dialogs.pop_front().expect("it asks");
+    assert_eq!(key, "schedule.clear");
+    let q = build_dialog(Effect::Ask(key, ask));
+    assert_eq!(
+        q.tree.get::<car_ui::tree::Label>(q.body).unwrap().name(),
+        catalog().fill("confirm.clear", "n", 1)
+    );
+    d.drain();
+    book.deliver(
+        page,
+        Message::Answered(key, ResultOf::Dialog(Outcome::Accept, None)),
+        &d,
+    );
+    book.flush(&mut d, 0);
+    let sent: Vec<_> = d
+        .drain()
+        .into_iter()
+        .map(|(_, c)| (c.command, c.argument))
+        .collect();
+    assert_eq!(
+        sent,
+        [(
+            "advanced-prompts-clear-done".to_owned(),
+            r#"{"prompts":[5],"generation":4}"#.to_owned()
+        )]
+    );
+}

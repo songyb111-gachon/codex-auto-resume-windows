@@ -425,7 +425,9 @@ impl Page for History {
             Message::Press(key) => {
                 if let Some((_, a, _)) = BUTTONS.iter().find(|(k, _, _)| *k == key) {
                     if *a == Action::Clear && self.extension {
-                        self.clear = !d.busy.waiting() && self.filter.any;
+                        // Its completed messages alone are something to clear. The core's own
+                        // question, asked where the edition has none, still wants a recovery.
+                        self.clear = !d.busy.waiting();
                     } else if *a != Action::Thread
                         || self.list.chosen().is_some_and(|r| !actions::on(r))
                     {
