@@ -75,17 +75,19 @@ class Pick(Scratch):
             with closing(sqlite3.connect(self.db)) as db, db:
                 db.execute(sql)
         if after == "installer":
-            self.run_body(INSTALL, "Restore-PickedState -Root $OwnedHome -Installed '0.6.29'")
+            said = self.run_body(INSTALL, "Restore-PickedState -Root $OwnedHome -Installed '0.6.29'")
         elif after == "restart":
-            self.run_body(BOOT, "Resume-InterruptedPick -Home_ $OwnedHome")
+            said = self.run_body(BOOT, "Resume-InterruptedPick -Home_ $OwnedHome")
         else:
-            self.run_body(BOOT, r"""
-Restore-AfterFailedPick -Home_ $OwnedHome -Installed '0.6.29' -Converted 'converted 1 0 0 0 0' -KeptCopy '' -Backup (Join-Path $OwnedHome 'config\%s')
+            # The copy by the name Find-NewStateBackup gives it, which is not a short 8.3 spelling's.
+            said = self.run_body(BOOT, r"""
+$copy = (Get-ChildItem -LiteralPath (Join-Path $OwnedHome 'config') -Filter '%s').FullName
+Restore-AfterFailedPick -Home_ $OwnedHome -Installed '0.6.29' -Converted 'converted 1 0 0 0 0' -KeptCopy '' -Backup $copy
 """ % self.backup)
         with closing(sqlite3.connect(self.db)) as db:
             actual = db.execute("SELECT enabled, state FROM settings, interruptions").fetchone()
-            self.assertEqual(actual, wanted)
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3 if sql else 5)
+            self.assertEqual(actual, wanted, said)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3 if sql else 5, said)
 
     def test_pause_after_conversion(self):
         self.check("UPDATE settings SET enabled=0", "failure", (0, "waiting"))
@@ -371,11 +373,11 @@ function Invoke-Codex {
         self.db.unlink()
         self.run_body(INSTALL, self.prelude + "$Purge = $true\n" + self.tail, expected=1, CASE="error")
         self.assertFalse(pending.exists())
-        self.assertEqual((self.home / ".codex-auto-resume-removing").read_text().strip(), "purge")
+        self.assertEqual((self.home / ".codex-auto-resume-removing").read_text(encoding="utf-8").strip(), "purge")
         got = self.run_body(INSTALL, Install.prelude + Install.decision + Install.args +
                             "Write-Output ($setupArgs -join ' ')\n")
         self.assertEqual(got.strip(), "setup")
-        self.assertTrue(pending.read_text().startswith("first "))
+        self.assertTrue(pending.read_text(encoding="utf-8").startswith("first "))
         self.assertFalse((self.home / ".codex-auto-resume-removing").exists())
 
     def test_reinstall_after_older_update_and_removal_preserves_sign_in(self):

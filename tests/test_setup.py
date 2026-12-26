@@ -667,7 +667,7 @@ class CarrierSourceTests(unittest.TestCase):
         crate = ROOT / "src" / "rust" / "crates" / "car-installer" / "src"
         read = lambda *parts: crate.joinpath(*parts).read_text(encoding="utf-8").replace("\r\n", "\n")  # noqa: E731
         cls.main, cls.carrier, cls.install = (read("bin", "car-setup-carrier.rs"), read("carrier.rs"),
-                                              read("install.rs").split("#[cfg(test)]\nmod stand_in;")[0])
+                                              read("install.rs").split("#[cfg(test)]\nmod ")[0])
 
     def test_dlls_come_from_system32_alone_before_anything_else_or_it_stops(self):
         body = self.main[self.main.index("fn main() {"):]
