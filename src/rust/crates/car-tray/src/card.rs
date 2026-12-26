@@ -446,13 +446,13 @@ impl Slot<Card> {
             body.x += at.0;
             body.y += at.1;
             c.layer.body(body);
-            if c.last.is_none_or(|k| (k.0, k.1) != at) {
-                c.layer.update(tree(&c.plan, &c.vm, at), None)
-            }
             let pad = pic.layers.pad;
             // A delayed entrance may still be transparent when the host first paints.
             if !self.seen && c.last.is_none_or(|k| k.2 == 0) && alpha > 0 && !allowed() {
                 return Err(());
+            }
+            if c.last.is_none_or(|k| (k.0, k.1) != at) {
+                c.layer.update(tree(&c.plan, &c.vm, (pad, pad)), None)
             }
             c.layer
                 .show(&pic.layers.joined, (at.0 - pad, at.1 - pad), alpha)

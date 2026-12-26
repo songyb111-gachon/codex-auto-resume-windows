@@ -163,7 +163,7 @@ impl Frame {
             vec![access::tip(
                 &self.plan,
                 &self.content.parts.joined(),
-                self.origin,
+                access::WHOLE,
             )],
             None,
         )

@@ -538,7 +538,7 @@ impl Window {
                 &shown.view,
                 &shown.layout,
                 &self.c.catalog,
-                at,
+                crate::access::WHOLE,
                 ui.focus.as_ref(),
             );
             s.layer.update(tree, focus)

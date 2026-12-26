@@ -2,6 +2,9 @@
 //! A key names a drawn row, including the rules, never a command id.
 use crate::{plan::*, wire::text, words::flag};
 use car_platform::ui::access::*;
+/// Where a picture that fills its window begins in it: a node's place is in the client area, and Windows adds where that
+/// stands on the screen.
+pub(crate) const WHOLE: (i32, i32) = (0, 0);
 pub const ROOT: Key = Key(1);
 fn key(index: usize) -> Key {
     Key(index as u64 + 2)

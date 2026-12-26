@@ -191,7 +191,7 @@ impl Page {
                 &self.plan,
                 &shared.title,
                 &shared.press,
-                at,
+                access::WHOLE,
                 self.menu.current(),
                 self.menu.child(),
             );
