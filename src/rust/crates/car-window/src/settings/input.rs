@@ -25,6 +25,12 @@ impl State {
         self.hover = None;
         self.down = None;
     }
+    /// A control that is gone holds nothing any more; the others go on.
+    pub fn sweep(&mut self, tree: &Tree) {
+        for id in [&mut self.focus, &mut self.hover, &mut self.down] {
+            *id = id.filter(|&id| tree.holds(id))
+        }
+    }
 }
 // The shell routes the section content's scrollbar. The navigation group
 // only has its own track when the available height is less than five tabs.
@@ -304,9 +310,28 @@ impl Settings {
                 toggle(v, key, *on)
             }
         }
+        for (key, options) in &self.rows.combos {
+            let Some(name) = self.rows.names.get(key) else {
+                continue;
+            };
+            if let Some(id) = v.nodes.id(key)
+                && let Some(i) = options.iter().position(|o| *o == self.model.get(name))
+            {
+                v.tree.change::<dropdown::Field>(id, |f| {
+                    let mut c = f.combo.borrow_mut();
+                    (!c.is_open() && c.selected() != Some(i)).then(|| {
+                        c.select(Some(i));
+                        Change::Look
+                    })
+                })
+            }
+        }
+        if let Some(id) = v.nodes.id(power::SWITCH) {
+            self.power.follow(v, id)
+        }
         for (button, field) in [("clear.global", GLOBAL), ("clear.reason", LOCAL)] {
             if let (Some(id), Some(edit)) = (v.nodes.id(button), v.nodes.id(field)) {
-                v.enable(id, v.nodes.stops.contains(&edit));
+                v.free(id, v.nodes.stops.contains(&edit));
             }
         }
         if !self.rows.stays.is_empty() {

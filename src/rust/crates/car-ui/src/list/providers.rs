@@ -3,6 +3,7 @@
 //! nobody listens. Resolve children here before access::perform.
 use super::{Clock, Event, List, Rect, Where, Widget};
 use crate::{
+    access::kept::Kept,
     access::{
         self, Act, Checked, Chosen, Focus, Key, Node, Opened, Press, Ready, Role, Said, Scroll,
         Step,
@@ -41,6 +42,9 @@ pub struct Providers {
     requested: HashMap<Key, String>,
     requested_choice: HashMap<Key, usize>,
     popups: HashMap<Key, Role>,
+    /// What of the owner tree is a page's own, and which page. The rest is the window's.
+    pub page: Option<(NodeId, String)>,
+    kept: Kept,
 }
 pub use car_platform::ui::access::Popup as Notice;
 // The isolated reader and the owner may be queried in either order.
@@ -146,8 +150,16 @@ impl Providers {
         self.routes.insert(key, target);
         key
     }
+    /// The owner's own key, and which part of it.
     pub fn target(&self, key: Key) -> Option<(Key, &Part)> {
-        self.routes.get(&key).map(|(owner, part)| (*owner, part))
+        self.routes.get(&key).map(|(owner, part)| {
+            let own = self.kept.node(*owner).map_or(*owner, NodeId::key);
+            (own, part)
+        })
+    }
+    /// The node of the owner tree a key was told for.
+    pub fn node(&self, key: Key) -> Option<NodeId> {
+        self.kept.node(key)
     }
     /// access::read with virtual rows appended after their parent nodes.
     pub fn read<'a>(
@@ -160,10 +172,22 @@ impl Providers {
     ) -> (Vec<Node<'a>>, Option<Key>) {
         self.begin(false);
         let (mut nodes, mut focused) = access::read(tree, clock, title, focus);
+        let page = self.page.as_ref();
+        self.kept.tell(&mut nodes, &mut focused, |id| {
+            let inside = |top| {
+                std::iter::successors(Some(id), |id| tree.holder(*id)).any(|holder| holder == top)
+            };
+            match page {
+                Some((top, name)) if inside(*top) => access::kept::Part::Page(name.clone()),
+                _ => access::kept::Part::Window,
+            }
+        });
         let scale = tree.scale();
         for index in 0..nodes.len() {
             let owner = nodes[index].key;
-            let id = NodeId::of(owner);
+            let Some(id) = self.kept.node(owner) else {
+                continue;
+            };
             if nodes[index].said.role == Role::Button
                 && let Some(context) = tree.holder(id).and_then(|p| tree.get::<ButtonContext>(p))
             {

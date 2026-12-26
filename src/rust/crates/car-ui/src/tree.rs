@@ -24,11 +24,17 @@ mod label;
 mod move_child;
 pub use label::Label;
 
-/// A node of one tree. One that was taken out stays unknown for ever, whatever stands in its place.
+/// A node of one tree. One that was taken out stays unknown for ever, whatever stands in its place, in this tree or in
+/// the one built after it: no two nodes of the program ever have the same age.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NodeId {
     index: u32,
     age: u32,
+}
+
+fn age() -> u32 {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl NodeId {
@@ -175,13 +181,14 @@ pub struct Tree {
 impl Tree {
     /// A tree of one box, which is the whole surface.
     pub fn new(style: Style, widget: Option<Box<dyn Widget>>) -> Tree {
+        let age = age();
         Tree {
             backdrop: None,
             slots: vec![Slot {
-                age: 0,
+                age,
                 node: Some(Node::new(None, style, widget)),
             }],
-            root: NodeId { index: 0, age: 0 },
+            root: NodeId { index: 0, age },
             room: Room {
                 width: 0,
                 height: 0,
@@ -237,6 +244,7 @@ impl Tree {
         if free.is_none() {
             self.slots.push(Slot { age: 0, node: None });
         }
+        self.slots[index].age = age();
         let id = NodeId {
             index: u32::try_from(index).ok()?,
             age: self.slots[index].age,
@@ -260,7 +268,6 @@ impl Tree {
         while let Some(next) = going.pop() {
             let slot = &mut self.slots[next.index as usize];
             if let Some(node) = slot.node.take() {
-                slot.age += 1;
                 going.extend(node.children);
             }
         }

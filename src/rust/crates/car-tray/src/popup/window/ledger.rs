@@ -117,3 +117,84 @@ fn ledger_names_every_locale() {
         }
     }
 }
+
+/// A popup that stands, its layer and its icon.
+fn standing() -> (Window, Icon, Clock, std::sync::mpsc::Receiver<Action>) {
+    let icon = stage::icon();
+    let (actions, asked) = stage::actions();
+    let mut win = Window::new(&icon.content, actions);
+    let clock = Clock::new(Motion::OnceOnly);
+    let mut f = field();
+    set(
+        &mut f,
+        "menus",
+        decode(r#"[["a",[{"text":"a","enabled":true,"action":["postpone","a",1]}]]]"#),
+    );
+    win.snapshot(&f);
+    win.open(Open::Show, icon.rect()).unwrap();
+    assert!(win.tick(&clock, &icon).unwrap().1);
+    (win, icon, clock, asked)
+}
+fn asked(rx: &std::sync::mpsc::Receiver<Action>) -> String {
+    format!("{:?}", rx.recv_timeout(Duration::from_secs(5)).unwrap())
+}
+
+#[test]
+fn a_press_that_waits_is_done_before_the_icon_closes_the_popup() {
+    // The popup's own switch.
+    let (mut win, icon, clock, rx) = standing();
+    let s = win.display.surface.as_ref().unwrap();
+    let plan = &s.shown.as_ref().unwrap().layout.plan;
+    let (key, r) = plan
+        .targets
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (s.shown.as_ref().unwrap().layout.keys[i].clone(), t.1))
+        .find(|(k, _)| k == &decode(r#"["check","a"]"#))
+        .unwrap();
+    let point = ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
+    let press = |down| Input::Button {
+        point,
+        right: false,
+        down,
+    };
+    s.layer
+        .events
+        .borrow_mut()
+        .extend([press(true), press(false)]);
+    win.settle(&clock, &icon);
+    win.hide();
+    let told = asked(&rx);
+    assert!(told.contains("SetInterruptionRecovery"), "{key:?} {told}");
+    // A row's menu.
+    let (mut win, icon, clock, rx) = standing();
+    win.display.focus = Some(key);
+    win.context(None, &icon, &clock);
+    let menu = win.display.menu.as_ref().unwrap();
+    menu.window
+        .press_for_tests([Input::Key(0x28), Input::Key(13)]);
+    win.settle(&clock, &icon);
+    win.hide();
+    assert!(asked(&rx).contains("Postpone"));
+}
+
+#[test]
+fn a_native_menu_closed_from_another_program_takes_the_popup_with_it() {
+    for left in [false, true] {
+        let (mut win, _, clock, _) = standing();
+        let (tell, over) = std::sync::mpsc::channel();
+        let native = menu_window::Native::start(
+            move |owner| {
+                owner.leave(left);
+                None
+            },
+            move || tell.send(()).unwrap(),
+        )
+        .unwrap();
+        win.display.native = Some((native, vec![]));
+        over.recv_timeout(Duration::from_secs(5)).unwrap();
+        win.row_tick(&clock);
+        assert!(win.display.native.is_none());
+        assert_eq!(win.visible(), !left);
+    }
+}

@@ -311,20 +311,21 @@ fn a_reader_can_select_reveal_and_follow_a_key_through_refresh() {
     for (widget, open, close) in [
         (
             Box::new(menu(&clock)) as Box<dyn Widget>,
-            Notice::MenuOpened(root.key()),
-            Notice::MenuClosed(root.key()),
+            Notice::MenuOpened as fn(access::Key) -> Notice,
+            Notice::MenuClosed as fn(access::Key) -> Notice,
         ),
         (
             Box::new(Tip::new("Help", Duration::ZERO)),
-            Notice::TipOpened(root.key()),
-            Notice::TipClosed(root.key()),
+            Notice::TipOpened,
+            Notice::TipClosed,
         ),
     ] {
         let tree = Tree::new(Style::default(), Some(widget));
+        let root = tree.root().key();
         let (nodes, _) = access.read(&tree, &clock, "", None, flow);
-        assert_eq!(access.notices(&nodes), [open]);
+        assert_eq!(access.notices(&nodes), [open(root)]);
         assert!(access.notices(&nodes).is_empty());
-        assert_eq!(access.notices(&[]), [close])
+        assert_eq!(access.notices(&[]), [close(root)])
     }
 }
 

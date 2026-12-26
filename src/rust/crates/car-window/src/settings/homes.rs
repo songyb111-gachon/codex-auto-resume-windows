@@ -15,6 +15,11 @@ pub struct Homes {
     pub alias: Option<(String, String)>,
     pub picker: bool,
     renaming: bool,
+    /// Written, and not answered yet; what was asked for meanwhile goes after it.
+    writing: bool,
+    next_homes: Option<Vec<(String, String)>>,
+    toggling: bool,
+    next_toggle: Option<bool>,
 }
 impl Homes {
     pub fn status(&mut self, status: &Map) -> bool {
@@ -133,12 +138,12 @@ impl Homes {
             v.word("homes.suggest.switch"),
             self.suggesting.unwrap_or(true),
             false,
-            !v.data.busy.waiting(),
+            true,
         );
         help(v, card, "homes.suggest.help");
     }
     pub fn press(&mut self, key: Key, w: &Words<'_>, out: &mut Vec<Effect>) {
-        if w.data.busy.waiting() || self.picker || self.alias.is_some() {
+        if self.picker || self.alias.is_some() {
             return;
         }
         let mut homes = self.extras();
@@ -165,19 +170,14 @@ impl Homes {
                         "home-dismiss",
                         "home-dismiss",
                         encode(&body([("path", path.into())])),
-                        Work::Action,
+                        Work::Beside,
                     ))
                 }
             }
             "homes.suggest.switch" => {
                 let on = !self.suggesting.unwrap_or(true);
                 self.suggesting = Some(on);
-                out.push(call(
-                    "homes.toggle",
-                    "update",
-                    encode(&body([("home_suggestions", on.into())])),
-                    Work::Action,
-                ))
+                self.toggle(on, out)
             }
             _ => {
                 if let Some(i) = RENAME.iter().position(|k| *k == key)
@@ -234,7 +234,23 @@ impl Homes {
         }
         self.write(entries, out)
     }
+    fn toggle(&mut self, on: bool, out: &mut Vec<Effect>) {
+        if std::mem::replace(&mut self.toggling, true) {
+            self.next_toggle = Some(on);
+            return;
+        }
+        out.push(call(
+            "homes.toggle",
+            "update",
+            encode(&body([("home_suggestions", on.into())])),
+            Work::Beside,
+        ))
+    }
     fn write(&mut self, entries: Vec<(String, String)>, out: &mut Vec<Effect>) {
+        if std::mem::replace(&mut self.writing, true) {
+            self.next_homes = Some(entries);
+            return;
+        }
         let homes = entries
             .into_iter()
             .map(|(p, a)| body([("path", p.into()), ("alias", a.into())]))
@@ -244,10 +260,24 @@ impl Homes {
             "homes.write",
             "update",
             encode(&body([("codex_homes", Value::Array(homes))])),
-            Work::Action,
+            Work::Beside,
         ))
     }
     pub fn reply(&mut self, key: Key, a: &Answer, d: &Data, out: &mut Vec<Effect>) {
+        match key {
+            "homes.write" => self.writing = false,
+            "homes.toggle" => self.toggling = false,
+            _ => {}
+        }
+        if key == "homes.write"
+            && let Some(homes) = self.next_homes.take()
+        {
+            self.write(homes, out)
+        } else if key == "homes.toggle"
+            && let Some(on) = self.next_toggle.take()
+        {
+            self.toggle(on, out)
+        }
         if let Some(m) = ok(a) {
             if key == "homes.write" {
                 out.push(Effect::Refresh)

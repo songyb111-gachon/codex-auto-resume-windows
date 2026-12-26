@@ -248,6 +248,11 @@ pub fn battery_saver() -> bool {
     crate::win::power_status().is_some_and(|status| status.SystemStatusFlag & 1 != 0)
 }
 
+/// Motion.Ambient's question: battery saver, or a session that is locked or away. Where Windows cannot say, no.
+pub fn still() -> bool {
+    battery_saver() || session_locked() == Some(true)
+}
+
 /// `message_duration_ms()`: Windows' "Dismiss notifications after this amount of time", in ms, or None.
 pub fn message_duration_ms() -> Option<i64> {
     parameter_u32(SPI_GETMESSAGEDURATION)

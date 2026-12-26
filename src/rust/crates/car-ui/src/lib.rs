@@ -69,6 +69,7 @@ pub mod paint;
 pub mod render_job;
 pub mod scroll;
 pub mod skeleton;
+pub mod still;
 pub mod theme;
 pub mod tip;
 pub mod tree;

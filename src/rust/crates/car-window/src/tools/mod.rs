@@ -129,6 +129,15 @@ impl Tools {
             || self.loading.is_some()
             || self.saving
             || d.busy.waiting()
+                && !matches!(
+                    key,
+                    "logs"
+                        | "log"
+                        | "own-report"
+                        | "own_report"
+                        | "detection-check"
+                        | "detection_check"
+                )
         {
             return;
         }

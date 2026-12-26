@@ -242,7 +242,11 @@ impl Report<'_> {
             waiting.extend(self.tree.shown_children(next).into_iter().rev());
         }
         let Key(key) = of.id.key();
-        format!("{} {key}", kind_name(of.role().unwrap_or_default()))
+        format!(
+            "{} {}",
+            kind_name(of.role().unwrap_or_default()),
+            key as u32
+        )
     }
 }
 

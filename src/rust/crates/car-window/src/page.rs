@@ -69,6 +69,8 @@ pub enum Message {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Work {
     Action,
+    /// An action whose control SetBusy leaves alone: it is sent beside the one in flight, and counts as one.
+    Beside,
     Card,
     Read,
 }
@@ -246,6 +248,7 @@ impl View<'_> {
         self.nodes.stops.push(id);
         id
     }
+    /// A button SetBusy names, which waits for the action in flight.
     pub fn enable(&mut self, id: NodeId, enabled: bool) {
         let ability = if !enabled {
             Ability::Off
@@ -254,6 +257,20 @@ impl View<'_> {
         } else {
             Ability::Ready
         };
+        self.able(id, ability)
+    }
+    /// One it does not name: it works through every action.
+    pub fn free(&mut self, id: NodeId, enabled: bool) {
+        self.able(
+            id,
+            if enabled {
+                Ability::Ready
+            } else {
+                Ability::Off
+            },
+        )
+    }
+    fn able(&mut self, id: NodeId, ability: Ability) {
         self.tree
             .change::<Spoken<Button>>(id, |b| b.0.set_ability(self.clock, ability));
     }

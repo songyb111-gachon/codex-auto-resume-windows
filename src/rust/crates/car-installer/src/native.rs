@@ -48,10 +48,12 @@ pub struct Scene {
     pub skin: Skin,
     work: Pixels,
     reveal: crate::reveal::Reveal,
+    kept: RefCell<access::kept::Kept>,
 }
 impl Scene {
     fn read(&self) -> (Vec<access::Node<'_>>, Option<access::Key>) {
-        self.view.published(&self.window, &self.clock)
+        self.view
+            .published(&self.window, &self.clock, &mut self.kept.borrow_mut())
     }
     fn refresh(&mut self, commands: [String; 3], scale: f32) {
         let mut next = Layout {
@@ -167,6 +169,7 @@ impl Native {
         let scene = Rc::new(RefCell::new(Scene {
             window,
             reveal: crate::reveal::Reveal::new(&view),
+            kept: RefCell::default(),
             view,
             clock: Clock::new(motion),
             router: Router::default(),
@@ -307,10 +310,11 @@ impl Native {
             window,
             clock,
             view,
+            kept,
             ..
         } = &mut *s;
         let mut response = Response::default();
-        let Some(key) = view.local_key(window, request.key) else {
+        let Some(key) = view.asked(window, clock, kept.get_mut(), request.key) else {
             return Ok(response);
         };
         request.key = key;

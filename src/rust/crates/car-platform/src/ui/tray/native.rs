@@ -10,13 +10,24 @@ use windows::core::PCSTR;
 /// A modal fallback owns a separate, hidden window on its tracking
 /// thread. The host can cancel it without waiting for that thread.
 #[derive(Default)]
-pub struct Tracking(std::sync::Mutex<TrackingState>);
+pub struct Tracking(
+    std::sync::Mutex<TrackingState>,
+    std::sync::atomic::AtomicBool,
+);
 #[derive(Default)]
 struct TrackingState {
     cancelled: bool,
     owner: Option<isize>,
 }
 impl Tracking {
+    /// Once it is over: the foreground went on to neither the menu's window nor the one before it.
+    pub fn left(&self) -> bool {
+        self.1.load(std::sync::atomic::Ordering::Acquire)
+    }
+    #[doc(hidden)]
+    pub fn leave(&self, left: bool) {
+        self.1.store(left, std::sync::atomic::Ordering::Release)
+    }
     pub fn cancel(&self) {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.cancelled = true;
@@ -63,7 +74,9 @@ impl Tracking {
             unsafe {
                 let mut pid = 0;
                 GetWindowThreadProcessId(previous, Some(&mut pid));
-                if GetForegroundWindow() == owner.window && pid == std::process::id() {
+                let now = GetForegroundWindow();
+                self.leave(now != owner.window && now != previous);
+                if now == owner.window && pid == std::process::id() {
                     let _ = SetForegroundWindow(previous);
                 }
             }

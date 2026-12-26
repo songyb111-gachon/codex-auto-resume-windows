@@ -416,6 +416,8 @@ pub struct Live {
     receive: mpsc::Receiver<Message>,
     follow: Follow,
     start: Instant,
+    motion: car_ui::clock::Motion,
+    ambient: car_ui::still::Ambient,
 }
 impl Live {
     /// Shown, and its run begun where it begins by itself. Nothing where there is no screen to show it on.
@@ -475,6 +477,8 @@ impl Live {
             receive,
             follow: Follow::default(),
             start: Instant::now(),
+            motion,
+            ambient: Default::default(),
         };
         let initial = live.native.show()?;
         live.session.effect(&mut live.native, initial);
@@ -486,6 +490,13 @@ impl Live {
         let s = self.native.scene.borrow();
         self.watch
             .keep_visible(s.window.running() || s.window.modal);
+    }
+    /// How far the owner's settings let it move by now.
+    pub fn moves(&mut self, motion: car_ui::clock::Motion) {
+        self.motion = motion;
+        if let Dress::Over(_, held, _) = &mut self.dress {
+            *held = motion
+        }
     }
     /// InstallerWindow.OwnRunEnded: the finished page is all that stands.
     pub fn ended(&self) -> bool {
@@ -519,6 +530,9 @@ impl Live {
             n.deliver(|w, _| w.close(why));
         }
         let now = self.start.elapsed();
+        let still = car_platform::presence::still;
+        self.ambient
+            .keep(&n.scene.borrow().clock, self.motion, still);
         n.tick(now);
         let batch = std::mem::take(&mut self.mail.borrow_mut().0);
         for event in batch {
@@ -538,7 +552,7 @@ impl Live {
                 let (theme, motion, scale) = self.dress.on(m);
                 {
                     let mut scene = n.scene.borrow_mut();
-                    scene.clock.set_motion(motion);
+                    self.motion = motion;
                     if scene.skin.theme() != &theme {
                         let frame = car_ui::chrome::framed(&theme);
                         n.handle.dress(

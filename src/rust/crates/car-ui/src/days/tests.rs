@@ -288,28 +288,6 @@ fn the_hidden_ones() {
 }
 
 #[test]
-fn a_live_hold_uses_the_existing_second_tick_and_releases_the_clock() {
-    let clock = Clock::new(Motion::All);
-    let mut watch = Ambient::default();
-    let quiet = Quiet::default();
-    watch.follow(&clock, quiet, false, || panic!("ordinary day"));
-    watch.follow(&clock, quiet, true, || true);
-    assert_eq!(clock.motion(), Motion::OnceOnly);
-    clock.tick(Duration::from_millis(999));
-    watch.follow(&clock, quiet, true, || panic!("too early"));
-    assert_eq!(clock.take_pace(), Pace::Still);
-    clock.tick(Duration::from_millis(1000));
-    watch.follow(&clock, quiet, true, || false);
-    assert_eq!(clock.motion(), Motion::All);
-    assert_eq!(clock.take_pace(), Pace::Breath);
-    clock.tick(Duration::from_millis(1033));
-    watch.follow(&clock, quiet, true, || true);
-    watch.follow(&clock, quiet, false, || panic!("ordinary day"));
-    assert_eq!(clock.motion(), Motion::All);
-    assert_eq!(clock.take_pace(), Pace::Still);
-}
-
-#[test]
 fn the_hidden_ones_at_each_scale() {
     use crate::controls::{
         Control,

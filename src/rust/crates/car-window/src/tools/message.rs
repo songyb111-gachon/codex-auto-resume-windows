@@ -522,7 +522,7 @@ mod tests {
         draft.current = Some("old".into());
         let mut d = build(&mut draft);
         let p = draft.parts.as_ref().unwrap();
-        let (save, remove) = (p.save, p.remove.unwrap());
+        let save = p.save;
         edit(&mut d, "{prompt}");
         h.step(&mut draft, &mut d, 0, Some(save), None);
         assert_eq!(args(&h.one("save")), golden("conversation-message", 1).0);
@@ -540,7 +540,7 @@ mod tests {
             d.tree.get::<Editor>(d.focus.unwrap()).unwrap().value(),
             "{prompt}"
         );
-        assert_eq!(draft.parts.as_ref().unwrap().remove, Some(remove));
+        let remove = draft.parts.as_ref().unwrap().remove.unwrap();
         h.step(&mut draft, &mut d, 4, Some(remove), None);
         assert_eq!(args(&h.one("save")), golden("conversation-message", 3).0);
     }

@@ -31,6 +31,8 @@ mod dialogs;
 mod dropdown;
 mod general;
 mod homes;
+#[cfg(test)]
+mod homes_tests;
 mod input;
 #[cfg(test)]
 mod interaction;
@@ -45,6 +47,7 @@ mod save;
 mod tests;
 use continuation::{Continuation, GLOBAL, LOCAL};
 use model::*;
+pub(crate) use power::PowerSwitch;
 use rows::*;
 
 pub fn create() -> Box<dyn Page> {
@@ -95,10 +98,11 @@ struct Settings {
     ready: bool,
     preview_changed: bool,
     rebuild: bool,
+    /// Only the section's own card, General's power action or Advanced's Codex homes, is to be drawn anew.
+    card: bool,
     revision: Option<u64>,
-    busy: bool,
     power_generation: Option<u64>,
-    suggestion: Option<Map>,
+    homes_generation: Option<u64>,
     saving: Option<save::Saving>,
     restoring: bool,
     confirming_restore: bool,
@@ -131,16 +135,14 @@ impl Settings {
                     data: d,
                 },
             ));
+            if !self.ready {
+                self.power.status(&Map::new());
+            }
             self.ready = true;
             self.restoring = false;
             self.rebuild = true;
             self.revision = None;
             self.reload = None;
-            self.power_generation = None;
-            self.suggestion = None;
-            self.power = power::Power::default();
-            self.power.status(&Map::new());
-            self.homes = homes::Homes::default();
         }
         if !self.ready {
             return;
@@ -148,9 +150,7 @@ impl Settings {
         if let Some(current) = &d.observed
             && self.model.observed.as_ref() != Some(current)
         {
-            let was = self.model.get("panel_theme").to_owned();
             self.model.observe(current);
-            self.rebuild |= was != self.model.get("panel_theme") && d.section == "appearance"
         }
         if self.revision != Some(d.snapshot_revision) {
             self.revision = Some(d.snapshot_revision);
@@ -158,7 +158,7 @@ impl Settings {
                 self.model.know(status);
                 let power = self.power.status(status);
                 let homes = self.homes.status(status);
-                self.rebuild |=
+                self.card |=
                     (power && d.section == "general") || (homes && d.section == "advanced");
             }
         }
@@ -170,16 +170,15 @@ impl Settings {
         {
             self.power_generation = Some(d.power_generation);
             self.power.options(options);
-            self.rebuild |= d.section == "general"
+            self.card |= d.section == "general"
         }
-        if d.loading(Read::Homes) {
-            self.suggestion = None
-        } else if let Some(suggestion) = d.results.get(&Read::Homes)
-            && self.suggestion.as_ref() != Some(suggestion)
+        // The same rule: what the card has taken since is newer than an answer that was kept.
+        if self.homes_generation != Some(d.homes_generation)
+            && let Some(suggestion) = d.results.get(&Read::Homes)
         {
-            self.suggestion = Some(suggestion.clone());
+            self.homes_generation = Some(d.homes_generation);
             self.homes.suggest(suggestion);
-            self.rebuild |= d.section == "advanced"
+            self.card |= d.section == "advanced"
         }
         if let Some(c) = &mut self.continuation
             && c.read.as_ref() != d.results.get(&Read::Preview(0))
@@ -187,20 +186,12 @@ impl Settings {
             c.read = d.results.get(&Read::Preview(0)).cloned();
             self.preview_changed = true
         }
-        if self.busy != d.busy.waiting() {
-            self.busy = d.busy.waiting();
-            self.rebuild |= matches!(d.section.as_str(), "general" | "advanced");
-        }
     }
     fn layout(&mut self, v: &mut View<'_>) {
         let Some(page) = v.nodes.scroll else { return };
         let switched = self.section != v.data.section;
         self.section.clone_from(&v.data.section);
-        let focus = v
-            .nodes
-            .focused
-            .filter(|_| !switched)
-            .and_then(|id| Some((v.nodes.key(id)?, self.rows.stays.get(&id).cloned())));
+        let focus = self.focused(v).filter(|_| !switched);
         self.rows.clear(v);
         self.input.reset();
         if switched {
@@ -215,6 +206,7 @@ impl Settings {
             }
         }
         self.rebuild = false;
+        self.card = false;
         let stack = group(v, page, column(14.));
         self.rows.body = Some(stack);
         if !self.ready {
@@ -238,18 +230,55 @@ impl Settings {
                 self.power.build(rows, v, stack)
             }
         }
-        if let Some((key, kind)) = focus {
-            let target = match kind {
-                Some(kind) => rows
-                    .stays
-                    .iter()
-                    .find_map(|(&id, k)| (*k == kind).then_some(id)),
-                None => v.nodes.id(key),
-            };
-            if let Some(id) = target.filter(|id| v.nodes.stops.contains(id)) {
-                v.nodes.focused = Some(id);
+        self.refocus(v, focus)
+    }
+    fn focused(&self, v: &View<'_>) -> Option<(Key, Option<String>)> {
+        let id = v.nodes.focused?;
+        Some((v.nodes.key(id)?, self.rows.stays.get(&id).cloned()))
+    }
+    fn refocus(&self, v: &mut View<'_>, was: Option<(Key, Option<String>)>) {
+        let Some((key, kind)) = was else { return };
+        let target = match kind {
+            Some(kind) => {
+                let mut stays = self.rows.stays.iter();
+                stays.find_map(|(&id, k)| (*k == kind).then_some(id))
             }
+            None => v.nodes.id(key),
+        };
+        if let Some(id) = target.filter(|id| v.nodes.stops.contains(id)) {
+            v.nodes.focused = Some(id);
         }
+    }
+    /// The card at the section's end drawn anew, and nothing above it: a list that is open there, a number being typed and
+    /// the keyboard stay with the person. A list of the card's own closes first.
+    fn redraw(&mut self, v: &mut View<'_>) {
+        let title = match self.section.as_str() {
+            "general" => "power.title",
+            "advanced" => "homes.title",
+            _ => "",
+        };
+        let (Some(card), Some(stack)) = (v.nodes.id(title), self.rows.body) else {
+            self.card = false;
+            return;
+        };
+        let inside = |v: &View<'_>, id| {
+            std::iter::successors(Some(id), |id| v.tree.holder(*id)).any(|id| id == card)
+        };
+        if self.rows.layer.open().is_some_and(|id| inside(v, id)) {
+            return;
+        }
+        self.card = false;
+        let focus = v.nodes.focused.is_some_and(|id| inside(v, id));
+        let focus = self.focused(v).filter(|_| focus);
+        v.tree.remove(card);
+        Rows::sweep(v);
+        self.input.sweep(v.tree);
+        if self.section == "general" {
+            self.power.build(&mut self.rows, v, stack)
+        } else {
+            self.homes.build(v, stack)
+        }
+        self.refocus(v, focus)
     }
     fn toggle_stay(&mut self, id: Id) {
         if let Some(kind) = self.rows.stays.get(&id)
@@ -300,7 +329,7 @@ impl Settings {
             _ if k.starts_with("homes.") => {
                 self.routing = dialogs::Routing::default();
                 self.homes.press(k, &w, out);
-                self.rebuild = true
+                self.card = true
             }
 
             _ if self.rows.styles.iter().any(|s| s.0 == k) => {
@@ -376,10 +405,8 @@ impl Settings {
                 self.rebuild = name == "custom_message_mode";
             }
         }
+        // The keyboard stays where it is: on this list, or past it where Tab took the choice.
         c.schedule(&self.model, out);
-        if self.rebuild {
-            out.push(Effect::Focus(k))
-        }
     }
     fn reply(&mut self, k: Key, a: Answer, d: &Data, out: &mut Vec<Effect>) {
         let w = Words {
@@ -392,11 +419,11 @@ impl Settings {
             "power-arm" | "power-disarm" => self.power.finish(&w, &a, out),
             "power-action" => {
                 self.power.reread(&a);
-                self.rebuild = true
+                self.card = true
             }
             "homes.write" | "homes.toggle" | "home-dismiss" | "home-suggestion" => {
                 self.homes.reply(k, &a, d, out);
-                self.rebuild = true
+                self.card = true
             }
             "check-setting" => {
                 if let Some(mut own) = self.own.take() {
@@ -465,6 +492,10 @@ impl Page for Settings {
         if self.rebuild || self.section != v.data.section {
             let places = crate::page::Places::read(v.tree, v.nodes);
             self.layout(v);
+            places.give(v.tree, v.nodes);
+        } else if self.card {
+            let places = crate::page::Places::read(v.tree, v.nodes);
+            self.redraw(v);
             places.give(v.tree, v.nodes);
         }
         if self.preview_changed
