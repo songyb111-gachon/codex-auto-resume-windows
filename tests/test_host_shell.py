@@ -1,9 +1,7 @@
 """The watcher host's shell (v0.6.27, seat S6.2b; P6-DESIGN 1.4, 1.6, 1.8, 1.9 and 4.1 row 2).
 
-* the source rules: src/gui/host.sources' groups, no process started by the host's C# (1.8), the core's imports only in
-  HostCore.cs, the render mode asked before any DLL loads;
-* the GUI-subsystem check: CodexAutoResume.exe, compiled from src/gui/host.sources as make_gui.ps1 compiles it, is
-  /target:winexe (PE subsystem 2) and its manifest declares no DPI awareness;
+* the Rust tray's entry point, process boundary and companion DLL loader;
+* the built host's GUI subsystem, private manifest and Windows imports;
 * the DLL-load test (1.6): a car_core.dll in the current directory, or on PATH, is never loaded - the host loads only
   its own folder's, by full path;
 * the mutex handover (1.9): a v0.6.26 Python watcher (this tree's src, the reference) and the host exclude each other
@@ -18,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -28,15 +25,16 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKSPACE = ROOT / "src" / "rust"
+CRATES = WORKSPACE / "crates"
+TRAY = CRATES / "car-tray" / "src"
+HOST_MANIFEST = CRATES / "car-bin" / "host.manifest"
+# Only the legacy repeat and allocation probes still compile the old host sources.
 GUI = ROOT / "src" / "gui"
-# The Windows libraries the host's files may import by name, besides HostCore.cs's car_core.dll: each one of System32.
-SYSTEM_DLLS = frozenset('"%s.dll"' % name for name in (
-    "kernel32", "user32", "gdi32", "gdiplus", "dwmapi", "ole32", "oleaut32", "oleacc", "shell32", "shcore", "advapi32",
-    "ntdll", "wtsapi32"))
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import guiscan  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+import rust_release  # noqa: E402
 
 
 def groups() -> dict:
@@ -66,15 +64,17 @@ def core_dll() -> Path | None:
 
 
 def build_host(folder: Path) -> Path:
-    """CodexAutoResume.exe compiled from src/gui/host.sources as make_gui.ps1 compiles it (no version resource)."""
-    exe = folder / "CodexAutoResume.exe"
-    done = subprocess.run([str(CSC), "-nologo", "-target:winexe", "-platform:x64", "-optimize+", "-warnaserror",
-                           "-reference:System.dll", "-reference:System.Drawing.dll", "-out:" + str(exe),
-                           "-win32manifest:" + str(GUI / "host.manifest")] + [str(ROOT / name) for name in sources()],
-                          capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
-    if done.returncode != 0:
-        raise AssertionError(done.stdout + done.stderr)
-    return exe
+    """Stage the standard workspace's watcher, shared by both editions, beside the test's own DLL."""
+    name = "CodexAutoResume.exe"
+    target = WORKSPACE / "target"
+    built = target / "release" / name
+    if not built.is_file():
+        built = target / "debug" / name
+    if not built.is_file():
+        # The Python-only lanes may have no build artifact yet.
+        subprocess.run(["cargo", "build", "--locked", "-j", "2", "-p", "car-tray", "--bin", "CodexAutoResume",
+                        "--target-dir", str(target)], cwd=WORKSPACE, check=True, creationflags=NO_WINDOW)
+    return shutil.copyfile(built, folder / name)
 
 
 def subsystem(image: bytes) -> int:
@@ -83,65 +83,45 @@ def subsystem(image: bytes) -> int:
 
 
 class SourceTests(unittest.TestCase):
-    def test_the_host_list_has_its_groups_and_the_window_list_names_none_of_them(self):
-        found = groups()
-        self.assertEqual(found["host"], ["src/gui/HostCore.cs", "src/gui/HostMain.cs", "src/gui/HostPump.cs"])
-        self.assertEqual(found["contract"], ["src/gui/ISurfaces.cs"])
-        window = set(guiscan.manifest())
-        # Integration 11: the host's [generated] group is the window's own generated palette (src/gui/Brand.cs, written by
-        # scripts/build/make_brand.py), compiled into both; every other file of the host's list is in neither the window's list.
-        shared = found.get("generated", [])
-        self.assertEqual(list(shared), list(guiscan.group("generated")))
-        for name in sources():
-            if name in shared:
-                continue
-            with self.subTest(name):
-                self.assertTrue((ROOT / name).is_file())
-                self.assertNotIn(name, window)
-                self.assertIn(name, guiscan.SEPARATE)
+    def test_the_watcher_and_settings_have_separate_entry_points_and_share_the_brand(self):
+        for crate in ("car-tray", "car-window"):
+            manifest = (CRATES / crate / "Cargo.toml").read_text(encoding="utf-8")
+            self.assertIn('car-brand = { path = "../car-brand" }', manifest)
+            self.assertNotIn("car-window =" if crate == "car-tray" else "car-tray =", manifest)
+        tray = (CRATES / "car-tray" / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('name = "CodexAutoResume"\npath = "src/main.rs"', tray)
+        self.assertIn("car_tray::start::run", (TRAY / "main.rs").read_text(encoding="utf-8"))
 
     def test_the_host_starts_no_process(self):
-        # P6-DESIGN 1.8: opening the Dashboard, the toast, a relaunch and a supervised child are all the core's.
-        for name in sources():
-            text = (ROOT / name).read_text(encoding="utf-8")
-            for word in ("ProcessStartInfo", "Process.Start", "ShellExecute", "CreateProcess", "WinExec"):
-                with self.subTest(name=name, word=word):
-                    self.assertNotIn(word, text)
+        for path in TRAY.rglob("*.rs"):
+            with self.subTest(path):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"process::(?:\{[^}]*\b)?Command\b|Command::new\("
+                                          r"|ShellExecute|CreateProcess|WinExec")
 
-    def test_only_hostcore_imports_the_core_and_main_loads_it_by_full_path(self):
-        for name in sources():
-            text = (ROOT / name).read_text(encoding="utf-8")
-            imports = re.findall(r'\[DllImport\(([^,\)]+)', text)
-            # A file's own `const string Dll` names what its bare `Dll` imports (SurfaceGdip.cs: gdiplus.dll).
-            own = re.search(r'const string Dll = ("[^"]+")', text)
-            if own and name != "src/gui/HostCore.cs":
-                imports = [own.group(1) if each == "Dll" else each for each in imports]
-            with self.subTest(name):
-                if name == "src/gui/HostCore.cs":
-                    self.assertEqual(set(imports), {"Dll"})
-                else:
-                    # Integration 11: S6.3's surfaces draw with Windows' own libraries, each by its bare name (loaded
-                    # from System32 alone: SetDefaultDllDirectories below); none of them is the core.
-                    self.assertTrue(set(imports) <= SYSTEM_DLLS, sorted(set(imports) - SYSTEM_DLLS))
-        main = (GUI / "HostMain.cs").read_text(encoding="utf-8")
-        self.assertIn("SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)", main)
-        self.assertIn("Path.Combine(folder ?? \".\", HostCore.Dll)", main)
-        # The render and probe modes are asked first; the DLL loads after them (S6.3's seam).
-        self.assertLess(main.index("SurfaceRender.Run()"), main.index("Load(folder)"))
-        self.assertLess(main.index("SurfaceRender.Probe(args)"), main.index("Load(folder)"))
-        self.assertNotIn("Application.Run", main + (GUI / "HostPump.cs").read_text(encoding="utf-8"))
+    def test_only_the_loader_imports_the_companion_and_rendering_precedes_it(self):
+        loader = (CRATES / "car-platform" / "src" / "ui" / "core_dll.rs").read_text(encoding="utf-8")
+        self.assertIn('DLL: &str = "car_core.dll"', loader)
+        self.assertIn("SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)", loader)
+        self.assertIn("companion(&env::current_exe()", loader)
+        self.assertIn("executable.with_file_name(DLL)", loader)
+        self.assertIn("LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32", loader)
+        self.assertLess(loader.index("!file.is_absolute()"), loader.index("LoadLibraryExW(PCWSTR"))
+        start = (TRAY / "start.rs").read_text(encoding="utf-8")
+        self.assertLess(start.index("render::asked(args)"), start.index("Core::load"))
+        self.assertLess(start.index("!watcher(args)"), start.index("Core::load"))
+        for path in TRAY.rglob("*.rs"):
+            with self.subTest(path):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"LoadLibrary|car_core\.dll")
 
-    def test_make_gui_builds_the_host_from_its_list_with_its_own_manifest(self):
-        script = (ROOT / "scripts" / "build" / "make_gui.ps1").read_text(encoding="utf-8")
-        self.assertIn("Read-SourceList 'src\\gui\\host.sources'", script)
-        self.assertIn("-Name 'CodexAutoResume.exe' -Target 'winexe' -Kind 'host'", script)
-        self.assertIn("-ManifestPath $hostManifest", script)
-        manifest = (GUI / "host.manifest").read_text(encoding="utf-8")
+    def test_the_host_has_its_own_manifest(self):
+        build = (CRATES / "car-tray" / "build.rs").read_text(encoding="utf-8")
+        self.assertIn('include_str!("../car-bin/host.manifest")', build)
+        manifest = HOST_MANIFEST.read_text(encoding="utf-8")
         self.assertNotIn("<dpiAware", manifest)
         self.assertNotIn("<dpiAwareness", manifest)
 
 
-@unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
 class BuildTests(unittest.TestCase):
     def test_the_host_is_a_gui_program_with_no_dpi_awareness(self):
         with tempfile.TemporaryDirectory(prefix="car-host-build-") as folder:
@@ -149,6 +129,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(subsystem(data), 2, "the host is /target:winexe")
             self.assertIn(b"CodexAutoResume.Host", data)
             self.assertNotIn(b"dpiAware", data)
+            self.assertEqual(rust_release.foreign_imports(data), [])
 
 
 class Scratch:
@@ -250,7 +231,6 @@ BUSY = "another watcher already holds the single-instance mutex; exiting"
 ABANDONED = "previous watcher exited without releasing the mutex; reconciling before any send"
 
 
-@unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
 @unittest.skipUnless(core_dll() is not None, "needs a built car_core.dll (cargo build -p car-host in src/rust/)")
 class ProcessTests(unittest.TestCase):
     @classmethod

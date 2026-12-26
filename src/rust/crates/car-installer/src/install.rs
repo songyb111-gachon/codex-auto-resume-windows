@@ -380,7 +380,7 @@ fn install_with(
 }
 
 #[cfg(test)]
-mod stand_in;
+pub(crate) mod stand_in;
 
 #[cfg(test)]
 mod tests {

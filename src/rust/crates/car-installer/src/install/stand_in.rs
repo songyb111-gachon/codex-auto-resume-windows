@@ -294,3 +294,20 @@ fn both_windows_leave_a_slow_script_running_and_the_console_keeps_waiting() {
     ));
     assert!(killed);
 }
+
+/// The window's two streams and switches, through the real command builder
+/// and line decoder. The recording launcher starts no process.
+pub(crate) fn window_script(folder: &Path, out: &mut Output<'_>) -> i32 {
+    let args = ["-SkipStartup", "-Silent"].map(str::to_owned);
+    install_with(folder, &args, out, folder, &mut |plan, wait, send| {
+        assert!(wait == Wait::Window);
+        assert_eq!(Path::new(&plan.argv()[5]), folder.join("Install.cmd"));
+        assert_eq!(plan.argv()[6..], args);
+        send(false, b"said by Install.cmd\r\n");
+        let switches = plan.argv()[6..].join(" ");
+        send(false, format!("args=[{switches}]\r\n").as_bytes());
+        send(false, b"progress: files 1/2\r\n");
+        send(true, b"on its error stream\r\n");
+        Ok(7)
+    })
+}

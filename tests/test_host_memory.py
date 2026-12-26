@@ -100,7 +100,7 @@ class LookTests(unittest.TestCase):
 # state database's pages) and frees it again; Windows' default heap kept every page it had once committed for that, the
 # longer-lived blocks made between reads scattered over them. HeapSetInformation(HeapOptimizeResources) after each tick
 # gave nothing back (the pages are not wholly free). The host now asks Windows for the segment heap in its manifest
-# (src/gui/host.manifest, heapType SegmentHeap): the same blocks, and the pages a read freed are handed back between ticks.
+# (src/rust/crates/car-bin/host.manifest, heapType SegmentHeap): the same blocks, and the pages a read freed are handed back between ticks.
 # On the soak's script the accelerated run's private commit rose +0.4 MiB in 45 minutes against +1.1 to +2.4 without it.
 
 HEAP_HARNESS = r"""
@@ -192,11 +192,16 @@ def without_heap_type(text: str) -> str:
 
 class ManifestTests(unittest.TestCase):
     def test_the_host_asks_for_the_segment_heap(self):
-        manifest = (test_host_shell.GUI / "host.manifest").read_text(encoding="utf-8")
-        self.assertRegex(manifest, r'<windowsSettings>\s*(<!--[^>]*-->\s*<longPathAware xmlns="http://'
-                                   r'schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>\s*)'
+        manifest = test_host_shell.HOST_MANIFEST.read_text(encoding="utf-8")
+        self.assertRegex(manifest, r'<windowsSettings>\s*<longPathAware xmlns="http://'
+                                   r'schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>\s*'
                                    r'<heapType xmlns="http://schemas.microsoft.com/SMI/2020/'
                                    r'WindowsSettings">SegmentHeap</heapType>\s*</windowsSettings>')
+
+    def test_the_host_is_built_with_the_segment_heap(self):
+        with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:
+            data = test_host_shell.build_host(Path(scratch)).read_bytes()
+            self.assertIn(b">SegmentHeap</heapType>", data)
 
 
 @unittest.skipUnless(test_host_shell.CSC.is_file(), "the in-box C# compiler is not on this PC")
@@ -204,7 +209,7 @@ class HeapTests(unittest.TestCase):
     def test_a_growing_worlds_reads_are_handed_back_between_ticks(self):
         with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:
             folder = Path(scratch)
-            host_manifest = test_host_shell.GUI / "host.manifest"
+            host_manifest = test_host_shell.HOST_MANIFEST
             plain = folder / "plain.manifest"
             text = host_manifest.read_text(encoding="utf-8")
             plain.write_text(without_heap_type(text) if "<heapType" in text else text, encoding="utf-8")
@@ -221,7 +226,7 @@ class HeapTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:
             folder = Path(scratch)
             plain = folder / "plain.manifest"
-            plain.write_text(without_heap_type((test_host_shell.GUI / "host.manifest").read_text(encoding="utf-8")), encoding="utf-8")
+            plain.write_text(without_heap_type(test_host_shell.HOST_MANIFEST.read_text(encoding="utf-8")), encoding="utf-8")
             built, plainly = build_heap_harness(folder, plain, "host"), build_heap_harness(folder, plain, "default")
             host, default, better = compared(lambda: growth(built, scratch), lambda: growth(plainly, scratch))
             print("\nthe default heap put back: %d against %d" % (host, default), file=sys.stderr)
@@ -237,11 +242,6 @@ class HeapTests(unittest.TestCase):
                          "the default heap as the host's, with one run that gave more back on each side")
         self.assertFalse(compared(runs(11001856, 10117120, 17653760), runs(17555456, 17571840, 17891328))[2],
                          "the default heap as the host's, low twice in three")
-
-    def test_the_host_is_built_with_the_segment_heap(self):
-        with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:
-            data = test_host_shell.build_host(Path(scratch)).read_bytes()
-            self.assertIn(b">SegmentHeap</heapType>", data)
 
 
 if __name__ == "__main__":

@@ -27,25 +27,19 @@ impl Os for Plain {
 
 use car_policy::settings::MAX_SETTINGS_BYTES;
 
-fn source(relative: &str) -> String {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
-    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-}
-
 #[test]
 fn the_bound_is_four_mebibytes_and_the_windows_too() {
     assert_eq!(MAX_SETTINGS_BYTES, 4 * 1024 * 1024);
-    let window = source("../../../gui/SoftTheme.cs");
+    let window = include_str!("../../car-window/src/app/preferences.rs");
+    assert!(window.contains(r#"stored(root.join("config/settings.json"))"#));
     let line = window
-        .lines()
-        .find(|line| line.contains("const int MaxSettingsBytes = "))
-        .expect("the window's bound");
-    let product: u64 = line
-        .split('=')
-        .nth(1)
+        .split_once("m.len() <= ")
+        .expect("the window's bound")
+        .1
+        .split_once(')')
         .unwrap()
-        .trim()
-        .trim_end_matches(';')
+        .0;
+    let product: u64 = line
         .split('*')
         .map(|factor| factor.trim().parse::<u64>().unwrap())
         .product();

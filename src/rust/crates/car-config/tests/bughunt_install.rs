@@ -52,51 +52,30 @@ fn written_names() -> Vec<String> {
             names.push(name.to_owned());
         }
     }
-    for (source, writer, suffix) in [
+    for (source, writer) in [
         (
             include_str!("../../../../../src/setup/rust/install.ps1"),
             "$SignInLeftName = '",
-            "",
         ),
         (
             include_str!("../../../../../scripts/bootstrap.ps1"),
             "Join-Path $state '",
-            "",
-        ),
-        (
-            include_str!("../../../../gui/WindowJson.cs"),
-            "\"config\"), \"",
-            "",
-        ),
-        (
-            include_str!("../../../../gui/WindowJson.cs"),
-            "\"strings-cache.",
-            "123.tmp",
-        ),
-        (
-            include_str!("../../../../gui/WindowReopen.cs"),
-            "return \"",
-            "123.txt",
         ),
     ] {
-        let mut count = 0;
+        let before = names.len();
         for line in source.lines() {
             if let Some((_, tail)) = line.split_once(writer) {
-                let name = tail.split(['"', '\'']).next().unwrap();
-                if !suffix.is_empty() && !line.contains("ToString(CultureInfo.InvariantCulture)") {
-                    continue;
-                }
-                let prefix = writer
-                    .rsplit('"')
-                    .next()
-                    .filter(|_| writer.contains('"'))
-                    .unwrap_or("");
-                names.push(format!("{prefix}{name}{suffix}"));
-                count += 1;
+                names.push(tail.split('\'').next().unwrap().to_owned());
             }
         }
-        assert!(count > 0, "missing writer: {writer}");
+        assert!(names.len() > before, "missing writer: {writer}");
     }
+    let update = include_str!("../../car-window/src/app/update.rs");
+    let file = update.split_once("fn file(").unwrap().1;
+    let (stems, _) = file.split_once(r#"format!("{stem}-{pid}.txt")"#).unwrap();
+    let stems: Vec<_> = stems.split('"').skip(1).step_by(2).collect();
+    assert_eq!(stems, ["update-unsaved", "reopen-after-update"]);
+    names.extend(stems.iter().map(|stem| format!("{stem}-123.txt")));
     names
 }
 
@@ -124,6 +103,9 @@ fn a_purge_names_every_file_this_product_writes_in_config() {
             "split-chains.123.tmp",
             "codex-layout.123.tmp",
             "edition-left.123.tmp",
+            // The previous Dashboard left these two in config on upgrade.
+            "strings-cache.json",
+            "strings-cache.123.tmp",
             "advanced-words-cache.json",
             "advanced-words-cache.123.tmp",
             "settings.unreadable-20261222T101500Z.json",

@@ -180,18 +180,39 @@ fn silence_is_not_a_failure_and_sleep_is_not_a_wait() {
 
 #[test]
 fn every_action_is_sent_at_most_once() {
-    let source = include_str!("../../../../../gui/Dashboard.cs");
-    let actions = source
-        .split_once("string[] Actions =")
-        .unwrap()
-        .1
-        .split_once("};")
-        .unwrap()
-        .0;
-    assert_eq!(
-        actions.split('"').skip(1).step_by(2).collect::<Vec<_>>(),
-        ACTIONS
-    );
+    // The previous Dashboard's complete no-retry list. The command partition below
+    // also checks the list against the core's current vocabulary.
+    const EXPECTED: &[&str] = &[
+        "cancel",
+        "cancel-all",
+        "cancel-thread",
+        "clear-history",
+        "compat-import",
+        "conversation-message",
+        "demo",
+        "diagnostics",
+        "enabled",
+        "failure-seen",
+        "home-dismiss",
+        "interruption-recovery",
+        "once-words",
+        "postpone",
+        "power-arm",
+        "power-disarm",
+        "project-rule",
+        "release-hold",
+        "rescan",
+        "reset-budget",
+        "retry-now",
+        "start-watcher",
+        "startup",
+        "stop-watcher",
+        "thread-enabled",
+        "thread-tier",
+        "unpostpone",
+        "update",
+    ];
+    assert_eq!(ACTIONS, EXPECTED);
     for action in ACTIONS {
         for failure in 0..4 {
             let mut p = pipe();
