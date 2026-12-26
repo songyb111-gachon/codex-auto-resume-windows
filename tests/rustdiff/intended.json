@@ -899993,7 +899993,7 @@
      "$sha256": "2c9d7d45e553e0bb7e03317f513810f95108e35f1d422b4c877d9834029a83ab"
     },
     "rust": {
-     "$sha256": "2f16d6caed5e8b0e1485507c80e1b0be24765c1900fc5c0f070684f571b70902"
+     "$sha256": "2a31336ac7f29413e46af036982c4e2dec5e9c45f7672fb140321c2ae816516d"
     }
    },
    "the reviewed words en": {
@@ -900022,10 +900022,10 @@
    },
    "the reviewed words fr": {
     "reference": {
-     "$sha256": "5c65a9190cfb2c1cf501cea60131d4f8d2711d633db47e32388ef5a3ee8ead23"
+     "$sha256": "888e6b116005fa8eebc50dd4ddcd3702fec0fc6d378b09477332ab7cc951d626"
     },
     "rust": {
-     "$sha256": "f232dd5b6954f6d9b6121e7eecc9d37add2f55c8a8ae673f77503aa80c5e2958"
+     "$sha256": "64eba59e30b3501eef329148556c831515903707e1138f20491b1550d6cb56fa"
     }
    },
    "the reviewed words he": {

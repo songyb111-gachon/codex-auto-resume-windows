@@ -992,7 +992,7 @@
   "overview.due": "À vérifier maintenant",
   "overview.engine": "Moteur Codex",
   "overview.last_check": "Dernière vérification",
-  "overview.managed": "{state} · gestion par votre administrateur",
+  "overview.managed": "{state} · par votre administrateur",
   "overview.next": "Prochaine vérification dans {time}",
   "overview.none_waiting": "Aucune récupération en attente",
   "overview.not_enough": "pas encore assez de données",
