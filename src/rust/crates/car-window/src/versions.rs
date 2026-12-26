@@ -205,6 +205,10 @@ impl Versions {
             ],
             false,
         );
+        d.tree.change::<List>(table.id, |l| {
+            l.within = true;
+            None
+        });
         d.tree.set_style(
             d.card,
             column()

@@ -80,7 +80,7 @@ impl List {
         let (w, h) = (px(rect.w), px(rect.h) - header);
         let mut width = (w - if extent > h { gutter } else { 0 }).max(0);
         let widths_for = |width| {
-            if width >= px(160.) && self.columns.iter().any(|c| c.weight > 0) {
+            let widths = if width >= px(160.) && self.columns.iter().any(|c| c.weight > 0) {
                 fit(&self.columns, width, s)
             } else {
                 let old = self.fitted.borrow();
@@ -89,6 +89,11 @@ impl List {
                 } else {
                     self.columns.iter().map(|c| px(c.weight as f32)).collect()
                 }
+            };
+            if self.within {
+                super::columns::hold(widths, width, px(24.))
+            } else {
+                widths
             }
         };
         let mut widths = widths_for(width);

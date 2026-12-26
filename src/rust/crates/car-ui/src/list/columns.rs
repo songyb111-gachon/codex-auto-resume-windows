@@ -117,3 +117,42 @@ pub fn fit(columns: &[Column], available: i32, scale: f32) -> Vec<i32> {
     }
     widths
 }
+
+/// DashboardVersions.HeldColumns: `widths` as they are where they fit in `room`. Else the last gives way first, down to
+/// `ellipsis`, and past that every column in proportion to its width, the last taking what the others leave.
+pub(super) fn hold(mut widths: Vec<i32>, room: i32, ellipsis: i32) -> Vec<i32> {
+    let mut total = widths.iter().sum::<i32>();
+    if room < 0 || total <= room {
+        return widths;
+    }
+    let Some((last, others)) = widths.split_last_mut() else {
+        return widths;
+    };
+    let gives = (total - room).min((*last - ellipsis).max(0));
+    *last -= gives;
+    total -= gives;
+    if total > room {
+        let mut rest = room;
+        for width in others {
+            *width = (f64::from(*width) * f64::from(room) / f64::from(total)).floor() as i32;
+            rest -= *width;
+        }
+        *last = rest;
+    }
+    widths
+}
+
+// tests/test_gui_versions.py, ParserTests.test_the_columns_are_held_to_the_list_however_narrow_windows_makes_the_dialog.
+#[test]
+fn the_last_column_gives_way_first_and_then_all_in_proportion() {
+    let least = || vec![216; 4];
+    assert_eq!(hold(least(), 900, 108), least());
+    assert_eq!(hold(least(), 856, 108), [216, 216, 216, 208]);
+    assert_eq!(hold(least(), 756, 108), [216, 216, 216, 108]);
+    assert_eq!(hold(least(), 500, 108), [142, 142, 142, 74]);
+    assert_eq!(hold(vec![], 10, 1), Vec::<i32>::new());
+    assert_eq!(hold(least(), -1, 1), least());
+    for room in 0..900 {
+        assert!(hold(least(), room, 108).iter().sum::<i32>() <= room);
+    }
+}

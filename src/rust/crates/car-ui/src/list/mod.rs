@@ -80,6 +80,8 @@ pub struct List {
     fitted: RefCell<Vec<i32>>,
     client: std::cell::Cell<Option<(i32, i32, Flow)>>,
     pub columns: Vec<Column>,
+    /// Its columns are never wider than it is, however narrow: Install another version's.
+    pub within: bool,
     pub header: f32,
     pub font_height: f32,
     pub wait: crate::skeleton::Wait,
@@ -114,6 +116,7 @@ impl List {
             name: name.into(),
             locale: String::new(),
             left_chips: false,
+            within: false,
             char_width: 1.,
             search_timeout: std::time::Duration::from_secs(1),
             search: String::new(),
