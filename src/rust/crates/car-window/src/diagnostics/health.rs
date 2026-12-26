@@ -36,6 +36,8 @@ const NOTES: [Key; 5] = [
 #[derive(Default, PartialEq, Debug, Clone)]
 pub(super) struct Health {
     pub values: [String; 12],
+    /// The word beside the version, where the edition has one.
+    pub edition: Option<String>,
     pub notes: [String; 5],
 }
 fn codex(w: &Words<'_>, watcher: &Map) -> String {
@@ -137,13 +139,12 @@ impl Health {
             let status = s.as_map();
             let details = object(status, "watcher").unwrap_or(&empty);
             *version = format!("v{}", text(status, "version").unwrap_or_default());
-            if let Some(name) = text(status, "edition").filter(|n| !matches!(*n, "" | "standard")) {
-                version.push(' ');
-                version.push_str(
-                    &d.lookup(w.locale, &format!("edition.{name}"))
-                        .unwrap_or_else(|| name.to_owned()),
-                )
-            }
+            self.edition = text(status, "edition")
+                .filter(|name| !matches!(*name, "" | "standard"))
+                .map(|name| {
+                    d.lookup(w.locale, &format!("edition.{name}"))
+                        .unwrap_or_else(|| name.to_owned())
+                });
             *watcher = w.watcher(status, details, true);
             *last = w.ago(number(details, "last_tick_at"));
             let state = text(details, "engine_state").unwrap_or("unknown");
@@ -290,7 +291,11 @@ impl Parts {
             if visible {
                 shown.push(fact)
             }
-            fact.write(v, line)
+            if fact.name == self.facts[0].name {
+                fact.write_beside(v, line, model.edition.as_deref())
+            } else {
+                fact.write(v, line)
+            }
         }
         Row::align(v, &shown);
         for (&(row, id), line) in self.notes.iter().zip(&model.notes) {

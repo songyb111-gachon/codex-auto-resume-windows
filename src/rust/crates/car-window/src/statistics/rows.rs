@@ -124,6 +124,11 @@ impl Row {
         v.tree
             .change::<Fact>(self.value, |f| f.label.set_text(text))
     }
+    /// A version, and the edition's quiet word after it.
+    pub fn write_beside(self, v: &mut View<'_>, version: &str, edition: Option<&str>) {
+        v.tree
+            .change::<Fact>(self.value, |f| f.label.set_beside(version, edition))
+    }
     pub fn align(v: &mut View<'_>, rows: &[Self]) {
         let scale = v.room.scale;
         let widest = rows

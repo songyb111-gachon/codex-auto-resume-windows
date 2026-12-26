@@ -6,7 +6,7 @@ use crate::{
     page::{Book, Fact},
     pages::{
         STANDARD,
-        statistics::audit::{check, matrix, mount, update},
+        statistics::audit::{check, matrix, matrix_one, mount, update},
     },
 };
 use car_machine::json;
@@ -283,6 +283,95 @@ fn mend_demo_visits_both_lists_and_retires() {
                 book.flush(&mut d, 0);
                 assert!(book.dialogs.is_empty());
             }
+        }
+    })
+}
+
+/// QuietEditionTests.test_the_window_names_no_standard_edition: beside the version, and on the pill.
+#[test]
+fn only_an_advanced_edition_is_named() {
+    use crate::hero::Hero;
+    use crate::page::Label;
+    for locale in ["en", "ko"] {
+        for (edition, named) in [
+            ("", None),
+            ("standard", None),
+            ("advanced", Some("edition.advanced")),
+            ("advanced_not_loaded", Some("edition.advanced_not_loaded")),
+        ] {
+            let mut d = start();
+            let body = CHANGED.replace(
+                r#""enabled":false"#,
+                &format!(r#""edition":"{edition}","enabled":false"#),
+            );
+            deliver(&mut d, Read::Dashboard, &body);
+            let word = named.map(|key| word(locale, key));
+            let mut h = Health::default();
+            let w = Words { locale, data: &d };
+            h.read(&w, None, &Default::default());
+            assert_eq!(h.values[0], "v0.6.29-beta.3");
+            assert_eq!(h.edition, word, "{locale} {edition}");
+            assert_eq!(Hero::read(locale, &d, d.now).edition, word);
+            matrix_one(locale, |l, _, _| {
+                let (s, _) = mount(l, &d);
+                let fact = s.tree.get::<Fact>(s.nodes.id("diag.version").unwrap());
+                let label: &Label = &fact.unwrap().label;
+                let runs = word.as_deref().map(|w| ("v0.6.29-beta.3", w));
+                assert_eq!(label.runs(), runs);
+                let whole = runs.map_or("v0.6.29-beta.3".into(), |(v, e)| format!("{v} {e}"));
+                assert_eq!(fact.unwrap().name(), whole, "a screen reader hears both");
+            });
+        }
+    }
+}
+
+/// tests/test_gui_diagnostics_watcher_button.py.
+#[test]
+fn the_watcher_button_offers_the_other_state_and_waits_while_something_is_in_flight() {
+    matrix_one("en", |l, _, _| {
+        let mut d = start();
+        let (mut s, mut b) = mount(l, &d);
+        let button = |s: &crate::header::Shell| {
+            let id = s.nodes.id(BUTTONS[4]).unwrap();
+            let face = s.tree.get::<Spoken<Button>>(id).unwrap();
+            (face.name().to_owned(), face.0.touch().is_ready())
+        };
+        for running in [true, false, true, false] {
+            deliver(
+                &mut d,
+                Read::Dashboard,
+                &CHANGED.replace(
+                    r#""watcher_running":false"#,
+                    &format!(r#""watcher_running":{running}"#),
+                ),
+            );
+            let offered = word(
+                "en",
+                if running {
+                    "action.stop_watcher"
+                } else {
+                    "action.start"
+                },
+            );
+            update(&mut s, &mut b, l, &d);
+            assert_eq!(button(&s), (offered.clone(), true));
+            d.busy.change(false, true);
+            assert!(d.busy.waiting());
+            update(&mut s, &mut b, l, &d);
+            assert_eq!(
+                button(&s),
+                (offered.clone(), false),
+                "an action is in flight"
+            );
+            d.busy.change(false, false);
+            update(&mut s, &mut b, l, &d);
+            assert_eq!(button(&s), (offered.clone(), true));
+            d.busy.starting = true;
+            update(&mut s, &mut b, l, &d);
+            assert_eq!(button(&s), (offered.clone(), false), "it is starting");
+            d.busy.starting = false;
+            update(&mut s, &mut b, l, &d);
+            assert_eq!(button(&s), (offered, true));
         }
     })
 }
