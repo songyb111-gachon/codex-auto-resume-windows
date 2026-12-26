@@ -583,11 +583,6 @@ fn open(
         surface.contents(&mut s, &data);
         let visible = first || window.seen();
         repaint |= s.damage(visible);
-        let tip_wait = s.shell.nodes.deadline(&s.clock);
-        if tip_wait == Some(Duration::ZERO) {
-            s.shell.tree.change_all(Change::Look);
-            repaint = true;
-        }
         let held = {
             let Scene { shell, clock, .. } = &mut *s;
             busy_hold.follow(shell, clock, data.busy.waiting())
@@ -605,6 +600,7 @@ fn open(
         } else {
             floats.hide()
         }
+        let tip_wait = floats.tips(&window, &surface, &drawing, &mut s, visible)?;
         let shown = if visible && repaint {
             repaint = false;
             Some(surface.paint(&mut canvas, &mut s)?)

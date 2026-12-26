@@ -25,16 +25,22 @@ pub enum Event {
 
 pub struct Tip {
     words: Words,
+    /// What it says the next time: an open card keeps the words it opened with.
+    next: Option<String>,
     deadline: Option<Duration>,
     auto_pop: Duration,
     caption: bool,
     open: bool,
     fade: Glide<f32>,
 }
+fn words(text: String) -> Words {
+    Words::new(text, Face::Body, Align::Start, Margin::Kept)
+}
 impl Tip {
     pub fn new(text: impl Into<String>, auto_pop: Duration) -> Self {
         Self {
-            words: Words::new(text, Face::Body, Align::Start, Margin::Kept),
+            words: words(text.into()),
+            next: None,
             deadline: None,
             caption: false,
             auto_pop: auto_pop.max(Duration::from_secs(1)),
@@ -48,12 +54,26 @@ impl Tip {
             ..Self::new(text, Duration::ZERO)
         }
     }
+    /// Other words for the same owner: neither its wait nor its card begins again for them.
+    pub fn reword(&mut self, text: String) {
+        if self.open {
+            self.next = Some(text);
+        } else {
+            self.next = None;
+            self.words = words(text);
+        }
+    }
     pub fn native_placement(&self, contrast: bool) -> bool {
         contrast && !self.caption
     }
     /// Once on entry. A new owner has a new Tip. A move inside one does
     /// not extend its lifetime or reopen a tip that has timed out.
     pub fn enter(&mut self, clock: &Clock, delay: Duration) {
+        if !self.open
+            && let Some(text) = self.next.take()
+        {
+            self.words = words(text);
+        }
         if !self.words.is_empty() && self.deadline.is_none() && !self.open {
             self.deadline = Some(clock.now() + if self.caption { DELAY } else { delay })
         }
@@ -197,5 +217,23 @@ mod tests {
         assert_eq!(t.leave(&clock), None);
         clock.tick(DELAY * 4 + PRESS);
         assert_eq!(t.alpha(&clock), 0);
+    }
+    // SoftMenu.cs:1034-1048 with Motion.Allowed false, and ToolTip.SetToolTip under an open card.
+    #[test]
+    fn with_motion_reduced_it_is_there_and_gone_at_once_and_new_words_wait_for_the_next_card() {
+        let clock = Clock::new(Motion::Nothing);
+        let mut t = Tip::new("One", Duration::from_secs(5));
+        t.enter(&clock, DELAY);
+        t.reword("Two".into());
+        assert_eq!((t.name(), t.deadline()), ("Two", Some(DELAY)));
+        clock.tick(DELAY);
+        assert_eq!(t.tick(&clock), Some(Event::Opened));
+        assert_eq!(t.alpha(&clock), 255);
+        t.reword("Three".into());
+        assert_eq!(t.name(), "Two");
+        t.leave(&clock);
+        assert_eq!((t.alpha(&clock), t.name()), (0, "Two"));
+        t.enter(&clock, DELAY);
+        assert_eq!(t.name(), "Three");
     }
 }

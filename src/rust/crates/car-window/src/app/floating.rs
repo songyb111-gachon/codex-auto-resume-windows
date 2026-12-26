@@ -1,5 +1,7 @@
 //! Owned, nonactivating pictures. Geometry is in screen pixels until events
 //! enter the same page route used by the offscreen job.
+mod tips;
+
 use super::*;
 use crate::pages::pending;
 use car_ui::{
@@ -115,9 +117,18 @@ struct Pane {
 }
 impl Pane {
     fn new(owner: &Window, drawing: &Drawing, at: Pixels, scale: f32) -> Drawn<Self> {
+        Self::made(owner, drawing, at, scale, edges(scale), false)
+    }
+    fn made(
+        owner: &Window,
+        drawing: &Drawing,
+        at: Pixels,
+        scale: f32,
+        reach: Edges,
+        through: bool,
+    ) -> Drawn<Self> {
         let mail = Rc::new(RefCell::new(Mail::default()));
-        let reach = edges(scale);
-        let window = layer(Some(owner), &mail, at.outside(reach), false)?;
+        let window = layer(Some(owner), &mail, at.outside(reach), through)?;
         Ok(Self {
             layer: Layer::new(window, drawing, at, reach, scale)?,
             mail,
@@ -170,12 +181,14 @@ fn edges(scale: f32) -> Edges {
 }
 pub(super) struct Floating {
     panes: Vec<Pane>,
+    tips: tips::Tips,
     dismiss: Rc<std::cell::Cell<bool>>,
 }
 impl Floating {
     pub fn new(owner: &Window) -> Self {
         Self {
             panes: vec![],
+            tips: Default::default(),
             dismiss: popup::dismissal(owner),
         }
     }
@@ -190,7 +203,8 @@ impl Floating {
         result
     }
     pub fn hide(&mut self) {
-        self.panes.clear()
+        self.panes.clear();
+        self.tips.hide()
     }
     pub fn active(&self) -> bool {
         !self.panes.is_empty()
@@ -305,7 +319,16 @@ impl Floating {
             }
         }
         self.panes.truncate(count);
-        Ok(())
+        self.tips.captions(
+            tips::On {
+                owner,
+                surface,
+                drawing,
+                clock,
+                room,
+            },
+            tree,
+        )
     }
 }
 

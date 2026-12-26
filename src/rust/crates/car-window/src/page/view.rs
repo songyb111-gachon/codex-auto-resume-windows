@@ -82,6 +82,9 @@ impl View<'_> {
             .change::<Spoken<Button>>(id, |b| b.0.set_ability(self.clock, ability));
     }
     pub fn tip(&mut self, id: NodeId, text: String, auto_pop: Duration) {
+        if let Some(tip) = self.nodes.tips.get_mut(&id) {
+            return tip.reword(text);
+        }
         let mut tip = Tip::new(text, auto_pop);
         if self.nodes.hover.is_some_and(|(n, _)| n == id) {
             tip.enter(self.clock, car_ui::tip::DELAY)
