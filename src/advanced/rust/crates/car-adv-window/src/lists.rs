@@ -187,7 +187,7 @@ impl Lists {
     pub fn snapshot(&self, s: Option<&Dashboard>) {
         let mut state = self.shared.borrow_mut();
         state.snapshot(s);
-        state.rebuild(&Data::default())
+        state.rebuild(&crate::figures::today())
     }
     pub fn extension(&self, list: ListKind) -> &dyn ListExt {
         match list {

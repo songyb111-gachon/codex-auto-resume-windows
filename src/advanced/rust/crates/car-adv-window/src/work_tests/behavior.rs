@@ -449,3 +449,33 @@ fn an_action_the_window_never_took_does_not_hold_the_page() {
     let again = send(&mut f, &d, Message::Press("turn_off"));
     assert_eq!(calls(again)[0].0, "advanced-disarm");
 }
+#[test]
+fn a_message_due_today_has_no_date_after_a_snapshot_or_a_listing() {
+    let now = crate::figures::today().now;
+    let plug = Advanced::default();
+    let mut s = ready();
+    s.resets = Map::new();
+    s.prompts = fields([(
+        "prompts",
+        Value::Array(vec![
+            fields([
+                ("state", "waiting".into()),
+                ("prompt_id", 2.into()),
+                ("trigger", "at_time".into()),
+                ("due_at", now.into()),
+            ])
+            .into(),
+        ]),
+    )]);
+    let mut d = Data::default();
+    d.now = now;
+    s.rebuild(&d);
+    let due = s.pending[0]["row_cells"].clone();
+    plug.lists.shared.replace(s);
+    plug.snapshot(None);
+    assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);
+    plug.adopt_listing(&map(
+        r#"{"done":true,"capabilities":[{"id":"prompt_queue","state":"armed"}]}"#,
+    ));
+    assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);
+}

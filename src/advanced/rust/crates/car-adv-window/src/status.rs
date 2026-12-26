@@ -20,7 +20,7 @@ fn advanced(s: &Dashboard) -> Option<&Map> {
     }
 }
 pub fn digits(n: i64) -> String {
-    crate::analytics::Numbers::user().count(n)
+    crate::figures::Numbers::user().count(n)
 }
 impl Advanced {
     pub fn applied(&self, data: Option<&Dashboard>) {
@@ -45,11 +45,7 @@ impl Catalog {
         if !numeric(m, "checked_at") {
             return self.w("early.none");
         }
-        let mut d = Data::default();
-        d.now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs_f64();
+        let d = crate::figures::today();
         let at = time(self, &d, number(m, "checked_at"));
         let key = match get(m, "read") {
             "available" if yes(m, "lifted") => "early.lifted",
