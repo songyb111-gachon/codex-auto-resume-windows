@@ -4,7 +4,7 @@ use crate::theme::{Role, TextSize};
 use car_platform::ui::{
     Drawing, Point, Rect,
     clipboard::Clipboard,
-    text::{Reading, Typesetter},
+    text::{Reading, Setting, Typesetter},
     window::{Held, Key},
 };
 
@@ -250,4 +250,62 @@ fn words_paragraphs_drag_and_edges() {
     e.press(a, 1, false).unwrap();
     e.press(b, 1, true).unwrap();
     assert!(!e.sel.range().is_empty());
+}
+
+/// tests/test_gui_one_line.py: a box of one line shows the whole of it, in the middle, and keeps its size.
+#[test]
+fn a_one_line_box_shows_its_whole_line_centred_in_the_same_size() {
+    use crate::{
+        clock::{Clock, Motion},
+        layout::{Flow, Measuring},
+        paint::Skin,
+        theme::{Appearance, Design, Theme, Token},
+        tree::{Paint, Widget},
+    };
+    use car_platform::ui::painter::{Bitmap, Ground};
+    let drawing = Drawing::new().unwrap();
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Soft, None));
+    let clock = Clock::new(Motion::Nothing);
+    for locale in ["en", "ko"] {
+        for scale in [1f32, 1.5] {
+            let setter = Typesetter::new(&drawing, locale, Reading::LeftToRight);
+            setter.set_scale(scale);
+            let m = Measuring {
+                measure: &setter,
+                text: TextSize::default(),
+                scale,
+            };
+            let mut e = Editor::new(Field::new(Kind::Line, ""));
+            e.load("Example");
+            let tall = Widget::height(&e, &m, 300.);
+            assert_eq!((tall * scale).round(), 36. * scale, "{locale} {scale}");
+            let (w, h) = ((300. * scale) as u32, (36. * scale) as u32);
+            let mut to = Bitmap::new(&drawing, w, h, scale, Ground::Opaque).unwrap();
+            to.draw(|painter| {
+                e.paint(
+                    &Paint {
+                        painter,
+                        skin: &skin,
+                        setter: &setter,
+                        clock: &clock,
+                        flow: Flow::LeftToRight,
+                        text: TextSize::default(),
+                        ground: skin.colour(Token::Card),
+                    },
+                    Rect::new(0., 0., 300., tall),
+                )
+            })
+            .unwrap();
+            let caret = e.caret().unwrap().unwrap();
+            let line = setter
+                .paragraph("0", &Setting::line(Role::Body.style(TextSize::default())))
+                .unwrap()
+                .extent()
+                .height;
+            assert!((caret.h - line).abs() < 0.01, "the whole line");
+            assert!(caret.y >= 0. && caret.end_y() <= tall);
+            let off = (caret.y * 2. + caret.h - tall) * scale;
+            assert!(off.abs() <= 1.01, "centred: {off} {locale} {scale}");
+        }
+    }
 }
