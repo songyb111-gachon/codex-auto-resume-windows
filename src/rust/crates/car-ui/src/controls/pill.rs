@@ -331,3 +331,61 @@ fn rtl_version_ink_stays_inside_the_measured_number() {
         assert!(ink.w > 0. && ink.x >= -1. && ink.x + ink.w <= line.extent().width + 1.);
     }
 }
+/// test_gui_v0626_window_fixes: on its way up the pill stands where it is, between two pixels too. Drawn on whole ones it
+/// went up in steps.
+#[test]
+fn it_goes_up_by_parts_of_a_pixel() {
+    use crate::{paint::Skin, theme::Design};
+    use car_platform::ui::{
+        Drawing,
+        painter::{Bitmap, Ground},
+        text::Reading,
+    };
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let skin = Skin::new(&drawing, Theme::new(Appearance::Light, Design::Plain, None));
+    let day = Day::on(2026, 12, 25);
+    assert!(day.is_some());
+    // The middle of the pill's own ink, in rows, as it stands `at` into its hint.
+    let stands = |at: Duration| {
+        let clock = Clock::new(Motion::All);
+        let mut pill = Pill::new("0.6.29", None);
+        pill.follow(&clock, skin.theme(), day);
+        clock.tick(at);
+        let up = pill.nudge(&clock);
+        let mut to = Bitmap::new(&drawing, 100, 60, 1., Ground::Opaque).unwrap();
+        to.draw(|painter| {
+            painter.fill(Rect::new(0., 0., 100., 60.), Colour::rgb(0, 0, 0));
+            let with = Paint {
+                skin: &skin,
+                painter,
+                clock: &clock,
+                flow: Flow::LeftToRight,
+                setter: &setter,
+                text: TextSize::default(),
+                ground: Colour::rgb(0, 0, 0),
+            };
+            pill.paint(&with, Rect::new(20., 20., 60., 24.))
+        })
+        .unwrap();
+        // On black, in the design without a shadow, which goes up by whole ones: the body is what is light.
+        let pixels = to.pixels().unwrap();
+        let column = |y: usize| f64::from(pixels[(y * 100 + 26) * 4 + 1]);
+        let whole: f64 = (0..60).map(column).sum();
+        let middle = (0..60).map(|y| (y as f64 + 0.5) * column(y)).sum::<f64>() / whole;
+        (up, middle)
+    };
+    let (none, rest) = stands(Duration::from_millis(100));
+    assert_eq!(none, 0.);
+    let mut parts = 0;
+    for ms in (6020..6300).step_by(10) {
+        let (up, middle) = stands(Duration::from_millis(ms));
+        assert!(
+            (rest - middle - up).abs() < 0.2,
+            "{ms}: {up} up, drawn {}",
+            rest - middle
+        );
+        parts += usize::from((0.25..0.75).contains(&up.fract()));
+    }
+    assert!(parts > 1, "some of them stand between two pixels");
+}

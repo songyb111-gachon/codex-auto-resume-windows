@@ -26,7 +26,7 @@ fn rows(v: &View<'_>) -> Vec<(Option<String>, Rect)> {
             };
             // The test's window stands at 100 %.
             let at = Rect::new(n.at.x as f32, n.at.y as f32, n.at.w as f32, n.at.h as f32);
-            (owner == list).then(|| (key, at))
+            (owner == list).then_some((key, at))
         })
         .collect()
 }

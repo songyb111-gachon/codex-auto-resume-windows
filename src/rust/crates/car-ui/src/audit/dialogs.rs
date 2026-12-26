@@ -442,6 +442,74 @@ fn optional_check() {
     assert_eq!(d.tree.pixels(d.body), at);
 }
 
+/// test_gui_v0626_window_fixes: minimising the window under a dialog and bringing it back leaves the dialog open, with what
+/// was typed in it.
+#[test]
+#[ignore = "under gui_lock, both windows stay hidden"]
+fn what_was_typed_outlives_a_minimised_owner() {
+    use car_platform::ui::{
+        Pixels,
+        frame::Sizes,
+        window::{
+            Event, Id, Kind, Plan, Receiver, Window,
+            modal::{Observer, Signal},
+        },
+    };
+    use std::{cell::RefCell, rc::Rc};
+    struct Sink;
+    impl Receiver for Sink {
+        fn event(&mut self, _: Id, _: Event) {}
+    }
+    let sink = Rc::new(RefCell::new(Sink));
+    let work = Pixels::new(-12000, -12000, 800, 600);
+    let plan = Plan {
+        kind: Kind::Main,
+        title: "Example",
+        at: work,
+        sizes: Sizes::new((800., 600.), (0., 0.)),
+        framed: None,
+    };
+    let owner = Rc::new(Window::new(plan, &sink).unwrap());
+    let mut d = prompt(
+        "",
+        Answer::Page {
+            width: 400.,
+            height: 200.,
+            sizing: Sizing::Fixed,
+            maximise: None,
+        },
+    );
+    let field = Editor::new(crate::edit::Field::new(crate::edit::Kind::Multi, "Words"));
+    let id = d.tree.add(d.body, Style::default(), Some(Box::new(field)));
+    let id = id.unwrap();
+    let clock = Rc::new(Clock::new(Motion::Nothing));
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let s = Session::ask(&owner, &sink, d, work, &theme, clock, None).unwrap();
+    s.with_dialog(|d| {
+        d.tree.change::<Editor>(id, |e| {
+            e.load("typed");
+            None
+        })
+    });
+    let number = s.with_window(Window::number);
+    for signal in [
+        Signal::Minimise,
+        Signal::Restore,
+        Signal::Minimise,
+        Signal::Restore,
+    ] {
+        s.notify(true, signal);
+        assert_eq!(s.take(s.ticket), None);
+        assert_eq!(s.with_window(Window::number), number);
+        assert!(!owner.enabled());
+        let words = s.with_dialog(|d| d.tree.get::<Editor>(id).unwrap().value().to_owned());
+        assert_eq!(words.as_deref(), Some("typed"));
+    }
+    s.notify(false, Signal::Close);
+    assert_eq!(s.take(s.ticket), Some(Outcome::Cancel));
+    assert!(owner.enabled() && !owner.visible());
+}
+
 #[test]
 #[ignore = "under gui_lock, all three windows stay hidden"]
 fn hidden_sessions() {

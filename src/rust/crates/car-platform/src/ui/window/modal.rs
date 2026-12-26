@@ -264,6 +264,60 @@ mod checks {
             Pixels::new(-100, 100, 300, 100)
         );
     }
+    /// How strong Windows has a window: 255 where it is not layered.
+    fn strength(window: HWND) -> u8 {
+        use windows::Win32::UI::WindowsAndMessaging::GetLayeredWindowAttributes;
+        let mut alpha = 255;
+        // SAFETY: a question into a value of this frame.
+        let _ = unsafe { GetLayeredWindowAttributes(window, None, Some(&mut alpha), None) };
+        alpha
+    }
+    /// test_gui_v0626_window_fixes: the dialog and the veil over its window come on in the same step, never one before the
+    /// other; and Windows, minimising the window under it, does not close it.
+    #[test]
+    #[ignore = "under gui_lock, never shown"]
+    fn the_veil_keeps_step_and_a_minimised_owner_closes_nothing() {
+        use super::super::tests::{Book, FAR, HANDED, alone, plan, send};
+        use windows::Win32::UI::WindowsAndMessaging::{SW_PARENTCLOSING, WM_SHOWWINDOW};
+        struct Heard(RefCell<Vec<Signal>>);
+        impl Observer for Heard {
+            fn notify(&self, _: bool, signal: Signal) {
+                self.0.borrow_mut().push(signal)
+            }
+            fn input(&self, _: &Event) -> bool {
+                false
+            }
+            fn fading(&self) -> bool {
+                false
+            }
+        }
+        let _guard = alone();
+        let book = Rc::new(RefCell::new(Book::default()));
+        let owner = Window::new(plan(Kind::Main, false), &book).unwrap();
+        let kind = Kind::Dialog {
+            owner: &owner,
+            holds: true,
+            sizable: false,
+        };
+        let full = 51;
+        let veil = Veil::flat(&owner, &book, FAR, [full, 0, 0, 0], false).unwrap();
+        let modal = Modal::new(plan(kind, false), &book, FAR, veil).unwrap();
+        let veil = modal.veil.borrow().clone().unwrap();
+        for alpha in [0u8, 1, 40, 128, 254, 255] {
+            modal.fade(alpha).unwrap();
+            let over = (f64::from(full) * f64::from(alpha) / 255.).round_ties_even() as u8;
+            let now = [modal.dialog.handle(), veil.window.handle()].map(strength);
+            assert_eq!(now, [alpha, over]);
+        }
+        let heard = Rc::new(Heard(RefCell::default()));
+        let observer: Rc<dyn Observer> = heard.clone();
+        modal.dialog.observe(&observer, false);
+        HANDED.with_borrow_mut(Vec::clear);
+        send(&modal.dialog, WM_SHOWWINDOW, 0, SW_PARENTCLOSING.0 as isize);
+        assert!(HANDED.with_borrow(|v| v.iter().all(|(m, _)| *m != WM_SHOWWINDOW)));
+        assert!(heard.0.borrow().is_empty() && !shown(modal.dialog.handle()));
+        assert!(!owner.enabled(), "it still holds its window");
+    }
     #[test]
     #[ignore = "under gui_lock, never shown"]
     fn held_until_drop() {

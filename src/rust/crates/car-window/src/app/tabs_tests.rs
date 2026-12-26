@@ -30,8 +30,10 @@ fn it_opens_as_wide_as_its_tabs_take_or_the_screen_is() {
         assert_eq!(open(scale, 3000).w, 1920);
     }
     // One that was narrower comes back as wide as they take.
-    let mut request = Request::default();
-    request.bounds = Some(Pixels::new(100, 100, 820, 600));
+    let request = Request {
+        bounds: Some(Pixels::new(100, 100, 820, 600)),
+        ..Default::default()
+    };
     let back = opening(Pixels::new(0, 0, 1920, 1040), Dpi::new(96), &request, 1100);
     assert_eq!((back.x, back.w), (100, 1100));
 }

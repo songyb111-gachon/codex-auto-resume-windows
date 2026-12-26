@@ -207,6 +207,8 @@ pub(crate) struct Harness {
     pub out: Vec<Effect>,
     pub input: Input,
     pub data: Data,
+    /// The pointer's look the last step asked for.
+    pub cursor: Option<car_platform::ui::window::Cursor>,
 }
 impl car_platform::ui::clipboard::Clipboard for CopySink<'_> {
     fn available(&self) -> bool {
@@ -254,6 +256,7 @@ impl Harness {
             cursor: None,
         };
         p.turn(&mut t);
+        self.cursor = t.cursor;
         t.close
     }
     pub fn one(&mut self, key: Key) -> Call {

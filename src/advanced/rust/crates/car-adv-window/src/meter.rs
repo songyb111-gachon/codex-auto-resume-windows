@@ -187,3 +187,6 @@ fn unavailable_empty_low_and_full_do_not_overdraw() {
     }
     assert_eq!(usage_left(99.7), 1)
 }
+#[cfg(test)]
+#[path = "meter_tests.rs"]
+mod tests;
