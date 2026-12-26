@@ -194,6 +194,7 @@ class Workers:
     def __init__(self, exe, work):
         import make_screenshots as shots
         self.shots, self.exe, self.work = shots, exe, work
+        self.host = None
         self.started, self.gate, self.stopping = [], threading.Lock(), threading.Event()
         self.contained = shots.kill_on_close_job()
 
@@ -203,6 +204,9 @@ class Workers:
                 raise RuntimeError("not started: the run was stopped")
             options = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                            errors="replace", cwd=str(ROOT))
+            if self.host is not None:
+                import surface_render
+                options["env"] = dict(os.environ, **{surface_render.HOST: str(self.host)})
             command = worker_command(source, self.exe, self.work)
             if self.contained is None:
                 process = subprocess.Popen(command, creationflags=NO_WINDOW, **options)
@@ -275,12 +279,12 @@ def draw_plans(entries: list, jobs: int, here, there, stop=None) -> dict:
     return drawn
 
 
-def prepare_surfaces(plans) -> None:
-    """With the host's render mode asked for (scripts/build/surface_render.py), its program built once before plans run at
-    once: each would otherwise build it into the one folder of its sources' digest, at the same moment."""
+def prepare_surfaces(plans):
+    """Build the host once before launching workers that draw its surfaces."""
     import surface_render
-    if surface_render.wanted() and any(plan.get("popup") or plan.get("tip") or plan.get("card") for plan in plans):
-        surface_render.executable()
+    if any(plan.get("popup") or plan.get("tip") or plan.get("card") for plan in plans):
+        return surface_render.executable()
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- the pass
@@ -351,8 +355,9 @@ def main(argv) -> int:
                                                          ", ".join(plan["name"] for plan in plans)))
         workers = None
         if options.jobs > 1 and len(plans) > 1:
-            prepare_surfaces(plans)
+            host = prepare_surfaces(plans)
             workers = Workers(exe, work)
+            workers.host = host
         try:
             drawn = draw_plans(entries, options.jobs,
                                lambda _source, plan: make_motion.draw_one(plan, exe, work),

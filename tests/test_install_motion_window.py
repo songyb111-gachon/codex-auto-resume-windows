@@ -1,4 +1,4 @@
-"""The install motion's shim (scripts/build/motion/InstallerRender.cs), compiled with the setup program's own sources and run.
+"""The install motion's shim (car-installer/examples/installer_job.rs), compiled with the setup program's own sources and run.
 
 The shim is never shipped, so nothing else would notice when a change to the setup window breaks it: this compiles
 it as scripts/build/make_install_motion.py does, and drives the window through a first installation in a few frames - each
@@ -21,10 +21,10 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "te
 
 import make_install_motion as motion  # noqa: E402
 
-CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+import shutil
 
 
-@unittest.skipUnless(os.name == "nt" and CSC.is_file(), "the setup window is built with Windows' C# compiler")
+@unittest.skipUnless(os.name == "nt" and shutil.which("cargo"), "the setup window needs Windows and Cargo")
 class ShimTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

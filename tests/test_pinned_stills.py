@@ -229,8 +229,8 @@ def fair() -> str | None:
     if os.environ.get("CAR_PINNED_STILLS") != "1":
         return "draws with this machine's fonts and ClearType: CAR_PINNED_STILLS=1 asks for it"
     import motion_window
-    if not motion_window.CSC.is_file():
-        return "the window is built with Windows' C# compiler"
+    if not motion_window.compiler_available():
+        return "the window needs Windows and Cargo"
     return None
 
 
