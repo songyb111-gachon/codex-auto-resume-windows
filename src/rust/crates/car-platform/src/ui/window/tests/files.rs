@@ -154,10 +154,14 @@ fn the_place_in_oles_table_is_given_back_with_the_window() {
     let book = Rc::new(RefCell::new(Book::default()));
     for _ in 0..3 {
         let window = window(&book);
+        let inner = window.inner.clone();
+        let before = Rc::weak_count(&inner);
         window.take_files().unwrap();
         let handle = window.handle();
         assert!(window.take_files().is_err(), "it is there already");
+        assert!(Rc::weak_count(&inner) > before);
         drop(window);
+        assert_eq!(Rc::weak_count(&inner), before, "OLE let its target go");
         // SAFETY: a number Windows says is no window any more.
         assert!(unsafe { RevokeDragDrop(handle) }.is_err());
     }

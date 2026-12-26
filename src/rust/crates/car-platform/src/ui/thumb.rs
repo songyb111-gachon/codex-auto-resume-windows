@@ -194,11 +194,9 @@ mod tests {
         let made = thumbnail(&path, 1 << 20, 64).unwrap();
         assert_eq!(made.size(), (64, 32));
         assert_eq!(made.pixels()[..4], [10, 20, 30, 255]);
-        assert_eq!(
-            thumbnail(&path, 10, 64).map(|t| t.size()),
-            None,
-            "too many bytes"
-        );
+        let long = std::fs::metadata(&path).unwrap().len();
+        assert!(thumbnail(&path, long, 64).is_some());
+        assert!(thumbnail(&path, long - 1, 64).is_none(), "a byte too many");
         // The file is nobody's while its picture is looked at.
         std::fs::remove_file(&path).unwrap();
         assert!(thumbnail(&path, 1 << 20, 64).is_none());

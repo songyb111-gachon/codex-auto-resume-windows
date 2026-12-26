@@ -16,6 +16,8 @@ thread_local! {
     static TOLD: RefCell<Vec<(Key, Outcome)>> = const { RefCell::new(vec![]) };
     /// The words of the lower dialog as its page read them last.
     static READ: RefCell<String> = const { RefCell::new(String::new()) };
+    /// The keys its page was given.
+    static HEARD: RefCell<Vec<u16>> = const { RefCell::new(vec![]) };
 }
 const SPEC: crate::pages::PageSpec = PageSpec {
     name: "asker",
@@ -35,8 +37,11 @@ impl Page for Asker {
             _ => {}
         }
     }
-    fn dialog(&mut self, key: Key, s: &Session, _: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {
+    fn dialog(&mut self, key: Key, s: &Session, e: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {
         if key == "low" {
+            if let Some(Event::Key(k)) = e {
+                HEARD.with_borrow_mut(|heard| heard.push(k.code))
+            }
             s.with_dialog(|d| {
                 d.tree.walk(|n| {
                     if let Some(e) = d.tree.get::<Editor>(n.id) {
@@ -191,9 +196,11 @@ fn a_question_over_a_dialog_is_answered_alone_and_the_one_under_it_stays() {
         // Whatever still reaches the one below is not for it.
         bench.press(0, 27);
         bench.press(0, 13);
+        bench.press(0, 65);
         bench.step(&mut surface, &mut s);
         assert_eq!(bench.host.live.len(), 2);
         assert_eq!(told(), []);
+        assert!(HEARD.take().is_empty());
         bench.press(1, key);
         bench.step(&mut surface, &mut s);
         assert_eq!(told(), [("high", outcome)]);
