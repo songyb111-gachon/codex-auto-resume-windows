@@ -195,7 +195,8 @@ fn a_value_taken_is_as_wide_as_the_window_opened_with_it() {
             let built = wide(s, v, name);
             let w = words(v);
             s.own = own::Own::new(&s.model, &w, field_key(s, name), name);
-            assert!(s.own.is_some());
+            // Use was pressed: an answer nobody waits for is taken by nobody.
+            s.own.as_mut().unwrap().checking = true;
             let answer = format!(r#"{{"ok":true,"result":{{"name":"{name}","value":"{take}"}}}}"#);
             s.receive(
                 Message::Reply("check-setting", reply(&answer)),

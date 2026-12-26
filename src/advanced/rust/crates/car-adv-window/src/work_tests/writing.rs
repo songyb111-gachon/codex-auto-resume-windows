@@ -102,7 +102,7 @@ fn what_is_composed_in_one_field_never_reaches_the_one_that_is_pressed() {
     });
 }
 #[test]
-fn the_question_of_a_message_at_a_reset_shows_the_message() {
+fn a_message_at_a_reset_takes_the_words_as_they_stand_in_its_field() {
     let mut f = feature(
         "reset_message",
         "advanced-resets",
@@ -123,7 +123,11 @@ fn the_question_of_a_message_at_a_reset_shows_the_message() {
     let asked = build_dialog(out.pop().unwrap());
     let body = asked.tree.get::<car_ui::tree::Label>(asked.body).unwrap();
     let body = car_ui::tree::Widget::name(body);
-    assert!(body.ends_with("\n\n일본어 日本語"), "{body}");
+    // The question is C#'s, word for word.
+    assert!(!body.contains("日本語"), "{body}");
+    let yes = Message::Answered("advanced.confirm", ResultOf::Dialog(Outcome::Accept, None));
+    let sent = calls(send(&mut f, &Data::default(), yes));
+    assert_eq!(get(&map(&sent[0].1), "words"), "일본어 日本語");
 }
 
 /// AdvancedPage.cs UpdateAdvancedButtons names what waits for an action in flight. Nothing a person writes is among it, nor
