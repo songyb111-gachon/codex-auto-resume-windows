@@ -142,6 +142,86 @@ fn frame(page: &str, more: &str) -> String {
 }
 
 #[test]
+fn the_current_tab_glides_on_the_picture_clock() {
+    let j = job(
+        "tab",
+        r#""theme":"light","scale":1"#,
+        r#"["page.pending"]"#,
+        &[
+            frame("overview", r#""moment":0"#),
+            frame("pending", r#""moment":1000"#),
+            frame("pending", r#""moment":1080"#),
+            frame("pending", r#""moment":1400"#),
+        ],
+    );
+    let tab = j.target(1, "page.pending").unwrap();
+    // The word takes its new weight immediately. The well behind it glides.
+    let [x, y, _, h] = tab;
+    let margin = [x, y, 8, h];
+    assert!(j.part(0, margin) == j.part(1, margin));
+    assert!(j.between(2, 1, 3, tab));
+}
+
+#[test]
+fn a_fresh_dialog_is_at_rest_until_the_pointer_arrives() {
+    let dialog = r#""dialog":{"kind":"timeline"}"#;
+    let j = job(
+        "rest",
+        r#""theme":"light","scale":1"#,
+        r#"["dialog.window"]"#,
+        &[
+            frame("pending", dialog),
+            frame("pending", &format!(r#"{dialog},"moment":7000"#)),
+        ],
+    );
+    assert!(j.target(1, "dialog.window").is_some() && j.same(0, 1));
+}
+
+#[test]
+fn each_fresh_close_remembers_when_the_pointer_came_and_when_it_pressed() {
+    for kind in ["timeline", "logs"] {
+        let at = |ms, action: &str| {
+            let face = if action.is_empty() {
+                String::new()
+            } else {
+                format!(r#","{action}":"dialog.close""#)
+            };
+            frame(
+                "pending",
+                &format!(r#""dialog":{{"kind":"{kind}","waiting":true}},"moment":{ms}{face}"#),
+            )
+        };
+        let j = job(
+            kind,
+            r#""theme":"light","scale":1"#,
+            r#"["dialog.close"]"#,
+            &[
+                at(0, ""),
+                at(1000, "hover"),
+                at(1050, "hover"),
+                at(1400, "hover"),
+                at(1500, "pressed"),
+                at(1520, "pressed"),
+                at(1800, "pressed"),
+                at(2000, ""),
+                at(2100, "hover"),
+            ],
+        );
+        let close = j.target(0, "dialog.close").unwrap();
+        let face = |i| j.part(i, close);
+        assert!(
+            face(0) == face(1) && j.between(2, 1, 3, close),
+            "{kind} hover"
+        );
+        assert!(
+            face(3) == face(4) && j.between(5, 4, 6, close),
+            "{kind} press"
+        );
+        assert!(face(7) == face(0) && face(8) == face(0), "{kind} return");
+    }
+}
+
+#[test]
 fn the_menu_the_dialog_the_answer_and_the_list_fade_as_the_window_does() {
     let pending = |more: &str| frame("pending", more);
     let settings = |more: &str| frame("settings", more);

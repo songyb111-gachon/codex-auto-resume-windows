@@ -24,3 +24,7 @@ car-words = { path = "../car-words" }
 
 [build-dependencies]
 serde_json = { version = "1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+# The hidden window's WM_NULL probe, only in tests.
+car-platform = { path = "../car-platform", features = ["access-probe"] }

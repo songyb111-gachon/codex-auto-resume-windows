@@ -168,7 +168,14 @@ fn welcome_options_confirm_and_the_account_question() {
                     &["-DeleteSavedAccounts", "-AllowEditionChange"],
                 ));
                 let offer = accounts && to == Edition::Standard && from == Some(Edition::Advanced);
-                assert_eq!(w.flow.offers_deletion(), offer);
+                for (flow, expected) in [
+                    (w.flow.clone(), offer),
+                    (Flow::update(facts.clone(), true), offer),
+                    (Flow::update(facts.clone(), false), false),
+                    (Flow::setup(facts.clone(), &["-Uninstall"]), false),
+                ] {
+                    assert_eq!(flow.offers_deletion(), expected, "{flow:?}");
+                }
                 assert_eq!(
                     w.rows(Page::Options)
                         .iter()

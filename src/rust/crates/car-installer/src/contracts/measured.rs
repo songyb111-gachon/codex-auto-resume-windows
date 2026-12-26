@@ -130,3 +130,66 @@ fn either_watcher_notice_fits_at_both_ends_of_the_scale() {
         }
     }
 }
+
+#[test]
+fn each_welcome_disc_centres_on_the_whole_block_at_the_leading_edge() {
+    let drawing = Drawing::new().unwrap();
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let mut wrapped = [false; 2];
+    for &locale in car_words::l10n::OFFERED {
+        let flow = Direction::of(locale);
+        let rtl = flow == Direction::RightToLeft;
+        let setter = typesetter(&drawing, locale, flow);
+        let w = Window::new(Flow::setup(Facts::default(), &[]), Words::new(locale));
+        for display in [1., 1.25, 1.5, 1.75, 2.] {
+            for text in [1., 1.5, 2.25] {
+                let scale = display * text;
+                let measure = Measuring {
+                    measure: &setter,
+                    text: TextSize::default(),
+                    scale,
+                };
+                let v = Layout {
+                    measure,
+                    flow,
+                    theme: &theme,
+                    work_height: 0,
+                    commands: Default::default(),
+                }
+                .build(&w);
+                let (nodes, _) = v.read(&w, &Clock::at_moment(Duration::ZERO));
+                let find = |name: &str| {
+                    let n = nodes
+                        .iter()
+                        .find(|n| n.said.name == name)
+                        .unwrap_or_else(|| panic!("{locale} {name}"));
+                    v.tree.pixels(NodeId::of(n.key))
+                };
+                let line = measure.up(measure
+                    .measure
+                    .font_height(car_ui::theme::Role::Body.style(measure.text)));
+                for (i, key) in ["notices", "resumes", "message"].into_iter().enumerate() {
+                    let disc = find(&(i + 1).to_string());
+                    let title = find(&w.words.say(&format!("installer.welcome.{key}")));
+                    let help = find(&w.words.say(&format!("installer.welcome.{key}_help")));
+                    assert_eq!((title.x, title.w), (help.x, help.w));
+                    assert!(help.y >= title.y + title.h);
+                    assert!(
+                        (2 * disc.y + disc.h - title.y - help.y - help.h).abs() <= 2,
+                        "{locale} {scale} {key}"
+                    );
+                    let edge = 2 * (16. * scale).round_ties_even() as i32;
+                    if rtl {
+                        assert_eq!(disc.x + disc.w, v.room.width - edge);
+                        assert!(title.x + title.w < disc.x);
+                    } else {
+                        assert_eq!(disc.x, edge);
+                        assert!(title.x > disc.x + disc.w);
+                    }
+                    wrapped[usize::from(rtl)] |= 2 * help.h > 3 * line;
+                }
+            }
+        }
+    }
+    assert_eq!(wrapped, [true, true]);
+}

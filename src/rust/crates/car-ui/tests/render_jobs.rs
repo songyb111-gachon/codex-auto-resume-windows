@@ -187,6 +187,18 @@ fn asked_at(folder: &Folder, scale: f32, text: f32, frames: Value) -> (i32, Valu
 }
 
 #[test]
+fn the_dashboard_job_refuses_to_guess_a_scale() {
+    let folder = Folder::new("no-scale");
+    let path = folder.at("job.json");
+    let job = json!({"out":folder.at("out"), "theme":"light","design":"soft","frames":[]});
+    fs::write(&path, job.to_string()).unwrap();
+    assert_eq!(window::run(&path, &mut pages::Pages::default()), 2);
+    let read: Value =
+        serde_json::from_slice(&fs::read(folder.at("out/frames.json")).unwrap()).unwrap();
+    assert_eq!(read["error"], "the job pins no scale");
+}
+
+#[test]
 fn a_job_that_cannot_be_done_says_why() {
     let folder = Folder::new("why");
     let (code, read) = asked(&folder, json!([{"index": 0, "page": "nowhere"}]));

@@ -162,3 +162,83 @@ fn all_sheets_fit_and_their_controls_have_names() {
     }
     assert_eq!(count, 1980 * cases("en").len())
 }
+
+#[test]
+fn every_page_and_finish_mirrors_the_same_words_on_each_display() {
+    let drawing = Drawing::new().unwrap();
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let clock = Clock::at_moment(Duration::ZERO);
+    for locale in ["ar", "he", "fa"] {
+        let mut windows = cases(locale);
+        for page in [
+            Page::Welcome,
+            Page::Options,
+            Page::Maintain,
+            Page::Confirm,
+            Page::Progress,
+            Page::Notes,
+            Page::Finish,
+        ] {
+            assert!(windows.iter().any(|w| w.page == page), "{page:?}");
+        }
+        for w in cases(locale).into_iter().filter(|w| w.page == Page::Finish) {
+            for code in [0, 9, STILL_RUNNING, NOT_STARTED] {
+                let mut finish = Window::new(w.flow.clone(), Words::new(locale));
+                finish.ended(&clock, code, false);
+                assert_eq!(finish.page, Page::Finish);
+                windows.push(finish);
+            }
+        }
+        let setter = typesetter(&drawing, locale, Direction::of(locale));
+        for display in [1., 1.25, 1.5, 1.75, 2.] {
+            for text in [1., 1.5, 2.25] {
+                let scale = display * text;
+                let mut compared = 0;
+                for w in &windows {
+                    let boxes = |flow| {
+                        let view = Layout {
+                            measure: Measuring {
+                                measure: &setter,
+                                text: TextSize::default(),
+                                scale,
+                            },
+                            flow,
+                            theme: &theme,
+                            work_height: 0,
+                            commands: ["Minimise", "Maximise", "Close"].map(str::to_owned),
+                        }
+                        .build(w);
+                        assert_eq!(view.room.width, (600. * scale).round_ties_even() as i32);
+                        let mut all = Vec::new();
+                        view.tree.walk(|node| {
+                            if let Some(widget) = node.widget {
+                                all.push((
+                                    widget.said().name.to_string(),
+                                    view.tree.pixels(node.id),
+                                ));
+                            }
+                        });
+                        (view.room, all)
+                    };
+                    let (room, left) = boxes(Direction::LeftToRight);
+                    let (rtl, right) = boxes(Direction::RightToLeft);
+                    assert_eq!(
+                        (room.width, room.height, left.len()),
+                        (rtl.width, rtl.height, right.len())
+                    );
+                    for ((name, a), (other, b)) in left.into_iter().zip(right) {
+                        assert_eq!(name, other);
+                        assert_eq!((a.y, a.w, a.h), (b.y, b.w, b.h));
+                        assert!(
+                            (room.width - a.x - a.w - b.x).abs() <= 1,
+                            "{locale} {scale} {:?} {name} {a:?} {b:?}",
+                            w.page
+                        );
+                        compared += 1;
+                    }
+                }
+                assert!(compared > 300);
+            }
+        }
+    }
+}

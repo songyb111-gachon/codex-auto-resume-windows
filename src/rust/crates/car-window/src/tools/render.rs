@@ -15,9 +15,6 @@ pub fn render_dialog(
 ) -> Option<Dialog> {
     let mut page = Tools::default();
     page.render(frame, v, a, notes);
-    if let Some(d) = &mut page.rendered {
-        crate::timeline::close_face(v, frame, d);
-    }
     page.rendered
 }
 struct Offline;

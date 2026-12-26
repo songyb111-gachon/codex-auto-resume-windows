@@ -39,6 +39,8 @@ fn the_picture_clock_visits_the_real_pages_and_waits_for_the_bar() {
     assert!(working.node(Action::Log).is_none());
     assert!(put(r#"{"page":"finish","progress":2,"moment":520}"#).is_err());
     assert!(put(r#"{"page":"progress","progress":0}"#).is_err());
+    let still_over = put(r#"{"page":"progress","hover":"button.forward","moment":600}"#).unwrap();
+    assert!(still_over.node(Action::Forward).is_none());
     let heard = put(r#"{"page":"progress","log":true,"progress":3,"moment":1000}"#).unwrap();
     assert!(heard.node(Action::Log).is_some());
     let filling = put(r#"{"page":"finish","moment":1500}"#).unwrap();
@@ -53,4 +55,106 @@ fn the_picture_clock_visits_the_real_pages_and_waits_for_the_bar() {
         driver.window.log,
         "  Copying the program files into place\r\nExit code: 0\r\n"
     );
+}
+
+fn folder() -> crate::folder::Folder {
+    crate::folder::Folder::fresh(
+        &std::env::temp_dir(),
+        &format!(
+            "car-v0629-g6-{}",
+            car_platform::random::token_hex(8).unwrap()
+        ),
+    )
+    .unwrap()
+}
+
+fn render(dir: &Path, mut job: Json, code: i32) -> Json {
+    job["out"] = dir.to_str().unwrap().into();
+    let path = dir.join("job.json");
+    fs::write(&path, job.to_string()).unwrap();
+    let result = run(&path);
+    let report = fs::read_to_string(dir.join("frames.json"))
+        .unwrap()
+        .parse::<Json>()
+        .unwrap();
+    assert_eq!(result, code, "{report}");
+    report
+}
+
+#[test]
+fn setup_requires_a_scale() {
+    let dir = folder();
+    let job: Json = r#"{"theme":"light","frames":[]}"#.parse().unwrap();
+    assert_eq!(render(&dir.path, job, 2)["error"], "missing scale");
+}
+
+#[test]
+fn setup_never_asks_windows_for_its_theme() {
+    let dir = folder();
+    let mut job: Json = r#"{"scale":1.5,"frames":[]}"#.parse().unwrap();
+    for theme in ["contrast", "system"] {
+        job["theme"] = theme.into();
+        assert_eq!(render(&dir.path, job.clone(), 2)["error"], "unknown theme");
+    }
+}
+
+#[test]
+fn setup_cuts_the_still_from_the_client() {
+    let dir = folder();
+    let d = Drawing::new().unwrap();
+    let job: Json = r#"{"scale":1.5,"theme":"light","locale":"en","version":"0.6.29",
+        "still":{"corner":"squircle","dpi":144},"frames":[{"index":0,"page":"welcome"}]}"#
+        .parse()
+        .unwrap();
+    let report = render(&dir.path, job.clone(), 0);
+    assert_eq!(report["client"], Json::from([900, 900]));
+    let png = d.read_png(&dir.path.join("still-00000.png")).unwrap();
+    assert_eq!((png.width, png.height), (900, 900));
+    for (x, y) in [(0, 0), (899, 0), (899, 899), (0, 899)] {
+        assert_eq!(png.pixel(x, y)[3], 0);
+    }
+    assert_eq!(png.pixel(450, 450)[3], 255);
+
+    // Cut the unframed RGB client with the window's own code.
+    let raw = fs::read(dir.path.join("00000.rgb")).unwrap();
+    let mut expected = Picture {
+        width: 900,
+        height: 900,
+        bytes: raw
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|p| [p[2], p[1], p[0], 255])
+            .collect(),
+    };
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    assert!(chrome::cut(&mut expected, &theme, Corner::Own, 144));
+    assert!(png.bytes == expected.bytes);
+}
+
+#[test]
+fn a_pinned_job_sets_the_script_face_and_default_text_at_the_given_scale() {
+    let d = Drawing::new().unwrap();
+    let theme = Theme::new(Appearance::Light, Design::Soft, None);
+    let writer = Writer {
+        scale: 1.5,
+        ..Default::default()
+    };
+    for (locale, face) in [("en", "Segoe UI"), ("ko", "Malgun Gothic")] {
+        let t = typesetter(&d, locale, Direction::LeftToRight);
+        assert_eq!(t.face(), face);
+        let layout = writer.layout(&t, Direction::LeftToRight, &theme);
+        assert_eq!(layout.measure.text, TextSize::default());
+        assert_eq!(layout.measure.scale, 1.5);
+    }
+    let dir = folder();
+    let mut job: Json =
+        r#"{"scale":1.5,"theme":"light","locale":"en","frames":[{"index":0,"page":"welcome"}]}"#
+            .parse()
+            .unwrap();
+    render(&dir.path, job.clone(), 0);
+    let bytes = fs::read(dir.path.join("00000.rgb")).unwrap();
+    job["text"] = 2.25.into();
+    render(&dir.path, job, 0);
+    assert!(bytes == fs::read(dir.path.join("00000.rgb")).unwrap());
 }
