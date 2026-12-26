@@ -306,13 +306,17 @@ class StampedBuildTests(unittest.TestCase):
         self.assertLess(build.index("Remove-Item -LiteralPath ($exe + '.stamp')"), build.index("& $csc"))
 
     def test_the_release_workflow_builds_both_editions_before_packing(self):
-        """CI makes the stamps itself: make_gui.ps1 for both editions in the build job, ahead of the
-        steps that run make_release, and a stamp is not an executable for the reproducibility step."""
+        """CI makes the records itself: cargo builds both editions' workspaces in the build job, ahead of the steps that
+        run make_release (each binary's .d is the record rust_release.check_cargo_built reads, as make_gui.ps1's stamp
+        was), and a record is not an executable for the reproducibility step."""
         release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-        built = release.index("./scripts/build/make_gui.ps1 -Edition advanced")
-        for packing in ("rust_release.py --edition standard", "rust_release.py --edition advanced"):
-            self.assertLess(built, release.index(packing))
-        self.assertIn("Get-ChildItem build -Filter *.exe", release)
+        for workspace in ("src/rust", "src/advanced/rust"):
+            built = release.index("working-directory: %s\n        run: . tools/rustflags.sh release && "
+                                  "cargo build --release --locked\n" % workspace)
+            for packing in ("make_release.py --edition standard --rust", "make_release.py --edition advanced --rust"):
+                with self.subTest(workspace, packing=packing):
+                    self.assertLess(built, release.index("run: python scripts/build/" + packing))
+        self.assertIn("Where-Object { $_.Extension -in '.exe','.dll' }", release)
 
     def test_the_stamps_are_not_committed(self):
         self.assertIn("/build/", (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())

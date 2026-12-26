@@ -719,8 +719,10 @@ class EditionReleaseTests(unittest.TestCase):
                             "payload/app/.codex-plugin/plugin.json"])
 
     def test_both_editions_are_built_audited_and_checked_before_anything_is_kept(self):
+        # v0.6.29: both editions' programs are cargo's, each from its own workspace.
+        cargo = "        working-directory: %s\n        run: . tools/rustflags.sh release && cargo build --release --locked\n"
         order = [self.build.index(marker) for marker in (
-            "./scripts/build/make_gui.ps1 -Edition advanced",
+            cargo % "src/rust", cargo % "src/advanced/rust",
             "run: python scripts/build/make_release.py --edition standard",
             "run: python scripts/build/make_release.py --edition advanced",
             "- name: Check each archive is what it claims to be",

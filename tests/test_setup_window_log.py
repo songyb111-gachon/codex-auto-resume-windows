@@ -23,6 +23,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+import csharp_setup  # noqa: E402
 import test_setup  # noqa: E402
 import make_setup  # noqa: E402  (on the path through test_setup)
 
@@ -71,7 +72,10 @@ class WindowRunLogTests(unittest.TestCase):
         cls.work = Path(tempfile.mkdtemp(prefix="car-setup-log-"))
         cls.temp = cls.work / "temp"
         cls.temp.mkdir()
-        _, exe = test_setup.build_around(ENTRIES, cls.work / "build")
+        # The C# window's own run, called into: the Rust one's log is car-installer's carrier tests'.
+        (cls.work / "build").mkdir()
+        archive = test_setup.write_zip(cls.work / "build" / "Test-v9.9.9-win-x64.zip", ENTRIES)
+        exe = csharp_setup.build(archive, cls.work / "build" / "out", "standard", test_setup.VERSION)
         probe = cls.work / "probe.ps1"
         probe.write_text(PROBE, encoding="utf-8-sig")
         cls.result = subprocess.run([str(POWERSHELL), "-STA", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",

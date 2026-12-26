@@ -491,22 +491,39 @@ class BuildScriptTests(unittest.TestCase):
         self.assertLess(check, archive)
 
     def test_the_release_build_proves_both_editions_executables_twice(self):
-        """Each edition builds its own window, so each is built twice and compared: three
-        executables - the two windows and the watcher host the standard run builds (v0.6.27) - known by
-        folder as well as name, since the two windows share one."""
+        """Each edition builds its own window, so each is built twice and compared, with the watcher host and the MCP
+        launcher the standard run builds (v0.6.27), known by folder as well as name. v0.6.29: the four are cargo's, so
+        both whole workspaces are built, then built again into empty folders, and every program and DLL is compared."""
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        start = workflow.index("- name: Build each edition's settings window")
+        start = workflow.index("- name: Build the standard Rust workspace")
         steps = workflow[start:workflow.index("- name: Build the release archive")]
-        self.assertEqual(steps.count("./scripts/build/make_gui.ps1 -Edition advanced"), 2, "built once, then again")
-        self.assertEqual(len(re.findall(r"\./scripts/build/make_gui\.ps1(?! -Edition)", steps)), 2)
-        self.assertIn("Get-ChildItem build/advanced -Filter *.exe", steps)
-        # v0.6.27 (seat gate2ci): not a count but the one list of what make_gui leaves for the release (the windows, the
-        # host and the MCP launcher it places: scripts/build/rust_release.py GUI_EXECUTABLES), exactly.
-        self.assertIn("$wanted = @(python scripts/build/rust_release.py --gui-executables | Sort-Object)", steps)
-        self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", steps)
-        self.assertIn(r"$exe.FullName.Substring($root.Length + 1).Replace('\', '/')", steps)
-        self.assertIn("$first[(Get-BuiltName $exe)]", steps)
-        self.assertIn("$name = Get-BuiltName $exe", steps)
+        again = steps.index("- name: Build each edition's settings window again")
+        compared = steps.index("- name: Check the executables are reproducible")
+        self.assertLess(again, compared)
+        build = ". tools/rustflags.sh release && cargo build --release --locked"
+        for workspace in ("src/rust", "src/advanced/rust"):
+            with self.subTest(workspace):
+                self.assertEqual(steps[:again].count("working-directory: %s\n        run: %s\n" % (workspace, build)), 1)
+                self.assertEqual(steps[again:compared].count(
+                    '(cd %s && %s --target-dir "$repeat/%s/target")' % (workspace, build, workspace)), 1)
+        self.assertEqual(steps.count("cargo build"), 4, "each workspace built once, then again, and whole")
+        self.assertIn('repeat="$(pwd -W)/build/repeat"', steps[again:compared])
+        # v0.6.27 (seat gate2ci): not a count but the one list of what the release ships of them (the windows, the host
+        # and the MCP launcher: scripts/build/rust_release.py GUI_EXECUTABLES), exactly.
+        check = steps[compared:]
+        self.assertIn("$wanted = @(python scripts/build/rust_release.py --gui-executables | Sort-Object)", check)
+        self.assertIn("if (($found -join '|') -cne ($wanted -join '|') -or ($firstBuild -join '|') -cne "
+                      "($secondBuild -join '|')) {", check)
+        self.assertIn('Get-ChildItem "$base/src/rust/target/release","$base/src/advanced/rust/target/release" -File', check)
+        self.assertIn("Where-Object { $_.Extension -in '.exe','.dll' }", check)
+        self.assertIn(r"$_.FullName.Substring($base.Length + 1).Replace('\', '/')", check)
+        self.assertIn("$root = (Resolve-Path build/repeat).ProviderPath", check)
+        self.assertIn("$firstBuild = @(Get-ReleasePrograms (Get-Location).ProviderPath)", check)
+        self.assertIn("$secondBuild = @(Get-ReleasePrograms $root)", check)
+        self.assertIn("foreach ($name in $secondBuild) {", check)
+        self.assertIn("$first = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash", check)
+        self.assertIn("$second = (Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash", check)
+        self.assertIn("if ($first -ne $second) { throw", check)
 
 
 @unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(),

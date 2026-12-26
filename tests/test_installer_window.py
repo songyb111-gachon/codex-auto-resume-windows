@@ -38,6 +38,7 @@ _BUILD = str(ROOT / "scripts" / "build")
 if _BUILD not in sys.path:
     sys.path.insert(0, _BUILD)
 
+import csharp_setup  # noqa: E402
 import guiscan  # noqa: E402
 import languages  # noqa: E402
 import make_setup  # noqa: E402
@@ -422,7 +423,8 @@ def _build(work: Path) -> Path:
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, data in TEST_ENTRIES.items():
             bundle.writestr(zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)), data, compress_type=zipfile.ZIP_DEFLATED)
-    return make_setup.build(archive, work / "out", "standard", "9.9.9")
+    # v0.6.29: the C# window these tests call into, which the release's setup program no longer is.
+    return csharp_setup.build(archive, work / "out", "standard", "9.9.9")
 
 
 def _powershell(script: str, work: Path, timeout: int, **environment) -> subprocess.CompletedProcess:
@@ -921,7 +923,10 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(REMOVE.count("start.CreateNoWindow = true;"), 2, "the uninstall and the tidying")
         self.assertEqual(REMOVE.count("UseShellExecute = false;"), 3)
         self.assertNotIn("UseShellExecute = true", SETUP_WINDOW + REMOVE)
-        self.assertIn('"/target:winexe"', (ROOT / "scripts" / "build" / "make_setup.py").read_text(encoding="utf-8"))
+        # v0.6.29: the setup program a release ships is the Rust one, a Windows program in every build of it, and
+        # make_setup.py refuses one that is not (tests/test_no_console_windows.py SetupStartTests).
+        carrier = ROOT / "src" / "rust" / "crates" / "car-installer" / "src" / "bin" / "car-setup-carrier.rs"
+        self.assertIn('\n#![windows_subsystem = "windows"]\n', carrier.read_text(encoding="utf-8"))
 
     def test_the_window_is_never_closed_while_the_installer_runs(self):
         closing = WINDOW[WINDOW.index("protected override void OnFormClosing("):]
