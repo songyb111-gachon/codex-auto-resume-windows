@@ -691,8 +691,9 @@ def audit(standard: Path, advanced: Path, root: Path = ROOT, rebuild=rebuild_sta
             found += check_setup_rebuild(setups[0], rebuilt.parent / setups[0].name)
     found += check_superset(ours, theirs)
     if setups:
-        found += check_setups(standard.read_bytes(), advanced.read_bytes(), setups[0].read_bytes(),
-                              setups[1].read_bytes(), tree)
+        # The setup programs are the Rust ones around either kind of archive (v0.6.29), so they are read by its rule.
+        import rust_edition_audit
+        found += rust_edition_audit.check_setups(standard, advanced, setups, root, tree)
     return found
 
 

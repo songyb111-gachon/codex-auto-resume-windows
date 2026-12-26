@@ -487,6 +487,22 @@ def rebuild_standard(root: Path, work: Path, release: str, setup: bool = False) 
     return work / "dist" / rust_release.archive_name("standard", release)
 
 
+def check_setups(standard: Path, advanced: Path, setups: tuple, root: Path, tree: audit.Inventory) -> list:
+    """(h), but for the rebuild. The setup program links the same Rust libraries and catalogs as the other programs, so
+    (d)'s literal test is applied to it; every name and the digest checks are the audit's own."""
+    image = setups[0].read_bytes()
+    try:
+        start, end = make_setup.carried_span(image)
+    except ValueError:
+        outside = b""  # check_setups reports the invalid resource
+    else:
+        outside = image[:start] + image[end:]
+    literals = {word for word in tree.literals if not plain_word(word) and audit._holds(outside, word, word=False)}
+    exclusive = literals - core(root).rust_all(literals)
+    return audit.check_setups(standard.read_bytes(), advanced.read_bytes(), image, setups[1].read_bytes(),
+                              dataclasses.replace(tree, literals=frozenset(exclusive)))
+
+
 def run(standard: Path, advanced: Path, release: str, rebuild: bool, root: Path = ROOT,
         tree: audit.Inventory | None = None, setups: tuple | None = None) -> tuple[list, set]:
     """Every finding, and the allowances that were needed. `tree` is the repository's advanced inventory, when the
@@ -503,19 +519,7 @@ def run(standard: Path, advanced: Path, release: str, rebuild: bool, root: Path 
     found += check_superset(ours, theirs)
     found += check_advanced_only(ours, theirs)
     if setups:
-        # The carrier links the same Rust libraries and catalogs as the other windows.
-        # Apply (d)'s literal test to (h), keeping every name and the separate digest checks.
-        image = setups[0].read_bytes()
-        try:
-            start, end = make_setup.carried_span(image)
-        except ValueError:
-            outside = b""  # check_setups reports the invalid resource
-        else:
-            outside = image[:start] + image[end:]
-        literals = {word for word in tree.literals if not plain_word(word) and audit._holds(outside, word, word=False)}
-        exclusive = literals - core(root).rust_all(literals)
-        found += audit.check_setups(standard.read_bytes(), advanced.read_bytes(), image,
-                                    setups[1].read_bytes(), dataclasses.replace(tree, literals=frozenset(exclusive)))
+        found += check_setups(standard, advanced, setups, root, tree)
     if rebuild:
         with tempfile.TemporaryDirectory(prefix="rust-edition-audit-") as work:
             rebuilt = rebuild_standard(root, Path(work), release, setup=bool(setups))
