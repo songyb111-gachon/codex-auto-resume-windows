@@ -21,6 +21,7 @@ use crate::scroll::{Extents, Scroller};
 use crate::theme::TextSize;
 
 mod arrange;
+mod arrive;
 mod label;
 mod move_child;
 pub use label::Label;
@@ -106,6 +107,11 @@ pub trait Widget: Any {
         0.0
     }
 
+    /// A card or a note: shown in a page already on the screen it fades in (`arrive`).
+    fn arrives(&self) -> bool {
+        false
+    }
+
     /// Paints a static lift into the nearest ground before any sibling faces.
     fn paint_lift(&self, _with: &Paint<'_, '_>, _rect: Rect) {}
 
@@ -119,6 +125,9 @@ struct Node {
     style: Style,
     widget: Option<Box<dyn Widget>>,
     hidden: bool,
+    /// How many frames there were before it.
+    born: usize,
+    reveal: Option<arrive::Reveal>,
     placed: Placed,
     page: Option<Scroller>,
 }
@@ -136,6 +145,8 @@ impl Node {
             style,
             widget,
             hidden: false,
+            born: 0,
+            reveal: None,
             placed: Placed::default(),
             page: style.is_page().then(Scroller::default),
         }
@@ -178,6 +189,7 @@ pub struct Tree {
     resized: Vec<NodeId>,
     asked: Asked,
     laid: usize,
+    frames: usize,
     dirty: Vec<Rect>,
     /// Why some of it could not be measured: the next [`Tree::paint`] says so.
     failed: Option<DrawError>,
@@ -204,6 +216,7 @@ impl Tree {
             resized: Vec::new(),
             asked: Asked::default(),
             laid: 0,
+            frames: 0,
             dirty: Vec::new(),
             failed: None,
         }
@@ -246,7 +259,8 @@ impl Tree {
         widget: Option<Box<dyn Widget>>,
     ) -> Option<NodeId> {
         self.node(parent)?;
-        let node = Node::new(Some(parent), style, widget);
+        let mut node = Node::new(Some(parent), style, widget);
+        node.born = self.frames;
         let free = self.slots.iter().position(|slot| slot.node.is_none());
         let index = free.unwrap_or(self.slots.len());
         if free.is_none() {
@@ -289,6 +303,7 @@ impl Tree {
             if let Some(node) = self.node_mut(id) {
                 node.hidden = !shown;
             }
+            self.shown(id);
             self.stale = true;
         }
     }
@@ -441,6 +456,7 @@ impl Tree {
         while let Some(id) = waiting.pop() {
             let children = self.shown_children(id);
             waiting.extend(&children);
+            self.reveal(id, clock);
             let Some(node) = self.node(id) else { continue };
             let Some(page) = node.page.as_ref().filter(|_| node.placed.page.is_some()) else {
                 continue;
@@ -524,6 +540,7 @@ impl Tree {
         if let Some(error) = self.failed.take() {
             with.painter.fail(error);
         }
+        self.frames += 1;
         with.setter.set_scale(with.painter.scale());
         if let Some(backdrop) = self.backdrop.clone() {
             backdrop.paint(self, with, area);
@@ -574,6 +591,17 @@ impl Tree {
     }
 
     fn paint_node(&self, id: NodeId, with: &Paint<'_, '_>, area: Rect, found: &mut Found) {
+        let (opacity, moves) = with.clock.asks(|| self.opacity(id, with.clock));
+        if !moves {
+            return self.paint_whole(id, with, area, found);
+        }
+        found.moving.push(id);
+        with.painter.faded(opacity, |painter| {
+            self.paint_whole(id, &Paint { painter, ..*with }, area, found)
+        });
+    }
+
+    fn paint_whole(&self, id: NodeId, with: &Paint<'_, '_>, area: Rect, found: &mut Found) {
         let Some(node) = self.node(id) else { return };
         let rect = self.rect(id);
         if let Some(widget) = &node.widget

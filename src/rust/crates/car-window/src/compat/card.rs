@@ -177,6 +177,13 @@ impl Card {
         for (&row, line) in self.facts.iter().zip(&r.facts) {
             row.write(v, line)
         }
+        // SetCallouts makes them all again when one of them says something else.
+        let said = self.notices.map(|(_, id)| {
+            let c = v.tree.get::<Callout>(id);
+            c.map_or(String::new(), |c| c.name().to_owned())
+        });
+        let same = said.iter().map(String::as_str).filter(|s| !s.is_empty());
+        let same = same.eq(r.notices.iter().map(String::as_str));
         for (i, &(holder, id)) in self.notices.iter().enumerate() {
             v.tree.show(holder, i < r.notices.len());
             let text = r.notices.get(i).map_or("", String::as_str);
@@ -188,11 +195,11 @@ impl Card {
                 *c = Callout::new(text);
                 c.mirrored = v.room.flow == Flow::RightToLeft;
                 c.current_width = width;
-                if enter && !text.is_empty() {
-                    c.reveal.enter(v.clock)
-                }
                 Some(Change::Size)
-            })
+            });
+            if enter && !same && !text.is_empty() {
+                v.tree.arrive(id)
+            }
         }
         let (a, b) = r.parts.split_at(r.parts.len().div_ceil(2));
         for (id, rows) in self.gates.into_iter().zip([a, b]) {
