@@ -15,8 +15,6 @@ themselves are the main session's (they draw with the picture machine's fonts). 
 from __future__ import annotations
 
 from pathlib import Path
-import os
-import shutil
 import sys
 import unittest
 
@@ -321,7 +319,7 @@ class RetargetStructureTests(unittest.TestCase):
         self.assertEqual(names[-1], "close")
 
 
-@unittest.skipUnless(os.name == "nt" and shutil.which("cargo"), "needs Windows and Cargo")
+@unittest.skipUnless(surface_render.CSC.is_file(), "needs the in-box C# compiler")
 class ServeTests(unittest.TestCase):
     def test_a_session_lays_out_draws_and_answers_every_call_and_leaves_no_object(self):
         import make_screenshots

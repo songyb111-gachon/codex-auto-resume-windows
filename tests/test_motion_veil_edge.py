@@ -70,7 +70,7 @@ class CompositorTests(unittest.TestCase):
         self.assertAlmostEqual(picture[0], 240 * 128 / 255.0 + 200 * 127 / 255.0, delta=1.0)
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
 class RenderVeilTests(unittest.TestCase):
     FRAMES = [dict(PENDING), dict(PENDING, dialog={"kind": "timeline"}), dict(PENDING, dialog={"kind": "timeline",
                                                                                                "appear_ms": 60})]

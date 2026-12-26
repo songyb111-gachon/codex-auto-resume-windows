@@ -25,8 +25,10 @@ frame tells the window its moment on the picture's clock (v0.6.26, audit-apng M6
 light's colour and the bar glide there as on a screen, and at the run's end the bar fills for up to its FinishSeconds
 before the window shows the Finish page, at whichever frame it does.
 
-Each frame is drawn by car-installer's offscreen example. It drives the same window as the setup program, with its
-primary button clicked, its own run started, told the plan's lines one at a time, ended with the code a run that succeeded
+Each frame is drawn by the setup program's own window. scripts/build/motion/InstallerRender.cs is compiled TOGETHER with
+the sources scripts/build/make_setup.py compiles the setup program from - nothing added to them, nothing taken away - into a
+scratch program that makes the window as the setup program makes it and drives it through its own doors: its primary
+button clicked, its own run started, told the plan's lines one at a time, ended with the code a run that succeeded
 ends with. Nothing is installed, unpacked or started. Round each frame's client area go the caption, frame and corners
 of one captured still of the real setup window in the plan's language (`window.still`, one of FIDELITY: v0.6.26, audit-apng
 M9 - before, the key named a still that never existed and both pictures were framed by the Korean one), and over it a pointer and a click's ring of our own
@@ -41,8 +43,8 @@ window, its caption its own since v0.6.24 - with its corners cut as scripts/buil
 still, byte for byte, with no Setup exe built or shown. A still
 captured from a Setup exe (the main session, scripts/build/capture_window.ps1) is held the same way.
 
-It captures nothing and moves no pointer. It needs Windows and the pinned Rust toolchain. The window is drawn
-at the pinned scale (make_screenshots.PINNED_SCALE, 150 %) whatever the
+It captures nothing and moves no pointer: nothing is shown on the screen. It needs Windows (GDI and GDI+) and the
+in-box C# compiler; the window is drawn at the pinned scale (make_screenshots.PINNED_SCALE, 150 %) whatever the
 display is. Run it from the main session, detached, under plans/proof/gui_lock.sh like every picture.
 """
 from __future__ import annotations
@@ -68,9 +70,11 @@ PLANS = motion_plan.PLANS
 MANIFEST = ROOT / "assets" / "install-motion.json"
 # The flags the command line takes, beside --out DIR and plan names; any other stops it.
 KNOWN_FLAGS = ("--all", "--dry-run", "--fidelity", "--still", "--client-only")
-SHIM = "src/rust/crates/car-installer/examples/installer_job.rs"
+# The picture-build shim, compiled with the setup program's own sources only here.
+SHIM = "scripts/build/motion/InstallerRender.cs"
+ENTRY = "CodexAutoResume.InstallerRender"
 # What the picture is made from, beside the setup program's sources, the catalogs and the still: these files.
-CODE = ("scripts/build/make_install_motion.py", "scripts/build/motion_plan.py", "scripts/build/motion_compose.py", "scripts/build/motion_apng.py",
+CODE = ("scripts/build/make_install_motion.py", SHIM, "scripts/build/motion_plan.py", "scripts/build/motion_compose.py", "scripts/build/motion_apng.py",
         "scripts/build/motion_fidelity.py")
 # The captured stills of the real setup window the drawing is held to, by language: its Welcome page on a first
 # installation, light, as the main session captures it or `--still` draws it. Whichever exist are held; each plan is
@@ -271,9 +275,30 @@ def describe(plan: dict) -> str:
 
 # ---------------------------------------------------------------------------------------------------- the window
 def compile_shim(folder: Path, edition: str = "standard", root: Path = ROOT) -> Path:
-    """Both editions use the same file-only installer example. The job supplies the edition."""
-    import picture_jobs
-    return picture_jobs.build("car-installer", "installer_job", "--features", "render-job", root=root)
+    """The setup program's sources, as scripts/build/make_setup.py lists them, compiled with the shim into a scratch program
+    in `folder` whose entry point is the shim's: the setup program's window, never the setup program."""
+    import make_setup
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / "InstallerRender.exe"
+    info = folder / "Setup.VersionInfo.cs"
+    info.write_bytes(make_setup.version_source(edition, version(root), root).encode("ascii"))
+    embedded = folder / "Setup.Embedded.cs"
+    embedded.write_bytes(make_setup.embedded_source("picture.zip", b"").encode("ascii"))
+    manifest = folder / "setup.manifest"
+    manifest.write_bytes(make_setup.manifest_bytes(root))
+    arguments = [str(make_setup.compiler()), "/nologo", "/utf8output", "/target:winexe", "/platform:x64", "/optimize+",
+                 "/out:" + str(exe), "/win32manifest:" + str(manifest), "/main:" + ENTRY, "/nowarn:0649"]
+    arguments += ["/reference:" + reference for reference in make_setup.REFERENCES]
+    arguments += [str(root / SHIM), str(root / make_setup.SOURCE), str(root / make_setup.WINDOW)]
+    arguments += [str(root / name) for name in make_setup.window_sources(root)]
+    arguments += [str(info), str(embedded)]
+    done = subprocess.run(arguments, capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
+                          creationflags=NO_WINDOW)
+    if done.returncode != 0 or not exe.is_file():
+        raise RuntimeError("the setup window did not compile:\n" + make_setup._said(done.stdout or b"")
+                           + make_setup._said(done.stderr or b""))
+    return exe
 
 
 def job(plan: dict, frames: list, out: Path, root: Path = ROOT) -> dict:
@@ -319,10 +344,7 @@ def render(exe: Path, job_data: dict, folder: Path) -> dict:
         raise RuntimeError("the shim wrote no frames.json (exit %d)" % done.returncode)
     read = json.loads(result.read_text(encoding="utf-8"))
     if read.get("error") or done.returncode != 0:
-        error = read.get("error")
-        if error == "invalid installer sequence":
-            error += " (the installer cannot go back a page or undo a progress event)"
-        raise RuntimeError("the shim failed (exit %d): %s" % (done.returncode, error))
+        raise RuntimeError("the shim failed (exit %d): %s" % (done.returncode, read.get("error")))
     return read
 
 
@@ -453,11 +475,14 @@ def draw_still(exe: Path, work: Path, locale: str, target: Path, root: Path = RO
 
 
 def render_input(plan: dict, root: Path = ROOT) -> str:
-    """The digest of the plan, the installer's Rust sources and catalogs, the still and this generator's
+    """The digest an install picture is made from: its plan as read, the setup program's sources as make_setup.py
+    compiles them, the catalogs of its language and English, the still its frame is taken from and this generator's
     own files - so a change to any of them marks the picture stale (tests/test_install_motion.py)."""
     import make_screenshots as shots
-    import picture_jobs
-    parts = [json.dumps(plan, sort_keys=True, ensure_ascii=False), version(root), picture_jobs.digest("installer", root)]
+    import make_setup
+    parts = [json.dumps(plan, sort_keys=True, ensure_ascii=False), version(root)]
+    sources = [make_setup.SOURCE, make_setup.WINDOW, make_setup.MANIFEST] + make_setup.window_sources(root)
+    parts += ["%s\0%s" % (name, shots.input_digest(root / name)) for name in sources]
     for locale in sorted({"en", plan["locale"]}):
         parts.append(shots.input_digest(root / "src" / "codex_auto_resume" / "locales" / ("%s.json" % locale)))
     for _locale, name in FIDELITY:
@@ -638,7 +663,6 @@ def main(argv=None) -> int:
     client_only = "--client-only" in argv
     if client_only and out_dir is None:
         raise SystemExit("--client-only draws a proof: give it --out DIR")
-    exe = None
     stills_root = ROOT
     if "--still" in argv:
         # v0.6.20: the Welcome still(s) drawn offscreen first - into assets/, or with --out into DIR, which the rest of
@@ -669,8 +693,7 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory(prefix="install-motion-") as name:
         work = Path(name)
         edition = plans[0]["edition"] if plans else "standard"
-        if exe is None:
-            exe = compile_shim(work / "shim", edition)
+        exe = compile_shim(work / "shim", edition)
         theme = (plans[0]["canvas"].get("theme") if plans else None) or "light"
         results = check_fidelity(exe, work, theme=theme, edition=edition, stills=stills_root)
         for key in sorted(results):

@@ -1,8 +1,15 @@
 r"""The picture renders take no High Contrast and no message font size from the machine (v0.6.26,
 plans/v0626-audit4/audit-tooling.md F2).
 
-Both offscreen jobs use the requested light or dark palette and the normal text size.
-Read the same constructors the jobs use, then compile the two programs. No screen is involved.
+The window's render (src/gui/WindowRender.cs RenderFrames) and the setup window's (scripts/build/motion/InstallerRender.cs, its
+Driver) pinned the face of the window's font (Segoe UI) and, for clocked jobs, Windows' animation switch; but the theme
+was still Theme.Current, which answers High Contrast first whenever this machine has it on - every picture in the
+contrast palette, and every glide cut (Soft.ReduceMotion) - and the font's size and style were this machine's message
+font's. Now both renders stand their own answer in High Contrast (off), before the palette is adopted, and set the
+font at Windows' default, 9 points regular, whatever this machine's message font is.
+
+Read from the sources by their braces (tests/guiscan.py), and both programs compiled from the shipped sources so the
+pins build; nothing is rendered or shown.
 """
 from __future__ import annotations
 
@@ -11,15 +18,13 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts/build"))
-import motion_window  # noqa: E402
+import guiscan
+from test_gui_v0611_access import CSC, compile_window
 
-CRATES = ROOT / "src/rust/crates"
-WINDOW = (CRATES / "car-ui/src/render_job/window.rs").read_text(encoding="utf-8")
-INSTALLER = (CRATES / "car-installer/src/render_job.rs").read_text(encoding="utf-8")
-THEME = (CRATES / "car-ui/src/theme.rs").read_text(encoding="utf-8")
-PIN = "Theme::new(appearance, design, None)"
+ROOT = Path(__file__).resolve().parents[1]
+SHIM = ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs"
+PIN = "Theme.HighContrastOn = delegate { return false; };"
+ADOPT = "Palette.Adopt(Theme.Current(theme));"
 
 
 def braces(text: str, start: int) -> str:
@@ -36,49 +41,48 @@ def braces(text: str, start: int) -> str:
     raise AssertionError("no closing brace")
 
 
-def check_theme(test, source):
-    test.assertEqual(source.count(PIN), 1)
-    for look in ('"light"', '"dark"', "Appearance::Light", "Appearance::Dark"):
-        test.assertLess(source.index(look), source.index(PIN))
-    test.assertNotIn("HighContrast", source)
-    test.assertNotIn("high_contrast", source)
-
-
-def check_font(test, source):
-    test.assertIn("text: TextSize::default()", source)
-    test.assertNotIn("message_font", source)
-    test.assertIn("TextSize(1.0)", braces(THEME, THEME.index("impl Default for TextSize")))
-    style = braces(THEME, THEME.index("pub fn style(self, text: TextSize)"))
-    test.assertIn("_ => 9.0,", style)
-    test.assertIn("_ => Weight::Regular,", style)
-    test.assertIn("points / 72.0 * 96.0 * text.factor()", style)
-
-
 class WindowRenderTests(unittest.TestCase):
     def test_the_render_is_never_in_high_contrast(self):
-        check_theme(self, WINDOW)
-        self.assertLess(WINDOW.index(PIN), WINDOW.index("Skin::new("))
+        frames = guiscan.member_body("SettingsForm", "RenderFrames")
+        self.assertEqual(frames.count(PIN), 1)
+        self.assertLess(frames.index(PIN), frames.index("Palette.AdoptDesign(design);"))
+        self.assertLess(frames.index(PIN), frames.index(ADOPT))
 
     def test_the_render_font_is_at_windows_default_size_and_style(self):
-        check_font(self, WINDOW)
-        page = (CRATES / "car-window/src/page.rs").read_text(encoding="utf-8")
-        check_font(self, braces(page, page.index("pub fn measure(")))
+        font = guiscan.member_body("SettingsForm", "RenderFont")
+        self.assertNotIn("MessageBoxFont", font)
+        self.assertIn("new Font(Typeface.Segoe, RenderPoints, FontStyle.Regular, GraphicsUnit.Point)", font)
+        source = (ROOT / "src" / "gui" / "WindowRender.cs").read_text(encoding="utf-8")
+        self.assertRegex(source, r"internal const float RenderPoints = 9f;")
 
 
 class InstallerRenderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        text = SHIM.read_text(encoding="utf-8")
+        cls.driver = braces(text, text.index("internal Driver(Dictionary<string, object> job, Writer writer)"))
+        cls.text = text
+
     def test_the_setup_render_is_never_in_high_contrast(self):
-        check_theme(self, INSTALLER)
-        self.assertLess(INSTALLER.index(PIN), INSTALLER.index("Skin::new("))
+        self.assertEqual(self.driver.count(PIN), 1)
+        self.assertLess(self.driver.index(PIN), self.driver.index(ADOPT))
 
     def test_the_pinned_scale_s_font_is_at_windows_default_size_and_style(self):
-        check_font(self, braces(INSTALLER, INSTALLER.index("fn draw(&mut self, job:")))
+        pinned = braces(self.driver, self.driver.index("if (scale >= 0.5)"))
+        self.assertNotIn("SizeInPoints", pinned)
+        self.assertNotIn("box.Style", pinned)
+        self.assertEqual(pinned.count("RenderPoints * SettingsForm.FontFactor, FontStyle.Regular"), 2,
+                         "Segoe UI, and the machine's face only where Segoe UI is not there, at the same size")
+        self.assertRegex(self.text, r"private const float RenderPoints = 9f;")
 
 
-@unittest.skipUnless(motion_window.compiler_available(), "needs Windows and Cargo")
+@unittest.skipUnless(CSC.is_file(), "needs the in-box compiler")
 class BuildsTests(unittest.TestCase):
     def test_both_render_programs_compile_with_the_pins(self):
         with tempfile.TemporaryDirectory() as folder:
-            self.assertTrue(motion_window.compile_window(Path(folder)).is_file())
+            self.assertTrue(compile_window(Path(folder)).is_file())
+        if str(ROOT / "scripts" / "build") not in sys.path:
+            sys.path.insert(0, str(ROOT / "scripts" / "build"))
         import make_install_motion
         with tempfile.TemporaryDirectory() as folder:
             self.assertTrue(make_install_motion.compile_shim(Path(folder)).is_file())

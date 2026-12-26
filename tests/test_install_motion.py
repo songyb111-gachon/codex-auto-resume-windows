@@ -23,20 +23,19 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "te
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import guiscan  # noqa: E402
 import make_install_motion as motion  # noqa: E402
 import make_setup  # noqa: E402
 import motion_plan  # noqa: E402
 
-INSTALLER = ROOT / "src" / "rust" / "crates" / "car-installer"
-FLOW = (INSTALLER / "src/flow.rs").read_text(encoding="utf-8")
-PROGRESS_RS = (INSTALLER / "src/progress.rs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 # The installer a release ships from v0.6.27: the Rust one, whose setup and health check are the core's (car-bin).
 INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
-CARRIER = (INSTALLER / "src/carrier.rs").read_text(encoding="utf-8")
-# The carrier's own line before install.ps1 runs.
+SETUP_CS = (ROOT / "src" / "setup" / "window" / "Setup.cs").read_text(encoding="utf-8")
+# The one line the setup program prints itself, before install.ps1 runs (Setup.cs, InstallFrom).
 SETUP_LINE = "Codex Auto Resume setup: unpacking "
 # The setup window's progress lines, `progress: <step> <done>/<total>`: real counts the installer prints inside a step
-# when the window asks (car-installer/src/progress.rs). Each step's printer, the milestone line it follows,
+# when the window asks (src/gui/InstallerFlow.cs, InstallerProgress). Each step's printer, the milestone line it follows,
 # the indent the window receives it with (install.ps1 prints its own with two spaces; Invoke-Setup indents what the
 # setup step and the health check print by four), and its fixed total where the source fixes one.
 PROGRESS = re.compile(r"progress: (\w+) (\d+)/(\d+)\Z")
@@ -56,15 +55,16 @@ def plans() -> dict:
     return {name: motion.load(name) for name in motion.PLAN_NAMES}
 
 
-def milestones() -> list:
-    """(starts, place, step) of the window's table for a first installation."""
-    body = PROGRESS_RS.split("Mode::Install => &[", 1)[1].split("],", 1)[0]
+def milestones(table: str = "Installing") -> list:
+    """(starts, place, step) of the window's table for a first installation (InstallerProgress)."""
+    body = FLOW[FLOW.index("Milestone[] %s =" % table):]
+    body = body[:body.index("};")]
     return [(starts, float(at), step) for starts, at, step in
-            re.findall(r'\("([^"]+)", ([0-9.]+), "([a-z_]+)"\)', body)]
+            re.findall(r'new Milestone\("([^"]+)", ([0-9.]+), "([a-z_]+)"\)', body)]
 
 
 def unpacked_at() -> float:
-    return float(re.search(r"let place = ([0-9.]+) \* \(\(share", PROGRESS_RS).group(1))
+    return float(re.search(r"const double UnpackedAt = ([0-9.]+);", FLOW).group(1))
 
 
 def advance(line: str, at: float, step: str) -> tuple:
@@ -77,7 +77,7 @@ def advance(line: str, at: float, step: str) -> tuple:
 
 
 def ceiling() -> float:
-    return float(re.search(r"share\)\.min\(([0-9.]+)\)", PROGRESS_RS).group(1))
+    return float(re.search(r"const double Ceiling = ([0-9.]+);", FLOW).group(1))
 
 
 def within(begun: float, done: int, total: int) -> float:
@@ -165,7 +165,7 @@ class PlanTests(unittest.TestCase):
                 self.assertLessEqual(plan["budget"]["cap"], 9000000)
 
     def test_the_scenes_walk_the_pages_in_the_windows_order(self):
-        order = re.search(r"Mode::Install => &\[(Welcome, Options, Progress, Finish)\]", FLOW)
+        order = re.search(r"return new\[\] \{ (Welcome, Options, Progress, Finish) \};", FLOW)
         self.assertIsNotNone(order, "InstallerFlow.Pages no longer goes Welcome, Options, Progress, Finish")
         for name, plan in plans().items():
             with self.subTest(name):
@@ -281,7 +281,7 @@ class PlanTests(unittest.TestCase):
 
     def test_the_run_begins_with_the_setup_programs_own_line_naming_its_archive(self):
         import make_release
-        self.assertIn('out.line(&format!( "%s{} into {path}", self.name ))' % SETUP_LINE, " ".join(CARRIER.split()))
+        self.assertIn('heard("%s" + Embedded.Archive + " into " + folder.Path);' % SETUP_LINE, SETUP_CS)
         for name, plan in plans().items():
             with self.subTest(name):
                 first = plan["events"][0]["line"]
@@ -391,13 +391,14 @@ class ShippedTests(unittest.TestCase):
 
     def test_the_shim_is_in_no_compile_list_of_the_window_or_the_setup_programs(self):
         self.assertTrue((ROOT / motion.SHIM).is_file())
-        for crate in ("car-window", "car-installer"):
-            for file in (INSTALLER.parent / crate / "src").rglob("*.rs"):
-                with self.subTest(file):
-                    self.assertNotIn("installer_job.rs", file.read_text(encoding="utf-8"))
-        for name in ("scripts/build/make_setup.py", "scripts/build/rust_release.py", "scripts/build/make_release.py"):
+        self.assertNotIn(motion.SHIM, guiscan.window_sources())
+        self.assertNotIn(motion.SHIM, guiscan.manifest())
+        self.assertNotIn("InstallerRender", (ROOT / "src" / "gui" / "window.sources").read_text(encoding="utf-8"))
+        self.assertNotIn(motion.SHIM, make_setup.window_sources())
+        self.assertNotIn(motion.SHIM, (make_setup.SOURCE, make_setup.WINDOW))
+        for name in ("scripts/build/make_setup.py", "scripts/build/make_gui.ps1", "scripts/build/make_release.py"):
             with self.subTest(name):
-                self.assertNotIn("installer_job", (ROOT / name).read_text(encoding="utf-8"))
+                self.assertNotIn("InstallerRender", (ROOT / name).read_text(encoding="utf-8"))
 
     def test_the_setup_build_never_hands_the_shim_to_the_compiler(self):
         """What make_setup.build gives cargo, caught before cargo runs: the setup program's own binary and nothing else -
@@ -427,9 +428,9 @@ class ShippedTests(unittest.TestCase):
                     self.assertNotIn("InstallerRender", path.read_text(encoding="utf-8"))
 
     def test_the_shim_is_not_a_gui_source_and_is_compiled_only_by_the_generator(self):
-        self.assertFalse((INSTALLER / "src" / Path(motion.SHIM).name).exists())
+        self.assertFalse((ROOT / "src" / "gui" / Path(motion.SHIM).name).exists())
         users = [path.name for path in list((ROOT / "scripts" / "build").glob("*.py")) + list((ROOT / "scripts" / "build").glob("*.ps1"))
-                 + list((ROOT / "scripts").glob("*.py")) if "installer_job" in path.read_text(encoding="utf-8")]
+                 + list((ROOT / "scripts").glob("*.py")) if "InstallerRender" in path.read_text(encoding="utf-8")]
         self.assertEqual(users, ["make_install_motion.py"])
 
     def test_the_generator_compiles_the_setup_programs_own_list_and_the_shim(self):
@@ -439,24 +440,39 @@ class ShippedTests(unittest.TestCase):
             seen.extend(arguments)
             return subprocess.CompletedProcess(arguments, 1, b"", b"stopped by the test")
         import tempfile
-        with mock.patch.object(motion.subprocess, "run", side_effect=caught), \
+        with mock.patch.object(make_setup, "compiler", return_value=Path("csc.exe")), \
+                mock.patch.object(motion.subprocess, "run", side_effect=caught), \
                 tempfile.TemporaryDirectory() as work, self.assertRaises(RuntimeError):
             motion.compile_shim(Path(work))
-        self.assertEqual(seen, ["cargo", "build", "--release", "--locked", "-p", "car-installer",
-                                "--example", "installer_job", "--features", "render-job"])
-        self.assertEqual(ROOT / motion.SHIM, INSTALLER / "examples/installer_job.rs")
-        self.assertIn("car_installer::render_job::run(&path)", (ROOT / motion.SHIM).read_text(encoding="utf-8"))
+        sources = [item for item in seen if item.endswith(".cs")]
+        wanted = [str(ROOT / name) for name in [motion.SHIM, make_setup.SOURCE, make_setup.WINDOW]
+                  + make_setup.window_sources()]
+        self.assertEqual(sources[:len(wanted)], wanted)
+        self.assertEqual([Path(item).name for item in sources[len(wanted):]],
+                         ["Setup.VersionInfo.cs", "Setup.Embedded.cs"])
+        self.assertIn("/main:" + motion.ENTRY, seen)
 
     def test_the_shim_drives_the_window_only_through_doors_it_has(self):
         """What the shim reaches for in the window, each still there: its pages, its primary button, the flow the setup
         program makes, its words and speaker, the light's state and the button's own faces."""
-        driver = (INSTALLER / "src/render_job.rs").read_text(encoding="utf-8")
-        for call in ("Flow::setup(", "Window::new(flow, Words::new(", "name(w.page)", "w.press(Action::Forward, c)",
-                     "w.unpack(c, value)", "w.hear(c,", "w.ended(c,", "w.state()", "pin_breath(c.now(), elapsed)",
-                     "Input::Move(p)", "Input::Down(p)", "Input::Lost", "e.installer_lines()", 'ms(frame, "light")'):
-            with self.subTest(call):
-                self.assertIn(call, driver)
-        self.assertNotIn("crate::live", driver)
+        window = guiscan.type_body("InstallerWindow")
+        self.assertIn("internal string Page", window)
+        self.assertIn("AcceptButton = forward;", window)
+        self.assertIn("internal delegate InstallerWords Speaker(string language);", window)
+        self.assertIn("internal delegate int Runner(InstallerFlow flow, Action<string> line, Action<double> unpacked);",
+                      window)
+        setup = (ROOT / make_setup.WINDOW).read_text(encoding="utf-8")
+        self.assertIn("internal static InstallerFlow FlowFor(string[] arguments, string home, string edition, "
+                      "string installed, string version,", setup)
+        button = guiscan.type_body("SoftButton")
+        self.assertIn("private bool primary, danger, hover, pressed;", button)
+        self.assertIn("private void Press(bool down)", button)
+        self.assertIn("internal string State", guiscan.type_body("HaloDot"))
+        # The log follows its newest line by the area's own scroll door and reads its position back (Driver.FollowLog).
+        area = guiscan.type_body("SoftTextArea")
+        for member in ("public int Extent", "public int Viewport", "public int Offset", "public void ScrollTo(int offset)"):
+            self.assertIn(member, area)
+        self.assertIn("internal static double StillLightMs", guiscan.controls())
 
 
 class MadeTests(unittest.TestCase):
@@ -487,9 +503,8 @@ class MadeTests(unittest.TestCase):
         moved["scenes"][0]["steps"][0]["hold"] += 100
         self.assertNotEqual(motion.render_input(moved), before)
         real = shots.input_digest
-        for path in ("src/rust/crates/car-installer/src/window.rs", "src/rust/crates/car-installer/src/render_job.rs",
-                     "src/rust/Cargo.lock", "src/rust/crates/car-words/locales/en.json",
-                     "src/codex_auto_resume/locales/en.json", motion.SHIM, "scripts/build/motion_compose.py"):
+        for path in ("src/gui/InstallerWindow.cs", "src/setup/window/SetupWindow.cs", "src/codex_auto_resume/locales/en.json",
+                     motion.SHIM, "scripts/build/motion_compose.py"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):
                 self.assertNotEqual(motion.render_input(plan), before)

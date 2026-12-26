@@ -55,7 +55,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("explainPage = gates;", guiscan.member_body(TYPE, "PendingSteps"))
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
 class RenderTests(unittest.TestCase):
     """One job: Pending at rest, an action in flight, the checks turned down, the dialog open, the paused Overview."""
 

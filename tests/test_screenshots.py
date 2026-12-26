@@ -240,7 +240,8 @@ class ManifestTests(unittest.TestCase):
     def test_the_window_inputs_include_what_the_dashboard_is_computed_by(self):
         """The window's list went stale once already, by missing files like these.
 
-        The compiled half includes the Rust workspace's files, the job driver and its build tools.
+        Its compiled half is still a list, so every C# file `make_gui.ps1` compiles into the
+        window is on it, beside what the compiler is handed and the scripts that capture it.
 
         Its Python half is the bridge envelope. A missing file cannot happen there, but a
         missing question can - so each thing the Dashboard's figures, rows, names, headline and
@@ -250,15 +251,21 @@ class ManifestTests(unittest.TestCase):
         """
         generator = self.generator()
         inputs = set(generator.WINDOW_INPUTS)
-        compiled = set(generator.window_sources())
-        for path in ("src/rust/crates/car-window/src/app.rs", "src/rust/crates/car-ui/src/render_job/window.rs",
-                     "src/rust/crates/car-window/examples/dashboard_job/driver.rs", "src/rust/crates/car-bin/app.manifest",
-                     "src/rust/crates/car-words/locales/en.json", "src/rust/Cargo.lock", "src/rust/rust-toolchain.toml",
-                     "scripts/build/picture_jobs.py", "scripts/build/rust_release.py"):
-            self.assertIn(path, compiled)
-        self.assertFalse(any("car-tray/" in path or "car-watcher/" in path for path in compiled))
-        expected = {"<window sources>", "assets/codex-auto-resume.ico", ".codex-plugin/plugin.json",
-                    "scripts/build/make_screenshots.py",
+        # `src/gui/window.sources`, not a regex over the build script. That regex read
+        # `gui\\([A-Za-z]+\.cs)` out of the `-Sources` line, and its character class holds no
+        # digit and no dot: a source named `Controls2.cs` or `Dashboard.Pages.cs` was missed
+        # silently, and this test then said the window's inputs were complete. Since
+        # v0.6.10-alpha the build reads the same file, so there is one answer to compare with.
+        compiled = set(guiscan.manifest())
+        self.assertIn("src/gui/Dashboard.cs", compiled)
+        self.assertIn("src/gui/SettingsApp.cs", compiled)
+        # The sources are one input, `<window sources>`, whose value is every compiled file
+        # in compile order - so a file added to the window is an input without this list, or
+        # any other, being edited.
+        self.assertIn("<window sources>", inputs)
+        expected = {"<window sources>", "src/gui/app.manifest", "assets/codex-auto-resume.ico",
+                    ".codex-plugin/plugin.json", "scripts/build/capture_window.ps1",
+                    "scripts/build/make_gui.ps1", "scripts/build/make_screenshots.py",
                     # v0.6.20: the stills are drawn offscreen by the render job. v0.6.24: the window draws its
                     # own caption, so no title bar kept from a capture frames them any more (test_pinned_stills
                     # holds that build/window_frame.py and build/frame/ are gone).
@@ -896,7 +903,7 @@ class BreathingPictureTests(unittest.TestCase):
                 width, height, pictures = apng_frames(target)
                 timeline = g.light_timeline(record)
                 strings, view = g.popup_view("en")
-                renderer = g.surface_session().renderer()
+                renderer = tray_popup.Renderer()
                 renderer.theme, renderer.design = g.THEME, "soft"
                 renderer.lone = True
                 # v0.6.26 (audit4 F1): drawn in the face the picture is made in (`pinned_face`), not this machine's
@@ -1276,10 +1283,7 @@ class ContentTests(unittest.TestCase):
                 pass
 
         # v0.6.24: the popup's picture is its card alone (card_still, still_pad) - stood in for, as the renderer is.
-        with tempfile.TemporaryDirectory() as scratch, patch.object(make_screenshots, "surface_session") as session, \
-                patch.object(tray_popup, "card_still", lambda renderer, plan, pad: (1, 1, bytes(4))), \
-                patch.object(tray_popup.layers, "still_pad", lambda scale: 0):
-            session.return_value.renderer.side_effect = Renderer
+        with tempfile.TemporaryDirectory() as scratch, patch.object(tray_popup, "Renderer", Renderer),                 patch.object(tray_popup, "card_still", lambda renderer, plan, pad: (1, 1, bytes(4))),                 patch.object(tray_popup.layers, "still_pad", lambda scale: 0):
             make_screenshots.render_popup(Path(scratch) / "popup.png", "en")
             make_screenshots.render_popup(Path(scratch) / "popup.png", "en", design="plain")
         self.assertEqual(seen, [(theme, "soft"), (theme, "plain")])
@@ -2300,7 +2304,7 @@ class AuditSheetTests(unittest.TestCase):
             size = next(part.split("=", 1)[1] for part in argv if part.startswith("--window-size="))
             picture(Path(shot), *(int(value) for value in size.split(",")))
 
-        mocks = {"render_window_offscreen": MagicMock(side_effect=window),
+        mocks = {"render_window": MagicMock(side_effect=window),
                  "render_panel": MagicMock(side_effect=lambda target, **_options: picture(target, 20, 30)),
                  "render_popup": MagicMock(side_effect=lambda target, _locale, **_options: picture(target, 10, 16)),
                  "render_card": MagicMock(side_effect=lambda target, _locale, _theme, **_options: picture(target, 11, 7)),
@@ -2333,7 +2337,7 @@ class AuditSheetTests(unittest.TestCase):
                                           + ["sheet-%s.%s" % (theme, kind) for theme in ("dark", "light")
                                              for kind in ("html", "png")]))
             # Each surface in each theme, at the window's scale, from the one fixture.
-            self.assertEqual([call.kwargs["theme"] for call in mocks["render_window_offscreen"].call_args_list], ["light", "dark"])
+            self.assertEqual([call.kwargs["theme"] for call in mocks["render_window"].call_args_list], ["light", "dark"])
             for name in ("render_panel", "render_popup"):
                 self.assertEqual([(call.kwargs["theme"], call.kwargs["scale"]) for call in mocks[name].call_args_list],
                                  [("light", 1.5), ("dark", 1.5)], name)

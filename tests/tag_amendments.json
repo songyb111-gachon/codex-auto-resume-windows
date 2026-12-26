@@ -887,8 +887,8 @@
         "d0da80e95",
         "8b2d023a8"
       ],
-      "sha256": "e2ce3a6d58c281d5df2f76c3e271d4bc030f900efc077c65733c2e94d8ff9107",
-      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none); and, under decision 'rustwindows', the setup build is still caught before its compiler and shown to be handed no picture shim: exactly the setup program's own cargo target with no feature, so the Rust picture job stays out too Under rustwindows, the picture build is caught at the locked installer example and the same page, progress, button, log and input checks follow car-installer.",
+      "sha256": "715605ccc56b775ca8e4a4f134de5a2ee451b759359acdc67d05ebbeb3b7f94d",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none); and, under decision 'rustwindows', the setup build is still caught before its compiler and shown to be handed no picture shim: exactly the setup program's own cargo target with no feature, so the Rust picture job stays out too; the generator's C# compile list is untouched",
       "also": [
         "maintainerword"
       ],
@@ -2503,8 +2503,8 @@
       "commits": [
         "d0da80e95"
       ],
-      "sha256": "6483119e1adf37af216cd1e01d9b841f083171e379676bc1b853de0083ff91d8",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, Cargo builds the installer picture job on Windows for the same frame and behaviour checks.",
+      "sha256": "2ef25822b80eeb8622c93b7688f2c5fe5cdaf66e19656dbbe57892aff46feb8c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_install_precompile.py": {
@@ -2712,8 +2712,8 @@
       "commits": [
         "d0da80e95"
       ],
-      "sha256": "439ff0c99d9f1a85f52c9b3afd0296d7e79ede4b81ed84701acbd84e992019bd",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the picture executable still has the product icon beside it and the native Windows loader must return the same 24 px image, within two channel levels.",
+      "sha256": "ac0d0a46ca1c349ca3c9325f26c58bd8d3ac711b53f39766b60cd1c32d2d40d2",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Names the relocated render tool. The icon checks are unchanged."
     },
     "tests/test_not_resumed_notice.py": {
@@ -2834,8 +2834,8 @@
         "d0da80e95",
         "be8523c87"
       ],
-      "sha256": "9e3b678938382a83e5e209a6a550de6a3755d0f803443198b99934d8a86582eb",
-      "keeps": "every test and assertion is the tag's; comments, docstrings and messages name the maintainer where they named the owner (maintainerword); the pinned-scale source check follows the stills' DPI refusal from make_motion.py into build/motion_pass.py, where seat picspeed moved the motion scheduling - make_motion, motion_pass and advanced_shots read no system DPI, motion_pass and advanced_shots refuse stills of another DPI Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements.",
+      "sha256": "e54fab96d2c3de4d20b8943532ea02915b096eba0ba8366fb88981948b343963",
+      "keeps": "every test and assertion is the tag's; comments, docstrings and messages name the maintainer where they named the owner (maintainerword); the pinned-scale source check follows the stills' DPI refusal from make_motion.py into build/motion_pass.py, where seat picspeed moved the motion scheduling - make_motion, motion_pass and advanced_shots read no system DPI, motion_pass and advanced_shots refuse stills of another DPI",
       "moved": "Checks the same source trees for readers of the removed title-bar frame tool. Keeps the test cases and their assertions on the same source inputs in the new layout. Checks the retired frame sources are absent from the current tool directory and still checks source references."
     },
     "tests/test_popup_card_still.py": {
@@ -3022,8 +3022,8 @@
       "commits": [
         "d0da80e95"
       ],
-      "sha256": "b1107bbddc67854e1d542799186aebba56a201685ef422df8511781824e007e0",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements.",
+      "sha256": "74549bf481f145f69730e34c736eda7f1c9d353a3f8e41821c030f2263e91685",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner",
       "moved": "Keeps the window source and bridge input checks in their original source scopes and stats the same published files around an audit render. Keeps the test cases and their assertions on the same source inputs in the new layout. Uses the current tools directory for the digest and scheduling fixtures. Their assertions are unchanged."
     },
     "tests/test_send_command_line.py": {
@@ -3907,8 +3907,8 @@
         "keeps": "paths"
       },
       "advanced/tests/test_advanced_shots.py": {
-        "sha256": "0a5ba18d088e02b5bb3cb036aa8f89dd236e4b845c5a35ddc2292c417b525013",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. The scratch picture's folder is made first: a fresh checkout has no build/. Under rustwindows, the source prerequisites and the digest test follow the advanced plug and its resets, still excluded from standard pictures."
+        "sha256": "45a4f63acbb75028f8d5faf3185b0fc8d417a143705b805f398b27c6180be90b",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. The scratch picture's folder is made first: a fresh checkout has no build/."
       },
       "advanced/tests/test_advanced_sign_in.py": {
         "sha256": "3ee1e49df08657d5e310dd4088fc65c404a6c8901d8f321cc854ba644f9b19b0",
@@ -4251,8 +4251,8 @@
         "keeps": "paths"
       },
       "tests/test_install_motion_clock.py": {
-        "sha256": "732232cff2050941db562f54e938221d1400bb74a2b7551d65d0b9dbbc61fca8",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, Cargo builds the installer picture job on Windows for the same frame and behaviour checks."
+        "sha256": "f6c924a275147390d9a5c4b9822497e72013b2e3d810318b9c67213c92b5c82c",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_install_motion_own_still.py": {
         "sha256": "a395673ccd9b9c0859ab2dd52fe77b5572365e0b9986e85870ecb1b388f523a8",
@@ -4367,12 +4367,12 @@
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_fades_render.py": {
-        "sha256": "d97e6de93152bf7f8fc08c656774ad57fdd311abca1722bd55b732cd304812cc",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "f9d8951e38b6bffac22b6721c74bd1e0f03df07540e6331e23abce6c56d4f6cb",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_fidelity.py": {
-        "sha256": "e3bb7e06d9b920b843e89508cf34e0256659533e5b849867337b1f90fe536ca2",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "e7ce474212c4b9b53c0186471693c2ed5ae2c69b9e12a3b975bad6083b61d5ff",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_popup_hover_rise.py": {
         "sha256": "4f0f3624d7e90dfbb23f1a3560590e1deb3d46cd72c6ec8e72e8c68a7ba5dd1b",
@@ -4383,32 +4383,32 @@
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_press_keeps_hover.py": {
-        "sha256": "05f775e646ec599d6f0d8c268c95336cb08a56d68c1f034766dd819fbc651b15",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, Cargo builds the installer picture job on Windows for the same frame and behaviour checks."
+        "sha256": "2f568206d04d30bd77ba4054c0515a4d6e50ea285f507631bf1ea4df3e79c6d1",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_readme_sweep.py": {
         "sha256": "6ec68134a6efc32f232629230efe982dd2e094fcd0e9b425ff8602a998f9d77d",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_render_clock.py": {
-        "sha256": "68c76f1941ff19ecfc4c0715c81bf2b306a2bb4b20d2576104a7d5291b9c44d7",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "36a2738eeb59ecb1fe9b9735fc064e6d3eca63b6c8ff35389547d29f1426c2e6",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_veil_edge.py": {
-        "sha256": "c001fcd07b63498dd97868fcf8c5b41ad93be76b4fdd73af71cc165422ed341c",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "47759068873b8d78cf425ad86f4228c4525baedc6f2e5a23c977ef4f9612c758",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_window.py": {
-        "sha256": "e22d2d12f0b22408aadb1666c700c4b9936472e9351e985abb8586610548073d",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "27bf080a401aba483eb63a9da16a9e511628a6511ffc0b893622bc2c45b5f439",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_window_scenes.py": {
-        "sha256": "ccd85f25ab56b089dc25ba1adf96a13631ae35aba823b826cb686460818c6658",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "7aa50adaca552f5736ed50e42db840c37fbe754f11dd5da44abb341da98ede25",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_motion_window_sweep.py": {
-        "sha256": "89bb903932e7c5116c1913eb611a83c6e00c8282d9ec02ecb8b8b6065ffaa142",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "10d20e4cc9f064491da89a40830e16e9985743d00698f662b0769431e8fea548",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_network_allow_list.py": {
         "sha256": "71cecf8e7f6d08fc1c304c7dcd637ddbb515b8ab1551db2d833098e4d3b2531c",
@@ -4443,8 +4443,8 @@
         "keeps": "paths"
       },
       "tests/test_pinned_render_size.py": {
-        "sha256": "4c146b066ce4840f97a866511540d97b6444e99d3e0a7155f655fe686fc0c8cb",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "82515412cd9f34e0c93132e74582fa4edea2d370d223d0385fc89dfcc633f798",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_popup_opening_motion.py": {
         "sha256": "f74051704fa0948f1908a8dd5931d55ecd407e8b40cb4bbbc9d2e6ee76d5d298",
@@ -4495,8 +4495,8 @@
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_render_machine_pins.py": {
-        "sha256": "66632f412432b6edd7dea9e37276c3dab041a5c2ac7319fe701c01e052d83d42",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements."
+        "sha256": "401447dcb9a89204ad1ae7aa4716240dd099faee7a28f4f84ae193f14f4bbe77",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
       "tests/test_reported_counts.py": {
         "sha256": "1214757bed53fc9da58e450a6f79f4cb56f4afb350fc5f7ffcecf9a3e28820b3",

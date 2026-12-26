@@ -1,11 +1,19 @@
-"""Draw popup, tip and notification frames through car-tray's file/stream job.
+"""The host's render mode as the surfaces' picture maker (v0.6.27, S6.3f; P6-DESIGN 3.2, comparisons B and C).
 
-The host reads the job before any live startup, using the pinned face and the same calls
-as the original renderer. The generator owns timing, compositing and PNG/APNG output.
+scripts/build/make_screenshots.py's surface functions and build/motion_{popup,tip,card}.py draw the popup, the icon's hover card and
+the notification card through the reference's own renderers. With the render mode asked for (`CODEX_AR_SURFACE_RENDER=1`,
+or a session handed to them) they make the same calls, with the same arguments, of the stand-ins here, which ask the C#
+surfaces (src/gui/host.sources [surface], src/gui/SurfaceRenderServe.cs) to make them: the plans are the C#'s, and every picture
+is the C#'s premultiplied BGRA, read back from the render mode's frames folder. The scripts around them - the motion
+plans, the moments, the faces, the compositing, the PNG and APNG writers - are unchanged.
+
+The render mode is the host's (`CODEX_AR_SURFACE_EXE` names a built CodexAutoResume.exe, whose Main asks
+SurfaceRender.Run() first); without one, the surfaces are compiled here with the in-box csc behind the same entry, into a
+scratch folder named after the sources' digest. It runs with CREATE_NO_WINDOW, shows nothing and makes no window: it
+draws into memory with this machine's fonts - which is why the pictures are the main session's, on the picture machine.
 """
 from __future__ import annotations
 
-from functools import cache
 import hashlib
 import json
 import os
@@ -21,27 +29,72 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
         sys.path.insert(0, _path)
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 FORMAT = "car-surface-job/1"
+# The variable that asks the picture makers for the render mode, and the one that names a built host.
+SWITCH = "CODEX_AR_SURFACE_RENDER"
 HOST = "CODEX_AR_SURFACE_EXE"
+GROUPS = ("contract", "surface", "generated")
+# The host's entry for the render mode alone: what its Main asks before anything else (S6.2b).
+DRIVER = """
+namespace CodexAutoResume
+{
+    internal static class SurfaceRenderDriver
+    {
+        private static int Main(string[] args)
+        {
+            return SurfaceRender.Run() ?? 2;
+        }
+    }
+}
+"""
+
+
+def wanted() -> bool:
+    """Whether the picture makers are asked to draw through the render mode."""
+    return os.environ.get(SWITCH, "").strip() not in ("", "0")
 
 
 def sources(root: Path = ROOT) -> list:
-    import picture_jobs
-    return [root / name for name in picture_jobs.sources("host", root)]
+    """The [contract], [surface] and [generated] files of src/gui/host.sources, in order (tests/guiscan.py reads it alike)."""
+    groups, group = {}, None
+    for line in (root / "src" / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            group = line[1:-1]
+            continue
+        groups.setdefault(group, []).append(root / line)
+    return [path for name in GROUPS for path in groups.get(name, [])]
 
 
 def executable() -> Path:
-    """Workers inherit the parent build. An explicit host can also serve a comparison."""
+    """The render mode's program: the built host `CODEX_AR_SURFACE_EXE` names, or the surfaces compiled here once per
+    digest of their sources."""
     named = os.environ.get(HOST)
     if named:
         return Path(named)
-    return _build()
-
-
-@cache
-def _build() -> Path:
-    import picture_jobs
-    return picture_jobs.build("car-tray", "CodexAutoResume", binary=True)
+    files = sources()
+    digest = hashlib.sha256(DRIVER.encode("utf-8"))
+    for path in files:
+        digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes())
+    folder = Path(tempfile.gettempdir()) / "car-surface-render" / digest.hexdigest()[:16]
+    exe = folder / "surface-render.exe"
+    if exe.is_file():
+        return exe
+    folder.mkdir(parents=True, exist_ok=True)
+    driver = folder / "SurfaceRenderDriver.cs"
+    driver.write_text(DRIVER, encoding="utf-8")
+    building = folder / "building.exe"
+    done = subprocess.run([str(CSC), "-nologo", "-target:exe", "-platform:x64", "-warnaserror", "-optimize+",
+                           "-out:%s" % building, "-r:System.dll", "-r:System.Drawing.dll"]
+                          + [str(path) for path in files] + [str(driver)],
+                          capture_output=True, timeout=600, creationflags=NO_WINDOW)
+    if done.returncode != 0:
+        raise RuntimeError("the surfaces do not compile:\n%s" % done.stdout.decode("utf-8", "replace"))
+    os.replace(building, exe)
+    return exe
 
 
 def wire(value):
@@ -60,7 +113,7 @@ def _tupled(value):
 
 
 class Plan(dict):
-    """A plan the host laid out: its dump, as the reference's plan dictionary (its targets tuples again, as the reference's
+    """A plan the C# laid out: its dump, as the reference's plan dictionary (its targets tuples again, as the reference's
     are, so they key a dictionary), and the handle the render mode keeps it by."""
 
     def __init__(self, dump, handle):
@@ -81,14 +134,9 @@ class Session:
         job = self.folder / "job.json"
         job.write_text(json.dumps({"format": FORMAT, "serve": True, "frames": str(self.folder / "frames"),
                                    "pinned": pinned}), encoding="utf-8")
-        environment = dict(os.environ, CODEX_AR_RENDER_PLAN=str(job), CODEX_AR_RENDER_OUT=str(self.folder / "answer.json"),
-                           CODEX_HOME=str(self.folder / "no-codex"), LOCALAPPDATA=str(self.folder / "no-local"))
-        try:
-            self.process = subprocess.Popen([str(exe or executable()), "--probe", str(job)], stdin=subprocess.PIPE,
-                                            stdout=subprocess.PIPE, env=environment, creationflags=NO_WINDOW)
-        except BaseException:
-            shutil.rmtree(self.folder, ignore_errors=True)
-            raise
+        environment = dict(os.environ, CODEX_AR_RENDER_PLAN=str(job), CODEX_AR_RENDER_OUT=str(self.folder / "answer.json"))
+        self.process = subprocess.Popen([str(exe or executable())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        env=environment, creationflags=NO_WINDOW)
         self.asked = 0
         self.log = []                       # every call and its arguments, in order (the structure check reads it)
 
@@ -150,7 +198,7 @@ class _Canvas:
 
 
 class Renderer:
-    """The popup's Renderer and the icon's TipRenderer, drawn by the host: the same attributes and calls."""
+    """The popup's Renderer and the icon's TipRenderer, drawn by the C#: the same attributes and calls."""
 
     def __init__(self, session: Session, *, theme="light", design="soft", contrast=False, lone=False):
         self.session = session
@@ -235,9 +283,9 @@ class _LayerPixels:
 
 
 class Card:
-    """notice_window.Card offscreen (windows=False), drawn by the host: its size, margin, plan and view, its pointer marks and
+    """notice_window.Card offscreen (windows=False), drawn by the C#: its size, margin, plan and view, its pointer marks and
     light, `paint(now_ms)` and its two layers' pixels. The motion a picture gives it is said through `follow`, and every
-    frame the host paints is checked against the reference's own motion arithmetic for the same moment."""
+    frame the C# paints is checked against the reference's own motion arithmetic for the same moment."""
 
     def __init__(self, session: Session, notice, *, now_ms, where, drawn, hold):
         from codex_auto_resume import notice_card

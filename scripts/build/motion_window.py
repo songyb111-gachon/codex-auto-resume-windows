@@ -1,6 +1,6 @@
 """The Dashboard in a motion picture: frames drawn by the window itself, offscreen, from canned answers.
 
-The dashboard_job example takes a job - the replies its reads get, and a list of frames,
+The window has a render mode (src/gui/WindowRender.cs). Given a job - the replies its reads get, and a list of frames,
 each a state (page, Settings section, scroll, a control's hover or pressed face, a drop-down's unsaved value, its
 open list) and the moment of the lights - it builds itself as the layout audit builds it, never shown and not a
 top-level window, puts itself in each state, waits until it holds still as a capture waits, and draws itself into a
@@ -15,7 +15,7 @@ something - is refused, so the render mode can neither write nor start anything.
 what the pinned installation answers to Retry now on each waiting task, asked of it after every read, so a frame that
 says the answer came (`answered`) shows the note the window writes for that answer; the render only reads it.
 
-This builds the release workspace's dashboard_job, copies it and the icon into a scratch folder, and runs it
+This compiles its own copy of the window (src/gui/window.sources, src/gui/app.manifest) into a scratch folder, and runs it
 there with CREATE_NO_WINDOW. Every job is drawn at the stills' pinned scale (make_screenshots.PINNED_SCALE, 150 %), not
 at this machine's: the window's render mode takes the job's `scale` (v0.6.20). Nothing is shown on the screen and
 nothing of the real installation is read.
@@ -38,10 +38,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
 import motion_plan  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-def compiler_available() -> bool:
-    return os.name == "nt" and shutil.which("cargo") is not None
-
-
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 # Reads the pictured pages make beyond the envelope's: the power action's card on Settings > General, and the
 # Diagnostics page's State folder, its plugin copy and (v0.6.17) whether the watcher runs inside another app.
 EXTRA_READS = (("power-action", None), ("state-access", None), ("plugin-copy", None), ("host-app", None))
@@ -53,16 +50,32 @@ RENDER_LIMIT = 30 * 60
 ICON_NAME = "codex-auto-resume.ico"
 
 
-def compile_window(folder: Path, *, advanced: bool = False) -> Path:
-    """Give the job a private copy and the same adjacent icon as the installed window."""
-    import picture_jobs
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    built = (picture_jobs.build("car-adv-window", "advanced_job", advanced=True) if advanced
-             else picture_jobs.build("car-window", "dashboard_job"))
-    exe = folder / "CodexAutoResumeSettings.exe"
-    shutil.copyfile(built, exe)
-    shutil.copyfile(ROOT / "assets" / ICON_NAME, folder / ICON_NAME)
+def _said(raw: bytes) -> str:
+    """What csc wrote, as text, as scripts/build/make_setup.py reads it: UTF-8 when it is, else the console's code page (csc
+    writes cp949 on a Korean Windows), never raising - a compile error's message is what this exists to show."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("mbcs" if os.name == "nt" else "latin-1", errors="replace")
+
+
+def compile_window(folder: Path) -> Path:
+    """The window built from the working tree into `folder`, with its manifest (DPI awareness) and its icon as the
+    release has them - the icon embedded, and beside the exe, where the window loads it from (SettingsForm reads
+    BaseDirectory\\codex-auto-resume.ico): without the file a dialog's title bar in a picture shows Windows' default
+    form icon where the product's own stands."""
+    import make_screenshots
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    exe = Path(folder) / "CodexAutoResumeSettings.exe"
+    icon = ROOT / "assets" / ICON_NAME
+    arguments = [str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
+                 "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"), "/win32icon:" + str(icon),
+                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll"]
+    arguments += [str(ROOT / name) for name in make_screenshots.window_sources()]
+    done = subprocess.run(arguments, capture_output=True, timeout=600, creationflags=NO_WINDOW)
+    if done.returncode != 0 or not exe.is_file():
+        raise RuntimeError("the window did not compile:\n" + _said(done.stdout or b"") + _said(done.stderr or b""))
+    shutil.copyfile(icon, Path(folder) / ICON_NAME)
     return exe
 
 
@@ -72,28 +85,20 @@ def answers(locale: str, stored: dict | None = None, paused: bool = False) -> li
     with `paused`, recovery paused through the bridge as a press on Pause recovery pauses it, so that every reply says
     what a paused installation says. The Timeline of each waiting task is among them (the dialog it opens)."""
     import make_screenshots as shots
-    from codex_auto_resume import l10n
+    from codex_auto_resume import config, l10n
     out = []
     previous = os.environ.get(l10n.ENV_LANG)
     with tempfile.TemporaryDirectory() as name:
         workspace = Path(name)
-        from unittest.mock import patch
-        from codex_auto_resume import control
-        from codex_auto_resume.win import acl, powerdown
-        # Use the same recorded machine as the advanced pictures. A named mutex
-        # in a restricted desktop may report "unknown" even while held.
-        with shots.pinned_installation(workspace, watching=False) as surface, \
-                patch.object(control.Control, "watcher_running", return_value=True), \
-                patch.object(acl, "state_access", return_value="owner_only"), \
-                patch.object(powerdown, "available", side_effect=lambda action: {
-                    powerdown.SLEEP: (False, powerdown.NO_SLEEP_STATE), powerdown.HIBERNATE: (True, None),
-                    powerdown.SHUT_DOWN: (True, None)}.get(action, (False, None))):
+        with shots.pinned_installation(workspace) as surface:
             home = workspace / "home"
             if stored:
                 path = home / "config" / "settings.json"
                 values = json.loads(path.read_text(encoding="utf-8"))
                 values.update(stored)
                 path.write_text(json.dumps(values, indent=2), encoding="utf-8")
+            if os.name == "nt":
+                shots.owner_only(config.Paths(home).state_dir)
             os.environ[l10n.ENV_LANG] = locale
             try:
                 if paused:
@@ -215,8 +220,6 @@ def render(exe: Path, job_data: dict, folder: Path) -> dict:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "job.json"
-    # Older callers omitted the scale. Even their jobs must be independent of the desktop.
-    job_data = {"scale": shots.PINNED_SCALE, **job_data}
     path.write_text(json.dumps(job_data, ensure_ascii=False), encoding="utf-8")
     environment = dict(os.environ, CODEX_AR_RENDER_PLAN=str(path), CODEX_AR_STILL_READY="Local\\CodexAutoResume.Render",
                        CODEX_AR_STILL_NOW=repr(shots.ENVELOPE_NOW), CODEX_AR_STILL_CLOCK=repr(shots.WINDOW_CLOCK),

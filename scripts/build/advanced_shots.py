@@ -6,8 +6,8 @@ offscreen.
     python -X utf8 scripts/build/advanced_shots.py --out <folder>     # a proof: into <folder>, the manifest left alone
     python -X utf8 scripts/build/advanced_shots.py --list             # each picture, what it needs, what this tree lacks
 
-Each picture is the window's client area drawn by the window itself in its render mode (dashboard_job or advanced_job,
-scripts/build/motion_window.py) - compiled from the working tree, the advanced edition's with car-adv-window/examples/advanced_job.rs
+Each picture is the window's client area drawn by the window itself in its render mode (src/gui/WindowRender.cs,
+scripts/build/motion_window.py) - compiled from the working tree, the advanced edition's with src/advanced/gui/window.sources
 after the standard sources - put in its caption, frame and corners from one captured still
 (assets/screenshot-dashboard.png), as the README's motion is. Nothing is shown on the screen and nothing is captured.
 
@@ -54,6 +54,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -65,6 +66,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
         sys.path.insert(0, _path)
 
 ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
+ADVANCED_SOURCES = ROOT / "src" / "advanced" / "gui" / "window.sources"
 MANIFEST = ROOT / "assets" / "advanced-shots.json"
 OUT = ROOT / "docs" / "images"
 LOCALES = ("en", "ko")
@@ -82,8 +84,8 @@ WINDOWS = "10.0.26100"
 class Shot(NamedTuple):
     """One picture: its name (before-after.md's), its file under docs/images (`-ko` added in Korean), the edition whose
     window draws it, the page, the capability open, the seed it is drawn from (VARIANTS), whether the report is
-    written and checked first, the part of the open capability's column scrolled to its top
-    (report, report.file, report.check, choices), and the choice Custom... is chosen on, with the number typed
+    written and checked first, the part of the open capability's column scrolled to its top (AdvancedRender.cs's
+    RenderShow: report, report.file, report.check, choices), and the choice Custom... is chosen on, with the number typed
     in its box - (key, text), or None (RenderCustom)."""
     name: str
     file: str
@@ -131,7 +133,7 @@ NEEDS = {
                  Need("module", "codex_auto_resume_advanced.engine.usagestop", BETA4)),
     "P8": (Need("capability", "usage_meter", "v0.6.16-beta.3"), Need("capability", "usage_pause", "v0.6.16-beta.3"),
            Need("option", "window_five_hour", BETA4), Need("option", "warn_five_hour", "v0.6.16-beta.3"),
-           Need("command", "advanced-wordings", BETA4), Need("source", "src/advanced/rust/crates/car-adv-window/src/usage.rs", BETA4)),
+           Need("command", "advanced-wordings", BETA4), Need("source", "src/advanced/gui/AdvancedUsage.cs", BETA4)),
 }
 
 # Every capability the seed turns on ("armed") or watches ("shadow"), in this order; and each seed variant's own: the
@@ -186,9 +188,9 @@ def advanced_path() -> None:
 
 
 def advanced_sources() -> list:
-    """The advanced plug and its locked build, in addition to the shared Dashboard inputs."""
-    import picture_jobs
-    return picture_jobs.sources("advanced", ROOT)
+    """The advanced window's own sources, in compile order, after the standard window's."""
+    names = [line.split("#", 1)[0].strip() for line in ADVANCED_SOURCES.read_text(encoding="utf-8").splitlines()]
+    return [name for name in names if name and not name.startswith("[")]
 
 
 def present(need: Need) -> bool:
@@ -436,8 +438,8 @@ def read_answers(edition: str, variant: str, locale: str, report: bool = False) 
                 from unittest import mock
                 stack.enter_context(mock.patch.object(shots, "sample_usage", usage_reading(VARIANTS[variant]["five_hour"])))
                 surface = stack.enter_context(shots.pinned_installation(workspace))
-            from codex_auto_resume import control
-            stack.enter_context(mock.patch.object(control.Control, "watcher_running", return_value=True))
+            if os.name == "nt":
+                shots.owner_only(config.Paths(workspace / "home").state_dir)
             os.environ[l10n.ENV_LANG] = locale
             try:
                 replies = standard_reads(surface, out)
@@ -471,9 +473,22 @@ def form_answers(read: list) -> dict:
 
 # ---------------------------------------------------------------------------------------------------- the window
 def compile_window(folder: Path, edition: str) -> Path:
-    """The same offscreen driver, with the edition's own plug."""
+    """The window built from the working tree into `folder`: the standard sources, and for the advanced edition its
+    own after them, with the manifest that makes it DPI-aware - as scripts/build/make_gui.ps1 -Edition builds each."""
+    import make_screenshots
     import motion_window
-    return motion_window.compile_window(folder, advanced=edition == "advanced")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = folder / "CodexAutoResumeSettings.exe"
+    names = make_screenshots.window_sources() + (advanced_sources() if edition == "advanced" else [])
+    arguments = [str(motion_window.CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
+                 "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
+                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll"]
+    arguments += [str(ROOT / name) for name in names]
+    done = subprocess.run(arguments, capture_output=True, timeout=600, creationflags=motion_window.NO_WINDOW)
+    if done.returncode != 0 or not exe.is_file():
+        raise RuntimeError("the %s window did not compile:\n%s" % (edition, done.stdout.decode("utf-8", "replace")))
+    return exe
 
 
 def frame(each: Shot, locale: str, index: int) -> dict:
@@ -593,7 +608,7 @@ def reads_report(edition: str, variant: str) -> bool:
     return any(shot.report for shot in SHOTS if (shot.edition, shot.variant) == (edition, variant))
 
 
-def make(shots_wanted: list, locales, out: Path, work: Path, *, standard=None) -> dict:
+def make(shots_wanted: list, locales, out: Path, work: Path) -> dict:
     """Draws `shots_wanted` in `locales` into `out`; {(name, locale): (path, render input)}."""
     import make_screenshots as shots
     require(shots_wanted)
@@ -602,7 +617,7 @@ def make(shots_wanted: list, locales, out: Path, work: Path, *, standard=None) -
     groups = {}
     for each in shots_wanted:
         groups.setdefault((each.edition, each.variant), []).append(each)
-    exes = {"standard": standard} if standard else {}
+    exes = {}
     for (edition, variant), group in sorted(groups.items()):
         if edition not in exes:
             exes[edition] = compile_window(work / ("window-" + edition), edition)
@@ -661,18 +676,19 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory() as name:
         work = Path(name)
         manifest = read_manifest()
-        standard = None
         if real:
             import motion_fidelity
             import motion_window
-            standard = motion_window.compile_window(work / "fidelity")
-            results = motion_fidelity.check(standard, work, tuple(locales))
+            # motion_window.compile_window writes into a folder that must exist (make_motion hands it its own work
+            # folder); a fresh subfolder here did not, so csc could not write the window (2026-10-18).
+            (work / "fidelity").mkdir()
+            results = motion_fidelity.check(motion_window.compile_window(work / "fidelity"), work, tuple(locales))
             manifest["fidelity"] = dict(results, window=shots.window_digest())
             write_manifest(manifest)
             failed = sorted(key for key, result in results.items() if not result["passed"])
             if failed:
                 raise SystemExit("the window drawn offscreen is not the captured one on %s" % ", ".join(failed))
-        made = make(wanted, locales, out or OUT, work, standard=standard)
+        made = make(wanted, locales, out or OUT, work)
         if real:
             for (shot_name, locale), (path, inputs, parts) in sorted(made.items()):
                 key = str(path.relative_to(ROOT)).replace("\\", "/")

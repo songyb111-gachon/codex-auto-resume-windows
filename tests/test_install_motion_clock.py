@@ -1,5 +1,5 @@
 """The setup window's bar in the install motion glides on the picture's clock (v0.6.26, audit-apng M6): the frames tell
-the shim (car-installer/examples/installer_job.rs) their moment, the bar takes its own timer's steps up to it - part way between
+the shim (scripts/build/motion/InstallerRender.cs) their moment, the bar takes its own timer's steps up to it - part way between
 two milestones a frame after the line that moved it, at the milestone well after - and when the run ends the bar fills
 before the Finish page comes, as InstallerBar.Finish holds it back for up to FinishSeconds. Nothing is shown on the
 screen and no picture is compared with a committed one: the shim says how far its bar is drawn (`bar.shown`) and which
@@ -20,8 +20,8 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "te
 import make_install_motion as motion  # noqa: E402
 import motion_plan  # noqa: E402
 
-import shutil
-# The installer progress bar's timing.
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+# The bar's own numbers (src/gui/InstallerWindow.cs InstallerBar, src/gui/InstallerFlow.cs InstallerProgress).
 GLIDE_INTERVAL = 16
 FINISH_MS = 400
 
@@ -34,7 +34,7 @@ class JobTests(unittest.TestCase):
         self.assertEqual([state["moment"] for state in states], [frame.t for frame in frames])
 
 
-@unittest.skipUnless(os.name == "nt" and shutil.which("cargo"), "the setup window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and CSC.is_file(), "the setup window is built with Windows' C# compiler")
 class BarClockTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

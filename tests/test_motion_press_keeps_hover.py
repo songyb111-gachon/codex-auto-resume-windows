@@ -20,7 +20,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build"), str(ROOT / "te
 import make_install_motion  # noqa: E402
 import motion_plan  # noqa: E402
 
-import shutil
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 
 
 def faces(frames, scene):
@@ -64,7 +64,7 @@ class PlanTests(unittest.TestCase):
         self.assertIsNone(states[-1].get("hover"), "its page gone, its hover with it")
 
 
-@unittest.skipUnless(os.name == "nt" and shutil.which("cargo"), "the setup window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and CSC.is_file(), "the setup window is built with Windows' C# compiler")
 class ShimTests(unittest.TestCase):
     def test_a_hover_left_on_the_progress_page_is_nothing_to_note(self):
         with tempfile.TemporaryDirectory(prefix="install-keep-test-") as name:

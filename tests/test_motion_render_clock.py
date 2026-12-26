@@ -30,16 +30,12 @@ class SwitchTests(unittest.TestCase):
     def test_a_clocked_render_answers_windows_animation_switch_itself(self):
         """A motion's glides are drawn whatever this machine's animation switch says (GitHub's runner has it off): the
         Dashboard's render and the setup window's shim each stand Windows' animations on, for a clocked job only."""
-        crates = ROOT / "src/rust/crates"
-        window = (crates / "car-ui/src/render_job/window.rs").read_text(encoding="utf-8")
-        shim = (crates / "car-installer/src/render_job.rs").read_text(encoding="utf-8")
-        for driver in (window, shim):
-            self.assertEqual(driver.count("Clock::new(Motion::All)"), 1)
-            self.assertIn("Clock::at_moment(", driver)
-            self.assertIn("if moment.is_some()", driver)
-            self.assertIn('moment"', driver)
-        self.assertIn('frame.moment("moment")', window)
-        self.assertIn('ms(frame, "moment")', shim)
+        import guiscan
+        pinned = 'if (Clocked(Items(job, "frames"))) Soft.WindowsAnimates = delegate { return true; };'
+        self.assertIn(pinned, guiscan.member_body("SettingsForm", "RenderFrames"))
+        self.assertIn('frame.ContainsKey("moment")', guiscan.member_body("SettingsForm", "Clocked"))
+        shim = (ROOT / "scripts" / "build" / "motion" / "InstallerRender.cs").read_text(encoding="utf-8")
+        self.assertEqual(shim.count(pinned), 1)
 
 
 class FrameMomentTests(unittest.TestCase):
@@ -50,7 +46,7 @@ class FrameMomentTests(unittest.TestCase):
         self.assertEqual(state["light"], 1221, "the light keeps its own timer's step")
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
 class RenderClockTests(unittest.TestCase):
     FRAMES = [
         dict(OVERVIEW, moment=0),                                                  # 0 at rest

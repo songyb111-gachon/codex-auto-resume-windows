@@ -122,19 +122,29 @@ COPIES = {PANEL: DOCS / "settings-panel.png", SETTINGS: DOCS / "settings-window.
 # did the same. A hash of the answers moves when a word, a row field, a figure, a name or
 # the status moves, wherever in the package that is decided, and at no other time.
 #
-# tests/test_screenshots.py checks both halves: the Rust window's sources and build inputs
+# tests/test_screenshots.py checks both halves: that the C# the window is compiled from is
 # on this list, and that each thing the Dashboard's figures, rows and names are computed
 # from - the store, the source of the names, the version, the catalogs, the mutex, the Run
 # key, the control layer, the state machine, the synthetic Codex home - moves the envelope
 # when it changes what it computes.
 WINDOW_INPUTS = (
     ".codex-plugin/plugin.json",          # the version in the footer, and the version resource
-    # One digest of the Dashboard, the job driver, its painter, words and locked build.
+    # Its C#, as one input: the compile list is `src/gui/window.sources` since v0.6.10-alpha,
+    # and naming the four files here would be the eighteenth copy of that list - one that
+    # goes quietly out of date the day the window is split into more files. `window_digest`
+    # below hashes every compiled source in compile order, so a file added to the window is
+    # an input without anybody adding it here.
     "<window sources>",
+    "src/gui/app.manifest",                   # its DPI awareness, and so its size
     "assets/codex-auto-resume.ico",       # the mark in the title bar, which is captured
+    "scripts/build/capture_window.ps1",           # how much of the window is captured (--capture)
     # v0.6.20: how a still is drawn offscreen - the window's render job and the answers it is given. v0.6.24: with no
     # title bar kept from a capture any more (the window's caption is its own).
     "scripts/build/motion_window.py",
+    # Whether the icon and the DPI manifest are compiled into the binary at all, and
+    # which sources go into it. The two entries above it are only inputs because this
+    # file passes them to the compiler.
+    "scripts/build/make_gui.ps1",
     # The sample installation the window is run against, the questions the envelope asks
     # and how its answers are pinned.
     "scripts/build/make_screenshots.py",
@@ -832,8 +842,13 @@ _SURFACE_RENDER = []
 
 
 def surface_session():
-    """One pinned car-tray session per worker, closed as the worker ends."""
+    """The host's render mode for the surface pictures (the popup, its still and light, the notification card) when
+    CODEX_AR_SURFACE_RENDER asks for it (scripts/build/surface_render.py; P6-DESIGN 3.3 B), else None: one session for the run,
+    closed as the run ends. The calls made of it are the ones made of the reference's renderers, with the same
+    arguments."""
     import surface_render
+    if not surface_render.wanted():
+        return None
     if not _SURFACE_RENDER:
         import atexit
         session = surface_render.session()
@@ -1168,7 +1183,7 @@ def render_popup(target: Path, locale: str, *, theme: str | None = None, design:
     strings, view = popup_view(locale)
     theme, design = theme or THEME, design or brand.DEFAULT_DESIGN
     render = surface_session()
-    renderer = render.renderer()
+    renderer = render.renderer() if render is not None else tray_popup.Renderer()
     renderer.theme = theme                      # said, not left to the renderer's default
     renderer.design = design                    # and the design, likewise
     # v0.6.24: the popup is its card alone on the screen - no grey ground of its own, its shadow the desktop's
@@ -1532,13 +1547,7 @@ def popup_drawing(package=None) -> str:
     matches, and of everything they import by name from the rest of the package."""
     package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
     files = popup_code_files(package)
-    return host_drawing(code_digest(files, imported_definitions(package, files)))
-
-
-def host_drawing(composition: str) -> str:
-    """The sample and composition code and the Rust program behind the session."""
-    import picture_jobs
-    return sha256((composition + picture_jobs.digest("host", ROOT)).encode("utf-8"))
+    return code_digest(files, imported_definitions(package, files))
 
 
 def popup_render_input(locale: str, drawing: str | None = None, design: str | None = None) -> str:
@@ -1655,7 +1664,7 @@ def card_drawing(package=None) -> str:
     and of everything they import by name from the rest of the package."""
     package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
     files = card_code_files(package)
-    return host_drawing(code_digest(files, imported_definitions(package, files)))
+    return code_digest(files, imported_definitions(package, files))
 
 
 def card_render_input(locale: str, drawing: str | None = None, design: str | None = None) -> str:
@@ -1727,8 +1736,12 @@ class _SettledCard:
         try:
             render = surface_session()
             with pinned_face():                                       # its words in Segoe UI's stack (F1)
-                self.card = card = render.card(card_notice(locale), now_ms=0, where=where, drawn=drawn,
-                                               hold=_NoStack().hold())
+                if render is not None:                                # the render mode's card, the same calls
+                    self.card = card = render.card(card_notice(locale), now_ms=0, where=where, drawn=drawn,
+                                                   hold=_NoStack().hold())
+                else:
+                    self.card = card = notice_window.Card(_NoStack(), card_notice(locale), now_ms=0, where=where,
+                                                          drawn=drawn, windows=False)
                 frame = card.paint(notice_card.ENTRANCE_MS)["frame"]     # at rest: whole, full depth
             if frame != notice_card.SETTLED:
                 raise RuntimeError("the card is not at rest: %r" % (frame,))
@@ -2977,7 +2990,7 @@ def render_window_offscreen(targets: dict, theme: str | None = None, design: str
                             captured=None) -> dict:
     """Draw each page of the window offscreen, as the still a capture on a monitor at PINNED_DPI takes (v0.6.20).
 
-    The window draws itself (car-window's dashboard_job, as for the motion pictures): built, never
+    The window draws itself (src/gui/WindowRender.cs, the render mode the motion pictures are drawn with): built, never
     shown and on no screen, at the pinned scale and Windows' plain text size, answered from the bridge's own replies
     asked of the pinned scratch installation (scripts/build/motion_window.py answers - the same records, clock, registry and
     engine the envelope is asked of) in the language this job is in, with `theme` and `design` stored; each page at
@@ -3670,7 +3683,7 @@ def render_inputs() -> dict:
     definitions that draw it (`popup_render_input`, `card_render_input`), and the icon's GIF
     by what it pictures and the definitions its frames are made from (`icon_render_input`).
     Only the compiled window has no such handle - running it is the only way to see its
-    output - so its files are listed in window.inputs, and a comment in the window's source
+    output - so its files are listed in WINDOW_INPUTS, and a comment in `SettingsApp.cs`
     will still fire this check unnecessarily. That is a real cost and it is the smaller one:
     the alternative is not noticing that the picture is wrong.
     """
@@ -3732,15 +3745,22 @@ BINARY_INPUTS = (".ico", ".png", ".zip")
 
 
 def window_sources() -> list:
-    """The Rust Dashboard and the program that draws its pictures."""
-    import picture_jobs
-    return picture_jobs.sources("window", ROOT)
+    """The window's compile list, read from `src/gui/window.sources`, in compile order."""
+    names = [line.split("#", 1)[0].strip()
+             for line in (ROOT / "src" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
+    # The `[group]` markers divide the list for the tests; every source is compiled.
+    return [name for name in names if name and not name.startswith("[")]
 
 
 def window_digest() -> str:
-    """Hash names and contents, including the lock, words and shared painter."""
-    import picture_jobs
-    return picture_jobs.digest("window", ROOT)
+    """One digest over every compiled source, in compile order.
+
+    The order is part of it: csc takes its sources in the order given, and the release is
+    reproducible byte for byte, so two builds that compile the same files differently are two
+    different windows.
+    """
+    return sha256("".join("%s\0%s\0" % (name, input_digest(ROOT / name))
+                          for name in window_sources()).encode("utf-8"))
 
 def input_digest(path: Path) -> str:
     """Hash an input in a way a fresh checkout can reproduce.
@@ -3948,8 +3968,8 @@ def render_audit_surfaces(folder: Path, theme: str, locale: str, scale: float) -
     """Each surface in `theme`, at `scale`, into `folder`: file stem -> picture."""
     folder.mkdir(parents=True, exist_ok=True)
     files = {stem: folder / (stem + ".png") for row in AUDIT_ROWS for stem, _label in row}
-    render_window_offscreen({"overview": files["window-overview"], "pending": files["window-pending"]},
-                            theme=theme)
+    render_window({"overview": files["window-overview"], "pending": files["window-pending"]},
+                  theme=theme)
     render_panel(files["panel"], theme=theme, scale=scale, height=AUDIT_PANEL_HEIGHT)
     # Still pictures: a sheet is a photograph of a page, and an animated picture on it would be caught
     # wherever it happened to be.
@@ -4295,14 +4315,16 @@ def run_jobs(jobs: list, workers: int | None = None) -> tuple:
     ends. A job ended so ends what it started with it (the capture's `run_contained`, the mutex holder's
     standard input).
 
-    All Dashboard workers share a single build of the offscreen job."""
+    The windows' jobs are given the runtime first, fetched once: each unpacks the one archive into its
+    installation (`scratch_installation`), and on a machine that had none yet they all fetched it at once,
+    into the one file."""
     from concurrent.futures import ThreadPoolExecutor
     drawn, failed = {}, 0
     if not jobs:
         return drawn, failed
     windows = [job for job in jobs if job["kind"] == "window"]
     others = [job for job in jobs if job["kind"] != "window"]
-    if windows and WINDOW_CAPTURE:
+    if windows:
         import make_release
         make_release.fetch_runtime()
     # v0.6.20: what every window job is told beside itself - photographed or drawn offscreen - and, drawn, the one
@@ -4310,10 +4332,6 @@ def run_jobs(jobs: list, workers: int | None = None) -> tuple:
     told = {"capture": WINDOW_CAPTURE}
     if windows and not WINDOW_CAPTURE:
         told["exe"] = str(window_exe())
-    host = None
-    if any(job["kind"] in ("card", "popup") for job in jobs):
-        import surface_render
-        host = surface_render.executable()
     started, gate, stopping = [], threading.Lock(), threading.Event()
     contained = kill_on_close_job()
 
@@ -4324,8 +4342,6 @@ def run_jobs(jobs: list, workers: int | None = None) -> tuple:
                 raise RuntimeError("not started: the run was stopped")
             options = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                            errors="replace", cwd=str(ROOT))
-            if job["kind"] in ("card", "popup"):
-                options["env"] = dict(os.environ, **{surface_render.HOST: str(host)})
             command = job_command(dict(job, **told) if job["kind"] == "window" else job)
             if contained is None:
                 process = subprocess.Popen(command, creationflags=NO_WINDOW, **options)

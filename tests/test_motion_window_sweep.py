@@ -53,7 +53,7 @@ def render(theme: str, frames: list, work: Path, exe: Path):
     return result, list(motion_window.pictures(result, work / theme))
 
 
-@unittest.skipUnless(os.name == "nt" and motion_window.compiler_available(), "the window needs Windows and Cargo")
+@unittest.skipUnless(os.name == "nt" and motion_window.CSC.is_file(), "the window is built with Windows' C# compiler")
 class SweepAndVeilTests(unittest.TestCase):
     SWEEP = [
         {"locale": "en", "page": "overview", "light": 0},                     # 0 at rest
