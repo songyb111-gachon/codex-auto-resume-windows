@@ -67,6 +67,8 @@ impl Settings {
         }
         if self.rebuild {
             self.layout(v)
+        } else if self.card {
+            self.redraw(v)
         }
         self.update_controls(v);
         self.render_face(v, f.text("pressed"), f.text("hover"));

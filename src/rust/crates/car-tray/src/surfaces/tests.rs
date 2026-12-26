@@ -22,6 +22,9 @@ impl Popup for StandIn {
     fn hide(&mut self) {
         self.1 = false
     }
+    fn settle(&mut self, _: &Clock, _: &Icon) {
+        self.0.borrow_mut().push("settle".into())
+    }
     fn snapshot(&mut self, view: &Value) {
         self.0.borrow_mut().push(text(view, "id").into())
     }
@@ -206,6 +209,49 @@ fn ledger_commands_and_failure_seen() {
         h.act(6);
         h.draw();
         assert!(rx.try_recv().is_err());
+    }
+    h.actions.log.flush(Duration::from_secs(1));
+}
+/// The first click opened it before the failure came; the second closes it with the failure on it.
+#[test]
+fn the_click_that_closes_the_popup_has_seen_the_failure() {
+    let (mut h, rx) = host();
+    let fails = |h: &mut Host, on: bool| {
+        let icon = h.icon.as_mut().unwrap();
+        icon.content.snapshot =
+            crate::wire::object([("failures", 1.into()), ("failure_unseen", on.into())]);
+        icon.refresh(false)
+    };
+    let popup = crate::popup::Window::new(&h.icon.as_ref().unwrap().content, h.actions.clone());
+    h.views.popup = Some(Box::new(popup));
+    h.views.snapshot(&decode(
+        r#"{"read":true,"attention":false,"view":{"title":"Example","tasks":[]},"menus":[]}"#,
+    ));
+    let select = |h: &mut Host| h.open(Open::Select { keyboard: false });
+    select(&mut h);
+    h.draw();
+    assert!(h.views.visible() && rx.try_recv().is_err());
+    fails(&mut h, true);
+    h.draw();
+    assert!(rx.try_recv().is_err());
+    select(&mut h);
+    assert!(!h.views.visible());
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+        Action::FailureSeen
+    );
+    h.actions.log.flush(Duration::from_secs(1));
+}
+/// Both clicks on the icon take what was pressed in the popup before they close it.
+#[test]
+fn the_icon_never_overtakes_the_popup() {
+    let (mut h, _) = host();
+    let told = Rc::new(RefCell::new(vec![]));
+    for input in [Input::Select(false), Input::Menu, Input::Restart] {
+        h.views.popup = Some(Box::new(StandIn(told.clone(), true)));
+        h.input(input);
+        assert_eq!(told.take()[0], "settle");
+        h.menu = None;
     }
     h.actions.log.flush(Duration::from_secs(1));
 }

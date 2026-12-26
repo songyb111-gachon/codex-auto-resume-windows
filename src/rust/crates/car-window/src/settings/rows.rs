@@ -157,7 +157,7 @@ pub fn caption(v: &mut View<'_>, p: Id, k: &str) {
 }
 pub fn action(v: &mut View<'_>, p: Id, key: Key, word: &str, enabled: bool) -> Id {
     let id = v.button(p, key, &v.word(word), Weight::Plain);
-    v.enable(id, enabled);
+    v.free(id, enabled);
     if !enabled {
         v.nodes.stops.retain(|&i| i != id)
     }
@@ -265,16 +265,20 @@ impl Rows {
         if let Some(id) = self.body {
             v.tree.remove(id)
         }
-        v.nodes.named.retain(|(_, id)| v.tree.holds(*id));
-        v.nodes.stops.retain(|&id| v.tree.holds(id));
-        v.nodes.buttons.retain(|&id| v.tree.holds(id));
-        v.nodes.tips.retain(|id, _| v.tree.holds(*id));
+        Self::sweep(v);
         let layer = self.layer.clone();
         layer.clear();
         *self = Self {
             layer,
             ..Self::default()
         }
+    }
+    /// Lets go of what is no longer in the tree.
+    pub fn sweep(v: &mut View<'_>) {
+        v.nodes.named.retain(|(_, id)| v.tree.holds(*id));
+        v.nodes.stops.retain(|&id| v.tree.holds(id));
+        v.nodes.buttons.retain(|&id| v.tree.holds(id));
+        v.nodes.tips.retain(|id, _| v.tree.holds(*id));
     }
     pub fn combo(&mut self, v: &mut View<'_>, p: Id, key: Key, pick: dropdown::Pick) {
         let (id, values) = dropdown::add(v.tree, p, v.measure, v.locale, pick);

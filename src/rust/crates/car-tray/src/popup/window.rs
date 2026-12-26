@@ -224,10 +224,15 @@ impl Window {
     fn row_tick(&mut self, clock: &Clock) -> Option<Duration> {
         if let Some((native, commands)) = &self.display.native {
             let picked = native.poll()?;
+            // The popup heard nothing of it: the menu's own window had the foreground.
+            let left = native.left();
             let action = picked.and_then(|id| commands.get(id as usize - 1)).cloned();
             self.display.native = None;
             if let Some(a) = action {
                 self.run(list(&a))
+            }
+            if left {
+                self.hide()
             }
             return None;
         }
@@ -602,6 +607,10 @@ impl Popup for Window {
     fn hide(&mut self) {
         self.gate.hide(self.epoch.elapsed());
         self.reset()
+    }
+    fn settle(&mut self, clock: &Clock, icon: &Icon) {
+        self.row_tick(clock);
+        self.messages(icon, clock)
     }
     fn strings(&mut self, c: &Content) {
         self.c = c.clone();

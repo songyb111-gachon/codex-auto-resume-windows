@@ -35,6 +35,13 @@ const BUTTONS: [Key; 10] = [
     "action.detection_check",
     "action.own_report",
 ];
+/// What asks and changes nothing: no action in flight takes these away.
+pub(crate) const FREE: [Key; 4] = [
+    "action.open_logs",
+    "action.search_logs",
+    "action.detection_check",
+    "action.own_report",
+];
 const READS: [Read; 3] = [Read::Plugin, Read::Access, Read::Host];
 
 #[derive(Default)]
@@ -103,6 +110,10 @@ impl Parts {
         v.tree
             .change::<Spoken<Button>>(self.buttons[4], |b| b.0.set_text(&watcher));
         for (&id, key) in self.buttons.iter().zip(BUTTONS) {
+            if FREE.contains(&key) {
+                v.free(id, true);
+                continue;
+            }
             v.enable(
                 id,
                 !busy
@@ -177,7 +188,8 @@ impl Page for Diagnostics {
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
         match m {
-            Message::Press(_) if d.busy.waiting() || self.maintenance.blocks() => {}
+            Message::Press(key)
+                if !FREE.contains(&key) && (d.busy.waiting() || self.maintenance.blocks()) => {}
             Message::Press("action.stop_watcher") if stopped(d) => {
                 prompts::watcher(&self.locale, &Message::Press("start"), d, out)
             }

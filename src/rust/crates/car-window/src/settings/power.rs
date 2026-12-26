@@ -202,7 +202,7 @@ impl Power {
         let p = card(v, stack, "power.title");
         let (state, wait, last) = self.state(&words(v));
         let b = group(v, p, column(0.).pad(Edges::of(3., 0.)));
-        let live = self.can_switch() && !v.data.busy.waiting();
+        let live = self.can_switch();
         let mut switch = car_ui::controls::switch::Switch::new(
             state,
             self.pending.unwrap_or_else(|| self.armed()),
@@ -266,6 +266,18 @@ impl Power {
         );
         v.tree.set_style(logs, Style::default().place(Place::Start));
         help(v, p, "power.help");
+    }
+    /// The switch waits for the action in flight, as SetBusy has it; nothing else of the card does.
+    pub fn follow(&self, v: &mut View<'_>, id: Id) {
+        let ability = if !self.can_switch() {
+            Ability::Off
+        } else if v.data.busy.waiting() {
+            Ability::Busy
+        } else {
+            Ability::Ready
+        };
+        v.tree
+            .change::<PowerSwitch>(id, |s| s.control.0.set_ability(v.clock, ability))
     }
     pub fn press(&mut self, w: &Words<'_>, out: &mut Vec<Effect>) {
         if w.data.busy.waiting() || !self.can_switch() || self.confirming.is_some() {

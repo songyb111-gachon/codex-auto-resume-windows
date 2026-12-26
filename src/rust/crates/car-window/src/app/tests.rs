@@ -477,8 +477,12 @@ fn a_six_line_note_is_announced_in_full() {
 
 #[path = "hidden_scene.rs"]
 mod hidden_scene;
+#[path = "keys_tests.rs"]
+mod keys;
 #[path = "pill_tests.rs"]
 mod pill;
+#[path = "reader_tests.rs"]
+mod reader;
 #[path = "save_tests.rs"]
 mod save;
 fn with_settings_scene(run: impl FnOnce(&mut super::Surface<'_>, &mut super::Scene, &mut Data)) {

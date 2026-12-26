@@ -16,6 +16,8 @@ use car_surface::wire::PopupView;
 pub(super) struct Tree {
     serial: u64,
     bindings: Vec<(Key, Value)>,
+    lined: u64,
+    lines: Vec<(Key, Value)>,
 }
 impl Tree {
     pub fn target(&self, k: Key) -> Option<Value> {
@@ -88,10 +90,21 @@ impl Tree {
             }
             n
         };
-        let mut serial = 0;
-        let mut note = |role, s: &str, r| {
-            serial += 2;
-            let mut n = node(Key(serial), role, s, r, at);
+        let mut told: Vec<(Key, Value)> = vec![];
+        let mut note = |role, s: &str, id: &Value, r| {
+            // A line that is gone names nothing any more, as a control does.
+            let line = Value::Array(vec![format!("{role:?}").into(), id.clone()]);
+            let key = self
+                .lines
+                .iter()
+                .find(|(_, v)| *v == line)
+                .map(|(k, _)| *k)
+                .unwrap_or_else(|| {
+                    self.lined += 1;
+                    Key(self.lined * 2)
+                });
+            told.push((key, line));
+            let mut n = node(key, role, s, r, at);
             n.said.live = Live::Polite;
             n.said.quiet_value = true;
             n
@@ -104,13 +117,13 @@ impl Tree {
             r[0] = r[0].min(v[0]);
             r[2] = r[2].max(v[2]);
             r[3] = v[3];
-            let mut n = note(Role::Text, text(a, "text"), r);
+            let mut n = note(Role::Text, text(a, "text"), get(a, "text"), r);
             n.said.value = SaidValue::Text(text(b, "text").to_owned().into(), Edit::ReadOnly);
             nodes.push(n)
         }
         for (i, t) in view.tasks().unwrap_or_default().iter().enumerate() {
             let name = text(t, "name");
-            let mut row = note(Role::Row, name, layout.rows[i].1);
+            let mut row = note(Role::Row, name, &layout.rows[i].0, layout.rows[i].1);
             row.said.value = SaidValue::Text(text(t, "status").to_owned().into(), Edit::ReadOnly);
             row.said.help = text(t, "reason").to_owned().into();
             nodes.push(row);
@@ -146,7 +159,7 @@ impl Tree {
             if !s.is_empty()
                 && let Some(i) = plan.items.iter().find(|i| text(i, "text") == s)
             {
-                nodes.push(note(Role::Text, s, rect(i, "rect")))
+                nodes.push(note(Role::Text, s, &k.into(), rect(i, "rect")))
             }
         }
         nodes.push(control(
@@ -161,6 +174,7 @@ impl Tree {
             None,
             false,
         ));
+        self.lines = told;
         self.bindings = binds;
         (nodes, selected)
     }

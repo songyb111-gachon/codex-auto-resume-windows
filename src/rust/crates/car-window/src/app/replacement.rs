@@ -167,26 +167,7 @@ impl Follow {
         self.next.page = Some(data.page.clone());
         self.next.section = Some(data.section.clone());
 
-        self.next.focus = scene.router.focus.and_then(|id| {
-            let shell = &scene.shell;
-            if let Some(i) = shell.tabs.iter().position(|&t| t == id) {
-                return Some(format!("page.{}", shell.names[i]));
-            }
-            if let Some(name) = shell.nodes.key(id).filter(|k| reopen::focus(k)) {
-                return Some(name.to_owned());
-            }
-            if id == shell.captions[2] {
-                return Some("close".into());
-            }
-            let [restore, save] = shell.footer?;
-            if id == restore {
-                Some("restore".into())
-            } else if id == save {
-                Some("save".into())
-            } else {
-                None
-            }
-        });
+        self.next.focus = Some(focus_name(scene, data));
     }
     pub fn record(
         &mut self,
@@ -255,6 +236,38 @@ impl Follow {
     pub fn resume(&mut self) {
         self.check.declined = self.target.clone();
     }
+}
+
+/// WindowReopen.FocusName.
+pub(super) fn focus_name(scene: &Scene, data: &Data) -> String {
+    let named = scene.router.focus.and_then(|id| {
+        let shell = &scene.shell;
+        if let Some(i) = shell.tabs.iter().position(|&t| t == id) {
+            return Some(format!("page.{}", shell.names[i]));
+        }
+        if let Some(name) = shell.nodes.key(id).filter(|k| reopen::focus(k)) {
+            return Some(name.to_owned());
+        }
+        if id == shell.captions[2] {
+            return Some("close".into());
+        }
+        let [restore, save] = shell.footer?;
+        if id == restore {
+            Some("restore".into())
+        } else if id == save {
+            Some("save".into())
+        } else {
+            None
+        }
+    });
+    // Anywhere else, the tab of what is on the screen: a reader starts again there, not at the window's first button.
+    named.unwrap_or_else(|| {
+        if data.page == "settings" {
+            format!("section.{}", data.section)
+        } else {
+            format!("page.{}", data.page)
+        }
+    })
 }
 
 pub(super) struct Replacement {

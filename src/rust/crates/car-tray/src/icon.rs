@@ -246,6 +246,7 @@ pub struct Icon {
     version4: bool,
     hover: Hover,
     session: Session,
+    ambient: std::cell::RefCell<car_ui::still::Ambient>,
     motion: Motion,
     placement: Placement,
     epoch: Instant,
@@ -263,6 +264,7 @@ impl Icon {
             version4: false,
             hover: Hover::default(),
             session: Session::default(),
+            ambient: Default::default(),
             motion: Motion::default(),
             placement: Placement::default(),
             epoch: Instant::now(),
@@ -300,7 +302,12 @@ impl Icon {
         self.failed || self.unconfirmed
     }
     pub fn held(&self) -> bool {
-        self.session.held() || presence::battery_saver()
+        let mut ambient = self.ambient.borrow_mut();
+        self.session.held() || ambient.still(self.epoch.elapsed(), presence::still)
+    }
+    /// Something opens now, and is not to start on an answer a second old.
+    pub fn ask_again(&self) {
+        self.ambient.borrow_mut().again()
     }
     pub fn rect(&self) -> Option<Pixels> {
         self.tray.rect()
@@ -351,8 +358,8 @@ impl Icon {
                 && icon_motion_allowed(
                     self.content.reduced(),
                     contrast,
-                    presence::battery_saver(),
-                    self.session.held(),
+                    self.held(),
+                    false,
                     false,
                     true,
                 )
@@ -460,6 +467,7 @@ impl Icon {
             Message::Frames => self.built(attention),
             Message::Session(n) => {
                 if self.session.update(n) {
+                    self.ask_again();
                     self.refresh(attention);
                     if self.session.held() {
                         return Some(Input::Hide(true));

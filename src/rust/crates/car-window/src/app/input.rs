@@ -71,9 +71,12 @@ fn handle<T: Control>(shell: &mut Shell, id: NodeId, clock: &Clock, input: Input
 }
 
 fn enabled(s: &Shell, id: NodeId) -> bool {
-    s.tree
-        .get::<Spoken<Button>>(id)
-        .is_none_or(|b| b.0.touch().ability() == car_ui::controls::Ability::Ready)
+    use car_ui::controls::Ability::Ready;
+    let button = s.tree.get::<Spoken<Button>>(id).map(|b| b.0.touch());
+    let switch = s.tree.get::<crate::pages::settings::PowerSwitch>(id);
+    button
+        .or(switch.map(|s| s.control.0.touch()))
+        .is_none_or(|t| t.ability() == Ready)
 }
 fn action(s: &Shell, id: NodeId) -> Option<Action> {
     if let Some(i) = s.tabs.iter().position(|&n| n == id) {
@@ -206,16 +209,20 @@ impl Router {
                 .copied()
                 .chain(s.nodes.stops.iter().copied())
                 .chain(s.footer.into_iter().flatten())
-                .filter(|&id| enabled(s, id))
                 .collect::<Vec<_>>();
+            // From where the keyboard is, also where that went off under it.
             let len = stops.len();
-            let next = self
+            let step = if k.held.shift { len - 1 } else { 1 };
+            let from = self
                 .focus
                 .and_then(|id| stops.iter().position(|n| *n == id))
-                .map_or(if k.held.shift { len - 1 } else { 0 }, |i| {
-                    (i + if k.held.shift { len - 1 } else { 1 }) % len
-                });
-            self.focus(s, clock, stops[next], By::Keyboard);
+                .unwrap_or(if k.held.shift { 0 } else { len - 1 });
+            if let Some(next) = (1..=len)
+                .map(|n| stops[(from + n * step) % len])
+                .find(|&id| enabled(s, id))
+            {
+                self.focus(s, clock, next, By::Keyboard);
+            }
             return None;
         }
         let id = self.focus?;

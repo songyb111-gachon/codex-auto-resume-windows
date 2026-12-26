@@ -156,6 +156,11 @@ impl Maintenance {
         out: &mut Vec<Effect>,
     ) {
         match m {
+            Message::Press("action.open_logs") => {
+                if let Err(e) = worker::logs() {
+                    tell(w, format!("{}\r\n\r\n{e}", w.s("action.failed")), out)
+                }
+            }
             Message::Press(_) if self.blocks() || w.data.busy.waiting() => {}
             Message::Press("action.export") => {
                 self.asking = Some("export");
@@ -170,11 +175,6 @@ impl Maintenance {
             }
             Message::Press("action.stop_watcher") if !w.data.busy.starting => {
                 self.ask("stop", w.s("confirm.stop_watcher"), w, out)
-            }
-            Message::Press("action.open_logs") => {
-                if let Err(e) = worker::logs() {
-                    tell(w, format!("{}\r\n\r\n{e}", w.s("action.failed")), out)
-                }
             }
             Message::Press("action.repair") if !refused(w, out) => {
                 self.ask("repair", w.s("confirm.repair"), w, out)

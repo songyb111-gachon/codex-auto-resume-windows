@@ -311,8 +311,7 @@ fn open(
         )?;
         dialogs.edit_menu(&surface);
         if !dialogs.active() {
-            let s = state.borrow();
-            installs.step(&window, &mut surface, &s.clock, factor, &data);
+            installs.step(&window, &mut surface, quiet, factor, &data);
         }
         line.append(&mut mail.borrow_mut().0);
         state.borrow_mut().shell.nodes.owner = window.number();

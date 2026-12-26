@@ -11,11 +11,13 @@ use car_platform::ui::{
     window::{Event, Held, Key, Pointer, Press},
 };
 use car_ui::{
+    access::kept::Kept,
     clock::Clock,
     edit::Clicks,
     layout::{Flow as Direction, Measuring},
     scroll::Wheel,
     theme::{Appearance, Design, TextSize, Theme},
+    tree::NodeId,
 };
 use std::time::Duration;
 
@@ -135,18 +137,22 @@ fn cancel_request_cannot_toggle_purge() {
     with_input(Flow::setup(facts, &[]), |u| {
         u.click(Action::Remove);
         assert_eq!(u.w.page, Page::Maintain);
-        let cancel = u.v.node(Action::Cancel).unwrap().key();
-        let key =
-            u.v.published(&u.w, &u.clock)
-                .0
-                .iter()
-                .find(|n| u.v.local_key(&u.w, n.key) == Some(cancel))
-                .unwrap()
-                .key;
+        let mut kept = Kept::default();
+        let told = |u: &Input<'_>, kept: &mut Kept, a: Action| {
+            let own = u.v.node(a).unwrap();
+            let keys = u.v.published(&u.w, &u.clock, kept).0;
+            let found = keys.iter().find(|n| kept.node(n.key) == Some(own));
+            found.unwrap().key
+        };
+        let cancel = told(u, &mut kept, Action::Cancel);
+        let forward = told(u, &mut kept, Action::Forward);
         u.click(Action::Forward);
         assert_eq!(u.w.page, Page::Confirm);
-        assert_eq!(u.v.node(Action::Purge).unwrap().key(), cancel);
-        assert!(u.v.local_key(&u.w, key).is_none());
+        // The next page's buttons are not the last one's, but for Cancel, which is one button on both.
+        assert!(u.v.asked(&u.w, &u.clock, &mut kept, forward).is_none());
+        let now = u.v.asked(&u.w, &u.clock, &mut kept, cancel).unwrap();
+        assert_eq!(u.v.action(NodeId::of(now)), Some(Action::Cancel));
+        assert_eq!(told(u, &mut kept, Action::Cancel), cancel);
     });
 }
 #[test]

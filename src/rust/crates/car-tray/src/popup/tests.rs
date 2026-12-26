@@ -253,14 +253,16 @@ fn a_busy_switch_is_named_and_a_removed_provider_key_cannot_hit_another_row() {
     assert_eq!(switch.said.ready, Ready::No);
     assert_eq!(focus, Some(switch.key));
     assert_eq!(tree.target(switch.key).as_ref(), l.keys.first());
+    let row = nodes.iter().find(|n| n.said.role == Role::Row).unwrap().key;
     let new = car_surface::wire::PopupView::read(decode(r#"{"tasks":[{"interruption_id":"b"}]}"#))
         .unwrap();
-    tree.build(
+    let (next, _) = tree.build(
         &new,
         &super::layout::layout(&new, 1., "en", &Measure),
         &Value::Null,
         (0, 0),
         None,
     );
+    assert!(next.iter().all(|n| n.key != row), "nor its line another's");
     assert_eq!(tree.target(switch.key), None);
 }

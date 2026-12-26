@@ -139,11 +139,11 @@ fn mend_ordinary_day_saver_holds_both_light_and_mark() {
     assert_eq!(clock.motion(), Motion::All);
 }
 #[derive(Default)]
-pub struct TaskbarMark(mark::Mark, crate::days::Icons, crate::days::Ambient);
+pub struct TaskbarMark(mark::Mark, crate::days::Icons, crate::still::Ambient);
 impl TaskbarMark {
     fn ambient(&mut self, clock: &Clock, quiet: Quiet, read: impl FnOnce() -> bool) -> Quiet {
         // The live status light and taskbar mark can move on every date.
-        self.2.follow(clock, quiet, true, read)
+        self.2.follow(clock, quiet, read)
     }
     pub fn follow(&mut self, state: crate::light::State) {
         self.0.follow(state);
@@ -158,10 +158,7 @@ impl TaskbarMark {
     ) -> Option<Duration> {
         // The live shell reaches this even when a hold leaves nothing
         // to paint. Pictures and audits never ask the desktop.
-        let quiet = self.ambient(clock, quiet, || {
-            use car_platform::presence;
-            presence::battery_saver() || presence::session_locked() == Some(true)
-        });
+        let quiet = self.ambient(clock, quiet, car_platform::presence::still);
         let size = button.size()?;
         self.1.follow(day, |look| {
             let make = |side, look| taskbar::Icon::new(side, &mark::day_icon(side, look)?);

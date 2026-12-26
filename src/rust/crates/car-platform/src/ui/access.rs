@@ -53,7 +53,7 @@ use provider::Provider;
 pub struct Key(pub u64);
 
 /// What kind of thing it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Role {
     /// It holds others and is nothing itself: a card, a row of a page.
     #[default]

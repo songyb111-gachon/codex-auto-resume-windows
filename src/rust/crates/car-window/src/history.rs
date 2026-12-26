@@ -299,7 +299,7 @@ impl History {
         let id = v.nodes.id("history.note").unwrap();
         v.tree.show(id, !note.is_empty());
         v.tree.change::<Label>(id, |l| l.set_text(&note));
-        v.enable(
+        v.free(
             v.nodes.id("history.filters_clear").unwrap(),
             self.filter.applied(),
         );
@@ -413,7 +413,7 @@ impl Page for History {
             data: d,
         };
         match m {
-            Message::Press("history.filters_clear") if !d.busy.waiting() => {
+            Message::Press("history.filters_clear") => {
                 for i in 0..3 {
                     self.fields.combo(i).select(Some(0))
                 }
