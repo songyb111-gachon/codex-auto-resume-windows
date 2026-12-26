@@ -577,7 +577,7 @@ fn supervise_view(line: &Value) -> Result<Value, Fault> {
         hand.ask("p5g_process_there", vec![Value::from(pid)])
             .is_ok_and(|found| truthy(&found))
     };
-    Ok(car_adv::engine::supervise::view(
+    Ok(car_adv::surfaces::supervised::view(
         armed,
         Path::new(&logs),
         &there,

@@ -8,7 +8,7 @@ policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
 engine capabilities raised registry state::scoped
 engine capabilities::codexstart control::codexstart
-engine capabilities::live arming control control::context control::fleet control::powertasks registry state state::faults
+engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::faults state::sql surfaces vocabulary
 engine capabilities::opencodex control::opencodex
 engine capabilities::replaced
 engine capabilities::report policy registry report::flow report::seam vocabulary
@@ -53,9 +53,9 @@ control control::autoswitch::choice codex::authfile codex::swap profiles
 control control::autoswitch::commands codex::swap
 control control::chat codex::conversation codex::turns state vocabulary
 control control::codexstart
-control control::context arming registry state state::faults
+control control::context arming courier::main registry state state::faults state::sql vocabulary
 control control::conversations codex::threads codex::turns state vocabulary
-control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials engine::push jsonx state state::py state::sql vocabulary
+control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials jsonx state state::py state::sql vocabulary
 control control::earlycheck state vocabulary
 control control::fleet state::py vocabulary
 control control::fleet::peers codex::turns
@@ -63,7 +63,7 @@ control control::follow state vocabulary
 control control::hookplugin hook::format
 control control::keepgoing state vocabulary
 control control::kit state state::freshness state::sql
-control control::meter
+control control::meter raised state::sql
 control control::opencodex
 control control::powertasks codex::threads codex::turns state vocabulary
 control control::powertasks::list
@@ -102,17 +102,16 @@ engine engine::admitted state::scoped state::sql vocabulary
 engine engine::analytics codex::tokens control::analytics control::analytics::rules state vocabulary
 engine engine::analytics_ntc6_tests
 engine engine::analytics_ntc_tests control::analytics::rules
-engine engine::anchor codex::credits codex::inuse registry state state::sql vocabulary
+engine engine::anchor codex::credits codex::inuse control::meter registry state state::sql surfaces::anchor_view vocabulary
 engine engine::anchor::held
 engine engine::anchor::printed
 engine engine::anchor::stands
-engine engine::anchor::view
 engine engine::autoswitch codex::account codex::authfile codex::inuse codex::live_profiles codex::restart codex::swap control::autoswitch control::autoswitch::choice profiles state::errors state::scoped state::session vocabulary
 engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
-engine engine::chat control::chat state::sql vocabulary
-engine engine::compact codex::headless
+engine engine::chat control::chat control::meter state::sql vocabulary
+engine engine::compact codex::headless surfaces
 engine engine::continued
 engine engine::credits codex::credits codex::session control::resets vocabulary
 engine engine::credits::seen
@@ -131,8 +130,7 @@ engine engine::headless codex::headless codex::turns state::scoped state::sql vo
 engine engine::hookclaims ledger registry state state::errors state::py state::records state::schema state::seam state::seam::hooks state::session state::spend state::sql vocabulary
 engine engine::keepgoing codex::turns control::keepgoing state::scoped state::sql vocabulary
 engine engine::localproof proof proof_view
-engine engine::localproof_diag proof_view
-engine engine::localproof_diag_tests vocabulary
+engine engine::localproof_diag_tests jsonx measured proof proof_view vocabulary
 engine engine::localproof_file state::session
 engine engine::localproof_tests
 engine engine::markerfree codex::headless codex::session state::scoped vocabulary
@@ -143,7 +141,7 @@ engine engine::opentarget state::scoped state::sql vocabulary
 engine engine::parallel state::sql vocabulary
 engine engine::powertasks codex::turns control::powertasks control::powertasks::list state::sql
 engine engine::promptqueue control::prompts control::resets images state::errors state::scoped state::sql vocabulary
-engine engine::push courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
+engine engine::push control::courier courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
 engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
 engine engine::resetmessage codex::credits codex::session control::resets
 engine engine::resetwatch codex::credits state state::py state::scoped state::session
@@ -154,18 +152,18 @@ engine engine::silent codex::headless
 engine engine::steer asked codex::ipc control::steer state::scoped state::sql vocabulary
 engine engine::stopkept
 engine engine::subagent codex::lineage state::errors state::scoped vocabulary
-engine engine::supervise codex::home control::meter state state::scoped state::sql win::stopflag
-engine engine::updatecheck vocabulary
+engine engine::supervise codex::home control::meter state state::scoped state::sql surfaces::supervised win::stopflag
+engine engine::updatecheck surfaces vocabulary
 engine engine::updatecheck::versions
 engine engine::usage codex::credits codex::inuse codex::kept codex::live_profiles codex::session control::meter profiles state state::scoped state::session statement
 engine engine::usage::reader codex::turns
 engine engine::usage::restart
-engine engine::usagestop codex::ipc
-engine engine::usagestop::notices state::session
+engine engine::usagestop codex::ipc control::meter
+engine engine::usagestop::notices control::meter state::session
 engine engine::usagestop::owed state::session
 engine engine::usagestop::start codex::ipc
 engine engine::wake state::sql vocabulary win::waketimer
-engine engine::wrapwords statement
+engine engine::wrapwords control::meter statement
 tooling evidence codex::protocol vocabulary
 tooling evidence::content
 tooling evidence_o3
@@ -281,11 +279,14 @@ store state::sql
 store state::standin
 policy statement jsonx vocabulary
 policy statement_gen
-control surfaces arming autocheck capabilities capabilities::report codex::account codex::authfile codex::restart codex::swap courier::feed credentials engine measure profiles runtime runtime::measurement state state::py state::sql vocabulary watchlog
+control surfaces arming autocheck codex::account codex::authfile codex::restart codex::swap courier::feed credentials profiles state state::py vocabulary watchlog
 control surfaces::anchor_last vocabulary
+control surfaces::anchor_view vocabulary
+control surfaces::localproof_diag
 control surfaces::model state::py
 control surfaces::proxy5j2_environ_tests
-control surfaces::session_rows runtime::agent_host state::py
+control surfaces::session_rows codex::home state::py
+control surfaces::supervised
 policy try_result
 machine turn
 machine vocabulary

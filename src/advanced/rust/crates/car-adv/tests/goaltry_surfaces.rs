@@ -535,7 +535,7 @@ fn the_window_the_words_name_is_the_try_s() {
 }
 
 fn diagnostics(shared: &Shared) -> Map {
-    shared.enter(car_adv::surfaces::diagnostics)
+    shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
 }
 
 #[test]

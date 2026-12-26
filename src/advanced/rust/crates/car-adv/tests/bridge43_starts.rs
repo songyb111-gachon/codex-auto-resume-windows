@@ -431,7 +431,7 @@ fn a_usage_read_starts_one_codex_after_the_first(c: &mut Checks) {
             let Ok(mut session) = car_adv::codex::session::Session::new(
                 backend,
                 None,
-                Some(car_adv::engine::usage::METER),
+                Some(car_adv::control::meter::METER),
                 Vec::new(),
             ) else {
                 return false;

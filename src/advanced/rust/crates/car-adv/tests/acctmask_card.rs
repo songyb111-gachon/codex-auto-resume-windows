@@ -569,7 +569,7 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
     assert_eq!(rows(&shared)[SAVED[1]], Value::from(SAVED[1]));
     assert_eq!(mask_of(&card(&shared)), Value::from(SAVED[0]));
     // ... and nothing the product writes or hands a diagnostics bundle carries one, nor the masks' extra letters.
-    let diagnostics = shared.enter(car_adv::surfaces::diagnostics);
+    let diagnostics = shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime));
     let shown = car_machine::json::to_string(
         &Value::Object(diagnostics),
         &car_machine::json::Options::wire(),

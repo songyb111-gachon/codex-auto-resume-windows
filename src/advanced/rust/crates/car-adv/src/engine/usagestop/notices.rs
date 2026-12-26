@@ -3,8 +3,9 @@
 use car_machine::json::{Map, Value};
 
 use super::super::resetwatch::Row;
-use super::super::usage::{Bound, NOTICE_FOR, cell};
+use super::super::usage::{Bound, cell};
 use super::{NOTICES_KEPT, StopInner};
+use crate::control::meter::NOTICE_FOR;
 
 /// A notice for the icon (`_notices`): its key, kind, window and reset, and when.
 #[derive(Clone, Debug)]

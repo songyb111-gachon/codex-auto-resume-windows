@@ -21,3 +21,15 @@ What a card and its engine share moved beside the card: `autoswitch/choice`, `an
 tests/r9_control.rs is new. One borrow meets another writer's row and a fault told after it began. A job after the plug let go finds nothing, and the home can be removed.
 
 Tests: library 166, acctmask_card 5, bughunt_adve 20, d15_account 9, d15_request 10, narrowtry_account 7, ntc_surfaces 6, ntr_account 7, r9_control 2, repeat_threads 1, v23w2_account_card 1 and advserve 22. diffs_advtime_analytics (both), diffs_advtime_fleet, diffs_advtime_power and diffs_advaccount_engines ran 14 tests in 1274 s, 661 EQUAL, 97 INTENDED (ADVE-1, ADVE-9, ADVE-10, NTC and NTC6 names), 0 DIFFER and 0 STALE. Proxy files fleet, account_restart, autoswitch_control, analytics and power_tasks are green on both lanes. Placement 8 with 299 modules, 673 paths and 44 item pairs. Ratchet rows unchanged.
+
+## 19. The surfaces, the report and the measurement
+
+`control/context.rs` gains `Live`, what a surface asks beyond a card: the windows read since the account changed, the stop's and the accounts' notices, the button, the update offered, the Agent Host's wait, the report's flow with its runtime, and one measurement run or completed. `capabilities/live.rs` answers each, so every downcast to a capability's own code is there. None is what the reference's surface leaves out.
+
+`surfaces::World::measuring` stays in the world of the cards, because the advanced stub answers it with the bare world's and a test holds that. It hands an opaque `Made`, which only the engine opens. The order is unchanged: no hand is a refusal before anything runs, the hand and the run are inside one `catch_unwind`, and the seams are made afresh for each run. The report releases its slot before the flow is called.
+
+The meter's thresholds are in `control/meter.rs`. The views of the anchor and of a watcher without its supervisor, and the local-proof rows, moved beside the status that shows them. No file of control, surfaces, report or asked names the engine, the runtime, a capability or the product.
+
+Tests: library 166, r9_control 3 (a missing and a panicking measuring hand are the same refusal, made twice for two runs, no capability tripped), acctmask_card 5, anchor_last_status 6, bughunt_adve 20, goaltry_surfaces 14, localproof_diagnostics 4, narrowtry_parallel 4, nub_upkeep 9, repeat_host with every bridge command, bridge43_starts, advserve 22.
+
+diffs_advsurface (all three), diffs_advreport_records and diffs_advreport_flow ran 13 tests in 179 s, 2491 EQUAL, 19 INTENDED (GF3, NTC and goaldiag names, as in unit 17), 0 DIFFER and 0 STALE. Proxy files surfaces 33, measure_v020 45, report 32, courier_card 11, rows 19 and usage 47 are green on both lanes. Placement 8 with 300 modules, 692 paths and 44 item pairs. The pins of engine/anchor, engine/usage, engine/usagestop and surfaces go down to 2337, 1729, 999 and 1437. Ratchet rows unchanged. test_rust_proxy_harness, test_rust_windows_languages and test_pyword_scan join the guards of every unit from here.

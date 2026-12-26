@@ -20,11 +20,9 @@ use crate::vocabulary::OptionKey;
 mod held;
 mod printed;
 mod stands;
-mod view;
 pub use printed::*;
-pub use view::view;
 
-pub const CAPABILITY: &str = "window_anchor";
+pub const CAPABILITY: &str = crate::surfaces::anchor_view::CAPABILITY;
 pub const FIVE_HOUR: i64 = 300;
 pub const WEEKLY: i64 = 10080;
 pub const WINDOW_SECONDS: i64 = FIVE_HOUR * 60;
@@ -48,7 +46,7 @@ pub const TIME_OPTIONS: [OptionKey; 3] = [
     OptionKey::AnchorAt3,
 ];
 /// wrapwords' ON: Start right after a reset, on (`engine/wrapwords.ON`, as the tag imports it).
-pub const ON: i64 = super::wrapwords::ON;
+pub const ON: i64 = crate::control::meter::ON;
 pub const PROMPT: &str = "Reply with OK";
 pub const EXEC_ARGUMENTS: [&str; 9] = [
     "exec",

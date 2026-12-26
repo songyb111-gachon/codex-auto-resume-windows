@@ -1,7 +1,12 @@
 //! `localproof_diag`'s own tests (seat localproof): Diagnostics' rows over every input the store can hold.
 
-use super::*;
+use car_machine::json::Value;
+
 use crate::engine::localproof::{LocalProof, MemoryFile, key_of};
+use crate::jsonx::int;
+use crate::measured::Table;
+use crate::proof::{Outcome, Proofs, RECORDING, ROUTES, Route};
+use crate::proof_view::diagnostics_field;
 use crate::vocabulary::{Measurement, Verdict};
 
 const T0: f64 = 1_788_628_000.0;

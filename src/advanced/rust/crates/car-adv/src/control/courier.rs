@@ -18,14 +18,22 @@ use crate::courier::address::{self, Shape};
 use crate::courier::main::Runtime;
 use crate::courier::{feed, keep, outbox};
 use crate::credentials::Secrets;
-use crate::engine::push;
 use crate::jsonx::object;
 use crate::state::sql::{self, string};
-use crate::vocabulary::{ArmingState, CourierChannel, Refusal};
+use crate::vocabulary::{ArmingState, CourierChannel, CourierEvent, Refusal};
 
 pub const PUSH: &str = "push_notices";
 pub const FEED: &str = "status_feed";
 pub const TEST_SECONDS: i64 = 30;
+
+/// `EVENTS`: the events a person may pick, in the bit set's order (the test notice is the card's, never picked).
+pub fn events() -> Vec<CourierEvent> {
+    CourierEvent::ALL
+        .iter()
+        .copied()
+        .filter(|event| *event != CourierEvent::Test)
+        .collect()
+}
 
 /// `TEST_WORDS[code]`: a test notice's exit code as the card's word.
 pub fn test_word(code: Option<i32>) -> &'static str {
@@ -133,7 +141,7 @@ pub fn view(runtime: &dyn Runtime, secrets: &Secrets<'_>) -> Value {
         (
             "event_order",
             Value::Array(
-                push::events()
+                events()
                     .iter()
                     .map(|event| Value::from(event.as_str()))
                     .collect(),

@@ -219,7 +219,7 @@ fn status(shared: &Shared) -> Map {
 }
 
 fn diagnostics(shared: &Shared) -> Map {
-    shared.enter(car_adv::surfaces::diagnostics)
+    shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
 }
 
 /// keep_going: three verified and one unknown on the engine in force, the unknown last; subagent_parent: one

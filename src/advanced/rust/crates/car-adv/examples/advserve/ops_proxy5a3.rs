@@ -175,7 +175,7 @@ pub fn code_call(
         Value::Array(items) => items.get(index).cloned().unwrap_or(Value::Null),
         _ => Value::Null,
     };
-    if capability == car_adv::engine::usage::PAUSE && method == "_remember" {
+    if capability == car_adv::control::meter::PAUSE && method == "_remember" {
         return Some(remember(code, &nth(0), &nth(1), &nth(2)));
     }
     let chat = capability == car_adv::engine::chat::CAPABILITY;

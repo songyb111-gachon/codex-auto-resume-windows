@@ -2,7 +2,7 @@
 use std::sync::{Arc, Weak};
 
 use car_adv::control::context::{Context, Owner};
-use car_adv::control::kit::{is, text};
+use car_adv::control::kit::{field, is, text};
 use car_adv::control::resets::call;
 use car_adv::courier::feed;
 use car_adv::runtime::Shared;
@@ -63,4 +63,53 @@ fn a_job_never_keeps_the_runtime_or_its_database() {
     );
     // The last owner closed the file: nothing of the home is held.
     std::fs::remove_dir_all(home).unwrap();
+}
+
+/// One measurement asked over the bridge: refused where no entry point handed the live builders, and where they panic.
+/// Neither trips a capability nor holds the runtime's turn.
+#[test]
+fn a_measurement_that_cannot_run_is_a_refusal_and_nothing_else() {
+    use car_adv::vocabulary::BridgeCommand;
+    use car_machine::json::{Map, Value};
+    let (home, shared) = shared("measure");
+    let ask = || {
+        shared.enter(|runtime| {
+            let mut argument = Map::new();
+            argument.insert("measurement".into(), text("m3"));
+            argument.insert("may_spend".into(), Value::Bool(false));
+            let command = text(BridgeCommand::Measure.as_str());
+            car_adv::surfaces::bridge(runtime, &command, &Value::Object(argument))
+                .expect("no raise")
+                .expect("an answer")
+        })
+    };
+    let states = || shared.enter(|runtime| runtime.states(true, &[]));
+    let before = states();
+    let none = ask();
+    assert!(
+        is(&field(&none, "refusal"), "state_unavailable"),
+        "{none:?}"
+    );
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let mut world = car_adv::surfaces::World::bare();
+    world.measuring = Some(Arc::new(|| {
+        MADE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        panic!("the live builders");
+    }));
+    assert!(car_adv::surfaces::install_world(world));
+    for made in 1..=2 {
+        let answer = ask();
+        assert!(
+            is(&field(&answer, "refusal"), "state_unavailable"),
+            "{answer:?}"
+        );
+        assert_eq!(
+            MADE.load(std::sync::atomic::Ordering::SeqCst),
+            made,
+            "made again for each run"
+        );
+    }
+    assert_eq!(format!("{:?}", states()), format!("{before:?}"));
+    drop(shared);
+    let _ = std::fs::remove_dir_all(home);
 }

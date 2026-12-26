@@ -20,6 +20,7 @@ use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, Point, View};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::control::courier::events;
 use crate::courier::outbox;
 use crate::courier::scoped::CourierScoped;
 use crate::state::scoped::Scoped;
@@ -32,15 +33,6 @@ pub const ON: i64 = 1;
 pub const OFF: i64 = 2;
 /// The notice of the memory guard's stop.
 const MEMORY_STOPPED: &str = "memory_stopped";
-
-/// `EVENTS`: the events a person may pick, in the bit set's order (the test notice is the card's, never picked).
-pub fn events() -> Vec<CourierEvent> {
-    CourierEvent::ALL
-        .iter()
-        .copied()
-        .filter(|event| *event != CourierEvent::Test)
-        .collect()
-}
 
 /// `bit(event)`.
 pub fn bit(event: CourierEvent) -> i64 {

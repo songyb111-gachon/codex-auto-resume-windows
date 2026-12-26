@@ -86,7 +86,7 @@ confirmation. {OFF_ONLY}"
 }
 
 /// `mcp(runtime, facts)`.
-pub fn mcp(runtime: &Runtime, facts: &Value) -> Result<Option<Value>> {
+pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
     let request = field(facts, "request");
     if is(&request, "tools") {
         return Ok(Some(object(vec![("tools", tools())])));

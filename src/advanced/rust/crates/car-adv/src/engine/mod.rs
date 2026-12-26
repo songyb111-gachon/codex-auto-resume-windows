@@ -26,7 +26,8 @@ pub mod headless;
 pub mod hookclaims;
 pub mod keepgoing;
 pub mod localproof;
-pub mod localproof_diag;
+#[cfg(test)]
+mod localproof_diag_tests;
 pub mod markerfree;
 pub mod narrowed;
 pub mod narrowlook;

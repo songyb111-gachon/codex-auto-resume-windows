@@ -563,14 +563,14 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
     let base = home("diagnostics");
     let world = world(NEW, None);
     let shared = runtime(&base, &world);
-    let shown = shared.enter(car_adv::surfaces::diagnostics);
+    let shown = shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime));
     assert_eq!(shown.get("compat_data"), None);
     let label = object(&[
         ("label", Value::from("old")),
         ("sequence", Value::from(5_i64)),
     ]);
     *lock(&world.old) = Some(label.clone());
-    let shown = shared.enter(car_adv::surfaces::diagnostics);
+    let shown = shared.enter(|runtime| car_adv::surfaces::diagnostics(runtime));
     assert_eq!(shown.get("compat_data"), Some(&label));
     drop(shared);
     let tag = runtime_with(
@@ -579,7 +579,8 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
         Box::new(TagEdges(TestEdges(Arc::clone(&world)))),
     );
     assert_eq!(
-        tag.enter(car_adv::surfaces::diagnostics).get("compat_data"),
+        tag.enter(|runtime| car_adv::surfaces::diagnostics(runtime))
+            .get("compat_data"),
         None,
         "v0.6.26's world says nothing of it"
     );

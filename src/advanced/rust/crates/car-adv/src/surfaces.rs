@@ -23,17 +23,20 @@ use car_policy::classify::gates::{HELD, WAIT, decode_gates};
 use car_policy::plug::Surface;
 
 use crate::arming::{ArmRequest, KeepRequest};
+use crate::control::context::Live;
 use crate::control::kit::{field, get, int, is, list, object, text, with};
+use crate::control::meter;
 use crate::control::resets::{self as kit, Result, arg, call, refusal};
-use crate::engine;
-use crate::runtime::Runtime;
 use crate::state::Error;
 use crate::vocabulary::{
     Actor, ArmingState, BridgeCommand, McpTool, Measurement, NoteCode, OffReason, Refusal, Verdict,
 };
 
 mod anchor_last;
+pub mod anchor_view;
+mod localproof_diag;
 mod model;
+pub mod supervised;
 pub use anchor_last::*;
 pub use model::*;
 
@@ -41,6 +44,9 @@ pub use model::*;
 pub const BADGE_SURFACES: &[Surface] = &[Surface::Status, Surface::Tray, Surface::Diagnostics];
 /// `REPORT`.
 pub const REPORT: &str = "compat_report";
+/// `updatecheck.CAPABILITY`, and the category compact_continue holds a full conversation under.
+pub const UPDATE_CHECK: &str = "idle_update_check";
+pub const COMPACT_KIND: &str = "terminal_invalid";
 /// Pending's and History's rows read, and how long a conversation's kind is kept once read.
 pub const ROWS_READ: i64 = 200;
 pub const KIND_SECONDS: f64 = 600.0;
@@ -241,8 +247,8 @@ pub struct World {
     pub measuring: Option<MeasuringFn>,
 }
 
-/// A fresh `Measuring` for one measurement run.
-pub type MeasuringFn = Arc<dyn Fn() -> crate::runtime::measurement::Measuring + Send + Sync>;
+/// The seams of one measurement run, made afresh for each.
+pub type MeasuringFn = Arc<dyn Fn() -> crate::control::context::Made + Send + Sync>;
 
 /// The saved accounts' Add an account.
 pub type AddFn = Arc<
@@ -332,7 +338,7 @@ pub fn world() -> World {
 
 /// `answer(runtime, name, facts)`: what this edition shows on surface `name`, or None for DEFER. Err is what the
 /// reference lets out (the plug's hook then fails, as a Python hook that raised).
-pub fn answer(runtime: &Runtime, name: Surface, facts: &Value) -> Result<Option<Value>> {
+pub fn answer(runtime: &dyn Live, name: Surface, facts: &Value) -> Result<Option<Value>> {
     match name {
         Surface::Diagnostics => return Ok(Some(Value::Object(diagnostics(runtime)))),
         Surface::Status => return status(runtime).map(|shown| Some(Value::Object(shown))),
@@ -364,7 +370,7 @@ pub fn answer(runtime: &Runtime, name: Surface, facts: &Value) -> Result<Option<
 // ------------------------------------------------------------------ the badge and the views
 
 /// `badge(runtime)`: which edition this is, and how many capabilities are armed. Codes only.
-pub fn badge(runtime: &Runtime) -> Map {
+pub fn badge(runtime: &dyn Live) -> Map {
     let on = runtime
         .states(false, &[])
         .0
@@ -377,12 +383,12 @@ pub fn badge(runtime: &Runtime) -> Map {
     shown
 }
 
-fn armed(runtime: &Runtime, capability: &str) -> bool {
+fn armed(runtime: &dyn Live, capability: &str) -> bool {
     runtime.states(false, &[]).get(capability) == Some(ArmingState::Armed)
 }
 
 /// `status(runtime)`.
-pub fn status(runtime: &Runtime) -> Result<Map> {
+pub fn status(runtime: &dyn Live) -> Result<Map> {
     let mut shown = badge(runtime);
     shown.extend(crate::control::resets::counts(runtime));
     shown.extend(crate::control::prompts::counts(runtime));
@@ -396,53 +402,35 @@ pub fn status(runtime: &Runtime) -> Result<Map> {
     shown.extend(rows(runtime));
     shown.extend(crate::control::earlycheck::view(runtime));
     // `anchor.view(runtime)`: the stamps read only while it stands on.
-    let anchored = armed(runtime, engine::anchor::CAPABILITY);
+    let anchored = armed(runtime, anchor_view::CAPABILITY);
     let now = if anchored { runtime.now() } else { 0.0 };
     let stamped = |key: crate::vocabulary::OptionKey| -> Option<Value> {
         runtime
-            .state
-            .stamped(&text(engine::anchor::CAPABILITY), &text(key.as_str()))
+            .state()
+            .stamped(&text(anchor_view::CAPABILITY), &text(key.as_str()))
             .ok()
     };
     shown.extend(anchor_shown(runtime, anchored, &stamped, now));
-    let supervised = armed(runtime, engine::supervise::CAPABILITY);
+    let supervised = armed(runtime, supervised::CAPABILITY);
     let there = |pid: i64| {
         u32::try_from(pid).is_ok_and(|pid| car_platform::kernel::process_identity(pid).is_ok())
     };
-    if let Value::Object(found) = engine::supervise::view(
+    if let Value::Object(found) = supervised::view(
         supervised,
-        std::path::Path::new(&runtime.paths.logs_dir),
+        std::path::Path::new(&runtime.paths().logs_dir),
         &there,
     ) {
         shown.extend(found);
     }
     // v0.6.27 betas: the Goal channel's tries per engine (#70, seat goaldiag) and what this PC proved of each narrowed
     // capability (seat localproof), the rows Diagnostics' export carries, so the Diagnostics page shows them.
-    shown.extend(engine::localproof_diag::beta_rows(runtime));
+    shown.extend(localproof_diag::beta_rows(runtime));
     Ok(shown)
 }
 
-/// A capability's code, downcast to its own type, and `act` on it; None where it cannot be made or is not that type.
-fn code_of<T: 'static, R>(
-    runtime: &Runtime,
-    capability: &str,
-    act: impl FnOnce(&mut T) -> R,
-) -> Option<R> {
-    let definition = runtime.registry.get(capability)?;
-    runtime
-        .call(definition, |code| {
-            Ok(code
-                .as_any()
-                .and_then(|any| any.downcast_mut::<T>())
-                .map(act))
-        })
-        .ok()
-        .flatten()
-}
-
 /// `meter_view(runtime)`: the usage meter's last reading, for the tooltip and the popup - only while the meter is on.
-pub fn meter_view(runtime: &Runtime) -> Result<Map> {
-    use engine::usage::{METER, NOTICE_FOR, PAUSE, WRAP_UP};
+pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
+    use meter::{METER, NOTICE_FOR, PAUSE, WRAP_UP};
     let mut answer = Map::new();
     let states = runtime.states(false, &[]);
     if states.get(METER) != Some(ArmingState::Armed) {
@@ -475,7 +463,7 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
     };
     let on: Vec<(&str, Vec<i64>)> = [METER, WRAP_UP, PAUSE]
         .into_iter()
-        .map(|capability| (capability, engine::usage::acting(option_of(capability))))
+        .map(|capability| (capability, meter::acting(option_of(capability))))
         .collect();
     let acting_of = |capability: &str| -> &Vec<i64> {
         &on.iter()
@@ -483,7 +471,7 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
             .expect("stage")
             .1
     };
-    let current: Vec<(Value, Value)> = match current_windows(runtime, &rows) {
+    let current: Vec<(Value, Value)> = match runtime.current_windows(&rows) {
         Some(found) => found,
         None => rows.iter().map(|(key, _)| key.clone()).collect(),
     };
@@ -509,11 +497,11 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
             let in_on = crate::control::kit::small(minutes)
                 .is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
-                let threshold = engine::usage::percent(option_of(capability), capability, minutes);
+                let threshold = meter::percent(option_of(capability), capability, minutes);
                 // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
                 // out, as an unreadable state does; the reference asked `usage.reached` outside its try and the
                 // status's and the tray's surface raised.
-                let Ok(reached) = engine::usage::reached(row, threshold.as_ref(), now) else {
+                let Ok(reached) = meter::reached(row, threshold.as_ref(), now) else {
                     return Ok(Map::new());
                 };
                 if reached {
@@ -555,10 +543,7 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
         }
     }
     if states.get(PAUSE) == Some(ArmingState::Armed) {
-        let said = code_of(runtime, PAUSE, |stop: &mut engine::usagestop::UsageStop| {
-            stop.with(|inner| inner.notices(now))
-        })
-        .unwrap_or_default();
+        let said = runtime.stop_notices(now).unwrap_or_default();
         for notice in said {
             notices.push(with(notice, vec![("used_percent", Value::Null)]));
         }
@@ -579,48 +564,17 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
     Ok(answer)
 }
 
-/// `{(row["bucket"], row["minutes"]) for row in usage.of_account(rows, paths, state.stamped)}`; None where it raised.
-fn current_windows(
-    runtime: &Runtime,
-    rows: &[((Value, Value), crate::state::sql::Row)],
-) -> Option<Vec<(Value, Value)>> {
-    let binding = crate::capabilities::Binding {
-        runtime: runtime.me.borrow().clone(),
-        capability: engine::usage::METER.to_owned(),
-        scope: None,
-    };
-    let bound = engine::usage::Bound::of(binding);
-    let world = engine::usage::World::installed();
-    let keyed: Vec<_> = rows
-        .iter()
-        .map(|(key, row)| (key.clone(), row.clone()))
-        .collect();
-    let kept = engine::usage::of_account(&world, &keyed, &runtime.paths, Some(&bound)).ok()?;
-    Some(
-        kept.iter()
-            .map(|row| (get(row, "bucket"), get(row, "minutes")))
-            .collect(),
-    )
-}
-
 /// `notice_view(runtime)`: {"notice": {"open_codex": true, "chat": true}}, each only while it holds; {} otherwise.
-pub fn notice_view(runtime: &Runtime) -> Map {
+pub fn notice_view(runtime: &dyn Live) -> Map {
     let mut found = Map::new();
     let open = crate::control::opencodex::CAPABILITY;
-    if runtime.registry.get(open).is_some() && armed(runtime, open) {
-        let available = runtime.action(open).ok().and_then(|cell| {
-            let mut code = cell.try_borrow_mut()?;
-            let button = code
-                .as_any()?
-                .downcast_mut::<crate::control::opencodex::OpenCodexButton>()?;
-            Some(button.available())
-        });
-        if available == Some(true) {
+    if runtime.registry().get(open).is_some() && armed(runtime, open) {
+        if runtime.opens_codex() == Some(true) {
             found.insert(Str::new("open_codex"), Value::Bool(true));
         }
     }
-    let chat = engine::chat::CAPABILITY;
-    if runtime.registry.get(chat).is_some() && armed(runtime, chat) {
+    let chat = crate::control::chat::CAPABILITY;
+    if runtime.registry().get(chat).is_some() && armed(runtime, chat) {
         found.insert(Str::new("chat"), Value::Bool(true));
     }
     let mut answer = Map::new();
@@ -631,17 +585,13 @@ pub fn notice_view(runtime: &Runtime) -> Map {
 }
 
 /// `update_view(runtime)`: what the weekly update check offers, while it stands on and offered one.
-pub fn update_view(runtime: &Runtime) -> Map {
-    let capability = engine::updatecheck::CAPABILITY;
+pub fn update_view(runtime: &dyn Live) -> Map {
+    let capability = UPDATE_CHECK;
     let mut answer = Map::new();
-    if runtime.registry.get(capability).is_none() || !armed(runtime, capability) {
+    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
         return answer;
     }
-    let Some(Some((version, prerelease))) = code_of(
-        runtime,
-        capability,
-        |code: &mut engine::updatecheck::IdleUpdateCheck| code.offered(),
-    ) else {
+    let Some((version, prerelease)) = runtime.update_offered() else {
         return answer;
     };
     let notice = object(vec![
@@ -657,9 +607,9 @@ pub fn update_view(runtime: &Runtime) -> Map {
 }
 
 /// `{name: {"notices": [dict(found)]}}` for a code's notice, while its capability stands on.
-fn notices_of(runtime: &Runtime, capability: &str, name: &str, found: Option<Value>) -> Map {
+fn notices_of(runtime: &dyn Live, capability: &str, name: &str, found: Option<Value>) -> Map {
     let mut answer = Map::new();
-    if runtime.registry.get(capability).is_none() || !armed(runtime, capability) {
+    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
         return answer;
     }
     if let Some(found @ Value::Object(_)) = found
@@ -674,36 +624,28 @@ fn notices_of(runtime: &Runtime, capability: &str, name: &str, found: Option<Val
 }
 
 /// `autoswitch_view(runtime)`.
-pub fn autoswitch_view(runtime: &Runtime) -> Map {
-    let capability = engine::autoswitch::CAPABILITY;
-    if runtime.registry.get(capability).is_none() || !armed(runtime, capability) {
+pub fn autoswitch_view(runtime: &dyn Live) -> Map {
+    let capability = crate::control::autoswitch::CAPABILITY;
+    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
         return Map::new();
     }
-    let found = code_of(
-        runtime,
-        capability,
-        |code: &mut engine::autoswitch::AutoSwitch| code.notice_view(),
-    );
+    let found = runtime.autoswitch_notice();
     notices_of(runtime, capability, "autoswitch", found)
 }
 
 /// `account_view(runtime)`.
-pub fn account_view(runtime: &Runtime) -> Map {
-    let capability = engine::account::CAPABILITY;
-    if runtime.registry.get(capability).is_none() || !armed(runtime, capability) {
+pub fn account_view(runtime: &dyn Live) -> Map {
+    let capability = crate::control::account::CAPABILITY;
+    if runtime.registry().get(capability).is_none() || !armed(runtime, capability) {
         return Map::new();
     }
-    let found = code_of(
-        runtime,
-        capability,
-        |code: &mut engine::account::AccountWatch| code.notice_view(),
-    );
+    let found = runtime.account_notice();
     notices_of(runtime, capability, "account", found)
 }
 
 /// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
 /// in the v0.6.27 betas, the Goal channel's tries and what this PC proved (`localproof_diag::beta_rows`).
-pub fn diagnostics(runtime: &Runtime) -> Map {
+pub fn diagnostics(runtime: &dyn Live) -> Map {
     let mut shown = badge(runtime);
     let found = runtime.arming().samples_view();
     let samples = field(&found, "samples");
@@ -711,7 +653,7 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
         shown.insert(Str::new("samples"), samples);
     }
     let watch =
-        crate::watchlog::exported_with(&runtime.state, Some(&runtime.faults), runtime.now())
+        crate::watchlog::exported_with(runtime.state(), Some(runtime.faults()), runtime.now())
             .unwrap_or_default();
     if !watch.is_empty() {
         shown.insert(
@@ -720,13 +662,13 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
         );
     }
     if let Ok(Some(check)) =
-        crate::autocheck::diagnostics(std::path::Path::new(&runtime.paths.advanced_dir))
+        crate::autocheck::diagnostics(std::path::Path::new(&runtime.paths().advanced_dir))
         && pyval::truthy(&check)
     {
         shown.insert(Str::new("auto_check"), check);
     }
     // v0.6.27 betas (#70; seat localproof): the Goal channel's tries and the narrowed capabilities' counts, where seen.
-    shown.extend(engine::localproof_diag::beta_rows(runtime));
+    shown.extend(localproof_diag::beta_rows(runtime));
     // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
     if let Some(old) = runtime.arming().compat_data_view() {
         shown.insert(Str::new("compat_data"), old);
@@ -735,10 +677,10 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
 }
 
 /// `feed_view(runtime)`: what OpenAI's status page last said, only while something is wrong or it could not be read.
-pub fn feed_view(runtime: &Runtime) -> Map {
+pub fn feed_view(runtime: &dyn Live) -> Map {
     use crate::courier::feed;
     let mut answer = Map::new();
-    if runtime.registry.get(feed::CAPABILITY).is_none() || !armed(runtime, feed::CAPABILITY) {
+    if runtime.registry().get(feed::CAPABILITY).is_none() || !armed(runtime, feed::CAPABILITY) {
         return answer;
     }
     let Ok(row) = kit::state(runtime, "feed").and_then(feed::read) else {
@@ -777,17 +719,17 @@ pub fn feed_view(runtime: &Runtime) -> Map {
 }
 
 /// `fleet_view(runtime)`: {"fleet_on": True} while See your other PCs is on.
-pub fn fleet_view(runtime: &Runtime) -> Map {
+pub fn fleet_view(runtime: &dyn Live) -> Map {
     let mut answer = Map::new();
-    let capability = engine::fleet::CAPABILITY;
-    if runtime.registry.get(capability).is_some() && armed(runtime, capability) {
+    let capability = crate::control::fleet::CAPABILITY;
+    if runtime.registry().get(capability).is_some() && armed(runtime, capability) {
         answer.insert(Str::new("fleet_on"), Value::Bool(true));
     }
     answer
 }
 
 /// `headless_stop(runtime, interruption_id)`: advanced-headless-stop.
-pub fn headless_stop(runtime: &Runtime, interruption_id: &Value) -> Result<Value> {
+pub fn headless_stop(runtime: &dyn Live, interruption_id: &Value) -> Result<Value> {
     if !ids::is_interruption_id(interruption_id, false) {
         return Ok(refusal(Refusal::InvalidRequest));
     }
@@ -813,7 +755,7 @@ pub fn headless_stop(runtime: &Runtime, interruption_id: &Value) -> Result<Value
 }
 
 /// `runs(runtime)`: the turns run here now, as Pending shows them.
-pub fn runs(runtime: &Runtime) -> Vec<Value> {
+pub fn runs(runtime: &dyn Live) -> Vec<Value> {
     let Ok(found) = call(runtime, "runs", &[], &[("live", Value::Bool(true))]) else {
         return Vec::new();
     };
@@ -852,7 +794,7 @@ fn monotonic() -> f64 {
 }
 
 /// `rows(runtime)`: what Pending and History say beside a row this edition had a hand in, keyed by interruption id.
-pub fn rows(runtime: &Runtime) -> Map {
+pub fn rows(runtime: &dyn Live) -> Map {
     /// `registry.MODEL_FALLBACK.id`, `OTHER_SESSIONS.id`, `COMPACT_CONTINUE.id`.
     mod capability {
         pub const MODEL_FALLBACK: &str = "model_fallback";
@@ -913,7 +855,7 @@ pub fn rows(runtime: &Runtime) -> Map {
 }
 
 /// `_silent(runtime, store)`: the interruptions a turn run here continued with no words, proved by id.
-fn silent(runtime: &Runtime) -> Vec<Value> {
+fn silent(runtime: &dyn Live) -> Vec<Value> {
     let Ok(found) = call(
         runtime,
         "runs",
@@ -964,7 +906,7 @@ fn silent(runtime: &Runtime) -> Vec<Value> {
 
 /// `_compacting(row)`: a full conversation compact_continue holds for the person's /compact.
 fn compacting(row: &Map) -> bool {
-    if !is(&get(row, "category"), engine::compact::KIND)
+    if !is(&get(row, "category"), COMPACT_KIND)
         || !crate::control::kit::among(
             &get(row, "state"),
             car_machine::vocab_gen::domain_states::WAITING,
@@ -980,7 +922,7 @@ fn compacting(row: &Map) -> bool {
 }
 
 /// `_listed(runtime, store)`: the records Pending and History list, each once.
-fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
+fn listed(runtime: &dyn Live) -> Result<Vec<Map>> {
     // A test's patch of the reference's `surfaces._listed` answers first (crate::asked; never in the product).
     if let Some(found) = crate::asked::ask("surfaces._listed", &[]) {
         return match found {
@@ -1027,7 +969,7 @@ enum Reader {
 
 impl Reader {
     /// None where it cannot be made (the reference's raise, which says no kinds).
-    fn of(runtime: &Runtime) -> Option<Reader> {
+    fn of(runtime: &dyn Live) -> Option<Reader> {
         match crate::asked::ask("surfaces._source", &[]) {
             Some(Ok(found)) => Some(Reader::Asked {
                 home: match pyval::get(&found, "home") {
@@ -1150,7 +1092,7 @@ fn dashboard() -> Value {
 }
 
 /// `bridge(runtime, command, argument)`.
-pub fn bridge(runtime: &Runtime, command: &Value, argument: &Value) -> Result<Option<Value>> {
+pub fn bridge(runtime: &dyn Live, command: &Value, argument: &Value) -> Result<Option<Value>> {
     let Some(command) = (match command {
         Value::Str(text) => text.as_str().and_then(BridgeCommand::parse),
         _ => None,
@@ -1170,13 +1112,13 @@ pub fn bridge(runtime: &Runtime, command: &Value, argument: &Value) -> Result<Op
     Ok(Some(dispatch(runtime, command, argument)?))
 }
 
-fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result<Value> {
+fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Result<Value> {
     use crate::control as card;
     use BridgeCommand as B;
     let a = |name: &str| arg(argument, name);
     let arming = runtime.arming();
     let world = world();
-    let secrets = crate::credentials::Secrets::new(&runtime.registry, world.backend.clone());
+    let secrets = crate::credentials::Secrets::new(runtime.registry(), world.backend.clone());
     let seams = card::courier::Seams {
         code: world.code.as_ref(),
         start: world.start.as_ref(),
@@ -1220,7 +1162,7 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
         B::AdvancedStatement => {
             let capability = a("capability");
             let definition = match &capability {
-                Value::Str(text) => text.as_str().and_then(|id| runtime.registry.get(id)),
+                Value::Str(text) => text.as_str().and_then(|id| runtime.registry().get(id)),
                 _ => None,
             };
             let Some(definition) = definition else {
@@ -1294,8 +1236,8 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
         B::AdvancedChatCancel => card::chat::cancel(runtime, argument)?,
         B::AdvancedConversations => card::conversations::view(runtime)?,
         B::AdvancedWatchLog => Value::Object(crate::watchlog::view_with(
-            &runtime.state,
-            Some(&runtime.faults),
+            runtime.state(),
+            Some(runtime.faults()),
             &a("capability"),
             runtime.now(),
         )?),
@@ -1312,13 +1254,20 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
         B::AdvancedPromptEdit => card::prompts::edit(runtime, argument)?,
         B::AdvancedPromptFollow => card::follow::view(runtime, &a("prompt"), None)?,
         B::AdvancedPromptGoOn => card::prompts::go_on(runtime, &a("prompt"), &a("generation"))?,
-        B::AdvancedCourier => card::courier::view(runtime, &secrets),
-        B::AdvancedCourierSave => {
-            card::courier::save(runtime, &Value::Object(argument.clone()), &secrets, &seams)
+        B::AdvancedCourier => card::courier::view(runtime.courier(), &secrets),
+        B::AdvancedCourierSave => card::courier::save(
+            runtime.courier(),
+            &Value::Object(argument.clone()),
+            &secrets,
+            &seams,
+        ),
+        B::AdvancedCourierForget => {
+            card::courier::forget(runtime.courier(), &a("channel"), &secrets)
         }
-        B::AdvancedCourierForget => card::courier::forget(runtime, &a("channel"), &secrets),
-        B::AdvancedCourierTest => card::courier::test(runtime, &a("channel"), &secrets, &seams),
-        B::AdvancedFeedRefresh => card::courier::feed_refresh(runtime, &seams),
+        B::AdvancedCourierTest => {
+            card::courier::test(runtime.courier(), &a("channel"), &secrets, &seams)
+        }
+        B::AdvancedFeedRefresh => card::courier::feed_refresh(runtime.courier(), &seams),
         B::AdvancedKeepGoing => card::keepgoing::view(runtime)?,
         B::AdvancedKeepGoingSet => card::keepgoing::set_one(runtime, argument)?,
         B::AdvancedKeepGoingStop => card::keepgoing::stop(runtime, argument)?,
@@ -1335,12 +1284,17 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
         B::AdvancedFleetSave => {
             card::fleet::save(runtime, &a("alias"), &a("folder"), &a("generation"))?
         }
-        B::AdvancedRemotePairStart => {
-            card::remote::pair_start(runtime, &secrets, world.code.as_ref(), world.start.as_ref())
+        B::AdvancedRemotePairStart => card::remote::pair_start(
+            runtime.courier(),
+            &secrets,
+            world.code.as_ref(),
+            world.start.as_ref(),
+        ),
+        B::AdvancedRemotePairState => {
+            card::remote::pair_state(runtime.courier(), &secrets, &card_seams)
         }
-        B::AdvancedRemotePairState => card::remote::pair_state(runtime, &secrets, &card_seams),
         B::AdvancedApi => card::remote::api_view(
-            runtime,
+            runtime.courier(),
             &argument.get("copy").cloned().unwrap_or(Value::Bool(false)),
             &a("host"),
             &argument
@@ -1350,7 +1304,9 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
             &secrets,
             &card_seams,
         ),
-        B::AdvancedApiTokenNew => card::remote::api_token_new(runtime, &secrets, &card_seams),
+        B::AdvancedApiTokenNew => {
+            card::remote::api_token_new(runtime.courier(), &secrets, &card_seams)
+        }
         B::AdvancedPowerTasks => card::powertasks::view(runtime, None)?,
         B::AdvancedPowerTasksArm => card::powertasks::arm(
             runtime,
@@ -1394,22 +1350,12 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
 }
 
 /// `report(runtime, command, argument)`: one of the compatibility report's commands, put to the action's own code.
-fn report(runtime: &Runtime, command: BridgeCommand, argument: &Value) -> Value {
-    let Some(definition) = runtime.registry.get(REPORT) else {
+fn report(runtime: &dyn Live, command: BridgeCommand, argument: &Value) -> Value {
+    let Some(definition) = runtime.registry().get(REPORT) else {
         return refusal(Refusal::UnknownCapability);
     };
     let answered = (|| -> std::result::Result<Value, ()> {
-        let cell = runtime.action(REPORT).map_err(|_| ())?;
-        let flow = {
-            let mut code = cell.try_borrow_mut().ok_or(())?;
-            let any = code.as_any().ok_or(())?;
-            any.downcast_mut::<crate::capabilities::report::ReportCode>()
-                .ok_or(())?
-                .flow()
-                .clone()
-        };
-        let shared = runtime.me.borrow().upgrade().ok_or(())?;
-        let shared: Arc<dyn crate::report::seam::Runtime> = shared;
+        let (flow, shared) = runtime.report()?;
         let definition = Arc::new(definition.clone());
         flow.answer(&shared, &definition, command.as_str(), argument)
             .map_err(|_| ())
@@ -1424,7 +1370,7 @@ fn report(runtime: &Runtime, command: BridgeCommand, argument: &Value) -> Value 
 }
 
 /// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked, D15).
-fn summarised(answer: std::thread::Result<crate::measure::Res<Map>>) -> Value {
+fn summarised(answer: std::thread::Result<std::result::Result<Map, ()>>) -> Value {
     match answer {
         Ok(Ok(mut summary)) => {
             summary.insert(Str::new("done"), Value::Bool(true));
@@ -1436,7 +1382,7 @@ fn summarised(answer: std::thread::Result<crate::measure::Res<Map>>) -> Value {
 
 /// `measure(runtime, measurement, thread, may_spend)`: one measurement the person named, run through the runtime's
 /// measurement seams (`runtime::measurement`) - what was recorded, or STATE_UNAVAILABLE where the run raised.
-fn measure(runtime: &Runtime, measurement: &Value, thread: &Value, may_spend: Value) -> Value {
+fn measure(runtime: &dyn Live, measurement: &Value, thread: &Value, may_spend: Value) -> Value {
     let which = match measurement {
         Value::Str(text) => text.as_str().and_then(Measurement::parse),
         _ => None,
@@ -1455,15 +1401,17 @@ fn measure(runtime: &Runtime, measurement: &Value, thread: &Value, may_spend: Va
     };
     let thread = (!matches!(thread, Value::Null)).then_some(thread);
     summarised(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-        || {
-            let mut measuring = made();
-            runtime.run_measurement(&mut measuring, which, thread, may_spend)
-        },
+        || runtime.measure(made(), which, thread, may_spend),
     )))
 }
 
 /// `measure_verdict(runtime, measurement, verdict, note)`: a person's completion of a blocked measurement.
-fn measure_verdict(runtime: &Runtime, measurement: &Value, verdict: &Value, note: &Value) -> Value {
+fn measure_verdict(
+    runtime: &dyn Live,
+    measurement: &Value,
+    verdict: &Value,
+    note: &Value,
+) -> Value {
     let word = |value: &Value| match value {
         Value::Str(text) => text.as_str().map(str::to_owned),
         _ => None,
@@ -1481,10 +1429,7 @@ fn measure_verdict(runtime: &Runtime, measurement: &Value, verdict: &Value, note
         return refusal(Refusal::StateUnavailable);
     };
     summarised(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-        || {
-            let mut measuring = made();
-            runtime.complete_measurement(&mut measuring, which, chosen, code.as_str())
-        },
+        || runtime.complete_measure(made(), which, chosen, code.as_str()),
     )))
 }
 

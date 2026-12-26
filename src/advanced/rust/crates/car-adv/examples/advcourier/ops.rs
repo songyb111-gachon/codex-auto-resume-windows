@@ -111,7 +111,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                 .map_or(Value::Null, |event| Value::from(event.as_str())))
         }
         "push.picked" => {
-            let event = push::events()
+            let event = car_adv::control::courier::events()
                 .into_iter()
                 .find(|each| Some(each.as_str()) == arg(args, 1).ok().and_then(|v| text(v).ok()))
                 .ok_or_else(bad)?;
@@ -121,7 +121,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             (
                 "events",
                 Value::Array(
-                    push::events()
+                    car_adv::control::courier::events()
                         .iter()
                         .map(|e| Value::from(e.as_str()))
                         .collect(),

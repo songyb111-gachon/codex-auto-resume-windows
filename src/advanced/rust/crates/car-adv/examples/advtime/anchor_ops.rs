@@ -389,7 +389,7 @@ fn view(case: &Map) -> Value {
             )
             .ok()
     };
-    let found = anchor::view(armed, &stamped, now);
+    let found = car_adv::surfaces::anchor_view::view(armed, &stamped, now);
     made.close();
     found
 }

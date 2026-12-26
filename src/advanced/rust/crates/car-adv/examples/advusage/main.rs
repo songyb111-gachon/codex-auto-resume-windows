@@ -208,7 +208,7 @@ fn pure(
             let row = (!matches!(row, Value::Null)).then(|| row_of(&row));
             Value::Bool(resetwatch::due(&row_of(&arg(0)), row.as_ref())?)
         }
-        "usage.percent" => usage::percent(
+        "usage.percent" => car_adv::control::meter::percent(
             &row_of(&arg(0)),
             car_store::value::text(&arg(1)).unwrap_or_default(),
             &arg(2),
@@ -217,14 +217,14 @@ fn pure(
         "usage.reached" => {
             let threshold = arg(1);
             let threshold = (!matches!(threshold, Value::Null)).then_some(threshold);
-            Value::Bool(usage::reached(
+            Value::Bool(car_adv::control::meter::reached(
                 &row_of(&arg(0)),
                 threshold.as_ref(),
                 num(&arg(2)),
             )?)
         }
         "usage.acting" => Value::Array(
-            usage::acting(&row_of(&arg(0)))
+            car_adv::control::meter::acting(&row_of(&arg(0)))
                 .into_iter()
                 .map(Value::from)
                 .collect(),

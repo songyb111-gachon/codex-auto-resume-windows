@@ -1,6 +1,11 @@
 //! What the surfaces show of window_anchor.
 
-use super::*;
+use car_machine::json::Value;
+
+use crate::control::kit::small as int_value;
+use crate::vocabulary::OptionKey;
+
+pub const CAPABILITY: &str = "window_anchor";
 
 /// `view(runtime)`: `{"window_anchor": {"started_at", "fixed_at", "retry_until", "stopped_at"}}` while it stands on.
 pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64) -> Value {

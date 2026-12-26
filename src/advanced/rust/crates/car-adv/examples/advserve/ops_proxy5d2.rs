@@ -75,9 +75,10 @@ fn refusing() -> Measuring {
 pub fn with_measuring(base: car_adv::surfaces::World) -> car_adv::surfaces::World {
     car_adv::surfaces::World {
         measuring: Some(Arc::new(|| {
-            STANDING
+            let standing = STANDING
                 .with(|standing| standing.borrow_mut().last_mut().and_then(Option::take))
-                .unwrap_or_else(refusing)
+                .unwrap_or_else(refusing);
+            Box::new(standing) as car_adv::control::context::Made
         })),
         ..base
     }
@@ -457,7 +458,8 @@ mod tests {
     #[test]
     fn a_standing_measuring_is_taken_once() {
         let world = with_measuring(car_adv::surfaces::World::bare());
-        let made = world.measuring.expect("the bridge's measuring");
+        let hand = world.measuring.expect("the bridge's measuring");
+        let made = || hand().downcast::<Measuring>().expect("a Measuring");
         let given = Measuring {
             evidence_dir: Some(std::path::PathBuf::from("given")),
             ..Measuring::default()

@@ -9,6 +9,7 @@
 //! What the reference lets out of `render` is kept: a catalog that is not UTF-8 (`UnicodeDecodeError`), `int(used)` of an
 //! infinity (`OverflowError`) and a missing reset sentence (`TypeError`, `str + None`) are raised, not answered None.
 
+use crate::control::meter::{is_int, lookup, num_eq};
 use car_machine::json::Value;
 use car_machine::localclock::LocalClock;
 
@@ -37,10 +38,6 @@ pub const RESET_KEYS: [(i64, &str); 2] = [
     (WEEKLY, "continue.wrap_up.resets_on"),
 ];
 pub const DATE_KEY: &str = "continue.wrap_up.date";
-/// A switch's two values, as every on/off choice of these capabilities stores it.
-pub const ON: i64 = 1;
-pub const OFF: i64 = 2;
-pub const SWITCH: [i64; 2] = [ON, OFF];
 
 /// What [`render`] reads beside its arguments: the edition's catalogs and the local clock (`time.localtime`).
 pub struct Words<'a> {
@@ -50,29 +47,6 @@ pub struct Words<'a> {
 
 /// What the reference raises out of `render` (the exception's class).
 pub type Raise = &'static str;
-
-/// `value == number` as Python compares a JSON value with an int (`True == 1`, `300.0 == 300`).
-pub fn num_eq(value: &Value, number: i64) -> bool {
-    match value {
-        Value::Bool(flag) => i64::from(*flag) == number,
-        Value::Int(int) => int.as_i64() == Some(number),
-        Value::Float(x) => *x == number as f64,
-        _ => false,
-    }
-}
-
-/// A dict keyed by ints, looked up as Python looks up `value` (by equal hash: `1`, `1.0` and `True` are one key).
-pub fn lookup(table: &[(i64, &'static str)], value: &Value) -> Option<&'static str> {
-    table
-        .iter()
-        .find(|(number, _)| num_eq(value, *number))
-        .map(|(_, found)| *found)
-}
-
-/// `type(value) is int`: an int, never a bool.
-pub fn is_int(value: &Value) -> bool {
-    matches!(value, Value::Int(_))
-}
 
 /// Why a Custom wording is refused: one closed word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

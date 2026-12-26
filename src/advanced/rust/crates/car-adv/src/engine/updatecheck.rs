@@ -29,7 +29,7 @@ use crate::vocabulary::OptionKey;
 mod versions;
 pub use versions::*;
 
-pub const CAPABILITY: &str = "idle_update_check";
+pub const CAPABILITY: &str = crate::surfaces::UPDATE_CHECK;
 pub const WEEK: i64 = 7 * 86400;
 pub const CHECK_SECONDS: f64 = 120.0;
 pub const LOOK_EVERY: f64 = 60.0;

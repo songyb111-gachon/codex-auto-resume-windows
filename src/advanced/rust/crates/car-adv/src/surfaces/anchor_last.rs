@@ -1,5 +1,5 @@
 //! v0.6.27-beta.8 (Discussion #76, seat logs76): window_anchor's last start in the status - when it started, how its
-//! request ended and the tokens Codex reported for that turn - beside the tag's view (`engine::anchor::view`), under a key
+//! request ended and the tokens Codex reported for that turn - beside the tag's view ([`anchor_view`]), under a key
 //! of its own so the view stays the tag's, key for key.
 
 use super::*;
@@ -47,12 +47,12 @@ pub fn anchor_last_of(
 
 /// [`anchor_last_of`] over the runtime's stamps and journal. A stamp that cannot be read is no start; a journal that
 /// cannot be read is no end.
-fn anchor_last(runtime: &Runtime) -> Option<Value> {
+fn anchor_last(runtime: &dyn Live) -> Option<Value> {
     use crate::vocabulary::OptionKey;
-    let capability = text(engine::anchor::CAPABILITY);
+    let capability = text(anchor_view::CAPABILITY);
     let stamped = |key: OptionKey| {
         runtime
-            .state
+            .state()
             .stamped(&capability, &text(key.as_str()))
             .unwrap_or(Value::Null)
     };
@@ -64,7 +64,7 @@ fn anchor_last(runtime: &Runtime) -> Option<Value> {
     let mut ends = Vec::new();
     for code in ANCHOR_ENDS {
         for at in runtime
-            .state
+            .state()
             .journal_times(&capability, &text(code), &since)
             .unwrap_or_default()
         {
@@ -83,13 +83,13 @@ fn anchor_last(runtime: &Runtime) -> Option<Value> {
 
 /// The anchor's part of `status`: the tag's view, then its last start ([`ANCHOR_LAST`]) while it stands on.
 pub(super) fn anchor_shown(
-    runtime: &Runtime,
+    runtime: &dyn Live,
     anchored: bool,
     stamped: &dyn Fn(crate::vocabulary::OptionKey) -> Option<Value>,
     now: f64,
 ) -> Map {
     let mut shown = Map::new();
-    if let Value::Object(found) = engine::anchor::view(anchored, stamped, now) {
+    if let Value::Object(found) = anchor_view::view(anchored, stamped, now) {
         shown.extend(found);
     }
     if anchored && let Some(last) = anchor_last(runtime) {

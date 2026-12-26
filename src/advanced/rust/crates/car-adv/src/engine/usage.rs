@@ -26,10 +26,14 @@ use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 use super::continued::{answer_key, handed};
 use super::credits::Opener;
 use super::resetwatch::{Family, Row, num};
-use super::wrapwords::{self, Ask, Words, num_eq};
+use super::wrapwords::{self, Ask, Words};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
+use crate::control::meter::{
+    CLOSE_AFTER, METER, ON, PAUSE, STAGE_OPTIONS, WRAP_UP, acting, num_eq, option, percent,
+    reached, stage_key,
+};
 use crate::control::meter::{FIVE_HOUR, WEEKLY, WINDOWS};
 use crate::state::scoped::Scoped;
 use crate::statement::Catalogs;
@@ -356,9 +360,6 @@ impl World {
 
 // ------------------------------------------------------------------ the module's words and numbers
 
-pub const METER: &str = "usage_meter";
-pub const WRAP_UP: &str = "usage_wrap_up";
-pub const PAUSE: &str = "usage_pause";
 pub const ANALYTICS: &str = "usage_analytics";
 pub const EVERY_CONVERSATION: &str = "every_conversation";
 pub const POLL_CHOICES: [i64; 7] = [5, 10, 15, 20, 30, 45, 60];
@@ -375,33 +376,14 @@ pub const STOP_WORDS_OPTIONS: [(i64, &str); 2] = [
     (WEEKLY, "stop_words_weekly"),
 ];
 pub const AFTER_RESET_KEY: &str = "continue.after_reset";
-pub const WINDOW_OPTIONS: [(i64, &str); 2] =
-    [(FIVE_HOUR, "window_five_hour"), (WEEKLY, "window_weekly")];
 pub const CUSTOM_WORDINGS: [(i64, &str); 2] = [
     (FIVE_HOUR, "wrap_custom_five_hour"),
     (WEEKLY, "wrap_custom_weekly"),
 ];
-pub const STAGE_OPTIONS: [(&str, [(i64, &str); 2]); 3] = [
-    (
-        METER,
-        [(FIVE_HOUR, "warn_five_hour"), (WEEKLY, "warn_weekly")],
-    ),
-    (
-        WRAP_UP,
-        [(FIVE_HOUR, "wrap_five_hour"), (WEEKLY, "wrap_weekly")],
-    ),
-    (
-        PAUSE,
-        [(FIVE_HOUR, "pause_five_hour"), (WEEKLY, "pause_weekly")],
-    ),
-];
 /// A reading older than this is not acted on by the wrap-up: two of the longest spacings.
 pub const FRESH: f64 = 2.0 * 60.0 * 60.0;
-pub const CLOSE_AFTER: f64 = 60.0;
-pub const NOTICE_FOR: f64 = 900.0;
 pub const LOOK_EVERY: f64 = 60.0;
 pub const CREDIT_RESET: [&str; 2] = ["reset", "already_redeemed"];
-pub const ON: i64 = wrapwords::ON;
 pub const AUTO_SWITCH: &str = "account_auto_switch";
 pub const ACCOUNT_SWITCH: &str = "account_switch";
 pub const CHANGE_STAMPS: [(&str, &str, i64); 2] = [
@@ -415,41 +397,10 @@ pub const SKIPS: [&str; 3] = [SKIP_CLOSED, SKIP_UNMATCHED, SKIP_NO_ENGINE];
 /// v0.6.26 final: after a look that did not read, the next look waits this long.
 pub const SKIP_WAIT: f64 = 60.0;
 
-fn stage_key(capability: &str, minutes: &Value) -> Option<&'static str> {
-    STAGE_OPTIONS
-        .iter()
-        .find(|(name, _)| *name == capability)
-        .and_then(|(_, keys)| wrapwords::lookup(keys, minutes))
-}
-
-fn option<'a>(options: &'a Map, key: &str) -> Option<&'a Value> {
-    options.get(key)
-}
-
 fn option_or(options: &Map, key: &str, default: i64) -> Value {
     option(options, key)
         .cloned()
         .unwrap_or_else(|| Value::from(default))
-}
-
-/// `percent(options, capability, minutes)`: the percentage a capability's stage acts at for a window, or None.
-pub fn percent(options: &Map, capability: &str, minutes: &Value) -> Option<Value> {
-    let value = option(options, stage_key(capability, minutes)?)?;
-    wrapwords::is_int(value).then(|| value.clone())
-}
-
-/// `reached(row, threshold, now)`: at or over `threshold` with its reset still ahead (and known).
-pub fn reached(row: &Row, threshold: Option<&Value>, now: f64) -> Result<bool, Raised> {
-    let Some(threshold) = threshold else {
-        return Ok(false);
-    };
-    if !car_machine::pyval::less_or_equal(threshold, cell(row, "used_percent"))
-        .map_err(|_| Raised::new("TypeError"))?
-    {
-        return Ok(false);
-    }
-    let reset = cell(row, "reset_at");
-    Ok(wrapwords::is_int(reset) && now < num(reset)? + CLOSE_AFTER)
 }
 
 /// `minutes in WINDOWS`.
@@ -613,20 +564,11 @@ pub fn reset_since(
         return Ok(now - num(created_at)? >= length);
     };
     let reset = cell(first, "reset_at");
-    if !wrapwords::is_int(reset) {
+    if !crate::control::meter::is_int(reset) {
         return Ok(false);
     }
     let reset = num(reset)?;
     Ok(now >= reset + CLOSE_AFTER || reset - length > num(created_at)?)
-}
-
-/// `acting(options)`: the windows a person lets a capability act on, from its own options - both by default.
-pub fn acting(options: &Map) -> Vec<i64> {
-    WINDOW_OPTIONS
-        .iter()
-        .filter(|(_, key)| option(options, key).is_none_or(|value| num_eq(value, ON)))
-        .map(|(minutes, _)| *minutes)
-        .collect()
 }
 
 /// `_acting(scoped)`: every window where its choices cannot be read.
@@ -673,7 +615,7 @@ pub fn order_problem(
     for minutes in windows_ {
         let at = Value::from(*minutes);
         let key = |capability: &str| stage_key(capability, &at).unwrap_or_default();
-        let words_key = wrapwords::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default();
+        let words_key = crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default();
         let warn = of(values, METER, key(METER))
             .cloned()
             .unwrap_or_else(|| Value::from(DEFAULT_WARN));
@@ -734,7 +676,7 @@ pub fn previews(
         let live = match row {
             Some(row) => {
                 let reset = cell(row, "reset_at");
-                wrapwords::is_int(reset) && num(reset)? > now
+                crate::control::meter::is_int(reset) && num(reset)? > now
             }
             None => false,
         };
@@ -753,12 +695,12 @@ pub fn previews(
         let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
         let stop_at = option_or(
             &options,
-            wrapwords::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default(),
+            crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default(),
             DEFAULT_STOP_WORDS,
         );
         let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
         let custom_words = custom
-            .get(wrapwords::lookup(&CUSTOM_WORDINGS, &at).unwrap_or_default())
+            .get(crate::control::meter::lookup(&CUSTOM_WORDINGS, &at).unwrap_or_default())
             .cloned()
             .unwrap_or(Value::Null);
         let words = wrapwords::render(
@@ -1218,10 +1160,11 @@ impl UsageWrapUp {
         for row in due {
             let minutes = cell(&row, "minutes").clone();
             let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
-            let stop_key = wrapwords::lookup(&STOP_WORDS_OPTIONS, &minutes).unwrap_or_default();
+            let stop_key =
+                crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &minutes).unwrap_or_default();
             let stop_at = option_or(&options, stop_key, DEFAULT_STOP_WORDS);
             let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
-            let custom_words = wrapwords::lookup(&CUSTOM_WORDINGS, &minutes)
+            let custom_words = crate::control::meter::lookup(&CUSTOM_WORDINGS, &minutes)
                 .and_then(|key| custom.get(key).cloned())
                 .unwrap_or(Value::Null);
             let words = wrapwords::render(
@@ -1470,7 +1413,7 @@ pub fn after_wrap_up(
     made_for: &Value,
     latest: &Value,
 ) -> Option<bool> {
-    if !wrapwords::is_int(made_for) || !wrapwords::is_int(latest) {
+    if !crate::control::meter::is_int(made_for) || !crate::control::meter::is_int(latest) {
         return None;
     }
     match car_machine::pyval::order(latest, made_for).ok().flatten()? {

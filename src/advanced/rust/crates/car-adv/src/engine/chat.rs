@@ -104,12 +104,13 @@ pub fn handed(row: &Value) -> Result<Option<Value>, &'static str> {
 pub fn paused_by_stop(row: &Value, stops: &[Value]) -> Result<bool, &'static str> {
     use car_machine::pyval;
     for stop in stops {
-        if !pyval::is(pyval::get(stop, "capability")?, crate::engine::usage::PAUSE)
-            || !pyval::is(
-                pyval::get(stop, "kind")?,
-                ContinuationKind::AfterReset.as_str(),
-            )
-        {
+        if !pyval::is(
+            pyval::get(stop, "capability")?,
+            crate::control::meter::PAUSE,
+        ) || !pyval::is(
+            pyval::get(stop, "kind")?,
+            ContinuationKind::AfterReset.as_str(),
+        ) {
             continue;
         }
         if !pyval::eq(pyval::get(stop, "thread_id")?, item(row, "thread_id")?) {

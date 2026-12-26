@@ -434,7 +434,7 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         // seat proxy4a2: `usage.acting(options)`; `options.get` of what is not a dict raises AttributeError
         "proxy4a.usage.acting" => match nth(args, 0) {
             Value::Object(options) => Ok(Value::Array(
-                car_adv::engine::usage::acting(&options)
+                car_adv::control::meter::acting(&options)
                     .into_iter()
                     .map(|minutes| Value::Int(minutes.into()))
                     .collect(),

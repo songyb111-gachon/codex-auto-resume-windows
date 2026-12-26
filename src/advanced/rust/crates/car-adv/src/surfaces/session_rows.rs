@@ -64,7 +64,7 @@ pub(super) const LISTED: &[&str] = &[
 ];
 
 pub(super) fn add(
-    runtime: &Runtime,
+    runtime: &dyn Live,
     listed: &[Map],
     shown: &mut Map,
     kinds_wanted: bool,
@@ -122,7 +122,7 @@ pub(super) fn add(
         } else if background
             && (is(&state, "waiting_for_app") || is(&error, "notLoaded"))
             && (host
-                || crate::runtime::agent_host::requires_vscode(source.home().as_ref(), &thread)
+                || crate::codex::home::requires_vscode(source.home().as_ref(), &thread)
                     == Some(true))
         {
             needed.push(id);
