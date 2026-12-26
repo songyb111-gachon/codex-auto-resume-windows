@@ -11,6 +11,8 @@ fn shared(name: &str) -> (std::path::PathBuf, Arc<Shared>) {
     let home = std::env::temp_dir().join(format!("car-v0629-r9-{name}-{}", std::process::id()));
     let root = car_adv::product::project_root();
     let paths = car_adv::product::hook::paths_of(home.to_str().unwrap(), &root).expect("paths");
+    // As the product spells it: TEMP may be an 8.3 alias (RUNNER~1).
+    let home = std::path::PathBuf::from(paths.home.as_str());
     let options = car_adv::product::options(&paths, &root);
     (home, Shared::new(paths, options))
 }
