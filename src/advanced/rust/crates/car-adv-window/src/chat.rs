@@ -77,7 +77,10 @@ pub struct Chat {
     pub approved: Option<Map>,
     pub pending: Option<Key>,
     revision: u64,
-    click: String,
+    /// What the page as it stands says of the snapshot.
+    pub seen: Vec<String>,
+    /// The last read of the conversation got no answer.
+    missed: bool,
 }
 impl Chat {
     pub fn update_saying(&self) {
@@ -141,7 +144,6 @@ impl Chat {
     }
     fn begin(&mut self, d: &Data, out: &mut Vec<Effect>) {
         self.revision = d.snapshot_revision;
-        self.click = notice(d).into();
         self.warm.refresh(out);
         if armed(&self.warm.c) {
             if let Some(id) = self.asked.take() {
@@ -154,6 +156,9 @@ impl Chat {
         if armed(&self.warm.c) {
             if let Some(id) = self.asked.take() {
                 self.select(id, out)
+            }
+            if self.missed && self.view.is_none() {
+                self.read(out)
             }
         } else {
             self.approved = None;
@@ -169,8 +174,7 @@ impl Chat {
     fn tick(&mut self, d: &Data, out: &mut Vec<Effect>) {
         if self.revision != d.snapshot_revision {
             self.revision = d.snapshot_revision;
-            if self.click != notice(d) {
-                self.click = notice(d).into();
+            if self.seen != crate::seen::chat(&self.shared.borrow().names, d) {
                 out.push(Effect::Rebuild)
             }
             if d.page == "chat" {
@@ -249,10 +253,12 @@ impl Chat {
                 if self.thread.as_ref() != Some(&previous) {
                     return self.read(out);
                 }
-                if !armed(&self.warm.c) {
+                // Off, it is nobody's. While the features cannot be read it is kept, as what is on the page is.
+                if !armed(&self.warm.c) && !self.warm.c.list.is_empty() {
                     return;
                 }
                 let r = result(a);
+                self.missed = r.is_empty();
                 if !r.is_empty() || self.view.is_none() {
                     let next = yes(&r, "done").then_some(r);
                     if next != self.view {

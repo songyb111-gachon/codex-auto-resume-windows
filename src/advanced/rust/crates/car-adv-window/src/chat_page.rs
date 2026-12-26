@@ -15,6 +15,7 @@ use car_ui::{
     controls::Input,
     edit::Kind as Edit,
     layout::{Edges, Kind, Style},
+    list::providers::Part,
     render_job::{Answers, Json, window::Frame},
     theme::Token,
     tree::NodeId,
@@ -212,6 +213,9 @@ impl Chat {
     }
 }
 impl Page for Chat {
+    fn hidden(&mut self) {
+        self.warm.fields.leave()
+    }
     fn build(&mut self, v: &mut View<'_>) {
         if let Some(s) = lists::shared(v) {
             self.shared = s.clone();
@@ -237,6 +241,8 @@ impl Page for Chat {
         self.warm.fields.reset();
         self.down = None;
         self.controls(v, notice(v.data));
+        self.warm.fields.reopen(v);
+        self.seen = crate::seen::chat(&self.shared.borrow().names, v.data);
     }
     fn update(&mut self, v: &mut View<'_>) {
         self.warm.sync_fields(v);
@@ -252,8 +258,17 @@ impl Page for Chat {
             if armed(&self.warm.c) && self.view.is_some() && self.pending.is_none() {
                 self.warm.edit_access("chat.words", a, v);
             }
-        } else {
-            self.receive(m, v.data, out)
+            return;
+        }
+        let (slot, act, item) = match m {
+            Message::Access(k, a) if crate::open_list::is(v, k) => (k, a, None),
+            Message::Virtual(k, a, Part::Choice(i)) => (k, a, Some(i)),
+            m => return self.receive(m, v.data, out),
+        };
+        if !v.data.busy.waiting()
+            && let Some((i, _)) = self.warm.fields.list_access(slot, act, item, v)
+        {
+            self.pick(slot, i, v.data, out)
         }
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
@@ -266,7 +281,7 @@ impl Page for Chat {
         v: &mut View<'_>,
         out: &mut Vec<Effect>,
     ) -> bool {
-        let layer = &self.warm.fields.layer;
+        let layer = self.warm.fields.layer.clone();
         let id = layer
             .open()
             .or(self.down)
@@ -294,6 +309,7 @@ impl Page for Chat {
                 out.push(Effect::Focus(slot))
             }
             let (used, pick) = layer.feed(v.tree, id, v.room, v.clock, e, i);
+            self.warm.fields.note_list(v, slot, id);
             if let Some(i) = pick {
                 self.pick(slot, i, v.data, out)
             }

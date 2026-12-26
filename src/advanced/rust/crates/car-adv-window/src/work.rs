@@ -136,13 +136,15 @@ impl Features {
             return;
         };
         let panel = card(v, p, c.w("keep.title"));
-        let mut rows = maps(m, "rows")
+        let rows: Vec<_> = maps(m, "rows")
             .filter(|r| get(r, "state") == "on")
-            .peekable();
-        if rows.peek().is_none() {
+            .collect();
+        if rows.is_empty() {
             line(v, panel, c.w("keep.none"), Token::Secondary)
         }
-        for (i, r) in rows.enumerate() {
+        let ids = rows.iter().map(|r| get(r, "thread_id").to_owned());
+        let seats = c.seats("keep.stop.", ids);
+        for (r, i) in rows.into_iter().zip(seats) {
             let s = c
                 .fill("keep.line", "conversation", self.name_for(r))
                 .replace("{used}", &c.embed(int(r, "used")))

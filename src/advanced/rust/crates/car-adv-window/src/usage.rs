@@ -1,7 +1,7 @@
 use crate::{
     frame::*,
     input,
-    keep_on::button,
+    keep_on::row_button,
     model::*,
     options::{named, numeric},
     page::Features,
@@ -79,7 +79,7 @@ impl Features {
             );
             let id = put(v, p, Style::default().least(0., 72.), e);
             named(v, key, id);
-            button(v, p, save, &c.w("wording.save"), true);
+            row_button(v, p, save, &c.w("wording.save"), true, &label);
         }
     }
     pub fn save_words(&mut self, k: Key, out: &mut Vec<Effect>) {

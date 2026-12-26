@@ -65,9 +65,7 @@ pub fn picture(head: &[u8]) -> bool {
         || (head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP"))
 }
 pub fn mb(bytes: f64) -> String {
-    format!("{:.1}", bytes / 1048576.)
-        .trim_end_matches(".0")
-        .into()
+    crate::figures::Numbers::user().megabytes(bytes)
 }
 impl Draft {
     pub fn new(c: &Catalog, prompts: &Map, mut names: Choices, edit: Option<&Map>) -> Option<Self> {

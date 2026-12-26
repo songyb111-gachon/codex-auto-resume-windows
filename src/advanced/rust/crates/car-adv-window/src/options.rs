@@ -27,6 +27,9 @@ pub struct Fields {
     pub focus: Option<Id>,
     down: Option<Id>,
     pub hourly: Option<(i32, f64)>,
+    pub open: crate::open_list::Open,
+    /// The control the keyboard was on, to know it when it went with its row.
+    at: Option<Key>,
 }
 pub fn named(v: &mut View<'_>, k: Key, id: Id) {
     v.nodes.name(k, id);
@@ -75,6 +78,11 @@ impl Fields {
     }
     pub fn value(&self, key: Key) -> &str {
         self.edits.get(key).map_or("", TextField::value)
+    }
+    /// The page is left, or shows another feature: nothing of it is open or has the keyboard.
+    pub fn leave(&mut self) {
+        self.close_list();
+        self.at = None
     }
     pub fn reset(&mut self) {
         self.layer.clear();
@@ -277,6 +285,18 @@ impl Features {
         };
         self.act("advanced-option", c.option(key, n), out)
     }
+    pub fn picked_from(&mut self, slot: Key, index: usize, value: &str, out: &mut Vec<Effect>) {
+        if slot == "api.host" {
+            self.remote_pick(value)
+        }
+        if slot == "courier.port" {
+            self.courier.port587 = index == 1;
+        }
+        self.draft.pick(slot, index);
+        self.pick_rule(slot, index, value);
+        self.choose(slot, Some(value), out);
+        out.push(Effect::Rebuild);
+    }
     pub fn hourly(&mut self, now: f64, out: &mut Vec<Effect>) {
         if let Some((n, at)) = self.fields.hourly
             && due(now, at, 0.7)
@@ -299,6 +319,14 @@ impl Features {
             return;
         }
         let Some(id) = v.nodes.id(key) else { return };
+        if let Act::Write(s) = &act
+            && let Ok(n) = s.trim().parse::<f64>()
+        {
+            v.tree.change::<Number>(id, |number| {
+                self.set_hourly(n, v.data.now);
+                number.set(self.fields.hourly?.0.into())
+            });
+        }
         v.tree.change::<Editor>(id, |e| {
             let write = matches!(act, Act::Write(_));
             if !e.perform(act).unwrap_or(false) {
@@ -310,10 +338,16 @@ impl Features {
             Some(Change::Look)
         });
     }
+    fn set_hourly(&mut self, n: f64, now: f64) {
+        if n.is_finite() {
+            let n = (n.round() as i32).clamp(1, self.c.max_hourly());
+            self.fields.hourly = Some((n, now + 0.7))
+        }
+    }
     pub fn access(&mut self, k: Key, act: Act, now: f64, out: &mut Vec<Effect>) {
         match act {
             Act::Set(n) if k == "hourly" => {
-                self.fields.hourly = Some(((n as i32).clamp(1, self.c.max_hourly()), now + 0.7));
+                self.set_hourly(n, now);
                 out.push(Effect::Rebuild)
             }
             Act::Press | Act::Toggle | Act::Choose => {
@@ -333,6 +367,20 @@ impl Features {
         }
     }
     pub fn sync_fields(&mut self, v: &mut View<'_>) {
+        self.fields.place_list(v);
+        // The row the keyboard was on is gone with its button: the feature list has it, not the page's tab.
+        // While the page is being built nothing has the keyboard yet.
+        if self.fields.focus.is_none()
+            && v.nodes.focused.is_some()
+            && let Some(at) = self.fields.at
+            && v.nodes.id(at).is_none_or(|id| !v.nodes.stops.contains(&id))
+            && let Some(id) = v.nodes.id(LIST)
+        {
+            v.nodes.focused = Some(id)
+        }
+        if v.nodes.focused.is_some() {
+            self.fields.at = v.nodes.focused.and_then(|id| v.nodes.key(id))
+        }
         if self.fields.focus == v.nodes.focused {
             return;
         }
@@ -441,22 +489,14 @@ impl Features {
                 .fields
                 .layer
                 .feed(v.tree, id, v.room, v.clock, e, input);
+            self.fields.note_list(v, slot, id);
             if let Some(index) = pick
                 && let Some(value) = v
                     .tree
                     .get::<dropdown::Field>(id)
                     .and_then(|f| f.value_at(index))
             {
-                if slot == "api.host" {
-                    self.remote_pick(value)
-                }
-                if slot == "courier.port" {
-                    self.courier.port587 = index == 1;
-                }
-                self.draft.pick(slot, index);
-                self.pick_rule(slot, index, value);
-                self.choose(slot, Some(value), out);
-                out.push(Effect::Rebuild);
+                self.picked_from(slot, index, value, out)
             }
             return used;
         }
