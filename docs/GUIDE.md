@@ -994,15 +994,13 @@ Rust - the core in `src/rust/`, and the advanced edition's in `src/advanced/rust
 the settings window and the setup window in `src/gui/`. Its programs are not run from the checkout: the core
 finds its data where an installation puts it, `app\bin\` beside `app\src\codex_auto_resume\`, so what
 you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `src/rust/rust-toolchain.toml`,
-with the Visual Studio C++ build tools for its `x86_64-pc-windows-msvc` target; the C# compiler that comes
-with Windows' .NET Framework; and Python for the build scripts (CI uses 3.14.10). From Git Bash, as CI
+with the Visual Studio C++ build tools for its `x86_64-pc-windows-msvc` target, and Python for the build scripts (CI uses 3.14.10). From Git Bash, as CI
 builds the standard edition:
 
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
 python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 

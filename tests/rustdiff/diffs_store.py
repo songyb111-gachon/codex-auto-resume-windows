@@ -1,7 +1,7 @@
 """The state store's diffs (seat S1.2, car-store): each runs the same calls through the reference tag's store
 (reference.py) and through car-store (`car-harness serve`, core.py) and holds the answers and the files equal.
 
-* SeamVocabularyDiff - the closed lists car-store's seam still carries (src/rust/crates/car-store/src/seam/vocab.rs: the
+* SeamVocabularyDiff - the closed lists car-store's seam answers with (src/rust/crates/car-policy/src/classify/vocab_gen.rs: the
   policy's) against the reference's own sets, member for member and, where order means something, in order. The
   lists car-machine holds are car-machine's, held to the reference by diffs_leaves_machine.py.
 * FreshStateDiff - a fresh state, and a fresh state opened by the watcher (the mark written): equal dumps.

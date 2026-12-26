@@ -227,23 +227,20 @@ cannot be reproduced.
 ```bash
 (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
 (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1
-powershell -ExecutionPolicy Bypass -File scripts/build/make_gui.ps1 -Edition advanced
 python scripts/build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
 python scripts/build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
 python scripts/build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
-This is the release workflow's order from v0.6.27. The first two build the Rust core of each
-edition: `codex-auto-resume.exe`, `codex-auto-resume-setup.exe` and `car_core.dll` from each
-workspace, and from the standard one car-legacy (`python.exe` and `pythonw.exe`, the stand-ins
+This is the release workflow's order from v0.6.29. The first two build every program of each
+edition: `codex-auto-resume.exe`, `codex-auto-resume-setup.exe`, `car_core.dll` and the Dashboard
+from each workspace, and from the standard one the watcher host `CodexAutoResume.exe`, car-legacy (`python.exe` and `pythonw.exe`, the stand-ins
 earlier versions' updaters and registrations start), `codex-auto-resume-link.exe` and the MCP
-launcher `codex-auto-resume-mcp.exe`. `make_gui.ps1` builds `CodexAutoResumeSettings.exe` and the
-watcher host `CodexAutoResume.exe`, places the MCP launcher from the standard workspace's build,
-makes the C# programs reproducible (below), and prints the compiler it used and each executable's
-SHA-256; it needs `python` on `PATH` for that step. `make_release.py --rust` hands the rest of its
+launcher `codex-auto-resume-mcp.exe`. Up to v0.6.28 the Dashboard and the watcher host were C#
+programs, which `scripts/build/make_gui.ps1` built between the two steps; it is still what draws the
+pictures' window. `make_release.py --rust` hands the rest of its
 line to `scripts/build/rust_release.py`, which assembles the payload and writes the ZIP and its SHA-256
-into `build/dist/`; with `--setup` comes each edition's setup program,
+into `build/dist/`; with `--setup` comes each edition's setup program, linked by cargo around that ZIP,
 `CodexAutoResume-Setup-v<version>.exe` and `CodexAutoResume-Advanced-Setup-v<version>.exe`, with
 their `.sha256` files. `make_release.py` without `--rust` still builds v0.6.26's Python archive,
 downloading the pinned embeddable Python, but the release workflow no longer runs it.
@@ -315,15 +312,15 @@ bootstrap cannot read says so in its changelog entry, naming those copies
 
 ### Making the build reproducible
 
-The build is designed so that, from a fresh clone, with the same build of the in-box
-compiler, the same Python build and, from v0.6.27, the same Rust toolchain and MSVC linker,
+The build is designed so that, from a fresh clone, with the same Python build, from v0.6.27 the
+same Rust toolchain and MSVC linker, and up to v0.6.28 the same build of the in-box compiler,
 the same source produces the same archive, byte for
 byte, and a rebuild of a tag can be compared with the published digest. How far that has
 been verified is set out below. It applies only to a tag whose source contains
 `normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
 relies on:
 
-- **The executables.** The in-box C# compiler has no `/deterministic` switch, and two builds
+- **The C# executables.** Up to v0.6.28. The in-box C# compiler has no `/deterministic` switch, and two builds
   of the same source differ, as measured, in exactly two fields: the COFF header's timestamp and the
   module's random MVID. `scripts/build/normalize_pe.py` sets the first to a constant and the second
   to a GUID derived from the module's own content, as Roslyn's `/deterministic` does for the
@@ -364,7 +361,7 @@ How far that has been verified: two local builds, and a build from a separate cl
 produced identical executables; the archive writer reproduced a published archive byte
 for byte from its entries with the same zlib (1.3.1). Whether GitHub's runner produces the
 same bytes as a local build has not been verified. It depends on the build of the in-box
-compiler, which is why `make_gui.ps1` prints it, and on the Python that writes the archive.
+compiler up to v0.6.28, which is why `make_gui.ps1` prints it, and on the Python that writes the archive.
 
 ### Rebuilding a tag and comparing digests
 
