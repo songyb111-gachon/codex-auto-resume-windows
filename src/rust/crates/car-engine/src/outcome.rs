@@ -243,21 +243,22 @@ impl Engine {
     // --------------------------------------------------------------- attempt
     /// A reset later than the record's own that a reading of an exhausted limit names, to be written into the record as
     /// it is read (standard A12, FLOW-6). Where one exhausted window names no reset the reading as a whole names none, but
-    /// nothing comes back before the latest that another does. That is for a usage limit that came with a reset: one that
-    /// came with none is given its week, and any other kind waits on usage beside its own schedule, which a reset of the
-    /// record's would hold back.
+    /// nothing comes back before the latest that another does, even when this is the first known reset.
     pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Py<Row> {
         let known = get(row, "reset_at");
         if !matches!(field(limits, "available")?, Value::Bool(false))
             || text_of(row, "category") != Some(USAGE_LIMIT)
-            || !truthy(known)
         {
             return Ok(Row::new());
         }
         let mut latest = known;
         let whole = field(limits, "reset_at")?;
         if truthy(whole) {
-            latest = pyval::max(&[latest, whole])?;
+            latest = if truthy(known) {
+                pyval::max(&[known, whole])?
+            } else {
+                whole
+            };
         } else if let Value::Object(limits) = limits
             && let Value::Array(windows) = get(limits, "windows")
         {
@@ -265,7 +266,11 @@ impl Engine {
                 let reset = field(window, "reset_at")?;
                 if truthy(reset) && !pyval::less(field(window, "used_percent")?, &Value::from(100))?
                 {
-                    latest = pyval::max(&[latest, reset])?;
+                    latest = if truthy(latest) {
+                        pyval::max(&[latest, reset])?
+                    } else {
+                        reset
+                    };
                 }
             }
         }

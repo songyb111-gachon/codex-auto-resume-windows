@@ -54,6 +54,7 @@ impl Engine {
 
     /// `engine._usage_cache = (at, reading)`: what a scenario puts there (tests/test_power.py, through the engine proxy).
     pub fn set_usage_cache(&mut self, cached: Option<(f64, Value)>) {
+        self.usage_since = (self.monotonic)();
         self.usage_cache = cached;
     }
 
@@ -86,12 +87,15 @@ impl Engine {
     /// `usage()`: the backend's usage reading, reused for 30 seconds (C9). v0.6.18: a clock set back ends a reading.
     pub fn usage(&mut self) -> Py<Value> {
         let now = self.now();
-        let fresh = self
-            .usage_cache
-            .as_ref()
-            .is_some_and(|(at, _)| (0.0..=30.0).contains(&(now - at)));
+        let elapsed = (self.monotonic)();
+        let fresh = (0.0..=30.0).contains(&(elapsed - self.usage_since))
+            && self
+                .usage_cache
+                .as_ref()
+                .is_some_and(|(at, _)| (0.0..=30.0).contains(&(now - at)));
         if !fresh {
             let read = self.backend.usage()?;
+            self.usage_since = elapsed;
             self.usage_cache = Some((now, read));
         }
         Ok(self
@@ -142,15 +146,17 @@ impl Engine {
             return Ok(Asked::Same);
         }
         let asked_at = py::arithmetic(&asked).unwrap_or(0.0);
+        // Never consume another click in the end-of-tick sweep, even if the
+        // clock gave it exactly the same time as the one served here.
+        self.usage_unwritten.insert(key.to_owned());
         if self.store.usage_check_done(key, asked_at, now) {
             return Ok(Asked::Same);
         }
         if let Some(why) = self.not_served(rec.row(), now, quiet_until, Some(vector), &asked)? {
-            let said = self.store.usage_not_checked(key, now, &why);
-            if said.is_err() {
-                self.usage_unwritten.insert(key.to_owned());
-            }
-            return said.map(|()| Asked::Same);
+            return self
+                .store
+                .usage_not_checked(key, now, &why)
+                .map(|()| Asked::Same);
         }
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
         let available = match self.usage() {
@@ -163,9 +169,6 @@ impl Engine {
             _ => "usage_unknown",
         };
         let answered = self.store.usage_answered(key, asked_at, now, read);
-        if answered.is_err() {
-            self.usage_unwritten.insert(key.to_owned());
-        }
         answered.map(|row| Asked::Read(row.map(Rec::from_row)))
     }
 

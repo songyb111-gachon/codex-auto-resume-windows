@@ -268,6 +268,26 @@ pub fn validated_notice(row: Row) -> Result<Row> {
     Ok(row)
 }
 
+/// Two records of the same turn can belong to different folders. Across a role
+/// change compare the default record's own id, even if the ordinal has drifted.
+pub(crate) fn same_home(a: &Row, b: &Row) -> Result<bool> {
+    let (default, extra) = match (text_of(a, "home_key"), text_of(b, "home_key")) {
+        (left, right) if left == right => return Ok(true),
+        (Some(""), _) => (a, b),
+        (_, Some("")) => (b, a),
+        _ => return Ok(false),
+    };
+    let id = car_machine::domain::ids::interruption_id(
+        get(default, "thread_id"),
+        get(default, "turn_id"),
+        get(default, "completed_at"),
+        get(default, "ordinal"),
+        get(extra, "home_key"),
+    )
+    .map_err(crate::machine::raised)?;
+    Ok(text_of(default, "interruption_id") == Some(id.as_str()))
+}
+
 /// `is_usage(row)`.
 pub fn is_usage(row: &Row) -> bool {
     text_of(row, "category") == Some(USAGE_LIMIT)

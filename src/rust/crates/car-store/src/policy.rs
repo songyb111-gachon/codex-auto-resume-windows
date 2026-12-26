@@ -40,6 +40,17 @@ fn thread_tier(connection: &Connection, thread_id: &str) -> Result<Value> {
 }
 
 impl Store {
+    /// Catch a restrictive tier chosen after detection but before the row existed.
+    pub(crate) fn registration_hold(connection: &Connection, row: &mut Row) -> Result<()> {
+        if matches!(get(row, "hold"), Value::Null) {
+            let tier = thread_tier(connection, text_of(row, "thread_id").unwrap_or_default())?;
+            if let Some(hold) = hold_for_tier(&tier) {
+                row.insert(Str::lit("hold"), string(&hold));
+            }
+        }
+        Ok(())
+    }
+
     /// `settings()`: {enabled, armed_at, poll_seconds, observe_only}.
     pub fn settings(&self) -> Result<Row> {
         self.read(read_settings)

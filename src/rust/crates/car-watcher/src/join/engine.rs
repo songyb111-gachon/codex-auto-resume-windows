@@ -39,6 +39,9 @@ impl Driven {
 }
 
 impl crate::waking::Sleeper for Driven {
+    fn watch_wake(&mut self, pending: crate::waking::WakeCheck) {
+        self.0.wake_pending = Box::new(move || pending());
+    }
     fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
         py(self.0.after_sleep(since, slept, woke)).map(|_| ())
     }

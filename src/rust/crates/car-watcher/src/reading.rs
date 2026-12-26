@@ -196,12 +196,18 @@ pub fn engine(
         Some(store) => Box::new(crate::join::store::EngineStore(store, None)),
         None => Box::new(NoStore),
     };
-    Engine::new(
+    let mut engine = Engine::new(
         store,
         Box::new(crate::join::codex::CodexSource(source)),
         Box::new(NoBackend),
         given,
-    )
+    );
+    if home_key.is_empty() {
+        engine.default_home_key =
+            car_policy::settings::homes::key(&*host.os(), &host.codex_home().as_str().into())
+                .unwrap_or_default();
+    }
+    engine
 }
 
 fn py(class: &'static str) -> Fault {

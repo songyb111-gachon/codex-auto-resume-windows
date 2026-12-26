@@ -134,6 +134,52 @@ fn create_interruptions(connection: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Publish only a fully committed state. A concurrent first opener may win
+/// the name, in which case ordinary validation checks its file instead.
+pub(crate) fn create_state(store: &crate::Store) -> Result<()> {
+    use crate::session::{begin, connect, wall_clock};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let failed = |_| Error::store("Cannot open valid auto-resume state");
+    let temp = store.state_dir.join(format!(
+        ".state-{}-{}-{}.tmp",
+        std::process::id(),
+        wall_clock().to_bits(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::File::create_new(&temp).map_err(failed)?;
+    let created = (|| {
+        let db = connect(&temp)?;
+        db.execute_batch(
+            "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL",
+        )?;
+        begin(&db, crate::tx::Begin::Immediate, |db| {
+            create_schema(db)?;
+            write_mark(db)?;
+            Ok(())
+        })?;
+        drop(db);
+        // Serialize the check and rename even for the std-only Links adapter.
+        let lock = store.state_dir.join(".state-new.lock");
+        if store.links.is_name_surrogate(&lock) {
+            return Err(Error::store("State paths must not be symbolic links"));
+        }
+        let _guard = crate::session::publication_lock(&lock).map_err(failed)?;
+        match store.links.publish(&temp, &store.path) {
+            Ok(()) => Ok(()),
+            Err(e)
+                if e.kind() == std::io::ErrorKind::AlreadyExists
+                    && !store.links.is_name_surrogate(&store.path) =>
+            {
+                Ok(())
+            }
+            Err(e) => Err(failed(e)),
+        }
+    })();
+    let _ = std::fs::remove_file(temp);
+    created
+}
+
 /// `_create_schema(connection)`: a fresh state, made the way a migration makes it.
 pub fn create_schema(connection: &Connection) -> Result<()> {
     execute(

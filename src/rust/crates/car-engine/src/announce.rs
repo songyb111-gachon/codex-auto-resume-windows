@@ -316,6 +316,19 @@ impl Engine {
         } else {
             Row::new()
         };
-        self.transition(row, state, reason, Some(delay), None, extra)
+        // A person's postponement is reversible. Its deadline lives in
+        // not_before alone, alongside the original retry or objection window.
+        let postponed = vector
+            .get("schedule")
+            .is_some_and(|gate| gate.1 == POSTPONED)
+            && py::or_zero(get(row, "not_before")) > py::or_zero(get(row, "objection_until"));
+        self.transition(
+            row,
+            state,
+            reason,
+            (!postponed).then_some(delay),
+            None,
+            extra,
+        )
     }
 }

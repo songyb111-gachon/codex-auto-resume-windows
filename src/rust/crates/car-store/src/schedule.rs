@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 use car_machine::json::{Options, Value, to_string};
 use rusqlite::Connection;
+mod requests;
+pub(crate) use requests::Request;
 
 use crate::actions::{Answer, not_waiting};
 use crate::errors::Result;
@@ -49,23 +51,6 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
     bytes
         .is_ascii()
         .then(|| String::from_utf8(bytes).expect("ascii"))
-}
-
-/// Whether the journal has an answer of `interruption_id` to a request of `asked`, by a clock that reads `now`: one from
-/// later than now is from before the clock was put back.
-fn answered_since(
-    connection: &Connection,
-    interruption_id: &str,
-    asked: f64,
-    now: f64,
-) -> rusqlite::Result<bool> {
-    let sql = "SELECT count(*) FROM events WHERE code='usage_checked' AND interruption_id=? AND at > ? AND at <= ?";
-    let given = [
-        string(interruption_id),
-        Value::Float(asked),
-        Value::Float(now),
-    ];
-    Ok(asked > 0.0 && integer(connection, sql, &given)? > 0)
 }
 
 fn usage_request_time(path: &std::path::Path) -> f64 {
@@ -303,13 +288,26 @@ impl Store {
                 }
                 _ => {}
             }
-            let said = float_repr(now)
-                + if source == USAGE_BY_RESCAN {
-                    " rescan"
-                } else {
-                    ""
-                };
-            car_machine::pyfile::write(folder.join(interruption_id), said)
+            let path = folder.join(interruption_id);
+            let _lock = requests::lock(&path)?;
+            let source = if source == USAGE_BY_RESCAN {
+                source
+            } else {
+                USAGE_BY_RETRY
+            };
+            let nonce = requests::unique();
+            let temp = folder.join(format!("{nonce}.tmp"));
+            let mut file = std::fs::File::create_new(&temp)?;
+            let written = std::io::Write::write_all(
+                &mut file,
+                format!("{} {source} {nonce}", float_repr(now)).as_bytes(),
+            );
+            drop(file);
+            let result = written.and_then(|()| car_machine::pyfile::replace(&temp, &path));
+            if result.is_err() {
+                let _ = std::fs::remove_file(temp);
+            }
+            result
         })();
         Ok(written.is_ok())
     }
@@ -386,16 +384,14 @@ impl Store {
     /// although it was answered (the watcher ended, or the file could not be deleted, in between) keeps that answer.
     pub fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Result<()> {
         check_now(now)?;
-        let source = self.usage_check_source(interruption_id);
-        let asked = self.usage_check_asked(interruption_id);
+        let request = self.observed(interruption_id);
+        let source = request.as_ref().map(|request| request.source);
         let index = NOT_CHECKED
             .iter()
             .position(|word| *word == why)
             .unwrap_or(NOT_CHECKED.len() - 1);
-        self.transaction(|connection| {
-            if let Some(row) = self.row(connection, interruption_id)?
-                && !answered_since(connection, interruption_id, asked.unwrap_or(0.0), now)?
-            {
+        self.answer(request.as_ref(), |connection| {
+            if let Some(row) = self.row(connection, interruption_id)? {
                 let state = text_of(&row, "state");
                 event(
                     connection,
@@ -405,7 +401,7 @@ impl Store {
                         record: Some(&row),
                         from_state: state,
                         to_state: state,
-                        flags: 2 | if source.as_deref() == Some(USAGE_BY_RESCAN) {
+                        flags: 2 | if source == Some(USAGE_BY_RESCAN) {
                             USAGE_RESCAN_FLAG
                         } else {
                             0
@@ -416,29 +412,26 @@ impl Store {
                 )?;
             }
             Ok(())
-        })?;
-        self.usage_check_over(interruption_id, asked);
-        Ok(())
+        })
     }
 
-    /// The request of `asked` taken, now that it is answered. One written over it since, by a second click in another
-    /// process, is a request of its own and stands.
-    fn usage_check_over(&self, interruption_id: &str, asked: Option<f64>) {
-        let bits = |at: Option<f64>| at.map(f64::to_bits); // a file that says nan is a request too
-        if bits(self.usage_check_asked(interruption_id)) == bits(asked) {
-            self.usage_check_taken(interruption_id);
+    /// Retain the exact click across the backend call. Clock values may repeat.
+    pub fn usage_check_done(&self, interruption_id: &str, asked: f64, _now: f64) -> Result<bool> {
+        let request = self.standing(interruption_id);
+        if request
+            .as_ref()
+            .is_some_and(|r| r.at.to_bits() != asked.to_bits())
+        {
+            return Ok(true);
         }
-    }
-
-    /// Whether the request of `asked` was answered before - the watcher ended before its file went, or the file could
-    /// not be deleted. It is then taken: one request is one reading.
-    pub fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> Result<bool> {
-        let done =
-            self.read(|connection| Ok(answered_since(connection, interruption_id, asked, now)?))?;
-        if done {
-            self.usage_check_over(interruption_id, Some(asked));
+        if let Some(current) = &request
+            && self.answered(current)?
+        {
+            current.take(self);
+            return Ok(true);
         }
-        Ok(done)
+        self.usage_request_seen.replace(request);
+        Ok(false)
     }
 
     /// Whether a person's Retry now brought the record's next look to `at`.
@@ -461,11 +454,12 @@ impl Store {
         now: f64,
         read: &str,
     ) -> Result<Option<Row>> {
-        let source = self.usage_check_source(interruption_id);
-        let source = source.as_deref().unwrap_or(USAGE_BY_RETRY);
-        let row = self.usage_checked(interruption_id, now, read, source)?;
-        self.usage_check_over(interruption_id, Some(asked));
-        Ok(row)
+        let request = self.observed(interruption_id);
+        let request = request.filter(|r| r.at.to_bits() == asked.to_bits());
+        let source = request
+            .as_ref()
+            .map_or(USAGE_BY_RETRY, |request| request.source);
+        self.record_usage(interruption_id, now, read, source, request.as_ref())
     }
 
     /// The file of a standing request.
@@ -479,6 +473,7 @@ impl Store {
 
     /// `usage_check_taken(interruption_id)`: the request taken; who asked it, or None.
     pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
+        let _lock = requests::lock(&self.usage_request(interruption_id)?).ok()?;
         let source = self.usage_check_source(interruption_id)?;
         match car_machine::pyfile::unlink(self.usage_request(interruption_id)?) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => None,
@@ -558,13 +553,24 @@ impl Store {
         read: &str,
         source: &str,
     ) -> Result<Option<Row>> {
+        self.record_usage(interruption_id, now, read, source, None)
+    }
+
+    fn record_usage(
+        &self,
+        interruption_id: &str,
+        now: f64,
+        read: &str,
+        source: &str,
+        request: Option<&Request>,
+    ) -> Result<Option<Row>> {
         check_now(now)?;
         let read = if USAGE_READS.contains(&read) {
             read
         } else {
             USAGE_READ_UNKNOWN
         };
-        self.transaction(|connection| {
+        self.answer(request, |connection| {
             let Some(row) = self.row(connection, interruption_id)? else {
                 return Ok(None);
             };

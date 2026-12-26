@@ -143,6 +143,9 @@ pub struct Engine {
     /// v0.6.15-beta: the Codex home this engine recovers in - '' for the default - and whether that home was taken out
     /// of Settings, after which it only watches what it sent until that settles.
     pub home_key: String,
+    /// The default role still has an empty routing key, even when its folder is known.
+    pub default_home_key: String,
+    pub wake_pending: Box<dyn Fn() -> bool>,
     home: HomeKey,
     pub retiring: bool,
     pub open_store: bool,
@@ -166,6 +169,8 @@ pub struct Engine {
     pub(crate) os: Arc<dyn Os + Send + Sync>,
     pub(crate) more_quiet: Vec<Value>,
     pub(crate) usage_cache: Option<(f64, Value)>,
+    pub monotonic: Box<dyn Fn() -> f64>,
+    pub(crate) usage_since: f64,
     pub(crate) told: HashSet<String>,
     pub(crate) declined: HashSet<String>,
     pub(crate) skips_told: py::Kept,
@@ -303,6 +308,8 @@ impl Engine {
                 .unwrap_or_else(|| Box::new(|| Ok(Value::Null))),
             home: HomeKey::new(given.home_key.as_str().into()),
             home_key: given.home_key,
+            default_home_key: String::new(),
+            wake_pending: Box::new(|| false),
             retiring: false,
             open_store: given.open_store,
             once_words: given
@@ -322,6 +329,11 @@ impl Engine {
             os: given.os,
             more_quiet: Vec::new(),
             usage_cache: None,
+            monotonic: {
+                let start = std::time::Instant::now();
+                Box::new(move || start.elapsed().as_secs_f64())
+            },
+            usage_since: 0.0,
             told: HashSet::new(),
             declined: HashSet::new(),
             skips_told: py::Kept::default(),
@@ -362,6 +374,25 @@ impl Engine {
             pooling: false,
             record_problem_replaced: None,
         }
+    }
+
+    /// A folder keeps its failure ids when it changes roles. Routing and the plug
+    /// still use the empty key for the default.
+    fn failure_home(&self) -> &str {
+        if self.home_key.is_empty() {
+            &self.default_home_key
+        } else {
+            &self.home_key
+        }
+    }
+
+    fn matches_failure(&self, row: &Row, found: Option<Map>) -> Py<bool> {
+        let same = |failure: &Map| failure.get("interruption_id") == row.get("interruption_id");
+        // An older default record keeps the reader's original, unqualified id.
+        if self.home_key.is_empty() && found.as_ref().is_some_and(same) {
+            return Ok(true);
+        }
+        Ok(self.keyed(found)?.as_ref().is_some_and(same))
     }
 
     /// `self.clock()`.
@@ -468,6 +499,9 @@ impl Engine {
             ));
         }
         for rec in &due {
+            if (self.wake_pending)() {
+                break;
+            }
             if car_scheduler::caught(|| self.look(rec)).is_err() {
                 self.log(
                     Some(rec.thread()),
@@ -478,6 +512,9 @@ impl Engine {
         }
         if let Some(pool) = self.pool.take() {
             pool.close(&mut |current, response| self.settle_launch(current.row(), &response, true));
+        }
+        if (self.wake_pending)() {
+            return Ok(());
         }
         // v0.6.14: what the watch found no trace of, put to the plug for one more send (P7).
         if !self.plug.is_null() {

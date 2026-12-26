@@ -109,6 +109,9 @@ impl EngineMaker for NotJoined {
 pub struct Probe;
 
 impl car_store::session::Links for Probe {
+    fn publish(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        car_platform::files::rename(from, to)
+    }
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
     }
@@ -613,8 +616,8 @@ impl World for App {
         self.maker.engine_moved()
     }
     fn engine(&mut self, store: &Rc<Store>) -> Res<Box<dyn TickEngine>> {
-        // A successful startup read can already be stale by the first tick.
         self.refresh_settings(None);
+        self.managed_pause(store);
         if !self.settings_good {
             return Err(Fault::named("Unreadable", "not read yet"));
         }
@@ -623,14 +626,9 @@ impl World for App {
             .clone()
             .or_else(|| codex_exe_setting(&self.settings));
         self.maker.refresh_codex_exe(named);
-        let (values, managed) = (self.stored.clone(), self.managed.clone());
-        let engine = self
-            .maker
-            .engine(store, &values, &managed, Arc::clone(&self.plug))?;
-        // `_observe_only` and `_managed_pause`, as App.engine makes them good before the first tick.
         self.observe_only(store);
-        self.managed_pause(store);
-        Ok(engine)
+        self.maker
+            .engine(store, &self.stored, &self.managed, Arc::clone(&self.plug))
     }
     fn compatibility_tick(&mut self) {
         self.maker.compatibility_tick();

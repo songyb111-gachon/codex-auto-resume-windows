@@ -215,16 +215,17 @@ impl Store {
             {
                 set_lit(&mut row, "marker", string(&ids::marker(&record_key)));
             }
-            let drift = first(
+            let others = self.records(
                 connection,
-                "SELECT interruption_id FROM interruptions WHERE thread_id=? AND turn_id=? AND home_key=? AND interruption_id<>? LIMIT 1",
-                &[get(&row, "thread_id").clone(), get(&row, "turn_id").clone(), options.home_key.clone(), key_value.clone()],
+                " WHERE thread_id=? AND turn_id=? AND (home_key=? OR home_key='' OR ?='') AND interruption_id<>?",
+                &[get(&row, "thread_id").clone(), get(&row, "turn_id").clone(), options.home_key.clone(), options.home_key.clone(), key_value.clone()],
             )?;
-            if let Some(drift) = drift {
-                let other = self.row(connection, text(&drift[0]).unwrap_or_default())?;
-                event(connection, now, "identity_drift", Event { record: other.as_ref(), ..Event::default() })?;
+            for other in others {
+                if !crate::validate::same_home(&row, &other)? { continue; }
+                event(connection, now, "identity_drift", Event { record: Some(&other), ..Event::default() })?;
                 return Ok(false);
             }
+            Self::registration_hold(connection, &mut row)?;
             let parent = self.parent(connection, &row, options.owner_id.as_deref())?;
             for (name, value) in inherited(parent.as_ref(), &options.failed_turn_progress, &options.legacy_carry) {
                 set(&mut row, name, value);

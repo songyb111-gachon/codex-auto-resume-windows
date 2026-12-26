@@ -434,10 +434,9 @@ impl EngineMaker for Joined {
         managed: &Managed,
         plug: Arc<Guarded>,
     ) -> Res<Box<dyn TickEngine>> {
-        let source = {
-            let bound = self.bound()?;
-            self.source(bound, &bound.codex_home)?
-        };
+        let bound = self.bound()?;
+        let source = self.source(bound, &bound.codex_home)?;
+        let key = crate::homes::default_key(&bound.codex_home)?;
         let backend = self.backend()?;
         let bound = self.bound()?;
         let home_lock = Rc::clone(&bound.home_lock);
@@ -454,6 +453,7 @@ impl EngineMaker for Joined {
             Box::new(backend),
             given,
         );
+        engine.default_home_key = key;
         engine.apply_policy(&Value::Object(values.clone()), Some(managed.clone()));
         Ok(Box::new(Driven(engine)))
     }

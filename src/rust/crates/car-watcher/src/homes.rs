@@ -25,6 +25,11 @@ use crate::watchloop::{Adapter, TickEngine, World};
 pub const RETRY_SECONDS: f64 = 600.0;
 pub const REMOVED: &str = "home_removed";
 
+pub(crate) fn default_key(path: &str) -> Res<String> {
+    configured::key(&car_control::host::PlatformOs, &Str::from(path))
+        .map_err(|class| Fault::named(class, ""))
+}
+
 /// A home's lock, held.
 pub trait HeldLock {
     /// The folder's identity, as `HomeLock.identity` reads it.
@@ -115,6 +120,12 @@ pub struct EveryHome<'a> {
 }
 
 impl Sleeper for EveryHome<'_> {
+    fn watch_wake(&mut self, pending: crate::waking::WakeCheck) {
+        self.default.watch_wake(pending.clone());
+        for run in &mut self.homes.runs {
+            run.engine.watch_wake(pending.clone());
+        }
+    }
     fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
         self.woken();
         self.default.after_sleep(since, slept, woke)
@@ -247,9 +258,6 @@ impl Homes {
             if !present && !run.retiring {
                 run.retiring = true;
                 run.engine.set_retiring(true);
-            } else if present && run.retiring {
-                run.retiring = false;
-                run.engine.set_retiring(false);
             }
             if run.retiring {
                 let watched: Vec<String> = WATCHED
@@ -269,6 +277,12 @@ impl Homes {
                     }
                 }
                 if !in_flight {
+                    if present {
+                        run.retiring = false;
+                        run.engine.set_retiring(false);
+                        index += 1;
+                        continue;
+                    }
                     let mut gone = self.runs.remove(index);
                     gone.close();
                     app.info(

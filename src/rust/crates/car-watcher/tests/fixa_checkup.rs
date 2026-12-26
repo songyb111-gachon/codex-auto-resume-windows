@@ -75,7 +75,10 @@ impl Host for Scratch {
         Box::new(car_control::localclock::UtcClock)
     }
     fn managed(&self) -> Managed {
-        Managed::default()
+        Managed {
+            disable_auto_resume: Path::new(&self.codex).join("disabled").is_file(),
+            ..Managed::default()
+        }
     }
     fn environ(&self, _name: &str) -> Option<String> {
         None
@@ -193,4 +196,34 @@ fn a_named_home_whose_reader_cannot_be_made_is_left_out_of_the_check() {
 fn serde_text(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "\\\\");
     format!("\"{text}\"")
+}
+
+#[path = "r7_tick/isolated.rs"]
+mod isolated;
+
+#[test]
+fn rediscovery_obeys_a_new_managed_pause_even_if_the_build_fails() {
+    use car_watcher::app::{App, NotJoined};
+    use car_watcher::watchloop::World;
+    let Some(mut start) = isolated::start(
+        "rediscovery_obeys_a_new_managed_pause_even_if_the_build_fails",
+        Box::new(NotJoined),
+    ) else {
+        return;
+    };
+    let flag = Path::new(&start.codex_home).join("disabled");
+    start.host = Arc::new(Scratch {
+        inner: SystemHost::new(&start.project_root),
+        codex: start.codex_home.clone(),
+    });
+    let mut app = App::new(start);
+    let (store, _) = app.open_store().unwrap();
+    store.set_enabled(true, 100.0).unwrap();
+    assert!(app.settings_good());
+    assert!(app.engine(&store).is_err());
+    assert!(store.settings_facts().unwrap().enabled);
+    std::fs::write(flag, b"").unwrap();
+    assert!(app.engine(&store).is_err());
+    assert!(!store.settings_facts().unwrap().enabled);
+    assert!(app.managed().disable_auto_resume);
 }

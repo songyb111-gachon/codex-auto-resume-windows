@@ -181,6 +181,40 @@ fn hunt_latest_outcome_can_be_older_than_two_hundred_detections() {
 }
 
 #[test]
+fn registration_rechecks_the_tier_changed_after_detection() {
+    let home = scratch("tier");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    store.set_enabled(true, NOW).unwrap();
+    for (index, tier, hold) in [(0, "ask_first", "ask"), (1, "notify_only", "notify_only")] {
+        store
+            .set_thread_tier(THREAD, &Value::from("automatic"), NOW, "gui")
+            .unwrap();
+        let detected = Register::default();
+        assert_eq!(store.thread_tier(THREAD).unwrap(), Value::from("automatic"));
+        store
+            .set_thread_tier(THREAD, &Value::from(tier), NOW, "gui")
+            .unwrap();
+        assert!(
+            store
+                .register(&record(index, "server_5xx"), NOW, &detected)
+                .unwrap()
+        );
+        assert_eq!(
+            store.get(&key(index)).unwrap().unwrap().get("hold"),
+            Some(&Value::from(hold))
+        );
+        assert!(
+            !store
+                .reserve_detailed(&key(index), NOW + 10.0, &Claim::default())
+                .unwrap()
+                .0
+        );
+    }
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
 fn one_claim_then_possibly_sent() {
     let home = scratch("claim");
     let store = Store::open_with(&home, pinned(false)).unwrap();
@@ -240,6 +274,20 @@ fn an_older_schema_waits_for_the_watcher_and_a_newer_one_is_refused() {
         Store::open_with(&home, pinned(true)).is_ok(),
         "a current state opens and is marked again"
     );
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn interrupted_first_creation_leaves_a_state_that_can_still_open() {
+    let home = scratch("interrupt");
+    std::fs::create_dir_all(&home).unwrap();
+    // Simulate a journal the first creator cannot write.
+    let obstacle = car_machine::pyfile::sole(&home.join("state.sqlite-journal")).unwrap();
+    drop(Store::open_with(&home, pinned(false)));
+    drop(obstacle);
+    let again = Store::open_with(&home, pinned(false)).expect("opens after the interruption");
+    assert_eq!(again.schema_version().unwrap(), SCHEMA_VERSION);
+    drop(again);
     std::fs::remove_dir_all(home).unwrap();
 }
 

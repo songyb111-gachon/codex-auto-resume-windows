@@ -744,7 +744,6 @@ fn tick_body(
     engine.tick()?;
     #[cfg(feature = "soak-probe")]
     crate::probe::after_tick(&engine.probe_sizes(), store);
-    // ok = True is the caller's, once this returns.
     state.homes.look(world, store, &mut |world, homes| {
         slept_first(world, &mut **engine, homes)
     })

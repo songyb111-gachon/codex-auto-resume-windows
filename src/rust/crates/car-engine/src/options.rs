@@ -380,7 +380,7 @@ impl Engine {
     /// (`permitted`): the look before it (`presend_problem`) can be minutes old by then - a busy store, a clock set
     /// ahead, a PC that slept (FLOW-4). What cannot be told is not a launch.
     pub(crate) fn launch_now(&self, permitted: bool) -> bool {
-        permitted && matches!(self.quiet_until(self.now()), Ok(None))
+        permitted && matches!(self.quiet_until(self.now()), Ok(None)) && !(self.wake_pending)()
     }
 
     /// The seconds between `from` and `to` that lie outside quiet hours, as the quiet hours are set now, counted no

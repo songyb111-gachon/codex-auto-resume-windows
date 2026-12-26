@@ -225,16 +225,16 @@ impl HomesApp for App {
         panic!("{label}: {}", failed.class());
     }
     fn now(&mut self) -> f64 {
-        unreachable!()
+        BASE + 1500.0
     }
     fn monotonic(&mut self) -> f64 {
-        unreachable!()
+        1500.0
     }
     fn path_os(&self) -> Arc<dyn car_policy::settings::os::Os + Send + Sync> {
-        unreachable!()
+        Arc::new(car_control::host::PlatformOs)
     }
     fn default_codex_exe(&mut self) -> Option<String> {
-        unreachable!()
+        None
     }
     fn default_app_identity(&mut self) -> Res<Value> {
         unreachable!()
@@ -308,4 +308,50 @@ fn a_sleep_between_two_homes_is_told_before_the_second_looks() {
     sides[1].clock.turn(61.0);
     homes.tick(&mut App, &mut |_, _| Ok(())).unwrap();
     assert_eq!(sides[1].sim.sends.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn removal_cancels_a_recovery_that_pause_returned_to_waiting() {
+    let w = World::new("car-v0629-men2-withdraw", &|_, _, _| {
+        Arc::new(Guarded::null())
+    });
+    let extra = Side::at(&w.store.state_dir.join("extra"), BASE);
+    let mut homes = Homes::new();
+    let thread = limit(&extra, 1, BASE + 60.0);
+    homes.runs.push(run(&extra, &w.store, &"c".repeat(64)));
+    extra.sim.outcome.store(world::QUEUED, Ordering::SeqCst);
+    homes.runs[0].engine.tick().unwrap();
+    extra.clock.turn(130.0);
+    homes.runs[0].engine.tick().unwrap();
+    assert_eq!(extra.sim.sends.load(Ordering::SeqCst), 1);
+    w.store.set_enabled(false, extra.clock.now()).unwrap();
+    homes.sync(&mut App, &w.store).unwrap();
+    homes.runs[0].engine.tick().unwrap();
+    extra.clock.turn(1200.0);
+    homes.runs[0].engine.tick().unwrap();
+    homes.sync(&mut App, &w.store).unwrap();
+    assert_eq!(field(&w.store, &thread, "state"), "cancelled");
+    assert!(homes.runs.is_empty());
+}
+
+#[test]
+fn a_failed_removal_is_retried_before_the_lock_is_released() {
+    let w = World::new("car-v0629-men2-retry", &|_, _, _| Arc::new(Guarded::null()));
+    let extra = Side::at(&w.store.state_dir.join("extra"), BASE);
+    let mut homes = Homes::new();
+    homes.sync(&mut App, &w.store).unwrap();
+    let thread = limit(&extra, 1, BASE + 3600.0);
+    homes.runs.push(run(&extra, &w.store, &"c".repeat(64)));
+    homes.runs[0].engine.tick().unwrap();
+    let db = car_store::session::connect(&w.store.path).unwrap();
+    db.execute_batch(
+        "CREATE TRIGGER busy BEFORE UPDATE ON interruptions BEGIN SELECT RAISE(ABORT,'busy'); END",
+    )
+    .unwrap();
+    assert!(homes.sync(&mut App, &w.store).is_err());
+    assert!(homes.runs[0].retiring);
+    db.execute_batch("DROP TRIGGER busy").unwrap();
+    homes.sync(&mut App, &w.store).unwrap();
+    assert_eq!(field(&w.store, &thread, "state"), "cancelled");
+    assert!(homes.runs.is_empty());
 }
