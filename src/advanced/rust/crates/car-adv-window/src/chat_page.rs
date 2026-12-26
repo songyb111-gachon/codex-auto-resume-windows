@@ -281,6 +281,9 @@ impl Page for Chat {
         v: &mut View<'_>,
         out: &mut Vec<Effect>,
     ) -> bool {
+        if matches!(e, Event::Woken) {
+            return self.warm.field_input(e, k, v, out);
+        }
         let layer = self.warm.fields.layer.clone();
         let id = layer
             .open()

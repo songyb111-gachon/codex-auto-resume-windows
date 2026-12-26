@@ -206,7 +206,7 @@ impl Chat {
         out.push(prompts::careful(
             &c.locale,
             "chat.confirm",
-            c.w("confirm.chat"),
+            crate::keep_on::quoted(c.w("confirm.chat"), self.warm.fields.value("chat.words")),
             affirm(&c.w("chat.send")),
         ))
     }

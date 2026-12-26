@@ -19,6 +19,9 @@ use car_ui::{
 };
 use car_words::l10n;
 
+#[path = "editing_tests.rs"]
+mod editing_tests;
+
 #[test]
 fn all_catalogs_both_scales() {
     let drawing = Drawing::new().unwrap();

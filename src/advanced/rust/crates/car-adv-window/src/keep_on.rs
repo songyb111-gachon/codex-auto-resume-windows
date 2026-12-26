@@ -33,6 +33,10 @@ pub fn waiting(d: &Data) -> impl Iterator<Item = &Map> {
 pub fn affirm(s: &str) -> &str {
     s.trim_end_matches(['.', '…', ' ', '。'])
 }
+/// A question about words that are sent as they are written, with those words under it.
+pub fn quoted(question: String, words: &str) -> String {
+    format!("{question}\n\n{words}")
+}
 pub fn button(v: &mut View<'_>, p: NodeId, key: Key, title: &str, enabled: bool) {
     row_button(v, p, key, title, enabled, "")
 }

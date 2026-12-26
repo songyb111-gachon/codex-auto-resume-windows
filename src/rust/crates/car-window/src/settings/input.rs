@@ -373,9 +373,13 @@ impl Settings {
         if open.is_none() && self.input.down.is_none() && sections(v, e, input, out) {
             return true;
         }
-        let id = open
-            .or(if pointer { self.input.down } else { None })
-            .or(aimed);
+        let id = if matches!(e, Event::Woken) {
+            // What the input method did, for the very field it was done in.
+            aimed
+        } else {
+            open.or(if pointer { self.input.down } else { None })
+                .or(aimed)
+        };
         if matches!(input, Some(Input::Move(_) | Input::Leave | Input::Lost)) {
             if self.input.hover != id
                 && let Some(old) = self.input.hover.take()

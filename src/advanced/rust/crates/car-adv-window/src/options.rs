@@ -424,17 +424,17 @@ impl Features {
         out: &mut Vec<Effect>,
     ) -> bool {
         let input = input::translate(e);
-        let target = self
-            .fields
-            .layer
-            .open()
-            .or(self.fields.down)
-            .or_else(|| k.and_then(|k| v.nodes.id(k)))
-            .or_else(|| {
-                (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
-                    .then_some(v.nodes.focused)
-                    .flatten()
-            });
+        // What the input method did is for the very field it was done in.
+        let other = if matches!(e, Event::Woken) {
+            None
+        } else {
+            self.fields.layer.open().or(self.fields.down)
+        };
+        let target = other.or_else(|| k.and_then(|k| v.nodes.id(k))).or_else(|| {
+            (!matches!(e, Event::Pointer(_) | Event::Menu(Some(_))))
+                .then_some(v.nodes.focused)
+                .flatten()
+        });
         let Some(id) = target else { return false };
         let Some(slot) = v.nodes.key(id) else {
             return false;

@@ -365,7 +365,8 @@ impl Features {
             q = q.replace(
                 "{conversation}",
                 &c.embed(self.draft.label("message.conversation")),
-            )
+            );
+            q = crate::keep_on::quoted(q, self.fields.value("message.words"))
         }
         args.insert("generation".into(), c.generation());
         self.ask(
