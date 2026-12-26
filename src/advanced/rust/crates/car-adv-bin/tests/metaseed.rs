@@ -91,6 +91,41 @@ fn a_standard_crate_gets_the_same_metadata_from_two_checkout_folders() {
     );
 }
 
+/// The release's second build has a target folder of its own beside the first's: a program whose build script links a
+/// resource in was told apart by that folder, and so laid out otherwise (the release's dry run of 2026-12-26).
+#[test]
+fn a_resource_a_build_script_links_in_is_known_by_its_name() {
+    let root = "D:\\one\\repo";
+    let call = |target: &str, unit: &str, name: &str| {
+        let mut call = standard_call(root, "0385f5e901568766", "aaaa");
+        let file = format!("{root}\\{target}\\release\\build\\car-adv-bin/{unit}\\out\\{name}");
+        call.extend(["-C".into(), format!("link-arg={file}")]);
+        planned(root, &call)
+    };
+    let first = call("advanced\\rust\\target", "2d94", "hook-version.res");
+    let again = call(
+        "build/repeat/advanced/rust/target",
+        "2d94",
+        "hook-version.res",
+    );
+    let unit = call("advanced\\rust\\target", "77aa", "hook-version.res");
+    let other = call("advanced\\rust\\target", "2d94", "setup-version.res");
+    assert_eq!(first.metadata, again.metadata);
+    assert_eq!(first.metadata, unit.metadata);
+    assert_ne!(first.metadata, other.metadata);
+    assert!(
+        first
+            .args
+            .last()
+            .unwrap()
+            .ends_with("2d94\\out\\hook-version.res")
+    );
+    let mut switch = standard_call(root, "0385f5e901568766", "aaaa");
+    switch.extend(["-C".into(), "link-arg=/DEBUG:NONE".into()]);
+    let plain = planned(root, &standard_call(root, "0385f5e901568766", "aaaa"));
+    assert_ne!(planned(root, &switch).metadata, plain.metadata);
+}
+
 #[test]
 fn a_different_unit_gets_a_different_metadata() {
     let root = "D:\\one\\repo";

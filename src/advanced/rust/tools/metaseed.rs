@@ -16,7 +16,8 @@
 //!   path - cargo passes a source inside the workspace relative to it, so absolute here means "outside the workspace
 //!   root" - or the call links a crate this wrapper already rewrote (`--extern` with a `.carmeta` beside it): its
 //!   `-C metadata` is replaced by a hash of what identifies the unit without any folder in it - the crate name, every
-//!   argument that is not a path cargo chose (out dir, `-L`, extra-filename, the remaps), the source path relative to
+//!   argument that is not a path cargo chose (out dir, `-L`, extra-filename, the remaps; of a file a build script has
+//!   linked in only its name), the source path relative to
 //!   the repository, and each `--extern` by name and by the rewritten metadata of that crate (none for a crate cargo
 //!   hashed stably: a registry crate, or one inside the workspace root). The new metadata is written beside the outputs
 //!   (`<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`) for the crates that link this one.
@@ -251,7 +252,9 @@ pub fn plan(
                 crate_name = Some(value.to_owned());
                 kept.push(format!("--crate-name={value}"));
             }
-            (_, Some(value)) => kept.push(scrub(root, &format!("{option}={value}"))),
+            (_, Some(value)) => {
+                kept.push(scrub(root, &format!("{option}={}", linked_file(value))));
+            }
             (_, None) if arg.starts_with("-C") && arg.len() > 2 => {
                 // `-Cmetadata=x` written as one argument.
                 let value = &arg[2..];
@@ -260,7 +263,7 @@ pub fn plan(
                 } else if let Some(found) = value.strip_prefix("extra-filename=") {
                     extra = found.to_owned();
                 } else if !value.starts_with("incremental=") {
-                    kept.push(scrub(root, &format!("-C={value}")));
+                    kept.push(scrub(root, &format!("-C={}", linked_file(value))));
                 }
             }
             (_, None) if arg.starts_with("-L") || arg.starts_with('@') => {}
@@ -293,7 +296,7 @@ pub fn plan(
     }
     externs.sort();
     let mut hash = Fnv::new();
-    hash.write("car-metaseed 1");
+    hash.write("car-metaseed 2");
     for each in &kept {
         hash.write(each);
     }
@@ -322,6 +325,21 @@ pub fn plan(
         metadata,
         sidecars,
     })
+}
+
+/// `-C link-arg=<file>` by the file's name alone: a build script puts what it made (the version resource, the
+/// manifest) in cargo's build folder, which the repeat of a checked build has elsewhere (`--target-dir`), under a unit
+/// hash of its own. A switch (`/Brepro`) is kept as it is.
+fn linked_file(value: &str) -> String {
+    let Some(file) = value.strip_prefix("link-arg=") else {
+        return value.to_owned();
+    };
+    match file.rsplit(['\\', '/']).next() {
+        Some(name) if file.as_bytes().get(1) == Some(&b':') || file.starts_with("\\\\") => {
+            format!("link-arg={name}")
+        }
+        _ => value.to_owned(),
+    }
 }
 
 /// Whether `arg`, given alone, takes the next argument as its value.
