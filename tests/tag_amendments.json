@@ -47,7 +47,8 @@
     "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay",
     "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept",
     "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit",
-    "nosizelimit": "maintainer 2026-12-26, \"크기 제한 풀자\": the release archives have no size limit; each release run says what they weigh (scripts/build/rust_release.py --weigh), and docs/STANDARDS.md I15 says so"
+    "nosizelimit": "maintainer 2026-12-26, \"크기 제한 풀자\": the release archives have no size limit; each release run says what they weigh (scripts/build/rust_release.py --weigh), and docs/STANDARDS.md I15 says so",
+    "rustwindows": "maintainer 2026-12-25, \"v0.6.26에서 고정한 테스트들 수정 필요한건 해도돼\" (seat REL, v0.6.29): the releases build and carry the Rust windows, watcher host and setup programs in place of the C# ones; a tag test that asked the C# build step (make_gui.ps1, csc) asks the same of the Rust one (cargo, scripts/build/rust_release.py standard_build), every check kept or made stricter, and what reads the C# sources themselves stays while they stand"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -313,10 +314,11 @@
       "commits": [
         "01107f390",
         "607c9d598",
-        "b2765ccca"
+        "b2765ccca",
+        "8b2d023a8"
       ],
-      "sha256": "6b0439a93ef673335a633c6bc52c7d6818213c85826deab9e73d780f14089f75",
-      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs; and, under decision 'bootfix2', the install-lock test keeps every tag assertion on the repair branch's and a pick's lock and counts the third, every other route's, after the unpacking and before the watcher stop and the installer",
+      "sha256": "e338e26fc4bcb5360b909fe0c20234d008847a95ad8048b57fe7b97e09d54d11",
+      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs; and, under decision 'bootfix2', the install-lock test keeps every tag assertion on the repair branch's and a pick's lock and counts the third, every other route's, after the unpacking and before the watcher stop and the installer; and, under decision 'rustwindows', the order build, pack, check, audit, bootstraps, keep is the tag's; its first step is both cargo workspaces' release builds, the standard one named too",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_desktop_shortcut.py": {
@@ -553,10 +555,11 @@
       "commits": [
         "9975cbd2a",
         "b3797d0ca",
-        "d0da80e95", "8eadd9640"
+        "d0da80e95", "8eadd9640",
+        "8b2d023a8"
       ],
-      "sha256": "c06a8caf028fe4f2ba18b199ffb1c3eb2e6b59a4c76caa6b57a4ea80ffb52cb9",
-      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens",
+      "sha256": "b5ed7796186b755c5f86a48a80000f2cdd3f3caef93dc269dfb2c05509c4f9d2",
+      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens; and, under decision 'rustwindows', every window, flow and audit check is the tag's on the same C# window, built by tests/csharp_setup.py since make_setup.py builds the Rust program; the shipped setup program is still held to the Windows subsystem, now in its Rust source",
       "also": [
         "maintainerword"
       ],
@@ -581,10 +584,11 @@
         "5e2d0a08f",
         "8d7e2a331",
         "d0da80e95",
-        "fa2358bdb", "2de97b537"
+        "fa2358bdb", "2de97b537",
+        "8b2d023a8"
       ],
-      "sha256": "738494c6bfd6d418df55d437eefb4346c52efab4e0eba80e4d422f762f93b957",
-      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts",
+      "sha256": "8fe4df9c66d4631aec8f515042822544e9dc21995a3f5c1e7f97ba9aa4ea27b8",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts; and, under decision 'rustwindows', the shipped setup program is still a Windows program, now by its Rust source and by the reader that refuses a console build, and its build's one start still has CREATE_NO_WINDOW, now cargo's in rust_release.standard_build; Setup.cs's and make_gui.ps1's own checks are untouched",
       "also": [
         "maintainerword"
       ],
@@ -688,10 +692,11 @@
         "e045d52b0",
         "607c9d598",
         "91ae9dd0d",
-        "ffa59f109"
+        "ffa59f109",
+        "8b2d023a8"
       ],
-      "sha256": "33be8210de470d7c3cd0e6e63913acc59c891953db1162426a28b9bdc743bd19",
-      "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
+      "sha256": "4c19ea2f3137583610e80115a4a2c27c2d443107029da6784418a9434dd2bd9f",
+      "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's; and, under decision 'rustwindows', both editions' programs are still built twice and compared by the one list and by folder: both whole cargo workspaces, the second time into empty folders, every program and DLL and not only the four listed; the C# version-resource, host and normalize_pe tests are untouched",
       "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's",
       "moved": "Checks that the same executables are built, listed and compared twice, with their checkout-relative names in both passes. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
@@ -751,10 +756,11 @@
         "0c4eab0b5",
         "607c9d598",
         "d0da80e95",
-        "68f499ad4"
+        "68f499ad4",
+        "8b2d023a8"
       ],
-      "sha256": "16ef28e2a70e6f1563521ab25833a8c7885882ebae199443abbb34dc37298f76",
-      "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host' (the commits before 68f499ad4 under D18); from the switch (B) the CLI smoke whose every exit code counts is rust.yml's, run against a stand-in of the program with the registry guard set; both the old and the new shape are refused without the check",
+      "sha256": "016746cb0c3e94626f733d97abd05590e973bf844bb1946a451e8140a2316a2c",
+      "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host' (the commits before 68f499ad4 under D18); from the switch (B) the CLI smoke whose every exit code counts is rust.yml's, run against a stand-in of the program with the registry guard set; both the old and the new shape are refused without the check; and, under decision 'rustwindows', both editions are still built in the build job ahead of each packing, now by cargo in each workspace, whose .d record is what the packing is held to in place of the stamp; records are still no executables to the comparison; make_gui.ps1's own stamp tests are untouched",
       "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)",
       "also": [
         "maintainerword"
@@ -877,10 +883,11 @@
       "decision": "pyword",
       "commits": [
         "0f3bc1a35",
-        "d0da80e95"
+        "d0da80e95",
+        "8b2d023a8"
       ],
-      "sha256": "789963fd8fd7826f5a8ff6759896bc741f196bd62b48309658792e452ec3f2d2",
-      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)",
+      "sha256": "715605ccc56b775ca8e4a4f134de5a2ee451b759359acdc67d05ebbeb3b7f94d",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none); and, under decision 'rustwindows', the setup build is still caught before its compiler and shown to be handed no picture shim: exactly the setup program's own cargo target with no feature, so the Rust picture job stays out too; the generator's C# compile list is untouched",
       "also": [
         "maintainerword"
       ],
@@ -3041,10 +3048,11 @@
       "decision": "nopowershell",
       "commits": [
         "d0da80e95",
-        "6dc11d638"
+        "6dc11d638",
+        "8b2d023a8"
       ],
-      "sha256": "5e578874a2bbe708bde9771a157ef0633e9183610a2ba8a1ed017c01d7af06f0",
-      "keeps": "every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner",
+      "sha256": "31aac8242e95ea0cab2cced324c84fe34b4d4529e5251448145465504fc2a2ff",
+      "keeps": "every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'rustwindows', every build, hand-over, DLL, long-folder, damage, refusal, exit-code and -Silent case is the tag's, asked of the Rust setup program around the same TEST archive (built without fat LTO); the digest is looked for as the program holds it (ASCII, not UTF-16); the second build is from a copy in another folder, so cargo links again; the loaded modules show CNG and none of .NET's in place of .NET's own; every source test of Setup.cs stays, and CarrierSourceTests asks the Rust source the order of its start, its two starts, its elevation and its codes",
       "also": [
         "maintainerword"
       ],
