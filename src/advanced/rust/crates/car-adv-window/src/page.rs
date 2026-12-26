@@ -49,6 +49,9 @@ pub(crate) struct Features {
     pub held: bool,
     pub reveal: bool,
     pub scroll_top: bool,
+    /// Open the notices card was pressed (AdvancedRemote.cs OpenNoticesCard): the column goes to the courier's card once it
+    /// has been read.
+    pub landing: Landing,
     pub last_y: f32,
     revision: u64,
     reading: Option<Key>,
@@ -66,6 +69,17 @@ pub(crate) struct Features {
     /// The capability whose Find is out. It is no part of the chain: the page goes on reading.
     finding: Option<String>,
     reconnecting: bool,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Landing {
+    #[default]
+    No,
+    /// Until the card is read.
+    Asked,
+    /// It is read; the page is made with it next.
+    Read,
+    /// The page stands with it.
+    Now,
 }
 impl Features {
     fn read(&mut self, cmd: Key, args: Map, out: &mut Vec<Effect>) {
@@ -150,6 +164,7 @@ impl Features {
         self.c.select(id);
         self.prune_secrets();
         self.scroll_top = true;
+        self.landing = Landing::No;
         self.retry = None;
         self.refresh(out);
         out.push(Effect::Rebuild);
@@ -400,6 +415,10 @@ impl Features {
                     } else {
                         rebuild = self.c.cards.remove(cmd).is_some();
                     }
+                    if cmd == "advanced-courier" && self.landing == Landing::Asked {
+                        self.landing = Landing::Read;
+                        rebuild = true;
+                    }
                 }
                 self.next(d, out)
             }
@@ -448,7 +467,7 @@ impl Page for Features {
         self.prune_secrets();
         self.shared = crate::lists::shared(v);
         self.c.locale = v.locale.into();
-        self.c.preference = preference(v.data);
+        self.c.preference = preference(v.data, v.locale);
         if let Some(feed) = v.plug.shared_flag("feed") {
             self.feed = feed;
         }
@@ -469,6 +488,9 @@ impl Page for Features {
             self.note = self.c.w("done.chat")
         }
         self.reveal = true;
+        if self.landing == Landing::Read {
+            self.landing = Landing::Now
+        }
         self.fields.reset();
         v.plug.adopt_catalog(v.locale, &self.c.words);
         self.build_frame(v);

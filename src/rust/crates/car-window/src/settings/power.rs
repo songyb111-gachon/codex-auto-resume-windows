@@ -256,7 +256,8 @@ impl Power {
                 line(v, p, s, Token::Secondary);
             }
         }
-        let b = group(v, p, column(0.).pad(pad(0., 2., 8.)));
+        let of = car_ui::list::providers::ButtonHelp(v.word("power.title"));
+        let b = put(v, p, column(0.).pad(pad(0., 2., 8.)), of);
         let logs = rows::action(
             v,
             b,

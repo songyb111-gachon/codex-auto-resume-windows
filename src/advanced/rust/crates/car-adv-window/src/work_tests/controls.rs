@@ -96,16 +96,78 @@ fn regression_access_writes_the_live_chat_draft() {
     });
 }
 pub(super) fn spoken(v: &car_window::page::View<'_>, key: &str) -> String {
+    told(v, key).0
+}
+/// What a screen reader is told a control is, and what it says of it.
+fn told(v: &car_window::page::View<'_>, key: &str) -> (String, String) {
     let id = v.nodes.id(key).unwrap();
     let mut provider = car_ui::list::providers::Providers::default();
     let (nodes, _) = provider.read(v.tree, v.clock, "", None, v.room.flow);
-    nodes
-        .into_iter()
-        .find(|n| n.key == id.key())
-        .unwrap()
-        .said
-        .name
-        .to_string()
+    let said = nodes.into_iter().find(|n| n.key == id.key()).unwrap().said;
+    (said.name.to_string(), said.help.to_string())
+}
+/// AdvancedAnchor.cs BuildLogsButton, and each AccessibleName of AdvancedResets.cs that is more than the button's words.
+#[test]
+fn view_logs_says_its_feature_and_a_rules_buttons_their_rule() {
+    let d = Data::default();
+    let c = catalog();
+    let mut seen = 0;
+    let ids = c
+        .words
+        .keys()
+        .filter_map(|k| k.as_str()?.strip_prefix("name."));
+    for id in ids.map(String::from).collect::<Vec<_>>() {
+        for unread in [false, true] {
+            let mut f = feature(&id, "unused", "{}");
+            if unread {
+                f.c.unread.insert(id.clone());
+            } else {
+                let mut told = crate::tests::statement();
+                told.insert("capability".into(), id.clone().into());
+                f.c.read_statement(&id, told);
+            }
+            view(&d, &Advanced::default(), |v| {
+                f.build(v);
+                v.tree.arrange(v.room, v.measure);
+                assert_eq!(
+                    v.nodes.id("feature.logs").is_some(),
+                    f.c.log_query().is_some()
+                );
+                if v.nodes.id("feature.logs").is_some() {
+                    seen += 1;
+                    let of = told(v, "feature.logs");
+                    assert_eq!(of, (v.word("logs.view"), f.c.name(&id)));
+                    assert_ne!(of.1, id);
+                }
+            });
+        }
+    }
+    assert_eq!(
+        seen, 6,
+        "the three features with lines of their own in the log"
+    );
+    let mut f = feature(
+        "reset_credit",
+        "advanced-resets",
+        r#"{"families":[{"bucket":"codex","minutes":300,"open_full":true}],"rules":[{"rule_id":1,"capability":"reset_credit","state":"held","minutes":300},{"rule_id":2,"capability":"reset_credit","state":"ready","reason":"ask_first","minutes":10080}]}"#,
+    );
+    view(&d, &Advanced::default(), |v| {
+        f.build(v);
+        v.tree.arrange(v.room, v.measure);
+        for (key, words, of) in [
+            ("rule.go.0", "resets.go_on", "5-hour"),
+            ("rule.cancel.0", "resets.cancel", "5-hour"),
+            ("rule.now.1", "resets.now", "weekly"),
+            ("rule.cancel.1", "resets.cancel", "weekly"),
+            ("family.now.0", "resets.now", "5-hour"),
+        ] {
+            let name = spoken(v, key);
+            assert!(
+                name.starts_with(&c.w(words)) && name.contains(of),
+                "{key} {name}"
+            );
+        }
+    });
 }
 #[test]
 fn regression_repeated_buttons_say_which_target() {

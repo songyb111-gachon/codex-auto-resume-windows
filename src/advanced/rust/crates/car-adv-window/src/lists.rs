@@ -237,7 +237,14 @@ impl ListExt for Extension {
     }
     fn open(&self, row: &PendingRow) -> bool {
         let m = row.record().to_row();
-        if self.1 && get(m, "row_kind") == "message" {
+        // A waiting message its editor, a delivered one its follow-through (AdvancedFollow.cs Followable).
+        let opens = if self.1 {
+            get(m, "row_kind") == "message"
+        } else {
+            get(m, "row_kind") == "message_done"
+                && object(m, "row_source").is_some_and(|m| get(m, "reason") == "delivered")
+        };
+        if opens {
             self.0.borrow_mut().opening = text(m, "row_key").map(str::to_owned);
             return true;
         }

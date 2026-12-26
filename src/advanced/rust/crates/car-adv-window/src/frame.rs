@@ -117,8 +117,8 @@ pub fn prose(v: &mut View<'_>, p: Id, s: String, token: Token, top: f32, bottom:
 pub fn caption(v: &mut View<'_>, p: Id, s: String) {
     section(v, p, s, 10.);
 }
-fn logs(v: &mut View<'_>, head: Id) {
-    let row = group(
+fn logs(v: &mut View<'_>, head: Id, feature: String) {
+    let row = put(
         v,
         head,
         wrap().pad(Edges {
@@ -126,6 +126,7 @@ fn logs(v: &mut View<'_>, head: Id) {
             bottom: 4.,
             ..Default::default()
         }),
+        car_ui::list::providers::ButtonHelp(feature),
     );
     v.button(row, "feature.logs", &v.word("logs.view"), Weight::Plain);
 }
@@ -369,7 +370,9 @@ impl Features {
             });
             if let Some(scroll) = v.nodes.scroll {
                 // Book restores before our inner viewport has its extents.
-                let y = if self.scroll_top {
+                let y = if let Some(y) = self.courier_top(v, scroll) {
+                    y
+                } else if self.scroll_top {
                     0
                 } else {
                     (self.last_y * v.room.scale).round_ties_even() as i32
@@ -397,6 +400,18 @@ impl Features {
             )
             .change
         });
+    }
+    /// AdvancedCourier.cs LandOnCourier: where the column is scrolled to for the courier's card, as it stands now. With push
+    /// notices off there is no card, and the column stays at its top, where Turn on is.
+    fn courier_top(&mut self, v: &View<'_>, scroll: Id) -> Option<i32> {
+        if self.landing != crate::page::Landing::Now {
+            return None;
+        }
+        self.landing = Default::default();
+        let card = v.nodes.id("courier.card")?;
+        let stack = std::iter::successors(Some(card), |id| v.tree.holder(*id))
+            .find(|id| v.tree.holder(*id) == Some(scroll))?;
+        Some(v.tree.pixels(card).y - v.tree.pixels(stack).y)
     }
     fn cards(&self, v: &mut View<'_>, p: Id, m: &Map) {
         let c = &self.c;
@@ -445,7 +460,7 @@ impl Features {
                 line(v, head, get(w, "note").into(), Token::Secondary);
             }
             if c.log_query().is_some() {
-                logs(v, head);
+                logs(v, head, c.name(id));
             }
             let about = card(v, p, c.w("about"));
             for (i, f) in maps(s, "fields")
@@ -482,7 +497,7 @@ impl Features {
             }
         } else if c.unread.contains(id) {
             if c.log_query().is_some() {
-                logs(v, head);
+                logs(v, head, c.name(id));
             }
             let about = card(v, p, c.w("about"));
             line(v, about, c.w("statement_unavailable"), Token::Secondary);

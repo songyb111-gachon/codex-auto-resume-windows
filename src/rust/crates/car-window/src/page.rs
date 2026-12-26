@@ -107,6 +107,8 @@ pub enum Effect {
     Refresh,
     Supplements,
     AfterChange,
+    /// A row of the edition's own was opened in this list: its part of the page looks at once, not at the next tick.
+    Opened,
     Enabled(bool),
     /// Re-read just the status, or the settings after saving or restoring.
     Status,
@@ -599,6 +601,11 @@ impl Book {
                 Effect::Setup(key, setup) => self.setup = Some((k, key, setup)),
                 Effect::Supplements => d.diagnostics(),
                 Effect::AfterChange => d.after_change(),
+                Effect::Opened => {
+                    if let Some((part, _)) = self.extension {
+                        self.deliver(part, Message::Tick, d)
+                    }
+                }
                 Effect::Section(section) => d.select_section(section),
                 Effect::Period(days) => d.period(days),
                 Effect::Preview(body) => d.schedule_preview(ms, body),
