@@ -326,9 +326,13 @@ impl Runtime {
                 )?;
             }
             if moved.is_none() {
-                moved = self
-                    .state
-                    .chat_moved(id, &word, field(record, "reason"), &at())?;
+                moved = self.state.chat_queue_moved(
+                    id,
+                    &word,
+                    field(record, "reason"),
+                    &at(),
+                    field(record, "queue_id"),
+                )?;
             }
             Ok(moved)
         })();

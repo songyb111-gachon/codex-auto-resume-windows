@@ -240,7 +240,7 @@ fn keep_and_power_commit_only_the_selection_shown() {
     let mut f = feature(
         "power_after_tasks",
         "advanced-power-tasks",
-        r#"{"running":[{"thread_id":"x"},{"thread_id":"y"}]}"#,
+        r#"{"running":[{"thread_id":"x","turn_id":"first"},{"thread_id":"y","turn_id":"second"}]}"#,
     );
     f.draft
         .select("powertasks.action", ("shut_down".into(), "S".into()));
@@ -248,7 +248,7 @@ fn keep_and_power_commit_only_the_selection_shown() {
     assert!(send(&mut f, &Data::default(), Message::Press("tasks.arm")).is_empty());
     draw(&mut f, &Data::default());
     send(&mut f, &Data::default(), Message::Press("task.pick.1"));
-    assert_eq!(confirm(&mut f,"tasks.arm"),[("advanced-power-tasks-arm".into(),r#"{"threads":["y"],"action":"shut_down","grace_minutes":5,"failed":false,"interrupted":false,"generation":8}"#.into())]);
+    assert_eq!(confirm(&mut f,"tasks.arm"),[("advanced-power-tasks-arm".into(),r#"{"threads":[{"thread_id":"y","turn_id":"second"}],"action":"shut_down","grace_minutes":5,"failed":false,"interrupted":false,"generation":8}"#.into())]);
 }
 #[test]
 fn find_disambiguates_names_and_follow_preserves_uncertainty() {
@@ -393,7 +393,7 @@ fn chat() -> crate::chat::Chat {
     p.warm = feature("codex_chat", "unused", "{}");
     p.thread = Some("A".into());
     p.view = Some(map(
-        r#"{"done":true,"words_limit":200,"messages":[{"state":"waiting"}]}"#,
+        r#"{"done":true,"words_limit":200,"messages":[{"state":"waiting","chat_id":41}]}"#,
     ));
     let mut e = p
         .warm
@@ -518,7 +518,7 @@ fn chat_cancel_and_notice_change_do_not_send_words() {
         calls(send(&mut p, &d, Message::Press("chat.cancel"))),
         [(
             "advanced-chat-cancel".into(),
-            r#"{"thread_id":"A","generation":8}"#.into()
+            r#"{"thread_id":"A","chat_id":41,"generation":8}"#.into()
         )]
     )
 }

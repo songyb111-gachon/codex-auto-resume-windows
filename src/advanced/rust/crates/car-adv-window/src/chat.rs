@@ -54,8 +54,13 @@ pub fn ongoing(view: &Map) -> bool {
     maps(view, "turns").any(|t| get(t, "status") == "inProgress")
         || maps(view, "messages").any(|m| matches!(get(m, "state"), "waiting" | "in_flight"))
 }
+fn waiting_id(view: &Map) -> Option<&car_machine::json::Value> {
+    maps(view, "messages")
+        .find(|m| get(m, "state") == "waiting")?
+        .get("chat_id")
+}
 pub fn waiting(view: &Map) -> bool {
-    maps(view, "messages").any(|m| get(m, "state") == "waiting")
+    waiting_id(view).is_some()
 }
 pub fn notice(d: &Data) -> &str {
     d.dashboard_status()
@@ -80,7 +85,7 @@ pub struct Chat {
     /// What the page as it stands says of the snapshot.
     pub seen: Vec<String>,
     /// The last read of the conversation got no answer.
-    missed: bool,
+    pub(crate) missed: bool,
 }
 impl Chat {
     pub fn update_saying(&self) {
@@ -114,6 +119,7 @@ impl Chat {
         self.approved = None;
         self.view = None;
         self.thread = Some(id);
+        self.missed = false;
         self.update_saying();
         self.read(out);
         out.push(Effect::Rebuild)
@@ -164,6 +170,7 @@ impl Chat {
             self.approved = None;
             if !self.warm.c.list.is_empty() {
                 self.view = None;
+                self.missed = false;
                 if d.page == "chat" {
                     out.push(Effect::Show("advanced"))
                 }
@@ -183,10 +190,11 @@ impl Chat {
         }
         if !d.busy.waiting()
             && due(d.now, self.next, 2.)
-            && self
-                .view
-                .as_ref()
-                .is_some_and(|m| ongoing(m) && (d.page == "chat" || saying(m).is_some()))
+            && (self.missed
+                || self
+                    .view
+                    .as_ref()
+                    .is_some_and(|m| ongoing(m) && (d.page == "chat" || saying(m).is_some())))
         {
             self.next = d.now + 2.;
             self.read(out)
@@ -224,6 +232,7 @@ impl Chat {
                     && get(&args, "words") == self.warm.fields.value("chat.words")
                     && args["generation"] == self.warm.c.generation()
                 {
+                    self.warm.fields.submitting(SEND, &args);
                     self.pending = Some(SEND);
                     out.push(call(SEND, args, true))
                 }
@@ -234,12 +243,15 @@ impl Chat {
                     && armed(&self.warm.c)
                     && self.view.as_ref().is_some_and(waiting) =>
             {
-                if let Some(id) = &self.thread {
+                if let Some(id) = &self.thread
+                    && let Some(chat_id) = self.view.as_ref().and_then(waiting_id)
+                {
                     self.pending = Some(CANCEL);
                     out.push(call(
                         CANCEL,
                         fields([
                             ("thread_id", id.clone().into()),
+                            ("chat_id", chat_id.clone()),
                             ("generation", self.warm.c.generation()),
                         ]),
                         true,
@@ -258,8 +270,8 @@ impl Chat {
                     return;
                 }
                 let r = result(a);
-                self.missed = r.is_empty();
-                if !r.is_empty() || self.view.is_none() {
+                self.missed = r.is_empty() || get(&r, "refusal") == "state_unavailable";
+                if !self.missed || self.view.is_none() {
                     let next = yes(&r, "done").then_some(r);
                     if next != self.view {
                         self.view = next;
@@ -274,10 +286,15 @@ impl Chat {
                 let r = result(a);
                 if yes(&r, "done") {
                     if cmd == SEND {
-                        self.warm.fields.edits.remove("chat.words");
+                        self.warm.fields.clear_submitted("chat.words");
                         self.shared.borrow_mut().chat_note = true;
                     }
-                    self.view = Some(r);
+                    self.missed = !r.contains_key("words_limit");
+                    if !self.missed {
+                        self.view = Some(r);
+                    } else {
+                        self.read(out);
+                    }
                     self.next = d.now + 2.;
                 } else {
                     let c = &self.warm.c;

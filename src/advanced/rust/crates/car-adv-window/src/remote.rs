@@ -204,7 +204,7 @@ impl Features {
         match k {
             "api.new_token" if kept => self.ask(
                 "advanced-api-token-new",
-                Map::new(),
+                fields([("replace", true.into())]),
                 c.w("confirm.api_token"),
                 c.w("api.new_token_yes"),
                 out,

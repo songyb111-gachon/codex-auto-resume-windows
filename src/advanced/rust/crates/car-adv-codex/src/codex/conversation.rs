@@ -44,31 +44,33 @@ pub const STATUSES: [&str; 4] = ["completed", "failed", "interrupted", "inProgre
 /// start from which the pattern reaches the end wins; the spaces before the bracket are taken greedily, and fewer of
 /// them would leave a space where the bracket must be.
 fn without_marker(words: &[u32]) -> Vec<u32> {
-    let space = |point: u32| char::from_u32(point).is_some_and(car_machine::pytext::is_space);
+    strip_marker(words, |point| {
+        char::from_u32(point).is_some_and(car_machine::pytext::is_space)
+    })
+}
+
+fn strip_marker(words: &[u32], mut space: impl FnMut(u32) -> bool) -> Vec<u32> {
     let prefix: Vec<u32> = "[codex-auto-resume:".chars().map(|c| c as u32).collect();
-    for start in 0..words.len() {
-        let mut at = start;
-        while at < words.len() && space(words[at]) {
-            at += 1;
-        }
-        let rest = &words[at..];
-        if !rest.starts_with(&prefix) {
-            continue;
-        }
-        let rest = &rest[prefix.len()..];
-        if rest.len() < 17
-            || !rest[..16]
-                .iter()
-                .all(|point| matches!(char::from_u32(*point), Some('0'..='9' | 'a'..='f')))
-            || rest[16] != u32::from(b']')
-        {
-            continue;
-        }
-        if rest[17..].iter().all(|point| space(*point)) {
-            return words[..start].to_vec();
-        }
+    let mut end = words.len();
+    while end > 0 && space(words[end - 1]) {
+        end -= 1;
     }
-    words.to_vec()
+    let Some(mut start) = end.checked_sub(prefix.len() + 17) else {
+        return words.to_vec();
+    };
+    let tail = &words[start..end];
+    if !tail.starts_with(&prefix)
+        || tail.last() != Some(&u32::from(b']'))
+        || !tail[prefix.len()..tail.len() - 1]
+            .iter()
+            .all(|&c| matches!(char::from_u32(c), Some('0'..='9' | 'a'..='f')))
+    {
+        return words.to_vec();
+    }
+    while start > 0 && space(words[start - 1]) {
+        start -= 1;
+    }
+    words[..start].to_vec()
 }
 
 fn points(text: &car_machine::json::Str) -> Vec<u32> {
@@ -168,18 +170,25 @@ impl Conversation {
         for turn in &turns {
             let turn_id = turn.at(0);
             let mut messages = Vec::new();
-            let texts = sql::query(
-                &connection,
-                TEXTS,
-                &[
-                    Param::Text(&thread),
-                    turn_id.param(),
-                    Param::Text(TEXT_KINDS[0]),
-                    Param::Text(TEXT_KINDS[1]),
-                ],
-            )
-            .map_err(failed)?;
+            let texts = if budget <= 0 {
+                Vec::new()
+            } else {
+                sql::query(
+                    &connection,
+                    TEXTS,
+                    &[
+                        Param::Text(&thread),
+                        turn_id.param(),
+                        Param::Text(TEXT_KINDS[0]),
+                        Param::Text(TEXT_KINDS[1]),
+                    ],
+                )
+                .map_err(failed)?
+            };
             for item in texts {
+                if budget <= 0 {
+                    break;
+                }
                 let kind = item.at(0).text().unwrap_or("").to_owned();
                 let words = text(&kind, &item.at(1).value()).map_err(|class| match class {
                     "ValueError" => unavailable("the conversation cannot be read"),
@@ -188,9 +197,6 @@ impl Conversation {
                 let Some(words) = words else {
                     continue;
                 };
-                if budget <= 0 {
-                    continue;
-                }
                 budget -= words.len() as i64;
                 let mut message = Map::new();
                 message.insert(
@@ -261,4 +267,21 @@ impl Conversation {
         shown.reverse();
         Ok(shown)
     }
+}
+
+#[test]
+fn spaces_before_a_marker_are_scanned_once() {
+    let run = " ".repeat(100_000);
+    let words: Vec<_> = format!("A{run}B{run}[codex-auto-resume:0123456789abcdef]  ")
+        .chars()
+        .map(u32::from)
+        .collect();
+    let mut calls = 0;
+    let kept = strip_marker(&words, |c| {
+        calls += 1;
+        assert!(calls <= words.len() + 1);
+        c == 32
+    });
+    assert_eq!(kept, &words[..100_002]);
+    assert_eq!(without_marker(&kept), kept);
 }

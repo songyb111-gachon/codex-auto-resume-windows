@@ -249,6 +249,9 @@ pub trait Folder: Send + Sync {
         bytes: &[u8],
         sync: bool,
     ) -> Result<Temporary, Access>;
+    fn publish_new(&self, from: &str, to: &str) -> Result<(), Access> {
+        self.replace(from, to)
+    }
     /// `os.replace(from, to)`.
     fn replace(&self, from: &str, to: &str) -> Result<(), Access>;
     /// `os.unlink(path)`.
@@ -373,6 +376,9 @@ impl Folder for System {
             path_text(&temporary),
             written.map_err(|error| access(&error)),
         ))
+    }
+    fn publish_new(&self, from: &str, to: &str) -> Result<(), Access> {
+        car_platform::files::rename(Path::new(from), Path::new(to)).map_err(|e| access(&e))
     }
     fn replace(&self, from: &str, to: &str) -> Result<(), Access> {
         car_platform::files::replace(Path::new(from), Path::new(to)).map_err(|error| access(&error))
@@ -764,31 +770,19 @@ pub fn ours(target: &Path, alias: &str, wrote_before: &Value) -> Result<bool, Ac
     {
         return Ok(false);
     }
-    let at = field(&held, "written_at");
-    let before = match wrote_before {
-        Value::Int(number) => number.as_i64().unwrap_or(0),
-        _ => 0,
+    let Value::Int(before) = wrote_before else {
+        return Ok(false);
     };
-    if before == 0 {
-        return Ok(true);
-    }
-    let at = match at {
-        Value::Int(number) => number.as_i64().map(|n| n as f64),
-        Value::Float(number) => Some(*number),
-        _ => None,
-    };
-    match at {
-        Some(at) if !at.is_nan() => {
-            if at.is_infinite() {
-                return Err(Access::Other);
-            }
-            Ok(!((at.trunc() as i64) > before))
-        }
-        _ => Ok(true),
-    }
+    Ok(before.as_i64() == Some(proof(&raw)))
 }
 
-/// The text `json.dumps(clean(value), indent=2, allow_nan=False) + "\n"` written in text mode (CRLF line ends).
+// The last exact publication, not just an alias and a time that another PC could share.
+fn proof(bytes: &[u8]) -> i64 {
+    let hash = car_machine::hash::sha256(bytes);
+    (i64::from_be_bytes(hash[..8].try_into().unwrap()) & i64::MAX).max(1)
+}
+
+/// The text written in text mode (CRLF line ends).
 fn fleet_text(value: &Value) -> Result<String, &'static str> {
     let cleaned = clean(value, None)?;
     let text = car_machine::json::to_string(&cleaned, &Options::new().indent(2))
@@ -842,15 +836,11 @@ fn write_in(
         Ok(text) => text,
         Err(class) => return Wrote::Refused(class),
     };
-    match calls.lstat(&target_text) {
-        Err(Access::NotFound) => {}
+    let new = match calls.lstat(&target_text) {
+        Err(Access::NotFound) => true,
         Err(found) => return Wrote::Access(found),
-        Ok(_) => match ours(&target, alias, wrote_before) {
-            Ok(true) => {}
-            Ok(false) => return Wrote::Word(NOT_OURS),
-            Err(found) => return Wrote::Access(found),
-        },
-    }
+        Ok(_) => false,
+    };
     let (temporary, written) =
         match calls.temporary(folder, "fleet-", ".tmp", text.as_bytes(), true) {
             Ok(made) => made,
@@ -860,11 +850,16 @@ fn write_in(
         let _ = calls.unlink(&temporary);
         return Wrote::Access(found);
     }
-    if linked(&target) {
+    if linked(&target) || (!new && ours(&target, alias, wrote_before) != Ok(true)) {
         let _ = calls.unlink(&temporary);
         return Wrote::Word(NOT_OURS);
     }
-    if let Err(found) = calls.replace(&temporary, &target_text) {
+    let put = if new {
+        calls.publish_new(&temporary, &target_text)
+    } else {
+        calls.replace(&temporary, &target_text)
+    };
+    if let Err(found) = put {
         let _ = calls.unlink(&temporary);
         return Wrote::Access(found);
     }
@@ -873,8 +868,11 @@ fn write_in(
 
 /// `remove_old_name(folder, alias)`: this PC's file under the name it had - only one that says it is that alias's.
 pub fn remove_old_name(folder: &str, alias: &str) -> bool {
+    remove_if_owned(folder, alias, &Value::Null)
+}
+pub fn remove_if_owned(folder: &str, alias: &str, before: &Value) -> bool {
     let target = PathBuf::from(car_machine::winpath::join(folder, &format!("{alias}.json")));
-    match ours(&target, alias, &Value::Null) {
+    match ours(&target, alias, before) {
         Ok(true) => installed().unlink(&path_text(&target)).is_ok(),
         _ => false,
     }
@@ -1297,8 +1295,7 @@ impl FleetView {
                     Wrote::Refused(_) => return Err(Access::Other),
                 }
                 if word_found == OK {
-                    let at = crate::control::meter::number(field(&value, "written_at"));
-                    wrote = Some((at.unwrap_or(1.0).trunc() as i64).max(1));
+                    wrote = fleet_text(&value).ok().map(|text| proof(text.as_bytes()));
                 }
                 let mut step = || self.step();
                 let (kept, found_ignored, held) = read_peers(&folder, alias, &mut step)?;

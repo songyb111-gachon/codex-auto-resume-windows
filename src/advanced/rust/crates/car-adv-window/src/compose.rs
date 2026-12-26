@@ -436,10 +436,15 @@ impl Controls {
         d.tree
             .change::<Label>(self.count.unwrap(), |l| l.set_text(&text));
         let said = self.said.unwrap();
-        d.tree.change::<Label>(said, |l| l.set_text(&b.error));
-        d.tree.show(said, !b.error.is_empty());
+        let error = if steer && !b.images.is_empty() {
+            c.w("refused.image_refused")
+        } else {
+            b.error.clone()
+        };
+        d.tree.change::<Label>(said, |l| l.set_text(&error));
+        d.tree.show(said, !error.is_empty());
         let ready = b.ready() && !b.saving;
-        let more = if b.images.len() < b.limit("images") {
+        let more = if !steer && b.images.len() < b.limit("images") {
             Ability::Ready
         } else {
             Ability::Off

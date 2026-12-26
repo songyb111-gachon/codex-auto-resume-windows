@@ -7,7 +7,7 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, field, get, int, length, list, object, shown, text, with};
+use super::kit::{among, field, get, int, length, list, object, shown, text};
 use super::resets::{
     Result, arg, call, codex_home, generation, on, refused_here, stale, switched_off, wake,
 };
@@ -161,39 +161,25 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
-    let wrote = (|| -> Result<bool> {
-        let pending = call(
-            runtime,
-            "chats",
-            &[],
-            &[
-                ("thread_id", thread.clone()),
-                ("pending", Value::Bool(true)),
-            ],
-        )?;
-        if pyval::truthy(&pending) {
-            return Ok(false);
-        }
+    let wrote = (|| -> Result<i64> {
         let record = text(&runtime.state().tokens.hex(32));
-        let at = Value::Float(runtime.now());
-        call(
-            runtime,
-            "add_chat",
-            &[thread.clone(), words.clone(), record],
-            &[("at", at)],
-        )?;
-        Ok(true)
+        super::resets::state(runtime, "add_chat")?.add_current_chat(
+            &thread,
+            &words,
+            &record,
+            &Value::Float(runtime.now()),
+            &arg(argument, "generation"),
+        )
     })();
     match wrote {
-        Ok(true) => {}
-        Ok(false) => return Ok(refused_here(Refusal::BeingSent, runtime)),
+        Ok(_) => {}
+        Err(e) if e.word() == Some("being_sent") => {
+            return Ok(refused_here(Refusal::BeingSent, runtime));
+        }
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     }
     wake(runtime);
-    Ok(with(
-        view(runtime, &thread)?,
-        vec![("done", Value::Bool(true))],
-    ))
+    Ok(accepted(view(runtime, &thread)))
 }
 
 /// `cancel(runtime, argument)`: advanced-chat-cancel.
@@ -206,11 +192,35 @@ pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let at = Value::Float(runtime.now());
+    let chat_id = arg(argument, "chat_id");
+    if !crate::state::py::is_int(&chat_id) {
+        return Ok(refused_here(Refusal::InvalidRequest, runtime));
+    }
+    // Cancel the record shown, even if another window replaces it between read and write.
+    let pending = call(
+        runtime,
+        "chats",
+        &[],
+        &[
+            ("thread_id", thread.clone()),
+            ("pending", Value::Bool(true)),
+        ],
+    )?;
+    let Some(row) = list(&pending)
+        .into_iter()
+        .find(|row| get(row, "chat_id") == chat_id)
+    else {
+        return Ok(refused_here(Refusal::BeingSent, runtime));
+    };
     let cancelled = match call(
         runtime,
         "cancel_chat",
         &[text(ChatReason::Cancelled.as_str())],
-        &[("thread_id", thread.clone()), ("at", at)],
+        &[
+            ("record_id", get(&row, "record_id")),
+            ("thread_id", thread.clone()),
+            ("at", at),
+        ],
     ) {
         Ok(cancelled) => cancelled,
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
@@ -218,8 +228,15 @@ pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !pyval::truthy(&cancelled) {
         return Ok(refused_here(Refusal::BeingSent, runtime));
     }
-    Ok(with(
-        view(runtime, &thread)?,
-        vec![("done", Value::Bool(true))],
-    ))
+    Ok(accepted(view(runtime, &thread)))
+}
+
+fn accepted(read: Result<Value>) -> Value {
+    match read {
+        Ok(found) if matches!(field(&found, "done"), Value::Bool(true)) => found,
+        _ => object(vec![
+            ("done", Value::Bool(true)),
+            ("refresh", Value::Bool(true)),
+        ]),
+    }
 }

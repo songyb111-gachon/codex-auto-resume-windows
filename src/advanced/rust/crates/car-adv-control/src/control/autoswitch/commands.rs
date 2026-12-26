@@ -74,7 +74,11 @@ pub fn delete(runtime: &dyn Context, argument: &Value) -> Result<Value> {
     let profile_id = field(argument, "id");
     let outcome = store.locked(LOCK_SECONDS, || {
         if all {
-            let deleted = store.delete_all(codex.as_deref())?;
+            let deleted = match store.delete_all(codex.as_deref()) {
+                Ok(count) => count,
+                Err(error) if error.class == "PutBackWaits" => return Err(error),
+                Err(_) => return Ok(remaining(&store.ids())),
+            };
             return Ok(object(vec![
                 ("done", Value::Bool(true)),
                 ("refusal", Value::Null),
@@ -88,10 +92,13 @@ pub fn delete(runtime: &dyn Context, argument: &Value) -> Result<Value> {
         if !known {
             return Ok(refusal(Refusal::OptionInvalid));
         }
+        if !store.delete(&profile_id) {
+            return Ok(remaining(&store.ids()));
+        }
         Ok(object(vec![
             ("done", Value::Bool(true)),
             ("refusal", Value::Null),
-            ("deleted", int(i64::from(store.delete(&profile_id)))),
+            ("deleted", int(1)),
         ]))
     });
     match outcome {
@@ -239,4 +246,13 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
         ("switch_state", text(SWITCHING)),
         ("switch_mask", mask),
     ]))
+}
+
+fn remaining(ids: &[String]) -> Value {
+    object(vec![
+        ("done", Value::Bool(false)),
+        ("refusal", text(Refusal::AccountsHeld.as_str())),
+        ("remaining", int(ids.len() as i64)),
+        ("ids", Value::Array(ids.iter().map(|id| text(id)).collect())),
+    ])
 }

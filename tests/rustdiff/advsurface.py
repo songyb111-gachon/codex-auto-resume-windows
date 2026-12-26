@@ -104,6 +104,13 @@ def ask(label, runtime, name, facts):
 
 
 def bridge(label, runtime, command, argument):
+    # Keep exercising the same task choices, including successful arms, with
+    # the turn identity a v0.6.29 window submits. Also exercise an older window.
+    if command == "advanced-power-tasks-arm" and "shim" in globals() and label != "6.arm legacy":
+        threads = argument.get("threads")
+        if isinstance(threads, list):
+            argument = dict(argument, threads=[
+                {"thread_id": t, "turn_id": DONE_TURN if t == OTHER else TURN} for t in threads])
     return ask(label, runtime, Surface.BRIDGE, {"command": command, "argument": argument})
 
 
@@ -373,6 +380,7 @@ for label, change in (("threads-empty", {"threads": []}), ("threads-str", {"thre
     argument.update(change)
     bridge("6.arm " + label, runtime, "advanced-power-tasks-arm", argument)
 bridge("6.arm extra", runtime, "advanced-power-tasks-arm", dict(good, generation=generation(runtime), extra=1))
+bridge("6.arm legacy", runtime, "advanced-power-tasks-arm", dict(good, generation=generation(runtime)))
 arm("6.arm capability", runtime, "power_after_tasks")
 bridge("6.arm no codex", runtime, "advanced-power-tasks-arm", dict(good, generation=generation(runtime)))
 codex = profile       # CODEX_HOME, which advserve was started with too

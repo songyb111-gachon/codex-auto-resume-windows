@@ -310,13 +310,9 @@ impl AdvancedState {
                 "INSERT OR REPLACE INTO arming (capability, state, since, actor, reason, statement_revision, \
                  engine_version, warnings) VALUES (?,?,?,?,?,?,?,?)",
                 &[
-                    capability.clone(),
-                    string(state),
-                    float(now),
-                    string(actor_word),
+                    capability.clone(), string(state), float(now), string(actor_word),
                     py::word_or_null(reason),
-                    revision,
-                    engine_version,
+                    revision, engine_version,
                     warnings,
                 ],
             )?;
@@ -330,8 +326,10 @@ impl AdvancedState {
             }
             if state != ArmingState::Armed.as_str() {
                 super::continuations::end_pending(connection, one, now, state == ArmingState::Off.as_str())?;
-                if py::is_word(capability, &[super::meter::METER]) {
-                    super::meter::end_meter(connection)?;
+                match py::text(capability) {
+                    Some(super::meter::METER) => super::meter::end_meter(connection)?,
+                    Some("steer_send") => { super::small::finish_requested(connection, "turned_off", now)?; }
+                    _ => {}
                 }
                 super::chat::end_pending(connection, one, now)?;
             }
@@ -519,6 +517,7 @@ impl AdvancedState {
             super::prompts::end_pending(connection, &words(&[super::prompts::PROMPT_QUEUE]), now)?;
             super::meter::end_meter(connection)?;
             super::chat::end_pending(connection, &words(&[super::chat::CAPABILITY]), now)?;
+            super::small::finish_requested(connection, "turned_off", now)?;
             sql::exec(connection, "UPDATE meta SET generation = generation + 1", &[])?;
             let code = if actor_word == Actor::EditionEntry.as_str() {
                 JournalCode::Reset.as_str()

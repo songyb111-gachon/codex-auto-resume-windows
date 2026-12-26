@@ -50,13 +50,31 @@ impl AdvancedState {
         record_id: &Value,
         at: &Value,
     ) -> Result<i64> {
+        self.add_current_chat(thread_id, words, record_id, at, &Value::Null)
+    }
+    pub fn add_current_chat(
+        &self,
+        thread_id: &Value,
+        words: &Value,
+        record_id: &Value,
+        at: &Value,
+        generation: &Value,
+    ) -> Result<i64> {
         py::thread(thread_id)?;
         words_of(words)?;
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
         self.writing(|connection| {
+            if !matches!(generation, Value::Null) {
+                super::choices::current_generation(connection, generation)?;
+            }
             if sql::exists(connection, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(record_id))? {
                 return Err(Error::state("record id taken"));
+            }
+            if sql::exists(connection,
+                "SELECT 1 FROM chat_messages WHERE thread_id=? AND state IN ('waiting','in_flight')",
+                std::slice::from_ref(thread_id))? {
+                return Err(Error::refused("being_sent"));
             }
             sql::exec(
                 connection,
@@ -136,6 +154,14 @@ impl AdvancedState {
 
     /// `chat_sent(record_id, at=None)`: its send began - in flight, its words gone.
     pub fn chat_sent(&self, record_id: &Value, at: &Value) -> Result<bool> {
+        self.chat_queued(record_id, at, &Value::Null)
+    }
+    fn chat_queued(&self, record_id: &Value, at: &Value, queue_id: &Value) -> Result<bool> {
+        let queue = if car_machine::domain::ids::is_uuid(queue_id) {
+            queue_id.clone()
+        } else {
+            Value::Null
+        };
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
         self.writing(|connection| {
@@ -152,8 +178,8 @@ impl AdvancedState {
             if moved {
                 sql::exec(
                     connection,
-                    "UPDATE records SET state=?, claimed_at=? WHERE record_id=?",
-                    &[string(RecordState::InFlight.as_str()), float(now), record_id.clone()],
+                    "UPDATE records SET state=?, claimed_at=?, queue_id=? WHERE record_id=?",
+                    &[string(RecordState::InFlight.as_str()),float(now),queue,record_id.clone()],
                 )?;
             }
             Ok(moved)
@@ -235,6 +261,16 @@ impl AdvancedState {
         reason: &Value,
         at: &Value,
     ) -> Result<Option<Row>> {
+        self.chat_queue_moved(record_id, movement, reason, at, &Value::Null)
+    }
+    pub fn chat_queue_moved(
+        &self,
+        record_id: &Value,
+        movement: &Value,
+        reason: &Value,
+        at: &Value,
+        queue_id: &Value,
+    ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
         let movement = py::py_str(movement);
         if self.chat_by_record(record_id)?.is_none() {
@@ -242,7 +278,7 @@ impl AdvancedState {
         }
         match movement.as_str() {
             "sent" => {
-                self.chat_sent(record_id, at)?;
+                self.chat_queued(record_id, at, queue_id)?;
             }
             "released" | "not_started" => {
                 self.chat_released(record_id)?;
@@ -269,11 +305,15 @@ impl AdvancedState {
 
     /// `chats_in_flight()`.
     pub fn chats_in_flight(&self) -> Result<Vec<Row>> {
-        Ok(self
-            .chats(&Value::Null, &Value::Bool(true), &py::int(50))?
-            .into_iter()
-            .filter(|row| py::is_word(sql::get(row, "state"), &[ChatState::InFlight.as_str()]))
-            .collect())
+        self.read(|db| match db {
+            None => Ok(Vec::new()),
+            Some(db) => sql::all(
+                db,
+                "SELECT m.*,r.queue_id FROM chat_messages m LEFT JOIN records r \
+                 ON r.record_id=m.record_id WHERE m.state='in_flight' ORDER BY m.chat_id LIMIT 50",
+                &[],
+            ),
+        })
     }
 
     /// `release_unlaunched_chats(after, at=None)`.

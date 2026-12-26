@@ -225,7 +225,16 @@ impl WindowPlug for Advanced {
     }
     fn argument(&self, arg: &str, r: &mut Request) -> bool {
         match arg.split_once('=') {
-            Some(("--page", p @ ("advanced" | "chat"))) => r.page = Some(p.into()),
+            Some(("--page", p @ ("advanced" | "chat"))) => {
+                r.page = Some(
+                    if self.chat.borrow().is_some() {
+                        "chat"
+                    } else {
+                        p
+                    }
+                    .into(),
+                );
+            }
             Some(("--focus", "page.advanced")) => r.focus = Some("page.advanced".into()),
             Some(("--capability", id)) => {
                 if (1..=64).contains(&id.len())
@@ -238,6 +247,7 @@ impl WindowPlug for Advanced {
             Some(("--chat", id)) => {
                 if thread_id(id) {
                     self.chat.replace(Some(id.into()));
+                    r.page = Some("chat".into());
                 }
             }
             _ => return false,

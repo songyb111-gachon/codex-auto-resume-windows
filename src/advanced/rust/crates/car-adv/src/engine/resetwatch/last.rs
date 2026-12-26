@@ -46,3 +46,25 @@ impl Resets {
             .is_ok_and(|mark| mark.is_some())
     }
 }
+
+impl super::Watch<'_> {
+    /// The window may have gone when its last rule ended. Its spent occasions still exist.
+    pub(super) fn reopened(&self, family: &super::Family) -> Result<super::Row, super::Raised> {
+        let mut row = super::blank(&family.0, &family.1);
+        let spends = self
+            .resets
+            .credit_spends(&Value::Null)
+            .map_err(Failed::raised)?;
+        let last = spends
+            .iter()
+            .filter(|r| super::family_of(r) == *family)
+            .filter_map(|r| match get(r, "occasion") {
+                Value::Int(n) => n.as_i64(),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        row.insert("hits".into(), last.into());
+        Ok(row)
+    }
+}

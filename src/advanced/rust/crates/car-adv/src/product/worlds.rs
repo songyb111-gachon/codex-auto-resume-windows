@@ -479,12 +479,11 @@ fn holders(home: &str, thread: &Value) -> Option<i64> {
         .map(|users| users.len() as i64)
 }
 
-/// A gate whose answer core's guard already gave (the steer is written inside the guard's body).
-struct Given(bool);
+struct Given<'a>(&'a dyn Fn() -> bool);
 
-impl crate::codex::ipc::Gate for Given {
+impl crate::codex::ipc::Gate for Given<'_> {
     fn enter(&mut self) -> Result<Value, crate::codex::ipc::GateRaised> {
-        Ok(Value::Bool(self.0))
+        Ok(Value::Bool((self.0)()))
     }
     fn exit(&mut self) -> Result<(), crate::codex::ipc::GateRaised> {
         Ok(())
@@ -493,41 +492,40 @@ impl crate::codex::ipc::Gate for Given {
 
 /// steer_send's world.
 pub fn steer_world(paths: &Paths) -> SteerWorld {
-    let (homing, statusing, starting, holding, app) = (
-        paths.clone(),
-        paths.clone(),
-        paths.clone(),
-        paths.clone(),
-        paths.clone(),
-    );
+    let [homing, statusing, starting, holding, app, checking] =
+        std::array::from_fn(|_| paths.clone());
     let latest = |paths: &Paths, thread: &Value| -> Option<Turn> {
         let home = codex_home(paths).ok()?;
         Turns::new(&home, os()).latest(thread).ok()?
     };
     SteerWorld {
-        steer: Arc::new(
-            |thread: &Value,
-             words: &Value,
-             message: &Value,
-             guards: &mut car_policy::plug::Guards<'_>| {
-                let mut said = None;
-                guards(&mut |permitted| {
-                    let mut gate = Given(permitted);
-                    let mut ids = car_platform::ipc_pipe::uuid4;
-                    said = Some(crate::codex::ipc::steer_turn(
-                        thread,
-                        words,
-                        message,
-                        None,
-                        Some(&mut gate),
-                        &mut ids,
-                    ));
-                    Value::Null
-                })
-                .map_err(|_| ())?;
-                said.map(str::to_owned).ok_or(())
-            },
-        ),
+        steer: Arc::new(move |thread, words, target, guards| {
+            let mut said = None;
+            guards(&mut |permitted| {
+                let check = || {
+                    permitted
+                        && latest(&checking, thread).is_some_and(|turn| {
+                            crate::control::steer::same_turn(
+                                target,
+                                Some((&turn.turn_id, &turn.status)),
+                            )
+                        })
+                };
+                let mut gate = Given(&check);
+                let mut ids = car_platform::ipc_pipe::uuid4;
+                said = Some(crate::codex::ipc::steer_turn(
+                    thread,
+                    words,
+                    &Value::Null,
+                    None,
+                    Some(&mut gate),
+                    &mut ids,
+                ));
+                Value::Null
+            })
+            .map_err(|_| ())?;
+            said.map(str::to_owned).ok_or(())
+        }),
         home: Arc::new(move || codex_home(&homing).map(|_| ()).map_err(|_| ())),
         status: Arc::new(move |thread: &Value| latest(&statusing, thread).map(|turn| turn.status)),
         started: Arc::new(move |thread: &Value| {

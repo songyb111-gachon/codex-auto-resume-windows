@@ -160,11 +160,6 @@ pub fn recorded_addresses(runtime: &dyn Runtime) -> Vec<String> {
     found
 }
 
-fn token_of(runtime: &dyn Runtime, secrets: &Secrets<'_>) -> Option<String> {
-    let _ = runtime;
-    secrets.read(API, &string(TOKEN)).ok().flatten()
-}
-
 /// `api_view(runtime, copy=, host=, copy_token=, ...)`: what the card shows.
 pub fn api_view(
     runtime: &dyn Runtime,
@@ -178,7 +173,9 @@ pub fn api_view(
         return refusal(Refusal::UnknownCapability);
     }
     let on = armed(runtime, API);
-    let token = token_of(runtime, secrets);
+    let Ok(token) = secrets.read(API, &string(TOKEN)) else {
+        return refusal(Refusal::SecretUnavailable);
+    };
     let alive = if on { (seams.running)() } else { false };
     let chosen = port(runtime);
     let lan = on && armed(runtime, API_LAN);
@@ -235,14 +232,19 @@ pub fn api_view(
 
 /// `api_token_new(runtime, ...)`: a new token kept, the old one gone; the address carrying it answered this once.
 pub fn api_token_new(runtime: &dyn Runtime, secrets: &Secrets<'_>, seams: &CardSeams<'_>) -> Value {
+    api_token_change(runtime, secrets, seams, false)
+}
+pub fn api_token_change(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &CardSeams<'_>,
+    replace: bool,
+) -> Value {
     if let Some(refused) = standing(runtime, API) {
         return refusal(refused);
     }
     let token = (seams.token)();
-    if secrets
-        .write(API, &string(TOKEN), &Value::from(token.as_str()))
-        .is_err()
-    {
+    if !save_token(secrets, &token, replace) {
         return refusal(Refusal::SecretUnavailable);
     }
     let mut made = Map::new();
@@ -320,4 +322,40 @@ pub fn pair_start(
         }
     }
     crate::control::courier::begin_pair(runtime, secrets, code, start)
+}
+
+fn save_token(secrets: &Secrets<'_>, token: &str, replace: bool) -> bool {
+    let Ok(target) = secrets.target(API, &string(TOKEN)) else {
+        return false;
+    };
+    let Ok(mut lock) = car_platform::sync::Mutex::new(&target, 5.) else {
+        return false;
+    };
+    if lock.enter().is_err() {
+        return false;
+    }
+    match secrets.read(API, &string(TOKEN)) {
+        Ok(None) => {}
+        Ok(Some(_)) if replace => {}
+        _ => return false,
+    }
+    secrets
+        .write(API, &string(TOKEN), &Value::from(token))
+        .is_ok()
+}
+
+#[test]
+fn two_first_tokens_cannot_replace_each_other() {
+    let registry = car_adv_policy::registry::shipped(false).unwrap();
+    let secrets = Secrets::new(
+        &registry,
+        std::sync::Arc::new(car_platform::credman::Memory::default()),
+    );
+    assert!(save_token(&secrets, "first", false));
+    assert!(!save_token(&secrets, "second", false));
+    assert_eq!(
+        secrets.read(API, &string(TOKEN)).unwrap().as_deref(),
+        Some("first")
+    );
+    assert!(save_token(&secrets, "second", true));
 }

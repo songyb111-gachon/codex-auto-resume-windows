@@ -84,12 +84,9 @@ impl Features {
                 "advanced-option" => c.fill("done.option", "name", name),
                 "advanced-ceiling" => c.fill("done.hourly", "n", int(&args, "global_hourly")),
                 "advanced-rule-add" => {
-                    self.fields.edits.retain(|key, _| {
-                        key.starts_with("wrap_custom_")
-                            || *key == "message.words"
-                            || key.starts_with("fleet.")
-                            || matches!(*key, "report.login" | "report.word")
-                    });
+                    for key in ["rule.tag", "rule.from", "rule.to"] {
+                        self.fields.clear_submitted(key);
+                    }
                     self.rule_kind = 0;
                     c.w("done.rule_added")
                 }
@@ -106,12 +103,12 @@ impl Features {
                 "advanced-headless-stop" => c.w("done.run_stop"),
                 "advanced-send-now" => c.w("done.send_now"),
                 "advanced-wording" => {
-                    self.fields.edits.remove(get(&args, "key"));
+                    self.fields.clear_submitted(get(&args, "key"));
                     c.fill("done.wording", "name", name)
                 }
                 "advanced-fleet-save" => {
-                    self.fields.edits.remove("fleet.folder");
-                    self.fields.edits.remove("fleet.alias");
+                    self.fields.clear_submitted("fleet.folder");
+                    self.fields.clear_submitted("fleet.alias");
                     c.w("fleet.saved")
                 }
                 _ => String::new(),

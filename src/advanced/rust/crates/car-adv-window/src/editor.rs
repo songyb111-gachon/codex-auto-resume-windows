@@ -169,7 +169,9 @@ impl Draft {
         self.error = refused.map_or_else(String::new, |k| self.image_word(c, k));
     }
     pub fn ready(&self) -> bool {
-        !self.words.trim().is_empty() && !self.thread.is_empty()
+        !self.words.trim().is_empty()
+            && !self.thread.is_empty()
+            && (self.trigger != "steer" || self.images.is_empty())
     }
     pub fn command(&self, now: f64, generation: Value) -> Option<(Key, Map)> {
         if !self.ready() {

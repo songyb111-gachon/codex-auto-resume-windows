@@ -24,6 +24,8 @@ use std::collections::HashMap;
 pub struct Fields {
     pub layer: dropdown::Layer,
     pub edits: HashMap<Key, Editor>,
+    revisions: HashMap<Key, u64>,
+    submitted: HashMap<Key, (u64, String)>,
     pub focus: Option<Id>,
     down: Option<Id>,
     pub hourly: Option<(i32, f64)>,
@@ -75,6 +77,41 @@ impl Fields {
             e.select(selection.anchor, selection.caret);
         }
         e
+    }
+    pub fn changed(&mut self, key: Key, e: Editor) {
+        *self.revisions.entry(key).or_default() += 1;
+        self.edits.insert(key, e);
+    }
+    pub fn submitting(&mut self, cmd: Key, args: &Map) {
+        self.submitted = self
+            .edits
+            .iter()
+            .filter(|&(&k, _)| match cmd {
+                "advanced-chat-send" => k == "chat.words",
+                "advanced-wording" => k == get(args, "key"),
+                "advanced-fleet-save" => matches!(k, "fleet.folder" | "fleet.alias"),
+                "advanced-reset-add" => k == "message.words" && args.contains_key("words"),
+                "advanced-rule-add" => k.starts_with("rule."),
+                _ => false,
+            })
+            .map(|(&k, e)| {
+                (
+                    k,
+                    (
+                        self.revisions.get(k).copied().unwrap_or_default(),
+                        e.value().to_owned(),
+                    ),
+                )
+            })
+            .collect();
+    }
+    pub fn clear_submitted(&mut self, key: &str) {
+        if let Some((version, words)) = self.submitted.remove(key)
+            && self.revisions.get(key).copied().unwrap_or_default() == version
+            && self.edits.get(key).is_some_and(|e| e.value() == words)
+        {
+            self.edits.remove(key);
+        }
     }
     pub fn value(&self, key: Key) -> &str {
         self.edits.get(key).map_or("", TextField::value)
@@ -333,7 +370,7 @@ impl Features {
                 return None;
             }
             if write {
-                self.fields.edits.insert(key, e.clone());
+                self.fields.changed(key, e.clone());
             }
             Some(Change::Look)
         });
@@ -534,7 +571,7 @@ impl Features {
                 .unwrap_or_default()
                 != editor.value()
             {
-                self.fields.edits.insert(slot, editor.clone());
+                self.fields.changed(slot, editor.clone());
             }
         } else if used {
             let max = self.c.max_hourly();

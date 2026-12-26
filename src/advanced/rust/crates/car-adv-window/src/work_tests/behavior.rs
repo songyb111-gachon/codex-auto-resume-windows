@@ -114,7 +114,7 @@ fn regression_reordered_tasks_profiles_and_rules_keep_identity() {
             "power_after_tasks",
             "advanced-power-tasks",
             "task.pick.0",
-            r#"{"running":[{"thread_id":"a"},{"thread_id":"b"}]}"#,
+            r#"{"running":[{"thread_id":"a","turn_id":"one"},{"thread_id":"b","turn_id":"two"}]}"#,
         ),
         (
             "account_switch",
@@ -145,7 +145,7 @@ fn regression_reordered_tasks_profiles_and_rules_keep_identity() {
         let actions = calls(send(&mut f, &d, Message::Press(key)));
         match cap {
             "account_switch" => assert!(f.accounts.ticked.contains("a")),
-            "power_after_tasks" => assert!(f.draft.ticks.contains("a")),
+            "power_after_tasks" => assert!(f.draft.ticks.contains("a/one")),
             "reset_credit" => assert_eq!(int(&map(&actions[0].1), "rule"), 1),
             _ => assert_eq!(get(&map(&actions[0].1), "thread_id"), "a"),
         }
@@ -619,4 +619,132 @@ fn scheduled_picture_keeps_the_selection_when_the_source_changes() {
     std::fs::write(&path, b"GIF89a-different").unwrap();
     let copy = get(&draft.images[0].said, "path");
     assert_eq!(std::fs::read(copy).unwrap(), b"GIF89a-original");
+}
+
+#[test]
+fn a_chat_reply_keeps_the_next_draft() {
+    let mut p = chat();
+    let d = Data::default();
+    send(&mut p, &d, Message::Press("chat.send"));
+    send(
+        &mut p,
+        &d,
+        Message::Answered("chat.confirm", ResultOf::Dialog(Outcome::Accept, None)),
+    );
+    p.warm
+        .fields
+        .edits
+        .get_mut("chat.words")
+        .unwrap()
+        .load("next");
+    send(
+        &mut p,
+        &d,
+        ok(
+            "advanced-chat-send",
+            r#"{"done":true,"words_limit":200,"messages":[]}"#,
+        ),
+    );
+    assert_eq!(p.warm.fields.value("chat.words"), "next");
+}
+
+#[test]
+fn an_accepted_chat_with_no_view_is_read_again_without_resending() {
+    let mut p = chat();
+    let mut d = Data::default();
+    d.page = "chat".into();
+    p.pending = Some(crate::chat::SEND);
+    let before = p.view.clone();
+    let answer = ok(
+        "advanced-chat-send",
+        r#"{"done":true,"refusal":"state_unavailable"}"#,
+    );
+    let mut asked = calls(send(&mut p, &d, answer));
+    assert_eq!(p.view, before);
+    d.now += 3.;
+    asked.extend(calls(send(&mut p, &d, Message::Tick)));
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|(k, _)| k == "advanced-chat-read")
+            .count(),
+        1
+    );
+    assert!(!asked.iter().any(|(k, _)| k == "advanced-chat-send"));
+}
+
+#[test]
+fn hidden_chat_polls_only_until_the_sending_notice_ends() {
+    use car_window::page::Page;
+    let mut p = chat();
+    let mut d = Data::default();
+    d.page = "pending".into();
+    p.update_saying();
+    p.hidden();
+    assert!(p.working());
+    d.now += 3.;
+    assert!(
+        calls(send(&mut p, &d, Message::Tick))
+            .iter()
+            .any(|(k, _)| k == "advanced-chat-read")
+    );
+    send(
+        &mut p,
+        &d,
+        ok(
+            "advanced-chat-read",
+            r#"{"done":true,"words_limit":200,"messages":[]}"#,
+        ),
+    );
+    assert!(!p.working());
+    assert!(p.shared.borrow().saying.is_none());
+}
+
+#[test]
+fn credit_success_leaves_the_message_draft_alone() {
+    let mut f = feature("reset_credit", "advanced-resets", "{}");
+    let e = f
+        .fields
+        .field("message.words", "", car_ui::edit::Kind::Multi, 200, "next");
+    f.fields.edits.insert("message.words", e);
+    f.act(
+        "advanced-reset-add",
+        fields([("kind", "credit".into())]),
+        &mut vec![],
+    );
+    send(
+        &mut f,
+        &Data::default(),
+        ok("advanced-reset-add", r#"{"done":true}"#),
+    );
+    assert_eq!(f.fields.value("message.words"), "next");
+}
+
+#[test]
+fn first_task_confirmation_gives_five_minutes() {
+    let mut f = feature(
+        "power_after_tasks",
+        "advanced-power-tasks",
+        r#"{"running":[{"thread_id":"x","turn_id":"first"}]}"#,
+    );
+    draw(&mut f, &Data::default());
+    send(&mut f, &Data::default(), Message::Press("task.pick.0"));
+    let sent = confirm(&mut f, "tasks.arm");
+    assert!(sent[0].1.contains(r#""grace_minutes":5"#));
+}
+
+#[test]
+fn a_different_turn_in_the_same_conversation_needs_a_new_pick() {
+    let mut f = feature(
+        "power_after_tasks",
+        "advanced-power-tasks",
+        r#"{"running":[{"thread_id":"x","turn_id":"first"}]}"#,
+    );
+    draw(&mut f, &Data::default());
+    send(&mut f, &Data::default(), Message::Press("task.pick.0"));
+    f.c.cards.insert(
+        "advanced-power-tasks",
+        map(r#"{"running":[{"thread_id":"x","turn_id":"next"}]}"#),
+    );
+    assert!(send(&mut f, &Data::default(), Message::Press("tasks.arm")).is_empty());
 }

@@ -470,15 +470,15 @@ impl Profiles {
                 message: "a put-back waits".into(),
             });
         }
-        let gone = self
-            .ids()
-            .iter()
-            .filter(|id| self.delete(&string(id)))
-            .count() as i64;
+        let ids = self.ids();
+        let gone = ids.iter().filter(|id| self.delete(&string(id))).count();
+        if gone != ids.len() {
+            return Err(ProfileError::new("a saved account remains"));
+        }
         self.remove(INTENT);
         self.remove(LAST);
         self.host.sweep(&self.directory, codex_home);
-        Ok(gone)
+        Ok(gone as i64)
     }
 
     /// `state(found, now=None)`.

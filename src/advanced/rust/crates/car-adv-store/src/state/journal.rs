@@ -482,6 +482,12 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
             &[int(excess)],
         )?;
     }
+    sql::exec(
+        connection,
+        "DELETE FROM chat_messages WHERE state IN ('done','cancelled') AND (finished_at < ? OR chat_id IN \
+          (SELECT chat_id FROM chat_messages WHERE state IN ('done','cancelled') ORDER BY chat_id DESC LIMIT -1 OFFSET ?))",
+        &[float(old), int(EVENT_LIMIT)],
+    )?;
     prune_spend(connection, "main", now)?;
     super::resets::prune(connection, now, EVENT_MAX_AGE, EVENT_LIMIT)?;
     super::continuations::prune(connection, now, EVENT_MAX_AGE, EVENT_LIMIT)?;

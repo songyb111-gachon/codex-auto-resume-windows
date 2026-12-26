@@ -17,6 +17,9 @@ use car_window::{
 fn running(m: &Map) -> impl Iterator<Item = &Map> {
     maps(m, "running").filter(|r| text(r, "thread_id").is_some())
 }
+fn identity(row: &Map) -> String {
+    format!("{}/{}", get(row, "thread_id"), get(row, "turn_id"))
+}
 fn action(m: &Map) -> Key {
     match get(m, "action") {
         "hibernate" => "hibernate",
@@ -114,11 +117,8 @@ impl Features {
         let ids = running(m).map(|t| get(t, "thread_id").to_owned());
         let seats = c.seats("task.pick.", ids);
         for (t, i) in running(m).zip(seats) {
-            let slot = c.bind(slot("task.pick.", i), get(t, "thread_id"));
-            let check = Check::new(
-                self.task_name(m, t),
-                draft.ticks.contains(get(t, "thread_id")),
-            );
+            let slot = c.bind(slot("task.pick.", i), &identity(t));
+            let check = Check::new(self.task_name(m, t), draft.ticks.contains(&identity(t)));
             let id = put(v, panel, Style::default(), Spoken(check));
             named(v, slot, id)
         }
@@ -163,7 +163,7 @@ impl Features {
                 .to_vec(),
             120.,
         );
-        let enabled = running(m).any(|r| draft.ticks.contains(get(r, "thread_id")))
+        let enabled = running(m).any(|r| draft.ticks.contains(&identity(r)))
             && !draft.get("powertasks.action").is_empty();
         button(v, panel, "tasks.arm", &c.w("powertasks.button"), enabled)
     }
@@ -192,9 +192,13 @@ impl Features {
             "powertasks.interrupted" => draft.interrupted = !draft.interrupted,
             "tasks.arm" => {
                 let threads: Vec<Value> = running(m)
-                    .map(|r| get(r, "thread_id"))
-                    .filter(|id| draft.ticks.contains(*id))
-                    .map(Value::from)
+                    .filter(|r| draft.ticks.contains(&identity(r)) && !get(r, "turn_id").is_empty())
+                    .map(|r| {
+                        Value::Object(fields([
+                            ("thread_id", get(r, "thread_id").into()),
+                            ("turn_id", get(r, "turn_id").into()),
+                        ]))
+                    })
                     .collect();
                 let action = draft.get("powertasks.action");
                 let Ok(grace @ (2 | 5 | 10 | 15 | 30)) =
@@ -235,7 +239,7 @@ impl Features {
                 let Some(id) = c.target(k).filter(|_| k.starts_with("task.pick.")) else {
                     return;
                 };
-                if !running(m).any(|t| get(t, "thread_id") == id) {
+                if !running(m).any(|t| identity(t) == id) {
                     return self.tell(c.w("refused.choice"), out);
                 }
                 let id = id.as_str();
@@ -253,7 +257,12 @@ fn last_offered_task_is_selectable_and_disappearing_rows_cannot_be_armed() {
     let mut f = Features::default();
     f.c.open = "power_after_tasks".into();
     let rows = (0..200)
-        .map(|i| Value::from(fields([("thread_id", format!("task-{i}").into())])))
+        .map(|i| {
+            Value::from(fields([
+                ("thread_id", format!("task-{i}").into()),
+                ("turn_id", "turn".into()),
+            ]))
+        })
         .collect();
     let key = "advanced-power-tasks";
     f.c.cards
@@ -264,7 +273,7 @@ fn last_offered_task_is_selectable_and_disappearing_rows_cannot_be_armed() {
     ));
     crate::work_tests::draw(&mut f, &Default::default());
     f.power_action("task.pick.199", &mut out);
-    assert!(f.draft.ticks.contains("task-199"));
+    assert!(f.draft.ticks.contains("task-199/turn"));
     f.c.cards.insert(key, Map::new());
     f.draft
         .select("powertasks.action", ("sleep".into(), "A".into()));

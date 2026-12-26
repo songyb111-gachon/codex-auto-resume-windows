@@ -30,7 +30,7 @@ pub trait Files: Send + Sync {
     /// `fleet.read_seen(paths)`: what the last pass kept, or None.
     fn read_seen(&self, paths: &car_config::Paths) -> Option<Value>;
     fn forget_seen(&self, paths: &car_config::Paths);
-    fn remove_old_name(&self, folder: &str, alias: &str) -> bool;
+    fn remove_old_name(&self, folder: &str, alias: &str, proof: &Value) -> bool;
 }
 
 /// `fleet.BOUND`: how long the save waits for the folder, in seconds.
@@ -220,51 +220,23 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
         found.insert(Str::new("problem"), text(problem));
         return Ok(Value::Object(found));
     }
-    let wrote = (|| -> Result<(Value, Value)> {
+    let wrote = (|| -> Result<(Value, Value, Value)> {
         let words = call(runtime, "wordings", &[text(CAPABILITY)], &[])?;
         let (was_alias, was_folder) = (
             wording(&words, WordingKey::FleetAlias),
             wording(&words, WordingKey::FleetFolder),
         );
-        let dashboard = text("dashboard");
-        let generation = call(
-            runtime,
-            "set_wording",
-            &[
-                text(CAPABILITY),
-                text(WordingKey::FleetAlias.as_str()),
-                alias.clone(),
-            ],
-            &[("generation", asked.clone()), ("actor", dashboard.clone())],
-        )?;
-        call(
-            runtime,
-            "set_wording",
-            &[
-                text(CAPABILITY),
-                text(WordingKey::FleetFolder.as_str()),
-                folder.clone(),
-            ],
-            &[("generation", generation), ("actor", dashboard)],
-        )?;
-        for key in [
-            OptionKey::LastFleetWrite,
-            OptionKey::FleetWaiting,
-            OptionKey::FleetWroteAt,
-        ] {
-            call(
-                runtime,
-                "unstamp",
-                &[text(CAPABILITY), text(key.as_str())],
-                &[],
-            )?;
-        }
+        let proof = runtime
+            .state()
+            .stamped(&text(CAPABILITY), &text(OptionKey::FleetWroteAt.as_str()))?;
+        runtime.faulted("set_wording")?;
+        runtime.state().save_fleet(alias, folder, asked)?;
         if !car_machine::pyval::eq(&was_folder, folder) {
             runtime.fleet().forget_seen(runtime.paths());
         }
-        Ok((was_alias, was_folder))
+        Ok((was_alias, was_folder, proof))
     })();
-    let (was_alias, was_folder) = match wrote {
+    let (was_alias, was_folder, proof) = match wrote {
         Ok(found) => found,
         Err(error) if error.is_state() => {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
@@ -281,7 +253,7 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
             crate::state::py::py_str(&was_alias),
         );
         let files = runtime.fleet();
-        let _ = bounded(move || files.remove_old_name(&folder, &old), None);
+        let _ = bounded(move || files.remove_old_name(&folder, &old, &proof), None);
     }
     view(runtime)
 }

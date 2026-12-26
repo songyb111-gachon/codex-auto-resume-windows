@@ -31,6 +31,7 @@ pub mod choices;
 pub mod continuations;
 pub mod errors;
 pub mod faults;
+mod fleet;
 pub mod freshness;
 pub mod journal;
 pub mod marks;

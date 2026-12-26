@@ -159,10 +159,24 @@ pub fn view(runtime: &dyn Context, code: Option<&mut dyn Stand>) -> Result<Value
             ("tasks", Value::Array(tasks)),
         ]);
     }
-    let running = offered
-        .iter()
-        .map(|(thread, name)| object(vec![("thread_id", text(thread)), ("name", text(name))]))
-        .collect();
+    let Ok(home) = codex_home(runtime) else {
+        return Ok(refused_here(Refusal::StateUnavailable, runtime));
+    };
+    let turns = Turns::new(&home, codex_os());
+    let mut running = Vec::new();
+    for (thread, name) in offered {
+        let id = text(&thread);
+        let Ok(Some(turn)) = turns.latest(&id) else {
+            continue;
+        };
+        if turn.status == "inProgress" && ids::is_uuid(&text(&turn.turn_id)) {
+            running.push(object(vec![
+                ("thread_id", id),
+                ("turn_id", text(&turn.turn_id)),
+                ("name", text(&name)),
+            ]));
+        }
+    }
     let mut found = object(vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
@@ -186,20 +200,19 @@ fn shape_ok(
     let Value::Array(threads) = threads else {
         return false;
     };
-    if !(1..=list::MOST).contains(&threads.len())
-        || !threads
-            .iter()
-            .all(|thread| matches!(thread, Value::Str(_)) && ids::is_uuid(thread))
-    {
+    if !(1..=list::MOST).contains(&threads.len()) {
         return false;
     }
-    let distinct: BTreeSet<&Str> = threads
-        .iter()
-        .filter_map(|thread| match thread {
-            Value::Str(text) => Some(text),
-            _ => None,
-        })
-        .collect();
+    let mut distinct = BTreeSet::new();
+    for task in threads {
+        let id = field(task, "thread_id");
+        if !ids::is_uuid(&id)
+            || !ids::is_uuid(&field(task, "turn_id"))
+            || !distinct.insert(crate::state::py::py_str(&id))
+        {
+            return false;
+        }
+    }
     distinct.len() == threads.len()
         && ACTIONS.iter().any(|word| is(action, word))
         && small(grace).is_some_and(|minutes| GRACE_MINUTES.contains(&minutes))
@@ -310,7 +323,8 @@ pub fn arm(
             }
         };
         let mut tasks = Vec::new();
-        for thread in threads {
+        for task in threads {
+            let thread = &field(task, "thread_id");
             let thread_text = match thread {
                 Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
                 _ => String::new(),
@@ -321,10 +335,14 @@ pub fn arm(
                 None
             };
             match latest {
-                Some((turn, status)) if status == "inProgress" => tasks.push(object(vec![
-                    ("thread_id", thread.clone()),
-                    ("turn_id", text(&turn)),
-                ])),
+                Some((turn, status))
+                    if status == "inProgress" && text(&turn) == field(task, "turn_id") =>
+                {
+                    tasks.push(object(vec![
+                        ("thread_id", thread.clone()),
+                        ("turn_id", text(&turn)),
+                    ]))
+                }
                 _ => return Ok(None),
             }
         }
@@ -343,48 +361,58 @@ pub fn arm(
         ("repeat", text("once")),
         ("grace_minutes", grace.clone()),
     ]);
-    match layer.arm_power_action(&choice, "dashboard", true) {
-        Ok(_) => {}
-        Err(Failure::Control(error)) => {
-            let found = refused_here(Refusal::PowerRefused, runtime);
-            return Ok(with(found, vec![("reason", text(&error.code))]));
+    let written = publish(&runtime.paths().power_action_file, || {
+        if stale(runtime, asked) || !on(runtime, CAPABILITY) {
+            return Ok(refused_here(Refusal::StaleGeneration, runtime));
         }
-        Err(Failure::Other(class)) => return Err(raised(&class)),
+        match layer.arm_power_action(&choice, "dashboard", true) {
+            Ok(_) => {}
+            Err(Failure::Control(error)) => {
+                let found = refused_here(Refusal::PowerRefused, runtime);
+                return Ok(with(found, vec![("reason", text(&error.code))]));
+            }
+            Err(Failure::Other(class)) => return Err(raised(&class)),
+        }
+        let armed = armed_of(runtime.paths()).map_err(failure)?;
+        let present = !matches!(armed, Value::Null);
+        let mut document = Map::new();
+        document.insert(Str::new("format"), text(list::FORMAT));
+        document.insert(
+            Str::new("nonce"),
+            if present {
+                field(&armed, "nonce")
+            } else {
+                text("")
+            },
+        );
+        document.insert(
+            Str::new("armed_at"),
+            if present {
+                field(&armed, "armed_at")
+            } else {
+                int(0)
+            },
+        );
+        document.insert(Str::new("failed"), failed.clone());
+        document.insert(Str::new("interrupted"), interrupted.clone());
+        document.insert(Str::new("tasks"), Value::Array(tasks));
+        if !present || !list::write(runtime.paths(), &Value::Object(document)) {
+            disarm(&layer)?;
+            return Ok(refused_here(Refusal::StateUnavailable, runtime));
+        }
+        // Turned off while this armed (v0.6.23 audit seatA:B-M8): an arming for tasks never outlives its capability.
+        if !on(runtime, CAPABILITY) {
+            disarm(&layer)?;
+            list::remove(runtime.paths());
+            return Ok(refused_here(Refusal::NotOn, runtime));
+        }
+        Ok(Value::Null)
+    });
+    match written {
+        Ok(Value::Null) => view(runtime, None),
+        Err(_) => Ok(refused_here(Refusal::StateUnavailable, runtime)),
+        other => other,
     }
-    let armed = armed_of(runtime.paths()).map_err(failure)?;
-    let present = !matches!(armed, Value::Null);
-    let mut document = Map::new();
-    document.insert(Str::new("format"), text(list::FORMAT));
-    document.insert(
-        Str::new("nonce"),
-        if present {
-            field(&armed, "nonce")
-        } else {
-            text("")
-        },
-    );
-    document.insert(
-        Str::new("armed_at"),
-        if present {
-            field(&armed, "armed_at")
-        } else {
-            int(0)
-        },
-    );
-    document.insert(Str::new("failed"), failed.clone());
-    document.insert(Str::new("interrupted"), interrupted.clone());
-    document.insert(Str::new("tasks"), Value::Array(tasks));
-    if !present || !list::write(runtime.paths(), &Value::Object(document)) {
-        disarm(&layer)?;
-        return Ok(refused_here(Refusal::StateUnavailable, runtime));
-    }
-    // Turned off while this armed (v0.6.23 audit seatA:B-M8): an arming for tasks never outlives its capability.
-    if !on(runtime, CAPABILITY) {
-        disarm(&layer)?;
-        list::remove(runtime.paths());
-        return Ok(refused_here(Refusal::NotOn, runtime));
-    }
-    view(runtime, None)
 }
 
 /// `follow(paths, armed)`: the capability's stored state moved (arming): while it is not on, core's power action armed
@@ -394,6 +422,9 @@ pub fn follow(paths: &Paths, armed: bool) {
         return;
     }
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let Ok(_lock) = power_lock(&paths.power_action_file) else {
+            return;
+        };
         let layer = layer(paths, Guarded::null());
         let Ok((why, document)) = layer.read_power_action() else {
             return;
@@ -406,4 +437,32 @@ pub fn follow(paths: &Paths, armed: bool) {
         }
         list::remove(paths);
     }));
+}
+
+// Core takes this same recursive Windows mutex when changing the action. Keep
+// it through the list write and any rollback, so neither can reach a later batch.
+fn power_lock(name: &str) -> Result<car_platform::sync::Mutex> {
+    let fail = |_| Error::state("cannot lock the power action");
+    let mut lock = car_platform::sync::Mutex::new(name, car_control::power::POWER_LOCK_SECONDS)
+        .map_err(fail)?;
+    lock.enter().map_err(fail)?;
+    Ok(lock)
+}
+fn publish(name: &str, change: impl FnOnce() -> Result<Value>) -> Result<Value> {
+    let _lock = power_lock(name)?;
+    change()
+}
+
+#[test]
+fn both_task_writes_exclude_another_window() {
+    let name = format!("car-v0629-mcht-{}", car_platform::ipc_pipe::uuid4());
+    publish(&name, || {
+        let mut inner = car_platform::sync::Mutex::new(&name, 0.).unwrap();
+        inner.enter().unwrap();
+        drop(inner);
+        assert_eq!(car_platform::sync::held_elsewhere(&name), Some(true));
+        Ok(Value::Null)
+    })
+    .unwrap();
+    assert_eq!(car_platform::sync::held_elsewhere(&name), Some(false));
 }

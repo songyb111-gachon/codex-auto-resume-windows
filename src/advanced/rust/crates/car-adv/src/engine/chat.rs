@@ -75,7 +75,7 @@ pub fn handed(row: &Value) -> Result<Option<Value>, &'static str> {
             ("state", word(state)),
             ("words", words),
             ("sent_at", sent_at),
-            ("queue_id", Value::Null),
+            ("queue_id", or_null(get(row, "queue_id"))),
             ("withdraw", Value::Bool(false)),
         ]
     };

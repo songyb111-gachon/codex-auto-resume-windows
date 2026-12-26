@@ -549,10 +549,10 @@ impl Watch<'_> {
             if find(&rows, &family).is_some() {
                 continue;
             }
-            let row = find(&stored, &family)
-                .filter(|row| !row.is_empty())
-                .cloned()
-                .unwrap_or_else(|| blank(&family.0, &family.1));
+            let row = match find(&stored, &family).filter(|row| !row.is_empty()) {
+                Some(row) => row.clone(),
+                None => self.reopened(&family)?,
+            };
             rows.push((family, row));
         }
         Ok(rows)

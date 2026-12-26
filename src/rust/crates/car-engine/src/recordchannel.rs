@@ -229,3 +229,25 @@ impl Engine {
         Ok(true)
     }
 }
+
+pub(crate) fn recovered_item(queued: &[Map], client: &str) -> Option<Value> {
+    let [one] = queued else { return None };
+    let id = one.get("id")?;
+    (ids::is_uuid(id) && one.get("client_id").and_then(pyval::text) == Some(client))
+        .then(|| id.clone())
+}
+
+#[test]
+fn restart_recovers_only_one_matching_client_item() {
+    let client = "11111111-1111-4111-8111-111111111111";
+    let id = Value::from("22222222-2222-4222-8222-222222222222");
+    let mut item = Map::new();
+    item.insert("id".into(), id.clone());
+    item.insert("client_id".into(), client.into());
+    assert_eq!(
+        recovered_item(std::slice::from_ref(&item), client),
+        Some(id)
+    );
+    assert_eq!(recovered_item(std::slice::from_ref(&item), "other"), None);
+    assert_eq!(recovered_item(&[item.clone(), item], client), None);
+}

@@ -182,9 +182,11 @@ fn chat_opens_from_its_card_and_at_the_conversation_asked_for() {
     }
     let mut request = Default::default();
     let plug = edition("en", Some(true));
+    assert!(plug.argument("--page=advanced", &mut request));
     assert!(plug.argument(&format!("--chat={CHAT}"), &mut request));
     let mut d = Data::default();
-    d.page = "chat".into();
+    d.page = request.page.unwrap();
+    assert_eq!(d.page, "chat");
     let mut chat = crate::chat::Chat::default();
     localised("en", &d, &plug, |v| chat.build(v));
     let mut asked = calls(send(&mut chat, &d, Message::Shown));

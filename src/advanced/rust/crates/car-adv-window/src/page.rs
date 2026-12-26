@@ -248,6 +248,7 @@ impl Features {
         }
         // Book coalesces pending calls by tag. A status read must never
         // take a copy reply or cause the copy request to be discarded.
+        self.fields.submitting(key, &args);
         let retained = crate::courier::retained(key, &args);
         let mut request = call(key, args, true);
         let mut tag = key;
@@ -317,7 +318,7 @@ impl Features {
             let (_, args) = self.action.take().unwrap();
             if cmd.starts_with("advanced-report-") {
                 self.report_started(cmd, &r, d.now)
-            } else if !self.special_done(cmd, &r, out) {
+            } else if !self.special_done(cmd, &args, &r, out) {
                 self.changed(cmd, args, &r, out);
             }
             out.push(Effect::Rebuild);

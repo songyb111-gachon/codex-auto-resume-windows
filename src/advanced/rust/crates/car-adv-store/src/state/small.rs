@@ -252,6 +252,18 @@ impl AdvancedState {
         at: &Value,
         bounds: &Value,
     ) -> Result<i64> {
+        self.add_current_steer(thread_id, words, client_id, at, bounds, &Value::Null)
+    }
+
+    pub fn add_current_steer(
+        &self,
+        thread_id: &Value,
+        words: &Value,
+        client_id: &Value,
+        at: &Value,
+        bounds: &Value,
+        generation: &Value,
+    ) -> Result<i64> {
         py::thread(thread_id)?;
         let fits = match words {
             Value::Str(text) => !blank(text) && text.len() as i64 <= STEER_WORDS,
@@ -262,6 +274,9 @@ impl AdvancedState {
         }
         let now = self.now(at)?;
         self.writing(|connection| {
+            if !matches!(generation, Value::Null) {
+                super::choices::current_generation(connection, generation)?;
+            }
             if !matches!(bounds, Value::Null) {
                 let parts = super::arming::iterate(bounds)?;
                 if parts.len() != 3 {
@@ -377,16 +392,7 @@ impl AdvancedState {
         let now = self.now(at)?;
         self.transaction(false, |connection| match connection {
             None => Ok(0),
-            Some(connection) => Ok(sql::exec(
-                connection,
-                "UPDATE steers SET state=?, reason=?, finished_at=? WHERE state=?",
-                &[
-                    string(SteerState::Refused.as_str()),
-                    string(reason),
-                    float(now),
-                    string(SteerState::Requested.as_str()),
-                ],
-            )? as i64),
+            Some(connection) => finish_requested(connection, reason, now),
         })
     }
 
@@ -433,4 +439,17 @@ pub fn prune_steers(connection: &Connection, now: f64, max_age: f64, limit: i64)
         )?;
     }
     Ok(())
+}
+
+pub(super) fn finish_requested(connection: &Connection, reason: &str, now: f64) -> Result<i64> {
+    Ok(sql::exec(
+        connection,
+        "UPDATE steers SET state=?, reason=?, finished_at=? WHERE state=?",
+        &[
+            string(SteerState::Refused.as_str()),
+            string(reason),
+            float(now),
+            string(SteerState::Requested.as_str()),
+        ],
+    )? as i64)
 }

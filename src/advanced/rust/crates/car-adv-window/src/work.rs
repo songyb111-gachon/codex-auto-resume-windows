@@ -69,7 +69,10 @@ impl Draft {
         opts: Choices,
         width: f32,
     ) {
-        let chosen = self.get(k);
+        let mut chosen = self.get(k);
+        if k == "powertasks.grace" && chosen.is_empty() {
+            chosen = "5".into();
+        }
         // PickDraft selects the first offered choice if there is no draft.
         let selected = opts
             .iter()
@@ -257,7 +260,7 @@ impl Features {
             _ => {}
         }
     }
-    pub fn special_done(&mut self, cmd: Key, r: &Map, out: &mut Vec<Effect>) -> bool {
+    pub fn special_done(&mut self, cmd: Key, args: &Map, r: &Map, out: &mut Vec<Effect>) -> bool {
         let key = match cmd {
             "advanced-keep-going-set" => "done.keep_going",
             "advanced-reset-add" => "done.reset_added",
@@ -273,8 +276,8 @@ impl Features {
                 self.draft.reset_power();
                 self.draft.ticks.clear();
             }
-            if cmd == "advanced-reset-add" {
-                self.fields.edits.remove("message.words");
+            if cmd == "advanced-reset-add" && args.contains_key("words") {
+                self.fields.clear_submitted("message.words");
             }
         } else {
             let msg = match get(r, "refusal") {

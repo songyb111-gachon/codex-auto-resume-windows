@@ -219,7 +219,7 @@ impl Features {
                 "",
             );
             e.load(s);
-            self.fields.edits.insert("fleet.folder", e);
+            self.fields.changed("fleet.folder", e);
             out.push(Effect::Rebuild)
         }
     }

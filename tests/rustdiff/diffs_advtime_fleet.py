@@ -132,7 +132,7 @@ class FleetPureDiff(unittest.TestCase):
                        "C:", "\\\\?\\C:\\x", "\\\\.\\pipe\\x", "{home}\\sh<ared", "", None, "C:\\" + "a" * 260,
                        "//server/share/x", "\\\\server\\share"):
             add("folder_problem", folder, files={"shared": {"dir": True}, "file": "x"})
-        advtime.Scene(self, "fleet pure").run(cases)
+        advtime.Scene(self, "fleet pure").run(cases, outcome=lambda answer: answer)
 
     def test_junction(self):
         """A junction for the folder (made with mklink /J: no privilege needed) inside this product's home: INSIDE
@@ -167,6 +167,18 @@ class FleetPureDiff(unittest.TestCase):
             advtime.seed = original
         self.assertEqual(found[0]["result"]["ok"], "inside")
         del rng
+
+
+def portable(answer):
+    """Name the scratch root consistently in the two complete answers stored for a changed case."""
+    rows = answer["dump"].get("wordings", [])
+    for _, key, folder, _ in rows:
+        if key == "fleet_folder":
+            home = Path(folder)
+            if home.name in ("shared", "gone"):
+                home = home.parent
+            return json.loads(json.dumps(answer).replace(json.dumps(str(home))[1:-1], "{home}"))
+    return answer
 
 
 class FleetDiff(unittest.TestCase):
@@ -205,7 +217,7 @@ class FleetDiff(unittest.TestCase):
 
     def test_walks(self):
         rng = random.Random(7264)
-        found = advtime.Scene(self, "fleet").run([self.walk(rng) for _ in range(300)])
+        found = advtime.Scene(self, "fleet").run([self.walk(rng) for _ in range(300)], outcome=portable)
         wrote = sum(1 for each in found if each["left"].get("shared/PC-1.json"))
         self.assertGreater(wrote, 30)
 

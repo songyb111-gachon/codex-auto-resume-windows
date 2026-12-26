@@ -374,3 +374,46 @@ fn the_message_is_in_the_reading_size() {
     assert_eq!(reading.weight, body.weight);
     assert_eq!(b.dialog.tree.pixels(id).h, 150);
 }
+
+#[test]
+fn steer_cannot_drop_a_picture_the_editor_still_shows() {
+    use car_machine::json::Value;
+    let folder = Folder::new("steer");
+    let mut b = Bench::new();
+    b.turn(Some(Event::Files(vec![folder.picture("good.png")])));
+    b.editor(|e| e.load("Use this."));
+    b.draft.thread = "a".into();
+    let when = b.part(|c| c.combos[1].0);
+    b.focus(when);
+    b.key(115);
+    assert_eq!(b.open(), Some(when));
+    let field = b.dialog.tree.get::<dropdown::Field>(when).unwrap();
+    let place = field.combo.borrow().position().unwrap();
+    let row = place.item(4, 0);
+    let at = car_platform::ui::Point::new(
+        place.card.x as f32 + row.x + row.w / 2.,
+        place.card.y as f32 + row.y + row.h / 2.,
+    );
+    let (press, held) = (Press::Left, Default::default());
+    let down = Pointer::Down {
+        at,
+        press,
+        twice: false,
+        held,
+    };
+    assert_eq!(b.turn(Some(Event::Pointer(down))), None);
+    assert_eq!(
+        b.turn(Some(Event::Pointer(Pointer::Up { at, press }))),
+        None
+    );
+    b.turn(None);
+    assert_eq!(b.draft.images.len(), 1);
+    assert!(b.draft.command(0., Value::from(11)).is_none());
+    assert!(b.dialog.default.is_none());
+    b.draft.images.clear();
+    b.turn(None);
+    assert_eq!(
+        b.draft.command(0., Value::from(11)).unwrap().0,
+        "advanced-steer"
+    );
+}

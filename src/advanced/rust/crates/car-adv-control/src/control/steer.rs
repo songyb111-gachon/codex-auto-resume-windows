@@ -129,11 +129,11 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
     // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
     // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
-    let running = match crate::asked::ask(
+    let target = match crate::asked::ask(
         "control.steer.latest_status",
         &[home.as_deref().map_or(Value::Null, text), thread.clone()],
     ) {
-        Some(Ok(found)) => pyval::eq(&found, &text(RUNNING)),
+        Some(Ok(found)) => pyval::eq(&found, &text(RUNNING)).then(car_platform::ipc_pipe::uuid4),
         Some(Err(class)) => {
             return Err(crate::state::Error::python(
                 super::resets::class_of(&class),
@@ -144,19 +144,32 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             let Ok(home) = home else {
                 return Ok(refused_here(Refusal::StateUnavailable, runtime));
             };
-            latest_status(&home, &thread).as_deref() == Some(RUNNING)
+            crate::codex::turns::Turns::new(&home, crate::codex::home::codex_os())
+                .latest(&thread)
+                .ok()
+                .flatten()
+                .filter(|turn| turn.status == RUNNING && ids::is_uuid(&text(&turn.turn_id)))
+                .map(|turn| turn.turn_id)
         }
     };
-    if !running {
+    let Some(target) = target else {
         return Ok(refused_here(Refusal::NoTurnRunning, runtime));
-    }
+    };
     let bounds = Value::Array(vec![int(DAY as i64), int(PER_DAY), int(PER_CONVERSATION)]);
-    let made = call(
-        runtime,
-        "add_steer",
-        &[thread, words, text(&car_platform::ipc_pipe::uuid4())],
-        &[("at", Value::Float(now)), ("bounds", bounds)],
-    );
+    // A steer is claimed only once. Keep the turn UUID in the existing private UUID slot
+    // until that claim. The watcher generates the pipe message UUID when it writes.
+    let made = super::resets::state(runtime, "add_steer")
+        .and_then(|state| {
+            state.add_current_steer(
+                &thread,
+                &words,
+                &text(&target),
+                &Value::Float(now),
+                &bounds,
+                &arg(argument, "generation"),
+            )
+        })
+        .map(int);
     let steer = match made {
         Ok(steer) => steer,
         Err(error) if error.class() == "SteerRefused" => {
@@ -174,4 +187,20 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         super::prompts::view(runtime),
         vec![("done", Value::Bool(true)), ("steer", steer)],
     ))
+}
+
+/// Only the exact running turn the person chose can accept this steer.
+pub fn same_turn(expected: &Value, latest: Option<(&str, &str)>) -> bool {
+    matches!(latest, Some((id, RUNNING)) if ids::is_uuid(expected) && *expected==text(id))
+}
+
+#[test]
+fn a_turn_started_in_the_same_second_is_still_a_different_turn() {
+    let first = "11111111-1111-4111-8111-111111111111";
+    let next = "22222222-2222-4222-8222-222222222222";
+    let expected = text(first);
+    assert!(same_turn(&expected, Some((first, RUNNING))));
+    assert!(!same_turn(&expected, Some((next, RUNNING))));
+    assert!(!same_turn(&expected, Some((first, "completed"))));
+    assert!(!same_turn(&expected, None));
 }

@@ -103,7 +103,6 @@ pub fn arguments(command: BridgeCommand) -> &'static [&'static str] {
         | B::AdvancedPrompts
         | B::AdvancedEarlyCheck
         | B::AdvancedConversations
-        | B::AdvancedApiTokenNew
         | B::AdvancedRemotePairStart
         | B::AdvancedRemotePairState
         | B::AdvancedAccount
@@ -120,7 +119,8 @@ pub fn arguments(command: BridgeCommand) -> &'static [&'static str] {
         | B::AdvancedCourier
         | B::AdvancedFeedRefresh => &[],
         B::AdvancedKeepGoingSet => &["thread_id", "count", "generation"],
-        B::AdvancedKeepGoingStop | B::AdvancedChatCancel => &["thread_id", "generation"],
+        B::AdvancedKeepGoingStop => &["thread_id", "generation"],
+        B::AdvancedChatCancel => &["thread_id", "chat_id", "generation"],
         B::AdvancedPromptAdd => &[
             "thread_id",
             "words",
@@ -144,6 +144,7 @@ pub fn arguments(command: BridgeCommand) -> &'static [&'static str] {
         B::AdvancedChatSend | B::AdvancedSteer => &["thread_id", "words", "generation"],
         B::AdvancedPromptFollow => &["prompt"],
         B::AdvancedApi => &["copy", "host", "copy_token"],
+        B::AdvancedApiTokenNew => &["replace"],
         B::AdvancedAccountRestart => &["now"],
         B::AdvancedAccountsDelete => &["id", "all"],
         B::AdvancedAccountsSwitch => &["id"],
@@ -1116,6 +1117,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
     use crate::control as card;
     use BridgeCommand as B;
     let a = |name: &str| arg(argument, name);
+    let flag = |name: &str| argument.get(name).cloned().unwrap_or(Value::Bool(false));
     let arming = runtime.arming();
     let world = world();
     let secrets = crate::credentials::Secrets::new(runtime.registry(), world.backend.clone());
@@ -1183,10 +1185,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
                 acknowledged_version: a("engine_version"),
                 warnings: a("warnings"),
                 also: a("also"),
-                keep_on: argument
-                    .get("keep_on")
-                    .cloned()
-                    .unwrap_or(Value::Bool(false)),
+                keep_on: flag("keep_on"),
                 actor: dashboard(),
             })
             .map_err(|_| Error::python("UnicodeDecodeError", "a catalog could not be read"))?,
@@ -1200,15 +1199,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &dashboard(),
         ),
         B::AdvancedDisarmAll => arming.all_off(&dashboard()),
-        B::Measure => measure(
-            runtime,
-            &a("measurement"),
-            &a("thread"),
-            argument
-                .get("may_spend")
-                .cloned()
-                .unwrap_or(Value::Bool(false)),
-        ),
+        B::Measure => measure(runtime, &a("measurement"), &a("thread"), flag("may_spend")),
         B::MeasureVerdict => measure_verdict(runtime, &a("measurement"), &a("verdict"), &a("note")),
         B::AdvancedOption => arming.set_option(
             &a("capability"),
@@ -1295,18 +1286,18 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
         }
         B::AdvancedApi => card::remote::api_view(
             runtime.courier(),
-            &argument.get("copy").cloned().unwrap_or(Value::Bool(false)),
+            &flag("copy"),
             &a("host"),
-            &argument
-                .get("copy_token")
-                .cloned()
-                .unwrap_or(Value::Bool(false)),
+            &flag("copy_token"),
             &secrets,
             &card_seams,
         ),
-        B::AdvancedApiTokenNew => {
-            card::remote::api_token_new(runtime.courier(), &secrets, &card_seams)
-        }
+        B::AdvancedApiTokenNew => card::remote::api_token_change(
+            runtime.courier(),
+            &secrets,
+            &card_seams,
+            a("replace") == Value::Bool(true),
+        ),
         B::AdvancedPowerTasks => card::powertasks::view(runtime, None)?,
         B::AdvancedPowerTasksArm => card::powertasks::arm(
             runtime,
@@ -1323,10 +1314,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
         B::AdvancedKeepOn => arming.set_keep_on(&KeepRequest {
             capability: a("capability"),
             keep_on: a("keep_on"),
-            send_again: argument
-                .get("send_again")
-                .cloned()
-                .unwrap_or(Value::Bool(false)),
+            send_again: flag("send_again"),
             generation: a("generation"),
             confirmed: a("confirmed"),
             actor: dashboard(),

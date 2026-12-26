@@ -214,8 +214,8 @@ impl fleet_card::Files for FleetFiles {
         fleet::forget_seen(paths);
     }
 
-    fn remove_old_name(&self, folder: &str, alias: &str) -> bool {
-        fleet::remove_old_name(folder, alias)
+    fn remove_old_name(&self, folder: &str, alias: &str, proof: &Value) -> bool {
+        fleet::remove_if_owned(folder, alias, proof)
     }
 }
 
