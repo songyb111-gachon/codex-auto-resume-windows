@@ -1,9 +1,7 @@
 //! Windows that are shown, on a desktop of the test's own that is never on a screen: which of them is asked to come
 //! forward, and how they are ordered. The other program is this one again, started for the purpose.
 use std::io::Read;
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -17,12 +15,14 @@ use windows::Win32::UI::WindowsAndMessaging::{GW_HWNDNEXT, GWLP_HWNDPARENT, SetW
 use windows::core::HSTRING;
 
 use super::*;
+use crate::spawn::{Child, Spawn, Stream, SystemStarter};
 use crate::ui::r#loop::{Until, pump, rest};
 use crate::ui::window::tests::{alone, made};
 use crate::ui::window::{Kind, Show, Window};
 
 const ROLE: &str = "CAR_PEER_ROLE";
 const FOLDER: &str = "CAR_PEER_FOLDER";
+const DESK: &str = "CAR_PEER_DESK";
 
 /// Closed with the last thread and program that stand on it.
 struct Desk(HDESK);
@@ -60,16 +60,21 @@ impl Other {
     fn start(name: &str, role: &str) -> Other {
         let folder = std::env::temp_dir().join(format!("{name}-{role}"));
         std::fs::create_dir(&folder).unwrap();
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "ui::peer::elsewhere::the_other_program"])
-            .env(ROLE, role)
-            .env(FOLDER, &folder)
-            .env("CAR_PEER_DESK", name)
-            .creation_flags(crate::spawn::CREATE_NO_WINDOW)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
+        let exe = std::env::current_exe().unwrap();
+        let mut env: Vec<_> = std::env::vars_os().collect();
+        env.extend([
+            (ROLE.into(), role.into()),
+            (FOLDER.into(), folder.as_os_str().to_owned()),
+            (DESK.into(), name.into()),
+        ]);
+        let program = Spawn::new([
+            exe.to_str().unwrap(),
+            "--exact",
+            "ui::peer::elsewhere::the_other_program",
+        ])
+        .with_env(env)
+        .with_streams(Stream::Piped, Stream::Null, Stream::Null);
+        let child = SystemStarter.start_listed(&program).unwrap();
         let other = Other { child, folder };
         let since = Instant::now();
         while !other.folder.join("ready").exists() {
@@ -98,7 +103,7 @@ fn the_other_program() {
     let (Ok(role), Ok(folder), Ok(desk)) = (
         std::env::var(ROLE),
         std::env::var(FOLDER).map(PathBuf::from),
-        std::env::var("CAR_PEER_DESK"),
+        std::env::var(DESK),
     ) else {
         return;
     };

@@ -1,5 +1,6 @@
 //! Files the three installer entry points can observe before there is a core.
-use crate::{Edition, Facts, Words, archive::ADVANCED_PACKAGE};
+pub use crate::archive::ADVANCED_PACKAGE;
+use crate::{Edition, Facts, Words};
 use car_machine::json::{self, Value};
 use car_platform::{
     registry::{KEY_READ, Open, Root, TYPE_DWORD, Value as Stored, WinRegistry},

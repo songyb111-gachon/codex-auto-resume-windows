@@ -50,7 +50,7 @@
   "src/rust/crates/car-brand/src/make_brand.rs": 1939,
   "src/rust/crates/car-codex/src/pairing.rs": 970,
   "src/rust/crates/car-codex/src/transport/mod.rs": 1015,
-  "src/rust/crates/car-config/src/paths.rs": 724,
+  "src/rust/crates/car-config/src/paths.rs": 721,
   "src/rust/crates/car-control/src/actions.rs": 958,
   "src/rust/crates/car-control/src/host.rs": 978,
   "src/rust/crates/car-control/src/mcp/tools.rs": 797,

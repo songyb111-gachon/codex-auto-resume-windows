@@ -80,7 +80,7 @@ impl Installed {
             .unwrap();
         }
         if advanced {
-            let package = app.join("src/codex_auto_resume_advanced");
+            let package = app.join("src").join(car_installer::look::ADVANCED_PACKAGE);
             std::fs::create_dir(&package).unwrap();
             std::fs::write(package.join("__init__.py"), "").unwrap();
         }

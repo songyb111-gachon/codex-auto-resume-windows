@@ -106,7 +106,7 @@ fn basename(text: &str) -> String {
 /// `[(window, pid)]` for the top-level, visible, unowned Windows Forms windows of processes running `exe`. Sends
 /// nothing to any of them.
 pub fn windows_of(exe: &str) -> Vec<(isize, u32)> {
-    windows_by(exe, &crate::kernel::process_image)
+    windows_by(exe, &|process| crate::kernel::process_image(process))
 }
 
 /// The same, of the programs `image` says the processes run.

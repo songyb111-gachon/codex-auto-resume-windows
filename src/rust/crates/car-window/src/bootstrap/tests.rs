@@ -89,8 +89,8 @@ fn every_run_has_its_switches_its_limit_and_its_private_environment() {
         ),
     ] {
         assert_eq!(request.limit().as_secs(), limit);
-        let token = "0123456789abcdef0123456789abcdef";
-        let plan = plan(shell, root, &request, heard.then_some(token)).unwrap();
+        let ticket = "0123456789abcdef0123456789abcdef";
+        let plan = plan(shell, root, &request, heard.then_some(ticket)).unwrap();
         assert_eq!(
             &plan.argv()[1..7],
             [
@@ -114,7 +114,7 @@ fn every_run_has_its_switches_its_limit_and_its_private_environment() {
         assert_eq!(value(HOME).as_deref(), root.to_str());
         assert_eq!(value(OWNER), Some(std::process::id().to_string()));
         assert_eq!(value(PAGE).as_deref(), page);
-        assert_eq!(value(start::VARIABLE).as_deref(), heard.then_some(token));
+        assert_eq!(value(start::VARIABLE).as_deref(), heard.then_some(ticket));
         assert_eq!(
             value(progress::VARIABLE).as_deref(),
             heard.then_some("1"),

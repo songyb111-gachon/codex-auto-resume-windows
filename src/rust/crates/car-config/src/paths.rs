@@ -406,6 +406,11 @@ impl Paths {
         self.os.resolve(path)
     }
 
+    /// A file itself, not a link to one, in home.
+    fn plain(&self, path: &str) -> bool {
+        is_file(path) && !is_link(path) && self.confined(path)
+    }
+
     /// `confined(path)`: true only if, after resolving ALL reparse points, the path stays in home.
     pub fn confined(&self, path: &str) -> bool {
         match self.resolved(path) {
@@ -561,10 +566,7 @@ impl Paths {
             let matching = listing
                 .iter()
                 .filter(|path| {
-                    temporary_or_aside(&base_name(path), prefix, suffix)
-                        && is_file(path)
-                        && !is_link(path)
-                        && self.confined(path)
+                    temporary_or_aside(&base_name(path), prefix, suffix) && self.plain(path)
                 })
                 .cloned()
                 .collect();
@@ -596,9 +598,7 @@ impl Paths {
                         | "advanced-words-cache.json"
                 ) || backup(&name)
                     || pid_file)
-                    && is_file(path)
-                    && !is_link(path)
-                    && self.confined(path)
+                    && self.plain(path)
             })
             .collect();
         files.extend(sorted(extra));
@@ -619,12 +619,7 @@ impl Paths {
         };
         let mut found: Vec<String> = sorted(listing)
             .into_iter()
-            .filter(|path| {
-                base_name(path) != OWNER_MARKER
-                    && is_file(path)
-                    && !is_link(path)
-                    && self.confined(path)
-            })
+            .filter(|path| base_name(path) != OWNER_MARKER && self.plain(path))
             .collect();
         found.push(child(directory, OWNER_MARKER));
         found

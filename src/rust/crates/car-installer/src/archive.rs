@@ -7,7 +7,7 @@ use std::{borrow::Cow, collections::HashSet};
 pub struct Bad;
 pub(crate) type Result<T> = std::result::Result<T, Bad>;
 
-pub(crate) const ADVANCED_PACKAGE: &str = "codex_auto_resume_advanced";
+pub const ADVANCED_PACKAGE: &str = "codex_auto_resume_advanced";
 
 #[derive(Clone, Copy)]
 pub struct Verified<'a>(&'a [u8]);
