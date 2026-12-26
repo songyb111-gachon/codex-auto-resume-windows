@@ -9,30 +9,20 @@ It is decided in one place, Soft.DialogBar (src/gui/SoftTheme.cs): every Form th
 used to call Soft.TitleBar, and it sets ShowIcon = false. This reads the window's sources, so a new dialog that forgets
 it - or one that takes an Icon again - fails here before anyone opens it. A dialog is never in the taskbar either
 (ShowInTaskbar = false), so none has a button whose icon would show. The setup window (InstallerWindow) is the setup
-program's own and keeps its icon wherever it runs.
+program's own and keeps its icon wherever it runs. The built window is Rust: car-platform's
+`a_dialog_has_no_icon_of_its_own` (ui/window/raw.rs) asks the real dialog, as this file asked the compiled C# one.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import guiscan  # noqa: E402
-
-if str(ROOT / "scripts" / "build") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts" / "build"))
-
-import motion_window  # noqa: E402
-
-POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 SOURCES = sorted(list((ROOT / "src" / "gui").glob("*.cs")) + list((ROOT / "src" / "advanced" / "gui").glob("*.cs")))
 # v0.6.24: a dialog is a SoftDialog (its caption its own, src/gui/SoftChrome.cs); a plain Form is held to the rule too.
@@ -97,38 +87,6 @@ class DialogIconTests(unittest.TestCase):
         for drawn in ("IconImage(", "titleLeft", "CaptionFont", "caption"):
             self.assertNotIn(drawn, paint)
         self.assertIn("g.DrawImageUnscaled(body, place.X + border, place.Y + border);", paint)
-
-
-class RunTests(unittest.TestCase):
-    @unittest.skipUnless(motion_window.CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
-    def test_the_compiled_dialog_bar_hides_the_icon_and_the_plain_title_bar_does_not(self):
-        """The built window's own Soft.DialogBar on a Form that is never shown: no icon; Soft.TitleBar alone leaves it."""
-        with tempfile.TemporaryDirectory() as name:
-            work = Path(name)
-            exe = motion_window.compile_window(work / "window")
-            probe = work / "probe.ps1"
-            probe.write_text("\n".join((
-                "$ErrorActionPreference = 'Stop'",
-                "Add-Type -AssemblyName System.Windows.Forms",
-                "[System.Windows.Forms.Application]::SetUnhandledExceptionMode('ThrowException')",
-                "try {",
-                "  $assembly = [Reflection.Assembly]::LoadFile('%s')" % exe,
-                "  $soft = $assembly.GetType('CodexAutoResume.Soft')",
-                "  $flags = [Reflection.BindingFlags]'Static,NonPublic,Public'",
-                "  $plain = New-Object System.Windows.Forms.Form",
-                "  $given = [object[]]::new(1); $given[0] = $plain.PSObject.BaseObject",
-                "  $soft.GetMethod('TitleBar', $flags).Invoke($null, $given) | Out-Null",
-                "  $dialog = New-Object System.Windows.Forms.Form",
-                "  $given = [object[]]::new(1); $given[0] = $dialog.PSObject.BaseObject",
-                "  $soft.GetMethod('DialogBar', $flags).Invoke($null, $given) | Out-Null",
-                "  Write-Output ('plain=' + $plain.ShowIcon + ' dialog=' + $dialog.ShowIcon)",
-                "  $plain.Dispose(); $dialog.Dispose()",
-                "} catch { Write-Output ('error ' + $_.Exception.ToString()); exit 3 }", "")), encoding="utf-8")
-            done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                                   "-File", str(probe)], capture_output=True, timeout=120, creationflags=NO_WINDOW)
-            said = done.stdout.decode("utf-8", "replace").strip()
-            self.assertEqual(done.returncode, 0, said + done.stderr.decode("utf-8", "replace"))
-            self.assertEqual(said.splitlines()[-1], "plain=True dialog=False")
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ control control::analytics::rules codex::home codex::tokens proof
 control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap profiles state state::seam::accounts state::session vocabulary
 control control::autoswitch::choice codex::authfile codex::swap profiles
 control control::autoswitch::commands codex::swap
-control control::chat codex::conversation codex::home codex::turns state vocabulary
+control control::chat codex::conversation codex::home codex::turns state state::py vocabulary
 control control::codexstart
 control control::context arming courier::main registry state state::faults state::sql vocabulary
 control control::conversations codex::home codex::threads codex::turns state vocabulary
@@ -65,7 +65,7 @@ control control::keepgoing state vocabulary
 control control::kit state state::freshness state::sql
 control control::meter raised state::sql
 control control::opencodex
-control control::powertasks codex::home codex::threads codex::turns state vocabulary
+control control::powertasks codex::home codex::threads codex::turns state state::py vocabulary
 control control::powertasks::list
 control control::prompts images proof state state::prompts state::py vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
@@ -162,7 +162,7 @@ engine engine::usagestop codex::ipc control::meter
 engine engine::usagestop::notices control::meter state::session
 engine engine::usagestop::owed state::session
 engine engine::usagestop::start codex::ipc
-engine engine::wake control::meter state::sql vocabulary win::waketimer
+engine engine::wake control::meter state::py state::sql vocabulary win::waketimer
 engine engine::wrapwords control::meter statement
 tooling evidence codex::protocol vocabulary
 tooling evidence::content
@@ -207,7 +207,7 @@ tooling product::measuring::mswap codex codex::account codex::authfile codex::li
 engine product::source_tree_tests
 control product::surfaces codex::account codex::authfile codex::restart codex::swap courier::api courier::launch courier::resident credentials engine::autoswitch product product::account_runner product::measuring profiles
 engine product::world autocheck codex::inuse registry seam statement
-engine product::worlds assessment autocheck codex::goals codex::headless codex::inuse codex::ipc codex::lineage codex::session codex::turns control::opencodex credentials measured proof report::document report::flow report::github report::seam seam state::session statement vocabulary
+engine product::worlds assessment autocheck codex::goals codex::headless codex::inuse codex::ipc codex::lineage codex::session codex::turns control::opencodex control::steer credentials measured proof report::document report::flow report::github report::seam seam state::session statement vocabulary
 store profiles
 store profiles::bytes
 policy proof vocabulary
@@ -254,13 +254,17 @@ store state::calls
 store state::chat vocabulary
 store state::choices vocabulary
 store state::continuations vocabulary
+store state::continuations::pending vocabulary
 store state::errors
 store state::faults seam
+store state::fleet vocabulary
 store state::freshness vocabulary
 store state::journal vocabulary
 store state::marks vocabulary
 store state::meter
 store state::port seam vocabulary
+store state::prompt_save
+store state::prompt_tests registry
 store state::prompts vocabulary
 store state::py contracts
 store state::records registry vocabulary

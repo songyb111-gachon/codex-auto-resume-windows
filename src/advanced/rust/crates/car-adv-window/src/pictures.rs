@@ -51,9 +51,8 @@ impl Drop for Selection {
 impl Image {
     pub fn selected(path: &Path, most: u64) -> Option<Self> {
         use std::io::Write;
-        use std::os::windows::fs::MetadataExt;
         // Do not turn a link refused by the bridge into an ordinary file.
-        if path.symlink_metadata().ok()?.file_attributes() & 0x400 != 0 || !path.is_absolute() {
+        if car_platform::links::is_name_surrogate(path) || !path.is_absolute() {
             return None;
         }
         let mut bytes = Vec::new();

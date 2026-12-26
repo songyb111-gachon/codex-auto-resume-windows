@@ -285,7 +285,8 @@ class BootstrapTests(unittest.TestCase):
                 "function Resolve-SetupProgram { param($Unpacked, $Setup) return (Join-Path $Unpacked 'payload\\setup.exe') }",
                 "$unpacked = $env:CAR_FOLDER; $handover = @{ Setup = 'payload/setup.exe' }; $target = '9.9.9'; $installHome = $unpacked",
                 "$targetEdition = 'standard'; $Pick = $false; $Update = $true; $Version = ''; $NoStartup = $false",
-                "$DeleteSavedAccounts = $false; $plan = @{ Verdict = 'same' }", bootstrap[start:end], "exit 7"])
+                "$DeleteSavedAccounts = $false; $plan = @{ Verdict = 'same' }",
+                "$Force = $false; $foundVersion = '9.9.9'; $foundEdition = 'standard'", bootstrap[start:end], "exit 7"])
 
             def run():
                 return subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-Command", body], cwd=folder,
@@ -294,6 +295,7 @@ class BootstrapTests(unittest.TestCase):
 
             program.parent.mkdir()
             results = {"the file was there and is gone.": run()}
+            (Path(folder) / ".codex-auto-resume-expected.json").unlink()  # each real run has an extraction of its own
             shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32" / "where.exe", program)
             subprocess.run(["icacls", str(program), "/deny", "*S-1-1-0:(X)"], capture_output=True, check=True, creationflags=NO_WINDOW)
             results["Windows could not start it. "] = run()
