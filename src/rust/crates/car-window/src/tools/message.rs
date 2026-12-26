@@ -386,7 +386,8 @@ impl Pane for Draft {
             t.submit(
                 "save",
                 self.save((id == p.save).then_some(&self.value)),
-                Work::Action,
+                // DashboardData.CallAsync: sent whatever else is in flight.
+                Work::Beside,
             );
         }
         if !*t.saving

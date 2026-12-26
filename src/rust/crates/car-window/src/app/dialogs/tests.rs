@@ -30,6 +30,19 @@ impl Page for Asker {
     fn receive(&mut self, m: Message, _: &Data, out: &mut Vec<Effect>) {
         match m {
             Message::Press("low") => out.push(Effect::Ask("low", question(true))),
+            Message::Press("looked at") => {
+                let Ask::Dialog(make) = question(true) else {
+                    return;
+                };
+                out.push(Effect::Ask(
+                    "looked at",
+                    Ask::Dialog(Box::new(move |setter, m, room, skin| {
+                        let mut d = make(setter, m, room, skin)?;
+                        d.manner.answers = car_ui::dialog::Answers::Open;
+                        Ok(d)
+                    })),
+                ))
+            }
             Message::Press("high") => out.push(Effect::Over("high", question(false))),
             Message::Answered(key, ResultOf::Dialog(outcome, _)) => {
                 TOLD.with_borrow_mut(|told| told.push((key, outcome)))
@@ -240,5 +253,24 @@ fn a_question_over_a_dialog_is_answered_alone_and_the_one_under_it_stays() {
         [("high", Outcome::Cancel), ("low", Outcome::Cancel)]
     );
     assert!(!bench.host.active() && bench.owner.enabled());
+    // Its page never says what it makes of the yes: it can be written in and left all the same.
+    for close in [false, true] {
+        send(&mut bench, &mut surface, "looked at");
+        bench.step(&mut surface, &mut s);
+        bench.press(0, 13);
+        bench.step(&mut surface, &mut s);
+        assert!(bench.own(0).session.checking());
+        assert_eq!(told(), []);
+        bench.own(0).mail.borrow_mut().0.push_back(Event::Text('!'));
+        bench.step(&mut surface, &mut s);
+        if close {
+            let session = bench.own(0).session.clone();
+            session.notify(false, Signal::Close);
+        } else {
+            bench.press(0, 27);
+        }
+        bench.step(&mut surface, &mut s);
+        assert_eq!(told(), [("looked at", Outcome::Cancel)]);
+    }
     assert!(!bench.owner.visible());
 }

@@ -192,6 +192,8 @@ pub struct Own {
     pub input: InputValue,
     pub refused: bool,
     pub checking: bool,
+    /// Use was pressed, and it is not asked for yet: an answer of a dialog that was closed is still to come.
+    pub wanted: bool,
 }
 impl Own {
     pub fn new(m: &Model, w: &Words<'_>, key: Key, name: &str) -> Option<Self> {
@@ -204,6 +206,7 @@ impl Own {
             input: InputValue::read(c, m.get(name)),
             refused: false,
             checking: false,
+            wanted: false,
         })
     }
     pub fn check(&mut self, out: &mut Vec<Effect>) {
@@ -218,7 +221,8 @@ impl Own {
                 ("name", self.name.clone().into()),
                 ("value", self.input.compose().into()),
             ])),
-            Work::Action,
+            // DashboardData.CallAsync: asked whatever else is in flight.
+            Work::Beside,
         ))
     }
     pub fn apply(&mut self, a: &Answer, m: &mut Model) -> bool {
