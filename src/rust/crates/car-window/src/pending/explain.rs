@@ -18,7 +18,7 @@ use car_ui::{
     tree::{Label, Paint, Widget},
 };
 use std::cell::{Cell, RefCell};
-const ORDER: [&str; 13] = [
+pub(super) const ORDER: [&str; 13] = [
     "consent",
     "engine_compatible",
     "single_owner",

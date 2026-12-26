@@ -5,7 +5,7 @@ use crate::{
     display::{Words, usage_left},
     header::{Layout, Shell},
     hero::{Hero, word},
-    page::{Book, measure},
+    page::{Book, Label, measure},
     pages::STANDARD,
     plug::NoPlug,
 };
@@ -105,6 +105,33 @@ fn audit_cards(s: &Shell, m: Measuring<'_>) -> Vec<String> {
             }
         });
         checks.pin(inner, tree.pixels(b), Side::Start, px(12.), &ink)
+    }
+    // SettingsForm.AuditNames: a fact's name of Right now never wraps, for it has the card's whole width.
+    let card = tree.pixels(at("overview.now"));
+    for key in [
+        "overview.recovery",
+        "diag.watcher",
+        "overview.engine",
+        "overview.last_check",
+    ] {
+        let row = tree.holder(at(key)).unwrap();
+        let mut name = None;
+        tree.walk(|n| {
+            if name.is_none() && tree.holder(n.id) == Some(row) {
+                name = Some(n.id)
+            }
+        });
+        let name = name.unwrap();
+        let label = tree
+            .get::<Label>(name)
+            .expect("the name is before its value");
+        let one = car_ui::tree::Widget::height(label, &m, f32::INFINITY);
+        let wide = car_ui::tree::Widget::widths(label, &m).ideal;
+        checks.fact(
+            tree.pixels(name),
+            (m.up(wide), m.up(one)),
+            card.w - 2 * px(18.),
+        );
     }
     checks.overview(grid, &rows, true);
     checks.lines
