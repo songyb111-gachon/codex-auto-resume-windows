@@ -857,20 +857,31 @@ fn a_frame_in_slow_parts_is_given_up_at_its_one_deadline() {
          $p.WaitForConnection(); $p.Write([byte[]](20,0,0,0), 0, 4); \
          try {{ foreach ($n in 1..20) {{ Start-Sleep -Milliseconds 300; $p.WriteByte(32); $p.Flush() }} }} catch {{}}"
     );
-    let mut server = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .unwrap();
+    let serve = || {
+        std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .unwrap()
+    };
+    let mut server = serve();
     let pipe = format!(r"\\.\pipe\{name}");
     let began = std::time::Instant::now();
     let mut channel = loop {
         match Channel::open_trusting(Some(&pipe), &mut |_| true) {
             Ok(channel) => break channel,
-            Err(_) if began.elapsed().as_secs() < 60 => {
+            // The script serves one caller and ends: one that ended before we got through is started again. A runner
+            // busy with the other tests has taken a minute to start PowerShell.
+            Err(_) if began.elapsed().as_secs() < 180 => {
+                if server.try_wait().unwrap().is_some() {
+                    server = serve();
+                }
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
-            Err(error) => panic!("no scripted pipe: {error:?}"),
+            Err(error) => {
+                let _ = server.kill();
+                panic!("no scripted pipe: {error:?}")
+            }
         }
     };
     let asked = std::time::Instant::now();
