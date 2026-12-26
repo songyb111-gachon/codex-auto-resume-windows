@@ -687,3 +687,30 @@ fn a_window_that_waits_for_the_next_one_says_it_is_at_work() {
         assert_eq!(s.pointer(true, None), Cursor::Wait);
     })
 }
+
+#[test]
+fn the_status_light_speaks_every_new_headline() {
+    use car_ui::{chrome::Spoken, light::Light, tree::Widget};
+    with_settings_scene(|surface, scene, data| {
+        let check = |s: &super::Scene| {
+            let light = s.shell.tree.get::<Spoken<Light>>(s.shell.light).unwrap();
+            assert!(!s.hero.headline.is_empty());
+            assert_eq!(light.0.name(), s.hero.headline);
+        };
+        check(scene);
+        scene.update(Hero {
+            headline: "Recovery paused".into(),
+            ..scene.hero.clone()
+        });
+        check(scene);
+        surface.rebuild(
+            scene,
+            data,
+            Hero {
+                headline: "Recovery resumed".into(),
+                ..scene.hero.clone()
+            },
+        );
+        check(scene);
+    });
+}

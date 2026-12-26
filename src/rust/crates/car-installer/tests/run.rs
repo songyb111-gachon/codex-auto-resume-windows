@@ -233,6 +233,74 @@ fn maintenance_back_and_disabled_consent_cannot_start_removal_or_switch() {
 }
 
 #[test]
+fn the_relay_takes_up_the_bootstraps_last_milestone_and_keeps_every_step() {
+    use car_ui::controls::step::Stage::{Done, Now, Todo};
+    let script = include_str!("../../../../../scripts/bootstrap.ps1");
+    let (before, _) = script
+        .split_once("if ($handover) { Ok ('The archive asks")
+        .unwrap();
+    let verified = before
+        .rsplit_once("Ok ('")
+        .unwrap()
+        .1
+        .split_once('\'')
+        .unwrap()
+        .0;
+    let c = Clock::at_moment(Duration::ZERO);
+    let mut bootstrap = ready(Flow::update(Facts::default(), false), &c);
+    bootstrap.hear(&c, &format!("[ok] {verified}0.6.29"));
+    assert_eq!(
+        (bootstrap.progress.step, bootstrap.progress.at),
+        ("verify", 0.30)
+    );
+
+    for kind in ["install", "another", "update"] {
+        let mut w = ready(Flow::handover(Facts::default(), kind).unwrap(), &c);
+        assert_eq!(w.progress.at, bootstrap.progress.at);
+        let steps = [
+            "ask",
+            "download",
+            "verify",
+            "prepare",
+            "watcher",
+            "dashboard",
+            "files",
+            "plugin",
+            "setup",
+            "check",
+        ];
+        for (i, line) in [
+            None,
+            Some("Stopping the running watcher"),
+            Some("Closing the Dashboard"),
+            Some("Copying the program files into place"),
+            Some("[ok] The program files are in place"),
+            Some("Setting up the watcher"),
+            Some("Checking the installation"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if let Some(line) = line {
+                let at = w.progress.at;
+                w.hear(&c, line);
+                assert!(w.progress.at > at);
+            }
+            let mut expected = [Todo; 10];
+            expected[..i + 3].fill(Done);
+            expected[i + 3] = Now;
+            assert_eq!(
+                w.progress.listed(&w.flow),
+                steps.into_iter().zip(expected).collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(w.ended(&c, 9, false), Effect::None);
+        assert_eq!(w.page, Page::Finish);
+        assert!(!w.closed);
+    }
+}
+
+#[test]
 fn handover_opens_after_verify_and_the_owner_cannot_dismiss_a_modal_finish() {
     let c = Clock::at_moment(Duration::ZERO);
     for kind in ["install", "another", "update"] {
@@ -255,5 +323,64 @@ fn handover_opens_after_verify_and_the_owner_cannot_dismiss_a_modal_finish() {
         assert_eq!(w.close(Close::Owner), Effect::None);
         assert_eq!(w.close(Close::TaskManager), Effect::None);
         assert_eq!(w.close(Close::User), Effect::Closed);
+    }
+}
+
+#[test]
+fn the_rust_installers_last_word_reports_a_watcher_started_again() {
+    use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
+    let script = include_str!("../../../../setup/rust/install.ps1");
+    let block = |from: &str, to: &str| {
+        let start = script.find(from).unwrap();
+        script[start..].split_once(to).unwrap().0
+    };
+    let call = block(
+        "$SETUP_UNCONFIRMED = 2",
+        "if ($code -ne 0 -and -not $watcherUnconfirmed",
+    );
+    let word = block(
+        "$keptLine = if ($repair)",
+        "Write-Host 'To change anything:",
+    );
+    let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    for (repair, action, kept) in [(false, "update", "Updated"), (true, "repair", "Repaired")] {
+        let probe = format!(
+            r#"
+$ErrorActionPreference = 'Stop'
+function Invoke-Setup {{
+    if ($env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN -ne '1') {{ throw 'not asked' }}
+    return 5
+}}
+function Get-MissingWatcherFile {{ return $null }}
+$setupArgs = @('setup','--keep-state','--watcher-was-stopped')
+$upgrade = $true
+$repair = [bool]{flag}
+$previousWatcherStillRunning = $false
+{call}
+if ($code -ne 0 -or !$watcherStartedAgain -or $watcherLeftStopped -or $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN) {{ throw 'setup answer' }}
+{word}
+"#,
+            flag = u8::from(repair)
+        );
+        let output = Command::new(&shell)
+            .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
+            .creation_flags(0x08000000)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            said.contains(&format!(
+                "{kept}. Your settings and pending recoveries were kept."
+            )),
+            "{said}"
+        );
+        assert!(said.contains(&format!("The watcher had ended unexpectedly before this {action} (in this sign-in, not by a stop or a restart), so it was started again and is running.")), "{said}");
+        assert!(!said.contains("The watcher was not running") && !said.contains("left stopped"));
     }
 }

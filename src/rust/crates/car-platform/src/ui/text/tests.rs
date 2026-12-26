@@ -229,3 +229,19 @@ fn the_spaces_a_line_ends_in_can_be_clicked_and_its_break_cannot() {
     assert_eq!(wrapped.lines()[0].end, wrapped.lines()[0].range.end);
     assert_eq!(wrapped.hit(far(5.0)).unwrap(), (3, true));
 }
+
+#[test]
+fn pictures_use_the_windows_face_of_each_script() {
+    for (locale, family) in [
+        ("ko", "Malgun Gothic"),
+        ("ja", "Yu Gothic UI"),
+        ("zh-CN", "Microsoft YaHei UI"),
+        ("zh-TW", "Microsoft JhengHei UI"),
+        ("th", "Leelawadee UI"),
+        ("en", "Segoe UI"),
+        ("ar", "Segoe UI"),
+        ("vi", "Segoe UI"),
+    ] {
+        assert_eq!(face_of(locale), family, "{locale}");
+    }
+}

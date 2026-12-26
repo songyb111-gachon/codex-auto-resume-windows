@@ -96,6 +96,32 @@ enum Wait {
     Shortcut,
 }
 
+// Only the answers probe may be killed on timeout. A script still at work owns its directory.
+fn deadline(
+    wait: Wait,
+    now: Duration,
+    closed: &mut Option<Duration>,
+    kill: impl FnOnce(),
+) -> Option<Result<i32, SpawnError>> {
+    if wait == Wait::Answers && (setup::closing() || now >= Duration::from_millis(ANSWER_MS)) {
+        kill();
+        return Some(Err(SpawnError::Timeout));
+    }
+    if setup::closing()
+        && (now.saturating_sub(*closed.get_or_insert(now)) >= Duration::from_millis(1500)
+            || setup::left() <= Duration::from_secs(2))
+    {
+        return Some(Ok(NOT_STARTED));
+    }
+    if wait == Wait::Shortcut && now >= Duration::from_secs(60) {
+        return Some(Err(SpawnError::Timeout));
+    }
+    if wait == Wait::Window && now >= Duration::from_millis(SCRIPT_MS) {
+        return Some(Ok(STILL_RUNNING));
+    }
+    None
+}
+
 fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
     let mut child = SystemStarter.launch(spawn)?;
     let (send, receive) = mpsc::sync_channel(16);
@@ -139,23 +165,10 @@ fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i3
                 Err(e) => return Err(SpawnError::Os(e)),
                 Ok(None) => {}
             }
-            if wait == Wait::Answers
-                && (setup::closing() || now >= Duration::from_millis(ANSWER_MS))
-            {
+            if let Some(result) = deadline(wait, now, &mut closed, || {
                 let _ = child.kill();
-                return Err(SpawnError::Timeout);
-            }
-            if setup::closing()
-                && (now.saturating_sub(*closed.get_or_insert(now)) >= Duration::from_millis(1500)
-                    || setup::left() <= Duration::from_secs(2))
-            {
-                return Ok(NOT_STARTED);
-            }
-            if wait == Wait::Shortcut && now >= Duration::from_secs(60) {
-                return Err(SpawnError::Timeout);
-            }
-            if wait == Wait::Window && now >= Duration::from_millis(SCRIPT_MS) {
-                return Ok(STILL_RUNNING);
+            }) {
+                return result;
             }
         }
         if eof {

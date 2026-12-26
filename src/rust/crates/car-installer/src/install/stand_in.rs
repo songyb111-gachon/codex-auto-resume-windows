@@ -256,3 +256,41 @@ fn a_launch_refusal_or_blocked_file_is_final() {
         assert!(refusal[0].contains("225"));
     }
 }
+
+#[test]
+fn both_windows_leave_a_slow_script_running_and_the_console_keeps_waiting() {
+    let dir = unpacked();
+    let limit = Duration::from_millis(SCRIPT_MS);
+    assert_eq!(limit, Duration::from_secs(30 * 60));
+    let mut killed = false;
+    let mut probe = |mode, when| deadline(mode, when, &mut None, || killed = true);
+    assert!(probe(Wait::Window, limit - Duration::from_millis(1)).is_none());
+    assert!(probe(Wait::Silent, limit + Duration::from_secs(600)).is_none());
+    let mut hear = |_| {};
+    let mut out = Output::hearing(&mut hear);
+    let mut scripts = 0;
+    let mut start = |_: &Spawn, mode, _: &mut dyn FnMut(bool, &[u8])| {
+        if mode == Wait::Answers {
+            return Ok(1);
+        }
+        assert!(mode == Wait::Window);
+        scripts += 1;
+        probe(mode, limit).expect("a window stops waiting")
+    };
+    assert_eq!(
+        install_with(&dir.path, &[], &mut out, &dir.path, &mut start),
+        STILL_RUNNING
+    );
+    assert_eq!(
+        uninstall_with(&Spawn::new(["powershell.exe"]), &mut out, &mut start),
+        STILL_RUNNING
+    );
+    assert_eq!(scripts, 2);
+    assert!(!killed);
+    assert!(dir.path.join("Install.cmd").is_file());
+    assert!(matches!(
+        deadline(Wait::Answers, limit, &mut None, || killed = true),
+        Some(Err(SpawnError::Timeout))
+    ));
+    assert!(killed);
+}

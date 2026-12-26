@@ -274,7 +274,7 @@ pub fn watch() {
         let _ = SetConsoleCtrlHandler(Some(heard), true);
     }
 }
-unsafe extern "system" fn heard(kind: u32) -> BOOL {
+extern "system" fn heard(kind: u32) -> BOOL {
     std::panic::catch_unwind(|| match kind {
         0 | 1 => OUTLIVE.load(Ordering::Acquire).into(),
         2 | 5 | 6 => {
@@ -309,3 +309,6 @@ fn a_short_spelling_of_the_temporary_folder_is_said_whole() {
     assert_eq!(whole.unwrap().parent().unwrap(), temp());
     assert_eq!(long_path(&folder), None, "nothing is there any more");
 }
+
+#[cfg(test)]
+mod tests;

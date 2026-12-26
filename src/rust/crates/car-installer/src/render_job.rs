@@ -360,6 +360,19 @@ impl Writer {
         self.before = Some(pic);
         Ok(())
     }
+    fn layout<'a>(&self, t: &'a Typesetter, flow: Direction, theme: &'a Theme) -> Layout<'a> {
+        Layout {
+            measure: Measuring {
+                measure: t,
+                text: TextSize::default(),
+                scale: self.scale,
+            },
+            flow,
+            theme,
+            work_height: 0,
+            commands: Default::default(),
+        }
+    }
     fn draw(&mut self, job: &Json, out: &Path) -> Result<(), String> {
         self.scale = job["scale"]
             .as_f64()
@@ -376,20 +389,10 @@ impl Writer {
         let mut driver = Driver::new(job);
         let locale = driver.window.words.0;
         let flow = Direction::of(locale);
-        let d = Drawing::new().map_err(|e| e.to_string())?;
+        let d = Drawing::for_job().map_err(|e| e.to_string())?;
         let t = typesetter(&d, locale, flow);
         let skin = Skin::new(&d, theme.clone());
-        let layout = Layout {
-            measure: Measuring {
-                measure: &t,
-                text: TextSize::default(),
-                scale: self.scale,
-            },
-            flow,
-            theme: &theme,
-            work_height: 0,
-            commands: Default::default(),
-        };
+        let layout = self.layout(&t, flow, &theme);
         for frame in job["frames"].as_array().ok_or("no frames")? {
             let index = frame["index"].as_u64().ok_or("no index")?;
             let mut view = driver.put(frame, &layout, &mut self.notes)?;

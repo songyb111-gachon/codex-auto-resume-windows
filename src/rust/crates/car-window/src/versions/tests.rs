@@ -78,10 +78,13 @@ impl Fake {
         self.listed.borrow_mut().push((Request::listing(), tx));
     }
     fn prepared(&self, h: &mut Harness) -> Versions {
+        self.prepared_for(h, CHANGE)
+    }
+    fn prepared_for(&self, h: &mut Harness, listing: &str) -> Versions {
         let mut p = self.new_picker("en");
         let mut d = build(&mut p);
         h.step(&mut p, &mut d, 0, None, None);
-        self.end(0, CHANGE);
+        self.end(0, listing);
         h.step(&mut p, &mut d, 10, None, None);
         choose(h, &mut p, &mut d, 0);
         p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
@@ -647,5 +650,39 @@ fn the_pointer_waits_for_the_list_and_no_longer() {
         fake.end(code, printed);
         h.step(&mut p, &mut d, 10, None, None);
         assert_eq!(h.cursor, Some(Cursor::Arrow), "{code}");
+    }
+}
+
+#[test]
+fn the_pick_explains_saved_accounts_even_before_the_box_was_available() {
+    use car_ui::{
+        chrome::Spoken,
+        controls::check::Check,
+        edit::{Editor, TextField},
+        tree::{Label, Widget},
+    };
+    for (version, offered) in [("0.6.22-beta", true), ("0.6.22-alpha.3", false)] {
+        let mut h = Harness::default();
+        let mut p = Fake::default().prepared_for(&mut h, &CHANGE.replace("0.6.22-beta", version));
+        let d = build(&mut p);
+        let w = Words {
+            locale: "en",
+            data: &h.data,
+        };
+        let body = match d.tree.get::<Label>(d.body) {
+            Some(l) => l.name(),
+            None => d.tree.get::<Editor>(d.body).unwrap().value(),
+        };
+        assert!(
+            body.contains(&w.s("installer.options.saved_accounts")),
+            "{body}"
+        );
+        assert_eq!(d.checked(), offered.then_some(false));
+        if let Some(id) = d.choice {
+            assert_eq!(
+                d.tree.get::<Spoken<Check>>(id).unwrap().name(),
+                w.s("installer.options.delete_saved_accounts")
+            );
+        }
     }
 }

@@ -244,33 +244,33 @@ struct Session {
     run: Run,
 }
 impl Session {
+    fn start(&mut self, flow: Flow) {
+        let Some(work) = self.task.take() else { return };
+        let send = self.send.clone();
+        let root = self.root.clone();
+        let updates = Updates(send);
+        let result = car_machine::stack::try_spawn_deep("setup run", move || {
+            let end = catch_unwind(AssertUnwindSafe(|| {
+                let code = work(flow, &updates);
+                let shortcut = code == 0 && look::shortcut(&root);
+                Delivery::Ended { code, shortcut }
+            }))
+            .unwrap_or(Delivery::Ended {
+                code: crate::NOT_STARTED,
+                shortcut: false,
+            });
+            updates.tell(end)
+        });
+        if result.is_err() {
+            self.run.tell(Delivery::Ended {
+                code: crate::NOT_STARTED,
+                shortcut: false,
+            })
+        }
+    }
     fn effect(&mut self, n: &mut Native, effect: Effect) {
         match effect {
-            Effect::Start => {
-                let Some(work) = self.task.take() else { return };
-                let send = self.send.clone();
-                let flow = n.scene.borrow().window.flow.clone();
-                let root = self.root.clone();
-                let updates = Updates(send);
-                let result = car_machine::stack::try_spawn_deep("setup run", move || {
-                    let end = catch_unwind(AssertUnwindSafe(|| {
-                        let code = work(flow, &updates);
-                        let shortcut = code == 0 && look::shortcut(&root);
-                        Delivery::Ended { code, shortcut }
-                    }))
-                    .unwrap_or(Delivery::Ended {
-                        code: crate::NOT_STARTED,
-                        shortcut: false,
-                    });
-                    updates.tell(end)
-                });
-                if result.is_err() {
-                    self.run.tell(Delivery::Ended {
-                        code: crate::NOT_STARTED,
-                        shortcut: false,
-                    })
-                }
-            }
+            Effect::Start => self.start(n.scene.borrow().window.flow.clone()),
             Effect::Shortcut(change) => self.shortcut(n, change),
             Effect::Guide => installer::guide(),
             Effect::Answer(yes) => {
@@ -294,8 +294,11 @@ impl Session {
             n.deliver(|w, c| w.changed(c, 1, ""));
         }
     }
+    fn batch(receive: &mpsc::Receiver<Message>) -> impl Iterator<Item = Message> {
+        receive.try_iter().take(1024)
+    }
     fn turn(&mut self, n: &mut Native, receive: &mpsc::Receiver<Message>) {
-        for message in receive.try_iter().take(1024) {
+        for message in Self::batch(receive) {
             match message {
                 Message::Tell(d) => self.run.tell(d),
                 Message::Notes(notes, answer) => {
@@ -630,3 +633,6 @@ fn follows_only_until_the_other_window_is_gone_or_the_run_ends() {
     assert_eq!(f.consider(time(12), true, true), Some(true));
     assert_eq!(f.consider(time(13), true, false), Some(false));
 }
+
+#[cfg(test)]
+mod answers;

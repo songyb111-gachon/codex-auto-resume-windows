@@ -22,6 +22,7 @@ use car_ui::{
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 #[cfg(test)]
@@ -70,6 +71,7 @@ pub(crate) fn target(v: &mut View<'_>, name: crate::page::Key, at: Option<Pixels
     v.tree.set_style(v.tree.holder(id).unwrap(), style);
 }
 struct Still {
+    close: CloseGlides,
     dialog: RefCell<Option<Dialog>>,
     room: Room,
     alpha: u8,
@@ -128,6 +130,7 @@ pub(crate) fn mount(v: &mut View<'_>) {
             v.host,
             Style::default(),
             Some(Box::new(Still {
+                close: CloseGlides::default(),
                 dialog: Default::default(),
                 room: v.room,
                 alpha: 255,
@@ -150,7 +153,7 @@ pub(crate) fn result(a: &Answers, command: &str, row: &Map) -> Option<Map> {
         .ok()
 }
 
-fn still(v: &View<'_>, frame: Frame<'_>, mut j: Journal) -> Drawn<Dialog> {
+fn still(v: &View<'_>, mut j: Journal) -> Drawn<Dialog> {
     let room = v.room;
     let drawing = Drawing::new()?;
     let skin = Skin::new(&drawing, v.theme.clone());
@@ -162,34 +165,57 @@ fn still(v: &View<'_>, frame: Frame<'_>, mut j: Journal) -> Drawn<Dialog> {
     let setter = Typesetter::new(&drawing, v.locale, reading);
     j.maximise = maximise(v);
     j.extend(v.plug);
-    let (mut d, _) = j.build(&setter, crate::page::measure(&setter, room), room, &skin)?;
-    close_face(v, frame, &mut d);
+    let (d, _) = j.build(&setter, crate::page::measure(&setter, room), room, &skin)?;
     Ok(d)
 }
 
-pub(crate) fn close_face(v: &View<'_>, frame: Frame<'_>, d: &mut Dialog) {
-    use car_ui::{
-        chrome::CaptionButton,
-        controls::{Control, Input},
-    };
-    let room = v.room;
-    let down = frame.text("pressed") == Some("dialog.close");
-    if down || frame.text("hover") == Some("dialog.close") {
-        let at = Where {
-            clock: v.clock,
-            rect: d.tree.rect(d.close),
-            scale: room.scale,
-            flow: room.flow,
+/// A job rebuilds the dialog on every frame. Replay its two inputs at their
+/// original times, leaving the shared clock at the time of the paint.
+#[derive(Default)]
+struct CloseGlides {
+    over: Option<Duration>,
+    down: Option<Duration>,
+}
+impl CloseGlides {
+    fn apply(&mut self, f: Frame<'_>, dialog: Option<&mut Dialog>) {
+        use car_ui::{
+            chrome::CaptionButton,
+            controls::{Control, Input},
         };
-        d.tree.change::<CaptionButton>(d.close, |b| {
-            b.handle(at, Input::Move(at.rect.centre()));
+        let down = f.text("pressed") == Some("dialog.close");
+        let over = down || f.text("hover") == Some("dialog.close");
+        let Some(d) = dialog.filter(|_| over) else {
+            *self = Self::default();
+            return;
+        };
+        let moment = f
+            .number("moment")
+            .and_then(|ms| Duration::try_from_secs_f64(ms / 1000.).ok());
+        self.over = moment.map(|now| self.over.unwrap_or(now));
+        self.down = moment.filter(|_| down).map(|now| self.down.unwrap_or(now));
+        let clock = Clock::new(if moment.is_some() {
+            Motion::All
+        } else {
+            Motion::Nothing
+        });
+        let at = Where {
+            clock: &clock,
+            rect: d.tree.rect(d.close),
+            scale: d.room.scale,
+            flow: d.room.flow,
+        };
+        d.tree.change::<CaptionButton>(d.close, |button| {
+            clock.tick(self.over.unwrap_or_default());
+            button.handle(at, Input::Move(at.rect.centre()));
             if down {
-                b.handle(at, Input::Down(at.rect.centre()));
+                clock.tick(self.down.unwrap_or_default());
+                button.handle(at, Input::Down(at.rect.centre()));
             }
             Some(Change::Look)
-        })
+        });
     }
 }
+
 pub(crate) fn render(
     f: Frame<'_>,
     v: &mut View<'_>,
@@ -212,7 +238,7 @@ pub(crate) fn render(
                     data: v.data,
                 },
             );
-            match still(v, f, j) {
+            match still(v, j) {
                 Ok(d) => next = Some(d),
                 Err(e) => notes.push(format!("Timeline layout failed {e:?}")),
             }
@@ -220,7 +246,7 @@ pub(crate) fn render(
             notes.push("No timeline answer for the selected record".into())
         }
     }
-    let [place, close] = overlay(v.tree, id, v.room, dialog, next);
+    let [place, close] = overlay(v.tree, id, v.room, f, next);
     target(v, "dialog.window", place);
     target(v, "dialog.close", close);
 }
@@ -241,6 +267,7 @@ pub fn tool_frame(shell: &mut crate::header::Shell, f: Frame<'_>, next: Option<D
                     root,
                     Style::default(),
                     Some(Box::new(Still {
+                        close: CloseGlides::default(),
                         dialog: Default::default(),
                         room,
                         alpha: 255,
@@ -255,7 +282,7 @@ pub fn tool_frame(shell: &mut crate::header::Shell, f: Frame<'_>, next: Option<D
             id
         }
     };
-    let boxes = overlay(tree, id, room, f.map("dialog"), next);
+    let boxes = overlay(tree, id, room, f, next);
     for (name, at) in ["tool.window", "tool.close"].into_iter().zip(boxes) {
         let id = shell.nodes.id(name).unwrap_or_else(|| {
             let id = tree.add(root, Style::default(), None).unwrap();
@@ -277,8 +304,8 @@ fn overlay(
     tree: &mut car_ui::tree::Tree,
     id: NodeId,
     room: Room,
-    dialog: &Json,
-    next: Option<Dialog>,
+    frame: Frame<'_>,
+    mut next: Option<Dialog>,
 ) -> [Option<Pixels>; 2] {
     let mut by = Point::new(0., 0.);
     let mut place = None;
@@ -292,9 +319,10 @@ fn overlay(
         close = Some(Pixels::new(x + b.x, y + b.y, b.w, b.h))
     }
     tree.change::<Still>(id, |s| {
+        s.close.apply(frame, next.as_mut());
         s.dialog.replace(next);
         s.by = by;
-        s.alpha = dialog["appear_ms"]
+        s.alpha = frame.map("dialog")["appear_ms"]
             .as_f64()
             .filter(|ms| ms.is_finite() && *ms >= 0.)
             .map_or(255, |ms| {

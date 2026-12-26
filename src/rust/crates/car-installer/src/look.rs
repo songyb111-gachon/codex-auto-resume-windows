@@ -222,13 +222,17 @@ impl Look {
             contrast,
             ..Default::default()
         });
-        let text = TextSize::new(car_platform::registry_reads::text_size(&reg) as f32)
-            .fitting((m.dpi.dips(m.work.w), m.dpi.dips(m.work.h)), (600., 600.));
+        let text = TextSize::new(car_platform::registry_reads::text_size(&reg) as f32);
         (
             Theme::new(appearance, design, None),
             motion,
-            m.dpi.scale() * text.factor(),
+            Self::scale(m, text),
         )
+    }
+
+    fn scale(m: &Monitor, text: TextSize) -> f32 {
+        let work = (m.dpi.dips(m.work.w), m.dpi.dips(m.work.h));
+        m.dpi.scale() * text.fitting(work, (600., 600.)).factor()
     }
 }
 
@@ -384,6 +388,14 @@ fn kept_settings_pending_marker_and_installation_are_separate() {
         fs::create_dir_all(root.join(dir)).unwrap()
     }
     assert!(!accounts(root));
+    let dir = root.join("accounts");
+    for file in [".owned-by-codex-auto-resume", "switch.intent"] {
+        fs::write(dir.join(file), b"").unwrap();
+    }
+    fs::create_dir(dir.join("scratch-1")).unwrap();
+    fs::write(dir.join("scratch-1/sample.dat"), b"").unwrap();
+    fs::create_dir(dir.join("directory.dat")).unwrap();
+    assert!(!accounts(root));
     fs::write(root.join("accounts/sample.DAT"), b"").unwrap();
     fs::write(root.join("config/sign-in-left.txt"), b"off\n").unwrap();
     fs::write(root.join("config/edition-left.txt"), b"advanced").unwrap();
@@ -401,4 +413,29 @@ fn kept_settings_pending_marker_and_installation_are_separate() {
     fs::create_dir(&module).unwrap();
     fs::write(module.join("__init__.py"), b"").unwrap();
     assert_eq!(edition(&root.join("app")), Edition::Advanced);
+}
+
+#[test]
+fn setup_takes_its_scale_from_the_monitor_under_the_pointer() {
+    use car_platform::ui::{Pixels, dpi::Dpi, screen::Screens};
+    let mut screens = Screens::default();
+    for (i, dpi) in [96, 120, 144, 168, 192].into_iter().enumerate() {
+        let whole = Pixels::new(i as i32 * 3200, 0, 3200, 3000);
+        screens.0.push(Monitor {
+            dpi: Dpi::new(dpi),
+            first: i == 0,
+            whole,
+            work: whole,
+        });
+    }
+    for (i, display) in [1., 1.25, 1.5, 1.75, 2.].into_iter().enumerate() {
+        let pointer = Pixels::new(i as i32 * 3200 + 1, 50, 1, 1);
+        let monitor = screens.of(pointer).unwrap();
+        for factor in [1., 1.5, 2.25] {
+            assert_eq!(
+                Look::scale(monitor, TextSize::new(factor)),
+                display * factor
+            );
+        }
+    }
 }
