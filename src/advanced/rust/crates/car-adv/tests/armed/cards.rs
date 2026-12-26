@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use car_adv::codex::{account, restart, swap};
-use car_adv::surfaces::{World, install_world};
+use car_adv_codex::codex::{account, restart, swap};
+use car_adv_control::surfaces::{World, install_world};
 use car_machine::json;
 
 /// Installed before the watcher starts, whose own is then refused: the first one given is kept.

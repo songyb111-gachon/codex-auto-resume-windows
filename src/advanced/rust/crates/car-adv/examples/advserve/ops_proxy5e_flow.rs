@@ -25,11 +25,11 @@ use std::sync::Arc;
 
 use car_adv::capabilities::Code;
 use car_adv::capabilities::report::ReportCode;
-use car_adv::report::document::Facts;
-use car_adv::report::flow::{Config, Flow};
-use car_adv::report::github::{Answer, Call, RunError, Runner};
-use car_adv::report::reading::WatcherView;
-use car_adv::report::seam::{Busy, CodexHome, HomeMutex};
+use car_adv_control::report::document::Facts;
+use car_adv_control::report::flow::{Config, Flow};
+use car_adv_control::report::github::{Answer, Call, RunError, Runner};
+use car_adv_control::report::reading::WatcherView;
+use car_adv_control::report::seam::{Busy, CodexHome, HomeMutex};
 use car_machine::json::Value;
 use car_platform::sync::KeptMutex;
 
@@ -185,7 +185,7 @@ fn config(paths: &car_config::Paths, ask: &Ask, given: &Value) -> Config {
         .unwrap_or_default();
     made.make_mutex = Box::new(move |paths: &car_config::Paths| {
         Box::new(HomeKept(KeptMutex::new(
-            &car_adv::report::seam::mutex_name(paths, &home),
+            &car_adv_control::report::seam::mutex_name(paths, &home),
         ))) as Box<dyn HomeMutex>
     });
     made.runner = if has("runner") {

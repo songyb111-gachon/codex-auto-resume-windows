@@ -84,10 +84,10 @@ ANSWERED = {
         "the wake timer's target is built in `watch`, its loop caught so `watching` is let go (3.2)"),
     ("src/advanced/rust/crates/car-adv/src/engine/fleet.rs", "thread_spawn"): (
         1, None, "a pass that ends early is seen through the worker's `is_finished` and started again (3.2's 'recovers')"),
-    ("src/advanced/rust/crates/car-adv/src/control/fleet.rs", "spawn_access"): (
+    ("src/advanced/rust/crates/car-adv-control/src/control/fleet.rs", "spawn_access"): (
         1, None, "the access's sender is dropped by a panic, and the caller's recv_timeout reads that as no answer"),
-    ("src/advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"): (
-        1, ("src/advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"),
+    ("src/advanced/rust/crates/car-adv-control/src/report/flow.rs", "Flow::start"): (
+        1, ("src/advanced/rust/crates/car-adv-control/src/report/flow.rs", "Flow::start"),
         "the report job's body is built in `start`; its work runs inside catch_unwind and a panic trips the capability"),
 }
 

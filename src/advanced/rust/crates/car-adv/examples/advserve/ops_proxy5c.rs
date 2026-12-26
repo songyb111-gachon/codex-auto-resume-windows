@@ -20,12 +20,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use car_adv::capabilities::Raised;
-use car_adv::codex::account::{self, Opener, Session as CodexSession};
-use car_adv::codex::authfile::{self, Fault as AuthFault, Scratch};
-use car_adv::codex::swap;
-use car_adv::profiles::{self, Profiles, bytes_value, value_bytes};
-use car_adv::state::seam::Tokens;
-use car_adv::state::seam::accounts::{Failure, Host};
+use car_adv_codex::codex::account;
+use car_adv_codex::codex::account::{Opener, Session as CodexSession};
+use car_adv_codex::codex::authfile;
+use car_adv_codex::codex::authfile::{Fault as AuthFault, Scratch};
+use car_adv_codex::codex::swap;
+use car_adv_store::profiles;
+use car_adv_store::profiles::{Profiles, bytes_value, value_bytes};
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::seam::accounts::{Failure, Host};
 use car_machine::json::{Map, Str, Value};
 
 use crate::proxied::int;
@@ -218,7 +221,7 @@ impl Host for AskHost {
             authfile::sweep(
                 directory,
                 codex_home,
-                car_adv::state::session::wall_clock(),
+                car_adv_store::state::session::wall_clock(),
                 0.0,
             );
         }
@@ -232,7 +235,7 @@ impl Host for AskHost {
         .is_ok_and(|answer| truthy(&answer))
     }
     fn token(&self, count: usize) -> String {
-        car_adv::credentials::SystemTokens.hex(count)
+        car_adv_platform::credentials::SystemTokens.hex(count)
     }
 }
 
@@ -516,7 +519,7 @@ macro_rules! world_of {
         let clock = || $asked.clock();
         let sleep = |seconds: f64| $asked.sleep(seconds);
         let $world = swap::World {
-            tokens: &car_adv::credentials::SystemTokens,
+            tokens: &car_adv_platform::credentials::SystemTokens,
             private: &private,
             pause: &pause,
             inventory: &inventory,
@@ -749,15 +752,23 @@ fn authfile_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fa
         "write_atomic" => {
             let data = value_bytes(&arg(args, 1))
                 .ok_or_else(|| Fault::new("TypeError", "a bytes-like object is required"))?;
-            authfile::write_atomic(&path(0), &data, &car_adv::credentials::SystemTokens)
-                .map(|()| Value::Null)
-                .map_err(fault)
+            authfile::write_atomic(
+                &path(0),
+                &data,
+                &car_adv_platform::credentials::SystemTokens,
+            )
+            .map(|()| Value::Null)
+            .map_err(fault)
         }
         "replace" => {
             let data = data_of(&arg(args, 1)).map_err(fault)?;
-            authfile::replace(&path(0), &data, &car_adv::credentials::SystemTokens)
-                .map(|()| Value::Null)
-                .map_err(fault)
+            authfile::replace(
+                &path(0),
+                &data,
+                &car_adv_platform::credentials::SystemTokens,
+            )
+            .map(|()| Value::Null)
+            .map_err(fault)
         }
         "own_folder" => authfile::own_folder(&path(0), &|directory| asked.private(directory))
             .map(|()| Value::Null)
@@ -767,7 +778,7 @@ fn authfile_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fa
         "sweep" => {
             let codex_home = path_of(&arg(args, 1));
             let now = match arg(args, 2) {
-                Value::Null => car_adv::state::session::wall_clock(),
+                Value::Null => car_adv_store::state::session::wall_clock(),
                 other => float(&other),
             };
             let (removed, failed) =
@@ -781,9 +792,10 @@ fn authfile_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fa
                 other => Some(data_of(&other).map_err(fault)?),
             };
             let mut scratch = Scratch::new(&path(0), data);
-            let entered = scratch.enter(&car_adv::credentials::SystemTokens, &|directory| {
-                asked.private(directory)
-            });
+            let entered = scratch
+                .enter(&car_adv_platform::credentials::SystemTokens, &|directory| {
+                    asked.private(directory)
+                });
             let at = scratch.path.clone();
             SCRATCHES.with(|scratches| scratches.borrow_mut().insert(number, scratch));
             entered.map_err(fault)?;
@@ -909,7 +921,7 @@ impl AskWorldly {
 impl car_adv::engine::autoswitch::Worldly for AskWorldly {
     fn world(&self) -> swap::World<'_> {
         swap::World {
-            tokens: &car_adv::credentials::SystemTokens,
+            tokens: &car_adv_platform::credentials::SystemTokens,
             private: self.private.as_ref(),
             pause: &pause,
             inventory: self.inventory.as_ref(),
@@ -927,8 +939,8 @@ struct AskStandIn {
     session: i64,
 }
 
-impl car_adv::state::standin::StandIn for AskStandIn {
-    fn call(&self, method: &str, args: Vec<Value>) -> car_adv::state::Result<Value> {
+impl car_adv_store::state::standin::StandIn for AskStandIn {
+    fn call(&self, method: &str, args: Vec<Value>) -> car_adv_store::state::Result<Value> {
         wire::ask(
             "standin",
             vec![
@@ -937,7 +949,7 @@ impl car_adv::state::standin::StandIn for AskStandIn {
                 ("args", Value::Array(args)),
             ],
         )
-        .map_err(|raised| car_adv::state::standin::raised(&raised.class))
+        .map_err(|raised| car_adv_store::state::standin::raised(&raised.class))
     }
 }
 
@@ -989,14 +1001,15 @@ impl Drop for Marks {
 /// The binding of the code `session`: a `Scoped` that is on, every read the test's object has asked of it, the rest a
 /// state in `marks`.
 fn standin_binding(session: i64, marks: &Marks) -> Result<car_adv::capabilities::Binding, Fault> {
-    use car_adv::state::scoped::Scoped;
-    use car_adv::state::standin::StandIn;
+    use car_adv_store::state::scoped::Scoped;
+    use car_adv_store::state::standin::StandIn;
     let asker = Arc::new(AskStandIn { session });
     let clock = asker.clone();
     let registry = Arc::new(
-        car_adv::registry::Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?,
+        car_adv_policy::registry::Registry::new(Vec::new())
+            .map_err(|_| Fault::class("RegistryError"))?,
     );
-    let mut state = car_adv::state::AdvancedState::new(
+    let mut state = car_adv_store::state::AdvancedState::new(
         marks.paths()?,
         registry,
         Box::new(move || match clock.call("now", Vec::new()) {
@@ -1004,7 +1017,7 @@ fn standin_binding(session: i64, marks: &Marks) -> Result<car_adv::capabilities:
             Ok(Value::Float(each)) => each,
             _ => f64::NAN,
         }),
-        Arc::new(car_adv::credentials::SystemTokens),
+        Arc::new(car_adv_platform::credentials::SystemTokens),
     );
     state.standin = Some(asker);
     let state = Arc::new(state);
@@ -1173,7 +1186,7 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
                 (arg(&parts, 0), arg(&parts, 1), arg(&parts, 2))
             })
             .collect();
-        return car_adv::engine::autoswitch::best(&candidates)
+        return car_adv_control::control::autoswitch::choice::best(&candidates)
             .map(|found| found.unwrap_or(Value::Null))
             .map_err(fault);
     }
@@ -1259,7 +1272,7 @@ impl AskHands {
     }
 }
 
-impl car_adv::codex::restart::Hands for AskHands {
+impl car_adv_codex::codex::restart::Hands for AskHands {
     fn system(&self) -> &dyn car_codex::system::System {
         &Quiet
     }
@@ -1307,7 +1320,7 @@ struct AskBusy {
     session: i64,
 }
 
-impl car_adv::codex::restart::BusyStore for AskBusy {
+impl car_adv_codex::codex::restart::BusyStore for AskBusy {
     fn pending(&self) -> Result<Vec<Value>, AuthFault> {
         ask(self.session, "busy_pending", vec![])
             .map(|found| list(&found))
@@ -1318,7 +1331,7 @@ impl car_adv::codex::restart::BusyStore for AskBusy {
     }
 }
 
-impl car_adv::codex::restart::Activity for AskBusy {
+impl car_adv_codex::codex::restart::Activity for AskBusy {
     fn activity(&self, now: &Value, booted: &Value) -> Result<Value, AuthFault> {
         ask(
             self.session,
@@ -1345,7 +1358,7 @@ fn restart_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fau
             } else {
                 None
             };
-            car_adv::codex::restart::restart(&hands, between)
+            car_adv_codex::codex::restart::restart(&hands, between)
                 .map(|(outcome, how)| {
                     Value::Array(vec![text(outcome), how.map_or(Value::Null, text)])
                 })
@@ -1353,7 +1366,7 @@ fn restart_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fau
         }
         "busy" => {
             let asked = AskBusy { session };
-            car_adv::codex::restart::busy(
+            car_adv_codex::codex::restart::busy(
                 Ok(&asked),
                 Ok(&asked),
                 &arg(args, 0),
@@ -1378,15 +1391,15 @@ fn card_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
                     _ => Err(Fault::new("AttributeError", "get")),
                 })
                 .collect::<Result<Vec<Map>, Fault>>()?;
-            Ok(car_adv::control::autoswitch::in_use(&rows))
+            Ok(car_adv_control::control::autoswitch::in_use(&rows))
         }
         // seat proxy5c2: `_READING.get(home)` / `_READING.pop(home, None)`, car-adv's memory (test seams)
         "reading" | "forget_reading" => {
             let home = PathBuf::from(word(&arg(args, 0)).unwrap_or_default());
             let found = if method == "reading" {
-                car_adv::control::autoswitch::reading_of(&home)
+                car_adv_control::control::autoswitch::reading_of(&home)
             } else {
-                car_adv::control::autoswitch::forget_reading(&home)
+                car_adv_control::control::autoswitch::forget_reading(&home)
             };
             Ok(found.map_or(Value::Null, |reading| {
                 object([
@@ -1546,9 +1559,9 @@ fn static_word(found: &Value, known: &[&'static str]) -> &'static str {
 
 /// The surfaces' world of advserve: the bare world, but for the account card's hands while a card call of the
 /// test's stands (`CARDS`) - its reader, its switch run, core's busy and restart as it has them patched, its start.
-fn card_world() -> car_adv::surfaces::World {
-    use car_adv::codex::restart as restarts;
-    let bare = car_adv::surfaces::World::bare();
+fn card_world() -> car_adv_control::surfaces::World {
+    use car_adv_codex::codex::restart as restarts;
+    let bare = car_adv_control::surfaces::World::bare();
     let (read, switch, busy, run, spawn) = (
         bare.account_read.clone(),
         bare.account_switch.clone(),
@@ -1556,7 +1569,7 @@ fn card_world() -> car_adv::surfaces::World {
         bare.restart_run.clone(),
         bare.spawn.clone(),
     );
-    car_adv::surfaces::World {
+    car_adv_control::surfaces::World {
         account_read: Arc::new(move |paths| match card() {
             Some(session) => {
                 ask(session, "card_read", vec![]).unwrap_or_else(|_| account::parse(&Value::Null))
@@ -1627,7 +1640,7 @@ fn runtime_shared(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, Fault> 
 }
 
 fn card_account_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::control::account as card;
+    use car_adv_control::control::account as card;
     let asker = integer(field(line, "asker"));
     let _carded = Carded::enter(asker);
     if method == "job" {
@@ -1730,7 +1743,10 @@ fn read_all_of(paths: &car_config::Paths) -> Option<Option<String>> {
         "world",
         vec![
             ("session", session),
-            ("capability", text(car_adv::control::autoswitch::CAPABILITY)),
+            (
+                "capability",
+                text(car_adv_control::control::autoswitch::CAPABILITY),
+            ),
             ("seam", text("p5c_read_all")),
             ("args", Value::Array(vec![text(&paths.home)])),
         ],
@@ -1745,15 +1761,15 @@ fn read_all_of(paths: &car_config::Paths) -> Option<Option<String>> {
 /// What advserve installs at its start (main).
 pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
-    car_adv::control::autoswitch::install_read_all(Box::new(read_all_of));
+    car_adv_control::control::autoswitch::install_read_all(Box::new(read_all_of));
     car_adv::engine::autoswitch::install_replaced(Box::new(replaced));
     // the account card's hands asked of the test while its call stands, the bare world's otherwise; the ONE surfaces
     // world advserve installs (car-adv keeps the first), with proxy5d2's bridge `measuring` (Integration 15)
-    car_adv::surfaces::install_world(crate::ops_proxy5d2::with_measuring(card_world()));
+    car_adv_control::surfaces::install_world(crate::ops_proxy5d2::with_measuring(card_world()));
     // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under
     // the product's label - what a test's Profiles with no seal of its own seals with here - never with DPAPI
-    car_adv::state::seam::accounts::install_seal(Box::new(|data, sealing| {
-        let entropy = bytes_value(car_adv::win::dpapi::ENTROPY);
+    car_adv_codex::codex::live_profiles::install_seal(Box::new(|data, sealing| {
+        let entropy = bytes_value(car_adv_platform::win::dpapi::ENTROPY);
         let method = if sealing { "protect" } else { "unprotect" };
         dpapi_call(method, &[bytes_value(data), entropy])
             .ok()

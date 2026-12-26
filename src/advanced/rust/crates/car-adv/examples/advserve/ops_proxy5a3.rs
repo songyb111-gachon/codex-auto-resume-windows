@@ -27,7 +27,8 @@ use car_adv::capabilities::{Code, Said, Spoke};
 use car_adv::engine::usage::TurnSeen;
 use car_adv::engine::usagestop::UsageStop;
 use car_adv::engine::{chat, markerfree, promptqueue};
-use car_adv::state::calls::{self, Call};
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
 use car_machine::json::{Str, Value};
 use car_policy::plug::{Channel, HookFailed, Still, View};
 
@@ -175,7 +176,7 @@ pub fn code_call(
         Value::Array(items) => items.get(index).cloned().unwrap_or(Value::Null),
         _ => Value::Null,
     };
-    if capability == car_adv::engine::usage::PAUSE && method == "_remember" {
+    if capability == car_adv_control::control::meter::PAUSE && method == "_remember" {
         return Some(remember(code, &nth(0), &nth(1), &nth(2)));
     }
     let chat = capability == car_adv::engine::chat::CAPABILITY;
@@ -261,7 +262,7 @@ pub fn replace(runtime: &car_adv::runtime::Runtime, session: i64, method: &str, 
     runtime.faults.replace(
         method,
         Some(std::sync::Arc::new(move || {
-            use car_adv::state::Error;
+            use car_adv_store::state::Error;
             match crate::wire::ask(
                 "replaced",
                 vec![

@@ -18,8 +18,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Said};
-use car_adv::codex::headless;
 use car_adv::engine::{opentarget, retries};
+use car_adv_codex::codex::headless;
 use car_machine::json::Value;
 use car_policy::plug::View;
 
@@ -81,12 +81,12 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         Some(("continued", name)) => continued_call(name, line),
         Some(("prompts", "next_slot")) => match field(line, "row") {
             Value::Object(row) => {
-                Ok(car_adv::state::prompts::next_slot(row)?.unwrap_or(Value::Null))
+                Ok(car_adv_store::state::prompts::next_slot(row)?.unwrap_or(Value::Null))
             }
             _ => Err(Fault::class("TypeError")),
         },
         Some(("schema", "hourly_bound")) => Ok(word(field(line, "stored"))
-            .and_then(car_adv::state::schema::pattern::hourly_bound)
+            .and_then(car_adv_store::state::schema::pattern::hourly_bound)
             .map_or(Value::Null, Value::from)),
         _ => Err(Fault::new("AttributeError", "advproxy: no such p5i method")),
     }

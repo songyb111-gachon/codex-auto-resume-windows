@@ -29,7 +29,10 @@ fn goal_results_keep_missing_damaged_and_empty_records_distinct() {
 #[test]
 fn proof_records_keep_missing_damaged_and_empty_records_distinct() {
     let file = localproof::MemoryFile::default();
-    assert_eq!(localproof::peek(&file), Some(localproof::Proofs::default()));
+    assert_eq!(
+        localproof::peek(&file),
+        Some(car_adv_policy::proof::Proofs::default())
+    );
     for raw in [
         "{".into(),
         PROOFS.replace("\"last\":null", "\"last\":false"),

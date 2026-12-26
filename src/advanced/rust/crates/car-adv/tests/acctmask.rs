@@ -4,7 +4,7 @@
 //!
 //! Run: `cargo test --locked -p car-adv --test acctmask` (in src/advanced/rust).
 
-use car_adv::state::seam::accounts::{mask, masks};
+use car_adv_store::state::seam::accounts::{mask, masks};
 use car_machine::json::{Str, Value};
 
 fn text(value: &str) -> Value {

@@ -4,8 +4,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use car_adv::codex::inuse::{self, BackendError, Discovery, Looked};
-use car_adv::jsonx::object;
+use car_adv_codex::codex::inuse;
+use car_adv_codex::codex::inuse::{BackendError, Discovery, Looked};
+use car_adv_machine::jsonx::object;
 use car_codex::system::System;
 use car_machine::json::Value;
 

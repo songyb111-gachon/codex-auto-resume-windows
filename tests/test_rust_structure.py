@@ -128,12 +128,15 @@ STANDARD_GRAPH = {
 }
 ADVANCED_GRAPH = {
     "car-adv": set(LIBS) | {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store",
-                             "car-adv-codex", "car-adv-courier", "car-adv-hook"},
+                             "car-adv-codex", "car-adv-control", "car-adv-courier", "car-adv-hook"},
     "car-adv-machine": {"car-machine"},
     "car-adv-hook": {"car-adv-machine", "car-codex", "car-machine", "car-platform", "car-policy"},
     "car-adv-codex": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
                      "car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store",
                      "car-surface"},
+    "car-adv-control": {"car-adv-codex", "car-adv-courier", "car-adv-hook", "car-adv-machine", "car-adv-platform",
+                        "car-adv-policy", "car-adv-store", "car-codex", "car-config", "car-control", "car-machine",
+                        "car-platform", "car-policy", "car-store", "car-words"},
     "car-adv-courier": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-adv-store", "car-codex",
                         "car-config", "car-machine", "car-platform", "car-words"},
     "car-adv-store": {"car-adv-machine", "car-adv-platform", "car-adv-policy", "car-config", "car-machine",
@@ -157,7 +160,8 @@ RANK = {
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
-    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6, "car-adv": 8,
+    "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
+    "car-adv-control": 7, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
 }
 DEV_ONLY = {"car-harness"}
@@ -718,7 +722,7 @@ POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
 POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
 POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
 PWSH_RUN_CALLS = {"car-surface seam.rs SystemPowerShell::run",
-                  "car-adv control/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
+                  "car-adv capabilities/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
 
 
 def f6_findings(tree: Tree) -> list[str]:

@@ -14,8 +14,9 @@
 
 use std::sync::Arc;
 
-use super::localproof::{self, Decision, LocalProof, Outcome, Route, Standing};
+use super::localproof::LocalProof;
 use crate::measured::Table;
+use crate::proof::{Decision, Outcome, Route, Standing};
 
 /// The Codex in force, as the view names it (None: it cannot be told).
 pub type EngineNow = Arc<dyn Fn() -> Option<String> + Send + Sync>;
@@ -50,7 +51,7 @@ impl Narrowing {
     pub fn unsettled(&self, route: Route, now: f64) -> Option<Unsettled> {
         let engine = (self.engine)();
         let table = (self.table)(engine.as_deref())?;
-        let standing = localproof::standing(route.def().measurement, engine.as_deref(), &table);
+        let standing = crate::proof::standing(route.def().measurement, engine.as_deref(), &table);
         if !matches!(standing, Standing::Unsettled | Standing::FailElsewhere) {
             return None;
         }
@@ -83,7 +84,8 @@ impl Narrowing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::localproof::{Because, MemoryFile};
+    use crate::engine::localproof::MemoryFile;
+    use crate::proof::Because;
     use crate::vocabulary::{Measurement, Verdict};
 
     fn narrowing(engine: Option<&str>, table: Table) -> (Narrowing, Arc<LocalProof>) {

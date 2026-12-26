@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Said};
-use car_adv::engine::remote::{self, Launch, Resident, Running};
+use car_adv::engine::remote::{Launch, Resident, Running};
 use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::Errand;
@@ -100,12 +100,12 @@ fn hands(asked: Asked) -> (Running, Launch) {
     let running_asked = asked.clone();
     let running: Running = Arc::new(move |paths: &Paths| match seam(running_asked("running")) {
         Ok(Seam::Said(found)) => found,
-        Ok(Seam::Default) => car_adv::courier::resident::running(paths),
+        Ok(Seam::Default) => car_adv_courier::courier::resident::running(paths),
         Err(_) => true,
     });
     let launch: Launch = Arc::new(move |paths: &Paths| match seam(asked("launch")) {
         Ok(Seam::Said(found)) => found,
-        Ok(Seam::Default) => car_adv::courier::launch::start(paths, &["--serve"]),
+        Ok(Seam::Default) => car_adv_courier::courier::launch::start(paths, &["--serve"]),
         Err(_) => false,
     });
     (running, launch)
@@ -159,7 +159,7 @@ pub fn push(paths: &Paths, session: i64, capability: &str) -> Option<Box<dyn Cod
     let paused: push::Paused = Arc::new(move |paths: &Paths| {
         match paused_asked("p5b3_paused", Vec::new()) {
             Ok(found) if matches!(field(&found, "default"), Value::Bool(true)) => {
-                car_adv::report::reading::paused(paths)
+                car_adv_control::report::reading::paused(paths)
             }
             // `paused(paths) is not False`: only False is "not paused"
             Ok(found) => match field(&found, "value") {
@@ -172,7 +172,7 @@ pub fn push(paths: &Paths, session: i64, capability: &str) -> Option<Box<dyn Cod
     let launch: push::Launch = Arc::new(move |paths: &Paths, now: f64| {
         match seam(asked("p5b3_push_launch", vec![Value::Float(now)])) {
             Ok(Seam::Said(found)) => found,
-            Ok(Seam::Default) => car_adv::courier::launch::start_due(paths, Some(now), &[]),
+            Ok(Seam::Default) => car_adv_courier::courier::launch::start_due(paths, Some(now), &[]),
             Err(_) => false,
         }
     });
@@ -187,7 +187,7 @@ pub fn push(paths: &Paths, session: i64, capability: &str) -> Option<Box<dyn Cod
 /// CourierEvent of, as the reference's `CourierEvent(event)` does).
 fn push_call(method: &str, line: &Value) -> Result<Value, Fault> {
     use car_adv::engine::push;
-    use car_adv::vocabulary::CourierEvent;
+    use car_adv_machine::vocabulary::CourierEvent;
     let args = list(field(line, "args"));
     let event = || {
         word(&arg(&args, 1))
@@ -350,7 +350,7 @@ fn rules_call(method: &str, line: &Value) -> Result<Value, Fault> {
                 return Ok(Value::Null);
             };
             let paths = crate::ops_proxy4a::paths_for(&home)?;
-            Ok(remote::setup_time(&paths).map_or(Value::Null, int))
+            Ok(car_adv_courier::courier::remote::setup_time(&paths).map_or(Value::Null, int))
         }
         "remote.starts" | "remote.stopped" => {
             let session = integer(field(line, "session"));
@@ -360,13 +360,15 @@ fn rules_call(method: &str, line: &Value) -> Result<Value, Fault> {
             let times = asked_times(session, &failed);
             let found = if method == "remote.starts" {
                 Value::Array(
-                    remote::starts(&times, now, since)
+                    car_adv_courier::courier::remote::starts(&times, now, since)
                         .into_iter()
                         .map(Value::Float)
                         .collect(),
                 )
             } else {
-                Value::Bool(remote::stopped(&times, now, since))
+                Value::Bool(car_adv_courier::courier::remote::stopped(
+                    &times, now, since,
+                ))
             };
             drop(times);
             match failed.into_inner() {
@@ -403,7 +405,7 @@ fn texts(found: &Value) -> Vec<String> {
 /// `addresses=`, else the resident's record), the new token's bytes (`random.token_urlsafe(32)` as it patched it), the
 /// pairing code and the courier's start.
 fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
-    use car_adv::control::remote as card;
+    use car_adv_control::control::remote as card;
     let args = list(field(line, "args"));
     let asker = field(line, "asker").clone();
     let shared = crate::ops_proxy5b::runtime_of(line)?;
@@ -439,7 +441,7 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
         let paths = runtime.paths.clone();
         let running = || match seam(card_ask(&asker, "running")) {
             Ok(Seam::Said(found)) => found,
-            Ok(Seam::Default) => car_adv::courier::resident::running(&paths),
+            Ok(Seam::Default) => car_adv_courier::courier::resident::running(&paths),
             Err(_) => false,
         };
         let seams = card::CardSeams {
@@ -452,7 +454,8 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
             },
             token: &token,
         };
-        let secrets = car_adv::credentials::Secrets::new(&runtime.registry, backend.clone());
+        let secrets =
+            car_adv_platform::credentials::Secrets::new(&runtime.registry, backend.clone());
         match method {
             "card.api_view" => card::api_view(
                 runtime,
@@ -477,8 +480,8 @@ pub(crate) struct AskedLayer {
     pub(crate) asker: Value,
 }
 
-fn failed(class: String) -> car_adv::control::remote::Failed {
-    use car_adv::control::remote::Failed;
+fn failed(class: String) -> car_adv_courier::courier::remote::Failed {
+    use car_adv_courier::courier::remote::Failed;
     if class == "Stale" {
         Failed::Stale
     } else {
@@ -487,7 +490,11 @@ fn failed(class: String) -> car_adv::control::remote::Failed {
 }
 
 impl AskedLayer {
-    fn ask(&self, name: &str, args: Vec<Value>) -> Result<Value, car_adv::control::remote::Failed> {
+    fn ask(
+        &self,
+        name: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
         wire::ask(
             "p5b",
             vec![
@@ -500,19 +507,22 @@ impl AskedLayer {
     }
 }
 
-impl car_adv::control::remote::Layer for AskedLayer {
-    fn pending_rows(&self) -> Result<Vec<Value>, car_adv::control::remote::Failed> {
+impl car_adv_courier::courier::remote::Layer for AskedLayer {
+    fn pending_rows(&self) -> Result<Vec<Value>, car_adv_courier::courier::remote::Failed> {
         match self.ask("layer.pending_rows", Vec::new())? {
             Value::Array(rows) => Ok(rows),
             _ => Err(failed("TypeError".to_owned())),
         }
     }
 
-    fn status_document(&self, now: f64) -> Result<Value, car_adv::control::remote::Failed> {
+    fn status_document(&self, now: f64) -> Result<Value, car_adv_courier::courier::remote::Failed> {
         self.ask("layer.status_document", vec![Value::Float(now)])
     }
 
-    fn set_enabled(&self, enabled: bool) -> Result<Value, car_adv::control::remote::Failed> {
+    fn set_enabled(
+        &self,
+        enabled: bool,
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
         self.ask("layer.set_enabled", vec![Value::Bool(enabled)])
     }
 
@@ -520,7 +530,7 @@ impl car_adv::control::remote::Layer for AskedLayer {
         &self,
         id: &Value,
         actor: &str,
-    ) -> Result<Value, car_adv::control::remote::Failed> {
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
         self.ask("layer.cancel_interruption", vec![id.clone(), text(actor)])
     }
 
@@ -529,7 +539,7 @@ impl car_adv::control::remote::Layer for AskedLayer {
         id: &Value,
         thread: &Value,
         actor: &str,
-    ) -> Result<Value, car_adv::control::remote::Failed> {
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
         self.ask(
             "layer.release_hold",
             vec![id.clone(), thread.clone(), text(actor)],
@@ -545,7 +555,7 @@ impl car_adv::control::remote::Layer for AskedLayer {
 }
 
 fn layer_call(method: &str, line: &Value) -> Result<Value, Fault> {
-    use car_adv::control::remote as rules;
+    use car_adv_courier::courier::remote as rules;
     let args = list(field(line, "args"));
     let layer = AskedLayer {
         asker: field(line, "session").clone(),

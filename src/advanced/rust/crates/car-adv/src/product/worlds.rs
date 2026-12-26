@@ -23,12 +23,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::Value;
 
+use crate::assessment::{M2bWord, m2b_word};
 use crate::codex::headless::{AppLook, Opener};
 use crate::codex::session::Channel;
 use crate::codex::turns::{Turn, Turns};
 use crate::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
-use crate::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_word};
-use crate::engine::goaltry::GoalTries;
+use crate::engine::goal::{GoalSeen, GoalWorld};
 use crate::engine::headless::{RunWorld, TurnsReader, Unreadable};
 use crate::engine::markerfree::Open;
 use crate::engine::opentarget::OpenWorld;
@@ -377,17 +377,17 @@ pub fn m2b_word_from(
 }
 
 /// v0.6.27 beta.2 (seat nt-c): how `measurement` stands for the Codex the view names, over this build's table with the
-/// advanced data laid over it (`localproof::standing`, Q-B's one helper), and that Codex. A view that cannot be read
+/// advanced data laid over it (`crate::proof::standing`, Q-B's one helper), and that Codex. A view that cannot be read
 /// names no Codex (a FAIL is then FailHere: narrow, as v0.6.26); a table that cannot be read is Unsettled (as
 /// v0.6.26's `failed`, which reads an unavailable verdict as not failed).
 pub fn standing_of(
     edges: &dyn Edges,
     measurement: crate::vocabulary::Measurement,
-) -> (Option<String>, crate::engine::localproof::Standing) {
+) -> (Option<String>, crate::proof::Standing) {
     let engine = edges.default_view().ok().as_ref().and_then(engine_of);
     let standing = match edges.table_for(engine.as_deref()) {
-        Ok(table) => crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
-        Err(_) => crate::engine::localproof::Standing::Unsettled,
+        Ok(table) => crate::proof::standing(measurement, engine.as_deref(), &table),
+        Err(_) => crate::proof::Standing::Unsettled,
     };
     (engine, standing)
 }
@@ -419,7 +419,7 @@ pub fn goal_world(paths: &Paths, edges: Arc<dyn Edges + Send + Sync>) -> GoalWor
         clock: Arc::new(crate::state::session::wall_clock),
         held: Arc::new(move |thread: &Value| app_holds(&holding, thread)),
         engine: Arc::new(move || viewing.default_view().ok().as_ref().and_then(engine_of)),
-        tries: Some(Arc::new(GoalTries::real(paths))),
+        tries: Some(Arc::new(crate::engine::goaltry::GoalTries::real(paths))),
     }
 }
 

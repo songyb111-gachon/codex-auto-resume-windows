@@ -5,18 +5,19 @@
 
 use std::collections::BTreeSet;
 
-use car_adv::codex::conversation::Conversation;
-use car_adv::codex::sessions::{self, Origins};
-use car_adv::codex::threads::Threads;
-use car_adv::codex::turns::{Failure, Read};
+use car_adv_codex::codex::conversation::Conversation;
+use car_adv_codex::codex::sessions;
+use car_adv_codex::codex::sessions::Origins;
+use car_adv_codex::codex::threads::Threads;
+use car_adv_codex::codex::turns::{Failure, Read};
 use car_machine::json::Value;
 
 use super::{arg, object, ok, whole};
 use crate::Fault;
 use crate::wire::{self, field, text, word};
 
-fn os() -> car_adv::codex::turns::SharedOs {
-    car_adv::control::resets::codex_os()
+fn os() -> car_adv_codex::codex::turns::SharedOs {
+    car_adv_codex::codex::home::codex_os()
 }
 
 /// A read's answer: `{"ok": value}`, `{"unavailable": reason}` (the reference's TurnsUnavailable) or `{"raised"}`.

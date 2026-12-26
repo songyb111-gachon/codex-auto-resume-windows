@@ -29,7 +29,7 @@ use crate::vocabulary::OptionKey;
 mod versions;
 pub use versions::*;
 
-pub const CAPABILITY: &str = "idle_update_check";
+pub const CAPABILITY: &str = crate::surfaces::UPDATE_CHECK;
 pub const WEEK: i64 = 7 * 86400;
 pub const CHECK_SECONDS: f64 = 120.0;
 pub const LOOK_EVERY: f64 = 60.0;
@@ -270,7 +270,7 @@ impl Late {
     /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
     /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
     pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
-        crate::runtime::outside_the_gil(move || self.waited(seconds))
+        car_adv_machine::outside_the_gil(move || self.waited(seconds))
     }
 
     fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
@@ -775,7 +775,7 @@ impl IdleUpdateCheck {
         let reached =
             installed.is_some_and(|installed| installed >= encode(&word(&offered.0)).unwrap_or(0));
         let since = bound.read(|scoped| scoped.since())?;
-        let put_away = match (super::supervise::number(&since), at) {
+        let put_away = match (crate::control::meter::number(&since), at) {
             (Some(since), Some(at)) => (at as f64) < since,
             _ => false,
         };

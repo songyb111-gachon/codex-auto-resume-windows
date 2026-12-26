@@ -11,7 +11,7 @@
 
 use std::sync::{Arc, mpsc};
 
-use car_adv::runtime::Gil;
+use car_adv_machine::Gil;
 
 fn codex_home(name: &str) -> std::path::PathBuf {
     let home =
@@ -39,7 +39,7 @@ fn a_read_of_codexs_database_lets_the_gil_go_while_codex_holds_its_lock() {
         std::thread::spawn(move || {
             gil.enter(|| {
                 inside.send(()).unwrap();
-                let connection = car_adv::codex::turns::connect(
+                let connection = car_adv_codex::codex::turns::connect(
                     &car_codex::system::PolicyOs,
                     &home,
                     "state",

@@ -6,14 +6,15 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use car_adv::codex::authfile::Fault;
-use car_adv::codex::swap::World;
 use car_adv::engine::{account as watch, autoswitch};
-use car_adv::jsonx::object;
-use car_adv::state::calls::{self, Call};
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
-use car_adv::state::session::AdvancedState;
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::swap::World;
+use car_adv_machine::jsonx::object;
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::session::AdvancedState;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{ReadFailed, View};
 
@@ -53,7 +54,8 @@ fn state_of(home: &Path) -> (AdvancedState, car_config::Paths) {
         car_config::Os::here(false, Arc::new(Links)),
     )
     .expect("the home's paths");
-    let registry = Arc::new(car_adv::registry::shipped(false).expect("the shipped registry"));
+    let registry =
+        Arc::new(car_adv_policy::registry::shipped(false).expect("the shipped registry"));
     let state = AdvancedState::new(
         paths.clone(),
         registry,
@@ -215,7 +217,7 @@ fn ea_look(args: &[Value]) -> Out {
                 Value::Float(at),
             ]);
             let found = take(&holding, "hold", Value::from(0))?;
-            Ok(car_adv::state::py::small(&found).unwrap_or(0))
+            Ok(car_adv_store::state::py::small(&found).unwrap_or(0))
         }),
         ours: Box::new(move |identity: &Value, after: &Value| {
             log(vec![text("ours"), identity.clone(), after.clone()]);
@@ -348,7 +350,7 @@ struct SendSession<'a> {
     home: Option<PathBuf>,
 }
 
-impl car_adv::codex::account::Session for SendSession<'_> {
+impl car_adv_codex::codex::account::Session for SendSession<'_> {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, Fault> {
         log(vec![text("call"), text(method), params]);
         let mut script = self
@@ -369,11 +371,11 @@ impl Drop for SendSession<'_> {
     }
 }
 
-impl car_adv::codex::account::Opener for SendSessions {
+impl car_adv_codex::codex::account::Opener for SendSessions {
     fn open(
         &self,
         home: Option<&Path>,
-    ) -> Result<Box<dyn car_adv::codex::account::Session + '_>, Fault> {
+    ) -> Result<Box<dyn car_adv_codex::codex::account::Session + '_>, Fault> {
         log(vec![
             text("enter"),
             home.map_or(Value::Null, |home| text(&rel(home))),
@@ -510,7 +512,7 @@ fn ec_look(args: &[Value]) -> Out {
                     };
                     let target = match &target {
                         Value::Object(map) if map.contains_key("saved") => {
-                            car_adv::state::py::small(&map["saved"])
+                            car_adv_store::state::py::small(&map["saved"])
                                 .and_then(|at| ids.get(at as usize).cloned())
                                 .map_or(Value::Null, |id| text(&id))
                         }

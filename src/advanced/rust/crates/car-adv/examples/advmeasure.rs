@@ -17,7 +17,7 @@ use car_adv::evidence::{self, Envelope};
 use car_adv::measure::{
     self, BackendView, Hand, MeasureSession, Raised, Request, Res, SessionFactory, Timing, World,
 };
-use car_adv::vocabulary::{Measurement, NoteCode, Verdict, parse};
+use car_adv_machine::vocabulary::{Measurement, NoteCode, Verdict, parse};
 use car_machine::json::{Map, Options, Str, Value, from_slice, to_string};
 
 /// Shared with MQP's adds, which run on threads of their own.
@@ -141,7 +141,7 @@ impl Script {
             _ => vec![],
         };
         Ok(FakeSession {
-            allowed: car_adv::codex::protocol::methods_for(measurement),
+            allowed: car_adv_codex::codex::protocol::methods_for(measurement),
             replies,
             events,
             declined: get(&self.script, "declined")
@@ -586,7 +586,7 @@ fn raised(error: &Raised) -> Value {
     Value::Object(map)
 }
 
-fn word<W: car_adv::vocabulary::ClosedWord>(case: &Value, name: &str) -> Result<W, Value> {
+fn word<W: car_adv_machine::vocabulary::ClosedWord>(case: &Value, name: &str) -> Result<W, Value> {
     text_of(get(case, name))
         .and_then(|found| parse::<W>(&found))
         .ok_or_else(|| raised(&Raised::Other("ValueError".into())))

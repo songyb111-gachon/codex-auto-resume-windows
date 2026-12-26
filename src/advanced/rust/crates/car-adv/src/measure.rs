@@ -1234,7 +1234,7 @@ impl TryWorld {
         home: Option<String>,
         os: crate::codex::turns::SharedOs,
     ) -> crate::engine::goal::GoalWorld {
-        use crate::engine::goal::{GoalSeen, GoalWorld, M2bWord};
+        use crate::engine::goal::{GoalSeen, GoalWorld};
         let opener: crate::codex::headless::Opener = Box::new(move |_: &str| {
             shared(Measurement::M2bTry)
                 .map(|session| {
@@ -1265,7 +1265,7 @@ impl TryWorld {
         GoalWorld {
             open: Arc::new(Mutex::new(opener)),
             goal,
-            m2b: Arc::new(|| M2bWord::Unsettled),
+            m2b: Arc::new(|| crate::assessment::M2bWord::Unsettled),
             clock: Arc::new(move || *clock.lock().unwrap_or_else(PoisonError::into_inner)),
             held: Arc::new(|_| Some(true)),
             engine: Arc::new(move || {
@@ -1295,7 +1295,7 @@ enum Watched {
 }
 
 /// Core's watch over the try: each poll the item looked for in the queue and, while it is there, P23 asked with
-/// core's `now` (the window is `goaltry::WINDOW_SECONDS`, decided by the product's own `decide`).
+/// core's `now` (the window is `crate::try_result::WINDOW_SECONDS`, decided by the product's own `decide`).
 fn watch_try(
     ctx: &mut Context<'_>,
     session: &mut dyn MeasureSession,
@@ -1306,7 +1306,7 @@ fn watch_try(
 ) -> Res<Watched> {
     use crate::capabilities::Said;
     let key = crate::engine::goaltry::key_of(interruption);
-    let deadline = ctx.world.monotonic() + crate::engine::goaltry::WINDOW_SECONDS + 60.0;
+    let deadline = ctx.world.monotonic() + crate::try_result::WINDOW_SECONDS + 60.0;
     loop {
         let now = ctx.world.time();
         held.set_clock(now);

@@ -56,7 +56,7 @@ pub fn patched(
 use std::collections::BTreeMap;
 
 use car_adv::runtime::measurement::{Live, Measuring, Stand};
-use car_adv::vocabulary::Measurement;
+use car_adv_machine::vocabulary::Measurement;
 
 use crate::ops_proxy4b2::{asked, fault_of, flag, seams, timing};
 
@@ -241,7 +241,7 @@ fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
         crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
     };
     let measurement = wire::word(field(line, "measurement"))
-        .and_then(car_adv::vocabulary::parse::<Measurement>)
+        .and_then(car_adv_machine::vocabulary::parse::<Measurement>)
         .ok_or_else(|| crate::Fault::class("ValueError"))?;
     let mut measuring = measuring_of(line)?;
     let thread = field(line, "thread").clone();
@@ -297,8 +297,9 @@ pub(crate) fn measuring_of(line: &Value) -> Result<Measuring, crate::Fault> {
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use car_adv::courier::main::{Runtime as CourierRuntime, SharedAdapter, SharedRuntime};
-use car_adv::courier::resident::{Roles, Served};
+use car_adv::product::courier_runtime::SharedAdapter;
+use car_adv_courier::courier::main::{Runtime as CourierRuntime, SharedRuntime};
+use car_adv_courier::courier::resident::{Roles, Served};
 
 thread_local! {
     /// The Roles the test made, by their number.
@@ -319,10 +320,10 @@ struct AskedRuntime {
 }
 
 impl CourierRuntime for AskedRuntime {
-    fn state(&self) -> &car_adv::state::AdvancedState {
+    fn state(&self) -> &car_adv_store::state::AdvancedState {
         self.inner.state()
     }
-    fn registry(&self) -> &car_adv::registry::Registry {
+    fn registry(&self) -> &car_adv_policy::registry::Registry {
         self.inner.registry()
     }
     fn paths(&self) -> &car_config::Paths {
@@ -331,7 +332,7 @@ impl CourierRuntime for AskedRuntime {
     fn clock(&self) -> f64 {
         self.inner.clock()
     }
-    fn states(&self) -> Result<car_adv::arming::States, ()> {
+    fn states(&self) -> Result<car_adv_policy::arming::States, ()> {
         if STATES_RAISE.with(Cell::get) {
             return Err(());
         }
@@ -340,7 +341,11 @@ impl CourierRuntime for AskedRuntime {
     fn unreadable(&self) -> bool {
         self.inner.unreadable()
     }
-    fn trip(&self, capability: &str, reason: car_adv::vocabulary::OffReason) -> Result<bool, ()> {
+    fn trip(
+        &self,
+        capability: &str,
+        reason: car_adv_machine::vocabulary::OffReason,
+    ) -> Result<bool, ()> {
         self.inner.trip(capability, reason)
     }
 }
@@ -386,19 +391,25 @@ pub(crate) type MadeRecord = std::sync::Arc<std::sync::Mutex<Option<Made>>>;
 /// started to see it bound, reached and closed.
 struct NoLayer;
 
-impl car_adv::control::remote::Layer for NoLayer {
-    fn pending_rows(&self) -> Result<Vec<Value>, car_adv::control::remote::Failed> {
-        Err(car_adv::control::remote::Failed::Raised(
+impl car_adv_courier::courier::remote::Layer for NoLayer {
+    fn pending_rows(&self) -> Result<Vec<Value>, car_adv_courier::courier::remote::Failed> {
+        Err(car_adv_courier::courier::remote::Failed::Raised(
             "RuntimeError".into(),
         ))
     }
-    fn status_document(&self, _now: f64) -> Result<Value, car_adv::control::remote::Failed> {
-        Err(car_adv::control::remote::Failed::Raised(
+    fn status_document(
+        &self,
+        _now: f64,
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
+        Err(car_adv_courier::courier::remote::Failed::Raised(
             "RuntimeError".into(),
         ))
     }
-    fn set_enabled(&self, _enabled: bool) -> Result<Value, car_adv::control::remote::Failed> {
-        Err(car_adv::control::remote::Failed::Raised(
+    fn set_enabled(
+        &self,
+        _enabled: bool,
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
+        Err(car_adv_courier::courier::remote::Failed::Raised(
             "RuntimeError".into(),
         ))
     }
@@ -406,8 +417,8 @@ impl car_adv::control::remote::Layer for NoLayer {
         &self,
         _id: &Value,
         _actor: &str,
-    ) -> Result<Value, car_adv::control::remote::Failed> {
-        Err(car_adv::control::remote::Failed::Raised(
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
+        Err(car_adv_courier::courier::remote::Failed::Raised(
             "RuntimeError".into(),
         ))
     }
@@ -416,8 +427,8 @@ impl car_adv::control::remote::Layer for NoLayer {
         _id: &Value,
         _thread: &Value,
         _actor: &str,
-    ) -> Result<Value, car_adv::control::remote::Failed> {
-        Err(car_adv::control::remote::Failed::Raised(
+    ) -> Result<Value, car_adv_courier::courier::remote::Failed> {
+        Err(car_adv_courier::courier::remote::Failed::Raised(
             "RuntimeError".into(),
         ))
     }
@@ -449,13 +460,13 @@ pub(crate) fn server_factory(
     asker: Value,
     given: bool,
     record: MadeRecord,
-) -> car_adv::courier::resident::ServerFactory {
+) -> car_adv_courier::courier::resident::ServerFactory {
     std::sync::Arc::new(move |runtime: &SharedRuntime, port: i64, lan: bool| {
         if !given {
             if lan {
                 return Err(());
             }
-            let service = car_adv::courier::api::Service {
+            let service = car_adv_courier::courier::api::Service {
                 runtime: runtime.clone(),
                 port,
                 lan: false,
@@ -469,8 +480,8 @@ pub(crate) fn server_factory(
                 page: std::sync::Arc::new(|| Err(())),
                 replaced: None,
             };
-            let running =
-                car_adv::courier::api::start_on(service, [127, 0, 0, 1], port).map_err(|_| ())?;
+            let running = car_adv_courier::courier::api::start_on(service, [127, 0, 0, 1], port)
+                .map_err(|_| ())?;
             *record
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Made::Own(running.port));
@@ -528,7 +539,7 @@ fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
 
 /// The resident's poller: a test's own (`poller=`, seat proxy5b4 - started, stopped and watched on the test's side,
 /// ops_proxy5b4 `asked_poller`), else none run.
-fn poller_of(line: &Value) -> car_adv::courier::resident::Poller {
+fn poller_of(line: &Value) -> car_adv_courier::courier::resident::Poller {
     if flag(line, "poller") {
         return crate::ops_proxy5b4::asked_poller(field(line, "asker").clone());
     }
@@ -614,7 +625,7 @@ fn resident_serve(line: &Value) -> Result<Value, crate::Fault> {
         Value::Int(found) => found.as_i64().and_then(|found| usize::try_from(found).ok()),
         _ => None,
     };
-    car_adv::courier::resident::serve(runtime, server, poller, &sleep, rounds)
+    car_adv_courier::courier::resident::serve(runtime, server, poller, &sleep, rounds)
         .map(|code| Value::from(i64::from(code)))
         .map_err(|()| crate::Fault::new("RuntimeError", "the test's sleep raised"))
 }
@@ -674,7 +685,7 @@ fn follow_asked(kind: &str, args: Vec<Value>) -> Option<Value> {
     matches!(field(&answer, "patched"), Value::Bool(true)).then_some(answer)
 }
 
-impl car_adv::control::follow::Replaced for FollowReaders {
+impl car_adv_control::control::follow::Replaced for FollowReaders {
     fn records(&self, thread: &Value) -> Option<Result<Vec<car_machine::json::Map>, ()>> {
         let answer = follow_asked("records", vec![thread.clone()])?;
         if !matches!(field(&answer, "raised"), Value::Null) {
@@ -707,7 +718,10 @@ impl car_adv::control::follow::Replaced for FollowReaders {
 /// replaced `images.place`; a replacement is called on the test's side with the runtime's paths (it may tick the
 /// watcher, nested, before it places the pictures), and its raise is the place's failure. Unreplaced, outside a
 /// request, or where it cannot be asked: car-adv's own place.
-fn place(prompt: &Value, images: &[String]) -> Option<Result<(), car_adv::images::ImageError>> {
+fn place(
+    prompt: &Value,
+    images: &[String],
+) -> Option<Result<(), car_adv_store::images::ImageError>> {
     let session = crate::ops_proxy4b::current()?;
     let answer = wire::ask(
         "world",
@@ -730,7 +744,7 @@ fn place(prompt: &Value, images: &[String]) -> Option<Result<(), car_adv::images
     }
     Some(match field(&answer, "raised") {
         Value::Null => Ok(()),
-        class => Err(car_adv::images::ImageError::Os(
+        class => Err(car_adv_store::images::ImageError::Os(
             wire::word(class).unwrap_or("Exception").to_owned(),
         )),
     })
@@ -738,8 +752,8 @@ fn place(prompt: &Value, images: &[String]) -> Option<Result<(), car_adv::images
 
 /// What advserve installs at its start (main).
 pub fn install() {
-    car_adv::control::follow::install_replaced(Box::new(FollowReaders));
-    car_adv::images::install_replaced_place(Box::new(place));
+    car_adv_control::control::follow::install_replaced(Box::new(FollowReaders));
+    car_adv_store::images::install_replaced_place(Box::new(place));
 }
 
 #[cfg(test)]
@@ -783,7 +797,7 @@ mod tests {
     impl measure::SessionFactory for Factory {
         fn open(
             &mut self,
-            _measurement: car_adv::vocabulary::Measurement,
+            _measurement: car_adv_machine::vocabulary::Measurement,
             _home: Option<&std::path::Path>,
             _config: Option<Vec<(String, String)>>,
         ) -> measure::Res<Box<dyn measure::MeasureSession>> {
@@ -841,7 +855,7 @@ mod tests {
             timing: measure::Timing::default(),
         };
         let found = measure::run(
-            car_adv::vocabulary::Measurement::M4b,
+            car_adv_machine::vocabulary::Measurement::M4b,
             &mut seams,
             request,
             &mut TwoClocks,

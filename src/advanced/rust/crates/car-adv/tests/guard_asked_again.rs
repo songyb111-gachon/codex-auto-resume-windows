@@ -7,11 +7,11 @@ use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 
 use car_adv::capabilities::{Code, Said};
-use car_adv::codex::session::{Channel as Session, SessionError};
 use car_adv::engine::goal::{self, GoalContinuation, GoalSeen, GoalWorld};
 use car_adv::engine::markerfree::{self, Open};
 use car_adv::engine::{chat, promptqueue};
-use car_adv::vocabulary::GoalStatus;
+use car_adv_codex::codex::session::{Channel as Session, SessionError};
+use car_adv_machine::vocabulary::GoalStatus;
 use car_machine::json::{Map, Str, Value};
 
 const THREAD: &str = "11111111-1111-7111-8111-111111111111";

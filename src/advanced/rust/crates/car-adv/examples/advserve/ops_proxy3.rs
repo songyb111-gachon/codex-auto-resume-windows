@@ -11,7 +11,7 @@ fn first(args: &[Value]) -> Value {
 }
 
 pub fn run(op: &str, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::codex::credits;
+    use car_adv_codex::codex::credits;
     match op {
         "credits.parse" => credits::parse(&first(args)).map_err(Fault::class),
         "credits.details_listed" => Ok(Value::Bool(credits::details_listed(&first(args)))),

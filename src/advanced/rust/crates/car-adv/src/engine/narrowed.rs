@@ -1,6 +1,6 @@
 //! v0.6.27 beta.2 (seat nt-b; NARROW-TRY-DESIGN 2.1 and 2.2, DECISIONS.md "The seven narrowed capabilities"): what a
 //! capability whose part rests on a measurement reads, in the product's world alone, to tell whether that part takes its
-//! wider route on the Codex in force - how the measurement stands there under Q-B ([`localproof::standing`]), and the
+//! wider route on the Codex in force - how the measurement stands there under Q-B ([`crate::proof::standing`]), and the
 //! local evidence ([`LocalProof`]) where the route is evidence-gated.
 //!
 //! A world with no [`Narrowing`] - v0.6.26's, every reference diff's stand-in - narrows exactly as the tag does: the
@@ -11,8 +11,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 
-use super::localproof::{self, Decision, LocalProof, Route, Standing};
+use super::localproof::LocalProof;
 use crate::measured::Table;
+use crate::proof::{Decision, Route, Standing};
 use crate::vocabulary::Measurement;
 
 /// The Codex in force (the view's engine version), None where the view names none or cannot be read.
@@ -59,7 +60,7 @@ impl Narrowing {
         let engine = (self.engine)();
         let table = (self.table)(engine.as_deref())?;
         Some((
-            localproof::standing(measurement, engine.as_deref(), &table),
+            crate::proof::standing(measurement, engine.as_deref(), &table),
             engine,
         ))
     }
@@ -88,7 +89,8 @@ pub fn shared(paths: &Paths) -> Arc<LocalProof> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::localproof::{Because, MemoryFile, Outcome};
+    use crate::engine::localproof::MemoryFile;
+    use crate::proof::{Because, Outcome};
     use crate::vocabulary::Verdict;
 
     pub fn narrowing(engine: Option<&str>, table: Option<Table>) -> Narrowing {

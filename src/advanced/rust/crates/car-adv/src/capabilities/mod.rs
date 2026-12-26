@@ -13,8 +13,12 @@
 //! number), core's own backend handed back at P5, or one of the objects core carries out (a channel, a route, an
 //! errand, a start route; car-policy's traits). The runtime checks every answer as core would before it counts it.
 
+pub mod codexstart;
+mod live;
+pub mod opencodex;
 pub mod replaced;
 pub mod report;
+pub mod sendnow;
 pub mod stophook;
 
 use std::sync::{Arc, Weak};
@@ -339,10 +343,10 @@ pub type Maker = dyn Fn(&CapabilityDef, &Paths) -> Option<Box<dyn Code>> + Send 
 /// `definition.make(paths)` for every capability the edition ships, by its registry id; `None` for an id this edition
 /// has no code for - `python_choice` (D8, the maintainer's Q1 (a): kept, never offered, no code) and any id not listed.
 pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> {
-    use crate::{control, engine};
+    use crate::engine;
     let id = definition.id.as_str();
     match id {
-        "start_with_codex" => control::codexstart::make(paths),
+        "start_with_codex" => codexstart::make(paths),
         "crash_restart" => engine::supervise::make(paths),
         "goal_continuation" => engine::goal::make(paths),
         "queue_for_open" => engine::foropen::make(paths),
@@ -361,7 +365,7 @@ pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> 
         "long_reset_message" => engine::resetmessage::make_long(paths),
         "early_reset" => engine::earlyreset::make(paths),
         "once_more_when_unsure" => engine::oncemore::make(paths),
-        "send_now" => control::sendnow::make(paths),
+        "send_now" => sendnow::make(paths),
         "parallel_dispatch" => engine::parallel::make(paths),
         "prompt_queue" => engine::promptqueue::make(paths),
         "empty_response" => engine::emptyreply::make(paths),
@@ -372,7 +376,7 @@ pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> 
         "codex_retry_settings" => engine::retries::make(paths),
         "steer_send" => engine::steer::make(paths),
         "open_to_send" => engine::opentarget::make(paths),
-        "open_codex_button" => control::opencodex::make(paths),
+        "open_codex_button" => opencodex::make(paths),
         "codex_chat" => engine::chat::make(paths),
         "usage_meter" => engine::usage::make_meter(paths),
         "usage_wrap_up" => engine::usage::make_wrap_up(paths),
@@ -490,9 +494,9 @@ fn shipped_codes_can_move_between_threads() {
     fn is_send<T: Code + Send>() {}
     is_send::<crate::capabilities::report::ReportCode>();
     is_send::<crate::capabilities::stophook::StopHook>();
-    is_send::<crate::control::codexstart::StartWithCodex>();
+    is_send::<crate::capabilities::codexstart::StartWithCodex>();
     is_send::<crate::control::opencodex::OpenCodexButton>();
-    is_send::<crate::control::sendnow::SendNow>();
+    is_send::<crate::capabilities::sendnow::SendNow>();
     is_send::<crate::engine::account::AccountWatch>();
     is_send::<crate::engine::admitted::StructuredRules>();
     is_send::<crate::engine::admitted::UnknownFailureBudget>();

@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use car_adv::control::hookplugin::{self, Real};
-use car_adv::hook::format::{FORMAT, HookFormat};
-use car_adv::jsonx::object;
+use car_adv_control::control::hookplugin;
+use car_adv_control::control::hookplugin::Real;
+use car_adv_hook::hook::format::{FORMAT, HookFormat};
+use car_adv_machine::jsonx::object;
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 

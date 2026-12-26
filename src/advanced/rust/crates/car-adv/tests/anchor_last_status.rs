@@ -10,14 +10,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::surfaces::{ANCHOR_LAST, anchor_last_of};
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_control::surfaces::{ANCHOR_LAST, anchor_last_of};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -133,7 +133,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -170,14 +170,15 @@ fn paths_of(base: &Path) -> car_config::Paths {
 }
 
 fn runtime(base: &Path) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let measured: Table = [(Measurement::Manchor, (Verdict::Pass, ENGINE.to_owned()))]
         .into_iter()
         .collect();
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: Some(Arc::new(|| Ok(World::view()))),
         measured: Some(Arc::new(move || Ok(measured.clone()))),
         live: None,
@@ -250,7 +251,7 @@ fn journal(shared: &Shared, code: &str, at: f64) {
 }
 
 fn status(shared: &Shared) -> Map {
-    shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"))
+    shared.enter(|runtime| car_adv_control::surfaces::status(runtime).expect("status"))
 }
 
 fn last(at: Value, result: Option<&str>, input: Option<i64>, output: Option<i64>) -> Option<Value> {

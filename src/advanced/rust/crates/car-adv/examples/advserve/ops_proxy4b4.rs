@@ -12,8 +12,10 @@
 
 use std::cell::RefCell;
 
-use car_adv::courier::address::{self, Shape};
-use car_adv::courier::http::{self, Answer, Failure, Fault as Faulted, Opener, Request};
+use car_adv_courier::courier::address;
+use car_adv_courier::courier::address::Shape;
+use car_adv_courier::courier::http;
+use car_adv_courier::courier::http::{Answer, Failure, Fault as Faulted, Opener, Request};
 use car_machine::json::{Map, Str, Value};
 
 use crate::wire::{self, field, text, word};
@@ -321,16 +323,16 @@ struct AskedWire {
     hostname: std::sync::OnceLock<String>,
     /// car-adv's wire, its time in all counted from the call's start (the reference's `_Whole(MAIL_SECONDS)` is made
     /// as `mail` begins, before the connection); its loopback port the one the test's connection reached.
-    made: std::sync::Mutex<car_adv::courier::channels::smtp::TcpWire>,
+    made: std::sync::Mutex<car_adv_courier::courier::channels::smtp::TcpWire>,
 }
 
-impl car_adv::courier::channels::smtp::Wire for AskedWire {
+impl car_adv_courier::courier::channels::smtp::Wire for AskedWire {
     fn connect(
         &self,
         host: &str,
         port: u16,
         timeout: i64,
-    ) -> std::io::Result<Box<dyn car_adv::courier::channels::smtp::Stream>> {
+    ) -> std::io::Result<Box<dyn car_adv_courier::courier::channels::smtp::Stream>> {
         let asked = wire::ask(
             "p4b4",
             vec![
@@ -358,13 +360,13 @@ impl car_adv::courier::channels::smtp::Wire for AskedWire {
 
     fn secure(
         &self,
-        stream: Box<dyn car_adv::courier::channels::smtp::Stream>,
+        stream: Box<dyn car_adv_courier::courier::channels::smtp::Stream>,
         host: &str,
     ) -> Result<
-        Box<dyn car_adv::courier::channels::smtp::Stream>,
-        car_adv::courier::channels::smtp::Handshake,
+        Box<dyn car_adv_courier::courier::channels::smtp::Stream>,
+        car_adv_courier::courier::channels::smtp::Handshake,
     > {
-        use car_adv::courier::channels::smtp::Handshake;
+        use car_adv_courier::courier::channels::smtp::Handshake;
         if self.plain {
             return Ok(stream);
         }
@@ -404,14 +406,14 @@ fn mail_call(line: &Value, args: &[Value]) -> Value {
     let asked = AskedWire {
         asker: field(line, "asker").clone(),
         plain: matches!(field(line, "plain"), Value::Bool(true)),
-        made: std::sync::Mutex::new(car_adv::courier::channels::smtp::TcpWire::new(
+        made: std::sync::Mutex::new(car_adv_courier::courier::channels::smtp::TcpWire::new(
             String::new(),
             None,
             whole,
         )),
         hostname: std::sync::OnceLock::new(),
     };
-    match car_adv::courier::channels::mail(&settings, &event, &words, &asked) {
+    match car_adv_courier::courier::channels::mail(&settings, &event, &words, &asked) {
         Ok(said) => object([("ok", text(said))]),
         Err(failure) => failure_value(&failure),
     }
@@ -419,7 +421,7 @@ fn mail_call(line: &Value, args: &[Value]) -> Value {
 
 // ------------------------------------------------------------------ the status feed (courier/feed.py)
 
-fn found_value(found: car_adv::courier::feed::Found) -> Value {
+fn found_value(found: car_adv_courier::courier::feed::Found) -> Value {
     let (word, codex, count) = found;
     Value::Array(vec![
         text(word.as_str()),
@@ -428,8 +430,8 @@ fn found_value(found: car_adv::courier::feed::Found) -> Value {
     ])
 }
 
-fn found_of(value: &Value) -> Option<car_adv::courier::feed::Found> {
-    use car_adv::vocabulary::FeedWord;
+fn found_of(value: &Value) -> Option<car_adv_courier::courier::feed::Found> {
+    use car_adv_machine::vocabulary::FeedWord;
     let items = list(value);
     let word = |at: usize| items.get(at).and_then(word).and_then(FeedWord::parse);
     Some((word(0)?, word(1)?, items.get(2)?.as_i64_opt()?))
@@ -438,7 +440,7 @@ fn found_of(value: &Value) -> Option<car_adv::courier::feed::Found> {
 /// The state a request's session holds: a state's own, or its runtime's.
 fn with_state<R>(
     line: &Value,
-    work: impl FnOnce(&car_adv::state::AdvancedState) -> Result<R, Fault>,
+    work: impl FnOnce(&car_adv_store::state::AdvancedState) -> Result<R, Fault>,
 ) -> Result<R, Fault> {
     let session = crate::session(line)?;
     match &session.kind {
@@ -448,7 +450,7 @@ fn with_state<R>(
 }
 
 fn feed_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
-    use car_adv::courier::feed;
+    use car_adv_courier::courier::feed;
     let now = number(&arg(args, 1)).unwrap_or(0.0);
     match method {
         // `parse(raw)`: bytes alone (the reference's `isinstance(raw, bytes)`); anything else is UNKNOWN
@@ -545,8 +547,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 /// car-adv's `launch::start` / `start_due` here: the runtime of the request being answered is asked (worlds seam
 /// `p4b4_launch`): a test's patch of `launch.start` / `start_due` answers; unpatched - the reference's would start a
 /// courier process on this PC - or with no request to ask, nothing is started (false). No process is ever spawned here.
-fn launch_world(start: &car_adv::courier::launch::Asked<'_>) -> Option<bool> {
-    use car_adv::courier::launch::Asked;
+fn launch_world(start: &car_adv_courier::courier::launch::Asked<'_>) -> Option<bool> {
+    use car_adv_courier::courier::launch::Asked;
     let Some(session) = crate::ops_proxy4b::current() else {
         return Some(false);
     };
@@ -581,5 +583,5 @@ fn launch_world(start: &car_adv::courier::launch::Asked<'_>) -> Option<bool> {
 /// What advserve installs at its start (main).
 pub fn install() {
     http::install_replaced_check(Box::new(replaced_check));
-    car_adv::courier::launch::install_world(Box::new(launch_world));
+    car_adv_courier::courier::launch::install_world(Box::new(launch_world));
 }

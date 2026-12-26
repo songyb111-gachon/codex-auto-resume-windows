@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use car_adv::engine::hookclaims::{self, World};
-use car_adv::registry;
-use car_adv::state::seam::Tokens;
+use car_adv_policy::registry;
+use car_adv_store::state::seam::Tokens;
 use car_machine::json::{Map, Value};
 use car_platform::localclock::Crt;
 use car_policy::settings::managed::Managed;
@@ -79,7 +79,9 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                         registry::waiting()
                             .into_iter()
                             .map(|(each, _)| each)
-                            .filter(|each| each.id == hookclaims::CAPABILITY),
+                            .filter(|each| {
+                                each.id == car_adv_store::state::seam::hooks::HOOK_CAPABILITY
+                            }),
                     );
                     Arc::new(
                         registry::Registry::new(all).map_err(|_| Failure::new("RegistryError"))?,
@@ -92,12 +94,12 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                     tokens: Arc::new(Counter(Mutex::new(0))),
                 };
                 let found = hookclaims::claim(&paths, &failure, &key, now, &registry, busy, &world);
-                car_adv::jsonx::object([(
+                car_adv_machine::jsonx::object([(
                     "ok",
                     found.map_or(Value::Null, |each| Value::from(each.as_str())),
                 )])
             }
-            "blocked_at" => car_adv::jsonx::object([(
+            "blocked_at" => car_adv_machine::jsonx::object([(
                 "ok",
                 hookclaims::blocked_at(&paths, arg(parts, 1)?).map_or(Value::Null, Value::Float),
             )]),

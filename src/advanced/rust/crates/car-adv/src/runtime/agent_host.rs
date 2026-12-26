@@ -7,7 +7,7 @@ use car_policy::plug::Alternative;
 use super::{Runtime, field, key_of};
 use crate::capabilities::Said;
 use crate::codex::home::codex_os;
-pub(crate) use crate::codex::home::requires_vscode;
+use crate::codex::home::requires_vscode;
 
 fn text(value: &Value) -> Option<&str> {
     if let Value::Str(s) = value {

@@ -4,9 +4,9 @@
 use car_config::Paths;
 use car_machine::json::Value;
 
-use super::localproof::Route;
 use super::narrowed::Narrowing;
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::proof::Route;
 use crate::vocabulary::{Measurement, OptionKey};
 
 pub const CAPABILITY: &str = "parallel_dispatch";

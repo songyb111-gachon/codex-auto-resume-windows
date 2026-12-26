@@ -8,8 +8,9 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use car_adv::courier::channels::{self, smtp::TcpWire};
-use car_adv::jsonx::object;
+use car_adv_courier::courier::channels;
+use car_adv_courier::courier::channels::smtp::TcpWire;
+use car_adv_machine::jsonx::object;
 use car_machine::json::Value;
 
 use crate::util::{Out, arg, bad, float, text};

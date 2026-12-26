@@ -9,15 +9,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::control::account;
-use car_adv::engine::localproof::Proofs;
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_control::control::account;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::Proofs;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -130,7 +130,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -166,9 +166,9 @@ fn paths_of(base: &Path) -> car_config::Paths {
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
     // Seat acctmask: and the waiting capabilities, as once their measurements passed (account_auto_switch among them).
-    let mut shipped = car_adv::registry::definitions();
+    let mut shipped = car_adv_policy::registry::definitions();
     shipped.extend(
-        car_adv::registry::waiting()
+        car_adv_policy::registry::waiting()
             .into_iter()
             .map(|(definition, _)| definition),
     );
@@ -176,7 +176,7 @@ fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -265,7 +265,7 @@ fn account(email: &str) -> Value {
 fn scripted() {
     static INSTALLED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     INSTALLED.get_or_init(|| {
-        let mut world = car_adv::surfaces::World::bare();
+        let mut world = car_adv_control::surfaces::World::bare();
         world.account_read = Arc::new(|_| {
             let mut reads = lock(&READS);
             if reads.len() > 1 {
@@ -274,18 +274,18 @@ fn scripted() {
                 reads.first().cloned().unwrap_or(Value::Null)
             }
         });
-        world.account_switch = Arc::new(|_| car_adv::codex::account::SIGNED_IN);
+        world.account_switch = Arc::new(|_| car_adv_codex::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| Vec::new());
-        world.restart_run = Arc::new(|_| (car_adv::codex::restart::RESTARTED, None));
+        world.restart_run = Arc::new(|_| (car_adv_codex::codex::restart::RESTARTED, None));
         // Seat fullemail2: and Switch to this account on the saved accounts' card - a scratch Codex home with a sign-in
         // file, a put-in that switches, and a job thread that says when it has ended.
-        car_adv::engine::supervise::install_codex_home(Box::new(|_| {
+        car_adv_codex::codex::home::install_codex_home(Box::new(|_| {
             lock(&CODEX_HOME)
                 .as_ref()
                 .map(|home| home.to_string_lossy().into_owned())
                 .ok_or_else(|| car_adv::capabilities::Raised::new("OSError"))
         }));
-        world.accounts_put_in = Arc::new(|_, _, _, _| Ok(car_adv::codex::swap::SWITCHED));
+        world.accounts_put_in = Arc::new(|_, _, _, _| Ok(car_adv_codex::codex::swap::SWITCHED));
         world.accounts_busy = Arc::new(|_| false);
         world.spawn = Arc::new(|job| {
             std::thread::Builder::new()
@@ -296,7 +296,10 @@ fn scripted() {
                 })
                 .is_ok()
         });
-        assert!(car_adv::surfaces::install_world(world), "installed once");
+        assert!(
+            car_adv_control::surfaces::install_world(world),
+            "installed once"
+        );
     });
 }
 
@@ -327,7 +330,7 @@ const SAVED: [&str; 3] = ["umeyir@gmail.com", "ugur@gmail.com", "zed@example.org
 
 /// The profiles' seal for this process: the stand-in the advanced proxy uses (the bytes as they are), never DPAPI.
 fn plain_seal() {
-    car_adv::state::seam::accounts::install_seal(Box::new(|data: &[u8], _| Ok(data.to_vec())));
+    car_adv_codex::codex::live_profiles::install_seal(Box::new(|data: &[u8], _| Ok(data.to_vec())));
 }
 
 /// A scratch home with SAVED kept as saved accounts, account_switch on, the card reading `card_email`.
@@ -342,7 +345,7 @@ fn with_accounts(case: &str, card_email: &str) -> (PathBuf, Arc<Shared>) {
     *lock(&CODEX_HOME) = Some(codex);
     let measured = Table::new();
     let shared = runtime(&base, &world(Some(ENGINE), kept(), &measured), measured);
-    let store = car_adv::control::autoswitch::saved(&paths_of(&base));
+    let store = car_adv_control::control::autoswitch::saved(&paths_of(&base));
     for email in SAVED {
         store
             .save(
@@ -395,10 +398,10 @@ fn full_value(shared: &Shared) -> Value {
 /// Each saved account's row in the Dashboard's list: its address as shown, by the address it was saved with.
 fn rows(shared: &Shared) -> std::collections::BTreeMap<String, Value> {
     let answer = shared.enter(|runtime| {
-        car_adv::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
+        car_adv_control::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
             .expect("the list")
     });
-    let store = shared.enter(|runtime| car_adv::control::autoswitch::saved(&runtime.paths));
+    let store = shared.enter(|runtime| car_adv_control::control::autoswitch::saved(&runtime.paths));
     let Some(Value::Array(listed)) = get(&answer, "profiles") else {
         panic!("no profiles in {answer:?}");
     };
@@ -464,10 +467,10 @@ fn acctmask_full_email_is_off_by_default_round_trips_and_refuses_what_it_does_no
     let answer = set_full(&shared, Value::from(1));
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
     assert_eq!(full_value(&shared), Value::from(1));
-    assert!(shared.enter(car_adv::control::autoswitch::full_email));
+    assert!(shared.enter(|runtime| car_adv_control::control::autoswitch::full_email(runtime)));
     let answer = set_full(&shared, Value::from(2));
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
-    assert!(!shared.enter(car_adv::control::autoswitch::full_email));
+    assert!(!shared.enter(|runtime| car_adv_control::control::autoswitch::full_email(runtime)));
 }
 
 #[test]
@@ -515,7 +518,9 @@ fn acctmask_the_card_and_its_row_read_the_same_masked_or_whole() {
         Some(&Value::from("waiting")),
         "{switched:?}"
     );
-    wait(&shared, account::WAITING, account::switching);
+    wait(&shared, account::WAITING, |runtime| {
+        account::switching(runtime)
+    });
     *lock(&READS) = vec![account(SAVED[2])];
     let kept = card(&shared);
     assert_eq!(get(&kept, "restart"), Some(&Value::from("ask")), "{kept:?}");
@@ -532,7 +537,7 @@ fn written(base: &Path) -> Vec<(PathBuf, Vec<u8>)> {
             if path.is_dir() {
                 if path
                     .file_name()
-                    .is_some_and(|name| name == car_adv::profiles::FOLDER)
+                    .is_some_and(|name| name == car_adv_store::profiles::FOLDER)
                 {
                     continue;
                 }
@@ -567,7 +572,7 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
     assert_eq!(rows(&shared)[SAVED[1]], Value::from(SAVED[1]));
     assert_eq!(mask_of(&card(&shared)), Value::from(SAVED[0]));
     // ... and nothing the product writes or hands a diagnostics bundle carries one, nor the masks' extra letters.
-    let diagnostics = shared.enter(car_adv::surfaces::diagnostics);
+    let diagnostics = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
     let shown = car_machine::json::to_string(
         &Value::Object(diagnostics),
         &car_machine::json::Options::wire(),
@@ -597,7 +602,7 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
 // ------------------------------------------------------------------ seat fullemail2 (#74 follow-up)
 
 fn id_of(shared: &Shared, email: &str) -> Value {
-    let store = shared.enter(|runtime| car_adv::control::autoswitch::saved(&runtime.paths));
+    let store = shared.enter(|runtime| car_adv_control::control::autoswitch::saved(&runtime.paths));
     store
         .ids()
         .into_iter()
@@ -614,7 +619,7 @@ fn id_of(shared: &Shared, email: &str) -> Value {
 
 fn accounts_answer(shared: &Shared) -> Value {
     shared.enter(|runtime| {
-        car_adv::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
+        car_adv_control::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
             .expect("the list")
     })
 }
@@ -628,7 +633,7 @@ fn fullemail2_an_automatic_switch_never_turned_on_does_not_block_it() {
     let state = shared.enter(|runtime| runtime.states(true, &[]).state_of(ACCOUNTS));
     assert_ne!(
         state,
-        car_adv::vocabulary::ArmingState::Armed,
+        car_adv_machine::vocabulary::ArmingState::Armed,
         "account_auto_switch is not on here"
     );
     assert_eq!(mask_of(&card(&shared)), Value::from("um•••@g•••.com"));
@@ -651,7 +656,8 @@ fn fullemail2_the_switch_ending_names_the_account_as_its_row_reads_now() {
     let mut argument = Map::new();
     argument.insert(Str::from("id"), target);
     let asked = shared.enter(|runtime| {
-        car_adv::control::autoswitch::switch(runtime, &Value::Object(argument)).expect("switch")
+        car_adv_control::control::autoswitch::switch(runtime, &Value::Object(argument))
+            .expect("switch")
     });
     assert_eq!(
         get(&asked, "switch_state"),

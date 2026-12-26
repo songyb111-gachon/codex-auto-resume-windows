@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use car_adv::codex::conversation::Conversation;
-use car_adv::codex::credits;
-use car_adv::codex::goals::Goals;
-use car_adv::codex::lineage::Lineage;
-use car_adv::codex::sessions::Origins;
-use car_adv::codex::threads::Threads;
-use car_adv::codex::turns::{Failure as ReadFailure, SharedOs, Turns, is_alpha};
+use car_adv_codex::codex::conversation::Conversation;
+use car_adv_codex::codex::credits;
+use car_adv_codex::codex::goals::Goals;
+use car_adv_codex::codex::lineage::Lineage;
+use car_adv_codex::codex::sessions::Origins;
+use car_adv_codex::codex::threads::Threads;
+use car_adv_codex::codex::turns::{Failure as ReadFailure, SharedOs, Turns, is_alpha};
 use car_codex::system::PolicyOs;
 use car_machine::json::{Int, Map, Value};
 

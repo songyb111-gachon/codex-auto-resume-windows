@@ -8,26 +8,28 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use car_adv::arming::{
-    self, ArmRequest, Arming, CoreView, KeepRequest, Lent, Memo, States, engine_version,
-};
-use car_adv::autocheck::Results;
-use car_adv::jsonx::{int, text, texts};
-use car_adv::measured::Table;
-use car_adv::policy::Policy;
-use car_adv::registry::{self, CapabilityDef, Registry};
-use car_adv::seam::{
-    ArmRow, ContinuationRow, Edges, Meta, Move, OverrideRow, ResetRule, StateFault, StatePort,
-    StateResult, Unavailable,
-};
-use car_adv::state::seam::Tokens;
-use car_adv::state::session::AdvancedState;
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{
+use car_adv_codex::autocheck::Results;
+use car_adv_machine::jsonx::{int, text, texts};
+use car_adv_machine::vocabulary::{
     Actor, ArmingState, ArmingWarning, AutoResult, ContinuationReason, Measurement, OffReason,
     OptionKey, OverrideKind, PromptReason, Refusal, RuleReason, RuleState, SteerReason, Verdict,
     WordingKey, parse,
 };
+use car_adv_policy::arming;
+use car_adv_policy::arming::{
+    ArmRequest, Arming, CoreView, KeepRequest, Lent, Memo, States, engine_version,
+};
+use car_adv_policy::measured::Table;
+use car_adv_policy::policy::Policy;
+use car_adv_policy::registry;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{
+    ArmRow, ContinuationRow, Edges, Meta, Move, OverrideRow, ResetRule, StateFault, StatePort,
+    StateResult, Unavailable,
+};
+use car_adv_policy::statement::Catalogs;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::session::AdvancedState;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -580,19 +582,19 @@ impl Probe for Real {
 
     fn dump(&self) -> Value {
         let state = &self.state;
-        let one = |name: &str, found: Result<Map, car_adv::state::errors::Error>| {
+        let one = |name: &str, found: Result<Map, car_adv_store::state::errors::Error>| {
             (
                 name.to_owned(),
                 found.map_or_else(|error| text(error.class()), Value::Object),
             )
         };
-        let many = |found: Result<Vec<Map>, car_adv::state::errors::Error>| {
+        let many = |found: Result<Vec<Map>, car_adv_store::state::errors::Error>| {
             found.map_or_else(
                 |error| text(error.class()),
                 |rows| Value::Array(rows.into_iter().map(Value::Object).collect()),
             )
         };
-        let keyed = |each: &dyn Fn(&Value) -> Result<Map, car_adv::state::errors::Error>| {
+        let keyed = |each: &dyn Fn(&Value) -> Result<Map, car_adv_store::state::errors::Error>| {
             Value::Object(
                 self.ids
                     .iter()
@@ -1468,8 +1470,8 @@ impl Run<'_> {
 }
 
 /// The class the reference raises for a catalog that is not UTF-8.
-fn error_class(_: car_adv::statement::Undecodable) -> &'static str {
-    car_adv::statement::Undecodable::CLASS
+fn error_class(_: car_adv_policy::statement::Undecodable) -> &'static str {
+    car_adv_policy::statement::Undecodable::CLASS
 }
 
 fn fault_class(fault: &StateFault) -> &'static str {
@@ -1785,7 +1787,8 @@ fn scenario(sc: &Map) -> Out {
             Err(payload) => obj(vec![(
                 "error",
                 text(
-                    car_adv::state::port::raised(&*payload).map_or("Panic", |raised| raised.class),
+                    car_adv_store::state::port::raised(&*payload)
+                        .map_or("Panic", |raised| raised.class),
                 ),
             )]),
         });
@@ -2024,7 +2027,7 @@ fn step(
 }
 
 fn constants() -> Value {
-    use car_adv::seam;
+    use car_adv_policy::seam;
     let surfaces: Vec<&str> = {
         let mut each: Vec<&str> = arming::SURFACES
             .iter()

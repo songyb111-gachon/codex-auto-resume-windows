@@ -13,16 +13,20 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use car_adv::images::{self, ImageError};
-use car_adv::ledger::ClaimLedger;
-use car_adv::profiles::{self, ProfileError, Profiles};
-use car_adv::registry::{self, Registry};
-use car_adv::state::calls::{self, Call};
-use car_adv::state::scoped::Scoped;
-use car_adv::state::seam::Tokens;
-use car_adv::state::seam::accounts::{Failure, Host};
-use car_adv::state::{AdvancedState, Error};
-use car_adv::watchlog;
+use car_adv_policy::registry;
+use car_adv_policy::registry::Registry;
+use car_adv_store::images;
+use car_adv_store::images::ImageError;
+use car_adv_store::ledger::ClaimLedger;
+use car_adv_store::profiles;
+use car_adv_store::profiles::{ProfileError, Profiles};
+use car_adv_store::state::calls;
+use car_adv_store::state::calls::Call;
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::seam::Tokens;
+use car_adv_store::state::seam::accounts::{Failure, Host};
+use car_adv_store::state::{AdvancedState, Error};
+use car_adv_store::watchlog;
 use car_machine::json::{Map, Str, Value};
 
 #[derive(Debug)]
@@ -134,7 +138,7 @@ fn profile_answer(result: Result<Value, ProfileError>) -> Value {
     }
 }
 
-fn rows(found: Vec<car_adv::state::sql::Row>) -> Value {
+fn rows(found: Vec<car_adv_store::state::sql::Row>) -> Value {
     calls::rows(found)
 }
 
@@ -156,11 +160,13 @@ fn profiles_call(store: &Profiles, name: &str, call: Call<'_>) -> Value {
                 Value::Null
             }
             "delete" => Value::Bool(store.delete(&arg(0, "profile_id"))),
-            "delete_all" => car_adv::state::py::int(store.delete_all(None)?),
+            "delete_all" => car_adv_store::state::py::int(store.delete_all(None)?),
             "view" => rows(store.view()?),
             "read_now_at" => store.read_now_at()?,
             "note_read_now" => {
-                store.note_read_now(car_adv::state::py::as_f64(&arg(0, "at")).unwrap_or(0.0))?;
+                store.note_read_now(
+                    car_adv_store::state::py::as_f64(&arg(0, "at")).unwrap_or(0.0),
+                )?;
                 Value::Null
             }
             "intent" => store.intent()?,
@@ -169,7 +175,7 @@ fn profiles_call(store: &Profiles, name: &str, call: Call<'_>) -> Value {
                     &arg(0, "source"),
                     &arg(1, "target"),
                     &call.or(Some(2), "step", text("swap")),
-                    &call.or(Some(3), "tries", car_adv::state::py::int(0)),
+                    &call.or(Some(3), "tries", car_adv_store::state::py::int(0)),
                     &call.opt(None, "put_in"),
                     &call.opt(None, "previous"),
                     &call.opt(None, "to_email"),
@@ -184,9 +190,10 @@ fn profiles_call(store: &Profiles, name: &str, call: Call<'_>) -> Value {
             "attempts" => store.attempts()?,
             "note_attempts" => {
                 let times: Vec<i64> = match arg(0, "times") {
-                    Value::Array(items) => {
-                        items.iter().filter_map(car_adv::state::py::small).collect()
-                    }
+                    Value::Array(items) => items
+                        .iter()
+                        .filter_map(car_adv_store::state::py::small)
+                        .collect(),
                     _ => Vec::new(),
                 };
                 store.note_attempts(&times)?;
@@ -194,7 +201,7 @@ fn profiles_call(store: &Profiles, name: &str, call: Call<'_>) -> Value {
             }
             "mark_switched" => {
                 store.mark_switched(
-                    car_adv::state::py::text(&arg(0, "email")).unwrap_or_default(),
+                    car_adv_store::state::py::text(&arg(0, "email")).unwrap_or_default(),
                 )?;
                 Value::Null
             }
@@ -202,16 +209,16 @@ fn profiles_call(store: &Profiles, name: &str, call: Call<'_>) -> Value {
             "state" => match arg(0, "found") {
                 Value::Object(found) => text(store.state(
                     &found,
-                    car_adv::state::py::as_f64(&call.opt(Some(1), "now")),
+                    car_adv_store::state::py::as_f64(&call.opt(Some(1), "now")),
                 )),
                 _ => Value::Null,
             },
             "fn.reading" => profiles::reading(&arg(0, "value")),
-            "fn.mask" => car_adv::state::seam::accounts::mask(&arg(0, "email"))
+            "fn.mask" => car_adv_store::state::seam::accounts::mask(&arg(0, "email"))
                 .map_or(Value::Null, Value::Str),
-            "fn.is_id" => {
-                Value::Bool(car_adv::state::py::text(&arg(0, "text")).is_some_and(profiles::is_id))
-            }
+            "fn.is_id" => Value::Bool(
+                car_adv_store::state::py::text(&arg(0, "text")).is_some_and(profiles::is_id),
+            ),
             _ => {
                 return Err(ProfileError {
                     class: "AttributeError",
@@ -232,7 +239,7 @@ fn images_call(folder: &Path, tokens: &Counter, name: &str, call: Call<'_>) -> V
     };
     let ok = |value: Value| object(vec![("ok", value)]);
     match name {
-        "read" => match car_adv::state::py::text(&arg(0, "source")) {
+        "read" => match car_adv_store::state::py::text(&arg(0, "source")) {
             None => refusal(ImageError::Refused("image_refused")),
             Some(source) => match images::read(source) {
                 Ok((data, ext)) => ok(Value::Array(vec![profiles::bytes_value(&data), text(ext)])),
@@ -256,14 +263,15 @@ fn images_call(folder: &Path, tokens: &Counter, name: &str, call: Call<'_>) -> V
                 .map(|(id, path)| object(vec![("id", text(&id)), ("path", text(&path))]))
                 .collect(),
         )),
-        "count" => ok(car_adv::state::py::int(
-            images::count(folder, &prompt(arg(0, "prompt_id"))) as i64,
-        )),
+        "count" => ok(car_adv_store::state::py::int(images::count(
+            folder,
+            &prompt(arg(0, "prompt_id")),
+        ) as i64)),
         "kept" => {
             let (found, size) = images::kept(folder, &words(&arg(0, "pending")));
             ok(Value::Array(vec![
-                car_adv::state::py::int(found),
-                car_adv::state::py::int(size as i64),
+                car_adv_store::state::py::int(found),
+                car_adv_store::state::py::int(size as i64),
             ]))
         }
         "place" => match images::place(
@@ -282,7 +290,7 @@ fn images_call(folder: &Path, tokens: &Counter, name: &str, call: Call<'_>) -> V
             folder,
             &prompt(arg(0, "prompt_id")),
         ))),
-        "sweep" => ok(car_adv::state::py::int(images::sweep(
+        "sweep" => ok(car_adv_store::state::py::int(images::sweep(
             folder,
             &words(&arg(0, "pending")),
         ))),
@@ -297,7 +305,7 @@ fn ledger_call(state: &AdvancedState, home: &Path, op: &Map) -> Value {
         Err(error) => return raised("OperationalError", &error.to_string(), None),
     };
     let ledger = ClaimLedger { state };
-    let now = car_adv::state::py::as_f64(get(op, "now")).unwrap_or(0.0);
+    let now = car_adv_store::state::py::as_f64(get(op, "now")).unwrap_or(0.0);
     let run = || -> Result<Value, Error> {
         connection.execute_batch("BEGIN IMMEDIATE")?;
         let found = match get(op, "ledger") {
@@ -354,9 +362,9 @@ fn run() {
     };
     let home = PathBuf::from(car_machine::pytext::py_str(get(&request, "home")));
     let clock = Arc::new(Mutex::new(
-        car_adv::state::py::as_f64(get(&request, "clock")).unwrap_or(0.0),
+        car_adv_store::state::py::as_f64(get(&request, "clock")).unwrap_or(0.0),
     ));
-    let seed = car_adv::state::py::small(get(&request, "tokens")).unwrap_or(0) as u64;
+    let seed = car_adv_store::state::py::small(get(&request, "tokens")).unwrap_or(0) as u64;
     let counter = Arc::new(Counter(Mutex::new(seed)));
     let registry: Arc<Registry> = match get(&request, "registry") {
         Value::Str(word) if word.as_str() == Some("none") => {
@@ -424,7 +432,7 @@ fn run() {
         };
         let name = car_machine::pytext::py_str(get(&op, "name"));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if let Some(at) = car_adv::state::py::as_f64(get(&op, "clock")) {
+            if let Some(at) = car_adv_store::state::py::as_f64(get(&op, "clock")) {
                 *clock
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = at;

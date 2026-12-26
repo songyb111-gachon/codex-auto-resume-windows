@@ -49,8 +49,8 @@ fn pure(name: &str, arguments: &[Value]) -> Result<Value, String> {
         "after_reset_on" => Value::Bool(anchor::after_reset_on(&at(0))),
         "midnight" => Value::Int(anchor::midnight(now(0)?, &Crt).map_err(fail)?.into()),
         "occurrence" => {
-            let days = car_adv::state::py::small(&at(1)).unwrap_or(0);
-            let minute = car_adv::state::py::small(&at(2)).unwrap_or(0);
+            let days = car_adv_store::state::py::small(&at(1)).unwrap_or(0);
+            let minute = car_adv_store::state::py::small(&at(2)).unwrap_or(0);
             Value::Int(
                 anchor::occurrence(now(0)?, days, minute, &Crt)
                     .map_err(fail)?
@@ -381,7 +381,7 @@ fn view(case: &Map) -> Value {
     let armed = text(get(case, "state")) == "armed";
     let now = *lock(&made.clock);
     let state = &made.held.state;
-    let stamped = |option: car_adv::vocabulary::OptionKey| {
+    let stamped = |option: car_adv_machine::vocabulary::OptionKey| {
         state
             .stamped(
                 &Value::Str(anchor::CAPABILITY.into()),
@@ -389,7 +389,7 @@ fn view(case: &Map) -> Value {
             )
             .ok()
     };
-    let found = anchor::view(armed, &stamped, now);
+    let found = car_adv_control::surfaces::anchor_view::view(armed, &stamped, now);
     made.close();
     found
 }

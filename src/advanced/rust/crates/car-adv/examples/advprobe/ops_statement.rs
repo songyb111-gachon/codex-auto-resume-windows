@@ -1,8 +1,9 @@
 //! `statement.*`: the catalogs of a directory, the keys, and the statement a definition shows.
 
-use car_adv::jsonx::{object, text, texts};
-use car_adv::statement::{self, Catalogs, Undecodable};
-use car_adv::vocabulary::{ArmingWarning, Field, parse};
+use car_adv_machine::jsonx::{object, text, texts};
+use car_adv_machine::vocabulary::{ArmingWarning, Field, parse};
+use car_adv_policy::statement;
+use car_adv_policy::statement::{Catalogs, Undecodable};
 use car_machine::json::Value;
 
 use crate::defs;

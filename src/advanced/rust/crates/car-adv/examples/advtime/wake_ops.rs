@@ -108,7 +108,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
         "wk" => Some(Ok(wk(case))),
         "ua" => Some(Ok(ua(case))),
         "ua.pace" => Some(
-            car_adv::engine::analytics::pace(
+            car_adv_control::control::analytics::rules::pace(
                 &list(get(case, "samples")),
                 get(case, "row"),
                 f64_of(get(case, "now")).unwrap_or(0.0),
@@ -116,7 +116,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
             .map_err(str::to_owned),
         ),
         "ua.route" => Some(Ok(Value::Str(
-            car_adv::engine::analytics::route(get(case, "verdict")).into(),
+            car_adv_control::control::analytics::rules::route(get(case, "verdict")).into(),
         ))),
         _ => None,
     }
@@ -309,16 +309,17 @@ fn ua(case: &Map) -> Value {
                 Some(Value::Str(found)) => found.as_str().map(str::to_owned),
                 _ => None,
             };
-            let mut table = car_adv::measured::Table::new();
+            let mut table = car_adv_policy::measured::Table::new();
             if let Some(Value::Object(measured)) = proof.get("measured") {
                 for (name, pair) in measured.iter() {
                     let pair = list(pair);
-                    let measurement =
-                        car_adv::vocabulary::Measurement::parse(&text(&Value::Str(name.clone())));
+                    let measurement = car_adv_machine::vocabulary::Measurement::parse(&text(
+                        &Value::Str(name.clone()),
+                    ));
                     let verdict = pair
                         .first()
                         .map(text)
-                        .and_then(|found| car_adv::vocabulary::Verdict::parse(&found));
+                        .and_then(|found| car_adv_machine::vocabulary::Verdict::parse(&found));
                     if let (Some(measurement), Some(verdict)) = (measurement, verdict) {
                         let on = pair.get(1).map(text).unwrap_or_default();
                         table.insert(measurement, (verdict, on));
@@ -330,8 +331,8 @@ fn ua(case: &Map) -> Value {
                     &made.paths,
                 )),
                 standing: std::sync::Arc::new(move || {
-                    let standing = car_adv::engine::localproof::standing(
-                        car_adv::vocabulary::Measurement::Mtok,
+                    let standing = car_adv_policy::proof::standing(
+                        car_adv_machine::vocabulary::Measurement::Mtok,
                         engine.as_deref(),
                         &table,
                     );

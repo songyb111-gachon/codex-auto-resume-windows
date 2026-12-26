@@ -2,8 +2,9 @@
 //! Desktop's: refused here and by car-platform under CAR_NO_REAL_IPC), `ip.filled` and `ip.version` (the shapes). The
 //! request ids count up from 1, as the reference's `uuid4` is made to.
 
-use car_adv::codex::ipc::{self, Gate, GateRaised};
-use car_adv::jsonx::object;
+use car_adv_codex::codex::ipc;
+use car_adv_codex::codex::ipc::{Gate, GateRaised};
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Str, Value};
 
 use crate::{Context, Failure, Out, arg, bad, text};

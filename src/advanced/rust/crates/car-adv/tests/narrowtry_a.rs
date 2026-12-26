@@ -11,20 +11,21 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
 use car_adv::capabilities::Code;
-use car_adv::codex::lineage::Child;
-use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable, Words};
-use car_adv::engine::localproof::{LocalProof, MemoryFile, Outcome, ProofFile, Route};
+use car_adv::engine::localproof::{LocalProof, MemoryFile, ProofFile};
 use car_adv::engine::narrowlook::Narrowing;
 use car_adv::engine::{keepgoing, subagent};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_codex::codex::lineage::Child;
+use car_adv_codex::codex::turns::Turn;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::{Outcome, Route};
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Point, ReadFailed, View};
 
@@ -208,7 +209,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -316,7 +317,7 @@ impl Case {
             car_config::Os::here(false, Arc::new(NoLinks)),
         )
         .expect("paths");
-        let definition = car_adv::registry::definitions()
+        let definition = car_adv_policy::registry::definitions()
             .into_iter()
             .find(|definition| definition.id == capability)
             .expect("a shipped capability");
@@ -371,7 +372,7 @@ impl Case {
         let options = Options {
             registry,
             clock: Arc::new(move || *lock(&ticking)),
-            policy: Arc::new(|| Ok(car_adv::policy::none())),
+            policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
             view: Some(Arc::new(move || Ok(view.clone()))),
             measured: Some(Arc::new(move || Ok(measured.clone()))),
             live: None,
@@ -509,7 +510,7 @@ impl Case {
     /// The local evidence as the store wrote it: (verified, contradicted, unknown, streak) of `route` on `engine`.
     fn record(&self, route: Route, engine: &str) -> Option<(i64, i64, i64, i64)> {
         let written = self.file.0.read()?;
-        let proofs = car_adv::engine::localproof::Proofs::parse(&written)?;
+        let proofs = car_adv_policy::proof::Proofs::parse(&written)?;
         proofs.record(route, engine).map(|record| {
             (
                 record.verified,

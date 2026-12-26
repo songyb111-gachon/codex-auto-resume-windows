@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use car_adv::engine::hookclaims::{self, Replaced, World};
-use car_adv::state::{Error, sql};
+use car_adv_store::state::{Error, sql};
 use car_machine::json::{Map, Value};
 use car_platform::localclock::Crt;
 use car_policy::settings::managed::Managed;
@@ -179,13 +179,13 @@ fn claim(line: &Value) -> Result<Value, Fault> {
         ));
     }
     let managed_session = session.clone();
-    let managed = move || -> car_adv::state::errors::Result<Managed> {
+    let managed = move || -> car_adv_store::state::errors::Result<Managed> {
         ask(&managed_session, "p5j2_managed", Vec::new()).map(|found| managed_of(&found))
     };
     let world = World {
         managed: &managed,
         clock: &Crt,
-        tokens: Arc::new(car_adv::credentials::SystemTokens),
+        tokens: Arc::new(car_adv_platform::credentials::SystemTokens),
     };
     let found = hookclaims::with_replaced(seams, || {
         hookclaims::claim(&paths, &failure, &turn_key, now, &registry, busy, &world)
@@ -215,12 +215,14 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 Value::Null => {
                     let session = field(line, "session").clone();
                     let found = crate::ops_proxy5j::on_asked(&session, |stand_in| {
-                        hookclaims::spent_on(stand_in, &schema, &thread, now)
+                        car_adv_store::state::seam::hooks::spent_on(stand_in, &schema, &thread, now)
                     })?;
                     spent(found)
                 }
                 live => on_live(integer(live), |connection| {
-                    spent(hookclaims::spent_on(connection, &schema, &thread, now))
+                    spent(car_adv_store::state::seam::hooks::spent_on(
+                        connection, &schema, &thread, now,
+                    ))
                 })?,
             }
         }
@@ -252,5 +254,5 @@ pub fn with_environ_of<R>(line: &Value, body: impl FnOnce() -> R) -> R {
         ),
         _ => None,
     };
-    car_adv::surfaces::with_environ(environ, body)
+    car_adv_control::surfaces::with_environ(environ, body)
 }

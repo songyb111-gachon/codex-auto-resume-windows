@@ -10,13 +10,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::engine::localproof::{Outcome, Proofs, Route};
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::{Outcome, Proofs, Route};
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 
@@ -128,7 +128,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -171,11 +171,12 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 }
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
-    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let registry =
+        Arc::new(Registry::new(car_adv_policy::registry::definitions()).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(|| T0),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -220,7 +221,7 @@ fn after_turn(engine: &str, verified: usize, unknown: usize) -> Proofs {
 }
 
 fn card(shared: &Shared) -> Value {
-    shared.enter(car_adv::control::prompts::view)
+    shared.enter(|runtime| car_adv_control::control::prompts::view(runtime))
 }
 
 fn marks(found: &Value) -> (Option<&Value>, Option<&Value>, Option<&Value>) {
@@ -354,7 +355,7 @@ fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
 
 #[test]
 fn the_analytics_route_reads_mtok_here_and_the_last_pass() {
-    use car_adv::engine::analytics::{ROUTE, route, route_here};
+    use car_adv_control::control::analytics::rules::{ROUTE, route, route_here};
     let failed_twice = || {
         let proof = car_adv::engine::localproof::LocalProof::new(Box::new(
             car_adv::engine::localproof::MemoryFile::default(),
@@ -492,7 +493,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         let proof = car_adv::engine::localproof::LocalProof::new(Box::new(
             car_adv::engine::localproof::MemoryFile::default(),
         ));
-        let route = car_adv::engine::analytics::ROUTE;
+        let route = car_adv_control::control::analytics::rules::ROUTE;
         proof.record_outcome(route, ENGINE, Outcome::Unknown, T0);
         proof.record_outcome(route, ENGINE, Outcome::Contradicted, T0 + 600.0);
         proof.proofs(T0 + 601.0)
@@ -555,7 +556,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         std::fs::create_dir_all(&codex).expect("scratch Codex home");
         let paths = paths_of(&base);
         // The card reads the Codex home the watcher was told of: the scratch one, never this PC's.
-        car_adv::codex::inuse::tell(
+        car_adv_codex::codex::inuse::tell(
             &paths.home,
             &codex.join("codex.exe").to_string_lossy(),
             &codex.to_string_lossy(),
@@ -564,7 +565,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         .expect("told");
         let shared = runtime(&base, &world(Some(ENGINE), seen), measured);
         let found = shared
-            .enter(|runtime| car_adv::control::analytics::aggregate(runtime, 7, T0))
+            .enter(|runtime| car_adv_control::control::analytics::aggregate(runtime, 7, T0))
             .map(|(found, _)| found)
             .unwrap_or_else(|error| panic!("{name}: {error:?}"));
         assert_eq!(
@@ -573,7 +574,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
             "{name}: route"
         );
         assert_eq!(found.get("route_by").cloned(), by, "{name}: route_by");
-        car_adv::codex::inuse::forget(&paths.home);
+        car_adv_codex::codex::inuse::forget(&paths.home);
         let _ = std::fs::remove_dir_all(&base);
     }
 }

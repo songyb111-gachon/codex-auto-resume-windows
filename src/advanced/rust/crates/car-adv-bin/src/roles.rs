@@ -28,13 +28,7 @@ pub fn courier(_machine: &Machine, argv: &[String], _io: &mut Io, _stdin: &mut d
 /// one was granted) and always 0. Standard input is read on the handler's own thread within its budget, so the role
 /// takes the process's own stream (car-bin does not hold it locked).
 pub fn hook(_machine: &Machine, argv: &[String], io: &mut Io, _stdin: &mut dyn Read) -> i32 {
-    let code = car_adv::hook::handler::main(
-        argv,
-        Box::new(std::io::stdin()),
-        io.out,
-        None,
-        Some(car_adv::product::hook::hands_for),
-    );
+    let code = car_adv::product::hook::main(argv, Box::new(std::io::stdin()), io.out);
     let _ = io.out.flush();
     code
 }

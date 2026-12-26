@@ -14,7 +14,7 @@
 //! (a reading that raised - a missing table or column - adds nothing), every child's status a word the reader knows, and
 //! the same stopped child (its parent, its id, its turn) seen on two looks at least [`SECOND_LOOK`] apart before its line
 //! is sent. A look whose reading fails a check adds nothing (5a alone, as v0.6.26) and the engine's record of
-//! `localproof::Route::SubagentFollowUp` gains a contradicted reading; a follow-up added gains a verified one (shown,
+//! `crate::proof::Route::SubagentFollowUp` gains a contradicted reading; a follow-up added gains a verified one (shown,
 //! never deciding: the route is self-checked). The first sightings are memory only: a restart starts them again. A PASS
 //! or a FAIL on the engine in force answers exactly v0.6.26's.
 
@@ -31,11 +31,11 @@ use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, part, rebind, waiting_records,
     widened, withdraw_not_own,
 };
-use super::localproof::{Outcome, Route};
 use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::lineage::Child;
 use crate::engine::continued::words_pass;
+use crate::proof::{Outcome, Route};
 use crate::state::errors::Result as StateResult;
 use crate::state::scoped::Scoped;
 use crate::vocabulary::{ContinuationKind, ContinuationReason, Measurement};

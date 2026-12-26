@@ -20,11 +20,9 @@ use crate::vocabulary::OptionKey;
 mod held;
 mod printed;
 mod stands;
-mod view;
 pub use printed::*;
-pub use view::view;
 
-pub const CAPABILITY: &str = "window_anchor";
+pub const CAPABILITY: &str = crate::surfaces::anchor_view::CAPABILITY;
 pub const FIVE_HOUR: i64 = 300;
 pub const WEEKLY: i64 = 10080;
 pub const WINDOW_SECONDS: i64 = FIVE_HOUR * 60;
@@ -48,7 +46,7 @@ pub const TIME_OPTIONS: [OptionKey; 3] = [
     OptionKey::AnchorAt3,
 ];
 /// wrapwords' ON: Start right after a reset, on (`engine/wrapwords.ON`, as the tag imports it).
-pub const ON: i64 = super::wrapwords::ON;
+pub const ON: i64 = crate::control::meter::ON;
 pub const PROMPT: &str = "Reply with OK";
 pub const EXEC_ARGUMENTS: [&str; 9] = [
     "exec",
@@ -329,7 +327,7 @@ pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
     for reading in [first, second] {
         let (five, weekly) = windows_of(reading_get(reading, "windows")?)?;
         let at = reading_get(reading, "at")?;
-        let (Some(five), Some(at)) = (five, super::supervise::number(at)) else {
+        let (Some(five), Some(at)) = (five, crate::control::meter::number(at)) else {
             return Ok(UNREADABLE);
         };
         if let Some(weekly) = weekly
@@ -1470,7 +1468,7 @@ fn int_value(value: &Value) -> Option<i64> {
 }
 
 fn number_value(value: &Value) -> Option<f64> {
-    super::supervise::number(value)
+    crate::control::meter::number(value)
 }
 
 impl WindowAnchor {

@@ -34,9 +34,9 @@ fn advanced_root() -> PathBuf {
 /// The cards' world of this stub: the product's (`product::surfaces::world`), with each hand that acts outside this
 /// process - a program started, Codex asked, an account switched, Codex restarted, a measurement run - answered as
 /// car-adv's bare world answers it. Its Credential Manager is the product's, refused by CAR_NO_REAL_SECRETS (`main`).
-fn stub_world(paths: &car_config::Paths, root: &Path) -> car_adv::surfaces::World {
-    let bare = car_adv::surfaces::World::bare();
-    car_adv::surfaces::World {
+fn stub_world(paths: &car_config::Paths, root: &Path) -> car_adv_control::surfaces::World {
+    let bare = car_adv_control::surfaces::World::bare();
+    car_adv_control::surfaces::World {
         start: bare.start,
         run: bare.run,
         account_read: bare.account_read,
@@ -66,14 +66,14 @@ fn advanced_plug(paths: &car_config::Paths) -> car_policy::plug::Guarded {
             if !car_policy::plug::edition::beside(&installation.join("src")) {
                 return car_policy::plug::Guarded::null();
             }
-            let _ = car_adv::surfaces::install_world(stub_world(paths, &installation));
+            let _ = car_adv_control::surfaces::install_world(stub_world(paths, &installation));
             return car_adv::product::plug_in(paths, &installation);
         }
         _ => {}
     }
     let root = advanced_root();
     // Installed first, so the plug's own `surfaces::install` (the product's world) finds the world already given.
-    let _ = car_adv::surfaces::install_world(stub_world(paths, &root));
+    let _ = car_adv_control::surfaces::install_world(stub_world(paths, &root));
     car_adv::product::plug_in(paths, &root)
 }
 

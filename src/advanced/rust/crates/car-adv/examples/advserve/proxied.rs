@@ -7,9 +7,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
-use car_adv::measured::Table;
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, parse};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, parse};
+use car_adv_policy::measured::Table;
+use car_adv_policy::seam::{Edges, Unavailable};
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
     Alternative, Channel, Errand, Guards, HookFailed, Point, ReadFailed, Route, StartRoute, View,
@@ -598,7 +598,7 @@ pub fn table_of(rows: &Value) -> Table {
                 && let (Some(m), Some(v)) = (parts.first(), parts.get(1))
                 && let (Some(m), Some(v)) = (
                     word(m).and_then(parse::<Measurement>),
-                    word(v).and_then(parse::<car_adv::vocabulary::Verdict>),
+                    word(v).and_then(parse::<car_adv_machine::vocabulary::Verdict>),
                 )
             {
                 let evidence = parts.get(2).and_then(word).unwrap_or("").to_owned();
@@ -741,7 +741,7 @@ impl Edges for AskEdges {
     fn goal_try(&self) -> bool {
         std::env::var_os(GOAL_TRIES).is_some()
     }
-    fn goal_tries(&self) -> Vec<car_adv::engine::goaltry::Results> {
+    fn goal_tries(&self) -> Vec<car_adv_policy::try_result::Results> {
         std::env::var(GOAL_TRIES)
             .ok()
             .and_then(|text| car_machine::json::from_str(&text).ok())
@@ -753,7 +753,7 @@ impl Edges for AskEdges {
     // cannot be read). Unset: a world that keeps none, every v0.6.26 scenario's (the reference keeps no local evidence).
     // Started with it by the beta.2 diffs: the surfaces' (diffs_advsurface_afterturn_ntc) and the narrowed routes'
     // (diffs_advnarrow_b).
-    fn local_proofs(&self) -> Option<Option<car_adv::engine::localproof::Proofs>> {
+    fn local_proofs(&self) -> Option<Option<car_adv_policy::proof::Proofs>> {
         let text = std::env::var(LOCAL_PROOFS).ok()?;
         if text == "unreadable" {
             return Some(None);
@@ -761,7 +761,7 @@ impl Edges for AskEdges {
         Some(
             car_machine::json::from_str(&text)
                 .ok()
-                .and_then(|value| car_adv::engine::localproof::Proofs::parse(&value)),
+                .and_then(|value| car_adv_policy::proof::Proofs::parse(&value)),
         )
     }
 }

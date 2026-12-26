@@ -23,10 +23,10 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::Channel;
 
-pub const CAPABILITY: &str = "reset_message";
-pub const LONG: &str = "long_reset_message";
+pub const CAPABILITY: &str = crate::control::resets::MESSAGE;
+pub const LONG: &str = crate::control::resets::LONG;
 /// A message's words, at most: A27's 2,000 characters, unless Longer reset messages is on.
-pub const SHORT_LIMIT: usize = 2000;
+pub const SHORT_LIMIT: usize = crate::control::resets::SHORT_LIMIT;
 /// How long one waits to be sent, at most: eight days from when it was written, a day from when it fell due.
 pub const KEEP_FOR: f64 = 8.0 * 86400.0;
 pub const DUE_FOR: f64 = 86400.0;

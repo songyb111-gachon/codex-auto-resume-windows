@@ -2,9 +2,10 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use car_adv::courier::scoped::CourierScoped;
-use car_adv::courier::{feed, outbox};
-use car_adv::state::{AdvancedState, scoped::Scoped, sql};
+use car_adv_courier::courier::scoped::CourierScoped;
+use car_adv_courier::courier::{feed, outbox};
+use car_adv_store::state::scoped::Scoped;
+use car_adv_store::state::{AdvancedState, sql};
 use car_config::Paths;
 
 #[derive(Debug)]
@@ -16,7 +17,7 @@ impl car_config::Links for Scratch {
     }
 }
 
-impl car_adv::state::seam::Tokens for Scratch {
+impl car_adv_store::state::seam::Tokens for Scratch {
     fn hex(&self, count: usize) -> String {
         "ab".repeat(count)
     }
@@ -36,7 +37,7 @@ fn courier_borrows_the_live_view_until_the_last_owner_closes() {
     .unwrap();
     let state = Arc::new(AdvancedState::new(
         paths,
-        Arc::new(car_adv::registry::shipped(false).unwrap()),
+        Arc::new(car_adv_policy::registry::shipped(false).unwrap()),
         Box::new(|| 123.0),
         Arc::new(Scratch),
     ));

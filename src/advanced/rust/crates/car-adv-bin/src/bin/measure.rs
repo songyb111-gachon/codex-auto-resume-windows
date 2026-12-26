@@ -12,6 +12,6 @@ fn main() {
     let code = std::panic::catch_unwind(move || {
         car_adv::product::measuring::measure_program_main(arguments)
     })
-    .unwrap_or(car_adv::codex::wmi_escape::ROLE_RAISED);
+    .unwrap_or(car_adv::product::ROLE_RAISED);
     std::process::exit(code);
 }

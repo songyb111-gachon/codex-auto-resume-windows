@@ -5,8 +5,8 @@
 
 use std::cell::RefCell;
 
-use car_adv::courier::api::lan_addresses_with;
-use car_adv::courier::idna::encode;
+use car_adv_courier::courier::api::lan_addresses_with;
+use car_adv_courier::courier::idna::encode;
 
 const ROWS: &[(&str, Option<&str>)] = &[
     // a mark blocked by one of its own class before it: never composed with the letter

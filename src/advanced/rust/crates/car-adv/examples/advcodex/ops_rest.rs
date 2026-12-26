@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::codex::{inuse, tokens};
+use car_adv_codex::codex::{inuse, tokens};
 use car_codex::system::PolicyOs;
 use car_machine::json::{Int, Map, Value};
 use car_platform::localclock::Crt;
@@ -68,9 +68,9 @@ fn opt(value: &Option<String>) -> Value {
 pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
     let os = PolicyOs;
     match op {
-        "bt.booted_of" => Ok(car_adv::codex::turns::booted_of(Path::new(&text(arg(
-            args, 0,
-        ))?))),
+        "bt.booted_of" => Ok(car_adv_codex::codex::turns::booted_of(Path::new(&text(
+            arg(args, 0),
+        )?))),
         "tk.file_key" => tokens::file_key(&os, &text(arg(args, 0))?)
             .map(Value::from)
             .map_err(|_| Failure::new("OSError")),

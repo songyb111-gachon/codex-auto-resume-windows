@@ -22,7 +22,7 @@ mod world;
 use std::io::{Read, Write};
 use std::sync::Arc;
 
-use car_adv::jsonx::object;
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Options, Value, to_string};
 
 /// An op's refusal: the class name of the reference's exception, and the code an AdapterError carries.

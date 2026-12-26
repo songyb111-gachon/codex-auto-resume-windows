@@ -1,9 +1,10 @@
 //! `registry.*`: the shipped definitions, the rules a definition keeps, the registry that holds them.
 
-use car_adv::jsonx::{int, object, text, texts};
-use car_adv::measured::Table;
-use car_adv::registry::{self, CapabilityDef, Registry};
-use car_adv::vocabulary::{Measurement, Verdict, parse};
+use car_adv_machine::jsonx::{int, object, text, texts};
+use car_adv_machine::vocabulary::{Measurement, Verdict, parse};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry;
+use car_adv_policy::registry::{CapabilityDef, Registry};
 use car_machine::json::Value;
 use car_policy::plug::Point;
 

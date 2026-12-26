@@ -10,14 +10,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_adv::capabilities::Code;
-use car_adv::jsonx::object;
-use car_adv::measured::Table;
 use car_adv::plug::AdvancedPlug;
-use car_adv::registry::{self, CapabilityDef};
 use car_adv::runtime::Options;
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry;
+use car_adv_policy::registry::CapabilityDef;
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Answer, Ledger, Plug, Point, Surface};
 
@@ -36,7 +37,7 @@ impl car_config::Links for Links {
 
 pub struct Counter(pub Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         *held += 1;
@@ -121,7 +122,7 @@ pub fn plug_with(home: &Path, clock: car_adv::runtime::ClockSource) -> AdvancedP
     let options = move || Options {
         registry: Arc::new(registry::shipped(false).expect("the shipped registry")),
         clock: Arc::clone(&clock),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: Some(Arc::new(|| Ok(Value::Object(Map::new())))),
         measured: Some(Arc::new(|| Ok(Table::new()))),
         live: None,
@@ -169,7 +170,7 @@ pub fn run(home: &Path) -> Value {
     let generation = |plug: &AdvancedPlug| {
         plug.runtime()
             .enter(|runtime| runtime.state.meta())
-            .map(|meta| car_adv::state::sql::get(&meta, "generation").clone())
+            .map(|meta| car_adv_store::state::sql::get(&meta, "generation").clone())
             .unwrap_or(Value::Null)
     };
     let first = generation(&plug);
@@ -206,7 +207,7 @@ pub fn run(home: &Path) -> Value {
     let after = plug
         .runtime()
         .enter(|runtime| runtime.state.meta())
-        .map(|meta| car_adv::state::sql::get(&meta, "global_hourly").clone())
+        .map(|meta| car_adv_store::state::sql::get(&meta, "global_hourly").clone())
         .unwrap_or(Value::Null);
     plug.runtime().enter(|runtime| runtime.state.close());
     drop(core);

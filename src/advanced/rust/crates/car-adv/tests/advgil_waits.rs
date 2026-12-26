@@ -10,8 +10,9 @@ use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use car_adv::courier::http::{self, Answer, Fault, Opener, Request};
-use car_adv::runtime::Gil;
+use car_adv_courier::courier::http;
+use car_adv_courier::courier::http::{Answer, Fault, Opener, Request};
+use car_adv_machine::Gil;
 
 /// Thread one enters the Gil and runs `wait`; once it is inside, thread two asks for the Gil. Whether thread two got in
 /// before thread one's wait had ended, and how long the two took together.

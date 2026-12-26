@@ -16,8 +16,8 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::state::sql;
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
 
-pub const CAPABILITY: &str = "codex_chat";
-pub const WORDS: usize = 2000;
+pub const CAPABILITY: &str = crate::control::chat::CAPABILITY;
+pub const WORDS: usize = crate::control::chat::WORDS;
 /// How long Codex has to take a message it holds in its queue before it is taken back.
 pub const TAKEN_WITHIN: f64 = 180.0;
 
@@ -104,12 +104,13 @@ pub fn handed(row: &Value) -> Result<Option<Value>, &'static str> {
 pub fn paused_by_stop(row: &Value, stops: &[Value]) -> Result<bool, &'static str> {
     use car_machine::pyval;
     for stop in stops {
-        if !pyval::is(pyval::get(stop, "capability")?, crate::engine::usage::PAUSE)
-            || !pyval::is(
-                pyval::get(stop, "kind")?,
-                ContinuationKind::AfterReset.as_str(),
-            )
-        {
+        if !pyval::is(
+            pyval::get(stop, "capability")?,
+            crate::control::meter::PAUSE,
+        ) || !pyval::is(
+            pyval::get(stop, "kind")?,
+            ContinuationKind::AfterReset.as_str(),
+        ) {
             continue;
         }
         if !pyval::eq(pyval::get(stop, "thread_id")?, item(row, "thread_id")?) {

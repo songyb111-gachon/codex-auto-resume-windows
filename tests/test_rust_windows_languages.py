@@ -29,7 +29,7 @@ ENTRY_POINTS = {"car-adv-bin/src/main.rs": "fn main()", "car-adv-host/src/lib.rs
 INSTALL = "install_windows_languages(car_platform::languages::preferred_ui_languages)"
 # An empty list kept on purpose, with why: the advanced surfaces' World::bare is the world no entry point handed (the
 # tests' and a process's without a watcher); the product's world (product/surfaces.rs) reads the installed reader.
-KEPT_EMPTY = {"src/advanced/rust/crates/car-adv/src/surfaces.rs": 1}
+KEPT_EMPTY = {"src/advanced/rust/crates/car-adv-control/src/surfaces.rs": 1}
 EMPTY = re.compile(r"windows_languages:\s*(Box|Arc)::new\(Vec::new\)|interface::language\([^;]*&Vec::new\)|"
                    r"l10n::(resolve|from_system|set_preference|preferred_languages)\([^;]*&Vec::new\)")
 READER = "car_platform::languages::preferred_ui_languages"

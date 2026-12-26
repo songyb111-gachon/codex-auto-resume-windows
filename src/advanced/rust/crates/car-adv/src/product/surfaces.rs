@@ -170,7 +170,9 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         other_engine: Arc::new(other_engine),
         measuring: Some({
             let root = project_root.to_path_buf();
-            Arc::new(move || super::measuring::measuring(&root))
+            Arc::new(move || {
+                Box::new(super::measuring::measuring(&root)) as crate::control::context::Made
+            })
         }),
         ..bare
     }

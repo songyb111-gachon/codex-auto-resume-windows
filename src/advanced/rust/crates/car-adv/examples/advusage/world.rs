@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::Raised;
-use car_adv::codex::inuse::{self, Looked};
-use car_adv::codex::ipc::Gate;
-use car_adv::codex::session::{Channel, SessionError};
 use car_adv::engine::{usage, usagestop};
-use car_adv::jsonx::object;
-use car_adv::statement::Catalogs;
+use car_adv_codex::codex::inuse;
+use car_adv_codex::codex::inuse::Looked;
+use car_adv_codex::codex::ipc::Gate;
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_machine::jsonx::object;
+use car_adv_policy::statement::Catalogs;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{HookFailed, ReadFailed, View};

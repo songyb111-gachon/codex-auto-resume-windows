@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use car_adv::codex::authfile::confined;
+use car_adv_codex::codex::authfile::confined;
 
 struct Scratch(PathBuf);
 

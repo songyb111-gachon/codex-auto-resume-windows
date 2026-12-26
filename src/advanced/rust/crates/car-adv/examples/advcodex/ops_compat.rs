@@ -4,10 +4,12 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::compatdata::{self, Document, Product};
-use car_adv::jsonx::object;
-use car_adv::measured::{self, Table};
-use car_adv::vocabulary::{Measurement, Verdict, parse};
+use car_adv_codex::compatdata;
+use car_adv_codex::compatdata::{Document, Product};
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{Measurement, Verdict, parse};
+use car_adv_policy::measured;
+use car_adv_policy::measured::Table;
 use car_machine::json::{Map, Value};
 
 use crate::{Context, Failure, Out, arg, bad, float, maybe_text, text};

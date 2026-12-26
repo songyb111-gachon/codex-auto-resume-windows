@@ -9,7 +9,8 @@ use car_machine::json::Value;
 use car_policy::plug::{Alternative, View};
 
 use super::{Binding, Code, Raised, Said, Spoke};
-use crate::engine::hookclaims::{HOLD_SECONDS, blocked_at};
+use crate::engine::hookclaims::blocked_at;
+use crate::state::seam::hooks::HOLD_SECONDS;
 
 /// Where the Codex home this installation looks at is read (`codex/inuse.home(paths)`), as the entry point gives it.
 pub type HomeOf = Arc<dyn Fn(&Paths) -> Option<PathBuf> + Send + Sync>;

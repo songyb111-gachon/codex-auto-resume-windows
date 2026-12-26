@@ -72,12 +72,13 @@ fn refusing() -> Measuring {
 
 /// The surfaces' world `base` with its `measuring` the standing bridge request's (else [`refusing`]). advserve installs
 /// one world (car-adv `surfaces::install_world` takes the first): a seat that installs another hands it through this.
-pub fn with_measuring(base: car_adv::surfaces::World) -> car_adv::surfaces::World {
-    car_adv::surfaces::World {
+pub fn with_measuring(base: car_adv_control::surfaces::World) -> car_adv_control::surfaces::World {
+    car_adv_control::surfaces::World {
         measuring: Some(Arc::new(|| {
-            STANDING
+            let standing = STANDING
                 .with(|standing| standing.borrow_mut().last_mut().and_then(Option::take))
-                .unwrap_or_else(refusing)
+                .unwrap_or_else(refusing);
+            Box::new(standing) as car_adv_control::control::context::Made
         })),
         ..base
     }
@@ -106,7 +107,7 @@ struct NoLiveSession;
 impl measure::SessionFactory for NoLiveSession {
     fn open(
         &mut self,
-        _measurement: car_adv::vocabulary::Measurement,
+        _measurement: car_adv_machine::vocabulary::Measurement,
         _home: Option<&std::path::Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> measure::Res<Box<dyn measure::MeasureSession>> {
@@ -240,23 +241,23 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         }
         "autocheck.probe" => {
             let exe = word(field(line, "exe")).ok_or_else(|| Fault::class("TypeError"))?;
-            let _standing = car_adv::autocheck::stand_in(std::rc::Rc::new(AskedHands {
+            let _standing = car_adv_codex::autocheck::stand_in(std::rc::Rc::new(AskedHands {
                 asker: field(line, "asker").clone(),
             }));
-            let world = car_adv::autocheck::World {
+            let world = car_adv_codex::autocheck::World {
                 system: Arc::new(Nothing),
                 product_version: word(field(line, "product_version"))
                     .unwrap_or("0.0.0")
                     .to_owned(),
             };
-            Ok(car_adv::autocheck::probe_engine(&world, exe))
+            Ok(car_adv_codex::autocheck::probe_engine(&world, exe))
         }
         "headless.restore" => {
             let model = word(field(line, "model")).ok_or_else(|| Fault::class("TypeError"))?;
             let mut session = AskedChannel {
                 asker: field(line, "asker").clone(),
             };
-            Ok(Value::Bool(car_adv::codex::headless::restore(
+            Ok(Value::Bool(car_adv_codex::codex::headless::restore(
                 &mut session,
                 field(line, "thread"),
                 model,
@@ -274,16 +275,16 @@ struct AskedChannel {
     asker: Value,
 }
 
-impl car_adv::codex::session::Channel for AskedChannel {
-    fn enter(&mut self) -> Result<(), car_adv::codex::session::SessionError> {
+impl car_adv_codex::codex::session::Channel for AskedChannel {
+    fn enter(&mut self) -> Result<(), car_adv_codex::codex::session::SessionError> {
         Ok(())
     }
     fn submit(
         &mut self,
         _method: &str,
         _params: Option<Value>,
-    ) -> Result<i64, car_adv::codex::session::SessionError> {
-        Err(car_adv::codex::session::SessionError::Raised(
+    ) -> Result<i64, car_adv_codex::codex::session::SessionError> {
+        Err(car_adv_codex::codex::session::SessionError::Raised(
             "AttributeError",
         ))
     }
@@ -292,8 +293,8 @@ impl car_adv::codex::session::Channel for AskedChannel {
         _method: &str,
         _sequence: i64,
         _params: Option<&Value>,
-    ) -> Result<Value, car_adv::codex::session::SessionError> {
-        Err(car_adv::codex::session::SessionError::Raised(
+    ) -> Result<Value, car_adv_codex::codex::session::SessionError> {
+        Err(car_adv_codex::codex::session::SessionError::Raised(
             "AttributeError",
         ))
     }
@@ -301,7 +302,7 @@ impl car_adv::codex::session::Channel for AskedChannel {
         &mut self,
         method: &str,
         params: Option<Value>,
-    ) -> Result<Value, car_adv::codex::session::SessionError> {
+    ) -> Result<Value, car_adv_codex::codex::session::SessionError> {
         asked(
             &self.asker,
             "call",
@@ -310,7 +311,7 @@ impl car_adv::codex::session::Channel for AskedChannel {
                 ("params", params.unwrap_or(Value::Null)),
             ],
         )
-        .map_err(|_| car_adv::codex::session::SessionError::Raised(RAISED))
+        .map_err(|_| car_adv_codex::codex::session::SessionError::Raised(RAISED))
     }
     fn drain_events(&mut self) -> Vec<Value> {
         Vec::new()
@@ -328,7 +329,7 @@ struct AskedHands {
 /// A raise of the test's, as the probe meets it (its `except Exception` catches every class alike).
 const RAISED: &str = "Exception";
 
-impl car_adv::autocheck::Hands for AskedHands {
+impl car_adv_codex::autocheck::Hands for AskedHands {
     fn official(&self, exe: &str) -> Option<bool> {
         match asked(&self.asker, "official", vec![("exe", text(exe))]) {
             Ok(Value::Bool(official)) => Some(official),
@@ -456,8 +457,9 @@ mod tests {
 
     #[test]
     fn a_standing_measuring_is_taken_once() {
-        let world = with_measuring(car_adv::surfaces::World::bare());
-        let made = world.measuring.expect("the bridge's measuring");
+        let world = with_measuring(car_adv_control::surfaces::World::bare());
+        let hand = world.measuring.expect("the bridge's measuring");
+        let made = || hand().downcast::<Measuring>().expect("a Measuring");
         let given = Measuring {
             evidence_dir: Some(std::path::PathBuf::from("given")),
             ..Measuring::default()

@@ -24,7 +24,8 @@ mod wmi;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use car_adv::codex::ipc::{self, Channel, Fail, Gate, GateRaised, Stop, Tuned, Wire};
+use car_adv_codex::codex::ipc;
+use car_adv_codex::codex::ipc::{Channel, Fail, Gate, GateRaised, Stop, Tuned, Wire};
 use car_machine::json::{Map, Str, Value};
 
 use crate::Fault;
@@ -295,9 +296,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 .filter_map(|each| word(each).map(str::to_owned))
                 .collect();
             let found = if method == "protocol.methods_for_row" {
-                car_adv::codex::protocol::methods_for_row(&row)
+                car_adv_codex::codex::protocol::methods_for_row(&row)
             } else {
-                car_adv::codex::protocol::methods_for_declared(&row)
+                car_adv_codex::codex::protocol::methods_for_declared(&row)
             };
             ok(Value::Array(found.iter().map(|each| text(each)).collect()))
         }

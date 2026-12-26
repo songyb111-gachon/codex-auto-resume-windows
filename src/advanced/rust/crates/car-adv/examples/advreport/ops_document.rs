@@ -1,7 +1,8 @@
 //! The document's ops (`document.*`).
 
-use car_adv::jsonx::object;
-use car_adv::report::document::{self, Facts, Fault};
+use car_adv_control::report::document;
+use car_adv_control::report::document::{Facts, Fault};
+use car_adv_machine::jsonx::object;
 use car_machine::json::Value;
 
 use crate::ops_records;

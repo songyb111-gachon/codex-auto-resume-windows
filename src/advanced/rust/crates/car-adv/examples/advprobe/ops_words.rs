@@ -1,12 +1,14 @@
 //! `vocab.*`, `standards.*`, `measured.*` and `policy.*`: the words, the standards, the table and the policy.
 
-use car_adv::jsonx::{int, object, text, texts};
-use car_adv::measured;
-use car_adv::policy::{self, Content, Found, Kind, Unreadable};
-use car_adv::standards;
-use car_adv::vocabulary::{
-    self, ClosedWord, KEPT_NOTICES, NOTE_FOR_FAIL, NOTE_FOR_PASS, TRIPWIRES,
+use car_adv_machine::jsonx::{int, object, text, texts};
+use car_adv_machine::vocabulary;
+use car_adv_machine::vocabulary::{
+    ClosedWord, KEPT_NOTICES, NOTE_FOR_FAIL, NOTE_FOR_PASS, TRIPWIRES,
 };
+use car_adv_policy::measured;
+use car_adv_policy::policy;
+use car_adv_policy::policy::{Content, Found, Kind, Unreadable};
+use car_adv_policy::standards;
 use car_machine::json::Value;
 use car_platform::registry::{FakeRegistry, Root, Value as RegValue};
 

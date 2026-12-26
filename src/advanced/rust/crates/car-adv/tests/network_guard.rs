@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use car_adv::report::github::{Call, Jobs, ProcessRunner, RunError, Runner};
+use car_adv_control::report::github::{Call, Jobs, ProcessRunner, RunError, Runner};
 
 struct NoJob;
 

@@ -14,17 +14,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_adv::capabilities::Code;
-use car_adv::codex::headless::{self, Follower, Run};
-use car_adv::codex::session::{Channel, SessionError};
-use car_adv::control::remote::{Failed, Layer};
-use car_adv::courier::api;
-use car_adv::courier::resident::Served;
-use car_adv::measured::Table;
-use car_adv::registry;
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, RunEnd};
+use car_adv_codex::codex::headless;
+use car_adv_codex::codex::headless::{Follower, Run};
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_courier::courier::api;
+use car_adv_courier::courier::remote::{Failed, Layer};
+use car_adv_courier::courier::resident::Served;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, RunEnd};
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry;
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
 use car_policy::plug::Point;
 
@@ -59,7 +60,7 @@ fn paths_of(home: &Path) -> car_config::Paths {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         *held += 1;
@@ -124,7 +125,7 @@ fn runtime_on(home: &Path) -> Arc<Shared> {
         Options {
             registry: Arc::new(registry::shipped(false).expect("the shipped registry")),
             clock: Arc::new(|| 1_800_000_000.0),
-            policy: Arc::new(|| Ok(car_adv::policy::none())),
+            policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
             view: Some(Arc::new(|| Ok(Value::Object(Map::new())))),
             measured: Some(Arc::new(|| Ok(Table::new()))),
             live: None,
@@ -206,7 +207,9 @@ fn the_local_api_answers_after_every_one_of_its_threads_had_a_request_that_panic
     let home = scratch("api");
     let shared = runtime_on(&home);
     let service = api::Service {
-        runtime: Arc::new(car_adv::courier::main::SharedAdapter::new(shared)),
+        runtime: Arc::new(car_adv::product::courier_runtime::SharedAdapter::new(
+            shared,
+        )),
         port: 0,
         lan: false,
         layer: Arc::new(NoLayer),
@@ -402,7 +405,7 @@ impl car_codex::system::System for Nothing {
 /// The probe's engine as a test stands in for it: its engine check panics, noting the Codex home it was handed.
 struct CheckPanics(Rc<RefCell<Option<String>>>);
 
-impl car_adv::autocheck::Hands for CheckPanics {
+impl car_adv_codex::autocheck::Hands for CheckPanics {
     fn official(&self, _exe: &str) -> Option<bool> {
         Some(true)
     }
@@ -426,16 +429,21 @@ fn a_self_check_whose_engine_check_panics_leaves_the_attempt_and_no_scratch_fold
     let home = scratch("autocheck");
     let paths = paths_of(&home);
     let handed = Rc::new(RefCell::new(None));
-    let _standing = car_adv::autocheck::stand_in(Rc::new(CheckPanics(Rc::clone(&handed))));
-    let world = car_adv::autocheck::World {
+    let _standing = car_adv_codex::autocheck::stand_in(Rc::new(CheckPanics(Rc::clone(&handed))));
+    let world = car_adv_codex::autocheck::World {
         system: Arc::new(Nothing),
         product_version: "0.0.0".into(),
     };
-    let clock: car_adv::autocheck::Clock = Arc::new(|| 1_800_000_000.0);
+    let clock: car_adv_codex::autocheck::Clock = Arc::new(|| 1_800_000_000.0);
     let record = Value::Object(Map::new());
     // `run_once`: nothing raises out of it - a run with no answer leaves the attempt
-    let done =
-        car_adv::autocheck::run_once(&world, &paths, "C:\\missing\\codex.exe", &record, &clock);
+    let done = car_adv_codex::autocheck::run_once(
+        &world,
+        &paths,
+        "C:\\missing\\codex.exe",
+        &record,
+        &clock,
+    );
     assert_eq!(done, Ok(()));
     let codex_home = handed
         .borrow()

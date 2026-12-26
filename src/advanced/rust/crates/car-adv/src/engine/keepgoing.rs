@@ -13,7 +13,7 @@
 //! word the reader knows gets the person's count, and the engine's record gains a verified reading; a plan with a status
 //! the reader does not know keeps to three and the record a contradicted one (which closes the route); a conversation
 //! with no plan gets the person's count only where the engine's record holds K verified readings in a row
-//! (`localproof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
+//! (`crate::proof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -26,30 +26,19 @@ use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
     waiting_records, word,
 };
-use super::localproof::{Outcome, Route};
 use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::control::keepgoing::allowed;
 use crate::engine::continued::words_pass;
+use crate::proof::{Outcome, Route};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{ContinuationKind, GoalStatus, KeepReason, KeepState, Measurement};
 
-pub const CAPABILITY: &str = "keep_going";
+pub const CAPABILITY: &str = crate::control::keepgoing::CAPABILITY;
 pub const WORDS_KEY: &str = "continue.keep_going";
 pub const IDLE_FOR: f64 = 60.0;
 pub const LOOK_EVERY: f64 = 60.0;
-/// Until MK - a throwaway conversation with a plan, its steps' statuses read - passes for the Codex in force.
-pub const UNMEASURED_COUNT: i64 = 3;
-
-/// `allowed(count, measured)`: its count, or no more than UNMEASURED_COUNT until MK passed.
-pub fn allowed(count: i64, measured: bool) -> i64 {
-    if measured {
-        count
-    } else {
-        count.min(UNMEASURED_COUNT)
-    }
-}
-
 /// A plan's step statuses read cleanly: at least one step, and every status a word the reader knows (`turns.rs` maps any
 /// other to `unknown`) - what MK observes.
 pub fn plan_reads_cleanly(statuses: &[String]) -> bool {

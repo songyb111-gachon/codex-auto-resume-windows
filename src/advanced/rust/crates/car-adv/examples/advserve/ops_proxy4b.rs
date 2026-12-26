@@ -41,7 +41,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let shared = runtime_of(line)?;
             let now = float(&arg(&args, 0));
             Ok(Value::Bool(shared.enter(|runtime| {
-                car_adv::control::chat::limit_full(runtime, now)
+                car_adv_control::control::chat::limit_full(runtime, now)
             })))
         }
         // codex/swap.py `other_engines(rows, app_open=)`: core's `pairing._OWN`, `_app_main` and `engine_row` asked of
@@ -64,12 +64,12 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     Ok(found) => Some(found),
                 }
             };
-            let engine_row = |row: &Value| -> Result<bool, car_adv::codex::authfile::Fault> {
+            let engine_row = |row: &Value| -> Result<bool, car_adv_codex::codex::authfile::Fault> {
                 ask(line, "engine_row", vec![("row", row.clone())])
                     .map(|found| car_machine::pyval::truthy(&found))
-                    .map_err(|fault| car_adv::codex::authfile::Fault::new(&fault.class, ""))
+                    .map_err(|fault| car_adv_codex::codex::authfile::Fault::new(&fault.class, ""))
             };
-            car_adv::codex::swap::other_engines_with(
+            car_adv_codex::codex::swap::other_engines_with(
                 rows.as_deref(),
                 app_open,
                 &own,
@@ -92,7 +92,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 _ => None,
             };
             Ok(data
-                .and_then(|data| car_adv::images::kind(&data))
+                .and_then(|data| car_adv_store::images::kind(&data))
                 .map_or(Value::Null, text))
         }
         // control/earlycheck.py `view(runtime)` and `check(runtime)` (core's store the runtime's own; advproxy says)
@@ -100,14 +100,15 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let shared = runtime_of(line)?;
             let folder = arg(&args, 0);
             Ok(Value::Object(shared.enter(|runtime| {
-                car_adv::control::earlycheck::view_in(runtime, word(&folder))
+                car_adv_control::control::earlycheck::view_in(runtime, word(&folder))
             })))
         }
         "earlycheck.check" => {
             let shared = runtime_of(line)?;
             let folder = arg(&args, 0);
-            Ok(shared
-                .enter(|runtime| car_adv::control::earlycheck::check_in(runtime, word(&folder))))
+            Ok(shared.enter(|runtime| {
+                car_adv_control::control::earlycheck::check_in(runtime, word(&folder))
+            }))
         }
         other => Err(Fault::new("AttributeError", other)),
     }
@@ -167,10 +168,10 @@ fn wake(paths: &car_config::Paths) -> Result<bool, ()> {
             return Ok(car_machine::pyval::truthy(field(&answer, "value")));
         }
     }
-    car_adv::control::sendnow::event_wake(paths)
+    car_adv_control::control::sendnow::event_wake(paths)
 }
 
 /// What advserve installs at its start (main).
 pub fn install() {
-    car_adv::control::sendnow::install_wake(Box::new(wake));
+    car_adv_control::control::sendnow::install_wake(Box::new(wake));
 }

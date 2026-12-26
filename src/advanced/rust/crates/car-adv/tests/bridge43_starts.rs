@@ -16,10 +16,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use car_adv::codex::account::{self, Live, Opener, Session};
-use car_adv::codex::authfile::Fault;
-use car_adv::codex::inuse::Discovery;
-use car_adv::codex::kept;
+use car_adv_codex::codex::account;
+use car_adv_codex::codex::account::{Live, Opener, Session};
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::inuse::Discovery;
+use car_adv_codex::codex::kept;
 use car_codex::errors::{Error, Result};
 use car_codex::system::System;
 use car_machine::compat::loads;
@@ -411,7 +412,7 @@ fn the_kept_codex_runs_out(c: &mut Checks) {
 /// check the engine once and each still starts the App Server it asks. Before, each read started `--version` and
 /// `queue --help` twice: 25 starts for these five reads, 9 now.
 fn a_usage_read_starts_one_codex_after_the_first(c: &mut Checks) {
-    use car_adv::codex::session::Channel;
+    use car_adv_codex::codex::session::Channel;
     let rig = Rig::new("usage");
     let text = rig.product.to_string_lossy().into_owned();
     let paths = car_config::Paths::new(
@@ -428,10 +429,10 @@ fn a_usage_read_starts_one_codex_after_the_first(c: &mut Checks) {
             else {
                 return false;
             };
-            let Ok(mut session) = car_adv::codex::session::Session::new(
+            let Ok(mut session) = car_adv_codex::codex::session::Session::new(
                 backend,
                 None,
-                Some(car_adv::engine::usage::METER),
+                Some(car_adv_control::control::meter::METER),
                 Vec::new(),
             ) else {
                 return false;

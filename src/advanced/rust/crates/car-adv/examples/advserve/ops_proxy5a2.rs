@@ -22,9 +22,10 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use car_adv::capabilities::{Code, Said};
-use car_adv::codex::session::{self, Channel, SessionError, Submitted};
 use car_adv::engine::goal::GoalContinuation;
 use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Look, Open};
+use car_adv_codex::codex::session;
+use car_adv_codex::codex::session::{Channel, SessionError, Submitted};
 use car_machine::json::{Map, Value};
 
 use crate::proxied::int;
@@ -363,19 +364,19 @@ fn submitted_call(name: &str, line: &Value) -> Result<Value, Fault> {
     }
 }
 
-fn goals_failed(failure: car_adv::codex::turns::Failure) -> Result<Value, Fault> {
+fn goals_failed(failure: car_adv_codex::codex::turns::Failure) -> Result<Value, Fault> {
     match failure {
-        car_adv::codex::turns::Failure::Unavailable(reason) => {
+        car_adv_codex::codex::turns::Failure::Unavailable(reason) => {
             Ok(one("unavailable", text(&reason)))
         }
-        car_adv::codex::turns::Failure::Raised(class) => Err(Fault::class(class)),
+        car_adv_codex::codex::turns::Failure::Raised(class) => Err(Fault::class(class)),
     }
 }
 
 fn goals_call(name: &str, line: &Value) -> Result<Value, Fault> {
-    use car_adv::codex::goals::Goals;
+    use car_adv_codex::codex::goals::Goals;
     let home = word(field(line, "home")).unwrap_or_default().to_owned();
-    let reader = match Goals::new(&home, car_adv::control::resets::codex_os()) {
+    let reader = match Goals::new(&home, car_adv_codex::codex::home::codex_os()) {
         Ok(reader) => reader,
         Err(failure) => return goals_failed(failure),
     };

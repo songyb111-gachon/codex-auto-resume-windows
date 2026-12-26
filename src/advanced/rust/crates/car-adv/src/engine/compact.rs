@@ -18,7 +18,7 @@ use super::headless::{
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 
 pub const CAPABILITY: &str = "compact_continue";
-pub const KIND: &str = "terminal_invalid";
+pub const KIND: &str = crate::surfaces::COMPACT_KIND;
 pub const CODE: &str = "contextWindowExceeded";
 /// How long after it was taken up a full conversation is still continued, at most.
 pub const GIVE_UP_SECONDS: f64 = 24.0 * HOUR;

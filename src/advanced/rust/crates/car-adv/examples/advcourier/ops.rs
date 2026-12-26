@@ -3,20 +3,23 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use car_adv::arming::States;
-use car_adv::control::remote::{self as remote, Failed, Layer};
-use car_adv::courier::address::{self, Shape};
-use car_adv::courier::channels::{self, mime};
-use car_adv::courier::http::{Answer, Fault, Opener, Request};
-use car_adv::courier::main::Runtime;
-use car_adv::courier::{api, feed, keep, outbox, telegram};
-use car_adv::credentials::Secrets;
 use car_adv::engine::push;
-use car_adv::jsonx::object;
-use car_adv::registry::{self, Registry};
-use car_adv::state::AdvancedState;
-use car_adv::state::seam::Tokens;
-use car_adv::vocabulary::{ArmingState, OffReason};
+use car_adv_courier::courier::address;
+use car_adv_courier::courier::address::Shape;
+use car_adv_courier::courier::channels;
+use car_adv_courier::courier::channels::mime;
+use car_adv_courier::courier::http::{Answer, Fault, Opener, Request};
+use car_adv_courier::courier::main::Runtime;
+use car_adv_courier::courier::remote::{Failed, Layer};
+use car_adv_courier::courier::{api, feed, keep, outbox, telegram};
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{ArmingState, OffReason};
+use car_adv_platform::credentials::Secrets;
+use car_adv_policy::arming::States;
+use car_adv_policy::registry;
+use car_adv_policy::registry::Registry;
+use car_adv_store::state::AdvancedState;
+use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_platform::credman::{Backend, Memory};
@@ -83,12 +86,18 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         },
         "remote.pending" => {
             let layer = FakeLayer::new(list(arg(args, 0)?)?.clone());
-            failed(remote::pending(&layer))
+            failed(car_adv_courier::courier::remote::pending(&layer))
         }
-        "remote.metrics" => failed(remote::metrics(arg(args, 0)?).map(Value::from)),
+        "remote.metrics" => {
+            failed(car_adv_courier::courier::remote::metrics(arg(args, 0)?).map(Value::from))
+        }
         "remote.resolve" => {
             let layer = FakeLayer::new(list(arg(args, 0)?)?.clone());
-            failed(remote::resolve(&layer, arg(args, 1)?, arg(args, 2)?))
+            failed(car_adv_courier::courier::remote::resolve(
+                &layer,
+                arg(args, 1)?,
+                arg(args, 2)?,
+            ))
         }
         "remote.acts" => remote_acts(args),
         "api.route" => Ok(api::route_of(text(arg(args, 0)?)?).map_or(Value::Null, Value::from)),
@@ -111,7 +120,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                 .map_or(Value::Null, |event| Value::from(event.as_str())))
         }
         "push.picked" => {
-            let event = push::events()
+            let event = car_adv_control::control::courier::events()
                 .into_iter()
                 .find(|each| Some(each.as_str()) == arg(args, 1).ok().and_then(|v| text(v).ok()))
                 .ok_or_else(bad)?;
@@ -121,7 +130,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             (
                 "events",
                 Value::Array(
-                    push::events()
+                    car_adv_control::control::courier::events()
                         .iter()
                         .map(|e| Value::from(e.as_str()))
                         .collect(),
@@ -277,10 +286,12 @@ fn remote_acts(args: &[Value]) -> Out {
     for step in list(arg(args, 1)?)? {
         let step = list(step)?;
         let found = match text(arg(step, 0)?)? {
-            "pause" => remote::pause(&layer),
-            "lift" => remote::lift_pause(&layer),
-            "cancel" => remote::cancel(&layer, arg(step, 1)?, arg(step, 2)?),
-            _ => remote::release(&layer, arg(step, 1)?, arg(step, 2)?),
+            "pause" => car_adv_courier::courier::remote::pause(&layer),
+            "lift" => car_adv_courier::courier::remote::lift_pause(&layer),
+            "cancel" => {
+                car_adv_courier::courier::remote::cancel(&layer, arg(step, 1)?, arg(step, 2)?)
+            }
+            _ => car_adv_courier::courier::remote::release(&layer, arg(step, 1)?, arg(step, 2)?),
         };
         answers.push(match found {
             Ok(value) => object([("ok", value)]),
@@ -573,14 +584,14 @@ impl channels::smtp::Wire for NoWire {
     }
 }
 
-fn catalogs(dir: &Value) -> Result<car_adv::statement::Catalogs, Failure> {
-    Ok(car_adv::statement::Catalogs::new(
+fn catalogs(dir: &Value) -> Result<car_adv_policy::statement::Catalogs, Failure> {
+    Ok(car_adv_policy::statement::Catalogs::new(
         PathBuf::from(text(dir)?),
         Box::new(|| "en".to_owned()),
     ))
 }
 
-fn failure_value(failure: &car_adv::courier::http::Failure) -> Value {
+fn failure_value(failure: &car_adv_courier::courier::http::Failure) -> Value {
     object([
         ("error", Value::from(failure.class())),
         ("word", failure.word().map_or(Value::Null, Value::from)),
@@ -689,7 +700,7 @@ fn channels_drain(args: &[Value]) -> Out {
     let local = car_platform::localclock::Crt;
     let state = &probe.state;
     let generation = |state: &AdvancedState| -> Result<Value, Failure> {
-        Ok(car_adv::state::sql::get(
+        Ok(car_adv_store::state::sql::get(
             &state.meta().map_err(|e| Failure::new(e.class()))?,
             "generation",
         )
@@ -816,7 +827,7 @@ pub fn api_serve(args: &[Value]) -> Out {
     let page = bytes(arg(args, 7)?)?;
     let clock = probe.clock.clone();
     let service = api::Service {
-        runtime: probe.clone() as car_adv::courier::main::SharedRuntime,
+        runtime: probe.clone() as car_adv_courier::courier::main::SharedRuntime,
         port: 0,
         lan: matches!(arg(args, 5)?, Value::Bool(true)),
         layer: layer.clone(),
@@ -849,7 +860,7 @@ pub fn api_serve(args: &[Value]) -> Out {
         let _ = stream.read_to_end(&mut got);
         answers.push(Value::from(masked(&got, port)));
     }
-    use car_adv::courier::resident::Served as _;
+    use car_adv_courier::courier::resident::Served as _;
     running.close();
     let asked = layer
         .asked
@@ -869,7 +880,7 @@ pub fn api_addresses(args: &[Value]) -> Out {
     let probe = Arc::new(probe(arg(args, 0)?, float(arg(args, 1)?)?, arg(args, 2)?)?);
     let clock = probe.clock.clone();
     let service = api::Service {
-        runtime: probe.clone() as car_adv::courier::main::SharedRuntime,
+        runtime: probe.clone() as car_adv_courier::courier::main::SharedRuntime,
         port: 0,
         lan: matches!(arg(args, 3)?, Value::Bool(true)),
         layer: Arc::new(FakeLayer::new(Vec::new())),
@@ -891,7 +902,7 @@ pub fn api_addresses(args: &[Value]) -> Out {
             .map(|each| Value::from(each.as_str()))
             .collect(),
     );
-    use car_adv::courier::resident::Served as _;
+    use car_adv_courier::courier::resident::Served as _;
     running.close();
     probe.state.close();
     Ok(found)
@@ -905,9 +916,10 @@ fn masked(raw: &[u8], port: i64) -> String {
         if let Some(value) = line.strip_prefix("Date: ") {
             // seat portfixa (REVIEW-adv N4): the tag's Date is the wall clock when the answer goes out, whatever the
             // service's clock says: "DATE" for a value of the last two minutes, "Date: NOT NOW" for any other.
-            let now = car_adv::state::session::wall_clock();
-            let recent = (0..=120)
-                .any(|back| car_adv::courier::api::http_date(now - f64::from(back)) == value);
+            let now = car_adv_store::state::session::wall_clock();
+            let recent = (0..=120).any(|back| {
+                car_adv_courier::courier::api::http_date(now - f64::from(back)) == value
+            });
             out.push(
                 if recent {
                     "Date: DATE"

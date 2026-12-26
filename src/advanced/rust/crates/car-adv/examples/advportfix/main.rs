@@ -11,7 +11,7 @@ mod state;
 
 use std::io::{Read, Write};
 
-use car_adv::jsonx::object;
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Options, Value, from_str, to_string};
 
 fn text(value: Option<&Value>) -> String {

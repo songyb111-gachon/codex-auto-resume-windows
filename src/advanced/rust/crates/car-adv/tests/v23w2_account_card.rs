@@ -11,15 +11,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::control::account;
-use car_adv::engine::localproof::Proofs;
-use car_adv::measured::Table;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::{Options, Shared};
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_control::control::account;
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, Verdict};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::measured::Table;
+use car_adv_policy::proof::Proofs;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Point;
 use std::time::{Duration, Instant};
@@ -133,7 +133,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -177,13 +177,13 @@ fn table(rows: &[(Measurement, Verdict, &str)]) -> Table {
 
 fn runtime(base: &Path, world: &Arc<World>, measured: Table) -> Arc<Shared> {
     // The waiting capabilities `measured` lets out are offered too (the saved accounts' switch).
-    let mut definitions = car_adv::registry::definitions();
-    definitions.extend(car_adv::registry::offered(&measured));
+    let mut definitions = car_adv_policy::registry::definitions();
+    definitions.extend(car_adv_policy::registry::offered(&measured));
     let registry = Arc::new(Registry::new(definitions).expect("registry"));
     let options = Options {
         registry,
         clock: Arc::new(clock),
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: {
             let world = Arc::clone(world);
             Some(Arc::new(move || Ok(world.view())))
@@ -270,11 +270,11 @@ fn reads() -> u64 {
 fn scripted() {
     static INSTALLED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     INSTALLED.get_or_init(|| {
-        let mut world = car_adv::surfaces::World::bare();
+        let mut world = car_adv_control::surfaces::World::bare();
         world.account_read = Arc::new(|_| {
             *lock(&READS) += 1;
             if !*lock(&ANSWERS) {
-                return car_adv::codex::account::parse(&Value::Null);
+                return car_adv_codex::codex::account::parse(&Value::Null);
             }
             object(&[
                 ("present", Value::Bool(true)),
@@ -284,9 +284,12 @@ fn scripted() {
             ])
         });
         world.account_stamp = Some(Arc::new(|_| lock(&STAMP).map(str::to_owned)));
-        world.account_switch = Arc::new(|_| car_adv::codex::account::SIGNED_IN);
+        world.account_switch = Arc::new(|_| car_adv_codex::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| Vec::new());
-        assert!(car_adv::surfaces::install_world(world), "installed once");
+        assert!(
+            car_adv_control::surfaces::install_world(world),
+            "installed once"
+        );
     });
 }
 
@@ -370,7 +373,11 @@ fn the_card_asks_codex_again_only_when_its_answer_may_have_changed() {
     assert_eq!(reads(), 9);
     shared.enter(|runtime| account::switch(runtime).expect("switch"));
     for _ in 0..500 {
-        if shared.enter(account::switching).as_deref() != Some(account::WAITING) {
+        if shared
+            .enter(|runtime| account::switching(runtime))
+            .as_deref()
+            != Some(account::WAITING)
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(10));

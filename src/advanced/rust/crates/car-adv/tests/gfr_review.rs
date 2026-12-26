@@ -15,17 +15,19 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::arming::ArmRequest;
-use car_adv::codex::session::{Channel as Session, SessionError};
-use car_adv::engine::goal::{self, GoalSeen, GoalWorld, M2bWord};
+use car_adv::engine::goal;
+use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::{self, GoalTries, MemoryFile, Tries, TriesFile};
-use car_adv::measured::Table;
 use car_adv::plug::AdvancedPlug;
-use car_adv::registry::{CapabilityDef, Registry};
 use car_adv::runtime::Options;
-use car_adv::seam::{Edges, Unavailable};
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_codex::codex::session::{Channel as Session, SessionError};
+use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_adv_policy::arming::ArmRequest;
+use car_adv_policy::assessment::M2bWord;
+use car_adv_policy::measured::Table;
+use car_adv_policy::registry::{CapabilityDef, Registry};
+use car_adv_policy::seam::{Edges, Unavailable};
+use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
@@ -289,7 +291,7 @@ impl car_config::Links for NoLinks {
 
 struct Counter(Mutex<u64>);
 
-impl car_adv::state::seam::Tokens for Counter {
+impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
         let mut held = lock(&self.0);
         *held += 1;
@@ -357,7 +359,7 @@ fn plug(
     clock: &Arc<Mutex<f64>>,
 ) -> AdvancedPlug {
     // goal_continuation, and other_sessions for its tripwire (off unless a case turns it on; never asked here).
-    let definitions: Vec<CapabilityDef> = car_adv::registry::definitions()
+    let definitions: Vec<CapabilityDef> = car_adv_policy::registry::definitions()
         .into_iter()
         .filter(|each| each.id == goal::CAPABILITY || each.id == "other_sessions")
         .collect();
@@ -403,7 +405,7 @@ fn plug(
             let clock = Arc::clone(&clock);
             Arc::new(move || *lock(&clock))
         },
-        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        policy: Arc::new(|| Ok(car_adv_policy::policy::none())),
         view: Some(Arc::new(|| Ok(view()))),
         measured: Some(Arc::new(|| Ok(Table::new()))),
         live: None,

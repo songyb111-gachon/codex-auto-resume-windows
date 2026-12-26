@@ -27,9 +27,10 @@
       "car-words": {"TypeError": 5, "Raised": 0, "Py<": 7, "unsafe": 0}
     },
     "advanced": {
-      "car-adv": {"TypeError": 50, "Raised": 698, "Py<": 50, "unsafe": 0},
+      "car-adv": {"TypeError": 42, "Raised": 676, "Py<": 50, "unsafe": 0},
       "car-adv-bin": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-adv-codex": {"TypeError": 10, "Raised": 107, "Py<": 14, "unsafe": 0},
+      "car-adv-control": {"TypeError": 8, "Raised": 22, "Py<": 0, "unsafe": 0},
       "car-adv-courier": {"TypeError": 7, "Raised": 50, "Py<": 0, "unsafe": 1},
       "car-adv-hook": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-adv-host": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 3},

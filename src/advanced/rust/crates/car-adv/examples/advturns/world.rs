@@ -8,19 +8,20 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::Code;
-use car_adv::codex::headless::{AppLook, Ended, Follower, HeadlessRun, Opener, Shown};
-use car_adv::codex::lineage::Child;
-use car_adv::codex::session::{Channel, SessionError};
-use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
-use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_passed, m2b_word};
+use car_adv::engine::goal::{GoalSeen, GoalWorld, m2b_passed};
 use car_adv::engine::goaltry::GoalTries;
 use car_adv::engine::headless::{Follows, RunWorld, TurnsReader, Unreadable};
 use car_adv::engine::opentarget::OpenWorld;
 use car_adv::engine::steer::SteerWorld;
-use car_adv::registry::CapabilityDef;
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::RunEnd;
+use car_adv_codex::codex::headless::{AppLook, Ended, Follower, HeadlessRun, Opener, Shown};
+use car_adv_codex::codex::lineage::Child;
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_codex::codex::turns::Turn;
+use car_adv_machine::vocabulary::RunEnd;
+use car_adv_policy::assessment::{M2bWord, m2b_word};
+use car_adv_policy::registry::CapabilityDef;
+use car_adv_policy::statement::Catalogs;
 use car_config::Paths;
 use car_machine::json::Value;
 
@@ -406,12 +407,14 @@ impl World {
     }
 
     /// The scenario's measurements as a table (each `{name: [verdict, engine]}` a known measurement and verdict).
-    fn measured_table(&self) -> car_adv::measured::Table {
-        let mut table = car_adv::measured::Table::new();
+    fn measured_table(&self) -> car_adv_policy::measured::Table {
+        let mut table = car_adv_policy::measured::Table::new();
         if let Value::Object(map) = &self.0.measured {
             for (name, entry) in map.iter() {
                 let (Some(measurement), Value::Array(pair)) = (
-                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    car_adv_machine::vocabulary::Measurement::parse(
+                        name.as_str().unwrap_or_default(),
+                    ),
                     entry,
                 ) else {
                     continue;
@@ -419,7 +422,7 @@ impl World {
                 let verdict = pair
                     .first()
                     .and_then(|found| found.as_text())
-                    .and_then(car_adv::vocabulary::Verdict::parse);
+                    .and_then(car_adv_machine::vocabulary::Verdict::parse);
                 let on = pair
                     .get(1)
                     .and_then(|found| found.as_text())
@@ -559,11 +562,13 @@ impl World {
         if !matches!(self.0.seam("try"), Value::Object(_)) {
             return world;
         }
-        let mut table = car_adv::measured::Table::new();
+        let mut table = car_adv_policy::measured::Table::new();
         if let Value::Object(map) = &self.0.measured {
             for (name, entry) in map.iter() {
                 let (Some(measurement), Value::Array(pair)) = (
-                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    car_adv_machine::vocabulary::Measurement::parse(
+                        name.as_str().unwrap_or_default(),
+                    ),
                     entry,
                 ) else {
                     continue;
@@ -571,7 +576,7 @@ impl World {
                 let verdict = pair
                     .first()
                     .and_then(|found| found.as_text())
-                    .and_then(car_adv::vocabulary::Verdict::parse);
+                    .and_then(car_adv_machine::vocabulary::Verdict::parse);
                 let on = pair
                     .get(1)
                     .and_then(|found| found.as_text())
@@ -584,14 +589,14 @@ impl World {
         }
         let (route, held, engine) = (self.0.clone(), self.0.clone(), self.0.clone());
         world.m2b = Arc::new(move || {
-            let mut checked = car_adv::autocheck::Results::new();
+            let mut checked = car_adv_codex::autocheck::Results::new();
             let seam = route.seam("try");
             let auto = get(get(&seam, "auto"), "m2b");
             if let Some(result) = auto
                 .as_text()
-                .and_then(car_adv::vocabulary::AutoResult::parse)
+                .and_then(car_adv_machine::vocabulary::AutoResult::parse)
             {
-                checked.insert(car_adv::vocabulary::Measurement::M2b, result);
+                checked.insert(car_adv_machine::vocabulary::Measurement::M2b, result);
             }
             m2b_word(Some("0.155.0"), &table, &checked)
         });
@@ -778,11 +783,13 @@ impl World {
     /// force (default the view's "0.155.0"; null: cannot be told), the scenario's measurements as the table, and the
     /// home's own `localproof.json`. None of it is a call the reference makes, so none is noted.
     pub fn narrowing(&self, paths: &Paths) -> car_adv::engine::narrowed::Narrowing {
-        let mut table = car_adv::measured::Table::new();
+        let mut table = car_adv_policy::measured::Table::new();
         if let Value::Object(map) = &self.0.measured {
             for (name, entry) in map.iter() {
                 let (Some(measurement), Value::Array(pair)) = (
-                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    car_adv_machine::vocabulary::Measurement::parse(
+                        name.as_str().unwrap_or_default(),
+                    ),
                     entry,
                 ) else {
                     continue;
@@ -790,7 +797,7 @@ impl World {
                 let verdict = pair
                     .first()
                     .and_then(|found| found.as_text())
-                    .and_then(car_adv::vocabulary::Verdict::parse);
+                    .and_then(car_adv_machine::vocabulary::Verdict::parse);
                 let on = pair
                     .get(1)
                     .and_then(|found| found.as_text())
@@ -878,7 +885,7 @@ impl World {
         &self,
         op: &str,
         args: &[Value],
-        state: &car_adv::state::session::AdvancedState,
+        state: &car_adv_store::state::session::AdvancedState,
     ) -> Option<Result<Value, String>> {
         let arg = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
         match op {
@@ -895,7 +902,7 @@ impl World {
             }
             "flag" => {
                 if arg(0).as_text() == Some("empty_refused") {
-                    car_adv::codex::headless::EMPTY_REFUSED
+                    car_adv_codex::codex::headless::EMPTY_REFUSED
                         .store(car_machine::pyval::truthy(&arg(1)), Ordering::SeqCst);
                 }
                 Some(Ok(Value::Null))
@@ -947,7 +954,7 @@ impl World {
                     .map_err(|error| error.class().to_owned()),
             ),
             "prompt_add" => {
-                let mut when = car_adv::state::prompts::When::default();
+                let mut when = car_adv_store::state::prompts::When::default();
                 let given = arg(3);
                 for (name, slot) in [
                     ("at", &mut when.at),

@@ -15,12 +15,13 @@ mod store;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-use car_adv::codex::account;
-use car_adv::codex::authfile::{self, Fault};
-use car_adv::codex::restart;
-use car_adv::codex::swap;
-use car_adv::jsonx::object;
-use car_adv::win::appclose;
+use car_adv_codex::codex::account;
+use car_adv_codex::codex::authfile;
+use car_adv_codex::codex::authfile::Fault;
+use car_adv_codex::codex::restart;
+use car_adv_codex::codex::swap;
+use car_adv_machine::jsonx::object;
+use car_adv_platform::win::appclose;
 use car_machine::json::{Options, Value, to_string};
 
 use script::{Script, bytes, hex, log, rel, take_log, text};
@@ -360,7 +361,7 @@ fn check_value(value: &Value, fault: Fault) -> Result<Vec<u8>, Fault> {
 struct Rm(std::cell::RefCell<Script>);
 
 fn code(value: &Value) -> u32 {
-    car_adv::state::py::small(value).unwrap_or(0) as u32
+    car_adv_store::state::py::small(value).unwrap_or(0) as u32
 }
 
 impl appclose::Manager for Rm {
@@ -437,7 +438,7 @@ impl appclose::Kernel for Kernel {
             Value::from(i64::from(access)),
             Value::from(i64::from(pid)),
         ]);
-        car_adv::state::py::small(&self.take("OpenProcess")).unwrap_or(0) as isize
+        car_adv_store::state::py::small(&self.take("OpenProcess")).unwrap_or(0) as isize
     }
     fn wait(&self, handle: isize, millis: u32) -> u32 {
         log(vec![

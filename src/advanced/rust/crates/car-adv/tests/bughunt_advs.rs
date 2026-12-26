@@ -1,18 +1,19 @@
 //! Reproductions for BUGHUNT-ADVSURF.md. No real services or credentials.
 
-use car_adv::arming::States;
-use car_adv::control::courier as card;
-use car_adv::control::remote::{Failed, Layer};
-use car_adv::courier::main::{PUSH, Runtime};
-use car_adv::courier::telegram::{LISTED, Poller, Words};
-use car_adv::courier::{address, channels};
-use car_adv::courier::{http, keep, outbox};
-use car_adv::credentials::Secrets;
-use car_adv::jsonx::object;
-use car_adv::registry::{self, Registry};
-use car_adv::state::AdvancedState;
-use car_adv::statement::Catalogs;
-use car_adv::vocabulary::{ArmingState, OffReason};
+use car_adv_control::control::courier as card;
+use car_adv_courier::courier::main::{PUSH, Runtime};
+use car_adv_courier::courier::remote::{Failed, Layer};
+use car_adv_courier::courier::telegram::{LISTED, Poller, Words};
+use car_adv_courier::courier::{address, channels};
+use car_adv_courier::courier::{http, keep, outbox};
+use car_adv_machine::jsonx::object;
+use car_adv_machine::vocabulary::{ArmingState, OffReason};
+use car_adv_platform::credentials::Secrets;
+use car_adv_policy::arming::States;
+use car_adv_policy::registry;
+use car_adv_policy::registry::Registry;
+use car_adv_policy::statement::Catalogs;
+use car_adv_store::state::AdvancedState;
 use car_config::Paths;
 use car_machine::json::Value;
 use car_machine::localclock::{LocalClock, Tm};
@@ -32,7 +33,7 @@ impl car_config::Links for Scratch {
         car_platform::links::is_symlink(path)
     }
 }
-impl car_adv::state::seam::Tokens for Scratch {
+impl car_adv_store::state::seam::Tokens for Scratch {
     fn hex(&self, count: usize) -> String {
         "ab".repeat(count)
     }
@@ -598,14 +599,14 @@ fn seven_local_days_across_spring_forward() {
     let tm = Spring.localtime(now).unwrap();
     assert_eq!((tm.mday, tm.hour, tm.min), (9, 0, 30));
     assert_eq!(
-        car_adv::control::analytics::first_day(&Spring, now, 7).unwrap(),
+        car_adv_control::control::analytics::first_day(&Spring, now, 7).unwrap(),
         "2026-03-03"
     );
 }
 
 #[test]
 fn damaged_journal_time_rounds_like_python() {
-    let rounded = car_adv::watchlog::minute(&Value::Float(1e20));
+    let rounded = car_adv_store::watchlog::minute(&Value::Float(1e20));
     assert_eq!(
         car_machine::pytext::py_str(&rounded),
         "100000000000000005120"
@@ -815,7 +816,7 @@ fn refusals_crossing_midnight_trip_the_channel_on_the_twentieth() {
 
 #[test]
 fn turning_push_off_stops_subsequent_posts_in_the_same_pass() {
-    use car_adv::state::arming::Move;
+    use car_adv_store::state::arming::Move;
     let home = Home::new("off");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
     let change = |state: &str, reason: Value| {
@@ -1379,7 +1380,7 @@ impl LocalClock for Changing {
     fn localtime(&self, seconds: f64) -> car_machine::pyval::Py<Tm> {
         let utc = seconds as i64;
         let local = utc + 3600 * if utc < self.0 { self.1 } else { self.2 };
-        let day = car_adv::state::journal::utc_day(local as f64);
+        let day = car_adv_store::state::journal::utc_day(local as f64);
         let part = |range: std::ops::Range<usize>| day[range].parse().unwrap();
         Ok(Tm {
             year: part(0..4),
@@ -1409,7 +1410,7 @@ impl LocalClock for Changing {
 #[test]
 fn the_first_of_so_many_days_is_a_day_of_the_calendar() {
     let first = |clock: &Changing, now: i64, days| {
-        car_adv::control::analytics::first_day(clock, now as f64, days).unwrap()
+        car_adv_control::control::analytics::first_day(clock, now as f64, days).unwrap()
     };
     let autumn = Changing(1_793_512_800, -4, -5); // 2026-11-01 06:00 UTC
     let late = 1_793_680_200; // 2026-11-02 23:30 there
@@ -1440,7 +1441,7 @@ fn the_first_of_so_many_days_is_a_day_of_the_calendar() {
 /// ADVS-11 for the other damaged times, and the ordinary ones unchanged; a log that holds one is still read.
 #[test]
 fn any_time_is_rounded_down_to_its_minute() {
-    let said = |at: Value| car_machine::pytext::py_str(&car_adv::watchlog::minute(&at));
+    let said = |at: Value| car_machine::pytext::py_str(&car_adv_store::watchlog::minute(&at));
     for (at, expected) in [
         (0.0, "0"),
         (59.9, "0"),
@@ -1465,11 +1466,11 @@ fn any_time_is_rounded_down_to_its_minute() {
         line
     };
     let text = |value: Option<&Value>| car_machine::pytext::py_str(value.unwrap());
-    let shown = car_adv::watchlog::entries(&[line(1e20), line(120.0)]);
+    let shown = car_adv_store::watchlog::entries(&[line(1e20), line(120.0)]);
     assert_eq!(shown[0].get("count"), Some(&2.into()));
     assert_eq!(shown[0].get("first"), Some(&120.into()));
     assert_eq!(text(shown[0].get("last")), "100000000000000005120");
-    let shown = car_adv::watchlog::entries(&[line(-1e20), line(-60.0), line(-1e21)]);
+    let shown = car_adv_store::watchlog::entries(&[line(-1e20), line(-60.0), line(-1e21)]);
     assert_eq!(text(shown[0].get("first")), "-999999999999999959040");
     assert_eq!(shown[0].get("last"), Some(&(-60).into()));
 }
@@ -1793,7 +1794,7 @@ fn a_secret_that_cannot_be_read_costs_no_try() {
 /// Push notices turned off and on again during a send: what waited from before is not sent by this pass either.
 #[test]
 fn off_and_on_again_during_a_pass_ends_it() {
-    use car_adv::state::arming::Move;
+    use car_adv_store::state::arming::Move;
     let mut home = Home::new("again");
     let clock = Arc::new(AtomicU64::new(NOW));
     let read = clock.clone();
@@ -1918,7 +1919,7 @@ fn a_day_after_today_is_not_shown() {
         row
     };
     let rows = vec![row("2026-03-08"), row("2026-03-09"), row("2026-03-10")];
-    let shown = car_adv::control::analytics::up_to(rows, "2026-03-09");
+    let shown = car_adv_control::control::analytics::up_to(rows, "2026-03-09");
     assert_eq!(shown, [row("2026-03-08"), row("2026-03-09")]);
 }
 
@@ -1948,11 +1949,11 @@ impl World {
             .chain(mode)
             .map(|each| each.to_string())
             .collect();
-        car_adv::courier::main::main_with(&argv, self)
+        car_adv_courier::courier::main::main_with(&argv, self)
     }
 }
-impl car_adv::courier::main::World for World {
-    fn runtime(&self, _: &Paths) -> Result<car_adv::courier::main::SharedRuntime, ()> {
+impl car_adv_courier::courier::main::World for World {
+    fn runtime(&self, _: &Paths) -> Result<car_adv_courier::courier::main::SharedRuntime, ()> {
         Ok(self.home.clone())
     }
     fn backend(&self) -> Arc<dyn Backend> {
@@ -1977,10 +1978,10 @@ impl car_adv::courier::main::World for World {
         NOW as f64
     }
     fn sleep(&self, _: f64) {}
-    fn server(&self) -> car_adv::courier::resident::ServerFactory {
+    fn server(&self) -> car_adv_courier::courier::resident::ServerFactory {
         unreachable!()
     }
-    fn poller(&self) -> car_adv::courier::resident::Poller {
+    fn poller(&self) -> car_adv_courier::courier::resident::Poller {
         unreachable!()
     }
     fn lock(&self, _: &Paths, _: bool) -> Result<Box<dyn std::any::Any>, &'static str> {
@@ -2077,7 +2078,7 @@ impl Watcher {
     fn new(home: &Arc<Home>, store: &Arc<Mutex<car_store::Store>>, paused: bool) -> Watcher {
         use car_adv::capabilities::{Binding, Code};
         use car_adv::engine::push;
-        use car_adv::state::scoped::Scoped;
+        use car_adv_store::state::scoped::Scoped;
         let started = Arc::new(AtomicU64::new(0));
         let count = started.clone();
         let mut code = push::PushNotices::new(
@@ -2123,7 +2124,7 @@ impl Watcher {
 /// A home whose person has push notices of `events` on by ntfy, and core's state beside it.
 fn pushed(
     case: &str,
-    events: &[car_adv::vocabulary::CourierEvent],
+    events: &[car_adv_machine::vocabulary::CourierEvent],
 ) -> (Arc<Home>, Arc<Mutex<car_store::Store>>) {
     let home = Arc::new(Home::new(case));
     let bits: i64 = events
@@ -2178,13 +2179,13 @@ fn told(home: &Home) -> Vec<String> {
 /// A watcher that starts tells once how the one before it ended, and starts the courier for it in that same tick.
 #[test]
 fn a_starting_watcher_tells_once_how_the_one_before_it_ended() {
-    use car_adv::vocabulary::CourierEvent::{Recovered, Restarted, StoppedUnexpectedly};
+    use car_adv_machine::vocabulary::CourierEvent::{Recovered, Restarted, StoppedUnexpectedly};
     let last = NOW as f64 - 30.0;
     let (both, stop) = ([StoppedUnexpectedly, Restarted], [StoppedUnexpectedly]);
     // what is picked, how it ended (a mark, or a crash and whether crash_restart started it again), what is told
     type Case<'a> = (
         &'a str,
-        &'a [car_adv::vocabulary::CourierEvent],
+        &'a [car_adv_machine::vocabulary::CourierEvent],
         Option<&'a str>,
         Option<bool>,
         &'a [&'a str],
@@ -2244,7 +2245,7 @@ fn a_starting_watcher_tells_once_how_the_one_before_it_ended() {
 /// Nothing is told while recovery is paused, of a watcher that went with Windows, or of the one that asks itself.
 #[test]
 fn an_end_that_is_no_news_is_not_told() {
-    use car_adv::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    use car_adv_machine::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
     let (home, store) = pushed("no-news", &[StoppedUnexpectedly, Restarted]);
     Watcher::new(&home, &store, false).tick();
     beat(&store, 600, NOW as f64 - 30.0);
@@ -2270,7 +2271,7 @@ fn an_end_that_is_no_news_is_not_told() {
 #[test]
 fn the_memory_guards_stop_waits_for_the_next_start() {
     use car_adv::capabilities::{Code, Said};
-    use car_adv::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    use car_adv_machine::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
     let (home, store) = pushed("guard-notice", &[StoppedUnexpectedly, Restarted]);
     let mut watcher = Watcher::new(&home, &store, false);
     let facts = object([

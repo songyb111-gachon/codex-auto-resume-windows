@@ -61,7 +61,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             shared.enter(|runtime| {
                 let now = runtime.now();
                 let found = if method == "watchlog.view" {
-                    car_adv::watchlog::view_with(
+                    car_adv_store::watchlog::view_with(
                         &runtime.state,
                         Some(&runtime.faults),
                         &arg(&args, 0),
@@ -69,8 +69,12 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     )
                     .map(Value::Object)
                 } else {
-                    car_adv::watchlog::exported_with(&runtime.state, Some(&runtime.faults), now)
-                        .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
+                    car_adv_store::watchlog::exported_with(
+                        &runtime.state,
+                        Some(&runtime.faults),
+                        now,
+                    )
+                    .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
                 };
                 found.map_err(|error| Fault::class(error.class()))
             })
@@ -82,9 +86,11 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 // ------------------------------------------------------------------ seat proxy5f2: Keep on's Send again
 
 /// The states a test hands (`{capability: ArmingState}`, or the runtime's pairs), as car-adv's `States`.
-fn states_of(value: &Value) -> car_adv::arming::States {
+fn states_of(value: &Value) -> car_adv_policy::arming::States {
     let parse = |state: &Value| {
-        word(state).and_then(car_adv::vocabulary::parse::<car_adv::vocabulary::ArmingState>)
+        word(state).and_then(
+            car_adv_machine::vocabulary::parse::<car_adv_machine::vocabulary::ArmingState>,
+        )
     };
     let mut found = Vec::new();
     match value {
@@ -105,7 +111,7 @@ fn states_of(value: &Value) -> car_adv::arming::States {
         }
         _ => {}
     }
-    car_adv::arming::States(found)
+    car_adv_policy::arming::States(found)
 }
 
 /// `arming.resender(record, states)`: [capability, where it stands], or None.
@@ -158,8 +164,8 @@ pub fn asking<R>(line: &Value, session: i64, body: impl FnOnce() -> R) -> R {
     if !matches!(field(line, "send_again_replaced"), Value::Bool(true)) {
         return body();
     }
-    let replaced: car_adv::runtime::ask::SendAgain =
-        std::rc::Rc::new(move |record: &Value, states: &car_adv::arming::States| {
+    let replaced: car_adv::runtime::ask::SendAgain = std::rc::Rc::new(
+        move |record: &Value, states: &car_adv_policy::arming::States| {
             let pairs = Value::Array(
                 states
                     .0
@@ -189,6 +195,7 @@ pub fn asking<R>(line: &Value, session: i64, body: impl FnOnce() -> R) -> R {
                 ),
                 _ => Some(car_adv::capabilities::Said::Value(found.clone())),
             })
-        });
+        },
+    );
     car_adv::runtime::ask::send_again_replaced(replaced, body)
 }

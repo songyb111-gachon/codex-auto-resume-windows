@@ -29,7 +29,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let shared = crate::ops_proxy5b::runtime_of(line)?;
             let now = match field(line, "now") {
                 at @ (Value::Int(_) | Value::Float(_)) => {
-                    car_adv::state::py::as_f64(at).unwrap_or(0.0)
+                    car_adv_store::state::py::as_f64(at).unwrap_or(0.0)
                 }
                 _ => return Err(Fault::new("TypeError", "now")),
             };
@@ -60,10 +60,10 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let store = crate::ops_proxy5c::store_of(crate::integer(field(line, "store")))?;
             let now = crate::float(field(line, "now"));
             let usage = field(line, "usage").clone();
-            let reading = car_adv::control::autoswitch::Reading::default();
+            let reading = car_adv_control::control::autoswitch::Reading::default();
             let found = shared
                 .enter(|runtime| {
-                    car_adv::control::autoswitch::meters(
+                    car_adv_control::control::autoswitch::meters(
                         runtime,
                         &store,
                         &reading,
@@ -85,7 +85,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 fn previews_world(catalogs: String) -> car_adv::engine::usage::World {
     use std::sync::Arc;
     car_adv::engine::usage::World {
-        catalogs: Arc::new(car_adv::statement::Catalogs::new(
+        catalogs: Arc::new(car_adv_policy::statement::Catalogs::new(
             catalogs,
             Box::new(|| "en".to_owned()),
         )),

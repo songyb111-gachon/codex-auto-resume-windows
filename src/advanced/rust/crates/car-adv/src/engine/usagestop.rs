@@ -21,11 +21,12 @@ use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
 use super::stopkept::{eq, find, forget, pop, put};
 use super::usage::{
-    AFTER_RESET_KEY, Bound, ON, PauseCore, Source, TurnSeen, WRAP_UP, World, cell, codex_home,
-    enabled_latest, is_time, is_word, meter_rows, reset_since, source_of, windows,
+    AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, enabled_latest,
+    is_time, is_word, meter_rows, reset_since, source_of, windows,
 };
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::ipc::Gate;
+use crate::control::meter::{WRAP_UP, switched_on};
 
 mod notices;
 mod owed;
@@ -403,9 +404,7 @@ impl StopInner {
             return false;
         };
         match bound.call(|scoped| scoped.options_of(&Value::from(WRAP_UP))) {
-            Ok(options) => options
-                .get("wrap_after_reset")
-                .is_none_or(|value| super::wrapwords::num_eq(value, ON)),
+            Ok(options) => switched_on(&options, "wrap_after_reset"),
             Err(_) => false,
         }
     }

@@ -15,7 +15,6 @@
 //! harness) a state of its own - the Python `Scoped` object a test binds directly - and the small helpers the other
 //! S7.2e2 files share (no seat adds a module: P7-DESIGN 2.1).
 
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
@@ -27,7 +26,7 @@ use crate::state::scoped::Scoped;
 use crate::state::{Error, sql};
 use crate::win::stopflag::StopFlag;
 
-pub const CAPABILITY: &str = "crash_restart";
+pub const CAPABILITY: &str = crate::surfaces::supervised::CAPABILITY;
 /// How many restarts an hour, and the hour.
 pub const CAP: usize = 3;
 pub const HOUR: f64 = 3600.0;
@@ -43,8 +42,6 @@ pub const PHASE_START: &str = "start";
 pub const PHASE_ENDED: &str = "ended";
 /// The notice of its own kind, and core's notifier event that raises it.
 pub const GAVE_UP: &str = "restart_gave_up";
-/// Written by the launcher where a watcher runs in its own process for want of an answer: its pid and the word.
-pub const UNSUPERVISED_FILE: &str = "unsupervised.txt";
 
 // ---------------------------------------------------------------------------------------------- Bound (all S7.2e2)
 /// A state a harness binds a code to directly (the Python test's `state.scoped(capability, on=..., ...)`).
@@ -110,15 +107,6 @@ pub(crate) fn word(text: &str) -> Value {
     Value::Str(text.into())
 }
 
-/// `value` as a float for a number (`int` or `float`, never a bool); None otherwise.
-pub(crate) fn number(value: &Value) -> Option<f64> {
-    match value {
-        Value::Int(number) => number.as_i64().map(|n| n as f64),
-        Value::Float(number) => Some(*number),
-        _ => None,
-    }
-}
-
 /// `dictionary.get(key)` of an object; None (Python's None) for anything else.
 pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     static NONE: Value = Value::Null;
@@ -127,9 +115,6 @@ pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
         _ => &NONE,
     }
 }
-
-pub use crate::codex::home::{CodexHome, install_codex_home};
-pub(crate) use crate::codex::home::{PlatformLinks, codex_home};
 
 /// The lock of a shared value, whatever a thread that held it last did.
 pub(crate) fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -174,46 +159,6 @@ pub fn system_flag(paths: &Paths) -> Result<Box<dyn Flag>, Raised> {
 /// `settings.notification_enabled(values, GAVE_UP)`, `notifier.build`/`deliver`): not shown.
 pub fn no_notice(_paths: &Paths) -> Result<bool, Raised> {
     Ok(false)
-}
-
-// ---------------------------------------------------------------------------------------------- the view
-/// `view(runtime)`: `{"crash_restart": {"unsupervised": word}}` while crash_restart stands on (`armed`) and the watcher
-/// running now started without its supervisor - the file's process still running (`process_there`) - else `{}`.
-pub fn view(armed: bool, logs_dir: &Path, process_there: &dyn Fn(i64) -> bool) -> Value {
-    let mut found = car_machine::json::Map::new();
-    if !armed {
-        return Value::Object(found);
-    }
-    let Ok(bytes) = std::fs::read(logs_dir.join(UNSUPERVISED_FILE)) else {
-        return Value::Object(found);
-    };
-    // read_text(encoding="utf-8"): a byte that is not UTF-8 is a UnicodeDecodeError, a ValueError.
-    let Ok(text) = String::from_utf8(bytes) else {
-        return Value::Object(found);
-    };
-    // Universal newlines change nothing `split()` sees.
-    let parts: Vec<&str> = text
-        .split(car_machine::pytext::is_space)
-        .filter(|part| !part.is_empty())
-        .collect();
-    let [pid, said] = parts.as_slice() else {
-        return Value::Object(found);
-    };
-    let Some(parsed) = car_machine::pytext::parse_int(pid, 10) else {
-        return Value::Object(found);
-    };
-    let pid = match parsed.magnitude.and_then(|m| i64::try_from(m).ok()) {
-        Some(m) if parsed.negative => -m,
-        Some(m) => m,
-        // Past what a process id can be: no such process is there.
-        None => return Value::Object(found),
-    };
-    if process_there(pid) {
-        let mut inner = car_machine::json::Map::new();
-        inner.insert("unsupervised".into(), word(said));
-        found.insert(CAPABILITY.into(), Value::Object(inner));
-    }
-    Value::Object(found)
 }
 
 // ---------------------------------------------------------------------------------------------- the code

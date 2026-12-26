@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use car_adv::capabilities::{Code, Raised};
-use car_adv::engine::supervise::{self, CrashRestart, Flag};
+use car_adv::engine::supervise::{CrashRestart, Flag};
 use car_machine::json::{Map, Value};
 
 use crate::common::{Case, Script, get, list, object, said, text};
@@ -97,7 +97,8 @@ fn view(case: &Map) -> Value {
         crate::common::lock(&asked).push(Value::Int(pid.into()));
         running.contains(&pid)
     };
-    let found = supervise::view(armed, &PathBuf::from(&paths.logs_dir), &there);
+    let found =
+        car_adv_control::surfaces::supervised::view(armed, &PathBuf::from(&paths.logs_dir), &there);
     object(vec![
         ("view", found),
         ("asked", Value::Array(crate::common::lock(&asked).clone())),

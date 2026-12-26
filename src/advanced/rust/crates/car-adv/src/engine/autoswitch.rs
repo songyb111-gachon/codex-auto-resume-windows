@@ -30,11 +30,12 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
 use crate::codex::swap::{self, World};
+use crate::control::autoswitch::choice::{best, seen};
 use crate::profiles::{self, Profiles};
 use crate::state::scoped::Scoped;
 use crate::vocabulary::OptionKey;
 
-pub const CAPABILITY: &str = "account_auto_switch";
+pub const CAPABILITY: &str = crate::control::autoswitch::CAPABILITY;
 pub const LOOK_EVERY: f64 = 60.0;
 pub const SETTLE: f64 = 300.0;
 pub const IDLE: f64 = 120.0;
@@ -51,10 +52,6 @@ pub const NOT_FINISHED: [&str; 7] = [
     "left",
     "engine_alive",
 ];
-pub const MANUAL_SWITCHED: &str = "manual_switched";
-pub const MANUAL_NOT_FINISHED: &str = "manual_not_finished";
-pub const MANUAL_NOT_DONE: &str = "manual_not_done";
-pub const MANUAL_NOTHING: [&str; 4] = ["not_closed", "held", "locked", "not_usable"];
 pub const REPEATING: [&str; 3] = ["not_put_back", "locked", "unverified"];
 pub const TOLD_KEPT: usize = 8;
 
@@ -745,53 +742,6 @@ fn choose(inner: &mut Inner, now: f64) -> Result<Option<Value>, Fault> {
         ));
     }
     best(&candidates)
-}
-
-/// `(a0, a1) < (b0, b1)` as Python compares tuples.
-fn tuple_less(a: &(Value, Value), b: &(Value, Value)) -> Result<bool, Fault> {
-    let raised = |class: &'static str| Fault::new(class, "<");
-    if !pyval::eq(&a.0, &b.0) {
-        return pyval::less(&a.0, &b.0).map_err(raised);
-    }
-    pyval::less(&a.1, &b.1).map_err(raised)
-}
-
-/// `best(candidates)`: of (profile id, a read's found, when it was last switched to), the one a switch picks - its own
-/// account with room, the lowest most-used window, ties to the least recently used - or None.
-pub fn best(candidates: &[(Value, Value, Value)]) -> Result<Option<Value>, Fault> {
-    let mut picked: Option<((Value, Value), Value)> = None;
-    for (profile_id, found, used_at) in candidates {
-        if !swap::has_room(found) {
-            continue;
-        }
-        let used = if pyval::truthy(used_at) {
-            used_at.clone()
-        } else {
-            Value::from(0)
-        };
-        let rank = (
-            get(found, "most_used").cloned().unwrap_or(Value::Null),
-            used,
-        );
-        let better = match &picked {
-            None => true,
-            Some((held, _)) => tuple_less(&rank, held)?,
-        };
-        if better {
-            picked = Some((rank, profile_id.clone()));
-        }
-    }
-    Ok(picked.map(|(_, id)| id))
-}
-
-/// `seen(store, profile_id, now)`: the saved account found signed in now marked so. Never fatal.
-pub fn seen(store: &Profiles, profile_id: &Value, now: f64) {
-    let _ = swap::locked(store, profiles::KEEP_SECONDS, || {
-        Ok(store.update(
-            profile_id,
-            &[("seen_at".to_owned(), Value::from(now.trunc() as i64))],
-        )?)
-    });
 }
 
 /// `settle()`: the unfinished switch settled, nothing else.

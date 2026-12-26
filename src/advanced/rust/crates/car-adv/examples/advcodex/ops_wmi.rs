@@ -5,8 +5,9 @@
 //! program's dispatcher and helper over stand-in hands that log `pwsh.run` and the sleeps, the heartbeat writing for real
 //! in the case's scratch folder through the product's own file calls) and `wm.role_constants`.
 
-use car_adv::codex::wmi_escape::{self, Chain, Facts, Handle, Raised};
-use car_adv::jsonx::object;
+use car_adv_codex::codex::wmi_escape;
+use car_adv_codex::codex::wmi_escape::{Chain, Facts, Handle, Raised};
+use car_adv_machine::jsonx::object;
 use car_machine::json::{Map, Value};
 
 use crate::ops_win::{Script, int_of};

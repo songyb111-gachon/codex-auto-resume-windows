@@ -12,19 +12,20 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Raised};
-use car_adv::codex::inuse::Looked;
-use car_adv::codex::ipc::{Gate, GateRaised};
-use car_adv::codex::lineage::Child;
-use car_adv::codex::session::{Channel, SessionError};
-use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable};
-use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord};
+use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::markerfree::Open;
 use car_adv::engine::promptqueue::TurnRunning;
 use car_adv::engine::usage::{self, CodexReads, MeterBackend, TurnSeen};
 use car_adv::engine::{credits, resetmessage, usagestop};
-use car_adv::registry::CapabilityDef;
-use car_adv::statement::Catalogs;
+use car_adv_codex::codex::inuse::Looked;
+use car_adv_codex::codex::ipc::{Gate, GateRaised};
+use car_adv_codex::codex::lineage::Child;
+use car_adv_codex::codex::session::{Channel, SessionError};
+use car_adv_codex::codex::turns::Turn;
+use car_adv_policy::assessment::M2bWord;
+use car_adv_policy::registry::CapabilityDef;
+use car_adv_policy::statement::Catalogs;
 use car_config::Paths;
 use car_machine::json::Value;
 
@@ -771,14 +772,14 @@ impl Looks for AskLooks {
 pub fn told_items(home: &str) -> car_adv::engine::admitted::Items {
     let home = home.to_owned();
     Arc::new(move |thread: &Value, turn: &Value| {
-        let Some((_, codex_home)) = car_adv::codex::inuse::told(Some(&home)) else {
+        let Some((_, codex_home)) = car_adv_codex::codex::inuse::told(Some(&home)) else {
             return Value::Null;
         };
         let (Some(thread), Some(turn)) = (word(thread), word(turn)) else {
             return Value::Null;
         };
         let Ok(source) = car_codex::source::LocalSource::new(
-            car_adv::control::resets::codex_os(),
+            car_adv_codex::codex::home::codex_os(),
             &codex_home,
             None,
         ) else {
@@ -888,7 +889,7 @@ pub fn start_world(
     paths: &Paths,
     session: i64,
     capability: &str,
-) -> car_adv::control::codexstart::StartWithCodex {
+) -> car_adv::capabilities::codexstart::StartWithCodex {
     use car_platform::pwsh::{PowerShellError, RunError};
     use car_platform::spawn::SpawnError;
     let asker = Asker {
@@ -896,7 +897,7 @@ pub fn start_world(
         capability: capability.to_owned(),
     };
     let available = asker.clone();
-    car_adv::control::codexstart::StartWithCodex::with(
+    car_adv::capabilities::codexstart::StartWithCodex::with(
         paths.clone(),
         Arc::new(move |script, values, timeout| {
             let mut named = car_machine::json::Map::new();
@@ -944,13 +945,13 @@ pub fn button_world(
     paths: &Paths,
     session: i64,
     capability: &str,
-) -> car_adv::control::opencodex::OpenCodexButton {
+) -> car_adv_control::control::opencodex::OpenCodexButton {
     let asker = Asker {
         session,
         capability: capability.to_owned(),
     };
     let clock = asker.clone();
-    car_adv::control::opencodex::OpenCodexButton::new(
+    car_adv_control::control::opencodex::OpenCodexButton::new(
         paths,
         Some(Arc::new(move |root: &str, path: &str, value: &str| {
             asker
