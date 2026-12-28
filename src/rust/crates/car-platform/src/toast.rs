@@ -1,6 +1,6 @@
 //! Native desktop toasts. Only the worker touches WinRT, never a recovery or UI thread.
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use windows::Data::Xml::Dom::XmlDocument;
@@ -112,9 +112,7 @@ struct Worker {
 }
 
 impl Worker {
-    // One active call and at most one waiting. An expired call cannot be interrupted inside
-    // Windows. Refuse further work immediately until it returns. Never replay a stale copy.
-    fn start(deliver: impl Fn(Request) -> bool + Send + 'static) -> Option<Self> {
+    fn start(deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>) -> Option<Self> {
         let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(1);
         let active = Arc::new(Mutex::new(None));
         let running = active.clone();
@@ -122,9 +120,20 @@ impl Worker {
             .name("toast".into())
             .spawn(move || {
                 for (request, reply) in receive {
-                    *running.lock().unwrap() = Some(request.deadline);
-                    let shown = Instant::now() < request.deadline && deliver(request);
-                    *running.lock().unwrap() = None;
+                    let deadline = request.deadline;
+                    if Instant::now() >= deadline {
+                        continue;
+                    }
+                    *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(deadline);
+                    let shown = deliver(request);
+                    let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
+                    if Instant::now() >= deadline {
+                        // Leave the expired deadline visible. Drop the late result and any
+                        // queued request with this receiver, never retry a Show.
+                        break;
+                    }
+                    *call = None;
+                    drop(call);
                     let _ = reply.send(shown);
                 }
             })
@@ -132,18 +141,47 @@ impl Worker {
         Some(Self { send, active })
     }
 
-    fn submit(&self, request: Request) -> bool {
-        if self
-            .active
+    fn expired(&self) -> bool {
+        self.active
             .lock()
-            .unwrap()
+            .unwrap_or_else(PoisonError::into_inner)
             .is_some_and(|end| Instant::now() >= end)
-        {
-            return false;
+    }
+}
+
+const MAX_WORKERS: usize = 3;
+
+struct Workers {
+    current: Mutex<Option<Worker>>,
+    // Exactly one reference here and one per live worker. Only the holder of current
+    // can add a reference. Returning from the thread releases its slot even on unwind.
+    deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>,
+}
+
+impl Workers {
+    fn new(deliver: impl Fn(Request) -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            current: Mutex::new(None),
+            deliver: Arc::new(deliver),
         }
+    }
+
+    fn submit(&self, request: Request) -> bool {
         let deadline = request.deadline;
+        let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+        if current.as_ref().is_none_or(Worker::expired) {
+            if Arc::strong_count(&self.deliver) > MAX_WORKERS {
+                return false;
+            }
+            *current = Worker::start(self.deliver.clone());
+        }
+        let Some(worker) = current.as_ref() else {
+            return false;
+        };
         let (reply, answer) = mpsc::sync_channel(1);
-        self.send.try_send((request, reply)).is_ok()
+        let sent = worker.send.try_send((request, reply));
+        drop(current);
+        sent.is_ok()
             && answer
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
                 .unwrap_or(false)
@@ -152,20 +190,28 @@ impl Worker {
 
 impl ToastSink for Native {
     fn show(&self, xml: &str, id: &str, quiet: bool, timeout: Duration) -> bool {
-        static WORKER: OnceLock<Option<Worker>> = OnceLock::new();
-        let deadline = Instant::now() + timeout;
-        WORKER
-            .get_or_init(|| Worker::start(Request::deliver))
-            .as_ref()
-            .is_some_and(|worker| {
-                worker.submit(Request {
-                    xml: xml.into(),
-                    id: id.into(),
-                    quiet,
-                    deadline,
-                })
-            })
+        static WORKERS: OnceLock<Workers> = OnceLock::new();
+        show_with(&WORKERS, Request::deliver, xml, id, quiet, timeout)
     }
+}
+
+fn show_with(
+    workers: &OnceLock<Workers>,
+    deliver: impl Fn(Request) -> bool + Send + Sync + 'static,
+    xml: &str,
+    id: &str,
+    quiet: bool,
+    timeout: Duration,
+) -> bool {
+    let deadline = Instant::now() + timeout;
+    workers
+        .get_or_init(|| Workers::new(deliver))
+        .submit(Request {
+            xml: xml.into(),
+            id: id.into(),
+            quiet,
+            deadline,
+        })
 }
 
 #[cfg(test)]
