@@ -16,7 +16,7 @@ App queued for its host (its `settings` events), and at construction from its se
 A settings file the test made unreadable (it patches `Path.read_text` to raise for that path) is made unreadable for
 car-watcher too: the file is held open with no sharing while the step runs, so its own read meets a sharing violation
 (PermissionError, as the patch's error is). App's own log goes to this module's scratch folder (the reference's App
-with enable_logging=False writes none). The harness runs with a SystemRoot that holds no PowerShell: no toast can be
+with enable_logging=False writes none). The harness always sets CAR_NO_REAL_TOAST so no toast can be
 raised. CODEX_AR_APPPROXY=0 leaves App the reference's. Mutation checks only: CAR_APP_MUTATE (see `_mutated`).
 
 Not a test module (no `test_` prefix), and stdlib only at import.

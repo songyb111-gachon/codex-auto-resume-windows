@@ -1,20 +1,19 @@
 //! The seams: every call the surfaces' decisions make outside this crate, as a trait the caller hands in.
 //!
 //! Two kinds. What draws or raises something on the real desktop - the card's window and its text measure, the
-//! wake of the icon's thread, the presence probes, PowerShell's toast, explorer.exe - is never done here: the C#
-//! watcher host (D1) or car-platform implements it ([`CardHost`], [`Presence`], [`PowerShell`], [`Launch`]). And what
+//! wake of the icon's thread, the presence probes, a native toast, explorer.exe - is never done here: the C#
+//! watcher host (D1) or car-platform implements it ([`CardHost`], [`Presence`], [`ToastSink`], [`Launch`]). And what
 //! the reference's surfaces ask the control layer and the store - the card's buttons, the popup's reads and actions,
 //! the icon's snapshot, the stored settings - is a trait car-control and car-watcher implement ([`CardControl`],
 //! [`PopupControl`], [`TrayStore`], [`StoredSettings`], [`TraySurface`]). docs/rust/GROUNDWORK.md (seat S6.0) names each
 //! with the Python it stands for.
 
 use std::path::Path;
-use std::time::Duration;
 
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
-use car_platform::pwsh;
-use car_platform::spawn::{Spawn, SpawnError, Starter, SystemStarter};
+use car_platform::spawn::{Spawn, SpawnError, SystemStarter};
+pub use car_platform::toast::ToastSink;
 
 /// An exception a seam's call raised, as the reference reads one: its class's name and its `code` attribute (a
 /// control layer's refusal carries one), `Value::Null` where it has none.
@@ -73,47 +72,6 @@ pub trait Presence {
     fn battery_saver(&self) -> bool;
     /// `message_duration_ms()`.
     fn message_duration_ms(&self) -> Option<i64>;
-}
-
-/// PowerShell did not run the script to its end (the error `notify.show` catches, whichever it was).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotRun;
-
-/// The toast's PowerShell (`pwsh.executable` and `pwsh.run`).
-pub trait PowerShell {
-    /// `pwsh.executable() is not None`.
-    fn available(&self) -> bool;
-    /// `pwsh.run(script, values, timeout=...)`: the exit code, or Err for what `notify.show` catches (OSError,
-    /// SubprocessError, PowerShellError).
-    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun>;
-}
-
-/// car-platform's PowerShell through a `Starter`: the system's (`SystemStarter`), or a test's stand-in that records
-/// what would have been started.
-pub struct SystemPowerShell<'a> {
-    pub starter: &'a dyn Starter,
-}
-
-impl SystemPowerShell<'_> {
-    pub fn system() -> SystemPowerShell<'static> {
-        SystemPowerShell {
-            starter: &SystemStarter,
-        }
-    }
-}
-
-impl PowerShell for SystemPowerShell<'_> {
-    fn available(&self) -> bool {
-        pwsh::executable().is_some()
-    }
-
-    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun> {
-        let values: Vec<(&str, Option<&str>)> = values
-            .iter()
-            .map(|(name, value)| (*name, Some(*value)))
-            .collect();
-        pwsh::run(self.starter, script, &values, timeout).map_err(|_| NotRun)
-    }
 }
 
 /// Starting a program without waiting for it (explorer.exe, `open_in_codex`).

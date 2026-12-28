@@ -60,6 +60,7 @@ pub mod paths;
 pub mod power;
 pub mod powerdown;
 pub mod presence;
+pub mod toast;
 #[rustfmt::skip]
 mod printable_gen;
 pub mod pwsh;

@@ -8,8 +8,7 @@
 //! with each request: the administrator's keys in force (the test's `_read_managed()`, which the reference asks every
 //! tick; this host answers it), and whether an engine was handed. The harness's own engine maker builds a recorder (a
 //! `TickEngine` that records `apply_policy`), so nothing of Codex is asked; the proxy then builds the test's engine as
-//! the reference does. Nothing here opens a window, starts a program or raises a toast (the proxy's harness runs with a
-//! `SystemRoot` that holds no PowerShell).
+//! the reference does. The harness guards native toasts even outside the recorder.
 //!
 //! Seat watchfix: `app.new {homes: N, store: true}` gives App's reloads N other homes (car-watcher's `Homes`, each
 //! run's engine a recorder) and opens the state at the home's state folder once (`engine.store`, where Observe only and
@@ -36,7 +35,7 @@ use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::Store;
 use car_store::open::{AdapterError, Windows};
-use car_surface::seam::{NotRun, PowerShell};
+use car_surface::seam::ToastSink;
 use car_watcher::app::{App, EngineMaker, Start};
 use car_watcher::dashboard::{OpenError, ValueError};
 use car_watcher::events::Events;
@@ -266,9 +265,7 @@ impl EngineMaker for Maker {
     }
 }
 
-/// The toast's PowerShell as the test has it (seat ui6): `available` is the test's `pwsh.executable() is not None`;
-/// every run is recorded, answered 0 (the exit code the test's own stub answers), and handed back for the proxy to
-/// make on the test's `pwsh.run`.
+/// Project the native request back into the arguments expected by the Python proxy's recorder.
 struct ToastShell {
     available: bool,
     runs: Mutex<Vec<Value>>,
@@ -288,24 +285,24 @@ impl ToastShell {
     }
 }
 
-impl PowerShell for ToastShell {
+impl ToastSink for ToastShell {
     fn available(&self) -> bool {
         self.available
     }
-    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun> {
-        let mut named = Map::new();
-        for (name, value) in values {
-            named.insert((*name).into(), Value::from(*value));
-        }
+    fn show(&self, xml: &str, id: &str, quiet: bool, timeout: Duration) -> bool {
+        let named = crate::toast::values(xml, id, quiet)
+            .into_iter()
+            .map(|(key, value)| (key.into(), Value::from(value)))
+            .collect();
         self.runs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(Value::Array(vec![
-                Value::from(script),
+                Value::from(crate::toast::SCRIPT),
                 Value::Object(named),
                 Value::Float(timeout.as_secs_f64()),
             ]));
-        Ok(0)
+        true
     }
 }
 
@@ -813,7 +810,7 @@ fn stand_in(request: &Map) -> Arc<ToastShell> {
     let presence = request.get("presence").cloned().unwrap_or(Value::Null);
     car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
         presence: Arc::new(move || Ok(presence.clone())),
-        powershell: Arc::clone(&toasts) as Arc<dyn PowerShell + Send + Sync>,
+        sink: Arc::clone(&toasts) as Arc<dyn ToastSink + Send + Sync>,
         clock: TestClock::of(request.get("times")),
     }));
     toasts

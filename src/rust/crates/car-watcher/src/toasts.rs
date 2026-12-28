@@ -1,6 +1,6 @@
 //! `runtime/toasts.py`: notifications raised from the watcher's own thread, one at a time.
 //!
-//! Showing one runs PowerShell and can take many seconds. The engine only ever puts an event on this queue; a
+//! Showing one can take many seconds. The engine only ever puts an event on this queue; a
 //! thread of its own shows them one at a time and ends after `IDLE_SECONDS` with nothing to show. A full queue drops
 //! the event and says so: a notification must never delay or decide a recovery.
 

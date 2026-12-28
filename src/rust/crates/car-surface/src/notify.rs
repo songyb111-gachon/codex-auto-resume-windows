@@ -1,9 +1,7 @@
 //! `notify.py`: what every toast says (`*_content`, pure), the toast's XML document, and raising it.
 //!
-//! The toast travels as an environment variable into a constant PowerShell script, never as script text (`SCRIPT`,
-//! issue #65: `-Command` plain text, never an encoded command), under the product's AppUserModelID; `show` hands
-//! both to [`PowerShell`](crate::seam::PowerShell), which car-platform's `pwsh` runs with `CREATE_NO_WINDOW`. Nothing
-//! about the interrupted work is disclosed: a name, a project, a shortened time and the exact conversation id.
+//! Only the finished XML, sender and quiet-copy flag cross the native toast boundary.
+//! Only these details of the interrupted work are disclosed: a name, a project, a shortened time and the exact conversation id.
 
 use std::time::Duration;
 
@@ -15,7 +13,7 @@ use car_policy::classify::{needsyou, reasons};
 
 use crate::notice_uris::{cancel_uri, open_page, power_stop_uri};
 use crate::py::{self, Whole, str_of};
-use crate::seam::PowerShell;
+use crate::seam::ToastSink;
 use crate::speech::{Speech, format};
 
 pub use crate::codex_link::{
@@ -35,18 +33,6 @@ pub const TIMEOUT_SECONDS: u64 = 20;
 pub fn aumid() -> &'static str {
     PRODUCT_AUMID
 }
-
-/// `_SCRIPT`: the constant the toast's values travel beside.
-pub const SCRIPT: &str = "
-$ErrorActionPreference = 'Stop'
-[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] | Out-Null
-[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType=WindowsRuntime] | Out-Null
-$doc = New-Object Windows.Data.Xml.Dom.XmlDocument
-$doc.LoadXml($env:CODEX_AUTO_RESUME_ARG_XML)
-$toast = New-Object Windows.UI.Notifications.ToastNotification $doc
-if ($env:CODEX_AUTO_RESUME_ARG_SILENT -eq '1') { $toast.SuppressPopup = $true }
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:CODEX_AUTO_RESUME_ARG_AUMID).Show($toast)
-";
 
 /// Windows shows at most five buttons on a toast.
 pub const MAX_TOAST_ACTIONS: usize = 5;
@@ -212,11 +198,9 @@ pub fn toast_xml(title: &Value, body: &Value, toast: &Toast) -> Py<String> {
     ))
 }
 
-/// `show(title, body, **options)`: best effort, Ok(true) only when PowerShell reported success. The document and the
-/// identity travel as values (`XML`, `AUMID`, and `SILENT` for the history copy). An exception building the document
-/// is raised, as the reference raises it; PowerShell's own failures are Ok(false).
-pub fn show(powershell: &dyn PowerShell, title: &Value, body: &Value, toast: &Toast) -> Py<bool> {
-    if !powershell.available() {
+/// Document errors propagate. Delivery failures, including timeout, are best effort.
+pub fn show(sink: &dyn ToastSink, title: &Value, body: &Value, toast: &Toast) -> Py<bool> {
+    if !sink.available() {
         return Ok(false);
     }
     let silent = matches!(toast.silent, Value::Bool(true));
@@ -234,19 +218,16 @@ pub fn show(powershell: &dyn PowerShell, title: &Value, body: &Value, toast: &To
         ..toast.clone()
     };
     let xml = toast_xml(title, body, &shaped)?;
-    let mut values: Vec<(&str, &str)> = vec![("XML", xml.as_str()), ("AUMID", aumid())];
-    if silent {
-        values.push(("SILENT", "1"));
+    // Keep the old argument limits even though the document no longer travels in the environment.
+    if xml.contains('\0') || xml.chars().count() > car_platform::pwsh::MAX_VALUE {
+        return Ok(false);
     }
-    Ok(matches!(
-        powershell.run(SCRIPT, &values, Duration::from_secs(TIMEOUT_SECONDS)),
-        Ok(0)
-    ))
+    Ok(sink.show(&xml, aumid(), silent, Duration::from_secs(TIMEOUT_SECONDS)))
 }
 
 /// `show_content(content, silent=...)`: raise the toast one of the `*_content` functions describes. A content with
 /// no title or body is a KeyError.
-pub fn show_content(powershell: &dyn PowerShell, content: &Map, silent: bool) -> Py<bool> {
+pub fn show_content(sink: &dyn ToastSink, content: &Map, silent: bool) -> Py<bool> {
     let mut toast = Toast::default();
     for (name, slot) in [
         ("button", &mut toast.button),
@@ -266,7 +247,7 @@ pub fn show_content(powershell: &dyn PowerShell, content: &Map, silent: bool) ->
     }
     let title = content.get("title").ok_or("KeyError")?;
     let body = content.get("body").ok_or("KeyError")?;
-    show(powershell, title, body, &toast)
+    show(sink, title, body, &toast)
 }
 
 // ------------------------------------------------------------------------- the lines

@@ -30,6 +30,8 @@ fn a_toast_script_is_refused_and_recorded_and_any_other_script_runs() {
     let _ = std::fs::remove_file(&record);
     let starter = Recording::default();
     let wait = Duration::from_secs(1);
+    // SAFETY: this executable has one test and the only starter is a recorder.
+    unsafe { std::env::remove_var(NO_REAL_TOAST) };
     // Without the variable both reach the starter (nothing is started: the stand-in records).
     if pwsh::executable().is_some() {
         assert_eq!(pwsh::run(&starter, &toast, &[], wait).ok(), Some(0));
@@ -63,5 +65,10 @@ fn a_toast_script_is_refused_and_recorded_and_any_other_script_runs() {
     unsafe { std::env::set_var(NO_REAL_TOAST, "1") };
     assert!(pwsh::run(&starter, &toast, &[], wait).is_err());
     assert_eq!(std::fs::read_to_string(&record).unwrap().lines().count(), 2);
+    // Both the legacy script and native attempts are refused even if the file cannot be opened.
+    // SAFETY: still single-threaded. Set this before starting the native worker.
+    unsafe { std::env::set_var(NO_REAL_TOAST, record.parent().unwrap()) };
+    use car_platform::toast::{Native, ToastSink};
+    assert!(!Native.show("<toast/>", car_platform::startup::AUMID, false, wait));
     let _ = std::fs::remove_file(&record);
 }
