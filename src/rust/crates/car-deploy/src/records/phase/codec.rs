@@ -31,6 +31,7 @@ fn operation(op: Operation) -> &'static str {
 fn release(value: &Option<Release>) -> String {
     match value {
         None => "-".into(),
+        Some(v) if v.version.is_empty() => format!("{} ?", v.edition),
         Some(v) => format!("{} {}", v.edition, v.version),
     }
 }
@@ -137,7 +138,10 @@ impl<'a> Fields<'a> {
         };
         Ok(Some(Release {
             edition,
-            version: self.word()?.into(),
+            version: match self.word()? {
+                "?" => String::new(),
+                word => word.into(),
+            },
         }))
     }
     fn operation(&mut self) -> Result<Operation> {

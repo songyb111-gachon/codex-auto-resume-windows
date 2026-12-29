@@ -90,6 +90,9 @@ impl<'a> Watch<'a> {
     pub fn was_running(&self) -> bool {
         self.was_running
     }
+    pub(crate) fn stop_needed(&self) -> bool {
+        self.seen.any()
+    }
     pub fn stop(self, engine: &mut dyn Engine, out: &mut dyn Output) -> Answer<Handover<'a>> {
         let site = self.site;
         let mut finishing = false;

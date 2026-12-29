@@ -1,0 +1,331 @@
+use super::*;
+use crate::output::{Progress, Step};
+use crate::records::backup::{Aside, Item, Purpose, SETTINGS_BACKUP};
+use crate::records::journal::Tree;
+use car_platform::deployment::Evidence;
+use std::io;
+
+#[derive(Default)]
+pub(super) struct Originals {
+    // Only the two journal trees and the two root files may be moved.
+    moved: Vec<(String, Evidence)>,
+    roots: Vec<(RootFile, Option<Evidence>)>,
+    installed: Vec<(&'static str, Evidence)>,
+    settings: Option<Evidence>,
+}
+
+impl From<io::Error> for Stop {
+    fn from(error: io::Error) -> Self {
+        home::unreadable(error).into()
+    }
+}
+
+impl Run<'_> {
+    // The journal gate ran on entry. Preserve any name selected by this
+    // transaction and never sweep an only remaining copy.
+    pub(super) fn sweep(&self, directories: bool) -> Result<()> {
+        if directories && self.store.journal()?.is_some() {
+            return Err(Fault::Damaged.into());
+        }
+        if directories
+            && (self.intent().inventory.asides.is_empty()
+                || version(self.home).is_none()
+                || home::payload(self.home) != Ok(true))
+        {
+            return Ok(());
+        }
+        for aside in &self.intent().inventory.asides {
+            let Some(item) = aside.stale(self.intent().stamp) else {
+                continue;
+            };
+            if matches!(item, Item::Tree(_)) != directories {
+                continue;
+            }
+            let name = aside.name();
+            let path = Path::new(&name);
+            let Ok(current) = self.home.evidence(Path::new(item.name())) else {
+                continue;
+            };
+            let Ok(saved) = self.home.evidence(path) else {
+                continue;
+            };
+            if current.directory() != directories || saved.directory() != directories {
+                continue;
+            }
+            if directories {
+                let _ = self.retire_tree(path, &saved);
+            } else {
+                let _ = self.home.retire_member(path, &saved);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn originals(&mut self, plan: Option<&Journal>) -> Result<()> {
+        for file in [RootFile::Dashboard, RootFile::Icon, RootFile::Uninstaller] {
+            let path = Path::new(file.name());
+            let original = self.intent().inventory.original(file);
+            let proof = original.map(|_| self.home.evidence(path)).transpose()?;
+            match &proof {
+                Some(Evidence::File { size, .. }) if Some(*size) == original => {}
+                None if self.home.inspect(path)?.is_none() => {}
+                _ => return Err(Unreadable::Changed.into()),
+            }
+            self.originals.roots.push((file, proof));
+        }
+        // Prove all names before the first move, including absent originals.
+        for tree in [Tree::App, Tree::Runtime] {
+            let path = Path::new(tree.name());
+            if let Some(plan) = plan
+                && plan.trees().contains(&tree)
+            {
+                let name = plan.aside(tree);
+                let proof = self.home.evidence(path)?;
+                if !proof.directory() || self.home.inspect(Path::new(&name))?.is_some() {
+                    return Err(Unreadable::Changed.into());
+                }
+                self.originals.moved.push((name, proof));
+            } else if self.home.inspect(path)?.is_some() {
+                return Err(Unreadable::Changed.into());
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn move_trees(&self, plan: &Journal) -> Result<()> {
+        if self.originals.moved.len() != plan.trees().len() {
+            return Err(Fault::Damaged.into());
+        }
+        for (tree, (aside, proof)) in plan.trees().iter().zip(&self.originals.moved) {
+            if plan.aside(*tree) != *aside {
+                return Err(Fault::Damaged.into());
+            }
+            self.home
+                .move_sibling(Path::new(tree.name()), Path::new(aside), proof)?;
+            #[cfg(test)]
+            crate::points::at("moved", tree.name())?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn copy_trees(&mut self, out: &mut dyn Output) -> Result<()> {
+        let mut trees = Vec::new();
+        let mut total = 0;
+        for tree in [Tree::App, Tree::Runtime] {
+            let path = Path::new(tree.name());
+            let to = self.home.create_folder(path)?;
+            #[cfg(test)]
+            crate::points::at("folder", tree.name())?;
+            if tree == Tree::App {
+                self.home.write(records::TAG, &[], false)?;
+            }
+            let from = self.archive.child_folder(path)?;
+            let members = from.members()?;
+            total += members
+                .iter()
+                .filter(|(_, entry)| !entry.directory())
+                .count() as i32;
+            trees.push((from, to, members));
+        }
+        for (from, to, members) in &trees {
+            for (path, proof) in members.iter().filter(|(_, p)| p.directory()) {
+                from.check_entry(path, proof)?;
+                to.create_folder(path)?;
+                #[cfg(test)]
+                crate::points::at("directory", &path.to_string_lossy())?;
+                from.check_entry(path, proof)?;
+            }
+        }
+        let mut progress = Progress::default();
+        let mut copied = 0;
+        for (from, to, members) in &trees {
+            for (path, proof) in members.iter().filter(|(_, p)| !p.directory()) {
+                #[cfg(test)]
+                crate::points::at("copy", &path.to_string_lossy())?;
+                to.copy_member(from, path, proof, None)?;
+                #[cfg(test)]
+                crate::points::at("file", &path.to_string_lossy())?;
+                copied += 1;
+                if let Some(m) =
+                    progress.count(self.request.display().progress, Step::Files, copied, total)
+                {
+                    say(out, m);
+                }
+            }
+        }
+        #[cfg(test)]
+        crate::points::at("copied", "")?;
+        if let Some(path) = home::missing_watcher(self.home)? {
+            lines(
+                out,
+                [
+                    M::Incomplete(leaf(path), Detail("it was copied into place")),
+                    M::Unsigned,
+                    M::SigningLink,
+                ]
+                .map(M::line),
+            );
+            let reason = M::IncompleteCopy(Location(path)).line();
+            return Err(self.copy_error(out, &reason.text));
+        }
+        for name in [home::REQUIRED[1], home::REQUIRED[2], CORE] {
+            if !matches!(self.home.inspect(Path::new(name))?, Some(Kind::File(1..))) {
+                return Err(self.copy_error(out, &M::Payload(Location(name)).line().text));
+            }
+        }
+        if self.home.inspect(Path::new(r"app\src\codex_auto_resume"))? != Some(Kind::Directory) {
+            return Err(self.copy_error(out, &M::MissingPackage.line().text));
+        }
+        if version(self.home).as_ref() != Some(&self.target.version)
+            || edition(self.home)? != self.target.edition
+        {
+            return Err(Unreadable::Changed.into());
+        }
+        for name in home::REQUIRED[..4].iter().chain(home::WATCHER.iter()) {
+            let proof = self.home.evidence(Path::new(name))?;
+            self.originals.installed.push((name, proof));
+        }
+        Ok(())
+    }
+
+    /// Keep the system fault for recovery. Report the same failure boundary
+    /// as the script without claiming that a rollback has already happened.
+    pub(super) fn report_fault(&self, fault: Fault, out: &mut dyn Output) {
+        if self.recovery() == Recovery::UndoCopy {
+            let cause = match fault {
+                Fault::Unreadable(Unreadable::System(code)) if code != 0 => {
+                    Some(io::Error::from_raw_os_error(code))
+                }
+                Fault::Unreadable(Unreadable::Denied) => {
+                    Some(io::Error::from(io::ErrorKind::PermissionDenied))
+                }
+                _ => None,
+            };
+            if let Some(error) = cause {
+                self.copy_error(out, &error.to_string());
+                return;
+            }
+        }
+        say(out, M::RetrySetup);
+    }
+
+    fn copy_error(&self, out: &mut dyn Output, reason: &str) -> Stop {
+        say(out, M::ReplaceError(Detail(reason)));
+        if !self.upgrade() {
+            return failed(out, F::CopyFirst);
+        }
+        say(out, M::RetryInstaller);
+        Stop {
+            code: 1,
+            recovery: Some(Recovery::UndoCopy),
+            fault: None,
+        }
+    }
+
+    pub(super) fn confirm_files(&self) -> Result<()> {
+        for (name, proof) in &self.originals.installed {
+            self.home.check_entry(Path::new(name), proof)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn confirm_root(&self, file: RootFile) -> Result<Option<Evidence>> {
+        let path = Path::new(file.name());
+        let (_, expected) = self
+            .originals
+            .roots
+            .iter()
+            .find(|(key, _)| *key == file)
+            .ok_or(Fault::Damaged)?;
+        if let Some(proof) = expected {
+            self.home.check_entry(path, proof)?;
+        } else if self.home.inspect(path)?.is_some() {
+            return Err(Unreadable::Changed.into());
+        }
+        Ok(expected.clone())
+    }
+
+    pub(super) fn replace_root(&mut self, file: RootFile, out: &mut dyn Output) -> Result<()> {
+        let path = Path::new(file.name());
+        let source = self.archive.evidence(path)?;
+        let old = self.confirm_root(file)?;
+        let copy = |original| self.home.copy_member(self.archive, path, &source, original);
+        let replaced = match copy(old.as_ref()) {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) && old.is_some() => {
+                let aside =
+                    Aside::new(Item::File(file), self.intent().stamp, Purpose::Original)?.name();
+                let original = old.clone().ok_or(Fault::Damaged)?;
+                self.home.move_sibling(path, Path::new(&aside), &original)?;
+                #[cfg(test)]
+                crate::points::at("moved", file.name())?;
+                self.originals.moved.push((aside, original));
+                copy(None)
+            }
+            answer => answer,
+        };
+        let proof = replaced.map_err(|e| {
+            failed(
+                out,
+                F::RootReplacement(Name(file.name()), Detail(&e.to_string())),
+            )
+        })?;
+        self.originals.installed.push((file.name(), proof));
+        #[cfg(test)]
+        crate::points::at("replaced", file.name())?;
+        Ok(())
+    }
+
+    pub(super) fn remember_settings(&mut self) -> Result<()> {
+        if self.record.progress.migration.settings {
+            self.originals.settings = Some(self.home.evidence(Path::new(SETTINGS_BACKUP))?);
+        }
+        Ok(())
+    }
+
+    pub(super) fn retire_tree(&self, name: &Path, expected: &Evidence) -> io::Result<()> {
+        let tree = self.home.child_folder(name)?;
+        self.home.check_entry(name, expected)?;
+        for (path, proof) in tree.members()?.into_iter().rev() {
+            tree.retire_member(&path, &proof)?;
+            #[cfg(test)]
+            crate::points::at("retired member", &path.to_string_lossy()).unwrap();
+        }
+        drop(tree);
+        self.home.retire_member(name, expected)?;
+        #[cfg(test)]
+        crate::points::at("retired tree", &name.to_string_lossy()).unwrap();
+        Ok(())
+    }
+
+    pub(super) fn cleanup(&self, out: &mut dyn Output) -> Result<()> {
+        self.confirm_files()?;
+        self.store.retire_journal()?;
+        let mut busy = false;
+        for (name, proof) in &self.originals.moved {
+            let path = Path::new(name);
+            if proof.directory() {
+                busy |= self.retire_tree(path, proof).is_err();
+                #[cfg(test)]
+                crate::points::at("swept", name)?;
+            } else if self.home.check_entry(path, proof).is_ok() {
+                let _ = self.home.retire(path);
+            }
+        }
+        if self.restore() {
+            for (file, proof) in &self.originals.roots {
+                if proof.is_none() || (*file == RootFile::Uninstaller && self.uninstaller.is_none())
+                {
+                    continue;
+                }
+                Records::retire(self.home, &file.backup())?;
+            }
+            if let Some(proof) = &self.originals.settings {
+                self.retire_tree(Path::new(SETTINGS_BACKUP), proof)?;
+            }
+        }
+        if self.legacy {
+            say(out, if busy { M::RuntimeBusy } else { M::RuntimeGone });
+        }
+        Ok(())
+    }
+}

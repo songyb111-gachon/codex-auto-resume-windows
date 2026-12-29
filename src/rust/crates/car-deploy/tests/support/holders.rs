@@ -32,8 +32,11 @@ impl Catalog for Changing<'_> {
 fn removal_wait_matches_the_script() {
     let tmp = Scratch::new();
     tmp.put(CONFIG, "");
+    // The script and catalog must receive the same spelling, even with an 8.3 TEMP.
+    let root = car_platform::paths::try_realpath(tmp.0.to_str().unwrap()).unwrap();
+    tmp.put("image-root.txt", root);
     let answer=tmp.script(r#"
-$OwnedHome=$InstallHome=$PSScriptRoot
+$OwnedHome=$InstallHome=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'image-root.txt'))
 $AppDir=Join-Path $OwnedHome app
 $RunDir=Join-Path $OwnedHome runtime
 $ChosenRuntimes=Join-Path $OwnedHome runtimes
