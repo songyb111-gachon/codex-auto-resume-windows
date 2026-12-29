@@ -2,7 +2,7 @@
 //! edition's plug adds to the icon's snapshot, then the announce the engine is given, or a card's own Don't resume. The
 //! rule itself is car-surface's (`click_destination`, `with_open_codex`); until now the watcher handed it `false`.
 //!
-//! The presence probes, the toast's PowerShell and the openers are the test's: nothing is shown and nothing is started.
+//! The presence probes, the toast sink and the openers are the test's: nothing is shown and nothing is started.
 
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -12,7 +12,7 @@ use car_machine::json::{Map, Value, from_str};
 use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
 use car_store::records::Register;
 use car_store::session::Store;
-use car_surface::seam::{NotRun, PowerShell};
+use car_surface::seam::ToastSink;
 use car_watcher::app::{App, EngineMaker, Start};
 use car_watcher::events::Events;
 use car_watcher::join::{Announce, Bound};
@@ -53,13 +53,13 @@ impl EngineMaker for Keeps {
     }
 }
 
-struct NoPowerShell;
+struct NoToast;
 
-impl PowerShell for NoPowerShell {
+impl ToastSink for NoToast {
     fn available(&self) -> bool {
         false
     }
-    fn run(&self, _: &str, _: &[(&str, &str)], _: Duration) -> Result<i32, NotRun> {
+    fn show(&self, _: &str, _: &str, _: bool, _: Duration) -> bool {
         panic!("a card is shown here, never a toast")
     }
 }
@@ -218,7 +218,7 @@ fn a_click_goes_where_the_edition_and_the_person_say() {
                     "screen_reader": false, "remote_session": false, "session_locked": false}"#,
             ))
         }),
-        powershell: Arc::new(NoPowerShell),
+        sink: Arc::new(NoToast),
         clock: None,
     }));
     // The standard edition, whatever the settings hold.

@@ -61,6 +61,7 @@ car-machine = { path = "../car-machine" }
 windows = { version = "0.62", features = [
     "ApplicationModel",
     "Data_Xml_Dom",
+    "UI_Notifications",
     "Management_Deployment",
     "Win32_Foundation",
     "Win32_Globalization",

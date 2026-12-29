@@ -541,8 +541,8 @@ impl Outside for SystemOutside {
             car_words::l10n::current(&|name| host.environ(name), &|| host.windows_languages());
         let speech = car_surface::speech::Speech::new(locale, &car_platform::localclock::Crt);
         if let Some(content) = crate::uris::failure(&speech, uri) {
-            let shell = car_surface::seam::SystemPowerShell::system();
-            let _ = car_surface::notify::show_content(&shell, &content, false);
+            let _ =
+                car_surface::notify::show_content(&car_platform::toast::Native, &content, false);
         }
     }
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {

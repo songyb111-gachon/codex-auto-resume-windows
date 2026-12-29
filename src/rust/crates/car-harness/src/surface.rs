@@ -2,7 +2,7 @@
 //! case, `{"ok": value}` or `{"error": "ExceptionName"}`, as tests/rustdiff/surface.py's reference side writes them.
 //!
 //! The stand-ins are the ones that file describes, written here a second time: PowerShell and explorer.exe record what
-//! would have been started (car-platform's own `pwsh::run` builds the request, a recording `Starter` takes it), the
+//! would have been started (the harness rebuilds the old command, a recording `Starter` takes it), the
 //! presence answers and the card host's wakes are the case's, Windows' preferred languages are `["en-US"]`, and the
 //! clock is car-platform's `Crt`. Nothing here starts a process, raises a notification or shows a window.
 
@@ -24,8 +24,7 @@ use car_surface::popup::model::{self, Ctx, PopupModel};
 use car_surface::popup::{placement, words};
 use car_surface::py::{self, object, str_of, text_of};
 use car_surface::seam::{
-    CardControl, Launch, NotRun, PopupControl, PowerShell, Raised, StoredSettings,
-    SystemPowerShell, TrayStore, TraySurface,
+    CardControl, Launch, PopupControl, Raised, StoredSettings, TrayStore, TraySurface,
 };
 use car_surface::speech::Speech;
 use car_surface::tray::stored::{Languages, Stored};
@@ -174,7 +173,7 @@ fn answer(spec: &Value) -> Result<Value, Raised> {
 }
 
 // ------------------------------------------------------------------ the recorders
-struct Recorder {
+pub(crate) struct Recorder {
     calls: RefCell<Vec<Value>>,
     outcome: Value,
 }
@@ -261,22 +260,6 @@ impl Launch for Recorder {
             return Err("OSError");
         }
         Ok(())
-    }
-}
-
-/// PowerShell present (the real `pwsh::executable`) or not.
-struct Shell<'a> {
-    inner: SystemPowerShell<'a>,
-    available: bool,
-}
-
-impl PowerShell for Shell<'_> {
-    fn available(&self) -> bool {
-        self.available && self.inner.available()
-    }
-
-    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun> {
-        self.inner.run(script, values, timeout)
     }
 }
 
@@ -476,8 +459,8 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "notify.show" => {
             let recorder = Recorder::new(v(4));
-            let shell = Shell {
-                inner: SystemPowerShell { starter: &recorder },
+            let shell = crate::toast::Shell {
+                inner: &recorder,
                 available: pyval::truthy(v(3)),
             };
             let result = notify::show(&shell, v(0), v(1), &toast_of(v(2)));
@@ -485,8 +468,8 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "notify.show_content" => {
             let recorder = Recorder::new(v(3));
-            let shell = Shell {
-                inner: SystemPowerShell { starter: &recorder },
+            let shell = crate::toast::Shell {
+                inner: &recorder,
                 available: pyval::truthy(v(2)),
             };
             let result = notify::show_content(&shell, &map_of(v(0)), pyval::truthy(v(1)));
@@ -501,7 +484,7 @@ fn notify_case(name: &str, a: &Args) -> Option<Py<Value>> {
                 Value::Object(map)
             };
             return Some(Ok(Value::Array(vec![
-                Value::from(notify::SCRIPT),
+                Value::from(crate::toast::SCRIPT),
                 Value::from(notify::MAX_TOAST_ACTIONS as i64),
                 Value::from(notify::MAX_TOAST_LINES as i64),
                 Value::from(notify::NEEDS_YOU_SOUND),

@@ -13,22 +13,22 @@ use car_machine::localclock::LocalClock;
 use car_store::Store;
 use car_surface::notice_inbox::Inbox;
 use car_surface::notifier::Notice;
-use car_surface::seam::{PowerShell, Raised};
+use car_surface::seam::{Raised, ToastSink};
 
 use crate::app::Probe;
 use crate::events::Events;
 use crate::fail::{Fault, Res};
 use crate::toasts::Toasts;
 
-/// A test's stand-ins for this PC's presence probes and its toast's PowerShell (seat ui6: car-harness's `app.announce`
+/// A test's stand-ins for this PC's presence probes and its toast sink (seat ui6: car-harness's `app.announce`
 /// only). The product never installs one: with none, `presence` and every toast are this PC's own.
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct StandIn {
     /// `notifier._presence()` as the test has it.
     pub presence: Arc<dyn Fn() -> Result<Value, Raised> + Send + Sync>,
-    /// `pwsh.executable()` and `pwsh.run` as the test has them.
-    pub powershell: Arc<dyn PowerShell + Send + Sync>,
+    /// The test's toast recorder.
+    pub sink: Arc<dyn ToastSink + Send + Sync>,
     /// `notify._local_time` as the test has it (it patches it), where it differs from this PC's clock.
     pub clock: Option<Arc<dyn LocalClock + Send + Sync>>,
 }
@@ -73,13 +73,12 @@ pub fn presence() -> Result<Value, Raised> {
     Ok(Value::Object(map))
 }
 
-/// `notify.show_content(content, silent)` through this PC's PowerShell.
+/// `notify.show_content(content, silent)` through the native sink.
 fn show(content: &Map, silent: bool) -> car_machine::pyval::Py<bool> {
     if let Some(seam) = standing() {
-        return car_surface::notify::show_content(seam.powershell.as_ref(), content, silent);
+        return car_surface::notify::show_content(seam.sink.as_ref(), content, silent);
     }
-    let shell = car_surface::seam::SystemPowerShell::system();
-    car_surface::notify::show_content(&shell, content, silent)
+    car_surface::notify::show_content(&car_platform::toast::Native, content, silent)
 }
 
 /// `settings.get(CARD_SETTING, True) is True`.
@@ -98,7 +97,7 @@ pub fn deliver(notice: &Notice, inbox: Option<&Inbox<Notice>>, setting: &Value) 
     Ok(shown)
 }
 
-/// `notifier.complete(notice, shown)`: the silent history copy, or today's toast. Runs PowerShell.
+/// `notifier.complete(notice, shown)`: the silent history copy, or today's toast.
 pub fn complete(notice: &Notice, shown: &Value) -> bool {
     car_surface::notifier::complete(notice, shown, &show).unwrap_or(false)
 }
@@ -449,17 +448,9 @@ fn grace_cannot_depend_on_an_unacknowledged_card() {
 #[test]
 fn a_suppressed_warning_cannot_authorize_power() {
     struct Accepted;
-    impl PowerShell for Accepted {
-        fn available(&self) -> bool {
+    impl ToastSink for Accepted {
+        fn show(&self, _: &str, _: &str, _: bool, _: std::time::Duration) -> bool {
             true
-        }
-        fn run(
-            &self,
-            _: &str,
-            _: &[(&str, &str)],
-            _: std::time::Duration,
-        ) -> Result<i32, car_surface::seam::NotRun> {
-            Ok(0)
         }
     }
     let route = Route {
@@ -485,7 +476,7 @@ fn a_suppressed_warning_cannot_authorize_power() {
                     ("session_locked".into(), Value::Bool(false)),
                 ])))
             }),
-            powershell: Arc::new(Accepted),
+            sink: Arc::new(Accepted),
             clock: None,
         }));
         let accepted = route.watcher_notice(crate::afterwork::GRACE, &detail, false);

@@ -35,6 +35,7 @@ pub mod registry;
 pub mod store;
 pub mod storeledger;
 pub mod surface;
+mod toast;
 pub mod watcher;
 pub mod watcherapp;
 pub mod workers;

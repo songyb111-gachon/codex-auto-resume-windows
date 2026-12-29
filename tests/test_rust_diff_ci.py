@@ -266,6 +266,7 @@ class GuardsTests(unittest.TestCase):
                 self.assertIn(family, run.families())
                 self.assertIn(cls, defined(family))
                 self.assertTrue(guards)
+                self.assertNotIn("CAR_NO_REAL_TOAST", guards)
                 self.assertLessEqual(set(guards), set(FLAG_GUARDS + PATH_GUARDS) - {"CAR_NO_REAL_ENGINE",
                                                                                      "CAR_NO_POWER_ACTION"})
         self.assertEqual(set(run.UNGUARDED["diffs_advmw.MwLiveTests"]), {"CAR_NO_REAL_LAUNCH"})

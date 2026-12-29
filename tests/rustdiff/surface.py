@@ -7,7 +7,7 @@ use, written once here and once in src/rust/crates/car-harness/src/surface.rs, s
 
 * No toast, no window, no registration: `notify.show`'s PowerShell is a recorder of the argv, the argument
   variables, the creation flags, the streams and the timeout it would have been given (`pwsh.subprocess` replaced;
-  Rust: a recording `Starter` under car-platform's own `pwsh::run`); `open_in_codex`'s explorer.exe is a recorder
+  Rust: a recording `ToastSink` reconstructs the old command); `open_in_codex`'s explorer.exe is a recorder
   (`codex_link.subprocess` replaced; Rust: a recording `Launch`); the presence probes are the case's answers; the
   card host's wake is the case's script; nothing reaches `notice_presence.snapshot`.
 * The language is the case's (`l10n.set_preference(locale)`; Rust: `Speech { locale }`), and Windows' preferred

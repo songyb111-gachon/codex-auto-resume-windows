@@ -720,8 +720,7 @@ POWERSHELL_BUILDER = "car-platform pwsh.rs argv"
 POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
 POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
 POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
-PWSH_RUN_CALLS = {"car-surface seam.rs SystemPowerShell::run",
-                  "car-adv capabilities/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
+PWSH_RUN_CALLS = {"car-adv capabilities/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
 
 
 def f6_findings(tree: Tree) -> list[str]:

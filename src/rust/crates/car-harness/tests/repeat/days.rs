@@ -239,20 +239,11 @@ impl PowerPort for Power {
     }
 }
 
-/// The notice's PowerShell, which shows nothing.
-struct NoShell;
+struct NoToast;
 
-impl car_surface::seam::PowerShell for NoShell {
-    fn available(&self) -> bool {
+impl car_surface::seam::ToastSink for NoToast {
+    fn show(&self, _: &str, _: &str, _: bool, _: Duration) -> bool {
         true
-    }
-    fn run(
-        &self,
-        _script: &str,
-        _values: &[(&str, &str)],
-        _timeout: Duration,
-    ) -> Result<i32, car_surface::seam::NotRun> {
-        Ok(0)
     }
 }
 
@@ -272,7 +263,7 @@ fn no_toast() {
     let answers = Value::Object(answers);
     car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
         presence: Arc::new(move || Ok(answers.clone())),
-        powershell: Arc::new(NoShell),
+        sink: Arc::new(NoToast),
         clock: None,
     }));
 }

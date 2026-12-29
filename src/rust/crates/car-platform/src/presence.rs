@@ -108,7 +108,7 @@ pub fn notification_state() -> Option<i32> {
 }
 
 /// One WinRT read on this thread (`_WinRT`): COM up for it where this brought it up, down again after.
-fn with_winrt<T>(read: impl FnOnce() -> Option<T>) -> Option<T> {
+pub(crate) fn with_winrt<T>(read: impl FnOnce() -> Option<T>) -> Option<T> {
     // SAFETY: RoInitialize on the calling thread, balanced at the end only where it succeeded, after every interface
     // of the read was released (the read owns them all and returns none).
     unsafe {

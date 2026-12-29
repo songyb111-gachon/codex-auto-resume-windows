@@ -78,7 +78,7 @@ impl Watcher {
                 answer(true)
             }
             Act::NoticeComplete(fields) => {
-                // `notifier.complete(notice, shown is True)`; the host posts it on a worker thread (PowerShell runs).
+                // `notifier.complete(notice, shown is True)`; the host posts it on a worker thread.
                 let id = fields.get("id").cloned().unwrap_or(Value::Null);
                 match self.events.take_posted(&id) {
                     Some(notice) => {
