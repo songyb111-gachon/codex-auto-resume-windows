@@ -1,25 +1,25 @@
 use std::borrow::Cow;
 use std::fmt;
 
-// Generate both directions from the same spellings. Each group shares a class suffix.
+// One list for both directions. Every outside name stands whole, so a search for it finds this place.
 macro_rules! fault_classes {
-    ($($suffix:literal { $($kind:ident => $stem:literal,)* })*) => {
+    ($($kind:ident => $class:literal,)*) => {
         /// A shared failure whose public class has a single established spelling.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum FaultKind {
-            $($($kind,)*)*
+            $($kind,)*
         }
 
         impl FaultKind {
             pub const fn class(self) -> &'static str {
                 match self {
-                    $($(Self::$kind => concat!($stem, $suffix),)*)*
+                    $(Self::$kind => $class,)*
                 }
             }
 
             pub fn from_class(class: &str) -> Option<Self> {
                 match class {
-                    $($(concat!($stem, $suffix) => Some(Self::$kind),)*)*
+                    $($class => Some(Self::$kind),)*
                     _ => None,
                 }
             }
@@ -28,39 +28,35 @@ macro_rules! fault_classes {
 }
 
 fault_classes! {
-    "Error" {
-        MissingField => "Key",
-        MissingAttribute => "Attribute",
-        WrongKind => "Type",
-        InvalidValue => "Value",
-        OutOfBounds => "Index",
-        NumberOverflow => "Overflow",
-        NestingLimit => "Recursion",
-        Encoding => "UnicodeEncode",
-        Decoding => "UnicodeDecode",
-        InvalidJson => "JSONDecode",
-        Io => "OS",
-        PermissionDenied => "Permission",
-        FileNotFound => "FileNotFound",
-        Database => "Database",
-        DatabaseOperation => "Operational",
-        Runtime => "Runtime",
-        Store => "Store",
-        State => "State",
-        Adapter => "Adapter",
-        Configuration => "Config",
-        Settings => "Settings",
-        Control => "Control",
-    }
-    "" {
-        UpgradePending => "UpgradePending",
-        RecordSchemaMismatch => "RecordSchemaMismatch",
-        NewerState => "StateFromNewerVersion",
-        EngineNotJoined => "EngineNotJoined",
-        Unreadable => "Unreadable",
-        Unavailable => "Unavailable",
-        UnexpectedPanic => "Exception",
-    }
+    MissingField => "KeyError",
+    MissingAttribute => "AttributeError",
+    WrongKind => "TypeError",
+    InvalidValue => "ValueError",
+    OutOfBounds => "IndexError",
+    NumberOverflow => "OverflowError",
+    NestingLimit => "RecursionError",
+    Encoding => "UnicodeEncodeError",
+    Decoding => "UnicodeDecodeError",
+    InvalidJson => "JSONDecodeError",
+    Io => "OSError",
+    PermissionDenied => "PermissionError",
+    FileNotFound => "FileNotFoundError",
+    Database => "DatabaseError",
+    DatabaseOperation => "OperationalError",
+    Runtime => "RuntimeError",
+    Store => "StoreError",
+    State => "StateError",
+    Adapter => "AdapterError",
+    Configuration => "ConfigError",
+    Settings => "SettingsError",
+    Control => "ControlError",
+    UpgradePending => "UpgradePending",
+    RecordSchemaMismatch => "RecordSchemaMismatch",
+    NewerState => "StateFromNewerVersion",
+    EngineNotJoined => "EngineNotJoined",
+    Unreadable => "Unreadable",
+    Unavailable => "Unavailable",
+    UnexpectedPanic => "Exception",
 }
 
 /// Only an unrecognized name retains the caller's original storage.
