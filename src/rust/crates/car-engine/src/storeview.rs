@@ -4,10 +4,50 @@
 //! reads nothing through it. Each read is the store's own, made when it is used, on this engine's own home alone
 //! (`records_in` and `claimed_on_thread` with its home key), and `last_usage` is the engine's own last usage reading.
 
+use car_machine::domain::record::{Record, RecordRef};
 use car_machine::json::Value;
 use car_policy::plug::{ReadFailed, View};
 
-use crate::seam::{RecordFacts, Store};
+use crate::seam::{RecordFacts, Row, Session, SessionSettings, Store};
+
+impl<R> RecordFacts<R> {
+    pub fn map<T>(self, f: impl FnOnce(R) -> T) -> RecordFacts<T> {
+        RecordFacts {
+            record: self.record.map(f),
+            thread_enabled: self.thread_enabled,
+        }
+    }
+}
+
+/// A detection keeps every original column until registration checks it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Detection(Record);
+
+impl Detection {
+    pub fn from_row(row: Row) -> Self {
+        Self(Record::from_row(row))
+    }
+    pub fn as_ref(&self) -> RecordRef<'_> {
+        self.0.as_ref()
+    }
+    pub fn as_value(&self) -> &Value {
+        self.0.as_value()
+    }
+    pub fn into_row(self) -> Row {
+        self.0.into_row()
+    }
+}
+
+impl From<Session> for SessionSettings {
+    fn from(session: Session) -> Self {
+        Self::from_row(Row::from([
+            ("enabled".into(), session.enabled.into()),
+            ("armed_at".into(), session.armed_at),
+            ("poll_seconds".into(), session.poll_seconds),
+            ("observe_only".into(), session.observe_only.into()),
+        ]))
+    }
+}
 
 /// Consent and the existing record for this admission alone. A snapshot failure
 /// has no error class of its own here. Replay the ordinary reads in order,
@@ -17,8 +57,8 @@ pub(crate) fn admission(
     key: &str,
     thread: &str,
 ) -> car_machine::pyval::Py<RecordFacts> {
-    if let Some(Ok(facts)) = store.record_facts(key, thread) {
-        return Ok(facts);
+    if let Some(Ok(facts)) = store.try_record_facts(key, thread) {
+        return Ok(facts.map(Record::into_row));
     }
     let thread_enabled = store.thread_enabled(thread)?;
     let record = if thread_enabled {
@@ -119,10 +159,10 @@ impl View for StoreView<'_> {
 
     fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
         let home = self.home_key;
-        Ok(read(self.store.claimed_on_thread(thread_id))?
+        Ok(self.store.try_claimed_on_thread(thread_id).map_err(|fault| ReadFailed(fault.class()))?
             .into_iter()
-            .filter(|row| matches!(row.get("home_key"), Some(Value::Str(key)) if key.as_str() == Some(home)))
-            .map(Value::Object)
+            .filter(|row| matches!(row.field("home_key"), Value::Str(key) if key.as_str() == Some(home)))
+            .map(|row| Value::Object(row.into_row()))
             .collect())
     }
 

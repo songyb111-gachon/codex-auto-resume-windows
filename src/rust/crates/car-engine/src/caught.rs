@@ -11,17 +11,22 @@ use car_machine::domain::{
     newtypes::{HomeKey, InterruptionId},
     record::{Record, RecordRef},
     states::RecordState,
+    usage::UsageRequests,
 };
-use car_machine::json::{Map, Str, Value};
-use car_machine::lax::Fault;
+use car_machine::json::{
+    Map, Str,
+    Value::{self, Null},
+};
+use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
 use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, TurnRow};
 
 use crate::seam::{
-    Backend, Claim, Claimed, Correlate, LaunchGuard, OnceWords, Projections, RecordFacts, Register,
-    Row, Session, Source, Store, Withdrawn,
+    Backend, Claim, ClaimDecision, Claimed, Consent, Correlate, Detection, GuardBody, GuardReply,
+    LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session, Source, Store,
+    Withdrawn,
 };
 
 /// A seam whose panics are its exceptions.
@@ -90,7 +95,111 @@ impl car_scheduler::Store for Caught<dyn Store> {
     }
 }
 
+/// A legacy check can return only a class. Keep its complete fault if the
+/// guard propagates it. A different failure of the guard still takes priority.
+pub fn with_check(
+    held: &mut dyn FnMut() -> Result<bool, Fault>,
+    guard: impl FnOnce(&mut dyn FnMut() -> Result<bool, &'static str>) -> GuardReply,
+) -> GuardReply {
+    let mut failure = None;
+    let answer = guard(&mut || {
+        held().map_err(|fault| {
+            let class = fault.class();
+            failure = Some(fault);
+            class
+        })
+    });
+    match (answer, failure) {
+        (Err(error), Some(original))
+            if error.class() == original.class() && error.message().is_empty() =>
+        {
+            Err(original)
+        }
+        (answer, _) => answer,
+    }
+}
+
+// The signatures shared by the compatibility defaults and the panic boundary.
+macro_rules! scalar_defaults {
+    ($($old:ident, $typed:ident($($arg:ident: $ty:ty),*) -> $out:ty;)+) => {$(
+        fn $typed(&self, $($arg:$ty),*) -> Result<$out, Fault> {
+            self.$old($($arg),*).map_err(Fault::from_class)
+        }
+    )+};
+}
+pub(crate) use scalar_defaults;
+
+macro_rules! store_scalars {
+    ($implement:ident) => {
+        $implement! {
+            queue_digest, try_queue_digest(id: &str, save: Option<&str>) -> Option<String>;
+            entered_before, try_entered_before(id: &str, state: &str) -> bool;
+            usage_check_asked, try_get_usage_request(id: &str, now: f64) -> Value;
+            record_gates, try_record_gates(id: &str, gates: &Vector, now: f64) -> ();
+            record_would_send, try_record_would_send(id: &str, gates: &Vector, now: f64, next: f64) -> bool;
+            recent_claim_count, try_recent_claim_count(thread: &str, since: f64) -> i64;
+            others_in_flight, try_others_in_flight(thread: &str, exclude: &str) -> i64;
+            thread_tier, try_thread_tier(thread: &str) -> Value;
+            enrol_conversation, try_enrol_conversation(thread: &str, tier: &str, now: f64) -> bool;
+            hold_changed, try_hold_changed(id: &str, print: &Value, now: f64) -> bool;
+            hold_waiting, try_hold_waiting(ids: &[String], hold: &str, now: f64) -> i64;
+            cancel_waiting, try_cancel_waiting(ids: &[String], now: f64, reason: &str) -> Vec<Value>;
+            open_objection_window, try_open_objection_window(id: &str, until: f64, now: f64) -> bool;
+            raise_notice, try_post_notice(key: &str, thread: &str, kind: &str, now: f64) -> bool;
+            watcher_status, try_watcher_status() -> Option<Row>;
+            usage_not_checked, try_usage_not_checked(id: &str, now: f64, why: &str) -> ();
+            usage_check_taken, try_usage_check_taken(id: &str) -> Value;
+            early_check_asked, try_early_check_asked(now: f64) -> bool;
+            early_check_taken, try_early_check_taken() -> ();
+        }
+    };
+}
+pub(crate) use store_scalars;
+
+macro_rules! scalar_calls {
+    ($($old:ident, $typed:ident($($arg:ident: $ty:ty),*) -> $out:ty;)+) => {
+        held_each! { $(fn $old($($arg: $ty),*) -> $out;)+ }
+        typed_each! { $(fn $typed($($arg: $ty),*) -> $out;)+ }
+    };
+}
+
 impl Store for Caught<dyn Store> {
+    store_scalars!(scalar_calls);
+    typed_each! {
+        fn try_submission_consent(id: &str, body: GuardBody<'_, Consent>) -> Value;
+        fn try_submission_guard(id: &str, body: GuardBody<'_, bool>) -> Value;
+        fn try_reserve_detailed(id: &str, now: f64, claim: &Claim) -> ClaimDecision;
+        fn try_reserve_ledgered(id: &str, now: f64, claim: &Claim, ledger: &Guarded) -> ClaimDecision;
+        fn try_reserve_record(row: RecordRef<'_>, now: f64, ledger: &Guarded, quiet: Option<f64>) -> ClaimDecision;
+        fn try_record_guard(row: RecordRef<'_>, ledger: &Guarded, now: f64, body: GuardBody<'_, bool>) -> Value;
+        fn try_errand_guard(held: &mut dyn FnMut() -> Result<bool, Fault>, body: GuardBody<'_, bool>) -> Value;
+        fn try_refund_launch(before: RecordRef<'_>, submitted: &Value, target: &str, reason: &str, now: f64, next: f64) -> bool;
+        fn try_release_claim(id: &str, target: &str, reason: &str, now: f64, next: Option<f64>) -> bool;
+        fn try_session() -> SessionSettings;
+        fn try_recent_claims(thread: &str, since: f64) -> Vec<Lax<Number>>;
+        fn try_default_owner(row: RecordRef<'_>) -> Option<String>;
+        fn try_claimed_on_thread(thread: &str) -> Vec<Record>;
+        fn try_chain_parent(thread: &str, turn: &str, owner: Option<&str>) -> Option<Record>;
+        fn try_register(detection: &Detection, now: f64, options: &Register) -> bool;
+        fn try_usage_checks_asked(now: f64) -> UsageRequests;
+        fn try_usage_answered(id: &str, asked: f64, now: f64, read: &str) -> Option<Record>;
+    }
+
+    fn try_record_facts(
+        &self,
+        id: &str,
+        thread: &str,
+    ) -> Option<Result<RecordFacts<Record>, Fault>> {
+        catch(|| self.0.try_record_facts(id, thread))
+            .unwrap_or_else(|_| Some(Err(Fault::from_class("Exception"))))
+    }
+    fn try_usage_snapshot(&self, now: f64) -> UsageRequests {
+        catch(|| self.0.try_usage_snapshot(now)).unwrap_or_default()
+    }
+    fn try_usage_check_done(&self, id: &str, asked: f64, now: f64) -> bool {
+        catch(|| self.0.try_usage_check_done(id, asked, now)).unwrap_or(false)
+    }
+
     fn default_owner(&self, row: &Row) -> Py<Option<String>> {
         held(|| self.0.default_owner(row))
     }
@@ -124,16 +233,10 @@ impl Store for Caught<dyn Store> {
 
     held_each! {
         fn session() -> Session;
-        fn queue_digest(id: &str, save: Option<&str>) -> Option<String>;
-        fn usage_check_asked(interruption_id: &str, now: f64) -> Value;
         fn errand_guard(check: &mut dyn FnMut() -> Py<bool>, body: &mut dyn FnMut(bool) -> Value) -> Value;
-        fn record_gates(interruption_id: &str, gates: &Vector, now: f64) -> ();
-        fn record_would_send(interruption_id: &str, gates: &Vector, now: f64, next_retry_at: f64) -> bool;
         fn submission_guard(interruption_id: &str, body: &mut dyn FnMut(bool) -> Value) -> Value;
         fn submission_consent(id: &str, body: &mut dyn FnMut(Option<bool>) -> Value) -> Value;
         fn recent_claims(thread_id: &str, since: f64) -> Vec<Value>;
-        fn recent_claim_count(thread_id: &str, since: f64) -> i64;
-        fn others_in_flight(thread_id: &str, exclude: &str) -> i64;
         fn reserve_detailed(interruption_id: &str, now: f64, claim: &Claim) -> Claimed;
         fn refund_launch(before: &Row, submitted: &Value, target: &str, reason: &str, now: f64, next: f64) -> bool;
         fn reserve_ledgered(interruption_id: &str, now: f64, claim: &Claim, ledger: &Guarded) -> Claimed;
@@ -154,21 +257,8 @@ impl Store for Caught<dyn Store> {
         fn claimed_on_thread(thread_id: &str) -> Vec<Row>;
         fn chain_parent(thread_id: &str, turn_id: &str, owner_id: Option<&str>) -> Option<Row>;
         fn register(detection: &Row, now: f64, options: &Register) -> bool;
-        fn thread_tier(thread_id: &str) -> Value;
-        fn enrol_conversation(thread_id: &str, tier: &str, now: f64) -> bool;
-        fn hold_changed(interruption_id: &str, task_print: &Value, now: f64) -> bool;
-        fn hold_waiting(interruption_ids: &[String], hold: &str, now: f64) -> i64;
-        fn cancel_waiting(interruption_ids: &[String], now: f64, reason: &str) -> Vec<Value>;
-        fn open_objection_window(interruption_id: &str, until: f64, now: f64) -> bool;
-        fn raise_notice(notice_key: &str, thread_id: &str, kind: &str, now: f64) -> bool;
-        fn watcher_status() -> Option<Row>;
-        fn entered_before(id: &str, state: &str) -> bool;
         fn usage_checks_asked(now: f64) -> Row;
-        fn usage_not_checked(interruption_id: &str, now: f64, why: &str) -> ();
-        fn usage_check_taken(interruption_id: &str) -> Value;
         fn usage_answered(interruption_id: &str, asked: f64, now: f64, read: &str) -> Option<Row>;
-        fn early_check_asked(now: f64) -> bool;
-        fn early_check_taken() -> ();
     }
 
     fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> bool {
@@ -319,19 +409,19 @@ impl Backend for Caught<dyn Backend> {
         held(|| self.0.send(thread_id, prompt, launch_guard))
     }
     fn app_look(&self) -> Value {
-        catch(|| self.0.app_look()).unwrap_or(Value::Null)
+        catch(|| self.0.app_look()).unwrap_or(Null)
     }
     fn app_unmatched_reason(&self) -> Value {
-        catch(|| self.0.app_unmatched_reason()).unwrap_or(Value::Null)
+        catch(|| self.0.app_unmatched_reason()).unwrap_or(Null)
     }
     fn protocol_results(&self) -> Value {
-        catch(|| self.0.protocol_results()).unwrap_or(Value::Null)
+        catch(|| self.0.protocol_results()).unwrap_or(Null)
     }
     fn session_holder(&self) -> Value {
-        catch(|| self.0.session_holder()).unwrap_or(Value::Null)
+        catch(|| self.0.session_holder()).unwrap_or(Null)
     }
     fn engine_version(&self) -> Value {
-        catch(|| self.0.engine_version()).unwrap_or(Value::Null)
+        catch(|| self.0.engine_version()).unwrap_or(Null)
     }
     fn holder(&self, _thread_id: &str) -> Option<Py<Value>> {
         catch(|| self.0.holder(_thread_id)).unwrap_or(Some(Err("Exception")))

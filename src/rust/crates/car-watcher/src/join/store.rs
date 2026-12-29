@@ -3,19 +3,26 @@
 
 use std::rc::Rc;
 
-use car_engine::seam::{Claimed, Correlate, Withdrawn};
-use car_engine::{Claim, RecordFacts, Register, Session};
+use car_engine::seam::{
+    ClaimDecision, Claimed, Consent, Correlate, GuardBody, GuardReply, Withdrawn,
+};
+use car_engine::{Claim, Detection, RecordFacts, Register, Session};
+use car_machine::domain::usage::UsageRequests;
 use car_machine::domain::{
     ids,
     newtypes::{HomeKey, InterruptionId, ThreadId},
     record::{Record, RecordRef},
     states::RecordState,
 };
-use car_machine::json::{Map, Value};
-use car_machine::lax::Fault;
+use car_machine::json::{
+    Map,
+    Value::{self, Float, Null},
+};
+use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
-use car_scheduler::{RecordChanges, SessionSettings};
+use car_policy::plug::Guarded;
+use car_scheduler::{RecordChanges, Row, SessionSettings};
 use car_store::Store;
 use car_store::records::Update;
 
@@ -197,14 +204,27 @@ impl car_scheduler::Store for EngineStore {
 }
 
 impl EngineStore {
+    fn record_decision(
+        &self,
+        row: &Map,
+        now: f64,
+        ledger: &Guarded,
+        quiet: Option<f64>,
+    ) -> Result<ClaimDecision, Fault> {
+        self.0
+            .reserve_record(row, now, ledger, quiet)
+            .map(Into::into)
+            .map_err(car_store::Error::into_fault)
+    }
+
     /// `reserve_detailed(...)`, told to the test's hook first, with the plug's ledger where the engine hands it.
     fn claim_with(
         &self,
         interruption_id: &str,
         now: f64,
         claim: &Claim,
-        ledger: Option<&car_policy::plug::Guarded>,
-    ) -> Py<Claimed> {
+        ledger: Option<&Guarded>,
+    ) -> car_store::Result<Claimed> {
         if let Some(note) = self.1 {
             note(claim);
         }
@@ -219,10 +239,38 @@ impl EngineStore {
             forced: claim.forced,
             caps: Some(claim.caps),
         };
-        py(self
-            .0
-            .reserve_ledgered(interruption_id, now, &options, ledger))
+        self.0
+            .reserve_ledgered(interruption_id, now, &options, ledger)
     }
+}
+
+fn registration(options: &Register) -> car_store::records::Register {
+    car_store::records::Register {
+        state: options.state.as_str().into(),
+        next_retry_at: Some(options.next_retry_at),
+        owner_id: options.owner_id.clone(),
+        failed_turn_progress: options.failed_turn_progress.clone(),
+        legacy_carry: options.legacy_carry.clone(),
+        limits: Some(options.limits.clone()),
+        hold: options.hold.clone(),
+        task_print: options.task_print.clone(),
+        context_tokens: options.context_tokens.clone(),
+        home_key: Value::from(options.home_key.as_str()),
+        folder: options.folder.clone(),
+    }
+}
+
+// Scalar calls have a single store operation. Only the old surface discards its diagnostic.
+macro_rules! store_calls {
+    ($(fn $old:ident, $typed:ident($($arg:ident: $ty:ty),*) -> $out:ty = |$db:ident| $call:expr;)+) => {$(
+        fn $old(&self, $($arg:$ty),*) -> Py<$out> {
+            self.$typed($($arg),*).map_err(|fault| fault.class())
+        }
+        fn $typed(&self, $($arg:$ty),*) -> Result<$out, Fault> {
+            let $db = self.0.as_ref();
+            $call.map_err(car_store::Error::into_fault)
+        }
+    )+};
 }
 
 impl car_engine::Store for EngineStore {
@@ -239,18 +287,37 @@ impl car_engine::Store for EngineStore {
     }
 
     fn record_facts(&self, id: &str, thread: &str) -> Option<Py<RecordFacts>> {
+        self.try_record_facts(id, thread).map(|answer| {
+            answer
+                .map(|facts| facts.map(Record::into_row))
+                .map_err(|fault| fault.class())
+        })
+    }
+
+    fn try_record_facts(
+        &self,
+        id: &str,
+        thread: &str,
+    ) -> Option<Result<RecordFacts<Record>, Fault>> {
         let key = InterruptionId::new(id.into());
         let conversation = ThreadId::new(thread.into());
         if !ids::is_digest(&key.to_value()) || !ids::is_uuid(&conversation.to_value()) {
             return None;
         }
-        match py(self.0.read_facts(&[key], &[conversation])) {
+        match self.0.read_facts(&[key], &[conversation]) {
             Ok(mut facts) => Some(Ok(RecordFacts {
-                record: facts.records.pop()?.map(Record::into_row),
+                record: facts.records.pop()?,
                 thread_enabled: facts.thread_enabled.pop()?,
             })),
-            Err(class) => Some(Err(class)),
+            Err(error) => Some(Err(error.into_fault())),
         }
+    }
+
+    fn try_session(&self) -> Result<SessionSettings, Fault> {
+        self.0
+            .settings_facts()
+            .map(|facts| SessionSettings::from_row(facts.into_row()))
+            .map_err(car_store::Error::into_fault)
     }
 
     fn session(&self) -> Py<Session> {
@@ -263,46 +330,112 @@ impl car_engine::Store for EngineStore {
         })
     }
 
-    fn usage_check_asked(&self, id: &str, _now: f64) -> Py<Value> {
-        Ok(self
-            .0
-            .usage_check_asked(id)
-            .map_or(Value::Null, Value::Float))
+    fn usage_check_asked(&self, id: &str, now: f64) -> Py<Value> {
+        self.try_get_usage_request(id, now)
+            .map_err(|fault| fault.class())
+    }
+
+    fn try_get_usage_request(&self, id: &str, _now: f64) -> Result<Value, Fault> {
+        Ok(self.0.usage_check_asked(id).map_or(Null, Float))
     }
 
     fn default_owner(&self, row: &Map) -> Py<Option<String>> {
         py(self.0.checked_owner(row))
     }
 
-    reads! {
-        fn claimed_on_thread(thread_id: &str) -> Vec<Map>;
-        fn queue_digest(id: &str, save: Option<&str>) -> Option<String>;
-        fn thread_tier(thread_id: &str) -> Value;
-        fn watcher_status() -> Option<Map>;
-        fn entered_before(id: &str, state: &str) -> bool;
-        fn usage_checks_asked(now: f64) -> Map;
+    fn try_default_owner(&self, row: RecordRef<'_>) -> Result<Option<String>, Fault> {
+        self.0
+            .checked_owner(row.to_row())
+            .map_err(car_store::Error::into_fault)
     }
 
-    fn record_gates(&self, interruption_id: &str, gates: &Vector, now: f64) -> Py<()> {
-        py(self.0.record_gates(interruption_id, gates, now))
+    reads! {
+        fn claimed_on_thread(thread_id: &str) -> Vec<Map>;
+        fn usage_checks_asked(now: f64) -> Map;
+        fn recent_claims(thread: &str, since: f64) -> Vec<Value>;
+        fn chain_parent(thread: &str, turn: &str, owner: Option<&str>) -> Option<Row>;
+        fn usage_answered(id: &str, asked: f64, now: f64, read: &str) -> Option<Row>;
     }
-    fn record_would_send(
+
+    fn try_claimed_on_thread(&self, thread: &str) -> Result<Vec<Record>, Fault> {
+        self.0
+            .claimed_on_thread(thread)
+            .map(|rows| rows.into_iter().map(Record::from_row).collect())
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_chain_parent(
         &self,
-        interruption_id: &str,
-        gates: &Vector,
-        now: f64,
-        next_retry_at: f64,
-    ) -> Py<bool> {
-        py(self
-            .0
-            .record_would_send(interruption_id, gates, now, next_retry_at))
+        thread: &str,
+        turn: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Record>, Fault> {
+        self.0
+            .chain_parent(thread, turn, owner)
+            .map(|row| row.map(Record::from_row))
+            .map_err(car_store::Error::into_fault)
     }
+    fn try_usage_answered(
+        &self,
+        id: &str,
+        asked: f64,
+        now: f64,
+        read: &str,
+    ) -> Result<Option<Record>, Fault> {
+        self.0
+            .usage_answered(id, asked, now, read)
+            .map(|row| row.map(Record::from_row))
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_usage_checks_asked(&self, now: f64) -> Result<UsageRequests, Fault> {
+        self.0
+            .usage_checks_asked(now)
+            .map(UsageRequests)
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_recent_claims(&self, thread: &str, since: f64) -> Result<Vec<Lax<Number>>, Fault> {
+        self.0
+            .recent_claims(thread, since)
+            .map(|claims| claims.into_iter().map(Lax::decode).collect())
+            .map_err(car_store::Error::into_fault)
+    }
+
+    store_calls! {
+        fn queue_digest, try_queue_digest(id: &str, save: Option<&str>) -> Option<String> = |db| db.queue_digest(id, save);
+        fn entered_before, try_entered_before(id: &str, state: &str) -> bool = |db| db.entered_before(id, state);
+        fn thread_tier, try_thread_tier(thread: &str) -> Value = |db| db.thread_tier(thread);
+        fn watcher_status, try_watcher_status() -> Option<Row> = |db| db.watcher_status();
+        fn record_gates, try_record_gates(id: &str, gates: &Vector, now: f64) -> () = |db| db.record_gates(id, gates, now);
+        fn record_would_send, try_record_would_send(id: &str, gates: &Vector, now: f64, next: f64) -> bool =
+            |db| db.record_would_send(id, gates, now, next);
+        fn recent_claim_count, try_recent_claim_count(thread: &str, since: f64) -> i64 = |db| db.recent_claim_count(thread, since);
+        fn others_in_flight, try_others_in_flight(thread: &str, exclude: &str) -> i64 = |db| db.others_in_flight(thread, exclude);
+        fn enrol_conversation, try_enrol_conversation(thread: &str, tier: &str, now: f64) -> bool =
+            |db| db.enrol_conversation(thread, &tier.into(), now);
+        fn hold_changed, try_hold_changed(id: &str, print: &Value, now: f64) -> bool =
+            |db| db.hold_changed(id, print, now, "engine");
+        fn hold_waiting, try_hold_waiting(ids: &[String], hold: &str, now: f64) -> i64 =
+            |db| db.hold_waiting(ids, hold, now, "engine");
+        fn cancel_waiting, try_cancel_waiting(ids: &[String], now: f64, reason: &str) -> Vec<Value> = |db| {
+            let keys: Vec<_> = ids.iter().map(|id| id.as_str().into()).collect();
+            db.cancel_waiting(&keys, now, reason)
+        };
+        fn open_objection_window, try_open_objection_window(id: &str, until: f64, now: f64) -> bool =
+            |db| db.open_objection_window(id, until, now);
+        fn raise_notice, try_post_notice(key: &str, thread: &str, kind: &str, now: f64) -> bool =
+            |db| db.raise_notice(key, thread, kind, now);
+        fn release_claim, try_release_claim(id: &str, target: &str, reason: &str, now: f64, next: Option<f64>) -> bool =
+            |db| db.release_claim(id, target, reason, now, next, "engine");
+        fn usage_not_checked, try_usage_not_checked(id: &str, now: f64, why: &str) -> () =
+            |db| db.usage_not_checked(id, now, why);
+    }
+
     fn submission_guard(
         &self,
         interruption_id: &str,
         body: &mut dyn FnMut(bool) -> Value,
     ) -> Py<Value> {
-        py(self.0.submission_guard(interruption_id, body))
+        self.try_submission_guard(interruption_id, body)
+            .map_err(|fault| fault.class())
     }
     fn submission_consent(
         &self,
@@ -318,40 +451,37 @@ impl car_engine::Store for EngineStore {
     ) -> Py<Value> {
         py(self.0.errand_guard(Some(held), body))
     }
-    fn recent_claims(&self, thread_id: &str, since: f64) -> Py<Vec<Value>> {
-        py(self.0.recent_claims(thread_id, since))
-    }
-    fn recent_claim_count(&self, thread_id: &str, since: f64) -> Py<i64> {
-        py(self.0.recent_claim_count(thread_id, since))
-    }
-    fn others_in_flight(&self, thread_id: &str, exclude: &str) -> Py<i64> {
-        py(self.0.others_in_flight(thread_id, exclude))
-    }
     fn reserve_detailed(&self, interruption_id: &str, now: f64, claim: &Claim) -> Py<Claimed> {
-        self.claim_with(interruption_id, now, claim, None)
+        self.try_reserve_detailed(interruption_id, now, claim)
+            .map(Into::into)
+            .map_err(|fault| fault.class())
     }
     fn reserve_ledgered(
         &self,
         interruption_id: &str,
         now: f64,
         claim: &Claim,
-        ledger: &car_policy::plug::Guarded,
+        ledger: &Guarded,
     ) -> Py<Claimed> {
-        self.claim_with(interruption_id, now, claim, Some(ledger))
+        self.try_reserve_ledgered(interruption_id, now, claim, ledger)
+            .map(Into::into)
+            .map_err(|fault| fault.class())
     }
     fn reserve_record(
         &self,
         record: &Map,
         now: f64,
-        ledger: &car_policy::plug::Guarded,
+        ledger: &Guarded,
         quiet_until: Option<f64>,
     ) -> Py<Claimed> {
-        py(self.0.reserve_record(record, now, ledger, quiet_until))
+        self.record_decision(record, now, ledger, quiet_until)
+            .map(Into::into)
+            .map_err(|fault| fault.class())
     }
     fn record_guard(
         &self,
         record: &Map,
-        ledger: &car_policy::plug::Guarded,
+        ledger: &Guarded,
         now: f64,
         body: &mut dyn FnMut(bool) -> Value,
     ) -> Py<Value> {
@@ -370,77 +500,88 @@ impl car_engine::Store for EngineStore {
             .0
             .refund_launch(before, submitted, target, reason, now, next))
     }
-    fn release_claim(
+    fn try_submission_consent(&self, id: &str, body: GuardBody<'_, Consent>) -> GuardReply {
+        self.0
+            .submission_consent(id, |permission| body(permission.into()))
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_errand_guard(
         &self,
-        interruption_id: &str,
+        held: &mut dyn FnMut() -> Result<bool, Fault>,
+        body: GuardBody<'_, bool>,
+    ) -> GuardReply {
+        car_engine::caught::with_check(held, |check| {
+            self.0
+                .errand_guard(Some(check), body)
+                .map_err(car_store::Error::into_fault)
+        })
+    }
+    fn try_reserve_detailed(
+        &self,
+        id: &str,
+        now: f64,
+        claim: &Claim,
+    ) -> Result<ClaimDecision, Fault> {
+        self.claim_with(id, now, claim, None)
+            .map(Into::into)
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_reserve_ledgered(
+        &self,
+        id: &str,
+        now: f64,
+        claim: &Claim,
+        ledger: &Guarded,
+    ) -> Result<ClaimDecision, Fault> {
+        self.claim_with(id, now, claim, Some(ledger))
+            .map(Into::into)
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_reserve_record(
+        &self,
+        row: RecordRef<'_>,
+        now: f64,
+        ledger: &Guarded,
+        quiet: Option<f64>,
+    ) -> Result<ClaimDecision, Fault> {
+        self.record_decision(row.to_row(), now, ledger, quiet)
+    }
+    fn try_record_guard(
+        &self,
+        row: RecordRef<'_>,
+        ledger: &Guarded,
+        now: f64,
+        body: GuardBody<'_, bool>,
+    ) -> GuardReply {
+        self.0
+            .record_guard(row.to_row(), ledger, now, body)
+            .map_err(car_store::Error::into_fault)
+    }
+    fn try_refund_launch(
+        &self,
+        before: RecordRef<'_>,
+        submitted: &Value,
         target: &str,
         reason: &str,
         now: f64,
-        next_retry_at: Option<f64>,
-    ) -> Py<bool> {
-        py(self.0.release_claim(
-            interruption_id,
-            target,
-            reason,
-            now,
-            next_retry_at,
-            "engine",
-        ))
-    }
-    fn chain_parent(
-        &self,
-        thread_id: &str,
-        turn_id: &str,
-        owner_id: Option<&str>,
-    ) -> Py<Option<Map>> {
-        py(self.0.chain_parent(thread_id, turn_id, owner_id))
+        next: f64,
+    ) -> Result<bool, Fault> {
+        self.0
+            .refund_launch(before.to_row(), submitted, target, reason, now, next)
+            .map_err(car_store::Error::into_fault)
     }
     fn register(&self, detection: &Map, now: f64, options: &Register) -> Py<bool> {
-        let options = car_store::records::Register {
-            state: options.state.as_str().into(),
-            next_retry_at: Some(options.next_retry_at),
-            owner_id: options.owner_id.clone(),
-            failed_turn_progress: options.failed_turn_progress.clone(),
-            legacy_carry: options.legacy_carry.clone(),
-            limits: Some(options.limits.clone()),
-            hold: options.hold.clone(),
-            task_print: options.task_print.clone(),
-            context_tokens: options.context_tokens.clone(),
-            home_key: Value::from(options.home_key.as_str()),
-            folder: options.folder.clone(),
-        };
-        py(self.0.register(detection, now, &options))
+        py(self.0.register(detection, now, &registration(options)))
     }
-    fn enrol_conversation(&self, thread_id: &str, tier: &str, now: f64) -> Py<bool> {
-        py(self
-            .0
-            .enrol_conversation(thread_id, &Value::from(tier), now))
-    }
-    fn hold_changed(&self, interruption_id: &str, task_print: &Value, now: f64) -> Py<bool> {
-        py(self
-            .0
-            .hold_changed(interruption_id, task_print, now, "engine"))
-    }
-    fn hold_waiting(&self, interruption_ids: &[String], hold: &str, now: f64) -> Py<i64> {
-        py(self.0.hold_waiting(interruption_ids, hold, now, "engine"))
-    }
-    fn cancel_waiting(
+    fn try_register(
         &self,
-        interruption_ids: &[String],
+        detection: &Detection,
         now: f64,
-        reason: &str,
-    ) -> Py<Vec<Value>> {
-        let keys: Vec<Value> = interruption_ids
-            .iter()
-            .map(|key| Value::from(key.as_str()))
-            .collect();
-        py(self.0.cancel_waiting(&keys, now, reason))
-    }
-    fn open_objection_window(&self, interruption_id: &str, until: f64, now: f64) -> Py<bool> {
-        py(self.0.open_objection_window(interruption_id, until, now))
-    }
-    fn raise_notice(&self, notice_key: &str, thread_id: &str, kind: &str, now: f64) -> Py<bool> {
-        py(self.0.raise_notice(notice_key, thread_id, kind, now))
+        options: &Register,
+    ) -> Result<bool, Fault> {
+        self.0
+            .register(detection.as_ref().to_row(), now, &registration(options))
+            .map_err(car_store::Error::into_fault)
     }
     fn usage_snapshot(&self, _: f64) -> Map {
         self.0.usage_snapshot().unwrap_or_default()
@@ -456,23 +597,11 @@ impl car_engine::Store for EngineStore {
             .usage_left(key, token, now, why)
             .map_err(car_store::Error::into_fault)
     }
-    fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Py<()> {
-        py(self.0.usage_not_checked(interruption_id, now, why))
-    }
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value> {
         Ok(self
             .0
             .usage_check_taken(interruption_id)
-            .map_or(Value::Null, |source| Value::from(source.as_str())))
-    }
-    fn usage_answered(
-        &self,
-        interruption_id: &str,
-        asked: f64,
-        now: f64,
-        read: &str,
-    ) -> Py<Option<Map>> {
-        py(self.0.usage_answered(interruption_id, asked, now, read))
+            .map_or(Null, |source| source.as_str().into()))
     }
     fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> bool {
         self.0
@@ -494,193 +623,4 @@ impl car_engine::Store for EngineStore {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use car_engine::Store as _;
-    use car_machine::json::NULL;
-    use car_scheduler::Store as _;
-    use car_store::records::Register;
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-        sync::Arc,
-    };
-
-    const NOW: f64 = 1_700_000_100.0;
-    const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
-
-    struct Home(PathBuf);
-    impl Home {
-        fn new(label: &str) -> Self {
-            let path =
-                std::env::temp_dir().join(format!("car-v0629-r6-{label}-{}", std::process::id()));
-            fs::create_dir(&path).unwrap();
-            Self(path)
-        }
-    }
-    impl Drop for Home {
-        fn drop(&mut self) {
-            fs::remove_dir_all(&self.0).unwrap();
-        }
-    }
-
-    struct Links;
-    impl car_store::session::Links for Links {
-        fn is_symlink(&self, path: &Path) -> bool {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.len() == 64 && name.bytes().all(|b| b == b'd'))
-        }
-    }
-
-    #[test]
-    fn typed_store_calls_keep_the_complete_refusal() {
-        let home = Home::new("diagnostic");
-        let mut store = Store::open(&home.0, Arc::new(Links)).unwrap();
-        store.close();
-        let store = EngineStore(Rc::new(store), None);
-        let id = "a".repeat(64);
-        let key = InterruptionId::new(id.as_str().into());
-        let states = [RecordState::WaitingReset];
-        let expected = Fault::of("StoreError", "Store is closed");
-        for fault in [
-            store.record(&key).unwrap_err(),
-            store.records_with(&states, None).unwrap_err(),
-            store
-                .followed_records(&states, None, &|| (NOW, 1.0))
-                .unwrap_err(),
-            store.bind_home("", &id).unwrap_err(),
-            store.owns_record(&id, &id).unwrap_err(),
-            store.retried_at(&id, NOW).unwrap_err(),
-        ] {
-            assert_eq!(fault, expected);
-        }
-        assert_eq!(
-            store.usage_left(&id, &Value::Null, f64::NAN, None),
-            Err(Fault::of("StoreError", "Invalid now"))
-        );
-        assert_eq!(store.get(&id), Err("StoreError"));
-    }
-
-    #[test]
-    fn a_failed_retry_lookup_is_never_a_click() {
-        let home = Home::new("retry");
-        let mut store = Store::open(&home.0, Arc::new(Links)).unwrap();
-        store.close();
-        let answer = EngineStore(Rc::new(store), None).retried_at(&"a".repeat(64), NOW);
-        assert_eq!(answer.unwrap_err().class(), "StoreError");
-    }
-
-    #[test]
-    fn record_and_settings_reads_match_scalars_and_see_changes() {
-        let home = Home::new("facts");
-        let store = EngineStore(
-            Rc::new(Store::open(&home.0, Arc::new(Links)).unwrap()),
-            None,
-        );
-        let id = "a".repeat(64);
-        let key = InterruptionId::new(id.as_str().into());
-        let detection = car_engine::py::row(vec![
-            ("thread_id", Value::from(THREAD)),
-            (
-                "turn_id",
-                Value::from("0a1b2c3d-0002-7000-8000-000000000001"),
-            ),
-            ("completed_at", Value::Float(110.0)),
-            ("started_at", Value::Float(105.0)),
-            ("ordinal", Value::from(1_i64)),
-            ("interruption_id", Value::from(id.as_str())),
-            ("reset_at", Value::Null),
-            ("limit_type", Value::from("x")),
-            ("uncertain", Value::Bool(false)),
-            ("category", Value::from("server_5xx")),
-        ]);
-        store.0.set_enabled(true, NOW).unwrap();
-        let state = RecordState::WaitingReset;
-        assert!(
-            store
-                .0
-                .register(&detection, NOW, &Register::new(state))
-                .unwrap()
-        );
-        let record = store.record(&key).unwrap().unwrap();
-        assert_eq!(record.to_row(), &store.get(&id).unwrap().unwrap());
-        let rows = store
-            .records_with(&[state], Some(&HomeKey::lit("")))
-            .unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].to_row(), record.to_row());
-        let mut seen = Vec::new();
-        let selected = store.select_records(&[state, state], Some(&HomeKey::lit("")), &mut |r| {
-            seen.push(r.to_row().clone());
-            false
-        });
-        assert_eq!(selected, Ok(Vec::new()));
-        assert_eq!(seen, [record.into_row()]);
-        assert!(store.record_facts("invalid", THREAD).is_none());
-        assert!(store.record_facts(&id, "invalid").is_none());
-        for enabled in [true, false] {
-            if !enabled {
-                store
-                    .0
-                    .set_thread_enabled(THREAD, false, "gui", Some(NOW))
-                    .unwrap();
-                store.0.set_enabled(false, NOW + 1.0).unwrap();
-            }
-            let session = store.session().unwrap();
-            let settings = store.settings().unwrap();
-            assert!(
-                store
-                    .session_settings()
-                    .unwrap()
-                    .into_row()
-                    .iter()
-                    .eq(settings.iter())
-            );
-            assert_eq!(store.try_thread_enabled(THREAD), Ok(enabled));
-            assert_eq!(session.enabled, enabled);
-            assert_eq!(settings["enabled"], Value::Bool(session.enabled));
-            assert_eq!(settings["observe_only"], Value::Bool(session.observe_only));
-            assert_eq!(settings["armed_at"], session.armed_at);
-            assert_eq!(settings["poll_seconds"], session.poll_seconds);
-            for candidate in [&id, &"b".repeat(64)] {
-                let facts = store.record_facts(candidate, THREAD).unwrap().unwrap();
-                assert_eq!(facts.thread_enabled, enabled);
-                assert_eq!(facts.thread_enabled, store.thread_enabled(THREAD).unwrap());
-                assert_eq!(facts.record, store.get(candidate).unwrap());
-                assert_eq!(facts.record.is_some(), candidate == &id);
-            }
-        }
-    }
-
-    mod selection;
-
-    #[test]
-    fn one_request_preserves_exact_spelling_links_and_unreadable_times() {
-        let home = Home::new("requests");
-        let store = EngineStore(
-            Rc::new(Store::open(&home.0, Arc::new(Links)).unwrap()),
-            None,
-        );
-        let folder = home.0.join("usage-checks");
-        let id = "a".repeat(64);
-        assert!(store.0.ask_usage_check(&id, NOW, "retry").unwrap());
-        fs::create_dir(folder.join("c".repeat(64))).unwrap();
-        fs::write(folder.join("d".repeat(64)), "10").unwrap();
-        fs::write(folder.join("E".repeat(64)), "12").unwrap();
-        let map = store.usage_checks_asked(NOW).unwrap();
-        for (digit, expected) in [
-            ("a", Value::Float(NOW)),
-            ("b", Value::Null),
-            ("c", Value::Float(0.0)),
-            ("d", Value::Null),
-            ("e", Value::Null),
-        ] {
-            let key = digit.repeat(64);
-            assert_eq!(store.usage_check_asked(&key, NOW).unwrap(), expected);
-            assert_eq!(map.get(key.as_str()).unwrap_or(&NULL), &expected);
-        }
-        fs::write(folder.join(&id), "14.5 rescan").unwrap();
-        assert_eq!(store.usage_check_asked(&id, NOW), Ok(Value::Float(14.5)));
-    }
-}
+mod tests;

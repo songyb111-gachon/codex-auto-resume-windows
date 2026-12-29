@@ -19,17 +19,23 @@
 //! the adapters over car-codex live in the crate that wires the engine.
 //! * [`OnceWords`] - `control/oncewords.py`'s file of a person's words for this time (car-control's, later).
 //!
-//! Every method answers `Py`: the class of the exception the reference would raise, caught where it catches one.
+//! Typed methods retain diagnostics. Older providers supply the class alone.
 
 use std::collections::BTreeSet;
 
-use car_machine::json::{Map, Str, Value};
-use car_machine::lax::Fault;
+use crate::caught::scalar_defaults;
+use car_machine::domain::record::{Record, RecordRef};
+use car_machine::domain::usage::UsageRequests;
+use car_machine::json::{
+    Map, Str,
+    Value::{self, Null},
+};
+use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{Limits, Vector};
-use car_policy::plug::Point;
+use car_policy::plug::{Guarded, Point};
 
-pub use car_scheduler::{Correlate, Row, Withdrawn};
+pub use car_scheduler::{Correlate, Row, SessionSettings, Withdrawn};
 
 /// `store.reserve_detailed(...)`'s keywords. `ledger` is the engine's plug - here `plugged`, whether it is not NULL's
 /// (`not ledger.null`), which decides every plug branch of the claim - and `carried` what the send carries of its
@@ -69,8 +75,8 @@ pub type Claimed = (bool, Option<String>, Option<String>);
 
 /// One record and its conversation's consent at a single admission check.
 #[derive(Debug, PartialEq)]
-pub struct RecordFacts {
-    pub record: Option<Row>,
+pub struct RecordFacts<R = Row> {
+    pub record: Option<R>,
     pub thread_enabled: bool,
 }
 
@@ -82,6 +88,12 @@ pub struct Session {
     pub armed_at: Value,
     pub poll_seconds: Value,
 }
+
+pub use crate::storeview::Detection;
+pub use crate::{ClaimDecision, Consent};
+
+pub type GuardBody<'a, T> = &'a mut dyn FnMut(T) -> Value;
+pub type GuardReply = Result<Value, Fault>;
 
 /// The engine's store: the reference's `Store` methods the engine calls, beyond the watch's.
 pub trait Store: car_scheduler::Store {
@@ -112,21 +124,20 @@ pub trait Store: car_scheduler::Store {
 
     /// One request as it stands now, including a zero time for an unreadable request.
     fn usage_check_asked(&self, interruption_id: &str, now: f64) -> Py<Value> {
-        let requests = self.usage_checks_asked(now)?;
-        Ok(requests
-            .get(interruption_id)
-            .cloned()
-            .unwrap_or(Value::Null))
+        Ok(self
+            .usage_checks_asked(now)?
+            .swap_remove(interruption_id)
+            .unwrap_or(Null))
     }
 
     fn session(&self) -> Py<Session> {
         use crate::py::{get, truthy};
-        let settings = self.settings()?;
+        let mut settings = self.settings()?;
         Ok(Session {
             enabled: truthy(get(&settings, "enabled")),
             observe_only: truthy(get(&settings, "observe_only")),
-            armed_at: get(&settings, "armed_at").clone(),
-            poll_seconds: get(&settings, "poll_seconds").clone(),
+            armed_at: settings.swap_remove("armed_at").unwrap_or(Null),
+            poll_seconds: settings.swap_remove("poll_seconds").unwrap_or(Null),
         })
     }
 
@@ -246,15 +257,92 @@ pub trait Store: car_scheduler::Store {
         false
     }
     /// An unreadable click time defers the wake decision.
-    fn retried_at(
-        &self,
-        _interruption_id: &str,
-        _at: f64,
-    ) -> Result<bool, car_machine::lax::Fault> {
+    fn retried_at(&self, _interruption_id: &str, _at: f64) -> Result<bool, Fault> {
         Ok(false)
     }
     fn early_check_asked(&self, now: f64) -> Py<bool>;
     fn early_check_taken(&self) -> Py<()>;
+    crate::caught::store_scalars!(scalar_defaults);
+
+    fn try_session(&self) -> Result<SessionSettings, Fault> {
+        self.session().map(Into::into).map_err(Fault::from_class)
+    }
+
+    fn try_record_facts(
+        &self,
+        id: &str,
+        thread: &str,
+    ) -> Option<Result<RecordFacts<Record>, Fault>> {
+        self.record_facts(id, thread).map(|answer| {
+            answer
+                .map(|facts| facts.map(Record::from_row))
+                .map_err(Fault::from_class)
+        })
+    }
+
+    fn try_recent_claims(&self, thread: &str, since: f64) -> Result<Vec<Lax<Number>>, Fault> {
+        self.recent_claims(thread, since)
+            .map(|claims| claims.into_iter().map(Lax::decode).collect())
+            .map_err(Fault::from_class)
+    }
+
+    fn try_default_owner(&self, row: RecordRef<'_>) -> Result<Option<String>, Fault> {
+        self.default_owner(row.to_row()).map_err(Fault::from_class)
+    }
+
+    fn try_claimed_on_thread(&self, thread: &str) -> Result<Vec<Record>, Fault> {
+        self.claimed_on_thread(thread)
+            .map(|rows| rows.into_iter().map(Record::from_row).collect())
+            .map_err(Fault::from_class)
+    }
+
+    fn try_chain_parent(
+        &self,
+        thread: &str,
+        turn: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Record>, Fault> {
+        self.chain_parent(thread, turn, owner)
+            .map(|row| row.map(Record::from_row))
+            .map_err(Fault::from_class)
+    }
+
+    fn try_register(
+        &self,
+        detection: &Detection,
+        now: f64,
+        options: &Register,
+    ) -> Result<bool, Fault> {
+        self.register(detection.as_ref().to_row(), now, options)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_usage_checks_asked(&self, now: f64) -> Result<UsageRequests, Fault> {
+        self.usage_checks_asked(now)
+            .map(UsageRequests)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_usage_snapshot(&self, now: f64) -> UsageRequests {
+        UsageRequests(self.usage_snapshot(now))
+    }
+
+    fn try_usage_answered(
+        &self,
+        id: &str,
+        asked: f64,
+        now: f64,
+        read: &str,
+    ) -> Result<Option<Record>, Fault> {
+        self.usage_answered(id, asked, now, read)
+            .map(|row| row.map(Record::from_row))
+            .map_err(Fault::from_class)
+    }
+
+    fn try_usage_check_done(&self, id: &str, asked: f64, now: f64) -> bool {
+        self.usage_check_done(id, asked, now)
+    }
+
     /// `with store.errand_guard(held=held) as permitted:` (P8's errand, store/plugclaims.py): `body` runs inside the
     /// write lock; `held` is asked there only where the store permits. A store that has none raises AttributeError,
     /// which the errand meets as the reference's raise.
@@ -272,7 +360,7 @@ pub trait Store: car_scheduler::Store {
         interruption_id: &str,
         now: f64,
         claim: &Claim,
-        _ledger: &car_policy::plug::Guarded,
+        _ledger: &Guarded,
     ) -> Py<Claimed> {
         self.reserve_detailed(interruption_id, now, claim)
     }
@@ -282,7 +370,7 @@ pub trait Store: car_scheduler::Store {
         &self,
         _record: &Map,
         _now: f64,
-        _ledger: &car_policy::plug::Guarded,
+        _ledger: &Guarded,
         _quiet_until: Option<f64>,
     ) -> Py<Claimed> {
         Err("AttributeError")
@@ -291,11 +379,93 @@ pub trait Store: car_scheduler::Store {
     fn record_guard(
         &self,
         _record: &Map,
-        _ledger: &car_policy::plug::Guarded,
+        _ledger: &Guarded,
         _now: f64,
         _body: &mut dyn FnMut(bool) -> Value,
     ) -> Py<Value> {
         Err("AttributeError")
+    }
+
+    fn try_submission_consent(&self, id: &str, body: GuardBody<'_, Consent>) -> GuardReply {
+        self.submission_consent(id, &mut |permission| body(permission.into()))
+            .map_err(Fault::from_class)
+    }
+    fn try_submission_guard(&self, id: &str, body: GuardBody<'_, bool>) -> GuardReply {
+        self.try_submission_consent(id, &mut |permission| body(permission == Consent::Granted))
+    }
+    fn try_reserve_detailed(
+        &self,
+        id: &str,
+        now: f64,
+        claim: &Claim,
+    ) -> Result<ClaimDecision, Fault> {
+        self.reserve_detailed(id, now, claim)
+            .map(Into::into)
+            .map_err(Fault::from_class)
+    }
+    fn try_reserve_ledgered(
+        &self,
+        id: &str,
+        now: f64,
+        claim: &Claim,
+        ledger: &Guarded,
+    ) -> Result<ClaimDecision, Fault> {
+        self.reserve_ledgered(id, now, claim, ledger)
+            .map(Into::into)
+            .map_err(Fault::from_class)
+    }
+    fn try_reserve_record(
+        &self,
+        row: RecordRef<'_>,
+        now: f64,
+        ledger: &Guarded,
+        quiet: Option<f64>,
+    ) -> Result<ClaimDecision, Fault> {
+        self.reserve_record(row.to_row(), now, ledger, quiet)
+            .map(Into::into)
+            .map_err(Fault::from_class)
+    }
+    fn try_record_guard(
+        &self,
+        row: RecordRef<'_>,
+        ledger: &Guarded,
+        now: f64,
+        body: GuardBody<'_, bool>,
+    ) -> GuardReply {
+        self.record_guard(row.to_row(), ledger, now, body)
+            .map_err(Fault::from_class)
+    }
+    fn try_errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Result<bool, Fault>,
+        body: GuardBody<'_, bool>,
+    ) -> GuardReply {
+        crate::caught::with_check(held, |check| {
+            self.errand_guard(check, body).map_err(Fault::from_class)
+        })
+    }
+    fn try_refund_launch(
+        &self,
+        before: RecordRef<'_>,
+        submitted: &Value,
+        target: &str,
+        reason: &str,
+        now: f64,
+        next: f64,
+    ) -> Result<bool, Fault> {
+        self.refund_launch(before.to_row(), submitted, target, reason, now, next)
+            .map_err(Fault::from_class)
+    }
+    fn try_release_claim(
+        &self,
+        id: &str,
+        target: &str,
+        reason: &str,
+        now: f64,
+        next: Option<f64>,
+    ) -> Result<bool, Fault> {
+        self.release_claim(id, target, reason, now, next)
+            .map_err(Fault::from_class)
     }
 }
 
@@ -422,24 +592,24 @@ pub trait Backend {
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value>;
     /// `app_look` (#58's follow-up): "unmatched" where the last look found the app's process and no server.
     fn app_look(&self) -> Value {
-        Value::Null
+        Null
     }
     /// `app_unmatched_reason` (v0.6.26).
     fn app_unmatched_reason(&self) -> Value {
-        Value::Null
+        Null
     }
     /// `protocol_results` (v0.6.26): method -> (result, time) of the helper's last answers.
     fn protocol_results(&self) -> Value {
-        Value::Null
+        Null
     }
     /// `session_holder` (v0.6.16-beta.4): the pid and creation time of the session `loaded` found holding a
     /// conversation elsewhere.
     fn session_holder(&self) -> Value {
-        Value::Null
+        Null
     }
     /// `engine_version`: the engine's `codex --version`.
     fn engine_version(&self) -> Value {
-        Value::Null
+        Null
     }
     /// `holder(thread_id)`, or `None` for a backend with no such call (then "unknown").
     fn holder(&self, _thread_id: &str) -> Option<Py<Value>> {
@@ -510,7 +680,7 @@ pub trait OnceWords {
         proven: &dyn Fn() -> Py<bool>,
     ) -> Py<Option<Value>> {
         let words = self.words(key)?;
-        Ok((words == Value::Null || folder.is_empty() || proven()?).then_some(words))
+        Ok((words == Null || folder.is_empty() || proven()?).then_some(words))
     }
     /// True, False, or None for a file that cannot be had.
     fn unchanged(&self, interruption_id: &str, seen: &Value) -> Py<Value>;

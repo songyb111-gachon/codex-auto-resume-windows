@@ -75,9 +75,55 @@ pub use options::{
     BACKOFF_LADDER, DELIVERY_TIMEOUT, Options, TRANSIENT_BACKOFF, backoff_delay, transient_delay,
 };
 pub use seam::{
-    Backend, Claim, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session,
-    Source, Store,
+    Backend, Claim, Detection, LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row,
+    Session, SessionSettings, Source, Store,
 };
+
+/// A busy writer prevents a decision. Only a grant authorizes a launch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Consent {
+    Granted,
+    Refused,
+    Busy,
+}
+
+impl From<Option<bool>> for Consent {
+    fn from(answer: Option<bool>) -> Self {
+        match answer {
+            Some(true) => Self::Granted,
+            Some(false) => Self::Refused,
+            None => Self::Busy,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClaimDecision {
+    Granted,
+    Refused {
+        gate: Option<String>,
+        reason: Option<String>,
+    },
+}
+
+impl From<seam::Claimed> for ClaimDecision {
+    fn from((claimed, gate, reason): seam::Claimed) -> Self {
+        if claimed {
+            Self::Granted
+        } else {
+            Self::Refused { gate, reason }
+        }
+    }
+}
+
+impl From<ClaimDecision> for seam::Claimed {
+    fn from(decision: ClaimDecision) -> Self {
+        match decision {
+            ClaimDecision::Granted => (true, None, None),
+            ClaimDecision::Refused { gate, reason } => (false, gate, reason),
+        }
+    }
+}
 
 /// `UNSENT` (engine/reconcile.py): the states a record may be sent from.
 pub const UNSENT: &[RecordState] = &[
@@ -421,7 +467,7 @@ impl Engine {
     pub fn tick(&mut self) -> Py<()> {
         self.bind_home().map_err(|error| error.class())?;
         let now = self.now();
-        let before = self.store.usage_snapshot(now);
+        let before = self.store.try_usage_snapshot(now);
         // `try: self._tick() finally: self._usage_checks_left(before)`: run however the tick ends, a panic included,
         // which then goes on to the caller as the exception would.
         // Lend one value to all the looks. Restore the public map before
@@ -434,7 +480,7 @@ impl Engine {
         if self.kept_notice.take() {
             self.log(None, "once_words_kept", Value::Null);
         }
-        self.usage_checks_left(&before);
+        self.usage_checks_left(&before.0);
         match result {
             Ok(result) => result,
             Err(panic) => std::panic::resume_unwind(panic),
