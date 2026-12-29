@@ -93,6 +93,7 @@ LIBS = ("car-machine", "car-brand", "car-words", "car-config", "car-platform", "
 STANDARD_GRAPH = {
     "car-machine": set(),
     "car-brand": set(),
+    "car-deploy": set(),
     "car-words": {"car-machine"},
     "car-config": {"car-machine"},
     "car-platform": {"car-machine"},
@@ -153,7 +154,7 @@ ADVANCED_GRAPH = {
 # decision (3); the engine and the control layer (4); the watcher that holds them (5); the programs and the host (6);
 # the dev harness (7). Advanced composition (8) sits above its libraries and below its programs (9).
 RANK = {
-    "car-machine": 0, "car-brand": 0,
+    "car-machine": 0, "car-brand": 0, "car-deploy": 0,
     "car-words": 1, "car-config": 1, "car-platform": 1,
     "car-policy": 2, "car-legacy": 2,
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
@@ -337,7 +338,7 @@ SENDER_ASKED = DISPATCH_ENTRIES | {
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
-NO_SEND_PATH = ("car-control", "car-surface", "car-ui", "car-installer", "car-window", "car-tray", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
+NO_SEND_PATH = ("car-deploy", "car-control", "car-surface", "car-ui", "car-installer", "car-window", "car-tray", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
                 "car-platform", "car-scheduler", "car-codex", "car-legacy")
 SEND_CAPABLE = {"car-engine", "car-adv", "car-adv-bin", "car-adv-host"}
 # Who may depend on car-engine: the watcher that runs it, the advanced crate that plugs into it, and the dev harness.
