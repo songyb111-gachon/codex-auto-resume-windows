@@ -47,8 +47,8 @@ fn hints(path: &str, end: usize, known: bool) {
     let at = Value::from(end as i64);
     for read in [reset_scan, failure_scan] {
         assert_eq!(
-            read(path, &at, "t", &Value::from(1700000000)),
-            Ok(expected.clone())
+            &read(path, &at, "t", &Value::from(1700000000)).unwrap(),
+            &expected
         );
     }
 }
@@ -93,11 +93,21 @@ fn only_reset_splits_on_lone_cr() {
 
 #[test]
 fn short_reads_keep_the_cut_and_leave_the_next_byte() {
+    struct Short<'a>(&'a [u8], usize);
+    impl Read for Short<'_> {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.1.min(out.len());
+            self.0.read(&mut out[..n])
+        }
+    }
+
     let bytes = b"ab\r\ncd\r\0\xffz\nlast";
     for n in 1..=bytes.len() {
         let mut input = BufReader::with_capacity(n, bytes.as_slice());
+        let mut short = BufReader::new(Short(bytes, n));
         for expected in [b"ab\r\n".as_slice(), b"cd\r\0\xff", b"z\n", b"last", b""] {
             assert_eq!(readline(&mut input, 5).unwrap(), expected);
+            assert_eq!(readline(&mut short, 5).unwrap(), expected);
         }
     }
 }
@@ -204,6 +214,7 @@ fn the_last_32_mib_drop_the_entire_first_fragment() {
 fn empty_growth_truncation_and_replacement() {
     let Scratch(ref p) = Scratch::new([]);
     hints(p, 0, false);
+    hints(p, 1, false);
     assert_eq!(turn_end(p, "t"), None);
     assert_eq!(turn_trigger(p, None), Ok(None));
     assert_eq!(superseded_in(p, "t", None), NO_ANCHOR);

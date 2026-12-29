@@ -166,7 +166,7 @@ fn read_scan(
     completed_at: &Value,
     ended: Ended,
 ) -> pyval::Py<Map> {
-    let input = (|| -> std::io::Result<_> {
+    let data = (|| -> std::io::Result<Option<Vec<u8>>> {
         // The verified end offset is immediately after the failure event. Never include a subsequent turn's
         // unrelated rate-limit snapshot.
         let start = end.saturating_sub(MAX_SCAN_BYTES as u64);
@@ -176,70 +176,59 @@ fn read_scan(
         if start != 0 {
             readline(&mut stream, MAX_ITEM_BYTES + 1)?;
         }
-        Ok(stream)
+        let mut data = Vec::new();
+        stream.read_to_end(&mut data)?;
+        Ok(Some(data))
     })();
-    let Ok(mut stream) = input else {
+    let Ok(Some(data)) = data else {
         return Ok(unknown_reset());
     };
     let mut buckets = Map::new();
     let mut found = false;
-    let mut data = Vec::new();
-    'window: loop {
-        data.clear();
-        match stream.read_until(b'\n', &mut data) {
-            Ok(0) => break,
-            Err(_) => return Ok(unknown_reset()),
-            Ok(_) => {}
+    for line in split_lines(&data) {
+        if line.len() > MAX_ITEM_BYTES {
+            continue;
         }
-        for line in split_lines(&data) {
-            if line.len() > MAX_ITEM_BYTES {
-                continue;
-            }
-            let Ok(text) = std::str::from_utf8(line) else {
-                continue;
-            };
-            let Some(Value::Object(event)) = &json_text(text) else {
-                continue;
-            };
-            let Some(scan) = lines::ScanLine::decode(event) else {
-                continue;
-            };
-            let kind = scan.kind;
-            if kind.is_some_and(|word| pyval::is(word, "task_complete"))
-                && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
-            {
-                found = match ended {
-                    Ended::UsageLimit => matches!(scan.error, Some(error)
+        let Ok(text) = std::str::from_utf8(line) else {
+            continue;
+        };
+        let Some(Value::Object(event)) = &json_text(text) else {
+            continue;
+        };
+        let Some(scan) = lines::ScanLine::decode(event) else {
+            continue;
+        };
+        let kind = scan.kind;
+        if kind.is_some_and(|word| pyval::is(word, "task_complete"))
+            && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
+        {
+            found = match ended {
+                Ended::UsageLimit => matches!(scan.error, Some(error)
                     if error.get("codex_error_info").is_some_and(|held| pyval::is(held, "usage_limit_exceeded"))),
-                    Ended::AnyError => scan.error.is_some(),
-                };
-                // A read failure anywhere in the window invalidates the answer.
-                if std::io::copy(&mut stream, &mut std::io::sink()).is_err() {
-                    return Ok(unknown_reset());
-                }
-                break 'window;
-            }
-            // C9: a previous turn's window cannot corroborate this error, even if both turns failed.
-            if matches!(ended, Ended::AnyError)
-                && kind.is_some_and(|word| {
-                    pyval::is(word, "task_complete")
-                        || pyval::is(word, "task_started")
-                        || pyval::is(word, "turn_aborted")
-                })
-            {
-                buckets.clear();
-                continue;
-            }
-            if kind.is_some_and(|word| pyval::is(word, "token_count"))
+                Ended::AnyError => scan.error.is_some(),
+            };
+            break;
+        }
+        // C9: a previous turn's window cannot corroborate this error, even if both turns failed.
+        if matches!(ended, Ended::AnyError)
+            && kind.is_some_and(|word| {
+                pyval::is(word, "task_complete")
+                    || pyval::is(word, "task_started")
+                    || pyval::is(word, "turn_aborted")
+            })
+        {
+            buckets.clear();
+            continue;
+        }
+        if kind.is_some_and(|word| pyval::is(word, "token_count"))
             && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
             // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
             // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
             && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
-            {
-                buckets.insert(bucket.clone(), Value::Object(limits.clone()));
-            }
+        {
+            buckets.insert(bucket.clone(), Value::Object(limits.clone()));
         }
     }
     if found {
