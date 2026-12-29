@@ -6,8 +6,14 @@
 
 use std::fmt::Write as _;
 
-/// `repr(x)`: the shortest digits that read back as `x`, as Python writes them.
-pub fn repr(x: f64) -> String {
+use crate::BrandError;
+
+pub use shortest_decimal as repr;
+pub use six_significant_digits as g;
+pub use truncated_decimal as d;
+
+/// The shortest decimal that reads back as `x`, with ties to even and the established exponent spelling.
+pub fn shortest_decimal(x: f64) -> String {
     if x.is_nan() {
         return "nan".to_owned();
     }
@@ -81,8 +87,8 @@ fn split_scientific(text: &str) -> (bool, String, i32) {
     )
 }
 
-/// `"%g" % x`: six significant digits, trailing zeros dropped, an exponent below 1e-4 and from 1e6.
-pub fn g(x: f64) -> String {
+/// Six significant digits, trailing zeros dropped, an exponent below 1e-4 and from 1e6.
+pub fn six_significant_digits(x: f64) -> String {
     if x.is_nan() {
         return "nan".to_owned();
     }
@@ -137,13 +143,59 @@ pub fn round_int(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
-/// `"%d" % x`: the int `int(x)` writes.
-pub fn d(x: f64) -> String {
+/// Fixed decimal text with the fractional part dropped and either zero written as `0`.
+pub fn truncated_decimal(x: f64) -> String {
     let whole = x.trunc();
     if whole == 0.0 {
         "0".to_owned()
     } else {
         format!("{whole:.0}")
+    }
+}
+
+/// Convert a finite number toward zero, saturating at the integer bounds.
+pub fn truncate_integer(value: f64) -> Result<i64, BrandError> {
+    finite_for_integer(value).map(|value| value.trunc() as i64)
+}
+
+/// Convert a finite number toward negative infinity, saturating at the integer bounds.
+pub fn floor_integer(value: f64) -> Result<i64, BrandError> {
+    finite_for_integer(value).map(floor)
+}
+
+fn finite_for_integer(value: f64) -> Result<f64, BrandError> {
+    if value.is_finite() {
+        Ok(value)
+    } else if value.is_nan() {
+        Err(BrandError::NotANumber)
+    } else {
+        Err(BrandError::InfiniteInteger)
+    }
+}
+
+/// A divisor that excludes both signed zeros and retains the bits of every other input.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NonzeroDivisor(f64);
+
+impl NonzeroDivisor {
+    pub fn new(value: f64) -> Result<Self, BrandError> {
+        if value == 0.0 {
+            Err(BrandError::ZeroDivisor)
+        } else {
+            Ok(Self(value))
+        }
+    }
+
+    pub fn get(self) -> f64 {
+        self.0
+    }
+
+    pub fn remainder_of(self, dividend: f64) -> f64 {
+        rem(dividend, self.0)
+    }
+
+    pub fn floor_quotient_of(self, dividend: f64) -> f64 {
+        floordiv(dividend, self.0)
     }
 }
 
