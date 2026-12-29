@@ -6,6 +6,7 @@
 //! What each boundary answers is still its own (the engine's `Err("Exception")`, the surface's `Raised` with a class,
 //! an attribute's `None`); this module gives them the one way to catch and the one way to read what a panic carried.
 
+use crate::lax::{FaultContext, FaultKind};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -39,26 +40,30 @@ pub fn raised(payload: &(dyn Any + Send)) -> Option<&Raised> {
     payload.downcast_ref::<Raised>()
 }
 
-/// The class of the exception a panic stands for, as Python names it: a [`Raised`]'s own; a text of the form
-/// `ClassName: ...` whose name is a Python exception's (ASCII letters and digits, ending in `Error` or `Exception`);
-/// else `Exception`.
-pub fn class_of(payload: &(dyn Any + Send)) -> String {
-    if let Some(raised) = raised(payload) {
-        return raised.class.to_owned();
+/// Borrow the complete diagnostic. Only text payloads infer a class from a prefix.
+pub fn fault_of(payload: &(dyn Any + Send)) -> FaultContext<'_> {
+    if let Some(error) = raised(payload) {
+        return FaultContext::from_external(error.class, error.message.as_str());
     }
     let text = payload
         .downcast_ref::<&str>()
-        .map(|text| (*text).to_owned())
-        .or_else(|| payload.downcast_ref::<String>().cloned());
-    text.as_deref()
-        .and_then(|text| text.split_once(':'))
-        .map(|(name, _)| name)
-        .filter(|name| {
-            (name.ends_with("Error") || name.ends_with("Exception"))
-                && name.chars().all(|c| c.is_ascii_alphanumeric())
-        })
-        .unwrap_or("Exception")
-        .to_owned()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or_default();
+    match text.split_once(':') {
+        Some((name, _))
+            if (name.ends_with("Error") || name.ends_with("Exception"))
+                && name.chars().all(|c| c.is_ascii_alphanumeric()) =>
+        {
+            FaultContext::from_external(name, text)
+        }
+        _ => FaultContext::new(FaultKind::UnexpectedPanic, text),
+    }
+}
+
+/// The class alone for boundaries that return an owned name.
+pub fn class_of(payload: &(dyn Any + Send)) -> String {
+    fault_of(payload).class().to_owned()
 }
 
 #[cfg(test)]
