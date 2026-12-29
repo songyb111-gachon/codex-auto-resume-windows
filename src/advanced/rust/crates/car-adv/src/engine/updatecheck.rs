@@ -9,12 +9,13 @@
 //! check that ends says what it did in the watcher's log in one English line (`said`). It never downloads or installs
 //! anything. It talks to GitHub through the script: a seat never runs it (P7-DESIGN 4); every diff hands `run`.
 
+use car_adv_codex::codex::session::Deadline;
 use car_platform::spawn::Child;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use car_config::Paths;
 use car_machine::caught::catch;
@@ -210,37 +211,8 @@ fn returncode(status: std::process::ExitStatus) -> i64 {
 /// covers the output and the exit (REVIEW-adv F3): a child that exited while one it started still holds its pipes has
 /// not ended.
 pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<Late>> {
-    let reader = |stream: Option<Box<dyn Read + Send>>| {
-        let kept = Arc::new(Mutex::new(Vec::new()));
-        let writing = kept.clone();
-        let handle = stream.map(|mut stream| {
-            std::thread::spawn(move || {
-                // D15: a panic ends the reading, as a read that failed does.
-                let _ = catch(|| {
-                    let mut buffer = [0u8; 8192];
-                    while let Ok(count) = stream.read(&mut buffer) {
-                        if count == 0 {
-                            break;
-                        }
-                        lock(&writing).extend_from_slice(&buffer[..count]);
-                    }
-                });
-            })
-        });
-        (kept, handle)
-    };
-    let out = reader(
-        child
-            .stdout
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
-    let err = reader(
-        child
-            .stderr
-            .take()
-            .map(|s| Box::new(s) as Box<dyn Read + Send>),
-    );
+    let out = Drain::start(child.stdout.take());
+    let err = Drain::start(child.stderr.take());
     Late {
         child,
         back: ReadBack { out, err },
@@ -248,7 +220,53 @@ pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<L
     .communicate(seconds)
 }
 
-type Drain = (Arc<Mutex<Vec<u8>>>, Option<std::thread::JoinHandle<()>>);
+// A second attempt must keep the first pipe even if the other one timed out.
+enum Drain {
+    Reading(Receiver<Vec<u8>>),
+    Ready(Vec<u8>),
+}
+
+impl Drain {
+    fn start(stream: Option<impl Read + Send + 'static>) -> Self {
+        let Some(mut stream) = stream else {
+            return Self::Ready(Vec::new());
+        };
+        let (send, receive) = sync_channel(1);
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            // D15: retain the prefix on either a read error or a panic.
+            let _ = catch(|| {
+                let mut buffer = [0u8; 8192];
+                while let Ok(count @ 1..) = stream.read(&mut buffer) {
+                    bytes.extend_from_slice(&buffer[..count]);
+                }
+            });
+            drop(stream);
+            let _ = send.send(bytes);
+        });
+        Self::Reading(receive)
+    }
+
+    fn ready(&mut self, deadline: Deadline) -> bool {
+        if let Self::Reading(reader) = self {
+            #[cfg(test)]
+            waits::WAKES.set(waits::WAKES.get() + 1);
+            *self = Self::Ready(match deadline.receive(reader) {
+                Ok(bytes) => bytes,
+                Err(RecvTimeoutError::Disconnected) => Vec::new(),
+                Err(RecvTimeoutError::Timeout) => return false,
+            });
+        }
+        true
+    }
+
+    fn finish(self) -> Vec<u8> {
+        match self {
+            Self::Ready(bytes) => bytes,
+            Self::Reading(reader) => reader.recv().unwrap_or_default(),
+        }
+    }
+}
 
 /// A child that ended: its exit code, what it printed, and what it wrote on stderr.
 pub(crate) type Ended = (i64, Vec<u8>, Vec<u8>);
@@ -266,7 +284,7 @@ pub(crate) struct ReadBack {
 }
 
 impl Late {
-    /// `communicate(timeout=seconds)` again (or the first time): the readers joined with the time left - stdout, then
+    /// `communicate(timeout=seconds)` again (or the first time): both pipes read with the time left - stdout, then
     /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
     /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
     pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
@@ -274,48 +292,24 @@ impl Late {
     }
 
     fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
-        let started = Instant::now();
-        let left = || seconds - started.elapsed().as_secs_f64();
-        for which in [0, 1] {
-            loop {
-                let pending = match which {
-                    0 => &self.back.out.1,
-                    _ => &self.back.err.1,
-                }
-                .as_ref()
-                .is_some_and(|handle| !handle.is_finished());
-                if !pending {
-                    break;
-                }
-                if left() <= 0.0 {
-                    return Err(Box::new(self));
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
+        let deadline = Deadline::seconds(seconds);
+        if !self.back.out.ready(deadline) || !self.back.err.ready(deadline) {
+            return Err(Box::new(self));
         }
-        loop {
-            match self.child.try_wait() {
-                Ok(Some(status)) => {
-                    let code = returncode(status);
-                    let (stdout, stderr) = self.back.finish();
-                    return Ok((code, stdout, stderr));
-                }
-                Ok(None) if left() > 0.0 => std::thread::sleep(Duration::from_millis(20)),
-                _ => return Err(Box::new(self)),
-            }
-        }
+        #[cfg(test)]
+        waits::WAKES.set(waits::WAKES.get() + 1);
+        let Ok(Some(status)) = deadline.wait(&mut self.child) else {
+            return Err(Box::new(self));
+        };
+        let (stdout, stderr) = self.back.finish();
+        Ok((returncode(status), stdout, stderr))
     }
 }
 
 impl ReadBack {
-    /// What the child printed once it ended (the readers joined).
+    /// A caller finishing a late child still waits for both pipes.
     pub(crate) fn finish(self) -> (Vec<u8>, Vec<u8>) {
-        for handle in [self.out.1, self.err.1].into_iter().flatten() {
-            let _ = handle.join();
-        }
-        let stdout = lock(&self.out.0).clone();
-        let stderr = lock(&self.err.0).clone();
-        (stdout, stderr)
+        (self.out.finish(), self.err.finish())
     }
 }
 
@@ -882,3 +876,6 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
         Box::new(|_line: &str| Ok(())),
     )))
 }
+
+#[cfg(test)]
+mod waits;
