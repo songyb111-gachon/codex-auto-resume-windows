@@ -11,7 +11,7 @@ mod tests;
 mod update;
 
 use crate::{
-    bridge::{Answer, Client, Process},
+    bridge::{Answer, Client, Process, Update},
     data::{Data, Read},
     faults,
     header::{COMMANDS, Layout, Shell},
@@ -173,7 +173,7 @@ fn open(
     );
     let (complete, completed) = window.waker().channel();
     data.completed = Some(complete);
-    let (post, answers) = window.waker().channel::<(Read, Answer)>();
+    let (post, answers) = window.waker().channel::<(Read, Update)>();
     data.load(
         requested,
         request.section.as_deref().unwrap_or("general"),
@@ -451,14 +451,16 @@ fn open(
         while let Some((read, answer)) = heard.pop_front() {
             repaint = true;
             if let Read::Recovered(id) = read {
-                arrival.count(&locale, id, answer, now);
+                arrival.count(&locale, id, answer.answer, now);
                 continue;
             }
             if let Read::Page(id) = read {
                 if id == 0 {
-                    surface.book.words(plug, &mut data, &locale, answer, ms);
+                    surface
+                        .book
+                        .words(plug, &mut data, &locale, answer.answer, ms);
                 } else {
-                    surface.book.reply(id, answer, &mut data);
+                    surface.book.reply(id, answer.answer, &mut data);
                 }
                 if std::mem::take(&mut surface.book.look_changed)
                     && let Some(map) = &data.observed
@@ -467,7 +469,7 @@ fn open(
                 }
                 continue;
             }
-            data.complete(read, answer, ms);
+            data.receive(read, answer, ms);
             if read == Read::Strings {
                 follow.late_words(&data);
             }
@@ -543,13 +545,13 @@ fn open(
                 &mut state.borrow_mut(),
                 car_ui::theme::Day::on(year, month, day),
             );
-            data.tick(ms, stamp(root), false);
+            data.live_tick(ms, || stamp(root), false);
         }
         data.preview_due(ms);
         for (read, call) in data.drain() {
             let send = post.clone();
-            if client
-                .ask(call, move |answer| {
+            if data
+                .request(&client, read, call, move |answer| {
                     let _ = send.send((read, answer));
                 })
                 .is_err()
