@@ -2,9 +2,19 @@
 
 use super::*;
 
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod scan_tests;
+
 /// `Path.open("rb").readline(limit)`: up to `limit` bytes, through the first newline.
 pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
     let mut line = Vec::new();
+    read_into(stream, limit, &mut line)?;
+    Ok(line)
+}
+
+fn read_into(stream: &mut impl BufRead, limit: usize, line: &mut Vec<u8>) -> std::io::Result<()> {
+    line.clear();
     while line.len() < limit {
         let buffer = stream.fill_buf()?;
         if buffer.is_empty() {
@@ -25,7 +35,29 @@ pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Res
             }
         }
     }
-    Ok(line)
+    Ok(())
+}
+
+/// Consume one LF-delimited item, counting even the discarded fragments.
+/// Only inspect the buffer when the returned length fits the item limit.
+fn read_item(stream: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<u64> {
+    read_into(stream, MAX_ITEM_BYTES + 1, line)?;
+    let mut size = line.len() as u64;
+    if line.len() > MAX_ITEM_BYTES && !line.ends_with(b"\n") {
+        size += discard_line(stream, line)?;
+    }
+    Ok(size)
+}
+
+fn discard_line(stream: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<u64> {
+    let mut size = 0;
+    loop {
+        read_into(stream, MAX_ITEM_BYTES + 1, line)?;
+        size += line.len() as u64;
+        if line.is_empty() || line.ends_with(b"\n") {
+            return Ok(size);
+        }
+    }
 }
 
 /// `session_meta(path)`: the payload of the file's first line where it is a session_meta event, or None. An OSError is
@@ -54,34 +86,23 @@ fn bucket_name(text: &Str) -> bool {
             .all(|each| each.is_ascii_alphanumeric() || matches!(each, '_' | '-'))
 }
 
-/// `bytes.splitlines()`: the lines of a byte string, broken at `\n`, `\r` and `\r\n`.
-fn split_lines(data: &[u8]) -> Vec<&[u8]> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut at = 0;
-    while at < data.len() {
-        match data[at] {
-            b'\n' => {
-                lines.push(&data[start..at]);
-                at += 1;
-                start = at;
-            }
-            b'\r' => {
-                lines.push(&data[start..at]);
-                at += if data.get(at + 1) == Some(&b'\n') {
-                    2
-                } else {
-                    1
-                };
-                start = at;
-            }
-            _ => at += 1,
+/// Borrow each line without its LF, CR or CRLF terminator.
+fn split_lines(mut data: &[u8]) -> impl Iterator<Item = &[u8]> {
+    std::iter::from_fn(move || {
+        if data.is_empty() {
+            return None;
         }
-    }
-    if start < data.len() {
-        lines.push(&data[start..]);
-    }
-    lines
+        let end = data
+            .iter()
+            .position(|byte| matches!(byte, b'\r' | b'\n'))
+            .unwrap_or(data.len());
+        let (line, tail) = data.split_at(end);
+        data = match tail {
+            [b'\r', b'\n', rest @ ..] | [_, rest @ ..] => rest,
+            [] => &[],
+        };
+        Some(line)
+    })
 }
 
 /// `reset_scan(path, end, turn_id, completed_at)`: the reset hint of the usage-limit failure of `turn_id`, whose
@@ -145,7 +166,7 @@ fn read_scan(
     completed_at: &Value,
     ended: Ended,
 ) -> pyval::Py<Map> {
-    let data = (|| -> std::io::Result<Option<Vec<u8>>> {
+    let input = (|| -> std::io::Result<_> {
         // The verified end offset is immediately after the failure event. Never include a subsequent turn's
         // unrelated rate-limit snapshot.
         let start = end.saturating_sub(MAX_SCAN_BYTES as u64);
@@ -155,59 +176,70 @@ fn read_scan(
         if start != 0 {
             readline(&mut stream, MAX_ITEM_BYTES + 1)?;
         }
-        let mut data = Vec::new();
-        stream.read_to_end(&mut data)?;
-        Ok(Some(data))
+        Ok(stream)
     })();
-    let Ok(Some(data)) = data else {
+    let Ok(mut stream) = input else {
         return Ok(unknown_reset());
     };
     let mut buckets = Map::new();
     let mut found = false;
-    for line in split_lines(&data) {
-        if line.len() > MAX_ITEM_BYTES {
-            continue;
+    let mut data = Vec::new();
+    'window: loop {
+        data.clear();
+        match stream.read_until(b'\n', &mut data) {
+            Ok(0) => break,
+            Err(_) => return Ok(unknown_reset()),
+            Ok(_) => {}
         }
-        let Ok(text) = std::str::from_utf8(line) else {
-            continue;
-        };
-        let Some(Value::Object(event)) = &json_text(text) else {
-            continue;
-        };
-        let Some(scan) = lines::ScanLine::decode(event) else {
-            continue;
-        };
-        let kind = scan.kind;
-        if kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
-        {
-            found = match ended {
-                Ended::UsageLimit => matches!(scan.error, Some(error)
-                    if error.get("codex_error_info").is_some_and(|held| pyval::is(held, "usage_limit_exceeded"))),
-                Ended::AnyError => scan.error.is_some(),
+        for line in split_lines(&data) {
+            if line.len() > MAX_ITEM_BYTES {
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(line) else {
+                continue;
             };
-            break;
-        }
-        // C9: a previous turn's window cannot corroborate this error, even if both turns failed.
-        if matches!(ended, Ended::AnyError)
-            && kind.is_some_and(|word| {
-                pyval::is(word, "task_complete")
-                    || pyval::is(word, "task_started")
-                    || pyval::is(word, "turn_aborted")
-            })
-        {
-            buckets.clear();
-            continue;
-        }
-        if kind.is_some_and(|word| pyval::is(word, "token_count"))
+            let Some(Value::Object(event)) = &json_text(text) else {
+                continue;
+            };
+            let Some(scan) = lines::ScanLine::decode(event) else {
+                continue;
+            };
+            let kind = scan.kind;
+            if kind.is_some_and(|word| pyval::is(word, "task_complete"))
+                && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
+            {
+                found = match ended {
+                    Ended::UsageLimit => matches!(scan.error, Some(error)
+                    if error.get("codex_error_info").is_some_and(|held| pyval::is(held, "usage_limit_exceeded"))),
+                    Ended::AnyError => scan.error.is_some(),
+                };
+                // A read failure anywhere in the window invalidates the answer.
+                if std::io::copy(&mut stream, &mut std::io::sink()).is_err() {
+                    return Ok(unknown_reset());
+                }
+                break 'window;
+            }
+            // C9: a previous turn's window cannot corroborate this error, even if both turns failed.
+            if matches!(ended, Ended::AnyError)
+                && kind.is_some_and(|word| {
+                    pyval::is(word, "task_complete")
+                        || pyval::is(word, "task_started")
+                        || pyval::is(word, "turn_aborted")
+                })
+            {
+                buckets.clear();
+                continue;
+            }
+            if kind.is_some_and(|word| pyval::is(word, "token_count"))
             && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
             // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
             // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
             && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
-        {
-            buckets.insert(bucket.clone(), Value::Object(limits.clone()));
+            {
+                buckets.insert(bucket.clone(), Value::Object(limits.clone()));
+            }
         }
     }
     if found {
@@ -230,26 +262,17 @@ pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
         let mut file = car_machine::pyfile::open(path)?;
         file.seek(SeekFrom::Start(at))?;
         let mut stream = BufReader::new(file.take(size - at));
+        let mut line = Vec::new();
         if at > 0 {
-            // The line cut at the start is not read: its rest is passed over.
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            at += line.len() as u64;
-            while !line.is_empty() && !line.ends_with(b"\n") {
-                line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                at += line.len() as u64;
-            }
+            at += discard_line(&mut stream, &mut line)?;
         }
         loop {
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() {
+            let size = read_item(&mut stream, &mut line)?;
+            if size == 0 {
                 return Ok(None);
             }
-            at += line.len() as u64;
-            if line.len() > MAX_ITEM_BYTES {
-                while !line.is_empty() && !line.ends_with(b"\n") {
-                    line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                    at += line.len() as u64;
-                }
+            at += size;
+            if size > MAX_ITEM_BYTES as u64 {
                 continue;
             }
             if !contains(&line, b"\"task_complete\"") || !contains(&line, turn_id.as_bytes()) {
@@ -306,18 +329,14 @@ pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static 
         }
         let (mut anchored, mut later, mut doubt, mut read) = (false, false, false, 0u64);
         let mut stream = BufReader::new(car_machine::pyfile::open(path)?.take(size));
+        let mut line = Vec::new();
         while read < size {
-            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() {
+            let len = read_item(&mut stream, &mut line)?;
+            if len == 0 {
                 break;
             }
-            read += line.len() as u64;
-            if line.len() > MAX_ITEM_BYTES {
-                // The rest of a line too long to read.
-                while !line.is_empty() && !line.ends_with(b"\n") {
-                    line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-                    read += line.len() as u64;
-                }
+            read += len;
+            if len > MAX_ITEM_BYTES as u64 {
                 doubt = doubt || anchored;
                 continue;
             }
@@ -435,24 +454,17 @@ fn trigger_within(path: &str, turn_id: Option<&str>, size: u64) -> Result<Option
     let start = size.saturating_sub(RESCAN_BYTES);
     file.seek(SeekFrom::Start(start))?;
     let mut stream = BufReader::new(file.take(size - start));
+    let mut line = Vec::new();
     if size > RESCAN_BYTES {
         // Without the preceding byte we cannot prove the first fragment is complete.
-        loop {
-            let line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            if line.is_empty() || line.ends_with(b"\n") {
-                break;
-            }
-        }
+        discard_line(&mut stream, &mut line)?;
     }
     loop {
-        let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-        if line.is_empty() {
+        let len = read_item(&mut stream, &mut line)?;
+        if len == 0 {
             break;
         }
-        if line.len() > MAX_ITEM_BYTES {
-            while !line.is_empty() && !line.ends_with(b"\n") {
-                line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
-            }
+        if len > MAX_ITEM_BYTES as u64 {
             continue;
         }
         if !contains(&line, b"\"task_started\"")
