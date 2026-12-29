@@ -317,13 +317,12 @@ pub fn view(runtime: &dyn Context, prompt: &Value, reader: Option<Reader<'_>>) -
     if !standing(runtime, CAPABILITY) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let row = match super::resets::call(runtime, "prompt", std::slice::from_ref(prompt), &[]) {
-        Ok(row) => row,
+    let row = match super::resets::state(runtime, "prompt").and_then(|state| state.prompt(prompt)) {
+        Ok(Some(row)) => row,
+        Ok(None) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    let Value::Object(row) = &row else {
-        return Ok(refused_here(Refusal::InvalidRequest, runtime));
-    };
+    let row = &row;
     if !is(&get(row, "state"), PromptState::Done.as_str())
         || !is(&get(row, "reason"), PromptReason::Delivered.as_str())
     {
