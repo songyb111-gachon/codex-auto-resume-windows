@@ -1,7 +1,12 @@
 //! Hit testing for already-built mark geometry.
 
-use super::{MarkShape, marks};
-use crate::{Py, colour::rgb, data::Num, pyfmt};
+use super::{MarkShape, marks_checked};
+use crate::{
+    colour::rgb_checked,
+    data::Num,
+    error::{Checked, boundary},
+    number,
+};
 
 fn inside_polygon(points: &[(Num, Num)], x: f64, y: f64) -> bool {
     let mut inside = false;
@@ -20,21 +25,25 @@ fn inside_polygon(points: &[(Num, Num)], x: f64, y: f64) -> bool {
 fn on_line(x: f64, y: f64, line: (f64, f64, f64, f64), width: f64) -> bool {
     let (x1, y1, x2, y2) = line;
     let (dx, dy) = (x2 - x1, y2 - y1);
-    let t = pyfmt::max(
+    let t = number::max(
         0.0,
-        pyfmt::min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)),
+        number::min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)),
     );
     (x - x1 - t * dx).powf(2.0) + (y - y1 - t * dy).powf(2.0) <= width * width / 4.0
 }
 
 /// `mark_colour(look, x, y)`: the (red, green, blue) of `look`'s mark at (x, y) in the icon's 32 by 32, or None.
-pub fn mark_colour(look: &str, x: f64, y: f64) -> Py<Option<[i64; 3]>> {
-    mark_colour_of(&marks(look)?, x, y)
+fn mark_colour_checked(look: &str, x: f64, y: f64) -> Checked<Option<[i64; 3]>> {
+    mark_colour_of_checked(&marks_checked(look)?, x, y)
 }
 
 /// `mark_colour` over a look's shapes already made.
-pub fn mark_colour_of(shapes: &[MarkShape], x: f64, y: f64) -> Py<Option<[i64; 3]>> {
-    hit_colour(shapes, x, y).map(rgb).transpose()
+pub(crate) fn mark_colour_of_checked(
+    shapes: &[MarkShape],
+    x: f64,
+    y: f64,
+) -> Checked<Option<[i64; 3]>> {
+    hit_colour(shapes, x, y).map(rgb_checked).transpose()
 }
 
 fn hit_colour(shapes: &[MarkShape], x: f64, y: f64) -> Option<&str> {
@@ -56,3 +65,6 @@ fn hit_colour(shapes: &[MarkShape], x: f64, y: f64) -> Option<&str> {
     }
     found
 }
+
+boundary!(mark_colour(look: &str, x: f64, y: f64) -> Option<[i64; 3]> = mark_colour_checked);
+boundary!(mark_colour_of(shapes: &[MarkShape], x: f64, y: f64) -> Option<[i64; 3]> = mark_colour_of_checked);

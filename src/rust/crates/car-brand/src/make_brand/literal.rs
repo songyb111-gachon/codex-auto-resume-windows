@@ -1,9 +1,9 @@
 //! C# constants and their numeric formatting.
 
 use crate::{
-    Py,
     data::{D, Num},
-    pyfmt,
+    error::{BrandError, Checked},
+    number,
 };
 
 /// One constant's value as `_literal` reads it.
@@ -13,7 +13,7 @@ pub(super) enum Lit {
     N(Num),
 }
 
-pub(super) fn literal(kind: &str, value: Lit) -> Py<String> {
+pub(super) fn literal(kind: &str, value: Lit) -> Checked<String> {
     let number = match value {
         Lit::Bool(flag) => {
             if kind == "bool" {
@@ -23,7 +23,7 @@ pub(super) fn literal(kind: &str, value: Lit) -> Py<String> {
         }
         Lit::N(number) => {
             if kind == "bool" {
-                return Err("ValueError");
+                return Err(BrandError::InvalidValue);
             }
             number
         }
@@ -31,8 +31,8 @@ pub(super) fn literal(kind: &str, value: Lit) -> Py<String> {
     if kind == "int" {
         return match number {
             Num::I(int) => Ok(int.to_string()),
-            Num::F(x) if x.fract() == 0.0 => Ok(pyfmt::d(x)),
-            Num::F(_) => Err("ValueError"),
+            Num::F(x) if x.fract() == 0.0 => Ok(number::truncated_decimal(x)),
+            Num::F(_) => Err(BrandError::InvalidValue),
         };
     }
     Ok(real_literal(number.f(), kind == "float"))
@@ -40,9 +40,9 @@ pub(super) fn literal(kind: &str, value: Lit) -> Py<String> {
 
 fn real_literal(x: f64, single: bool) -> String {
     let text = if x.fract() == 0.0 && x.is_finite() {
-        pyfmt::d(x)
+        number::truncated_decimal(x)
     } else {
-        pyfmt::repr(pyfmt::round_to(x, 6))
+        number::shortest_decimal(number::round_to(x, 6))
     };
     if single { text + "f" } else { text }
 }
