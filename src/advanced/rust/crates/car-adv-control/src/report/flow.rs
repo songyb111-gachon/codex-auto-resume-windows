@@ -350,20 +350,21 @@ impl Flow {
             .view
             .as_deref()
             .map(|view| view as &dyn WatcherView);
-        let found = match records::read(
+        let found = match records::collect(
             &self.paths,
             &world,
             &home,
             None,
             (self.config.clock)(),
             seen,
+            records::Bounds::LEDGER,
         ) {
             Ok(found) => found,
             Err(reading::Refused::Code(code)) => return Ok(self.refused(runtime, definition, code)),
             Err(reading::Refused::Raised(class)) => return Err(class.to_owned()),
         };
         let login_value = Value::from(login);
-        let made = document::assemble(
+        let made = document::prepare_report(
             &found.body,
             &login_value,
             self.config.product_version.as_deref(),
@@ -371,13 +372,11 @@ impl Flow {
             (self.config.clock)(),
             &*self.config.facts,
         );
-        let made = match made {
+        let document::Prepared {
+            document: made,
+            raw,
+        } = match made {
             Ok(made) => made,
-            Err(Fault::Refused(code)) => return Ok(self.refused(runtime, definition, code)),
-            Err(Fault::Error(class)) => return Err(class.to_owned()),
-        };
-        let raw = match document::check(&made) {
-            Ok(raw) => raw,
             Err(Fault::Refused(code)) => return Ok(self.refused(runtime, definition, code)),
             Err(Fault::Error(class)) => return Err(class.to_owned()),
         };
@@ -387,39 +386,24 @@ impl Flow {
             inner.builds.retain(|build| build.sha256 != sha);
             inner.builds.push(Build {
                 raw: raw.clone(),
-                document: made.clone(),
+                document: made,
                 login: login.to_owned(),
                 sha256: sha.clone(),
             });
             kept::newest(&mut inner);
         }
-        let version = match &made {
-            Value::Object(map) => map.get("codex_version").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
+        let version = found.body.version.as_str().into();
         let (target, branch) = github::destination(&version, &login_value).map_err(gh_class)?;
         self.note(runtime, definition, "built");
-        let part = |name: &str| match &made {
-            Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let left_out = match &found.value() {
-            Value::Object(map) => map.get("left_out").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let count = match &part("records") {
-            Value::Array(records) => records.len() as i64,
-            _ => 0,
-        };
         Ok(object(vec![
             ("status", Value::from(ReportStatus::Built.as_str())),
             ("sha256", Value::from(sha)),
             ("bytes", Value::from(raw.len() as i64)),
             ("text", Value::from(raw)),
             ("codex_version", version),
-            ("records", Value::from(count)),
-            ("verdict", part("verdict")),
-            ("left_out", left_out),
+            ("records", (found.body.report.record_count() as i64).into()),
+            ("verdict", found.body.report.verdict().into()),
+            ("left_out", found.left_out()),
             ("login", Value::from(login)),
             (
                 "file_name",

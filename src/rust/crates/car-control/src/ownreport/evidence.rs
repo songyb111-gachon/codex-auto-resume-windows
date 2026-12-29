@@ -21,7 +21,10 @@ use car_machine::vocab_gen::domain_states::OUTCOMES as MACHINE_OUTCOMES;
 use car_machine::vocab_gen::domain_vocabulary::{FailureCategory, RecordState, TurnStatus};
 
 mod log;
+mod report;
 pub use log::*;
+pub use report::{ProgressCounts, ReportBody, body, graded, report_body};
+pub(super) use report::{object, optional};
 
 /// `MAX_RECORDS`: the receiving side's limit.
 pub const MAX_RECORDS: usize = 500;
@@ -189,13 +192,16 @@ fn civil(days: i64) -> (i64, i64, i64) {
 }
 
 /// `known(value, vocabulary)`: the word itself when the report may carry it, OTHER when not.
-pub fn known(value: &Value, vocabulary: &[&str]) -> Value {
+fn known(value: &Value, vocabulary: &[&'static str]) -> Option<&'static str> {
     match value {
-        Value::Null => Value::Null,
-        Value::Str(text) if text.as_str().is_some_and(|word| vocabulary.contains(&word)) => {
-            value.clone()
-        }
-        _ => Value::from(OTHER),
+        Value::Null => None,
+        _ => Some(
+            vocabulary
+                .iter()
+                .copied()
+                .find(|word| pyval::is(value, word))
+                .unwrap_or(OTHER),
+        ),
     }
 }
 
@@ -539,218 +545,6 @@ pub fn by_route(rows: Vec<Row>, paid: &Paid, reach: Option<f64>) -> (Vec<Row>, i
         }
     }
     (kept, routed, unknown)
-}
-
-// ------------------------------------------------------------------------------ the body
-fn object(pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = Map::new();
-    for (name, value) in pairs {
-        map.insert(Str::from(name), value);
-    }
-    Value::Object(map)
-}
-
-fn iso_or_null(when: Option<f64>) -> Result<Value, &'static str> {
-    match when {
-        Some(when) => Ok(Value::from(iso(when)?)),
-        None => Ok(Value::Null),
-    }
-}
-
-/// `body(version, rows, lines, watcher, progress)`: what the records show for one engine version, as the reporter
-/// writes it. `progress` is each record's counts of the four kinds (`None` where unread), in the order of `rows`.
-pub fn body(
-    version: &str,
-    rows: &[Row],
-    lines: &[(f64, String)],
-    watcher: Option<&Value>,
-    progress: &[Option<Map>],
-) -> Result<Value, &'static str> {
-    let reports: Vec<&(f64, String)> = lines
-        .iter()
-        .filter(|(_, text)| passes_checks(text, version))
-        .collect();
-    let mut checked: Vec<&str> = if reports.is_empty() {
-        Vec::new()
-    } else {
-        SEND_GATE.to_vec()
-    };
-    if let Some(Value::Object(capabilities)) = watcher {
-        for (name, capability) in capabilities {
-            let Some(name) = name.as_str() else { continue };
-            let Some(known) = EXERCISED.iter().find(|each| **each == name) else {
-                continue;
-            };
-            if let Value::Object(entry) = capability
-                && entry
-                    .get("reason")
-                    .and_then(pyval::text)
-                    .is_some_and(|reason| LOCAL_PASS_REASONS.contains(&reason))
-                && !checked.contains(known)
-            {
-                checked.push(known);
-            }
-        }
-    }
-    struct Entry {
-        confirmed: i64,
-        missed: i64,
-        last: Option<f64>,
-        level: Option<&'static str>,
-    }
-    let mut capabilities: Vec<(&str, Entry)> = Vec::new();
-    for name in EXERCISED {
-        let verdicts: Vec<Option<bool>> = rows.iter().map(|row| exercised(name, row)).collect();
-        let last = rows
-            .iter()
-            .zip(&verdicts)
-            .filter(|(_, verdict)| **verdict == Some(true))
-            .filter_map(|(row, _)| {
-                moment(col(row, "outcome_at")).or_else(|| moment(col(row, "detected_at")))
-            })
-            .fold(None, |best: Option<f64>, x| {
-                Some(best.map_or(x, |b| b.max(x)))
-            });
-        capabilities.push((
-            name,
-            Entry {
-                confirmed: verdicts.iter().filter(|v| **v == Some(true)).count() as i64,
-                missed: verdicts.iter().filter(|v| **v == Some(false)).count() as i64,
-                last,
-                level: None,
-            },
-        ));
-    }
-    let seen = rows
-        .iter()
-        .any(|row| delivered(row) && state_in(row, &outcomes()));
-    for (name, entry) in capabilities.iter_mut() {
-        entry.level = if seen && entry.confirmed > 0 && entry.missed == 0 {
-            Some(VERIFIED)
-        } else if checked.contains(name) {
-            Some(CHECKED)
-        } else {
-            None
-        };
-    }
-    let gate_verified = SEND_GATE.iter().all(|gate| {
-        capabilities
-            .iter()
-            .any(|(name, entry)| name == gate && entry.level == Some(VERIFIED))
-    });
-    if seen && !gate_verified {
-        for (name, entry) in capabilities.iter_mut() {
-            if entry.level == Some(VERIFIED) {
-                entry.level = checked.contains(name).then_some(CHECKED);
-            }
-        }
-    }
-    let levels: Vec<&str> = capabilities
-        .iter()
-        .filter_map(|(_, entry)| entry.level)
-        .collect();
-    let verdict = if levels.contains(&VERIFIED) {
-        "PASS"
-    } else if levels.is_empty() {
-        "NONE"
-    } else {
-        "CHECKED"
-    };
-    let mut covers = checked.clone();
-    covers.sort_unstable();
-    let local = object(vec![
-        ("reports", Value::from(reports.len() as i64)),
-        ("first", iso_or_null(reports.first().map(|each| each.0))?),
-        ("last", iso_or_null(reports.last().map(|each| each.0))?),
-        (
-            "covers",
-            Value::Array(covers.into_iter().map(Value::from).collect()),
-        ),
-    ]);
-    let (categories, states, reasons, turns) = (categories(), states(), reasons(), turn_statuses());
-    let mut records = Vec::new();
-    for (row, counts) in rows.iter().zip(progress) {
-        let passed = gate_vector(row)
-            .values()
-            .filter(|gate| {
-                matches!(gate, Value::Array(items) if items.first().is_some_and(|first| pyval::is(first, PASS)))
-            })
-            .count() as i64;
-        records.push(object(vec![
-            ("detected_at", iso_or_null(moment(col(row, "detected_at")))?),
-            ("delivered_at", iso_or_null(moment(col(row, "resumed_at")))?),
-            ("outcome_at", iso_or_null(moment(col(row, "outcome_at")))?),
-            ("category", known(col(row, "category"), &categories)),
-            ("state", known(col(row, "state"), &states)),
-            ("reason", known(col(row, "last_error"), &reasons)),
-            (
-                "turn_status",
-                known(col(row, "recovery_turn_status"), &turns),
-            ),
-            ("gates_passed", Value::from(passed)),
-            (
-                "progress_items",
-                counts.clone().map_or(Value::Null, Value::Object),
-            ),
-        ]));
-    }
-    let mut sorted: Vec<&(&str, Entry)> = capabilities.iter().collect();
-    sorted.sort_by_key(|(name, _)| *name);
-    let mut out = Map::new();
-    for (name, entry) in sorted {
-        out.insert(
-            Str::from(*name),
-            object(vec![
-                ("confirmed", Value::from(entry.confirmed)),
-                ("missed", Value::from(entry.missed)),
-                (
-                    "last_confirmed",
-                    match entry.last {
-                        Some(last) if last != 0.0 => Value::from(iso(last)?),
-                        _ => Value::Null,
-                    },
-                ),
-                ("level", entry.level.map_or(Value::Null, Value::from)),
-            ]),
-        );
-    }
-    Ok(object(vec![
-        ("codex_version", Value::from(version)),
-        ("verdict", Value::from(verdict)),
-        ("local_checks", local),
-        ("records", Value::Array(records)),
-        ("capabilities", Value::Object(out)),
-    ]))
-}
-
-// ------------------------------------------------------------------------------ how a report counts
-/// `graded(records)`.
-pub fn graded(records: &[Value]) -> Value {
-    let delivered: Vec<&Value> = records
-        .iter()
-        .filter(|record| pyval::get(record, "delivered_at").is_ok_and(pyval::truthy))
-        .collect();
-    let state = |record: &&Value| {
-        pyval::get(record, "state")
-            .ok()
-            .and_then(pyval::text)
-            .map(str::to_owned)
-    };
-    let worked = delivered
-        .iter()
-        .any(|record| state(record).as_deref() == Some("recovered"));
-    let failed = delivered.iter().any(|record| {
-        matches!(
-            state(record).as_deref(),
-            Some("recovery_turn_failed" | "failed" | "terminal_failure")
-        )
-    });
-    object(vec![
-        ("worked", Value::Bool(worked)),
-        ("failed", Value::Bool(failed)),
-        ("neither", Value::Bool(!(worked || failed))),
-        ("both", Value::Bool(worked && failed)),
-    ])
 }
 
 // ------------------------------------------------------------------------------ which route: the ledger's reach

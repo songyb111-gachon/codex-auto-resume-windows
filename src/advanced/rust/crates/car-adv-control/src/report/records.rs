@@ -24,7 +24,7 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_policy::settings::os::Os;
 
-use super::evidence::{self, Paid, Reach};
+use super::evidence::{self, Paid, ProgressCounts, Reach, ReportBody};
 use super::reading::{
     self, LEDGER_NEWER, LEDGER_UNREADABLE, NO_ENGINE_VERSION, Refused, STATE_BUSY,
     TOO_MANY_RECORDS, VERSION_INVALID, WatcherView,
@@ -185,7 +185,7 @@ pub fn ledger_within(
 }
 
 /// `_counts(db, row)`: how many items of each of the four kinds one record's recovered turn made, or None.
-fn counts(db: &rusqlite::Connection, row: &Map) -> Option<Map> {
+fn counts(db: &rusqlite::Connection, row: &Map) -> Option<ProgressCounts> {
     let thread = row.get("thread_id")?;
     let turn = row.get("recovery_turn_id")?;
     if !ids::is_uuid(thread) || !ids::is_uuid(turn) {
@@ -194,27 +194,19 @@ fn counts(db: &rusqlite::Connection, row: &Map) -> Option<Map> {
     let (Value::Str(thread), Value::Str(turn)) = (thread, turn) else {
         return None;
     };
-    let (thread, turn) = (thread.as_str()?, turn.as_str()?);
     let mut statement = db.prepare(PROGRESS_SQL).ok()?;
-    let found: Vec<(Value, Value)> = statement
-        .query_map([thread, turn], |each| {
-            Ok((
-                reading::column(each.get_ref(0)?, "item_type")?,
-                reading::column(each.get_ref(1)?, "count")?,
-            ))
-        })
-        .ok()?
-        .collect::<rusqlite::Result<_>>()
-        .ok()?;
-    let mut counted = Map::new();
-    for kind in evidence::PROGRESS {
-        let many = found
-            .iter()
-            .find(|(name, _)| matches!(name, Value::Str(text) if text.as_str() == Some(kind)))
-            .map_or_else(|| Value::from(0), |(_, many)| many.clone());
-        counted.insert(Str::from(*kind), many);
+    let mut found = statement.query([thread.as_str()?, turn.as_str()?]).ok()?;
+    let mut counts = [0_i64; 4];
+    while let Some(row) = found.next().ok()? {
+        use rusqlite::types::ValueRef;
+        if let ValueRef::Text(name) = row.get_ref(0).ok()? {
+            let name = std::str::from_utf8(name).ok()?;
+            if let Some(index) = evidence::PROGRESS.iter().position(|kind| *kind == name) {
+                counts[index] = row.get(1).ok()?;
+            }
+        }
     }
-    Some(counted)
+    Some(ProgressCounts::new(counts))
 }
 
 /// `progress(codex_home, rows)`: (what became of the history, each row's counts or None): how many items of each of the
@@ -226,6 +218,21 @@ pub fn progress(
     codex_home: &Path,
     rows: &[Map],
 ) -> (HistoryRead, Vec<Option<Map>>) {
+    let (history, counts) = progress_counts(os, codex_home, rows);
+    (
+        history,
+        counts
+            .into_iter()
+            .map(|count| count.map(ProgressCounts::into_fields))
+            .collect(),
+    )
+}
+
+fn progress_counts(
+    os: &Arc<dyn Os + Send + Sync>,
+    codex_home: &Path,
+    rows: &[Map],
+) -> (HistoryRead, Vec<Option<ProgressCounts>>) {
     let nothing = || vec![None; rows.len()];
     let source = match LocalSource::new(Arc::clone(os), &codex_home.to_string_lossy(), None) {
         Ok(source) => source,
@@ -264,7 +271,7 @@ pub fn progress(
 }
 
 /// What `read` found.
-pub struct Found {
+pub struct Found<Body = Value> {
     pub state_schema: i64,
     pub ledger_schema: Option<i64>,
     pub history: HistoryRead,
@@ -276,28 +283,65 @@ pub struct Found {
     pub beyond_reach: i64,
     pub elsewhere: i64,
     pub unplaced: Vec<(&'static str, i64)>,
-    pub body: Value,
+    pub body: Body,
 }
 
-impl Found {
-    /// The reference's answer, as the dict it is.
-    pub fn value(&self) -> Value {
-        fn object(pairs: Vec<(&str, Value)>) -> Value {
-            let mut map = Map::new();
-            for (name, value) in pairs {
-                map.insert(Str::from(name), value);
-            }
-            Value::Object(map)
-        }
-        let mut codes = Map::new();
-        for code in evidence::UNPLACED {
+pub(super) struct VersionEvidence {
+    pub(super) version: String,
+    pub(super) report: ReportBody<'static>,
+}
+
+fn object<'a>(pairs: impl IntoIterator<Item = (&'a str, Value)>) -> Value {
+    Value::Object(
+        pairs
+            .into_iter()
+            .map(|(name, value)| (Str::from(name), value))
+            .collect(),
+    )
+}
+
+impl<Body> Found<Body> {
+    pub(super) fn left_out(&self) -> Value {
+        let codes = object(evidence::UNPLACED.iter().map(|&code| {
             let many = self
                 .unplaced
                 .iter()
-                .find(|(each, _)| each == code)
-                .map_or(0, |each| each.1);
-            codes.insert(Str::from(*code), Value::from(many));
+                .find(|(name, _)| *name == code)
+                .map_or(0, |entry| entry.1);
+            (code, many.into())
+        }));
+        object([
+            ("hidden", self.hidden.into()),
+            ("another_route", self.another_route.into()),
+            ("beyond_reach", self.beyond_reach.into()),
+            ("elsewhere", self.elsewhere.into()),
+            ("unplaced", codes),
+        ])
+    }
+}
+
+impl Found<VersionEvidence> {
+    fn into_answer(self) -> Found {
+        Found {
+            state_schema: self.state_schema,
+            ledger_schema: self.ledger_schema,
+            history: self.history,
+            paused: self.paused,
+            current: self.current,
+            source: self.source,
+            hidden: self.hidden,
+            another_route: self.another_route,
+            beyond_reach: self.beyond_reach,
+            elsewhere: self.elsewhere,
+            unplaced: self.unplaced,
+            body: self.body.report.to_value(&self.body.version),
         }
+    }
+}
+
+impl Found {
+    /// The complete read result in report order.
+    pub fn value(&self) -> Value {
         object(vec![
             (
                 "read",
@@ -318,16 +362,7 @@ impl Found {
                     ("from", Value::from(self.source)),
                 ]),
             ),
-            (
-                "left_out",
-                object(vec![
-                    ("hidden", Value::from(self.hidden)),
-                    ("another_route", Value::from(self.another_route)),
-                    ("beyond_reach", Value::from(self.beyond_reach)),
-                    ("elsewhere", Value::from(self.elsewhere)),
-                    ("unplaced", Value::Object(codes)),
-                ]),
-            ),
+            ("left_out", self.left_out()),
             ("body", self.body.clone()),
         ])
     }
@@ -366,6 +401,18 @@ pub fn read_within(
     view: Option<&dyn WatcherView>,
     bounds: Bounds,
 ) -> Result<Found, Refused> {
+    collect(paths, world, codex_home, codex_version, now, view, bounds).map(Found::into_answer)
+}
+
+pub(super) fn collect(
+    paths: &Paths,
+    world: &World<'_>,
+    codex_home: &Path,
+    codex_version: Option<&Value>,
+    now: f64,
+    view: Option<&dyn WatcherView>,
+    bounds: Bounds,
+) -> Result<Found<VersionEvidence>, Refused> {
     let mut asked = None;
     if let Some(version) = codex_version {
         asked = evidence::canonical_version(version);
@@ -383,7 +430,7 @@ pub fn read_within(
     let (rows, routed, unknown) = evidence::by_route(rows, &paid, reach.bound());
     let lines = reading::log_lines(paths, world.clock);
     let seen = view.unwrap_or(world.watcher).view();
-    let (current, source, capabilities) = reading::current_engine(seen.as_ref(), &lines)?;
+    let (current, source, capabilities) = reading::engine_evidence(seen.as_ref(), &lines)?;
     let version = match asked {
         Some(asked) => asked,
         None => evidence::canonical_version(&Value::from(current.as_str()))
@@ -394,14 +441,14 @@ pub fn read_within(
     if placed.len() > evidence::MAX_RECORDS {
         return Err(Refused::Code(TOO_MANY_RECORDS));
     }
-    let (history, counted) = progress(&world.os, codex_home, &placed);
+    let (history, counted) = progress_counts(&world.os, codex_home, &placed);
     let watcher = if version == current {
-        capabilities.as_ref()
+        capabilities
     } else {
         None
     };
-    let body =
-        evidence::body(&version, &placed, &lines, watcher, &counted).map_err(Refused::Raised)?;
+    let report = evidence::report_body(&version, &placed, &lines, watcher, counted)
+        .map_err(Refused::Raised)?;
     let _ = NO_ENGINE_VERSION;
     Ok(Found {
         state_schema,
@@ -415,6 +462,6 @@ pub fn read_within(
         beyond_reach: unknown,
         elsewhere,
         unplaced,
-        body,
+        body: VersionEvidence { version, report },
     })
 }
