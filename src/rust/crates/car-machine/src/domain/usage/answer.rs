@@ -150,6 +150,7 @@ pub enum UsageDecision<'a> {
     SpendOrCredits,
     Exhausted { reset_at: Option<i64> },
     Unattributed,
+    OrdinaryBlocked,
     Available(AvailableWindows<'a>),
 }
 
@@ -202,15 +203,20 @@ impl<'a> TryFrom<&'a Value> for UsageAnswer<'a> {
             Some(Array(items)) if row.len() == 5 => Some(items.as_slice()),
             _ => return Err(malformed()),
         };
-        let mut exhausted = false;
+        let mut labels = std::collections::HashSet::new();
         let mut latest = Some(0);
         for item in windows.unwrap_or_default() {
             let window = UsageWindow::read(item)?.ok_or_else(malformed)?;
             if window.exhausted() {
-                exhausted = true;
+                labels.insert(
+                    window
+                        .minutes
+                        .map_or_else(|| "unknownm".to_owned(), |n| format!("{n}m")),
+                );
                 latest = latest.zip(window.reset_at).map(|(a, b)| a.max(b));
             }
         }
+        let exhausted = !labels.is_empty();
         let decision = match (available, reset, limit, reason, windows) {
             (Null, Null, "unknown", "usage_probe_unavailable", None) => {
                 UsageDecision::ProbeUnavailable
@@ -227,10 +233,17 @@ impl<'a> TryFrom<&'a Value> for UsageAnswer<'a> {
                 _,
                 _,
                 "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed",
-                Some(rows),
-            ) if exhausted && valid_exhaustion(rows, limit, reset, latest) => {
+                Some(_),
+            ) if exhausted && valid_exhaustion(labels, limit, reset, latest) => {
                 UsageDecision::Exhausted { reset_at: latest }
             }
+            (
+                Bool(false),
+                Null,
+                "unattributed",
+                "server_reports_ordinary_usage_blocked",
+                Some(_),
+            ) if !exhausted => UsageDecision::OrdinaryBlocked,
             (Bool(false), Null, "unattributed", "server_reports_rate_limit_reached", Some(_))
                 if !exhausted =>
             {
@@ -254,30 +267,24 @@ impl<'a> TryFrom<&'a Value> for UsageAnswer<'a> {
 }
 
 // The producer sorts and deduplicates the duration labels, including the suffix.
-// Check both directions without collecting a second list of windows.
-fn valid_exhaustion(rows: &[Value], limit: &str, reset: &Value, latest: Option<i64>) -> bool {
+// Consume each distinct label exactly once, without reading the windows again.
+fn valid_exhaustion(
+    mut labels: std::collections::HashSet<String>,
+    limit: &str,
+    reset: &Value,
+    latest: Option<i64>,
+) -> bool {
     match (reset, latest) {
         (Null, None) => {}
         (Integer(n), Some(t)) if n.as_i64() == Some(t) => {}
         _ => return false,
     }
-    let blocked = || checked_windows(rows).filter(|window| window.exhausted());
-    let matches = |window: UsageWindow, label: &str| match window.minutes {
-        None => label == "unknownm",
-        Some(n) => label.strip_suffix('m').is_some_and(|digits| {
-            if let Some(minutes) = n.as_u64() {
-                !digits.starts_with(['0', '+']) && digits.parse() == Ok(minutes)
-            } else {
-                digits == n.to_string()
-            }
-        }),
-    };
     let mut previous = "";
     for label in limit.split(',') {
-        if label <= previous || !blocked().any(|window| matches(window, label)) {
+        if label <= previous || !labels.remove(label) {
             return false;
         }
         previous = label;
     }
-    blocked().all(|window| limit.split(',').any(|label| matches(window, label)))
+    labels.is_empty()
 }

@@ -16,6 +16,82 @@ fn an_unreadable_modern_map_cannot_authorize_the_legacy_window() {
 fn an_unreadable_limit_flag_cannot_authorize_a_send() {
     unknown(r#"{"rateLimits":{"primary":{"usedPercent":20},"spendControlReached":"true"}}"#);
     unknown(r#"{"rateLimits":{"primary":{"usedPercent":20},"rateLimitReachedType":true}}"#);
+    unknown(r#"{"ordinaryUsageAllowed":"true","rateLimits":{"primary":{"usedPercent":20}}}"#);
+}
+
+#[test]
+fn included_usage_can_resume_when_the_spend_limit_is_reached() {
+    let reply = from_str(
+        r#"{"ordinaryUsageAllowed":true,"rateLimitsByLimitId":{"codex":{
+            "spendControlReached":true,"rateLimitReachedType":null,
+            "primary":{"usedPercent":2,"windowDurationMins":300},
+            "secondary":{"usedPercent":0,"windowDurationMins":10080}
+        }}}"#,
+    )
+    .unwrap();
+    let usage = parse_usage(&reply).unwrap();
+    assert_eq!(usage.get("available"), Some(&Value::Bool(true)));
+    assert!(matches!(usage.get("windows"), Some(Value::Array(windows)) if windows.len() == 2));
+}
+
+#[test]
+fn a_permission_codex_could_not_tie_to_the_account_is_a_reply_without_one() {
+    // Null beside good windows: the backend named no account, a FedRAMP account is signed in, or the sign-in changed
+    // while Codex asked. The windows speak alone, and the spend cap blocks as it does where the field is missing.
+    let read = |permission: &str, used: i32, spend: bool| {
+        let reply = from_str(&format!(
+            r#"{{{permission}"rateLimits":{{"spendControlReached":{spend},"rateLimitReachedType":null,
+                "primary":{{"usedPercent":{used},"resetsAt":1800000000}}}}}}"#
+        ))
+        .unwrap();
+        parse_usage(&reply).unwrap()
+    };
+    for (used, spend, available) in [(2, false, true), (2, true, false), (100, false, false)] {
+        let told = read(r#""ordinaryUsageAllowed":null,"#, used, spend);
+        assert_eq!(told, read("", used, spend), "{used} {spend}");
+        assert_eq!(
+            told.get("available"),
+            Some(&Value::Bool(available)),
+            "{used} {spend}"
+        );
+    }
+}
+
+#[test]
+fn included_usage_denial_and_explicit_limits_still_block() {
+    const RESET_AT: i32 = 1_800_000_000;
+    for (permission, used, limit, spend, expected) in [
+        ("false", 2, "null", false, Value::Bool(false)),
+        ("null", 2, "null", true, Value::Bool(false)),
+        ("true", 100, "null", true, Value::Bool(false)),
+        (
+            "true",
+            2,
+            "\"rate_limit_reached\"",
+            true,
+            Value::Bool(false),
+        ),
+        (
+            "true",
+            2,
+            "\"workspace_owner_credits_depleted\"",
+            true,
+            Value::Bool(false),
+        ),
+    ] {
+        let reply = from_str(&format!(
+            r#"{{"ordinaryUsageAllowed":{permission},"rateLimits":{{
+                "spendControlReached":{spend},"rateLimitReachedType":{limit},
+                "primary":{{"usedPercent":{used},"resetsAt":{RESET_AT}}}
+            }}}}"#,
+        ))
+        .unwrap();
+        let usage = parse_usage(&reply).unwrap();
+        assert_eq!(usage.get("available"), Some(&expected), "{reply:?}");
+        if used == 100 {
+            assert_eq!(usage.get("reset_at"), Some(&Value::from(RESET_AT)));
+        }
+    }
 }
 
 #[test]

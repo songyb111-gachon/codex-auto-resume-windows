@@ -1,12 +1,13 @@
 //! Codex usage replies expose only public buckets and numeric windows.
 
+mod labels;
 mod wire;
 
 use car_machine::domain::usage::{
     Bucket, UsageAnswer, UsageError, UsagePercent, UsageReply, WindowSlot,
 };
-use car_machine::json::Value::{Array, Bool, Null, Object};
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::Value::{self, Array, Bool, Null, Object};
+use car_machine::json::{Map, Str};
 use car_machine::lax::{Fault, FaultKind};
 use car_machine::pyval::Py;
 use wire::{Restriction, Window};
@@ -18,11 +19,12 @@ enum Outcome {
     Spending,
     Exhausted { reset: Option<i64>, kinds: String },
     Reported,
+    OrdinaryBlocked,
     Available,
 }
 
 impl Outcome {
-    fn write(self, windows: Vec<Value>) -> Value {
+    fn write(self, windows: Vec<(Bucket, WindowSlot, Window<'_>)>) -> Value {
         let include_windows = !matches!(self, Self::Unknown);
         let (available, reset, limit, reason) = match self {
             Self::Unknown => (Null, Null, Value::lit("unknown"), "usage_snapshot_unknown"),
@@ -50,6 +52,12 @@ impl Outcome {
                 Value::lit("unattributed"),
                 "server_reports_rate_limit_reached",
             ),
+            Self::OrdinaryBlocked => (
+                Bool(false),
+                Null,
+                Value::lit("unattributed"),
+                "server_reports_ordinary_usage_blocked",
+            ),
             Self::Available => (
                 Bool(true),
                 Null,
@@ -63,7 +71,15 @@ impl Outcome {
         row.insert(Str::lit("limit_type"), limit);
         row.insert(Str::lit("reason"), Value::lit(reason));
         if include_windows {
-            row.insert(Str::lit("windows"), Array(windows));
+            row.insert(
+                Str::lit("windows"),
+                Array(
+                    windows
+                        .into_iter()
+                        .map(|(bucket, slot, window)| window.project(bucket, slot))
+                        .collect(),
+                ),
+            );
         }
         Object(row)
     }
@@ -88,7 +104,16 @@ pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAns
     })
 }
 
-fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
+fn decide<'a>(
+    reply: &'a Map,
+    windows: &mut Vec<(Bucket, WindowSlot, Window<'a>)>,
+) -> Result<Outcome, Fault> {
+    // Permission overrides only the spend cap. Explicit account limits still apply.
+    let permission = match wire::field(reply, "ordinaryUsageAllowed") {
+        Bool(on) => Some(*on),
+        Null => None,
+        _ => return Ok(Outcome::Unknown),
+    };
     let mut buckets = wire::buckets(reply).peekable();
     let mut named = buckets.peek().is_some();
     let mut restriction = Restriction::Clear;
@@ -98,7 +123,7 @@ fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
         let Object(row) = raw else {
             return Ok(Outcome::Unknown);
         };
-        let Some(limit) = wire::restriction(row) else {
+        let Some(limit) = wire::restriction(row, permission == Some(true)) else {
             return Ok(Outcome::Unknown);
         };
         restriction = restriction.max(limit);
@@ -120,7 +145,7 @@ fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
                 latest = latest.zip(window.reset()).map(|(a, b)| a.max(b));
                 kinds.push(window.duration_label());
             }
-            windows.push(window.project(bucket, slot));
+            windows.push((bucket, slot, window));
         }
     }
 
@@ -129,14 +154,14 @@ fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
     Ok(if restriction == Restriction::Spending {
         Outcome::Spending
     } else if !kinds.is_empty() {
-        kinds.sort_unstable();
-        kinds.dedup();
         Outcome::Exhausted {
             reset: latest,
-            kinds: kinds.join(","),
+            kinds: labels::join(kinds),
         }
     } else if restriction == Restriction::Reported {
         Outcome::Reported
+    } else if permission == Some(false) {
+        Outcome::OrdinaryBlocked
     } else if windows.is_empty() && named {
         Outcome::NamedEmpty
     } else if restriction == Restriction::Clear && !windows.is_empty() {
@@ -148,9 +173,9 @@ fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
 
 /// Existing callers take ownership of the same ordered object.
 pub fn parse_usage(value: &Value) -> Py<Map> {
-    let mut output = Null;
-    usage_answer(value, &mut output).map_err(|fault| fault.class())?;
-    output
+    usage_reply(value)
+        .map_err(|fault| fault.class())?
+        .0
         .into_object()
         .map_err(|_| FaultKind::InvalidValue.class())
 }
