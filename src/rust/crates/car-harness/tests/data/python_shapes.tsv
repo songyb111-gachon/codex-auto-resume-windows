@@ -1,0 +1,58 @@
+# Shipped source lines. Columns overlap. The recorded values are exact counts.
+# get counts .get calls; keyed-get also includes literal keys passed to get_mut, get_key_value or contains_key.
+# named-call covers literal operands of call, state, option and option_or; named-arm covers literal match arms of method or name.
+# binder-arg covers literal second arguments of need, opt and or.
+# Compatibility boundaries retained for their external contracts:
+# car-machine/json/value.rs: ordered JSON objects, unknown fields and missing versus null.
+# car-machine/json/read.rs: permissive external JSON and original scalar kinds.
+# car-machine/json/text.rs: lone surrogates in external strings.
+# car-machine/json/float.rs: exact JSON float spelling, including negative zero.
+# car-machine/json/write.rs: external JSON spacing, significant digits and integer range.
+# car-machine/pyval.rs: coercion of unusual external values.
+# car-machine/pybytes.rs: distinct handling of SQLite BLOB values.
+# car-machine/pytext.rs: Unicode and exact external text coercion.
+# car-machine/lax.rs: malformed external inputs retain their original kind until use.
+# car-machine/caught.rs: external exception wording and the existing scope of recovery.
+# car-machine/pyfile.rs: Windows file sharing at the file boundary.
+# car-store/errors.rs: error classes and messages at the database boundary.
+# car-watcher/fail.rs: existing reason and log wording at the watcher boundary.
+# car-brand/pyfmt.rs: exact CSS numbers and rounding.
+# car-surface/pyurl.rs: notice URL parsing for existing inputs.
+# car-adv-machine/pytime.rs: compatibility with existing reset time strings.
+# car-bin/lib.rs: established executable paths and process recognition.
+# car-control/host.rs: process recognition for existing installations.
+# car-legacy/lib.rs: compatibility with the older updater.
+# car-adv-machine/turn.rs: established proof exit codes.
+workspace	crate	Value	Map	get	truthy	Py<	Raised	TypeError	errors	helpers	port-names	keyed-get	named-call	named-arm	binder-arg
+standard	car-bin	113	11	89	24	0	37	3	9	11	5	63	0	0	0
+standard	car-brand	0	0	17	0	99	0	0	77	95	0	0	0	15	0
+standard	car-codex	1169	211	248	38	49	10	15	65	26	9	161	3	0	0
+standard	car-config	27	0	3	1	4	0	0	6	10	7	2	0	0	0
+standard	car-control	1402	219	228	53	10	110	5	49	41	20	129	0	43	0
+standard	car-engine	676	167	90	60	254	0	15	39	5	161	27	1	36	0
+standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0
+standard	car-installer	14	0	14	0	0	0	0	0	0	0	2	0	2	0
+standard	car-legacy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+standard	car-machine	579	55	57	15	42	3	10	35	16	4	29	0	0	0
+standard	car-platform	106	3	139	0	4	3	0	8	17	7	2	0	0	0
+standard	car-policy	1013	133	83	36	85	15	18	76	30	11	38	0	0	0
+standard	car-scheduler	80	18	6	24	35	0	1	4	0	0	1	18	0	0
+standard	car-store	450	13	37	32	1	0	2	27	12	20	12	0	2	0
+standard	car-surface	835	122	67	52	124	40	11	102	32	77	40	0	0	0
+standard	car-tray	426	3	24	4	0	3	0	25	6	5	11	0	14	0
+standard	car-ui	38	0	112	0	1	13	0	0	1	0	0	0	9	0
+standard	car-watcher	1043	204	152	39	97	83	9	41	35	34	122	0	0	0
+standard	car-window	161	165	133	0	0	0	0	0	3	0	42	12	7	0
+standard	car-words	31	1	11	3	7	0	5	12	8	5	2	0	0	0
+advanced	car-adv	3168	181	248	86	50	665	41	172	68	148	100	87	3	0
+advanced	car-adv-bin	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+advanced	car-adv-codex	762	94	124	30	14	94	10	69	9	8	67	8	5	0
+advanced	car-adv-control	1187	174	164	50	0	22	8	43	25	33	82	67	0	0
+advanced	car-adv-courier	248	15	63	3	0	50	7	32	31	58	33	0	0	0
+advanced	car-adv-hook	41	15	13	0	0	0	0	2	1	0	5	0	0	0
+advanced	car-adv-host	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+advanced	car-adv-machine	13	2	2	0	0	5	0	1	2	4	0	0	0	0
+advanced	car-adv-platform	15	0	3	0	0	7	0	2	0	3	0	0	0	0
+advanced	car-adv-policy	343	17	74	0	0	1	0	1	2	0	30	0	0	0
+advanced	car-adv-store	1363	16	81	37	0	1	11	39	33	499	29	47	230	439
+advanced	car-adv-window	107	274	99	0	0	0	0	0	0	0	67	2	0	0
