@@ -88,23 +88,9 @@ impl Request {
         };
         Ok((notifier, toast))
     }
-
-    fn deliver(self) -> bool {
-        crate::presence::with_winrt(|| {
-            let prepared = self.prepare();
-            Some(
-                !refused()
-                    && Instant::now() < self.deadline
-                    && prepared.is_ok_and(|(notifier, toast)| notifier.Show(&toast).is_ok()),
-            )
-        })
-        .unwrap_or_else(|| {
-            // Even an apartment initialization failure counts as a prohibited attempt.
-            let _ = refused();
-            false
-        })
-    }
 }
+
+mod delivery;
 
 #[derive(Default)]
 struct Deadlines {
