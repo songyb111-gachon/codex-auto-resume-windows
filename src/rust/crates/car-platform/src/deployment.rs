@@ -9,6 +9,10 @@ use windows::Win32::Storage::FileSystem::{
     FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
+mod programs;
+mod settings;
+pub use programs::{FileUse, MAX_PROGRAMS, Program, programs};
+
 const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
 const SHARE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0;
 const DEPTH: usize = 128;
@@ -175,6 +179,31 @@ impl Folder {
         let mut bytes = Vec::new();
         self.ordinary(child)?.take(256).read_to_end(&mut bytes)?;
         Ok(bytes)
+    }
+
+    pub fn prefix(&self, child: &Path) -> io::Result<(Vec<u8>, u64)> {
+        let file = self.ordinary(child)?;
+        let length = file.metadata()?.len();
+        let mut bytes = Vec::new();
+        file.take(72).read_to_end(&mut bytes)?;
+        Ok((bytes, length))
+    }
+
+    pub fn child_folder(&self, child: &Path) -> io::Result<Self> {
+        check(child, false)?;
+        Self::open(&self.path.join(child))
+    }
+
+    pub fn directory_id(&self) -> io::Result<(String, u64)> {
+        let identity =
+            crate::homelock::folder_identity(&self.path).ok_or(ErrorKind::InvalidData)?;
+        let created = self
+            .pins
+            .last()
+            .ok_or(ErrorKind::InvalidData)?
+            .metadata()?
+            .creation_time();
+        Ok((identity, created))
     }
 
     pub fn take_claim(&self) -> io::Result<Option<[u8; 32]>> {

@@ -93,7 +93,7 @@ LIBS = ("car-machine", "car-brand", "car-words", "car-config", "car-platform", "
 STANDARD_GRAPH = {
     "car-machine": set(),
     "car-brand": set(),
-    "car-deploy": {"car-platform"},
+    "car-deploy": {"car-machine", "car-platform"},
     "car-words": {"car-machine"},
     "car-config": {"car-machine"},
     "car-platform": {"car-machine"},

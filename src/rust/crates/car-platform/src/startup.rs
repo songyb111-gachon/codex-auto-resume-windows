@@ -31,6 +31,13 @@ pub const BUNDLED_PYTHONW: [&str; 2] = ["runtime", "pythonw.exe"];
 /// `-X disable-remote-debug`: what the reference puts right after an interpreter (PEP 768), hyphens and all.
 pub const NO_REMOTE_DEBUG: [&str; 2] = ["-X", "disable-remote-debug"];
 
+/// File names only, to recognize a possible watcher in an older installation.
+pub fn bundled_runtime_name(name: &str) -> bool {
+    [BUNDLED_PYTHON, BUNDLED_PYTHONW]
+        .iter()
+        .any(|pair| pair[1].eq_ignore_ascii_case(name))
+}
+
 /// A static reason only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StartupError(pub &'static str);
