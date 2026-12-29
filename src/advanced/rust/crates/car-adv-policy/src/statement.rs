@@ -46,6 +46,16 @@ pub fn fields() -> &'static [Field] {
 
 /// `key(capability, field)`: the catalog key of one field of one capability's statement.
 pub fn key(capability: &str, field: Field) -> String {
+    if capability == crate::cloud::ID {
+        return match field {
+            Field::Does => "statement.cloud_continue.does",
+            Field::Instead => "statement.cloud_continue.instead",
+            Field::Departs => "statement.cloud_continue.departs",
+            Field::Risks => "statement.cloud_continue.risks",
+            Field::Stop => "statement.cloud_continue.stop",
+        }
+        .into();
+    }
     format!("statement.{capability}.{}", field.as_str())
 }
 
@@ -61,6 +71,9 @@ pub fn warning_key(warning: ArmingWarning) -> String {
 
 /// `name_key(capability)`: the catalog key of a capability's name, as the page lists it.
 pub fn name_key(capability: &str) -> String {
+    if capability == crate::cloud::ID {
+        return "name.cloud_continue".into();
+    }
     format!("{NAME_PREFIX}{capability}")
 }
 

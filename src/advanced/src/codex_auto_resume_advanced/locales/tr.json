@@ -1267,5 +1267,11 @@
   "page.option.full_email": "E-posta adreslerini tam göster",
   "page.option.full_email_note": "Yalnızca bu bilgisayardaki Gösterge Paneli gösterir. Raporlar ve günlükler onları gizli tutar.",
   "page.confirm.keep_choice_off": "Aşağıdaki \"Açık tut\" işaretli değil: dayandığı bir şey ters gittiğinde kendiliğinden kapanır. \"Açık tut\" seçeneğini işaretlerseniz kendiliğinden kapanmaz: yaptığı şey değiştiğinde, bir uyarı çıktığında, bir parçası başarısız olduğunda, gönderdiği bir devam mesajının ulaştığı kanıtlanamadığında ya da Codex güncellendiğinde açık kalır ve bu sayfa size söyler.",
-  "page.anchor_limits": "Mesaj göndermez, ancak başlattığı her pencere için Codex'i bir kez çalıştırır, günde en çok beş kez."
+  "page.anchor_limits": "Mesaj göndermez, ancak başlattığı her pencere için Codex'i bir kez çalıştırır, günde en çok beş kez.",
+  "name.cloud_continue": "Kullanım sınırına takılan bulut konuşmalarını sürdür",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud analizleri ve tanılama verilerinin dışa aktarımını kapatan, istemlerin günlüğe kaydedilmesini önleyen ve hizmet adresini sabitleyen olağan ayarlarımızı kabul etmez. Codex’in kendi ayarları geçerli olabilir.",
+  "statement.cloud_continue.does": "Codex Auto Resume kullanımınızı kontrol eder ve arka planda Codex bulut konuşmalarının listesini okur. Kullanım hakkınız yenilendiğinde, sınır yüzünden durduğu doğrulanan her konuşmaya otomatik olarak bir devam mesajı gönderir. Öncesinde size sormaz.\n\nKontrol sırasında Codex bu programa konuşma başlıklarını ve önizlemelerini gösterebilir. Bunları kaydetmeyiz. Buluttaki işler kredi kullanabilir, konuşmanın mevcut izinleriyle komut çalıştırabilir ve dosyaları değiştirebilir.",
+  "statement.cloud_continue.instead": "Standart sürüm listeyi okumaz ve bulut konuşmalarını sürdürmez.",
+  "statement.cloud_continue.risks": "Bazı konuşmalar gözden kaçabilir. Özelliği iki bilgisayarda kullanmak veya aynı anda yazmak fazladan bir mesaj gönderilmesine yol açabilir. Teslimat belirsizse program o devam mesajını yeniden göndermez.",
+  "statement.cloud_continue.stop": "Kapatmak sonraki otomatik devamları durdurur. Bulutun kabul ettiği işler geri alınamaz."
 }

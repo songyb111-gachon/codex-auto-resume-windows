@@ -1267,5 +1267,11 @@
   "page.option.full_email": "Show full email addresses",
   "page.option.full_email_note": "Only this PC's Dashboard shows them. Reports and logs keep them masked.",
   "page.confirm.keep_choice_off": "Keep it on, below, is unticked: it turns itself off when something it relies on goes wrong. Tick Keep it on and it will not turn itself off: when what it does changes, a warning appears, a part of it fails, a continuation it sent cannot be proven to have arrived, or Codex is updated, it stays on and this page tells you.",
-  "page.anchor_limits": "It sends no message, but it starts Codex once for each window it opens, at most five times a day."
+  "page.anchor_limits": "It sends no message, but it starts Codex once for each window it opens, at most five times a day.",
+  "name.cloud_continue": "Resume Cloud conversations after a usage limit",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud refuses our usual settings for turning off analytics and diagnostic exports, preventing prompt logging and fixing the service address. Codex's own settings may apply.",
+  "statement.cloud_continue.does": "Codex Auto Resume will check your usage and read Codex's Cloud conversation list in the background. It will automatically send one continuation to each conversation it can verify stopped at the usage limit, once your usage is available again. It won't ask you first.\n\nCodex may show conversation titles and previews to this program while it checks. We don't save them. Cloud work can use credits, run commands and change files under the conversation's existing permissions.",
+  "statement.cloud_continue.instead": "The standard edition does not read the Cloud conversation list or resume Cloud conversations.",
+  "statement.cloud_continue.risks": "Some conversations may be missed. Running this feature on two PCs, or writing at the same time, can cause an extra message. If delivery is uncertain, this program won't send that continuation again.",
+  "statement.cloud_continue.stop": "Turning this off stops future continuations. It cannot take back work Cloud has already accepted."
 }

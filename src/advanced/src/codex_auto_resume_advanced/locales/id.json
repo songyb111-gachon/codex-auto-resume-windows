@@ -1267,5 +1267,11 @@
   "page.option.full_email": "Tampilkan alamat email lengkap",
   "page.option.full_email_note": "Hanya Dasbor di PC ini yang menampilkannya. Laporan dan log tetap menyamarkannya.",
   "page.confirm.keep_choice_off": "\"Biarkan tetap aktif\" di bawah tidak dicentang: fitur ini mati dengan sendirinya bila sesuatu yang diandalkannya bermasalah. Centang \"Biarkan tetap aktif\" dan fitur ini tidak akan mati dengan sendirinya: saat yang dilakukannya berubah, muncul peringatan, sebagian darinya gagal, tidak bisa dibuktikan bahwa pesan lanjutan yang dikirimnya sampai, atau Codex diperbarui, fitur ini tetap aktif dan halaman ini memberi tahu Anda.",
-  "page.anchor_limits": "Fitur ini tidak mengirim pesan, tetapi menjalankan Codex sekali untuk setiap jendela yang dibukanya, paling banyak lima kali sehari."
+  "page.anchor_limits": "Fitur ini tidak mengirim pesan, tetapi menjalankan Codex sekali untuk setiap jendela yang dibukanya, paling banyak lima kali sehari.",
+  "name.cloud_continue": "Lanjutkan percakapan Cloud setelah batas penggunaan tercapai",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud menolak pengaturan biasa kami untuk menonaktifkan analitik dan ekspor diagnostik, mencegah pencatatan perintah pengguna, serta menetapkan alamat layanan. Pengaturan Codex sendiri mungkin berlaku.",
+  "statement.cloud_continue.does": "Codex Auto Resume akan memeriksa penggunaan Anda dan membaca daftar percakapan Cloud Codex di latar belakang. Setelah kuota tersedia lagi, program otomatis mengirim satu pesan lanjutan ke setiap percakapan yang dipastikan terhenti karena batas penggunaan. Program tidak akan meminta konfirmasi terlebih dahulu.\n\nSaat pemeriksaan, Codex mungkin memperlihatkan judul dan pratinjau percakapan kepada program ini. Kami tidak menyimpannya. Pekerjaan Cloud dapat menggunakan kredit, menjalankan perintah, dan mengubah berkas dengan izin yang sudah ada di percakapan.",
+  "statement.cloud_continue.instead": "Edisi standar tidak membaca daftar atau melanjutkan percakapan Cloud.",
+  "statement.cloud_continue.risks": "Beberapa percakapan mungkin terlewat. Mengaktifkan fitur di dua PC atau menulis pada saat yang sama dapat menyebabkan pesan tambahan. Jika pengiriman tidak pasti, program tidak akan mengirim ulang pesan lanjutan itu.",
+  "statement.cloud_continue.stop": "Menonaktifkan fitur menghentikan kelanjutan berikutnya. Pekerjaan yang sudah diterima Cloud tidak dapat ditarik kembali."
 }

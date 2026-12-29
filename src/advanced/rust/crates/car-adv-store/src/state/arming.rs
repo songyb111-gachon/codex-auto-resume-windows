@@ -552,17 +552,13 @@ impl AdvancedState {
         let (Value::Bool(on), Value::Bool(send_again)) = (on, send_again) else {
             return Err(Error::state("invalid keep on"));
         };
-        if self.registry.get_value(capability).is_none() || (*send_again && !*on) {
+        if self.registry.get_value(capability).is_none()
+            || (*send_again && (!*on || capability == &string(car_adv_policy::cloud::ID)))
+        {
             return Err(Error::state("invalid keep on"));
         }
         let (on, send_again) = (*on, *send_again);
-        let mut wanted: Vec<&str> = Vec::new();
-        if on {
-            wanted.push(KeepOn::KeepOn.as_str());
-        }
-        if send_again {
-            wanted.push(KeepOn::SendAgain.as_str());
-        }
+        let mut wanted = car_adv_policy::arming::kept_words(on, send_again);
         wanted.sort_unstable();
         let now = self.now(at)?;
         self.transaction(false, |connection| {

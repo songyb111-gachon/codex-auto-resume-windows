@@ -1267,5 +1267,11 @@
   "page.option.full_email": "显示完整的电子邮件地址",
   "page.option.full_email_note": "只在这台电脑的仪表板中显示。报告和日志中仍然隐去。",
   "page.confirm.keep_choice_off": "下方的“保持开启”未勾选：它依赖的东西出问题时，它会自行关闭。勾选“保持开启”后，它不会自行关闭：当它的作用改变、出现警告、它的某一部分失败、无法证明它发送的续接消息已送达，或 Codex 更新时，它都会保持开启，并由此页面告诉你。",
-  "page.anchor_limits": "它不发送消息，但会为它开始的每个窗口启动一次 Codex，每天最多五次。"
+  "page.anchor_limits": "它不发送消息，但会为它开始的每个窗口启动一次 Codex，每天最多五次。",
+  "name.cloud_continue": "自动继续因用量限制而停止的云端对话",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud 不接受本程序通常用来关闭分析和诊断数据导出、防止记录提示词以及固定服务地址的设置。Codex 自身的设置可能会生效。",
+  "statement.cloud_continue.does": "Codex Auto Resume 会检查你的用量，并在后台读取 Codex 云端对话列表。用量恢复后，会向每个能确认因用量限制而停止的对话自动发送一条继续消息。发送前不会再次询问。\n\n检查时，Codex 可能会向本程序显示对话标题和预览。本程序不会保存这些内容。云端任务可能消耗点数，并按对话已有的权限执行命令、修改文件。",
+  "statement.cloud_continue.instead": "标准版不会读取云端对话列表，也不会继续云端对话。",
+  "statement.cloud_continue.risks": "可能会漏掉部分对话。在两台电脑上同时启用此功能，或恰好同时发消息，可能导致多发一条消息。如果无法确定是否送达，本程序不会重发该继续消息。",
+  "statement.cloud_continue.stop": "关闭后将停止后续自动继续操作。云端已接受的任务无法撤回。"
 }

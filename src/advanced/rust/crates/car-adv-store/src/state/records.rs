@@ -55,13 +55,11 @@ pub fn not_among(capabilities: &[&str]) -> String {
     }
 }
 
-fn number_or_none(value: &Value) -> Option<f64> {
-    py::as_f64(value)
-}
-
 impl AdvancedState {
     fn known(&self, capability: &Value) -> Result<()> {
-        if self.registry.get_value(capability).is_none() {
+        if self.registry.get_value(capability).is_none()
+            || capability == &string(car_adv_policy::cloud::ID)
+        {
             return Err(Error::state("unknown capability"));
         }
         Ok(())
@@ -109,7 +107,7 @@ impl AdvancedState {
             };
             let row = sql::one(
                 connection,
-                "SELECT state FROM records WHERE record_id=?",
+                "SELECT state FROM records WHERE record_id=? AND capability!='cloud_continue'",
                 std::slice::from_ref(record_id),
             )?;
             let Some(row) = row else { return Ok(false) };
@@ -150,13 +148,28 @@ impl AdvancedState {
         if !self.attach(connection)? {
             return Ok(false);
         }
+        self.claim_waiting(connection, record_id, now, own_pace, false)
+    }
+
+    pub(super) fn claim_waiting(
+        &self,
+        connection: &Connection,
+        record_id: &Value,
+        now: f64,
+        own_pace: bool,
+        cloud: bool,
+    ) -> Result<bool> {
         let row = sql::first(
             connection,
-            &format!("SELECT state, thread_id FROM {ATTACHED}.records WHERE record_id=?"),
+            &format!(
+                "SELECT state, thread_id, capability FROM {ATTACHED}.records WHERE record_id=?"
+            ),
             std::slice::from_ref(record_id),
         )?;
         let Some(row) = row else { return Ok(false) };
-        if !sql::py_eq(&row[0], &string(RecordState::Waiting.as_str())) {
+        if (row[2] == string(car_adv_policy::cloud::ID)) != cloud
+            || !sql::py_eq(&row[0], &string(RecordState::Waiting.as_str()))
+        {
             return Ok(false);
         }
         let thread_id = row[1].clone();
@@ -197,7 +210,7 @@ impl AdvancedState {
         let last = [ours.get(2), cores.get(1)]
             .into_iter()
             .flatten()
-            .filter_map(number_or_none)
+            .filter_map(py::as_f64)
             .fold(None, |most: Option<f64>, at| {
                 Some(most.map_or(at, |most| most.max(at)))
             });

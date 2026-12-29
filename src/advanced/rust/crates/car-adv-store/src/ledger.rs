@@ -249,7 +249,9 @@ impl ClaimLedger<'_> {
             let (Some(definition), Some(row)) = (definition, row) else {
                 return Ok(Answer::Hold);
             };
-            if !py_eq(&row[0], &string(ArmingState::Armed.as_str())) {
+            if definition.id == car_adv_policy::cloud::ID
+                || !py_eq(&row[0], &string(ArmingState::Armed.as_str()))
+            {
                 return Ok(Answer::Hold);
             }
             let counts = spend::counts(connection, ATTACHED, capability, &thread_id, now, &paid)?;
