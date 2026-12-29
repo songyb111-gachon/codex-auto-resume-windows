@@ -2,18 +2,7 @@
 //! rectangle is unavailable. No process or foreground change.
 use super::*;
 pub fn duration_ms() -> Option<u64> {
-    let mut seconds = 0u32;
-    // SAFETY: SPI_GETMESSAGEDURATION fills one DWORD.
-    unsafe {
-        SystemParametersInfoW(
-            SPI_GETMESSAGEDURATION,
-            0,
-            Some(std::ptr::from_mut(&mut seconds).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
-        .ok()?
-    }
-    (seconds > 0).then_some(seconds as u64 * 1000)
+    crate::presence::message_duration_ms().map(|ms| ms as u64)
 }
 pub fn corner() -> Option<Pixels> {
     let _dpi = PerMonitor::enter();
@@ -100,13 +89,11 @@ impl Focus {
             ..Default::default()
         };
         // SAFETY: both outputs are owned locals. The thread can vanish.
-        let thread = unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
-        // SAFETY: sized GUITHREADINFO lives through the query.
-        let focus = if thread != 0 && unsafe { GetGUIThreadInfo(thread, &mut info) }.is_ok() {
-            class(info.hwndFocus)
-        } else {
-            None
+        let found = unsafe {
+            let thread = GetWindowThreadProcessId(front, Some(&mut pid));
+            thread != 0 && GetGUIThreadInfo(thread, &mut info).is_ok()
         };
+        let focus = if found { class(info.hwndFocus) } else { None };
         let process = crate::win::open_process(0x1000, pid)
             .and_then(|p| crate::kernel::image_of(p.raw(), 1024))
             .and_then(|path| plain(path.rsplit(['\\', '/']).next()?));

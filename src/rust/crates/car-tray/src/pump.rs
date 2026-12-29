@@ -9,7 +9,8 @@ use car_platform::{
     ui::{
         core_dll,
         host_window::HostWindow,
-        r#loop::{self as messages, Going, Until, Waker},
+        r#loop::{self as messages, Going, Waker},
+        tray::FolderNotice,
     },
 };
 use std::{
@@ -127,14 +128,35 @@ fn acknowledge(core: &dyn Core, cards: Option<Action>, ack: Action, log: &Log) {
     core.post(ack);
 }
 
-fn pull(core: &dyn Core, mut moved: impl FnMut() -> bool, mut send: impl FnMut(Value) -> bool) {
+// A stuck UI, a lost notice, and a drive without change notifications
+// all have the same bound. Real core events cannot postpone this deadline.
+const FALLBACK: Duration = Duration::from_millis(1200);
+
+fn pull(
+    core: &dyn Core,
+    mut moved: impl FnMut() -> bool,
+    mut send: impl FnMut(Value) -> bool,
+    now: impl Fn() -> Instant,
+) {
     let mut asked = false;
+    let mut next = now();
     loop {
-        if !asked && moved() {
-            asked = true;
-            let _ = catch(|| core.stop());
+        let at = now();
+        if !asked && at >= next {
+            next = at + FALLBACK;
+            if moved() {
+                asked = true;
+                let _ = catch(|| core.stop());
+            }
         }
-        let Some(reply) = core.next(250) else {
+        let ms = if asked {
+            250
+        } else {
+            next.saturating_duration_since(now())
+                .as_nanos()
+                .div_ceil(1_000_000) as u32
+        };
+        let Some(reply) = core.next(ms) else {
             continue;
         };
         let event = decode(&reply);
@@ -159,7 +181,12 @@ enum Drain {
 fn drain(rx: &mpsc::Receiver<Value>, ui: &mut dyn Surfaces, failed: impl Fn()) -> Drain {
     loop {
         match rx.try_recv() {
-            Ok(event) => match catch(|| deliver(&event, ui)) {
+            Ok(event) => match catch(|| {
+                if text(&event, "kind") == "snapshot" {
+                    car_platform::ui::tray::changed();
+                }
+                deliver(&event, ui)
+            }) {
                 Ok(Some(code)) => return Drain::Exit(code),
                 Err(_) => failed(),
                 _ => {}
@@ -183,6 +210,31 @@ fn numbers_due(
     }
     next.saturating_duration_since(now)
 }
+// A signal is only a hint. The reader and UI share one original identity
+// and only the first confirmed change logs and requests a stop.
+fn replacement(image: &Path, home: &Path) -> impl Fn() -> bool + use<> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let probe = image_probe(image);
+    let original = probe();
+    let (image, home) = (image.to_owned(), home.to_owned());
+    let asked = AtomicBool::new(false);
+    move || {
+        if original.is_none()
+            || asked.load(Ordering::Relaxed)
+            || probe() == original
+            || asked.swap(true, Ordering::Relaxed)
+        {
+            return false;
+        }
+        let path = image.display();
+        let line = format!(
+            "watcher host: {path} was moved aside or replaced; stopping as on the stop event"
+        );
+        log::note(&home, &line);
+        true
+    }
+}
+
 fn drive(
     core: Arc<dyn Core>,
     image: &Path,
@@ -202,24 +254,17 @@ fn drive(
     let mut ui = make(actions.clone());
     let (tx, rx) = mpsc::channel();
     let bell = host.waker();
-    let (image, home) = (image.to_owned(), home.to_owned());
-    let probe = image_probe(&image);
-    let original = probe();
+    let replaced = Arc::new(replacement(image, home));
+    let moved = replaced.clone();
     let worker = car_machine::stack::try_spawn_deep("car-pump", move || {
         let outcome = catch(|| {
             car_platform::ui::host_window::in_mta(|| {
-                let moved = || {
-                    if original.is_none() || probe() == original {
-                        return false;
-                    }
-                    let path = image.display();
-                    let line = format!(
-                        "watcher host: {path} was moved aside or replaced; stopping as on the stop event"
-                    );
-                    log::note(&home, &line);
-                    true
-                };
-                pull(&*core, moved, |event| tx.send(event).is_ok() && bell.wake());
+                pull(
+                    &*core,
+                    || moved(),
+                    |event| tx.send(event).is_ok() && bell.wake(),
+                    Instant::now,
+                );
             })
         });
         // A failed reader leaves no ended event. Disconnect before waking
@@ -232,6 +277,9 @@ fn drive(
     if worker.is_err() {
         return actions.finish(None);
     }
+    let mut folder = FolderNotice::for_image(image);
+    let registry = car_platform::registry::WinRegistry::current_user();
+    let mut changes = car_platform::ui::tray::Changes::new(&registry);
     let mut numbers = Instant::now() + MINUTE;
     loop {
         if let Going::Over(_) = messages::pump() {
@@ -257,7 +305,13 @@ fn drive(
                 Duration::from_millis(250)
             }
         };
-        messages::rest(Until::Time(pace));
+        if changes.rest(pace, folder.as_ref()) {
+            folder = FolderNotice::for_image(image);
+            if replaced() {
+                folder = None;
+                let _ = catch(|| actions.core.stop());
+            }
+        }
     }
 }
 
@@ -288,3 +342,6 @@ pub fn host_log(core: Arc<dyn Core>, home: &Path) -> Log {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod replacement;

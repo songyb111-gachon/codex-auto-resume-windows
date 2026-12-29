@@ -88,6 +88,7 @@ fn timeouts_failed_pulls_and_the_stop_do_not_end_the_loop() {
             exit = deliver(&v, &mut seen);
             true
         },
+        Instant::now,
     );
     assert_eq!(exit, Some(4));
     assert_eq!(fake.stops.load(Ordering::Relaxed), 1);
