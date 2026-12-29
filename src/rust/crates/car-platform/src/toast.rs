@@ -106,33 +106,53 @@ impl Request {
     }
 }
 
+#[derive(Default)]
+struct Deadlines {
+    running: Option<Instant>,
+    waiting: Option<Instant>,
+}
+
 struct Worker {
     send: mpsc::SyncSender<(Request, mpsc::SyncSender<bool>)>,
-    active: Arc<Mutex<Option<Instant>>>,
+    active: Arc<Mutex<Deadlines>>,
 }
 
 impl Worker {
     fn start(deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>) -> Option<Self> {
+        Self::start_with(deliver, Instant::now)
+    }
+
+    fn start_with(
+        deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>,
+        now: impl Fn() -> Instant + Send + 'static,
+    ) -> Option<Self> {
         let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(1);
-        let active = Arc::new(Mutex::new(None));
+        let active = Arc::new(Mutex::new(Deadlines::default()));
         let running = active.clone();
         std::thread::Builder::new()
             .name("toast".into())
             .spawn(move || {
                 for (request, reply) in receive {
                     let deadline = request.deadline;
-                    if Instant::now() >= deadline {
-                        continue;
+                    {
+                        let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
+                        call.waiting = None;
+                        if now() >= deadline {
+                            continue;
+                        }
+                        call.running = Some(deadline);
                     }
-                    *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(deadline);
                     let shown = deliver(request);
                     let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
-                    if Instant::now() >= deadline {
-                        // Leave the expired deadline visible. Drop the late result and any
-                        // queued request with this receiver, never retry a Show.
-                        break;
+                    if now() >= deadline {
+                        // Retire only when no accepted request still needs this receiver.
+                        if call.waiting.is_none() {
+                            break;
+                        }
+                        call.running = None;
+                        continue;
                     }
-                    *call = None;
+                    call.running = None;
                     drop(call);
                     let _ = reply.send(shown);
                 }
@@ -141,11 +161,24 @@ impl Worker {
         Some(Self { send, active })
     }
 
-    fn expired(&self) -> bool {
-        self.active
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some_and(|end| Instant::now() >= end)
+    fn enqueue(&self, request: Request, reply: mpsc::SyncSender<bool>, now: Instant) -> bool {
+        // Admission and retirement share a lock, never held across delivery.
+        let mut call = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+        let deadline = request.deadline;
+        if deadline <= now || call.waiting.is_some() || call.running.is_some_and(|end| end <= now) {
+            return false;
+        }
+        if self.send.try_send((request, reply)).is_err() {
+            return false;
+        }
+        call.waiting = Some(deadline);
+        true
+    }
+
+    fn expired_at(&self, now: Instant) -> bool {
+        let call = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+
+        call.running.is_some_and(|end| now >= end) && call.waiting.is_none_or(|end| now >= end)
     }
 }
 
@@ -169,7 +202,10 @@ impl Workers {
     fn submit(&self, request: Request) -> bool {
         let deadline = request.deadline;
         let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
-        if current.as_ref().is_none_or(Worker::expired) {
+        if current
+            .as_ref()
+            .is_none_or(|worker| worker.expired_at(Instant::now()))
+        {
             if Arc::strong_count(&self.deliver) > MAX_WORKERS {
                 return false;
             }
@@ -179,12 +215,11 @@ impl Workers {
             return false;
         };
         let (reply, answer) = mpsc::sync_channel(1);
-        let sent = worker.send.try_send((request, reply));
+        let sent = worker.enqueue(request, reply, Instant::now());
         drop(current);
-        sent.is_ok()
-            && answer
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .unwrap_or(false)
+        sent && answer
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .unwrap_or(false)
     }
 }
 
@@ -216,3 +251,6 @@ fn show_with(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod timing;
