@@ -20,6 +20,9 @@ use car_machine::json::Value;
 
 use common::{Case, lock};
 
+#[path = "race_wake/waits.rs"]
+mod waits;
+
 const NOW: i64 = 1_800_000_000;
 
 fn scratch(name: &str) -> std::path::PathBuf {

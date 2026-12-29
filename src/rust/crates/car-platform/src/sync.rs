@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
-use windows::Win32::System::Threading::{SYNCHRONIZATION_SYNCHRONIZE, WaitForMultipleObjects};
+use windows::Win32::System::Threading::SYNCHRONIZATION_SYNCHRONIZE;
 
 use crate::kernel::{Squatted, refuse_if_squatted};
 use crate::names;
@@ -378,8 +378,7 @@ pub fn wait_any(handles: &[Option<HANDLE>], seconds: f64) -> Option<usize> {
         std::thread::sleep(Duration::from_millis(u64::from(millis(seconds))));
         return None;
     }
-    // SAFETY: handles the caller owns, in a slice that outlives the call.
-    let result = unsafe { WaitForMultipleObjects(&live, false, millis(seconds)) };
+    let result = win::wait_handles(&live, millis(seconds));
     let index = result.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
     if index < live.len() {
         return handles
