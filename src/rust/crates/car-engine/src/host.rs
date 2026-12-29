@@ -2,7 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use car_machine::domain::{newtypes::HomeKey, record::Record, states::RecordState};
+use car_machine::domain::{
+    newtypes::HomeKey,
+    record::{Field, Record},
+    states::RecordState,
+};
 use car_machine::json::{Map, Value};
 use car_machine::lax::Fault;
 use car_machine::pyval::Py;
@@ -58,13 +62,15 @@ impl Host for Engine {
         // Never let a failed write turn a known non-launch into an unknown one.
         if !self.refunds.is_empty() {
             rows.retain(|row| {
-                row.state().typed() != Some(&RecordState::Submitting)
-                    || self
-                        .refunds
-                        .get(&Engine::key_of(row.to_row()))
-                        .is_none_or(|r| {
-                            crate::py::get(&r.claim, "submitted_at") != row.field("submitted_at")
-                        })
+                !matches!(
+                    row.as_ref().state(),
+                    Field::Present(RecordState::Submitting)
+                ) || self
+                    .refunds
+                    .get(&Engine::key_of(row.to_row()))
+                    .is_none_or(|r| {
+                        crate::py::get(&r.claim, "submitted_at") != row.field("submitted_at")
+                    })
             });
         }
         Ok(rows)

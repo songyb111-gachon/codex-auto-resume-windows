@@ -8,13 +8,14 @@ use car_engine::{Claim, RecordFacts, Register, Session};
 use car_machine::domain::{
     ids,
     newtypes::{HomeKey, InterruptionId, ThreadId},
-    record::Record,
+    record::{Record, RecordRef},
     states::RecordState,
 };
 use car_machine::json::{Map, Value};
 use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
+use car_scheduler::{RecordChanges, SessionSettings};
 use car_store::Store;
 use car_store::records::Update;
 
@@ -34,6 +35,15 @@ macro_rules! reads {
             py(self.0.$name($($arg),*))
         })+
     };
+}
+
+fn engine_update(at: Option<f64>, event: Option<&str>, flags: i64) -> Update {
+    Update {
+        at,
+        actor: "engine".into(),
+        event: event.map(str::to_owned),
+        flags,
+    }
 }
 
 impl car_scheduler::Store for EngineStore {
@@ -62,6 +72,47 @@ impl car_scheduler::Store for EngineStore {
             .map_err(car_store::Error::into_fault)
     }
 
+    fn select_records(
+        &self,
+        states: &[RecordState],
+        home: Option<&HomeKey>,
+        wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
+    ) -> Result<Vec<Record>, Fault> {
+        self.0
+            .select_records(states, home, wanted)
+            .map_err(car_store::Error::into_fault)
+    }
+
+    fn session_settings(&self) -> Result<SessionSettings, Fault> {
+        self.0
+            .settings()
+            .map(SessionSettings::from_row)
+            .map_err(car_store::Error::into_fault)
+    }
+
+    fn try_thread_enabled(&self, thread: &str) -> Result<bool, Fault> {
+        self.0
+            .thread_enabled(thread)
+            .map_err(car_store::Error::into_fault)
+    }
+
+    fn update_record(
+        &self,
+        id: &InterruptionId,
+        changes: &RecordChanges,
+        at: Option<f64>,
+        event: Option<&str>,
+        flags: i64,
+    ) -> Result<(), Fault> {
+        let id = id
+            .as_text()
+            .as_str()
+            .ok_or_else(|| Fault::new(car_machine::lax::FaultKind::Encoding, ""))?;
+        self.0
+            .update(id, changes.as_columns(), &engine_update(at, event, flags))
+            .map_err(car_store::Error::into_fault)
+    }
+
     reads! {
         fn get(interruption_id: &str) -> Option<Map>;
         fn thread_enabled(thread_id: &str) -> bool;
@@ -76,13 +127,9 @@ impl car_scheduler::Store for EngineStore {
         event: Option<&str>,
         flags: i64,
     ) -> Py<()> {
-        let options = Update {
-            at,
-            actor: "engine".into(),
-            event: event.map(str::to_owned),
-            flags,
-        };
-        py(self.0.update(interruption_id, changes, &options))
+        py(self
+            .0
+            .update(interruption_id, changes, &engine_update(at, event, flags)))
     }
     fn correlate(
         &self,
@@ -91,6 +138,17 @@ impl car_scheduler::Store for EngineStore {
         now: f64,
         options: &Correlate,
     ) -> Py<bool> {
+        self.try_correlate(interruption_id, recovery_turn_id, now, options)
+            .map_err(|fault| fault.class())
+    }
+
+    fn try_correlate(
+        &self,
+        interruption_id: &str,
+        recovery_turn_id: &str,
+        now: f64,
+        options: &Correlate,
+    ) -> Result<bool, Fault> {
         let options = car_store::claims::Correlate {
             client_id: options.client_id.clone(),
             status: options.status.clone(),
@@ -100,11 +158,21 @@ impl car_scheduler::Store for EngineStore {
             user_joined: options.user_joined,
             extra_event: options.extra_event.clone(),
         };
-        py(self
-            .0
-            .correlate(interruption_id, recovery_turn_id, now, &options))
+        self.0
+            .correlate(interruption_id, recovery_turn_id, now, &options)
+            .map_err(car_store::Error::into_fault)
     }
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool> {
+        self.try_release_withdrawn(interruption_id, now, proofs)
+            .map_err(|fault| fault.class())
+    }
+
+    fn try_release_withdrawn(
+        &self,
+        interruption_id: &str,
+        now: f64,
+        proofs: &Withdrawn,
+    ) -> Result<bool, Fault> {
         let proofs = car_store::claims::Withdrawn {
             window: proofs.window,
             later_turn: proofs.later_turn,
@@ -114,7 +182,9 @@ impl car_scheduler::Store for EngineStore {
             target: proofs.target.clone(),
             next_retry_at: proofs.next_retry_at,
         };
-        py(self.0.release_withdrawn(interruption_id, now, &proofs))
+        self.0
+            .release_withdrawn(interruption_id, now, &proofs)
+            .map_err(car_store::Error::into_fault)
     }
     fn records_where(
         &self,
@@ -540,6 +610,13 @@ mod tests {
             .unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].to_row(), record.to_row());
+        let mut seen = Vec::new();
+        let selected = store.select_records(&[state, state], Some(&HomeKey::lit("")), &mut |r| {
+            seen.push(r.to_row().clone());
+            false
+        });
+        assert_eq!(selected, Ok(Vec::new()));
+        assert_eq!(seen, [record.into_row()]);
         assert!(store.record_facts("invalid", THREAD).is_none());
         assert!(store.record_facts(&id, "invalid").is_none());
         for enabled in [true, false] {
@@ -552,6 +629,15 @@ mod tests {
             }
             let session = store.session().unwrap();
             let settings = store.settings().unwrap();
+            assert!(
+                store
+                    .session_settings()
+                    .unwrap()
+                    .into_row()
+                    .iter()
+                    .eq(settings.iter())
+            );
+            assert_eq!(store.try_thread_enabled(THREAD), Ok(enabled));
             assert_eq!(session.enabled, enabled);
             assert_eq!(settings["enabled"], Value::Bool(session.enabled));
             assert_eq!(settings["observe_only"], Value::Bool(session.observe_only));
@@ -566,6 +652,8 @@ mod tests {
             }
         }
     }
+
+    mod selection;
 
     #[test]
     fn one_request_preserves_exact_spelling_links_and_unreadable_times() {
