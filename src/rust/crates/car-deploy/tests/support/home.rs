@@ -1,9 +1,9 @@
 #[path = "checkpoint.rs"]
 mod checkpoint;
-#[path = "historical.rs"]
-mod historical;
 #[path = "discovery.rs"]
 mod discovery;
+#[path = "historical.rs"]
+mod historical;
 #[path = "publication.rs"]
 mod publication;
 use super::*;

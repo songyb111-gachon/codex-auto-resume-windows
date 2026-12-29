@@ -527,7 +527,7 @@ impl WakeForReset {
         self.with_timer(|timer| {
             timer.cancel()?;
             lock(&self.inner.watch).watching = None;
-            Ok(())
+            Answer::<()>::Ok(())
         })?;
         if let Some(bound) = bound {
             // Counted only while on (`except Exception: pass`, a panic too).
