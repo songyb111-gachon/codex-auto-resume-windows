@@ -453,33 +453,42 @@ impl AdvancedState {
     // ------------------------------------------------------------------ keep going
     /// `keep_going(thread_id=None)`: one conversation's row (or None), or with no `thread_id` every row.
     pub fn keep_going(&self, thread_id: &Value) -> Result<Value> {
+        if matches!(thread_id, Value::Null) {
+            Ok(Value::Array(
+                self.kept_threads()?
+                    .into_iter()
+                    .map(Value::Object)
+                    .collect(),
+            ))
+        } else {
+            Ok(self
+                .kept_thread(thread_id)?
+                .map_or(Value::Null, Value::Object))
+        }
+    }
+
+    pub fn kept_thread(&self, thread_id: &Value) -> Result<Option<Row>> {
         self.read(|connection| {
             let Some(connection) = connection else {
-                return Ok(if matches!(thread_id, Value::Null) {
-                    Value::Array(Vec::new())
-                } else {
-                    Value::Null
-                });
+                return Ok(None);
             };
-            if !matches!(thread_id, Value::Null) {
-                let thread = py::word(py::thread(thread_id)?);
-                let row = sql::one(
-                    connection,
-                    "SELECT * FROM keep_going WHERE thread_id=?",
-                    &[thread],
-                )?;
-                return Ok(row.map_or(Value::Null, Value::Object));
-            }
-            Ok(Value::Array(
-                sql::all(
-                    connection,
-                    "SELECT * FROM keep_going ORDER BY armed_at DESC, thread_id",
-                    &[],
-                )?
-                .into_iter()
-                .map(Value::Object)
-                .collect(),
-            ))
+            let thread = py::word(py::thread(thread_id)?);
+            sql::one(
+                connection,
+                "SELECT * FROM keep_going WHERE thread_id=?",
+                &[thread],
+            )
+        })
+    }
+
+    pub fn kept_threads(&self) -> Result<Vec<Row>> {
+        self.read(|connection| match connection {
+            None => Ok(Vec::new()),
+            Some(connection) => sql::all(
+                connection,
+                "SELECT * FROM keep_going ORDER BY armed_at DESC, thread_id",
+                &[],
+            ),
         })
     }
 

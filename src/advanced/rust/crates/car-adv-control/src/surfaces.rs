@@ -23,8 +23,8 @@ use car_policy::classify::gates::{HELD, WAIT, decode_gates};
 use car_policy::plug::Surface;
 
 use crate::arming::{ArmRequest, KeepRequest};
-use crate::control::kit::{field, get, int, is, list, object, text, with};
-use crate::control::resets::{self as kit, Result, arg, call, refusal};
+use crate::control::kit::{field, get, int, is, object, text, with};
+use crate::control::resets::{self as kit, Result, arg, refusal};
 use crate::control::{context::Live, meter};
 use crate::state::Error;
 use crate::vocabulary::{
@@ -737,17 +737,13 @@ pub fn headless_stop(runtime: &dyn Live, interruption_id: &Value) -> Result<Valu
         return Ok(refusal(Refusal::InvalidRequest));
     }
     let at = Value::Float(runtime.now());
-    let stopped = match call(
-        runtime,
-        "run_stop",
-        std::slice::from_ref(interruption_id),
-        &[("at", at)],
-    ) {
-        Ok(stopped) => stopped,
-        Err(error) if error.is_state() => return Ok(refusal(Refusal::StateUnavailable)),
-        Err(error) => return Err(error),
-    };
-    if !pyval::truthy(&stopped) {
+    let stopped =
+        match kit::state(runtime, "run_stop").and_then(|s| s.run_stop(interruption_id, &at)) {
+            Ok(stopped) => stopped,
+            Err(error) if error.is_state() => return Ok(refusal(Refusal::StateUnavailable)),
+            Err(error) => return Err(error),
+        };
+    if !stopped {
         return Ok(refusal(Refusal::NotOn));
     }
     kit::wake(runtime);
@@ -759,10 +755,11 @@ pub fn headless_stop(runtime: &dyn Live, interruption_id: &Value) -> Result<Valu
 
 /// `runs(runtime)`: the turns run here now, as Pending shows them.
 pub fn runs(runtime: &dyn Live) -> Vec<Value> {
-    let Ok(found) = call(runtime, "runs", &[], &[("live", Value::Bool(true))]) else {
+    let Ok(found) = kit::state(runtime, "runs").and_then(|s| s.runs(&Value::Bool(true), &int(20)))
+    else {
         return Vec::new();
     };
-    list(&found)
+    found
         .iter()
         .map(|row| {
             object(vec![
@@ -806,20 +803,16 @@ pub fn rows(runtime: &dyn Live) -> Map {
     }
     let mut shown = Map::new();
     let states = runtime.states(false, &[]);
-    let owed: Vec<Value> = call(
-        runtime,
-        "runs_owed",
-        &[text(capability::MODEL_FALLBACK)],
-        &[],
-    )
-    .map(|found| {
-        list(&found)
-            .iter()
-            .filter(|row| !matches!(get(row, "ended_at"), Value::Null))
-            .map(|row| get(row, "interruption_id"))
-            .collect()
-    })
-    .unwrap_or_default();
+    let owed: Vec<Value> = kit::state(runtime, "runs_owed")
+        .and_then(|s| s.runs_owed(&text(capability::MODEL_FALLBACK)))
+        .map(|found| {
+            found
+                .iter()
+                .filter(|row| !matches!(get(row, "ended_at"), Value::Null))
+                .map(|row| get(row, "interruption_id"))
+                .collect()
+        })
+        .unwrap_or_default();
     if !owed.is_empty() {
         shown.insert(Str::new("model_not_restored"), Value::Array(owed));
     }
@@ -859,15 +852,12 @@ pub fn rows(runtime: &dyn Live) -> Map {
 
 /// `_silent(runtime, store)`: the interruptions a turn run here continued with no words, proved by id.
 fn silent(runtime: &dyn Live) -> Vec<Value> {
-    let Ok(found) = call(
-        runtime,
-        "runs",
-        &[],
-        &[("live", Value::Bool(false)), ("limit", int(ROWS_READ))],
-    ) else {
+    let Ok(found) =
+        kit::state(runtime, "runs").and_then(|s| s.runs(&Value::Bool(false), &int(ROWS_READ)))
+    else {
         return Vec::new();
     };
-    let keys: Vec<Value> = list(&found)
+    let keys: Vec<Value> = found
         .iter()
         .filter(|row| {
             crate::control::kit::among(
