@@ -29,6 +29,7 @@ fn refused() -> Fault {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Case {
+    Legacy, Recent, Future, Triple, Both,
     Ordinary,
     Retry,
     Backwards,
@@ -119,10 +120,13 @@ impl TickEngine for Engine {
     fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
         if self.other {
             self.trace.add(format!("other.labels({since:?})"));
+            if self.trace.case == Both {
+                return Ok(vec![json::from_str(r#"{"reason":"other_kind","kind":"thread_source sunset","completed_at":100000}"#).unwrap()]);
+            }
             return Err(refused());
         }
         self.trace.add(format!("labels({since:?})"));
-        if matches!(self.trace.case, Full | Error | Other) {
+        if matches!(self.trace.case, Full | Error | Other | Both) {
             return Ok(vec![json::from_str(r#"{"reason":"other_kind","kind":"thread_source sunrise","completed_at":99999}"#).unwrap()]);
         }
         Ok(vec![])
@@ -187,7 +191,7 @@ impl HomesApp for Script {
     fn values(&self) -> Value {
         let mut m = car_policy::settings::defaults();
         m.insert("notify_needs_you".into(), Value::Bool(true));
-        if self.trace.case == Other {
+        if matches!(self.trace.case, Other | Both) {
             m.insert(
                 "codex_homes".into(),
                 json::from_str(r#"[{"path":"D:\\other","alias":"Other"}]"#).unwrap(),
@@ -324,7 +328,7 @@ impl World for Script {
     }
     fn refresh_built(&mut self, r: Reload<'_>) {
         self.trace.add("built");
-        if self.trace.case == Other {
+        if matches!(self.trace.case, Other | Both) {
             let (key, (path, alias)) = Homes::configured(self).pop().unwrap();
             r.homes.unwrap().runs.push(HomeRun {
                 key,
@@ -433,11 +437,17 @@ impl World for Script {
     }
     fn previous_check(&self) -> Option<Value> {
         self.trace.add("previous");
-        None
+        let raw = match self.trace.case {
+            Legacy => &NOTE[6..NOTE.len()-1],
+            Recent => r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"blocked":null,"unknown_error":null,"layout_untested":null,"updated_from":null,"unknown_label":{"kind":"originator","word":"old","count":1},"all_wait":{"told":["0123456789abcdef0123456789abcdef"],"success":123.0}}"#,
+            Future => r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"extra":true,"warning_receipts":[0,"0123456789abcdef"],"all_wait":{"told":false,"success":[]}}"#,
+            _ => return None,
+        };
+        Some(json::from_str(raw).unwrap())
     }
     fn write_self_check(&mut self, note: &Value) -> Res<()> {
         self.trace.add(format!("write({})", json(note)));
-        if self.index == 0 && matches!(self.trace.case, Retry | Backwards | Shutdown) {
+        if (self.index == 0 && matches!(self.trace.case, Retry | Backwards | Shutdown)) || (self.trace.case == Triple && self.index < 3) {
             return Err(refused());
         }
         Ok(())
@@ -570,3 +580,6 @@ fn a_failed_second_home_read_preserves_the_main_sample() {
     );
     assert_eq!(observe(Other, &[100000.]), expected);
 }
+
+#[path = "selfcheck_trace/compatibility.rs"]
+mod compatibility;
