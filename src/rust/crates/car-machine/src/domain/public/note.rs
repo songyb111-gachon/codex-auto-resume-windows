@@ -11,6 +11,10 @@ use crate::json::{
 pub struct Blocked(&'static str);
 
 impl Blocked {
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+
     pub fn parse(word: &str) -> Option<Self> {
         table::WORDS
             .iter()

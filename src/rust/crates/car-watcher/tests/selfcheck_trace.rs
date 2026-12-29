@@ -29,7 +29,13 @@ fn refused() -> Fault {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Case {
-    Legacy, Recent, Future, Triple, Both,
+    Blocked,
+    OddWait,
+    Legacy,
+    Recent,
+    Future,
+    Triple,
+    Both,
     Ordinary,
     Retry,
     Backwards,
@@ -100,7 +106,7 @@ impl TickEngine for Engine {
     }
     fn detection_failed(&self) -> Option<bool> {
         self.trace.add("detection");
-        Some(false)
+        Some(self.trace.case == Blocked)
     }
     fn handed_waits(&self) -> Map {
         self.trace
@@ -414,8 +420,15 @@ impl World for Script {
     fn log_clock(&self) -> &dyn car_config::logbook::Clock {
         unreachable!()
     }
+    fn unmatched(&self) -> Option<&'static str> {
+        if self.trace.case == OddWait {
+            panic!("wait unavailable");
+        }
+        None
+    }
     fn app_runs(&mut self) -> Option<bool> {
-        unreachable!()
+        assert_eq!(self.trace.case, Blocked);
+        Some(true)
     }
     fn recovery_facts(&mut self, _: &Store, _: &mut dyn TickEngine) -> Res<RecoveryFacts> {
         self.trace.add("facts");
@@ -438,16 +451,25 @@ impl World for Script {
     fn previous_check(&self) -> Option<Value> {
         self.trace.add("previous");
         let raw = match self.trace.case {
-            Legacy => &NOTE[6..NOTE.len()-1],
-            Recent => r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"blocked":null,"unknown_error":null,"layout_untested":null,"updated_from":null,"unknown_label":{"kind":"originator","word":"old","count":1},"all_wait":{"told":["0123456789abcdef0123456789abcdef"],"success":123.0}}"#,
-            Future => r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"extra":true,"warning_receipts":[0,"0123456789abcdef"],"all_wait":{"told":false,"success":[]}}"#,
+            OddWait => {
+                r#"{"format":"codex-auto-resume/selfcheck/1","all_wait":[false,{"z":null,"a":-0.0}]}"#
+            }
+            Legacy => &NOTE[6..NOTE.len() - 1],
+            Recent => {
+                r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"blocked":null,"unknown_error":null,"layout_untested":null,"updated_from":null,"unknown_label":{"kind":"originator","word":"old","count":1},"all_wait":{"told":["0123456789abcdef0123456789abcdef"],"success":123.0}}"#
+            }
+            Future => {
+                r#"{"format":"codex-auto-resume/selfcheck/1","started_at":123,"extra":true,"warning_receipts":[0,"0123456789abcdef"],"all_wait":{"told":false,"success":[]}}"#
+            }
             _ => return None,
         };
         Some(json::from_str(raw).unwrap())
     }
     fn write_self_check(&mut self, note: &Value) -> Res<()> {
         self.trace.add(format!("write({})", json(note)));
-        if (self.index == 0 && matches!(self.trace.case, Retry | Backwards | Shutdown)) || (self.trace.case == Triple && self.index < 3) {
+        if (self.index == 0 && matches!(self.trace.case, Retry | Backwards | Shutdown))
+            || (self.trace.case == Triple && self.index < 3)
+        {
             return Err(refused());
         }
         Ok(())
@@ -469,7 +491,7 @@ fn observe(case: Case, steps: &'static [f64]) -> String {
     };
     let mut state = Loop::new();
     assert_eq!(run(&mut world, &mut state, false, Some(60)), 0);
-    assert!(!state.blocked());
+    assert_eq!(state.blocked(), case == Blocked);
     trace.calls.borrow().join(" ")
 }
 const START: &str = "+mutex +stop +wake +lock log(watcher started (pid 42, state scratch)) open baseline sweep \
