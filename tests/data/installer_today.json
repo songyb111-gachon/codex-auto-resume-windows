@@ -1966,6 +1966,7 @@
         "out.push(\"-SkipStartup\")",
         "if self.edition_change() && self.answers.change {",
         "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
         "out.push(\"-DeleteSavedAccounts\")",
         "\"-SkipStartup\",",
         "\"-AllowEditionChange\",",
@@ -2409,6 +2410,18 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-deploy/src/home.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "if name.eq_ignore_ascii_case(\"install.ps1.writing\") {",
+        "if !name.eq_ignore_ascii_case(\"install.ps1\") {",
+        "if key == \"uninstall\" {",
+        "\"uninstall\","
+      ]
+    },
+    {
       "path": "src/rust/crates/car-deploy/src/output.rs",
       "versions": [
         "tree"
@@ -2457,6 +2470,7 @@
         "out.push(\"-SkipStartup\")",
         "if self.edition_change() && self.answers.change {",
         "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
         "out.push(\"-DeleteSavedAccounts\")",
         "\"-SkipStartup\",",
         "\"-AllowEditionChange\",",

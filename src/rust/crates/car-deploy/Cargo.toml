@@ -8,5 +8,8 @@ publish = false
 [lints]
 workspace = true
 
+[dependencies]
+car-platform = { path = "../car-platform" }
+
 [dev-dependencies]
 car-machine = { path = "../car-machine" }

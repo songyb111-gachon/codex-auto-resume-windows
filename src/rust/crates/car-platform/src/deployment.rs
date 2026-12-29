@@ -1,0 +1,259 @@
+//! The installer opens each directory without following a reparse point and keeps
+//! the ancestors open without delete sharing until it finishes using the child.
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Read, Write};
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::path::{Component, Path, PathBuf, Prefix};
+use windows::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
+};
+
+const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
+const SHARE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0;
+const DEPTH: usize = 128;
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Kind {
+    Directory,
+    File(u64),
+    Link,
+}
+
+fn kind(file: &File) -> io::Result<Kind> {
+    let m = file.metadata()?;
+    Ok(
+        if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+            Kind::Link
+        } else if m.is_dir() {
+            Kind::Directory
+        } else {
+            Kind::File(m.len())
+        },
+    )
+}
+
+fn attributes(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .share_mode(SHARE)
+        .custom_flags(OPEN)
+        .open(path)
+}
+
+fn valid(name: &std::ffi::OsStr) -> io::Result<()> {
+    let name = name.to_str().ok_or(ErrorKind::InvalidInput)?;
+    if name.is_empty() || name.ends_with([' ', '.']) || name.contains([':', '/', '\\', '\0']) {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    if matches!(
+        base.as_str(),
+        "CON" | "AUX" | "PRN" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ((base.starts_with("COM") || base.starts_with("LPT"))
+        && base.chars().count() == 4
+        && base.ends_with([
+            '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '\u{b9}', '\u{b2}', '\u{b3}',
+        ]))
+    {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    Ok(())
+}
+
+/// Reject parent navigation, streams and device names before opening even the first component.
+fn check(path: &Path, absolute: bool) -> io::Result<()> {
+    if absolute != path.is_absolute() || path.as_os_str().is_empty() {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let mut parts = path.components();
+    if absolute
+        && (!matches!(parts.next(),Some(Component::Prefix(v))
+        if matches!(v.kind(),Prefix::Disk(_)|Prefix::VerbatimDisk(_)))
+            || parts.next() != Some(Component::RootDir))
+    {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let mut count = 0;
+    for part in parts {
+        let Component::Normal(name) = part else {
+            return Err(ErrorKind::InvalidInput.into());
+        };
+        valid(name)?;
+        count += 1;
+    }
+    if count == 0 || count > DEPTH {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    Ok(())
+}
+
+pub struct Folder {
+    path: PathBuf,
+    pins: Vec<File>,
+}
+
+impl Folder {
+    pub fn open(path: &Path) -> io::Result<Self> {
+        check(path, true)?;
+        let mut folder = Self {
+            path: PathBuf::new(),
+            pins: Vec::new(),
+        };
+        for part in path.components() {
+            folder.path.push(part.as_os_str());
+            if matches!(part, Component::Normal(_)) {
+                let file = attributes(&folder.path)?;
+                if kind(&file)? != Kind::Directory {
+                    return Err(ErrorKind::InvalidData.into());
+                }
+                folder.pins.push(file);
+            }
+        }
+        Ok(folder)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn parent(&self, child: &Path) -> io::Result<Self> {
+        check(child, false)?;
+        let path = self.path.join(child);
+        Self::open(path.parent().ok_or(ErrorKind::InvalidInput)?)
+    }
+
+    pub fn inspect(&self, child: &Path) -> io::Result<Option<Kind>> {
+        let inspect = || {
+            let _guard = self.parent(child)?;
+            kind(&attributes(&self.path.join(child))?)
+        };
+        match inspect() {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            other => other.map(Some),
+        }
+    }
+
+    pub fn visit(
+        &self,
+        child: Option<&Path>,
+        mut visit: impl FnMut(&str) -> io::Result<bool>,
+    ) -> io::Result<()> {
+        if let Some(path) = child {
+            check(path, false)?;
+        }
+        let folder = Self::open(&self.path.join(child.unwrap_or(Path::new(""))))?;
+        for entry in fs::read_dir(folder.path())? {
+            let name = entry?.file_name();
+            valid(&name)?;
+            if !visit(name.to_str().ok_or(ErrorKind::InvalidData)?)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn ordinary(&self, child: &Path) -> io::Result<File> {
+        let _guard = self.parent(child)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ.0)
+            .custom_flags(OPEN)
+            .open(self.path.join(child))?;
+        if !matches!(kind(&file)?, Kind::File(_)) {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        Ok(file)
+    }
+
+    pub fn header(&self, child: &Path) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.ordinary(child)?.take(256).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    pub fn take_claim(&self) -> io::Result<Option<[u8; 32]>> {
+        match crate::setup::take_claim(&self.path, None) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            answer => answer,
+        }
+    }
+
+    pub fn private_to_installer(&self) -> io::Result<()> {
+        let sid = crate::kernel::user_sid().ok_or(ErrorKind::PermissionDenied)?;
+        let rules = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+        if crate::restart::folder_acl(&self.path, &rules) {
+            Ok(())
+        } else {
+            Err(ErrorKind::PermissionDenied.into())
+        }
+    }
+
+    pub fn record(&self, child: &Path, limit: u32) -> io::Result<Option<(Vec<u8>, u64)>> {
+        let file = match self.ordinary(child) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            result => result?,
+        };
+        let info = file.metadata()?;
+        if info.len() > u64::from(limit) {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        let mut bytes = Vec::new();
+        file.take(u64::from(limit) + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 != info.len() {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        Ok(Some((bytes, info.last_write_time())))
+    }
+
+    pub fn retire(&self, child: &Path) -> io::Result<()> {
+        let _guard = self.parent(child)?;
+        match self.inspect(child)? {
+            None => Ok(()),
+            Some(Kind::File(_)) => {
+                crate::setup::retire_ordinary(&self.path.join(child), None).map(|_| ())
+            }
+            _ => Err(ErrorKind::InvalidData.into()),
+        }
+    }
+
+    /// A pre-existing temporary is evidence for recovery. Never truncate it.
+    pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
+        let _guard = self.parent(child)?;
+        let dest = self.path.join(child);
+        let mut temp = dest.as_os_str().to_owned();
+        temp.push(".writing");
+        let temp = PathBuf::from(temp);
+        if matches!(self.inspect(child)?, Some(Kind::Link | Kind::Directory)) {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        if replace {
+            crate::files::replace(&temp, &dest)?;
+        } else {
+            crate::files::rename(&temp, &dest)?;
+        }
+        let written = self.ordinary(child)?;
+        let stamp = written.metadata()?.last_write_time();
+        let mut check = Vec::new();
+        written
+            .take(bytes.len() as u64 + 1)
+            .read_to_end(&mut check)?;
+        if check != bytes {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        Ok(stamp)
+    }
+}

@@ -68,6 +68,7 @@ name = "car-deploy"
 version = "0.0.0"
 dependencies = [
  "car-machine",
+ "car-platform",
 ]
 
 [[package]]

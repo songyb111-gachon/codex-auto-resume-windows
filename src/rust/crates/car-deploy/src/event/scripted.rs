@@ -125,7 +125,10 @@ impl Output for Script<'_> {
 fn absent_unreadable_and_present_are_distinct() {
     use Reply::*;
     use Unreadable::*;
-    let home = VerifiedHome { _private: () };
+    let home = VerifiedHome {
+        root: String::new(),
+        home: None,
+    };
     const WHO: Identity = Identity { pid: 7, created: 9 };
     let edition = Edition::Standard;
     let replies = [
