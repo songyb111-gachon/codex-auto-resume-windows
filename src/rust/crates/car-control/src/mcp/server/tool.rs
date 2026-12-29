@@ -6,75 +6,30 @@ use super::*;
 const OLDER_LEFT_OUT: &str =
     " That is as many as one list holds: finished recoveries older than these are not in it.";
 
-/// A whole number a client wrote as `30.0`, which JSON Schema's `integer` takes too (v0.6.29); anything else as given.
-fn whole(value: Value) -> Value {
-    match value {
-        Value::Float(x) if x.fract() == 0.0 && x.abs() < 1e15 => Value::from(x as i64),
-        other => other,
-    }
-}
+use super::answer::{
+    Start, Status, changed, events, history, message, note, preview_text, statistics,
+};
 
-impl<'a> Server<'a> {
-    pub(super) fn tool(&self, name: &str, arguments: &Map) -> Out<Value> {
+impl Server<'_> {
+    pub(super) fn tool(&self, call: Call<'_>) -> Out<Value> {
         let control = self.control;
-        let id = || arg(arguments, "interruption_id");
-        let thread = || arg(arguments, "thread_id");
-        match name {
-            "open_settings" => {
+        match call {
+            Call::OpenSettings => {
                 let data = self.snapshot()?;
-                let status = field(&data, "status").cloned().unwrap_or(Value::Null);
-                let summary = format!(
-                    "Auto recovery is {}; the watcher is {}; {} pending.",
-                    if field(&status, "enabled").is_some_and(car_machine::pyval::truthy) {
-                        "on"
-                    } else {
-                        "paused"
-                    },
-                    running_word(
-                        field(&status, "watcher_running"),
-                        "running",
-                        "not running",
-                        "in an unknown state"
-                    ),
-                    count(field(&status, "pending"))?
-                );
+                let summary = Status::panel(&data)?;
                 Ok(reply(
                     summary,
                     &data,
-                    Some(object([(
-                        "openai/outputTemplate",
-                        Value::from(SETTINGS_UI),
-                    )])),
+                    Some(object([("openai/outputTemplate", string(SETTINGS_UI))])),
                 ))
             }
-            "get_status" => {
+            Call::GetStatus => {
                 let status = self.status()?;
-                let summary = format!(
-                    "Auto recovery {}, watcher {}, {} pending, version {}.",
-                    if field(&status, "enabled").is_some_and(car_machine::pyval::truthy) {
-                        "enabled"
-                    } else {
-                        "paused"
-                    },
-                    running_word(
-                        field(&status, "watcher_running"),
-                        "running",
-                        "not running",
-                        "unknown"
-                    ),
-                    count(field(&status, "pending"))?,
-                    match field(&status, "version") {
-                        Some(value) => pytext::py_str(value),
-                        None => return Err(Raised::Other),
-                    }
-                );
+                let summary = Status::summary(&status)?;
                 Ok(reply(summary, &status, None))
             }
-            "list_pending" => {
-                let include = arguments
-                    .get("include_finished")
-                    .is_some_and(car_machine::pyval::truthy);
-                let (rows, left) = if include {
+            Call::ListPending { include_finished } => {
+                let (rows, left) = if include_finished {
                     control.history_and_waiting()?
                 } else {
                     (control.list_pending(false, None)?, false)
@@ -93,48 +48,10 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "update_settings" => {
-                if arguments.is_empty() {
-                    return refuse("name at least one setting to change");
-                }
-                let mut named: Vec<&Str> = arguments.keys().collect();
-                named.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
-                let dashboard: Vec<String> = named
-                    .iter()
-                    .filter(|key| {
-                        key.as_str()
-                            .is_some_and(|each| DASHBOARD_ONLY.contains(&each))
-                    })
-                    .map(|key| key.as_str().unwrap_or_default().to_owned())
-                    .collect();
-                if !dashboard.is_empty() {
-                    return refuse(format!(
-                        "not changeable from Codex: {}",
-                        dashboard.join(", ")
-                    ));
-                }
-                let schema = settings_schema();
-                let Some(Value::Object(offered)) = field(&schema, "properties") else {
-                    return Err(Raised::Other);
-                };
-                let refused: Vec<Str> = named
-                    .iter()
-                    .filter(|key| !offered.contains_key(**key))
-                    .map(|key| (*key).clone())
-                    .collect();
-                if !refused.is_empty() {
-                    let mut said = b"not changeable from Codex: ".to_vec();
-                    for (index, key) in refused.iter().enumerate() {
-                        if index > 0 {
-                            said.extend_from_slice(b", ");
-                        }
-                        said.extend_from_slice(key.as_bytes());
-                    }
-                    return refuse(Str::from_surrogatepass(said).unwrap_or_default());
-                }
-                let values = control.update_settings(&Value::Object(arguments.clone()))?;
+            Call::UpdateSettings { changes, names } => {
+                let values = control.update_settings(changes)?;
                 let mut said = b"Updated ".to_vec();
-                for (index, key) in named.iter().enumerate() {
+                for (index, key) in names.iter().enumerate() {
                     if index > 0 {
                         said.extend_from_slice(b", ");
                     }
@@ -147,38 +64,13 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "preview_recovery_message" => {
-                let changes = arg(arguments, "changes");
-                if !matches!(changes, Value::Null) {
-                    let Value::Object(changes) = &changes else {
-                        return refuse("changes must be an object");
-                    };
-                    let allowed = [
-                        "interface_language",
-                        "continuation_language",
-                        "continuation_style",
-                        "custom_message_mode",
-                    ];
-                    if changes
-                        .keys()
-                        .any(|key| !key.as_str().is_some_and(|each| allowed.contains(&each)))
-                    {
-                        return refuse("only language and style can be previewed from Codex");
-                    }
-                }
-                let preview = control.preview_continuation(
-                    &arg(arguments, "category"),
-                    &changes,
-                    &Value::Null,
-                    &Value::Null,
-                )?;
-                let said = match field(&preview, "text") {
-                    Some(Value::Str(text)) => text.clone(),
-                    _ => return Err(Raised::Other),
-                };
+            Call::PreviewRecoveryMessage { category, changes } => {
+                let preview =
+                    control.preview_continuation(category, changes, &Value::Null, &Value::Null)?;
+                let said = preview_text(&preview)?;
                 Ok(reply(said, &object([("preview", preview)]), None))
             }
-            "restore_default_settings" => {
+            Call::RestoreDefaultSettings => {
                 let mut saved = control.restore_settings(true)?;
                 // Keep Dashboard text on disk and out of the reset reply.
                 let mut kept = false;
@@ -203,7 +95,7 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "pause_auto_recovery" => {
+            Call::PauseAutoRecovery => {
                 let done = control.set_enabled(false)?;
                 Ok(reply(
                     "Automatic recovery is paused. Nothing will be sent until it is resumed.",
@@ -211,9 +103,9 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "turn_off_power_action" => {
+            Call::TurnOffPowerAction => {
                 let done = control.disarm_power_action("mcp")?;
-                let changed = field(&done, "changed").is_some_and(car_machine::pyval::truthy);
+                let changed = changed(&done);
                 Ok(reply(
                     if changed {
                         "The power action is off: this PC stays on when the recoveries finish."
@@ -224,7 +116,7 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "resume_auto_recovery" => {
+            Call::ResumeAutoRecovery => {
                 let done = control.set_enabled(true)?;
                 Ok(reply(
                     "Automatic recovery is on again. Every check still applies.",
@@ -232,117 +124,80 @@ impl<'a> Server<'a> {
                     None,
                 ))
             }
-            "cancel_recovery" => {
-                let done = control.cancel_interruption(&id(), "mcp")?;
-                let said = format!("{}.", capitalised(&text(field(&done, "message"))?));
+            Call::CancelRecovery(id) => {
+                let done = control.cancel_interruption(id, "mcp")?;
+                let said = format!("{}.", capitalised(&message(&done)?));
                 Ok(reply(said, &done, None))
             }
-            "reset_recovery_budget" => {
-                let done = control.reset_recovery_budget(&id(), "mcp")?;
+            Call::ResetRecoveryBudget(id) => {
+                let done = control.reset_recovery_budget(id, "mcp")?;
                 let mut said =
                     "Attempts restored; it is waiting again. Nothing was sent.".to_owned();
-                if let Some(note) = field(&done, "note")
-                    && car_machine::pyval::truthy(note)
-                {
+                if let Some(note) = answer::optional_note(&done)? {
                     said.push_str(" Note: ");
-                    said.push_str(&text(Some(note))?);
+                    said.push_str(&note);
                     said.push('.');
                 }
                 Ok(reply(said, &done, None))
             }
-            "postpone_recovery" => {
-                let done = control.postpone(
-                    &id(),
-                    &thread(),
-                    &Value::Null,
-                    &arg(arguments, "preset"),
-                    &whole(arg(arguments, "minutes")),
-                    "mcp",
-                )?;
+            Call::PostponeRecovery {
+                id,
+                thread,
+                preset,
+                minutes,
+            } => {
+                let done = control.postpone(id, thread, &Value::Null, preset, &minutes, "mcp")?;
                 Ok(reply(
                     "Postponed: nothing is sent for it before not_before. Nothing was sent; every check still applies.",
                     &done,
                     None,
                 ))
             }
-            "release_hold" => {
-                let done = control.release_hold(&id(), &thread(), "mcp")?;
+            Call::ReleaseHold { id, thread } => {
+                let done = control.release_hold(id, thread, "mcp")?;
                 Ok(reply(
                     "It may continue now. Nothing was sent; the watcher still runs every check.",
                     &done,
                     None,
                 ))
             }
-            "disable_conversation_recovery" => {
-                let done = control.cancel_thread(&thread(), "mcp")?;
+            Call::DisableConversationRecovery(thread) => {
+                let done = control.cancel_thread(thread, "mcp")?;
                 Ok(reply(
                     "Automatic recovery is off for that conversation.",
                     &done,
                     None,
                 ))
             }
-            "enable_conversation_recovery" => {
-                let done = control.set_thread_enabled(&thread(), true, "mcp")?;
+            Call::EnableConversationRecovery(thread) => {
+                let done = control.set_thread_enabled(thread, true, "mcp")?;
                 Ok(reply(
                     "Automatic recovery is on again for that conversation. Nothing was sent; every check still applies.",
                     &done,
                     None,
                 ))
             }
-            "get_recovery_statistics" => {
-                let days = statistics_days(arguments)?;
+            Call::GetRecoveryStatistics(days) => {
                 let done = control.statistics(days.as_ref())?;
-                let rate = field(&done, "success_rate");
-                let rate = match rate {
-                    None | Some(Value::Null) => "not enough data yet".to_owned(),
-                    Some(Value::Float(x)) => {
-                        let rounded = (x * 100.0).round_ties_even();
-                        if !rounded.is_finite() {
-                            return Err(Raised::Other);
-                        }
-                        format!("{}%", rounded as i128)
-                    }
-                    Some(Value::Int(int)) => match int.as_i64() {
-                        Some(each) => format!("{}%", i128::from(each) * 100),
-                        None => return Err(Raised::Other),
-                    },
-                    Some(_) => return Err(Raised::Other),
-                };
-                let said = format!(
-                    "{} interruptions, {} continuations sent, {} recovered; success rate {}.",
-                    count(field(&done, "interruptions_detected"))?,
-                    count(field(&done, "continuations_submitted"))?,
-                    count(field(&done, "outcomes").and_then(|each| field(each, "recovered")))?,
-                    rate
-                );
+                let said = statistics(&done)?;
                 Ok(reply(said, &done, None))
             }
-            "get_recovery_timeline" => {
-                let done = control.timeline(&id())?;
-                let events = match field(&done, "events") {
-                    Some(Value::Array(events)) => events.len(),
-                    _ => return Err(Raised::Other),
-                };
+            Call::GetRecoveryTimeline(id) => {
+                let done = control.timeline(id)?;
+                let events = events(&done)?;
                 Ok(reply(format!("{events} events."), &done, None))
             }
-            "clear_recovery_history" => {
+            Call::ClearRecoveryHistory => {
                 let done = control.clear_history("mcp")?;
-                let said = format!(
-                    "{} finished recoveries hidden; {} kept visible because they may still change. Nothing was deleted.",
-                    count(field(&done, "hidden"))?,
-                    count(field(&done, "kept"))?
-                );
+                let said = history(&done)?;
                 Ok(reply(said, &done, None))
             }
-            "start_watcher" => {
+            Call::StartWatcher => {
                 let done = control.start_watcher()?;
-                let state = match field(&done, "state") {
-                    Some(Value::Str(state)) => state.as_str().map(str::to_owned),
-                    _ => None,
-                };
-                let mut said = start_wording(state.as_deref()).to_owned();
+                let launch = Start::read(&done);
+                let mut said = launch.wording.to_owned();
                 let mut done = done;
-                if field(&done, "started").is_some_and(car_machine::pyval::truthy) {
+                if launch.started {
                     let ends = control.launch_ends_with_job();
                     if let Value::Object(map) = &mut done {
                         map.insert(
@@ -350,22 +205,22 @@ impl<'a> Server<'a> {
                             ends.map_or(Value::Null, Value::Bool),
                         );
                     }
-                    if ends != Some(false) && state.as_deref() != Some("exited") {
+                    if ends != Some(false) && !launch.exited {
                         said.push(' ');
                         said.push_str(ends_with_codex(ends));
                     }
                 }
                 Ok(reply(said, &done, None))
             }
-            "retry_now" => {
-                let done = control.request_retry_now(&id(), "mcp")?;
+            Call::RetryNow(id) => {
+                let done = control.request_retry_now(id, "mcp")?;
                 let said = format!(
                     "{}. The watcher still revalidates it, still needs the conversation open, and still refuses anything uncertain.",
-                    capitalised(&text(field(&done, "note"))?)
+                    capitalised(&note(&done)?)
                 );
                 Ok(reply(said, &done, None))
             }
-            _ => Err(Raised::Other),
+            Call::Extension { name, arguments } => self.plugged_call(name, arguments),
         }
     }
 }

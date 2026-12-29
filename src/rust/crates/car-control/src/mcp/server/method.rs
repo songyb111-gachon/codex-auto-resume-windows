@@ -1,8 +1,9 @@
 //! The JSON-RPC methods are fixed. The tool names behind tools/call are supplied at runtime.
 use super::super::tools::{object, resources, tools};
 use super::{
-    GENERIC_ERROR, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, Out,
-    PARSE_ERROR, Server,
+    Call, CallError, GENERIC_ERROR, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST,
+    METHOD_NOT_FOUND, Out, PARSE_ERROR, PROTOCOL_VERSION, SETTINGS_UI, SUPPORTED_PROTOCOLS, Server,
+    as_text,
 };
 use car_machine::json::{Map, Str, Value};
 
@@ -46,11 +47,72 @@ impl Method {
     }
 }
 
+pub(super) fn request_id(message: &Map) -> Option<&Value> {
+    message.get("id")
+}
+
+pub(super) enum Request<'a> {
+    Notification,
+    Invalid(&'a Value, RpcError),
+    Ready {
+        id: &'a Value,
+        method: Method,
+        params: &'a Map,
+    },
+}
+
+impl<'a> Request<'a> {
+    pub(super) fn read(message: &'a Map, empty: &'a Value) -> Self {
+        let id = request_id(message);
+        let valid = match id {
+            None | Some(Value::Null | Value::Str(_) | Value::Int(_)) => true,
+            Some(Value::Float(x)) => x.is_finite(),
+            _ => false,
+        };
+        if !valid {
+            return Self::Invalid(&car_machine::json::NULL, RpcError::InvalidRequest);
+        }
+        let invalid = || {
+            Self::Invalid(
+                id.unwrap_or(&car_machine::json::NULL),
+                RpcError::InvalidRequest,
+            )
+        };
+        if message.get("jsonrpc").and_then(as_text) != Some("2.0") {
+            return invalid();
+        }
+        let Some(Value::Str(name)) = message.get("method") else {
+            return invalid();
+        };
+        // Even an unknown method with bad params is silent without an id.
+        let Some(id) = id else {
+            return Self::Notification;
+        };
+        let Value::Object(params) = message.get("params").unwrap_or(empty) else {
+            return Self::Invalid(
+                id,
+                RpcError::InvalidParams("params must be an object".into()),
+            );
+        };
+        let Some(method) = name.as_str().and_then(Method::from_name) else {
+            return Self::Invalid(id, RpcError::MethodNotFound(name.clone()));
+        };
+        Self::Ready { id, method, params }
+    }
+}
+
 impl Server<'_> {
-    pub(super) fn invoke(&mut self, method: Method, params: &Map) -> Out<Value> {
+    pub(super) fn invoke(&mut self, method: Method, params: &Map, empty: &Value) -> Out<Value> {
         match method {
-            Method::Initialize => Ok(self.initialize(params)),
-            Method::Ping => Ok(Value::Object(Map::new())),
+            Method::Initialize => {
+                let version = params
+                    .get("protocolVersion")
+                    .and_then(as_text)
+                    .filter(|v| SUPPORTED_PROTOCOLS.contains(v))
+                    .unwrap_or(PROTOCOL_VERSION);
+                Ok(self.initialize(version))
+            }
+            Method::Ping => Ok(object([])),
             Method::ToolsList => {
                 let plugged = self.plugged()?;
                 let mut listed = tools();
@@ -62,8 +124,13 @@ impl Server<'_> {
                 Ok(object([("resourceTemplates", Value::Array(Vec::new()))]))
             }
             Method::PromptsList => Ok(object([("prompts", Value::Array(Vec::new()))])),
-            Method::ResourcesRead => self.read_resource(params),
-            Method::ToolsCall => self.call_tool(params),
+            Method::ResourcesRead => {
+                if params.get("uri").and_then(as_text) != Some(SETTINGS_UI) {
+                    return Err(CallError::UnknownName("unknown resource"));
+                }
+                self.read_resource()
+            }
+            Method::ToolsCall => self.tool(Call::read(self, params, empty)?),
         }
     }
 }
