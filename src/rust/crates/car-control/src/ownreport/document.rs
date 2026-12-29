@@ -9,10 +9,11 @@
 //! a report is ([`encode`]), the closed refusals and the shapes of a time, a version and a Windows build from here
 //! (Integration 8 folded S7.3c's copy in), so those helpers are public.
 
-use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::json::{Map, Options, Value, to_string};
 use car_machine::pyval;
 
-use super::evidence;
+use super::evidence::{self, object, optional};
+use super::reading::FoundReport;
 
 pub const FORMAT: &str = "codex-auto-resume-own-report/1";
 pub const RULE: &str = "a record counts for this version only when the product's engine reports before and after it - or the version installed now - name this version and no other";
@@ -115,15 +116,17 @@ pub fn word(value: &Value, words: &[&str]) -> Checked<()> {
 /// `ISO.match`: `\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\Z`, `\d` being any Unicode decimal digit.
 pub fn iso_shape(text: &str) -> bool {
     let shape = "dddd-dd-ddTdd:dd:ddZ";
-    let chars: Vec<char> = text.chars().collect();
-    chars.len() == shape.len()
-        && chars.iter().zip(shape.chars()).all(|(c, want)| {
-            if want == 'd' {
-                car_machine::pytext::decimal_value(*c).is_some()
-            } else {
-                *c == want
-            }
-        })
+    let mut chars = text.chars();
+    shape.chars().all(|want| {
+        let Some(c) = chars.next() else {
+            return false;
+        };
+        if want == 'd' {
+            car_machine::pytext::decimal_value(c).is_some()
+        } else {
+            c == want
+        }
+    }) && chars.next().is_none()
 }
 
 /// `moment(value, where, required=...)`.
@@ -155,15 +158,15 @@ pub fn check_parts(part: &Value) -> Checked<()> {
     let Value::Array(covers) = at(checks, "covers") else {
         return error();
     };
-    let mut seen: Vec<&Value> = Vec::new();
+    let mut seen = Vec::with_capacity(reportable.len());
     for each in covers {
-        if seen.iter().any(|other| pyval::eq(other, each)) {
+        let Some(word) = pyval::text(each).filter(|name| reportable.contains(name)) else {
+            return error();
+        };
+        if seen.contains(&word) {
             return error();
         }
-        seen.push(each);
-        if !pyval::text(each).is_some_and(|name| reportable.contains(&name)) {
-            return error();
-        }
+        seen.push(word);
     }
     let Value::Array(records) = at(part, "records") else {
         return error();
@@ -195,20 +198,14 @@ pub fn check_parts(part: &Value) -> Checked<()> {
         let items = at(record, "progress_items");
         if !matches!(items, Value::Null) {
             keys(items, evidence::PROGRESS)?;
-            for many in map(items)
-                .map(|map| map.values().collect::<Vec<_>>())
-                .unwrap_or_default()
-            {
+            for many in map(items).into_iter().flat_map(Map::values) {
                 count(many, 1_000_000)?;
             }
         }
     }
     let capabilities = at(part, "capabilities");
     keys(capabilities, &reportable)?;
-    for entry in map(capabilities)
-        .map(|map| map.values().collect::<Vec<_>>())
-        .unwrap_or_default()
-    {
+    for entry in map(capabilities).into_iter().flat_map(Map::values) {
         keys(entry, CAPABILITY_KEYS)?;
         count(at(entry, "confirmed"), evidence::MAX_RECORDS as i64)?;
         count(at(entry, "missed"), evidence::MAX_RECORDS as i64)?;
@@ -291,8 +288,24 @@ pub fn encode(document: &Value) -> Checked<String> {
     }
 }
 
-/// `check(document)`: the report's bytes, once it is the format exactly.
-pub fn check(document: &Value) -> Checked<String> {
+struct Summary<'a> {
+    version: &'a str,
+    body: Option<BodySummary<'a>>,
+}
+
+struct BodySummary<'a> {
+    verdict: &'a str,
+    records: usize,
+    delivered: usize,
+    counted: &'a Value,
+}
+
+struct CheckedReport<'a> {
+    document: &'a Value,
+    versions: Vec<Summary<'a>>,
+}
+
+fn read_report(document: &Value) -> Checked<CheckedReport<'_>> {
     keys(document, TOP_KEYS)?;
     if !pyval::is(at(document, "format"), FORMAT)
         || !pyval::is(at(document, "rule"), RULE)
@@ -326,10 +339,7 @@ pub fn check(document: &Value) -> Checked<String> {
         count(at(left, name), 1_000_000)?;
     }
     keys(at(left, "unplaced"), evidence::UNPLACED)?;
-    for many in map(at(left, "unplaced"))
-        .map(|map| map.values().collect::<Vec<_>>())
-        .unwrap_or_default()
-    {
+    for many in map(at(left, "unplaced")).into_iter().flat_map(Map::values) {
         count(many, 1_000_000)?;
     }
     let Value::Array(versions) = at(document, "versions") else {
@@ -338,179 +348,155 @@ pub fn check(document: &Value) -> Checked<String> {
     if versions.len() > 64 {
         return error();
     }
-    let mut seen: Vec<String> = Vec::new();
+    let mut summaries: Vec<Summary<'_>> = Vec::with_capacity(versions.len());
     for entry in versions {
         keys(entry, VERSION_KEYS)?;
-        let version = at(entry, "codex_version");
-        let canonical = evidence::canonical_version(version);
-        let text = pyval::text(version).map(str::to_owned);
-        if canonical.is_none()
-            || canonical != text
-            || text.as_ref().is_some_and(|each| seen.contains(each))
+        let candidate = at(entry, "codex_version");
+        let Some(version) = pyval::text(candidate) else {
+            return error();
+        };
+        if evidence::canonical_version(candidate).as_deref() != Some(version)
+            || summaries.iter().any(|entry| entry.version == version)
         {
             return error();
         }
-        seen.push(text.unwrap_or_default());
         let body = at(entry, "body");
-        if matches!(body, Value::Null) {
-            word(at(entry, "refusal"), &[TOO_MANY_RECORDS])?;
-            if matches!(at(entry, "refusal"), Value::Null)
-                || !matches!(at(entry, "counted"), Value::Null)
-            {
+        let counted = at(entry, "counted");
+        let refusal = at(entry, "refusal");
+        let body = if matches!(body, Value::Null) {
+            if !pyval::is(refusal, TOO_MANY_RECORDS) || !matches!(counted, Value::Null) {
                 return error();
             }
-            continue;
-        }
-        if !matches!(at(entry, "refusal"), Value::Null) {
-            return error();
-        }
-        keys(body, BODY_KEYS)?;
-        if !pyval::eq(at(body, "codex_version"), version)
-            || !pyval::text(at(body, "verdict")).is_some_and(|verdict| VERDICTS.contains(&verdict))
-        {
-            return error();
-        }
-        check_parts(body)?;
-        let records = match at(body, "records") {
-            Value::Array(records) => records.clone(),
-            _ => Vec::new(),
+            None
+        } else {
+            if !matches!(refusal, Value::Null) {
+                return error();
+            }
+            keys(body, BODY_KEYS)?;
+            let Some(verdict) =
+                pyval::text(at(body, "verdict")).filter(|verdict| VERDICTS.contains(verdict))
+            else {
+                return error();
+            };
+            if !pyval::eq(at(body, "codex_version"), candidate) {
+                return error();
+            }
+            check_parts(body)?;
+            let Value::Array(records) = at(body, "records") else {
+                return error();
+            };
+            if !pyval::eq(counted, &evidence::graded(records)) {
+                return error();
+            }
+            Some(BodySummary {
+                verdict,
+                records: records.len(),
+                delivered: records
+                    .iter()
+                    .filter(|record| !matches!(at(record, "delivered_at"), Value::Null))
+                    .count(),
+                counted,
+            })
         };
-        if !pyval::eq(at(entry, "counted"), &evidence::graded(&records)) {
-            return error();
-        }
+        summaries.push(Summary { version, body });
     }
-    let raw = encode(document)?;
-    if raw.len() > MAX_BYTES {
-        return Err(Fault::Refused(TOO_LARGE));
-    }
-    Ok(raw)
+    Ok(CheckedReport {
+        document,
+        versions: summaries,
+    })
 }
 
-/// `assemble(found, product_version=..., windows=..., now=...)`: the Dashboard's own report, checked.
-pub fn assemble(
-    found: &Value,
+impl CheckedReport<'_> {
+    fn text(&self) -> Checked<String> {
+        let raw = encode(self.document)?;
+        if raw.len() > MAX_BYTES {
+            return Err(Fault::Refused(TOO_LARGE));
+        }
+        Ok(raw)
+    }
+}
+
+/// The complete report bytes, after checking the stored form.
+pub fn check(document: &Value) -> Checked<String> {
+    read_report(document)?.text()
+}
+
+pub(super) fn assemble(
+    found: &FoundReport,
     product_version: &str,
     windows: Option<&str>,
     now: f64,
 ) -> Checked<Value> {
-    let mut versions = Vec::new();
-    if let Value::Array(entries) = at(found, "versions") {
-        for entry in entries {
-            let body = at(entry, "body");
-            let counted = if pyval::truthy(body) {
-                match at(body, "records") {
-                    Value::Array(records) => evidence::graded(records),
-                    _ => Value::Null,
-                }
-            } else {
-                Value::Null
+    let versions = found
+        .versions
+        .iter()
+        .map(|entry| {
+            let version = entry.version.as_str();
+            let (counted, refusal, body) = match &entry.body {
+                Some(body) => (body.graded(), Value::Null, body.to_value(version)),
+                None => (Value::Null, TOO_MANY_RECORDS.into(), Value::Null),
             };
-            let mut item = Map::new();
-            item.insert(
-                Str::from("codex_version"),
-                at(entry, "codex_version").clone(),
-            );
-            item.insert(Str::from("counted"), counted);
-            item.insert(Str::from("refusal"), at(entry, "refusal").clone());
-            item.insert(Str::from("body"), body.clone());
-            versions.push(Value::Object(item));
-        }
-    }
-    let engine = at(found, "engine");
-    let mut engine_out = Map::new();
-    engine_out.insert(Str::from("current"), at(engine, "current").clone());
-    engine_out.insert(Str::from("from"), at(engine, "from").clone());
-    let left = at(found, "left_out");
-    let mut left_out = Map::new();
-    for name in LEFT_OUT_KEYS {
-        left_out.insert(Str::from(*name), at(left, name).clone());
-    }
+            object([
+                ("codex_version", version.into()),
+                ("counted", counted),
+                ("refusal", refusal),
+                ("body", body),
+            ])
+        })
+        .collect();
     let recorded = evidence::iso(now).map_err(Fault::Error)?;
-    let mut document = Map::new();
-    let mut put = |name: &str, value: Value| {
-        document.insert(Str::from(name), value);
-    };
-    put("format", Value::from(FORMAT));
-    put("recorded_at", Value::from(recorded));
-    put("product_version", Value::from(product_version));
-    put("windows", windows.map_or(Value::Null, Value::from));
-    put("engine", Value::Object(engine_out));
-    put("rule", Value::from(RULE));
-    put("counting", Value::from(COUNTING));
-    put("left_out", Value::Object(left_out));
-    put("versions", Value::Array(versions));
-    put("note", Value::from(NOTE));
-    let document = Value::Object(document);
-    check(&document)?;
-    Ok(document)
+    let document = object([
+        ("format", FORMAT.into()),
+        ("recorded_at", recorded.into()),
+        ("product_version", product_version.into()),
+        ("windows", optional(windows)),
+        ("engine", found.engine.value()),
+        ("rule", RULE.into()),
+        ("counting", COUNTING.into()),
+        ("left_out", found.excluded.value()),
+        ("versions", Value::Array(versions)),
+        ("note", NOTE.into()),
+    ]);
+    written(&document)
 }
 
-/// `written(document)`: what the Dashboard and the diagnostics export are given of one report.
+/// The Dashboard's summary and complete report text.
 pub fn written(document: &Value) -> Checked<Value> {
-    let raw = check(document)?;
+    let report = read_report(document)?;
+    let raw = report.text()?;
     let digest = car_machine::hash::hex(&car_machine::hash::sha256(raw.as_bytes()));
-    let mut versions = Vec::new();
-    if let Value::Array(entries) = at(document, "versions") {
-        for entry in entries {
-            let body = at(entry, "body");
-            let records = match at(body, "records") {
-                Value::Array(records) => Some(records),
-                _ => None,
-            };
-            let has_body = pyval::truthy(body);
-            let mut item = Map::new();
-            item.insert(
-                Str::from("codex_version"),
-                at(entry, "codex_version").clone(),
-            );
-            item.insert(Str::from("refusal"), at(entry, "refusal").clone());
-            item.insert(
-                Str::from("verdict"),
-                if has_body {
-                    at(body, "verdict").clone()
-                } else {
-                    Value::Null
-                },
-            );
-            item.insert(
-                Str::from("records"),
-                match (has_body, records) {
-                    (true, Some(records)) => Value::from(records.len() as i64),
-                    _ => Value::Null,
-                },
-            );
-            item.insert(
-                Str::from("delivered"),
-                match (has_body, records) {
-                    (true, Some(records)) => Value::from(
-                        records
-                            .iter()
-                            .filter(|record| pyval::truthy(at(record, "delivered_at")))
-                            .count() as i64,
-                    ),
-                    _ => Value::Null,
-                },
-            );
-            let counted = at(entry, "counted");
-            for name in COUNTED {
-                item.insert(
-                    Str::from(*name),
-                    if pyval::truthy(counted) {
-                        at(counted, name).clone()
-                    } else {
-                        Value::Null
-                    },
-                );
-            }
-            versions.push(Value::Object(item));
-        }
-    }
-    let mut out = Map::new();
-    out.insert(Str::from("sha256"), Value::from(digest));
-    out.insert(Str::from("bytes"), Value::from(raw.len() as i64));
-    out.insert(Str::from("text"), Value::from(raw));
-    out.insert(Str::from("engine"), at(document, "engine").clone());
-    out.insert(Str::from("versions"), Value::Array(versions));
-    out.insert(Str::from("left_out"), at(document, "left_out").clone());
-    Ok(Value::Object(out))
+    let versions = report
+        .versions
+        .iter()
+        .map(|entry| {
+            let body = entry.body.as_ref();
+            let fields = [
+                ("codex_version", entry.version.into()),
+                (
+                    "refusal",
+                    optional(body.is_none().then_some(TOO_MANY_RECORDS)),
+                ),
+                ("verdict", optional(body.map(|body| body.verdict))),
+                ("records", optional(body.map(|body| body.records as i64))),
+                (
+                    "delivered",
+                    optional(body.map(|body| body.delivered as i64)),
+                ),
+            ];
+            object(fields.into_iter().chain(COUNTED.iter().map(|&name| {
+                (
+                    name,
+                    body.map_or(Value::Null, |body| at(body.counted, name).clone()),
+                )
+            })))
+        })
+        .collect();
+    Ok(object([
+        ("sha256", digest.into()),
+        ("bytes", (raw.len() as i64).into()),
+        ("text", raw.into()),
+        ("engine", at(document, "engine").clone()),
+        ("versions", Value::Array(versions)),
+        ("left_out", at(document, "left_out").clone()),
+    ]))
 }

@@ -1,134 +1,166 @@
-//! The analytics card's CSV (`advanced-analytics-csv {days, path, replace}`): its rows, each field as Python's csv module
-//! writes it, and the file saved where the person chose.
+//! The analytics card's CSV file, written to the path the person chose.
+
+use std::borrow::Cow;
 
 use super::*;
 
-/// `_cell(label)`.
-fn cell(label: &Value) -> String {
-    let text = match label {
-        Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
-    if text.starts_with(FORMULA) {
-        format!("'{text}")
-    } else {
-        text
+static MISSING: Value = Value::Null;
+static UNKNOWN: Str = Str::lit("~");
+
+fn at<'a>(row: &'a Map, name: &str) -> &'a Value {
+    row.get(name).unwrap_or(&MISSING)
+}
+
+struct ProjectRow<'a> {
+    key: &'a Value,
+    label: &'a Value,
+    lifetime: &'a Value,
+}
+
+impl<'a> ProjectRow<'a> {
+    fn read(project: &'a Value) -> Self {
+        let field = |name| match project {
+            Value::Object(fields) => at(fields, name),
+            _ => &MISSING,
+        };
+        Self {
+            key: field("key"),
+            label: field("label"),
+            lifetime: field("lifetime"),
+        }
     }
 }
 
-/// One CSV field as it is written (a number's `str`, a text as it is).
-enum Field {
-    Text(String),
-    Number(Value),
+struct DailyRow<'a> {
+    day: &'a Value,
+    digest: &'a Value,
+    totals: [Value; NUMBERS.len()],
 }
 
-/// `rows_of(runtime, days, now=)`: the CSV's rows after its header.
-fn rows_of(runtime: &dyn Context, days: i64) -> Result<Vec<Vec<Field>>> {
+impl<'a> DailyRow<'a> {
+    fn includes(&self, day: &Value, digest: &Value) -> bool {
+        pyval::eq(self.day, day) && pyval::eq(self.digest, digest) && same_kind(self.digest, digest)
+    }
+
+    fn sort_key(&self) -> (&'a Str, &'a Str) {
+        let day = match self.day {
+            Value::Str(day) => day,
+            _ => &UNKNOWN,
+        };
+        let digest = match self.digest {
+            Value::Str(digest) if !digest.is_empty() => digest,
+            _ => &UNKNOWN,
+        };
+        (day, digest)
+    }
+}
+
+fn csv(runtime: &dyn Context, days: i64) -> Result<(String, usize)> {
     let now = runtime.now();
     let (found, _) = aggregate(runtime, days, now)?;
-    let projects = match found.get("projects") {
-        Some(Value::Array(items)) => items.clone(),
+    let projects: Vec<ProjectRow<'_>> = match at(&found, "projects") {
+        Value::Array(items) => items.iter().map(ProjectRow::read).collect(),
         _ => Vec::new(),
     };
-    let label_of = |key: &Value| -> Value {
-        projects
+    let token_rows = if matches!(at(&found, "route"), Value::Str(way) if way.as_str() == Some("per_day"))
+    {
+        token_days(runtime, now, days)?
+    } else {
+        Vec::new()
+    };
+    let mut per_day: Vec<DailyRow<'_>> = Vec::new();
+    for row in &token_rows {
+        let day = at(row, "day");
+        let digest = at(row, "project_digest");
+        let index = per_day
+            .iter()
+            .position(|entry| entry.includes(day, digest))
+            .unwrap_or_else(|| {
+                per_day.push(DailyRow {
+                    day,
+                    digest,
+                    totals: std::array::from_fn(|_| int(0)),
+                });
+                per_day.len() - 1
+            });
+        for (total, name) in per_day[index].totals.iter_mut().zip(NUMBERS) {
+            *total = add(total, at(row, name))?;
+        }
+    }
+    per_day.sort_by_key(DailyRow::sort_key);
+    Ok(table(&per_day, &projects))
+}
+
+fn table(per_day: &[DailyRow<'_>], projects: &[ProjectRow<'_>]) -> (String, usize) {
+    let mut written = String::from("\u{feff}");
+    written.push_str(&csv_line(&COLUMNS));
+    let mut count = per_day.len();
+    for row in per_day {
+        let label = projects
             .iter()
             .rev()
             .find(|project| {
-                let own = field(project, "key");
-                pyval::eq(&own, key) && same_kind(&own, key)
+                pyval::eq(project.key, row.digest) && same_kind(project.key, row.digest)
             })
-            .map(|project| field(project, "label"))
-            .unwrap_or(Value::Null)
-    };
-    let mut per_day: Vec<((Value, Value), Map)> = Vec::new();
-    if matches!(found.get("route"), Some(Value::Str(way)) if way.as_str() == Some("per_day")) {
-        for row in token_days(runtime, now, days)? {
-            let key = (get(&row, "day"), get(&row, "project_digest"));
-            let at = match per_day.iter().position(|((day, digest), _)| {
-                pyval::eq(day, &key.0) && pyval::eq(digest, &key.1) && same_kind(digest, &key.1)
-            }) {
-                Some(at) => at,
-                None => {
-                    per_day.push((key.clone(), blank(numbers())));
-                    per_day.len() - 1
-                }
-            };
-            for name in NUMBERS {
-                let numbers = &mut per_day[at].1;
-                let sum = add(numbers.get(name).unwrap_or(&Value::Null), &get(&row, name))?;
-                numbers.insert(Str::new(name), sum);
-            }
+            .map_or(&MISSING, |project| project.label);
+        let [input, cached, output, reasoning, turns] = row.totals.each_ref().map(str_of);
+        written.push_str(&csv_line(&[
+            str_of(row.day),
+            cell(label),
+            input,
+            cached,
+            output,
+            reasoning,
+            turns,
+            "".into(),
+        ]));
+    }
+    for project in projects {
+        if !matches!(project.lifetime, Value::Null) {
+            written.push_str(&csv_line(&[
+                "".into(),
+                cell(project.label),
+                "".into(),
+                "".into(),
+                "".into(),
+                "".into(),
+                "".into(),
+                str_of(project.lifetime),
+            ]));
+            count += 1;
         }
     }
-    let text_key = |value: &Value| match value {
-        Value::Str(text) if !text.is_empty() => text.clone(),
-        Value::Str(text) => text.clone(),
-        _ => Str::new("~"),
-    };
-    per_day.sort_by(|((day_a, key_a), _), ((day_b, key_b), _)| {
-        text_key(day_a).cmp(&text_key(day_b)).then_with(|| {
-            let a = if pyval::truthy(key_a) {
-                text_key(key_a)
-            } else {
-                Str::new("~")
-            };
-            let b = if pyval::truthy(key_b) {
-                text_key(key_b)
-            } else {
-                Str::new("~")
-            };
-            a.cmp(&b)
-        })
-    });
-    let mut lines = Vec::new();
-    for ((day, key), numbers) in &per_day {
-        let mut line = vec![
-            Field::Number(day.clone()),
-            Field::Text(cell(&label_of(key))),
-        ];
-        for name in NUMBERS {
-            line.push(Field::Number(
-                numbers.get(name).cloned().unwrap_or(Value::Null),
-            ));
-        }
-        line.push(Field::Text(String::new()));
-        lines.push(line);
-    }
-    for project in &projects {
-        let own = field(project, "lifetime");
-        if !matches!(own, Value::Null) {
-            let mut line = vec![
-                Field::Text(String::new()),
-                Field::Text(cell(&field(project, "label"))),
-            ];
-            for _ in NUMBERS {
-                line.push(Field::Text(String::new()));
-            }
-            line.push(Field::Number(own));
-            lines.push(line);
-        }
-    }
-    Ok(lines)
+    (written, count)
 }
 
-/// `str(value)` of what a CSV row carries.
-fn str_of(value: &Value) -> String {
+fn cell(label: &Value) -> Cow<'_, str> {
+    let text = match label {
+        Value::Str(text) => text.as_str().unwrap_or_default(),
+        _ => "",
+    };
+    if text.starts_with(FORMULA) {
+        format!("'{text}").into()
+    } else {
+        text.into()
+    }
+}
+
+fn str_of(value: &Value) -> Cow<'_, str> {
     match value {
-        Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-        Value::Int(number) => number.to_string(),
-        Value::Float(number) => car_machine::pytext::float_repr(*number),
-        Value::Bool(true) => "True".to_owned(),
-        Value::Bool(false) => "False".to_owned(),
-        Value::Null => String::new(),
-        _ => String::new(),
+        Value::Str(text) => text.as_str().unwrap_or_default().into(),
+        Value::Int(number) => number.to_string().into(),
+        Value::Float(number) => car_machine::pytext::float_repr(*number).into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        _ => "".into(),
     }
 }
 
-/// `csv.writer(lineterminator="\r\n").writerow(row)`'s line, QUOTE_MINIMAL.
-fn csv_line(fields: &[String]) -> String {
+/// Quotes fields containing a comma, quote or line end, and terminates each row with CRLF.
+fn csv_line(fields: &[impl AsRef<str>]) -> String {
     let mut line = String::new();
     for (at, value) in fields.iter().enumerate() {
+        let value = value.as_ref();
         if at > 0 {
             line.push(',');
         }
@@ -187,11 +219,8 @@ pub fn save_whole(path: &std::path::Path, bytes: &[u8], replace: bool) -> std::i
 /// `save_csv(runtime, argument)`: advanced-analytics-csv.
 pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let days = days_of(runtime, argument.get("days").unwrap_or(&Value::Null));
-    let path = argument.get("path").cloned().unwrap_or(Value::Null);
-    let replace = argument
-        .get("replace")
-        .cloned()
-        .unwrap_or(Value::Bool(false));
+    let default_replace = Value::Bool(false);
+    let replace = argument.get("replace").unwrap_or(&default_replace);
     let (Some(days), Value::Bool(replace)) = (days, replace) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
@@ -201,8 +230,8 @@ pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             ("refusal", text(ReportRefusal::SaveFailed.as_str())),
         ])
     };
-    let path = match &path {
-        Value::Str(text) => text.as_str().map(str::to_owned),
+    let path = match at(argument, "path") {
+        Value::Str(text) => text.as_str(),
         _ => None,
     };
     let Some(path) = path.filter(|path| {
@@ -213,27 +242,10 @@ pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !standing(runtime, CAPABILITY) {
         return Ok(refusal(Refusal::NotOn));
     }
-    let Ok(lines) = rows_of(runtime, days) else {
+    let Ok((written, rows)) = csv(runtime, days) else {
         return Ok(refusal(Refusal::StateUnavailable));
     };
-    let mut written = String::from("\u{feff}");
-    written.push_str(&csv_line(
-        &COLUMNS
-            .iter()
-            .map(|name| (*name).to_owned())
-            .collect::<Vec<_>>(),
-    ));
-    for line in &lines {
-        let fields: Vec<String> = line
-            .iter()
-            .map(|field| match field {
-                Field::Text(text) => text.clone(),
-                Field::Number(value) => str_of(value),
-            })
-            .collect();
-        written.push_str(&csv_line(&fields));
-    }
-    let outcome = save_whole(std::path::Path::new(&path), written.as_bytes(), replace);
+    let outcome = save_whole(std::path::Path::new(path), written.as_bytes(), *replace);
     match outcome {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -247,13 +259,90 @@ pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     Ok(object(vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
-        ("rows", Value::Int(Int::from(lines.len() as i64))),
+        ("rows", Value::Int(Int::from(rows as i64))),
     ]))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::save_whole;
+    use super::*;
+
+    const WHOLE_TABLE: &str = concat!(
+        "\u{feff}day,project,input,cached,output,reasoning,turns,lifetime\r\n",
+        "2026-12-01,\"'+x,\"\"y\"\"\r\nz\",123,0,-0.0,False,,\r\n",
+        "2026-12-02,,0,1,2,3,4,\r\n",
+        ",Plain name,,,,,,17\r\n",
+        ",\"'\rAvery\",,,,,,True\r\n",
+    );
+
+    #[test]
+    fn the_whole_table_keeps_the_header_rows_and_every_byte() {
+        let half = car_machine::compat::loads(r#""\ud800""#).unwrap();
+        let key_a = Value::from("daily-a");
+        let key_b = Value::from("daily-b");
+        let projects = [
+            ProjectRow {
+                key: &key_a,
+                label: &Value::from("old label"),
+                lifetime: &Value::Null,
+            },
+            ProjectRow {
+                key: &key_a,
+                label: &Value::from("+x,\"y\"\r\nz"),
+                lifetime: &Value::Null,
+            },
+            ProjectRow {
+                key: &key_b,
+                label: &half,
+                lifetime: &Value::Null,
+            },
+            ProjectRow {
+                key: &Value::Null,
+                label: &Value::from("Plain name"),
+                lifetime: &17.into(),
+            },
+            ProjectRow {
+                key: &Value::Null,
+                label: &Value::from("\rAvery"),
+                lifetime: &true.into(),
+            },
+        ];
+        let rows = [
+            DailyRow {
+                day: &Value::from("2026-12-01"),
+                digest: &key_a,
+                totals: [
+                    123.into(),
+                    0.into(),
+                    Value::Float(-0.0),
+                    false.into(),
+                    Value::Object(Map::new()),
+                ],
+            },
+            DailyRow {
+                day: &Value::from("2026-12-02"),
+                digest: &key_b,
+                totals: [0.into(), 1.into(), 2.into(), 3.into(), 4.into()],
+            },
+        ];
+        let (text, count) = table(&rows, &projects);
+        assert_eq!((text.as_bytes(), count), (WHOLE_TABLE.as_bytes(), 4));
+    }
+
+    #[test]
+    fn each_leading_sign_is_escaped_before_csv_quoting() {
+        for (label, expected) in [
+            ("=x", "'=x\r\n"),
+            ("+x", "'+x\r\n"),
+            ("-x", "'-x\r\n"),
+            ("@x", "'@x\r\n"),
+            ("\tx", "'\tx\r\n"),
+            ("\rx", "\"'\rx\"\r\n"),
+            (" x=1", " x=1\r\n"),
+        ] {
+            assert_eq!(csv_line(&[cell(&label.into())]), expected);
+        }
+    }
 
     /// A disk that fills up is stood in for by a lock on the file: it can be opened and emptied, and not written.
     #[test]

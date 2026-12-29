@@ -32,22 +32,18 @@ impl Control {
 
     /// `ownreport.write(paths, view=...)`: `view` stands in for the watcher's report (the tests' seam).
     pub fn own_report_with(&self, view: Option<Option<Value>>) -> Res<Value> {
-        let found = match reading::read_all(self, view) {
+        let found = match reading::collect_report(self, view) {
             Ok(found) => found,
             Err(reading::Refused::Code(code)) => return Ok(refusal(code)),
             Err(reading::Refused::Raised(class)) => return Err(Failure::Other(class.to_owned())),
         };
         let version = self.host.version();
         let windows = self.host.windows_version();
-        let made = match document::assemble(&found, &version, windows.as_deref(), self.host.now()) {
-            Ok(made) => made,
-            Err(document::Fault::Refused(code)) => return Ok(refusal(code)),
-            Err(document::Fault::Error(class)) => return Err(Failure::Other(class.to_owned())),
-        };
-        document::written(&made).map_err(|fault| match fault {
-            document::Fault::Refused(_) => Failure::Other("DocumentRefused".to_owned()),
-            document::Fault::Error(class) => Failure::Other(class.to_owned()),
-        })
+        match document::assemble(&found, &version, windows.as_deref(), self.host.now()) {
+            Ok(written) => Ok(written),
+            Err(document::Fault::Refused(code)) => Ok(refusal(code)),
+            Err(document::Fault::Error(class)) => Err(Failure::Other(class.to_owned())),
+        }
     }
 
     /// `ownreport.for_bundle(paths)()`: the report written for the diagnostics export - its SHA-256, its size and
