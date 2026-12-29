@@ -15,6 +15,7 @@
 use std::path::Path;
 
 use car_machine::json::Value;
+use car_policy::settings::keys;
 
 use crate::cli::App;
 
@@ -448,14 +449,14 @@ impl Outside for SystemOutside {
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
         // Seat guardfix (REVIEW-gate2 NOTE 1): a `run` that would draw the watcher's icon runs it in the home's host,
         // which alone draws it in the Rust product; where the host cannot be started, here as before.
-        let setting = match app.settings.get("codex_exe") {
-            Some(car_machine::json::Value::Str(named)) => named.as_str().map(str::to_owned),
+        let setting = match keys::codex_exe().lookup(&app.settings) {
+            Some(Value::Str(named)) => named.as_str(),
             _ => None,
         };
-        let argument = app.codex_exe_override.is_some() && app.codex_exe_override != setting;
-        let show_tray = app
-            .settings
-            .get("show_tray")
+        let argument =
+            app.codex_exe_override.is_some() && app.codex_exe_override.as_deref() != setting;
+        let show_tray = keys::show_tray()
+            .lookup(&app.settings)
             .is_none_or(car_machine::pyval::truthy);
         let host_there = car_platform::startup::host_program(Path::new(&app.paths.home)).is_file();
         if car_watcher::cliengine::hands_to_host(

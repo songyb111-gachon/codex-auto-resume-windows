@@ -13,12 +13,15 @@ impl App {
     }
 
     /// `--lookback-hours`, checked and not stored yet: it is every conversation's, so an `enable` that is refused leaves it.
-    pub(super) fn lookback_asked(&self, args: &Namespace) -> Result<Option<Value>, CliError> {
-        let crate::argparse::Got::Float(hours) = args.get("lookback_hours") else {
+    pub(super) fn lookback_asked(&self, hours: Option<f64>) -> Result<Option<Value>, CliError> {
+        let Some(hours) = hours else {
             return Ok(None);
         };
         let mut changes = Map::new();
-        changes.insert(Str::from("detection_lookback_hours"), Value::Float(*hours));
+        changes.insert(
+            Str::from(keys::detection_lookback_hours().name()),
+            Value::Float(hours),
+        );
         let changes = Value::Object(changes);
         car_policy::settings::validate_update(&*self.host().os(), &changes).map_err(refused)?;
         self.paths

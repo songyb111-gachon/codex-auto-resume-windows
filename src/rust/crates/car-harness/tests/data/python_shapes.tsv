@@ -24,11 +24,11 @@
 # car-legacy/lib.rs: compatibility with the older updater.
 # car-adv-machine/turn.rs: established proof exit codes.
 workspace	crate	Value	Map	get	truthy	Py<	Raised	TypeError	errors	helpers	port-names	keyed-get	named-call	named-arm	binder-arg
-standard	car-bin	113	11	89	24	0	37	3	9	11	5	63	0	0	0
+standard	car-bin	113	10	58	17	0	37	3	9	11	5	33	0	0	0
 standard	car-brand	0	0	10	0	15	0	0	18	27	0	0	0	15	0
 standard	car-codex	1141	209	245	37	48	10	15	65	25	8	158	3	0	0
 standard	car-config	27	0	3	1	4	0	0	6	10	7	2	0	0	0
-standard	car-control	1402	219	228	53	10	110	5	49	41	20	129	0	43	0
+standard	car-control	1391	217	222	53	10	80	5	49	41	20	122	0	23	0
 standard	car-deploy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
 standard	car-engine	676	167	90	60	254	0	15	39	5	161	27	1	36	0
 standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0
