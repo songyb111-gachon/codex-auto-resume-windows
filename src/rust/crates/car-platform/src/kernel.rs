@@ -423,30 +423,14 @@ pub fn host_verdict(
 /// made.
 pub(crate) fn toolhelp() -> Vec<(u32, u32, String)> {
     let mut found = Vec::new();
-    let mut entry = PROCESSENTRY32W {
-        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: the snapshot is owned (closed when the block ends); `entry` is this frame's with its size set.
-    unsafe {
-        let Some(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-            .ok()
-            .and_then(Handle::new)
-        else {
-            return found;
-        };
-        let mut more = Process32FirstW(snapshot.raw(), &mut entry).is_ok();
-        while more {
-            found.push((
-                entry.th32ProcessID,
-                entry.th32ParentProcessID,
-                crate::paths::from_wide(&entry.szExeFile),
-            ));
-            more = Process32NextW(snapshot.raw(), &mut entry).is_ok();
-        }
-    }
+    let _ = table::walk(|pid, parent, name| {
+        found.push((pid, parent, name));
+        Ok(())
+    });
     found
 }
+
+pub(crate) mod table;
 
 fn open_limited(pid: u32) -> Option<Handle> {
     win::open_process(PROCESS_QUERY_LIMITED_INFORMATION, pid)

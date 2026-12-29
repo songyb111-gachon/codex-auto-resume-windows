@@ -58,7 +58,7 @@
   "src/rust/crates/car-engine/src/dispatch.rs": 723,
   "src/rust/crates/car-host/src/abi.rs": 929,
   "src/rust/crates/car-machine/src/vocab_gen.rs": 964,
-  "src/rust/crates/car-platform/src/kernel.rs": 808,
+  "src/rust/crates/car-platform/src/kernel.rs": 790,
   "src/rust/crates/car-platform/src/registry.rs": 723,
   "src/rust/crates/car-platform/src/spawn.rs": 1492,
   "src/rust/crates/car-policy/src/classify/continuation.rs": 713,

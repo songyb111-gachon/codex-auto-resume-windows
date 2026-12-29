@@ -33,7 +33,7 @@ pub(crate) fn unreadable(err: io::Error) -> Unreadable {
     }
 }
 
-fn canonical(path: &Path) -> Answer<String> {
+pub(crate) fn canonical(path: &Path) -> Answer<String> {
     let text = path
         .to_str()
         .filter(|s| !s.is_empty())
@@ -45,7 +45,7 @@ fn canonical(path: &Path) -> Answer<String> {
     Ok(car_platform::paths::normcase(&resolved))
 }
 
-fn inside(path: &str, folder: &str) -> bool {
+pub(crate) fn inside(path: &str, folder: &str) -> bool {
     let folder = folder.trim_end_matches('\\');
     !folder.is_empty()
         && (path == folder

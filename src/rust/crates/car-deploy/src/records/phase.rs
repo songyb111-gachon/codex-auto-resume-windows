@@ -1,0 +1,317 @@
+//! Private checkpoints live alongside the v1 journal. No older program
+//! needs this record to protect a tree. Never let it replace the journal.
+use super::backup::{Inventory, Migration};
+use super::journal::Stamp;
+use super::pick::Pick;
+use super::{Fault, Pending, Result, Store, legal};
+use crate::outcome::SetupResult;
+use crate::plan::{Checkpoint, INSTALL, Phase, Plan, REMOVE};
+use crate::request::{Desktop, Edition, Operation};
+
+mod codec;
+pub const PHASE: &str = ".codex-auto-resume-deploy";
+const LIMIT: u32 = 2 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    pub edition: Edition,
+    pub version: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Intent {
+    pub transaction: u128,
+    pub home: String,
+    pub source: Option<Release>,
+    pub target: Option<Release>,
+    pub operation: Operation,
+    pub desktop: Desktop,
+    pub skip_startup: bool,
+    pub answered: bool,
+    pub running: bool,
+    pub stamp: Stamp,
+    pub inventory: Inventory,
+}
+impl Intent {
+    fn plan(&self) -> Plan {
+        if matches!(self.operation, Operation::Remove(_)) {
+            REMOVE
+        } else {
+            INSTALL
+        }
+    }
+    fn validate(&self) -> Result<()> {
+        use Operation::*;
+        let source = self.source.as_ref().map(|r| r.edition);
+        let target = self.target.as_ref().map(|r| r.edition);
+        let matches = match self.operation {
+            Install(to) => source.is_none() && target == Some(to),
+            Repair(to) | Update(to) => source == Some(to) && source == target,
+            ToStandard { .. } => {
+                source == Some(Edition::Advanced) && target == Some(Edition::Standard)
+            }
+            ToAdvanced => source == Some(Edition::Standard) && target == Some(Edition::Advanced),
+            Remove(_) => target.is_none(),
+        };
+        if !matches
+            || self.transaction == 0
+            || self.home.len() != 25
+            || !self.home.bytes().enumerate().all(|(i, b)| {
+                if i == 8 {
+                    b == b'-'
+                } else {
+                    b.is_ascii_hexdigit()
+                }
+            })
+        {
+            return Err(Fault::Damaged);
+        }
+        for r in self.source.iter().chain(self.target.iter()) {
+            if r.version.is_empty() || r.version.len() > 256 || !legal(&r.version) {
+                return Err(Fault::Damaged);
+            }
+        }
+        let inv = &self.inventory;
+        if inv.asides.len() > 4096
+            || (inv.uninstaller.is_some() && !inv.uninstall_folder)
+            || inv
+                .asides
+                .windows(2)
+                .any(|pair| pair[0].name() >= pair[1].name())
+        {
+            return Err(Fault::Damaged);
+        }
+        Ok(())
+    }
+
+    /// Pending has no checksum. Do not use a syntactically valid prefix as
+    /// proof that this transaction still has the expected installation.
+    pub fn matches_pending(&self, pending: &Pending) -> bool {
+        self.source.as_ref().is_some_and(|r| {
+            r.version == pending.version() && pending.origin == super::Origin::Existing(r.edition)
+        })
+    }
+}
+
+pub use crate::event::Identity as Child;
+
+/// Phase and checkpoint determine the previous completion and next intent
+/// via INSTALL or REMOVE. The removal phase is also its retry stage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Progress {
+    pub phase: Phase,
+    pub checkpoint: Checkpoint,
+    pub child: Option<Child>,
+    pub result: Option<SetupResult>,
+    pub stop_requested: bool,
+    pub owed_start: bool,
+    pub conversion_possible: bool,
+    pub registration_due: bool,
+    pub deletion_due: bool,
+    pub cleanup_due: bool,
+    pub pending: bool,
+    pub tagged: bool,
+    pub removing: bool,
+    pub migration: Migration,
+    pub pick: Option<Pick>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Coordinator {
+    pub intent: Intent,
+    pub progress: Progress,
+}
+impl Coordinator {
+    pub fn begin(intent: Intent) -> Result<Self> {
+        intent.validate()?;
+        let progress = Progress {
+            phase: intent.plan().0[0].phase,
+            checkpoint: Checkpoint::Intent,
+            child: None,
+            result: None,
+            stop_requested: false,
+            owed_start: false,
+            conversion_possible: false,
+            registration_due: false,
+            deletion_due: false,
+            cleanup_due: false,
+            pending: false,
+            tagged: false,
+            removing: false,
+            migration: Migration::default(),
+            pick: None,
+        };
+        Ok(Self { intent, progress })
+    }
+
+    fn position(&self) -> Result<usize> {
+        let p = &self.progress;
+        let index = self
+            .intent
+            .plan()
+            .0
+            .iter()
+            .position(|v| v.phase == p.phase)
+            .ok_or(Fault::Damaged)?;
+        Ok(index * 2 + usize::from(p.checkpoint == Checkpoint::Completed))
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.intent.validate()?;
+        let p = &self.progress;
+        let _ = self.position()?;
+        let accepted = matches!(
+            p.phase,
+            Phase::Committing | Phase::Checking | Phase::Complete
+        ) || (p.phase == Phase::SetupAccepted
+            && p.checkpoint == Checkpoint::Completed);
+        if p.result.is_some() != accepted
+            || p.child.is_some_and(|c| c.pid == 0 || c.created == 0)
+            || (p.phase == Phase::SetupStarting
+                && p.checkpoint == Checkpoint::Completed
+                && p.child.is_none())
+            || (p.deletion_due
+                && !matches!(
+                    self.intent.operation,
+                    Operation::ToStandard {
+                        delete_accounts: true
+                    }
+                ))
+        {
+            return Err(Fault::Damaged);
+        }
+        if let Some(pick) = &p.pick
+            && self
+                .intent
+                .source
+                .as_ref()
+                .is_none_or(|r| r.version != pick.installed())
+        {
+            return Err(Fault::Damaged);
+        }
+        Ok(())
+    }
+    pub fn bytes(&self) -> Result<Vec<u8>> {
+        self.validate()?;
+        codec::encode(self)
+    }
+    pub fn read(bytes: &[u8]) -> Result<Self> {
+        codec::decode(bytes)
+    }
+    fn follows(&self, old: &Self) -> Result<()> {
+        let previous = old.position()?;
+        let position = self.position()?;
+        if self.intent != old.intent
+            || !(previous..=previous + 1).contains(&position)
+            || old
+                .progress
+                .result
+                .is_some_and(|v| self.progress.result != Some(v))
+        {
+            return Err(Fault::Damaged);
+        }
+        Ok(())
+    }
+}
+
+impl Store<'_> {
+    pub fn coordinator(&self) -> Result<Option<Coordinator>> {
+        let Some((bytes, _)) = self.home.read(PHASE, LIMIT)? else {
+            return Ok(None);
+        };
+        let record = Coordinator::read(&bytes)?;
+        if record.intent.home != self.home.identity()? {
+            return Err(Fault::Damaged);
+        }
+        Ok(Some(record))
+    }
+    /// Commit intent before acting, completion before the next intent.
+    /// An in-phase update can record a child or an outstanding obligation.
+    pub fn checkpoint(&self, next: &Coordinator) -> Result<()> {
+        let bytes = next.bytes()?;
+        if next.intent.home != self.home.identity()? {
+            return Err(Fault::Damaged);
+        }
+        let old = self.coordinator()?;
+        if let Some(old) = &old {
+            next.follows(old)?;
+        } else if next.position()? != 0 {
+            return Err(Fault::Damaged);
+        }
+        self.require_journal(next)?;
+        self.home.write(PHASE, &bytes, old.is_some())?;
+        Ok(())
+    }
+
+    fn require_journal(&self, next: &Coordinator) -> Result<()> {
+        use Phase::*;
+        let p = &next.progress;
+        let completed = p.checkpoint == Checkpoint::Completed;
+        let copied = match p.phase {
+            MovePlanned if completed => false,
+            TreesMoving | Copying => false,
+            TreesCopied => completed,
+            RootsReplacing | SetupStarting | SetupAccepted => true,
+            Committing if !completed => true,
+            _ => return Ok(()),
+        };
+        let inv = &next.intent.inventory;
+        if !inv.app && !inv.runtime {
+            return Ok(());
+        }
+        let journal = self.journal()?.ok_or(Fault::Damaged)?;
+        let trees = journal.trees();
+        if journal.copied() != Some(copied)
+            || journal.stamp() != next.intent.stamp
+            || trees.contains(&super::journal::Tree::App) != inv.app
+            || trees.contains(&super::journal::Tree::Runtime) != inv.runtime
+        {
+            return Err(Fault::Damaged);
+        }
+        Ok(())
+    }
+
+    /// Retire the shared sweeper interlock only after setup acceptance or
+    /// during confirmed program removal. Never sweep on a parse failure.
+    pub fn retire_journal(&self) -> Result<()> {
+        let phase = self.coordinator()?.ok_or(Fault::Damaged)?;
+        if !matches!(
+            phase.progress.phase,
+            Phase::Committing | Phase::RemovePrograms
+        ) || phase.progress.child.is_some()
+        {
+            return Err(Fault::Damaged);
+        }
+        if self.journal()?.is_some() {
+            self.home.retire(super::journal::JOURNAL)?;
+        }
+        Ok(())
+    }
+
+    /// Called after re-observing the final postcondition. An owed start
+    /// survives only in the existing, version-matched pending protocol.
+    pub fn finish(&self) -> Result<()> {
+        let Some(record) = self.coordinator()? else {
+            return Ok(());
+        };
+        let p = &record.progress;
+        if p.checkpoint != Checkpoint::Completed
+            || !matches!(p.phase, Phase::Complete | Phase::FinishRemoval)
+            || p.child.is_some()
+            || p.registration_due
+            || p.cleanup_due
+            || p.deletion_due
+            || self.journal()?.is_some()
+            || self.pick()?.is_some()
+        {
+            return Err(Fault::Damaged);
+        }
+        if p.owed_start {
+            let target = record.intent.target.as_ref().ok_or(Fault::Damaged)?;
+            if super::pending(self.home, &target.version)? != super::State::OwedStart {
+                return Err(Fault::Damaged);
+            }
+        }
+        self.home.retire(PHASE)
+    }
+}

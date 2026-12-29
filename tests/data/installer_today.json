@@ -2436,6 +2436,26 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-deploy/src/records.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub const KEPT: &str = r\"uninstall\\install.ps1\";",
+        "self.ensure_directory(Path::new(\"uninstall\"))",
+        "r\"uninstall\\install.ps1.migrating\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/records/backup.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "uninstall_folder: directory(self.home, \"uninstall\")?,"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-deploy/src/request.rs",
       "versions": [
         "tree"

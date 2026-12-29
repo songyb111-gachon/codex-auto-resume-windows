@@ -5,6 +5,17 @@ use crate::home::{Home, REMOVING, unreadable};
 use crate::request::{Edition, Removal};
 use car_platform::deployment::{Folder, Kind};
 use std::path::Path;
+pub mod backup;
+pub mod journal;
+pub mod left;
+pub mod owner;
+pub mod phase;
+pub mod pick;
+pub mod state;
+mod wire;
+
+pub const KEPT: &str = r"uninstall\install.ps1";
+const SCRIPT_LIMIT: u32 = 4 * 1024 * 1024;
 
 pub const PENDING: &str = ".codex-auto-resume-installing";
 pub const CHOICE: &str = ".codex-auto-resume-installing.choice";
@@ -196,11 +207,61 @@ pub fn removal(bytes: &[u8]) -> Result<Removal> {
 }
 
 pub trait Records: Home {
+    fn prefix(&self, child: &Path) -> Result<(Vec<u8>, u64)>;
+    fn directory_id(&self, child: &Path) -> Result<(String, u64)>;
+    fn remark(&self, child: &Path, expected: &(String, u64)) -> Result<()>;
+    fn stamp(&self, child: &Path) -> Result<(u64, u64)>;
+    fn ensure_uninstall(&self) -> Result<()>;
+    fn backup_settings(&self) -> Result<()>;
+    fn discard_settings(&self) -> Result<()>;
+    fn identity(&self) -> Result<String>;
     fn retire(&self, name: &str) -> Result<()>;
     fn read(&self, name: &str, limit: u32) -> Result<Option<(Vec<u8>, u64)>>;
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64>;
 }
 impl Records for Folder {
+    fn prefix(&self, child: &Path) -> Result<(Vec<u8>, u64)> {
+        self.prefix(child)
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
+    fn directory_id(&self, child: &Path) -> Result<(String, u64)> {
+        self.child_folder(child)
+            .and_then(|folder| folder.directory_id())
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
+    fn remark(&self, child: &Path, expected: &(String, u64)) -> Result<()> {
+        let map = |e| Fault::Unreadable(unreadable(e));
+        let folder = self.child_folder(child).map_err(map)?;
+        if &folder.directory_id().map_err(map)? != expected {
+            return Err(Fault::Damaged);
+        }
+        let name = crate::home::OWNER;
+        match folder.inspect(Path::new(name)).map_err(map)? {
+            Some(Kind::File(_)) => Ok(()),
+            None => folder.write(name, owner::MARK, false).map(|_| ()),
+            _ => Err(Fault::Damaged),
+        }
+    }
+    fn stamp(&self, child: &Path) -> Result<(u64, u64)> {
+        self.file_stamp(child)
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
+    fn identity(&self) -> Result<String> {
+        car_platform::homelock::folder_identity(self.path())
+            .ok_or(Fault::Unreadable(Unreadable::Invalid))
+    }
+    fn ensure_uninstall(&self) -> Result<()> {
+        self.ensure_directory(Path::new("uninstall"))
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
+    fn backup_settings(&self) -> Result<()> {
+        self.save_settings()
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
+    fn discard_settings(&self) -> Result<()> {
+        self.discard_settings_stage()
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
+    }
     fn retire(&self, name: &str) -> Result<()> {
         self.retire(Path::new(name))
             .map_err(|e| Fault::Unreadable(unreadable(e)))
@@ -253,18 +314,102 @@ pub struct Store<'a> {
 impl<'a> Store<'a> {
     pub fn new(proof: &'a VerifiedHome<'_>, home: &'a dyn Records) -> Result<Self> {
         proof.check(home).map_err(Fault::Unreadable)?;
-        Ok(Self { home })
+        let store = Self { home };
+        // Leave a newer coordinator's files for that coordinator.
+        store.coordinator()?;
+        store.discard_unpublished()?;
+        Ok(store)
     }
+
+    /// Only on entry under the installer lock. The rename is the commit
+    /// point, even a complete temporary is never a substitute for its target.
+    fn discard_unpublished(&self) -> Result<()> {
+        for name in [
+            phase::PHASE,
+            crate::home::OWNER,
+            r"config\.owned-by-codex-auto-resume",
+            r"logs\.owned-by-codex-auto-resume",
+            PENDING,
+            CHOICE,
+            TAG,
+            REMOVING,
+            journal::JOURNAL,
+            pick::PICK,
+            pick::PICK_SCRIPT,
+            KEPT,
+            left::SIGN_IN,
+            left::EDITION,
+            "CodexAutoResumeSettings.exe.migrating",
+            "codex-auto-resume.ico.migrating",
+            r"uninstall\install.ps1.migrating",
+        ] {
+            let temp = format!("{name}.writing");
+            let discard = || match self
+                .home
+                .inspect(Path::new(&temp))
+                .map_err(Fault::Unreadable)?
+            {
+                None => Ok(()),
+                Some(Kind::File(_)) => self.home.retire(&temp),
+                _ => Err(Fault::Damaged),
+            };
+            if name.ends_with(crate::home::OWNER)
+                || matches!(name, CHOICE | left::SIGN_IN | left::EDITION | KEPT)
+            {
+                let _ = discard();
+            } else {
+                discard()?;
+            }
+        }
+        // A cut between the script copy and the pick publication (or
+        // between their retirements) leaves an unreferenced script.
+        if self
+            .home
+            .inspect(Path::new(pick::PICK))
+            .map_err(Fault::Unreadable)?
+            .is_none()
+            && matches!(
+                self.home.inspect(Path::new(pick::PICK_SCRIPT)),
+                Ok(Some(Kind::File(_)))
+            )
+        {
+            self.home.retire(pick::PICK_SCRIPT)?;
+        }
+        let _ = self.home.discard_settings();
+        Ok(())
+    }
+    fn keep_script(&self, name: &str, bytes: &[u8]) -> Result<()> {
+        if bytes.is_empty() || bytes.len() > SCRIPT_LIMIT as usize {
+            return Err(Fault::Damaged);
+        }
+        self.home.write(name, bytes, true)?;
+        Ok(())
+    }
+
     pub fn save(&self, p: &Pending, provisional: Choice) -> Result<()> {
         let bytes = p.bytes();
         if bytes.len() > 4096 {
             return Err(Fault::Damaged);
+        }
+        // Save-PendingInstall leaves an already paired choice untouched.
+        // Replacing it would open a new interruption window before .choice.
+        let choice = p.choice(None).unwrap_or(provisional);
+        if !matches!(p.origin, Origin::Existing(_))
+            && matches!(choice, Choice::New | Choice::Keep)
+            && matches!(pending(self.home, "")?,
+                State::Interrupted(ref old, Some(saved)) if old == p && saved == choice)
+        {
+            return self.ensure_tag();
         }
         let stamp = self.home.write(PENDING, &bytes, true)?;
         let _ = self.home.retire(CHOICE);
         if p.suffix == Suffix::None && !matches!(p.origin, Origin::Existing(_)) {
             let _ = self.home.write(CHOICE, &provisional.bytes(stamp), true);
         }
+        self.ensure_tag()
+    }
+
+    fn ensure_tag(&self) -> Result<()> {
         if matches!(
             self.home
                 .inspect(Path::new("app"))

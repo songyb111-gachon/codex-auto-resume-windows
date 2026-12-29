@@ -1,3 +1,11 @@
+#[path = "checkpoint.rs"]
+mod checkpoint;
+#[path = "historical.rs"]
+mod historical;
+#[path = "discovery.rs"]
+mod discovery;
+#[path = "publication.rs"]
+mod publication;
 use super::*;
 use crate::transaction::Installer;
 use car_platform::deployment::Folder;
@@ -47,6 +55,15 @@ impl Scratch {
             "Get-PendingInstall",
             "Set-InstallTag",
             "Write-RemovalFile",
+            "Write-CopyJournal",
+            "Test-FileFree",
+            "Get-StateForm",
+            "Restore-InterruptedCopy",
+            "Restore-PickedState",
+            "Save-MigratedFile",
+            "Save-AdvancedSettings",
+            "Install-KeptUninstaller",
+            "Save-SignInLeft",
         ] {
             let start = SCRIPT.find(&format!("function {name} {{")).unwrap();
             let end = SCRIPT[start..].find("\n}").unwrap();
@@ -54,6 +71,11 @@ impl Scratch {
             source.push('\n');
         }
         source.push_str("$RemovalNote='.codex-auto-resume-removing'\n");
+        let bootstrap = include_str!("../../../../../../scripts/bootstrap.ps1");
+        let start = bootstrap.find("function Save-PickRecord {").unwrap();
+        let end = bootstrap[start..].find("\n}").unwrap();
+        source.push_str(&bootstrap[start..start + end + 2]);
+        source.push('\n');
         source.push_str(body);
         self.put("compare.ps1", source);
         let exe = car_platform::setup::system_directory()

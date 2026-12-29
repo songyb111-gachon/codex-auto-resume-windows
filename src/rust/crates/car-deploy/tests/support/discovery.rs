@@ -1,0 +1,218 @@
+use super::*;
+use crate::event::{Identity, Role};
+use crate::windows::{Catalog, Search, observe};
+use car_platform::deployment::Program;
+
+struct List(Vec<Program>);
+impl Catalog for List {
+    fn programs(&self) -> Answer<Vec<Program>> {
+        Ok(self.0.clone())
+    }
+}
+fn row(tmp: &Scratch, path: &str, pid: u32, parent: u32) -> Program {
+    let path = tmp.path(path);
+    Program {
+        name: path.file_name().unwrap().to_str().unwrap().into(),
+        pid,
+        parent,
+        created: Some(u64::from(pid) * 10),
+        image: Some(path.to_str().unwrap().into()),
+    }
+}
+fn ids(rows: Vec<Identity>) -> Vec<u32> {
+    rows.into_iter().map(|r| r.pid).collect()
+}
+
+#[test]
+fn a_holder_is_decided_by_the_image_and_the_parent_birth_order() {
+    let tmp = Scratch::new();
+    let other = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let cache = other.path("cache");
+    let search = || Search {
+        installer: 1,
+        starter: Some(11),
+        cache: Some(&cache),
+    };
+    let list = List(vec![
+        row(&tmp, "setup.exe", 1, 0),
+        row(&tmp, r"app\bin\CodexAutoResume.exe", 2, 0),
+        row(&tmp, "helper.exe", 3, 2),
+        row(&tmp, "worker.exe", 4, 3),
+        row(&other, r"cache\codex-auto-resume-mcp.exe", 5, 0),
+        row(&tmp, "helper.exe", 6, 5),
+        row(&tmp, "helper.exe", 7, 8),
+        row(&tmp, "codex-auto-resume-mcp.exe", 8, 0),
+        row(&tmp, "CodexAutoResume.exe", 9, 0),
+        row(&tmp, "CodexAutoResumeSettings.exe", 10, 0),
+        row(&tmp, "CodexAutoResumeSettings.exe", 11, 0),
+        row(&other, "CodexAutoResumeSettings.exe", 12, 0),
+        row(&other, r"cache-sibling\codex-auto-resume-mcp.exe", 13, 0),
+        row(&tmp, r"runtime\pythonw.exe", 14, 0),
+    ]);
+    let scan = observe(&proof, &list, search()).unwrap();
+    assert_eq!(ids(scan.occupants(Role::Dashboard).unwrap()), [10]);
+    assert_eq!(ids(scan.occupants(Role::Watcher).unwrap()), [2]);
+    assert_eq!(ids(scan.runtime_candidates().unwrap()), [14]);
+    assert_eq!(ids(scan.occupants(Role::Plugin).unwrap()), [5, 8]);
+    assert_eq!(
+        ids(scan.occupants(Role::Holder).unwrap()),
+        [7, 9, 10, 11, 14]
+    );
+    assert_eq!(
+        ids(scan.running_from(&tmp.path("helper.exe")).unwrap()),
+        [3, 6, 7]
+    );
+    assert!(scan.running_from(&other.path("helper.exe")).is_err());
+    assert_eq!(
+        scan.still_running(Identity {
+            pid: 2,
+            created: 20
+        }),
+        Ok(true)
+    );
+    assert_eq!(
+        scan.still_running(Identity {
+            pid: 2,
+            created: 19
+        }),
+        Ok(false)
+    );
+    assert_eq!(
+        scan.still_running(Identity {
+            pid: 99,
+            created: 20
+        }),
+        Ok(false)
+    );
+}
+
+#[test]
+fn missing_facts_cannot_clear_a_blocker() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let search = || Search {
+        installer: 1,
+        starter: None,
+        cache: None,
+    };
+    let mut hidden = row(&tmp, r"app\bin\CodexAutoResume.exe", 2, 0);
+    hidden.image = None;
+    hidden.created = None;
+    let list = List(vec![hidden.clone()]);
+    let scan = observe(&proof, &list, search()).unwrap();
+    assert_eq!(scan.occupants(Role::Holder), Err(Unreadable::Denied));
+    assert_eq!(scan.occupants(Role::Watcher), Err(Unreadable::Denied));
+    assert_eq!(
+        scan.still_running(Identity { pid: 2, created: 1 }),
+        Err(Unreadable::Denied)
+    );
+    assert!(
+        scan.running_from(&tmp.path(r"app\bin\CodexAutoResume.exe"))
+            .is_err()
+    );
+    assert!(observe(&proof, &List(vec![hidden.clone(), hidden]), search()).is_err());
+    let mut changed = row(&tmp, "other.exe", 2, 0);
+    changed.name = "old.exe".into();
+    assert!(observe(&proof, &List(vec![changed]), search()).is_err());
+    let clear = observe(&proof, &List(vec![]), search()).unwrap();
+    assert!(clear.occupants(Role::Holder).unwrap().is_empty());
+}
+
+#[test]
+fn exclusive_probes_match_the_script_and_leave_the_file_unchanged() {
+    use crate::windows::root_files;
+    use car_platform::deployment::FileUse;
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let icon = "codex-auto-resume.ico";
+    tmp.put(icon, b"ordinary");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let probe = || root_files(&proof, &folder).unwrap();
+    let script = || tmp.script(r#"Test-FileFree "$pwd\codex-auto-resume.ico""#);
+    assert_eq!(probe()[0].1, FileUse::Missing);
+    assert_eq!(probe()[1].1, FileUse::Free);
+    assert_eq!(script().trim(), "True");
+    let guard = fs::File::open(tmp.path(icon)).unwrap();
+    assert_eq!(probe()[1].1, FileUse::InUse);
+    assert_eq!(script().trim(), "False");
+    drop(guard);
+    assert_eq!(probe()[1].1, FileUse::Free);
+    assert_eq!(fs::read(tmp.path(icon)).unwrap(), b"ordinary");
+}
+
+#[test]
+fn a_resource_holder_must_still_have_the_observed_birth_time() {
+    use crate::windows::FileHolders;
+    struct Held(Answer<Vec<Identity>>);
+    impl FileHolders for Held {
+        fn users(&self, path: &str) -> Answer<Vec<Identity>> {
+            assert!(path.ends_with(r"\codex-auto-resume.ico"));
+            self.0.clone()
+        }
+    }
+    let tmp = Scratch::new();
+    let other = Scratch::new();
+    tmp.put(CONFIG, "");
+    let icon = Path::new("codex-auto-resume.ico");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let list = List(vec![row(&other, "viewer.exe", 7, 1)]);
+    let scan = observe(
+        &proof,
+        &list,
+        Search {
+            installer: 1,
+            starter: None,
+            cache: None,
+        },
+    )
+    .unwrap();
+    let empty = Held(Ok(vec![]));
+    assert_eq!(scan.file_holders(icon, &empty), Ok(None));
+    tmp.put("codex-auto-resume.ico", b"icon");
+    assert_eq!(scan.file_holders(icon, &empty), Ok(Some(vec![])));
+    assert!(scan.occupants(Role::Holder).unwrap().is_empty());
+    let who = Identity {
+        pid: 7,
+        created: 70,
+    };
+    assert_eq!(
+        scan.file_holders(icon, &Held(Ok(vec![who]))),
+        Ok(Some(vec![who]))
+    );
+    let stale = Identity {
+        pid: 7,
+        created: 69,
+    };
+    assert_eq!(
+        scan.file_holders(icon, &Held(Ok(vec![stale]))),
+        Err(Unreadable::Changed)
+    );
+    assert_eq!(
+        scan.file_holders(icon, &Held(Err(Unreadable::Denied))),
+        Err(Unreadable::Denied)
+    );
+    assert!(scan.file_holders(Path::new(r"..\outside"), &empty).is_err());
+}
