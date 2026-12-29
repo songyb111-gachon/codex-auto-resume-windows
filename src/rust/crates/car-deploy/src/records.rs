@@ -457,7 +457,7 @@ impl<'a> Store<'a> {
                 .inspect(Path::new("app"))
                 .map_err(Fault::Unreadable)?,
             Some(Kind::Directory)
-        ) && self.home.read(TAG,0)?.is_none()
+        ) && leaf(self.home, TAG)?.is_none()
         {
             self.home.write(TAG, &[], false)?;
         }
