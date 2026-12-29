@@ -27,11 +27,14 @@
 //! car-store implement; what a plug names that core carries out - a channel (P5), a route (P16), an errand (P8, P22),
 //! a start route (P9) - is a trait object the plug implements ([`Channel`], [`Route`], [`Errand`], [`StartRoute`]).
 
+pub mod answers;
 pub mod beta;
 pub mod edition;
 mod fault;
 pub mod hands;
 mod ledger;
+pub mod questions;
+mod typed;
 #[rustfmt::skip]
 pub mod vocab_gen;
 
@@ -41,8 +44,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use car_machine::json::{Str, Value};
 use car_machine::vocab::Node;
 
+pub use answers::*;
 pub use beta::{Alternative, Point, Still};
 pub use ledger::Ledger;
+pub use questions::*;
 pub use vocab_gen::domain_plughands::{RecordMove, RecordPurpose, SessionKind, Widening};
 pub use vocab_gen::domain_plugwords::{Edition, FailureForm, PlugFailure, Surface};
 
@@ -671,15 +676,6 @@ impl Guarded {
     pub fn supervise(&self, facts: &Value) -> Answer<Alternative> {
         self.decided(Point::Supervision, |plug| plug.supervise(facts))
             .0
-    }
-
-    /// P20: told only while the plug wants it; `facts` made only then. Its answer is not read.
-    pub fn notice(&self, facts: &dyn Fn() -> Option<Value>) {
-        if self.wants(Point::Notice)
-            && let Ok(Some(made)) = catch_unwind(AssertUnwindSafe(facts))
-        {
-            let _ = self.ask(|plug| plug.notice(&made), || NULL.notice(&made));
-        }
     }
 
     /// P21: `{"tasks", "threads"}` or None - NULL's, a plug that does not want P21 now, a hook that raised, and any
