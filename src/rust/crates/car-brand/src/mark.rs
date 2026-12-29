@@ -6,8 +6,8 @@
 
 use std::f64::consts::PI;
 
-use crate::Py;
-use crate::colour::rgb;
+use crate::colour::rgb_checked as rgb;
+use crate::error::{BrandError, Checked, boundary};
 use crate::pyfmt;
 
 pub use crate::tables_gen::{
@@ -104,7 +104,7 @@ pub struct Samples<'a> {
 }
 
 /// `icon_samples(size, rim, head_angle=, head=, box=, body=)`: the mark's samples, pixel by pixel.
-pub fn icon_samples(size: i64, asked: &Samples) -> Py<Vec<Vec<Sample>>> {
+pub(crate) fn icon_samples_checked(size: i64, asked: &Samples) -> Checked<Vec<Vec<Sample>>> {
     let steps = ICON_SUPERSAMPLE.i();
     let scale = (size * steps) as f64;
     let radius = if size >= ICON_SHAPE.at("corner_threshold").i() {
@@ -210,10 +210,10 @@ pub fn icon_pixel(sample: &Sample, head: [i64; 3]) -> [i64; 4] {
 }
 
 /// `icon_render(size, rim)`: raw RGBA bytes for one square icon, the mark as the .ico and the logos carry it.
-pub fn icon_render(size: i64, rim: f64) -> Py<Vec<u8>> {
+fn icon_render_checked(size: i64, rim: f64) -> Checked<Vec<u8>> {
     let head = rgb(ICON_ACCENT.s())?;
     let mut out = Vec::new();
-    for row in icon_samples(
+    for row in icon_samples_checked(
         size,
         &Samples {
             rim,
@@ -222,9 +222,12 @@ pub fn icon_render(size: i64, rim: f64) -> Py<Vec<u8>> {
     )? {
         for sample in &row {
             for part in icon_pixel(sample, head) {
-                out.push(u8::try_from(part).map_err(|_| "ValueError")?);
+                out.push(u8::try_from(part).map_err(|_| BrandError::InvalidValue)?);
             }
         }
     }
     Ok(out)
 }
+
+boundary!(icon_samples(size: i64, asked: &Samples) -> Vec<Vec<Sample>> = icon_samples_checked);
+boundary!(icon_render(size: i64, rim: f64) -> Vec<u8> = icon_render_checked);
