@@ -1,8 +1,9 @@
 use super::impossible;
 use super::{Loop, Res, Store, TickEngine, World};
+use car_machine::domain::public::note::{Field, StoredNote};
 use car_machine::json::{Map, Value};
 use car_machine::pyval::text;
-use car_policy::classify::selfcheck::{all_wait_view, wait_key};
+use car_policy::classify::selfcheck::{WaitView, explanation};
 
 struct Sample<'a> {
     cause: &'a str,
@@ -66,11 +67,11 @@ fn update(note: &mut Map, s: Sample<'_>, now: i64, version: &str, enabled: bool)
     };
     let mut wait = Map::new();
     let mut tell = None;
-    if wait_key(s.cause).is_some() {
+    if explanation(s.cause).is_some() {
         let since = number(previous, "since");
         let prior = previous.get("cause").and_then(text);
         let ongoing =
-            !progressed && prior.and_then(wait_key).is_some() && (0..=now).contains(&since);
+            !progressed && prior.and_then(explanation).is_some() && (0..=now).contains(&since);
         let since = if ongoing { since } else { now };
         // A change in the evidence is not progress. Count only actual proofs,
         // and never substitute elapsed sleep for a missing proof.
@@ -155,7 +156,7 @@ impl Due {
             | "context_cost" => return,
             _ => {}
         }
-        if self.count == 0 && wait_key(why).is_some() {
+        if self.count == 0 && explanation(why).is_some() {
             self.first = why.to_owned();
         }
         self.mixed |= self.first.is_empty() || self.first != why;
@@ -228,10 +229,13 @@ fn suppressed(enabled: bool, observing: bool, quiet: bool, power: bool) -> bool 
     !enabled || observing || quiet || power
 }
 pub(super) fn shown(state: &Loop) -> Value {
-    match state.self_check_written.as_ref() {
-        Some(Value::Object(note)) => all_wait_view(note),
-        _ => Value::Null,
-    }
+    state
+        .self_check_written
+        .as_ref()
+        .and_then(StoredNote::read)
+        .and_then(|note| note.field(Field::AllWait))
+        .and_then(WaitView::read)
+        .map_or(Value::Null, |view| view.to_value())
 }
 
 pub(crate) fn previous_check(path: &std::path::Path) -> Option<Value> {
@@ -249,12 +253,10 @@ pub(crate) fn previous_check(path: &std::path::Path) -> Option<Value> {
         return None;
     }
     let note = car_machine::json::from_slice(&bytes).ok()?;
-    if matches!(&note,Value::Object(m) if m.get("format").and_then(text)==Some(car_machine::vocab_gen::domain_public::SELF_CHECK_FORMAT))
-    {
-        Some(note)
-    } else {
-        None
-    }
+    let format = StoredNote::read(&note)?
+        .field(Field::Format)
+        .and_then(text)?;
+    (format == car_machine::vocab_gen::domain_public::SELF_CHECK_FORMAT).then_some(note)
 }
 
 #[derive(Default)]
@@ -354,8 +356,9 @@ impl Look {
             now as i64,
             version,
             enabled && super::selfcheck::Retry::due(state.retry.notice, now),
-        ) && let Ok(mut detail) = all_wait_view(note).into_object()
+        ) && let Some(view) = WaitView::from_note(note)
         {
+            let mut detail = view.to_row();
             detail.insert("now".into(), Value::from(now as i64));
             return Ok(Some((detail, key)));
         }
