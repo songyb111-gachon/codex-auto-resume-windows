@@ -52,8 +52,8 @@ pub mod thumb;
 pub mod tray;
 pub mod window;
 
+use crate::win::Apartment;
 use std::fmt;
-use std::marker::PhantomData;
 use std::rc::Rc;
 
 use windows::Win32::Foundation::D2DERR_RECREATE_TARGET;
@@ -76,10 +76,7 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_ERROR_DRIVER_INTERNAL_ERROR,
 };
 use windows::Win32::Graphics::Imaging::{CLSID_WICImagingFactory, IWICImagingFactory};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
-    CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows_numerics::Vector2;
 
 /// What went wrong in a drawing call: which step, and Windows' number for it.
@@ -310,25 +307,9 @@ pub struct Outline {
 #[derive(Clone)]
 pub struct Geometry(ID2D1PathGeometry);
 
-/// This thread's COM apartment, given back when the last thing that needs it is dropped. Not `Send`: the thread that
-/// entered leaves.
-struct Apartment(PhantomData<*const ()>);
-
 impl Apartment {
     fn enter() -> Drawn<Apartment> {
-        // SAFETY: no pointer is passed. A thread already in this kind of apartment is entered once more (S_FALSE), and
-        // each success is paired with the one CoUninitialize of `Drop`.
-        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }
-            .ok()
-            .step("CoInitializeEx")?;
-        Ok(Apartment(PhantomData))
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        // SAFETY: pairs the successful CoInitializeEx of `enter`, on the same thread (the type is not Send).
-        unsafe { CoUninitialize() };
+        Self::sta().step("CoInitializeEx")
     }
 }
 

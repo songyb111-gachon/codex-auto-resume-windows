@@ -28,6 +28,7 @@ mod probe;
 pub(super) mod raw;
 mod watch;
 
+use crate::win::window as native;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -38,15 +39,14 @@ use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmFlush};
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
+    IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetMenuStringW, GetSystemMenu, GetWindowLongPtrW, GetWindowRect, IsWindowVisible,
-    LWA_ALPHA, MF_BYCOMMAND, PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SW_HIDE,
-    SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WS_EX_LAYERED,
+    GWL_EXSTYLE, GetMenuStringW, GetSystemMenu, GetWindowRect, LWA_ALPHA, MF_BYCOMMAND,
+    PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SW_HIDE, SW_MAXIMIZE,
+    SW_MINIMIZE, SW_RESTORE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetTimer, SetWindowLongPtrW,
+    SetWindowPos, SetWindowTextW, WINDOW_EX_STYLE, WINDOW_STYLE, WS_EX_LAYERED,
 };
 use windows::core::HSTRING;
 
@@ -200,8 +200,7 @@ impl Inner {
 
 /// Whether Windows shows the window, held off the screen or not.
 pub(super) fn shown(window: HWND) -> bool {
-    // SAFETY: a question about a window.
-    pretended() || unsafe { IsWindowVisible(window) }.as_bool()
+    pretended() || native::visible(window)
 }
 
 #[cfg(not(test))]
@@ -227,18 +226,12 @@ fn move_to(
     at: Pixels,
     more: windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS,
 ) {
-    // SAFETY: a window of this thread's; one that is gone makes the call fail.
-    let _ = unsafe {
-        SetWindowPos(
-            window,
-            None,
-            at.x,
-            at.y,
-            at.w,
-            at.h,
-            SWP_NOZORDER | SWP_NOACTIVATE | more,
-        )
-    };
+    native::position(
+        window,
+        None,
+        [at.x, at.y, at.w, at.h],
+        SWP_NOZORDER | SWP_NOACTIVATE | more,
+    );
 }
 
 /// Works out the client area again.
@@ -257,8 +250,7 @@ impl Hold {
     fn new(owner: &Window) -> Hold {
         let inner = owner.inner.clone();
         inner.held.set(inner.held.get() + 1);
-        // SAFETY: a window of this thread's.
-        let _ = unsafe { EnableWindow(inner.window.get(), false) };
+        native::enable(inner.window.get(), false);
         Hold(inner)
     }
 }
@@ -267,8 +259,7 @@ impl Drop for Hold {
     fn drop(&mut self) {
         self.0.held.set(self.0.held.get() - 1);
         if self.0.held.get() == 0 && !self.0.window.get().is_invalid() {
-            // SAFETY: a window of this thread's; one that is gone makes the call fail.
-            let _ = unsafe { EnableWindow(self.0.window.get(), true) };
+            native::enable(self.0.window.get(), true);
         }
     }
 }
@@ -467,8 +458,7 @@ impl Window {
             Show::Minimised => SW_MINIMIZE,
             Show::Restored => SW_RESTORE,
         };
-        // SAFETY: a window of this thread's.
-        let _ = unsafe { ShowWindow(window, command) };
+        native::show(window, command);
         self.inner.deliver();
     }
 
@@ -614,12 +604,15 @@ impl Window {
         let window = self.handle();
         // SAFETY: a bit of the window's own style, then its strength.
         unsafe {
-            let style = GetWindowLongPtrW(window, GWL_EXSTYLE);
+            let style = native::extended_style(window);
             let layered = WS_EX_LAYERED.0 as isize;
-            if alpha == 255 {
-                SetWindowLongPtrW(window, GWL_EXSTYLE, style & !layered);
+            let style = if alpha == 255 {
+                style & !layered
             } else {
-                SetWindowLongPtrW(window, GWL_EXSTYLE, style | layered);
+                style | layered
+            };
+            SetWindowLongPtrW(window, GWL_EXSTYLE, style);
+            if alpha != 255 {
                 SetLayeredWindowAttributes(window, Default::default(), alpha, LWA_ALPHA)
                     .step("SetLayeredWindowAttributes")?;
             }

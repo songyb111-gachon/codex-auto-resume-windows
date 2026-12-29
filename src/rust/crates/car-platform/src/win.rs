@@ -39,6 +39,140 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::{PCWSTR, s, w};
 
+use windows::Win32::Foundation::{RPC_E_CHANGED_MODE, S_FALSE, S_OK};
+use windows::Win32::System::Com::{
+    COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
+    CoUninitialize,
+};
+
+#[derive(PartialEq, Debug)]
+enum Entry {
+    Created,
+    Joined,
+    OtherMode,
+}
+
+/// The calling thread alone can leave its apartment. Both successful entries
+/// add a reference, even when the apartment already existed.
+pub(crate) struct Apartment(Entry, std::marker::PhantomData<*const ()>);
+
+impl Apartment {
+    pub(crate) fn sta() -> windows::core::Result<Self> {
+        Self::initialize(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE, false)
+    }
+
+    #[cfg(feature = "ui")]
+    pub(crate) fn mta() -> windows::core::Result<Self> {
+        Self::initialize(COINIT_MULTITHREADED, false)
+    }
+
+    pub(crate) fn for_connectivity() -> Option<Self> {
+        Self::initialize(COINIT_MULTITHREADED, true).ok()
+    }
+
+    fn initialize(mode: COINIT, allow_other: bool) -> windows::core::Result<Self> {
+        // SAFETY: no reserved argument. The guard stays on this thread.
+        let code = unsafe { CoInitializeEx(None, mode) };
+        let entry = match code {
+            S_OK => Entry::Created,
+            S_FALSE => Entry::Joined,
+            RPC_E_CHANGED_MODE if allow_other => Entry::OtherMode,
+            _ => {
+                if allow_other {
+                    return Err(windows::core::Error::empty());
+                }
+                code.ok()?;
+                Entry::Joined
+            }
+        };
+        Ok(Self(entry, std::marker::PhantomData))
+    }
+}
+
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        if self.0 != Entry::OtherMode {
+            // SAFETY: balance exactly one successful entry, after its interfaces.
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+
+#[cfg(feature = "ui")]
+pub(crate) mod window {
+    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+
+    /// Keep both the initialized buffer and the status. Only a successful
+    /// reading may trigger another cursor message.
+    pub(crate) fn cursor() -> Result<POINT, POINT> {
+        let mut point = POINT::default();
+        // SAFETY: one writable point on the calling thread.
+        match unsafe { GetCursorPos(&mut point) } {
+            Ok(()) => Ok(point),
+            Err(_) => Err(point),
+        }
+    }
+
+    pub(crate) fn visible(window: HWND) -> bool {
+        // SAFETY: a stale window simply answers false.
+        unsafe { IsWindowVisible(window) }.as_bool()
+    }
+
+    pub(crate) fn thread_process(window: HWND) -> (u32, u32) {
+        let mut process = 0;
+        // SAFETY: the output is a local, initialized even on failure.
+        let thread = unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+        (thread, process)
+    }
+
+    pub(crate) fn class_name(window: HWND, name: &mut [u16]) -> i32 {
+        // SAFETY: Windows receives the slice length with the buffer.
+        unsafe { GetClassNameW(window, name) }
+    }
+
+    pub(crate) fn extended_style(window: HWND) -> isize {
+        // SAFETY: read only the extended style bits.
+        unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) }
+    }
+
+    pub(crate) fn minimised(window: HWND) -> bool {
+        // SAFETY: a question about a borrowed window.
+        unsafe { IsIconic(window) }.as_bool()
+    }
+
+    pub(crate) fn foreground() -> HWND {
+        // SAFETY: no pointers passed, the result is borrowed.
+        unsafe { GetForegroundWindow() }
+    }
+
+    pub(crate) fn activate(window: HWND) -> bool {
+        // SAFETY: Windows checks the target and the calling thread's rights.
+        unsafe { SetForegroundWindow(window) }.as_bool()
+    }
+
+    pub(crate) fn show(window: HWND, command: SHOW_WINDOW_CMD) {
+        // SAFETY: a window of the calling thread, no memory passed.
+        let _ = unsafe { ShowWindow(window, command) };
+    }
+
+    pub(crate) fn enable(window: HWND, enabled: bool) {
+        // SAFETY: a window of the calling thread, no memory passed.
+        let _ =
+            unsafe { windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow(window, enabled) };
+    }
+
+    pub(crate) fn position(
+        window: HWND,
+        after: Option<HWND>,
+        [x, y, w, h]: [i32; 4],
+        flags: SET_WINDOW_POS_FLAGS,
+    ) -> bool {
+        // SAFETY: only handles and coordinates, on the owning thread.
+        unsafe { SetWindowPos(window, after, x, y, w, h, flags) }.is_ok()
+    }
+}
+
 /// This process's own pseudo handle (`GetCurrentProcess()`): never closed, valid on every thread.
 pub const CURRENT_PROCESS: HANDLE = HANDLE(-1isize as *mut c_void);
 /// This process's own token's pseudo handle (`GetCurrentProcessToken()`): never closed.
@@ -132,8 +266,7 @@ pub fn last_error() -> u32 {
 
 /// `OpenProcess(access, FALSE, pid)`: the process, owned; None where Windows refused.
 pub fn open_process(access: u32, pid: u32) -> Option<Handle> {
-    // SAFETY: plain values in; the handle that comes back is owned by the answer.
-    Handle::new(unsafe { OpenProcess(PROCESS_ACCESS_RIGHTS(access), false, pid) }.ok()?)
+    Handle::new(open_process_raw(access, false, pid))
 }
 
 /// `OpenProcess(access, inherit, pid)` as a ctypes caller sees it: the raw handle value (0 where refused), not owned.
@@ -180,10 +313,7 @@ pub fn create_event(
     // SAFETY: `name` is null or NUL-terminated and outlives the call; the last error is read on this thread at once.
     unsafe {
         let made = CreateEventW(None, manual_reset, initial, name);
-        (
-            made,
-            GetLastError().0 == crate::kernel::ERROR_ALREADY_EXISTS,
-        )
+        (made, last_error() == crate::kernel::ERROR_ALREADY_EXISTS)
     }
 }
 
@@ -216,10 +346,7 @@ pub fn create_mutex(name: &[u16]) -> (windows::core::Result<HANDLE>, bool) {
     // SAFETY: `name` is NUL-terminated and outlives the call; the last error is read on this thread at once.
     unsafe {
         let made = CreateMutexW(None, false, PCWSTR(name.as_ptr()));
-        (
-            made,
-            GetLastError().0 == crate::kernel::ERROR_ALREADY_EXISTS,
-        )
+        (made, last_error() == crate::kernel::ERROR_ALREADY_EXISTS)
     }
 }
 
