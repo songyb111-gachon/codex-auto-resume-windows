@@ -15,7 +15,10 @@
 
 use std::collections::BTreeMap;
 
+use car_adv_machine::raised::{RuntimeFault, RuntimeResult};
+use car_machine::caught::Raised as Escaped;
 use car_machine::json::Value;
+use car_machine::lax::Fault;
 
 use crate::measured::Table;
 use crate::vocabulary::{
@@ -33,17 +36,87 @@ pub enum StateFault {
     /// A failure outside the StateError family, including a raw database exception.
     Other {
         class: &'static str,
-        message: String,
+        message: Detail,
     },
 }
 
+/// The two comparison adapters still borrow the message as text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Detail(Fault);
+
+impl std::ops::Deref for Detail {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        self.0.message()
+    }
+}
+
+impl From<RuntimeFault> for StateFault {
+    fn from(error: RuntimeFault) -> Self {
+        Self::Other {
+            class: error.class,
+            message: Detail(error.diagnostic),
+        }
+    }
+}
+
+impl From<Fault> for StateFault {
+    fn from(error: Fault) -> Self {
+        RuntimeFault::from(error).into()
+    }
+}
+
 impl StateFault {
+    pub fn into_runtime(self) -> Result<RuntimeFault, Self> {
+        match self {
+            Self::Other { class, message } => Ok(RuntimeFault {
+                class,
+                diagnostic: message.0,
+            }),
+            family => Err(family),
+        }
+    }
+
+    /// The old runtime port can still unwind. Only recover its own payload.
+    pub(crate) fn attempt<T>(
+        call: impl FnOnce() -> StateResult<T>,
+    ) -> RuntimeResult<Result<T, Refusal>> {
+        let result = match car_machine::caught::catch(call) {
+            Ok(result) => result,
+            Err(payload) => match payload.downcast::<Escaped>() {
+                Ok(error) => return Err(Fault::of(error.class, error.message).into()),
+                Err(other) => std::panic::resume_unwind(other),
+            },
+        };
+        match result {
+            Ok(value) => Ok(Ok(value)),
+            Err(Self::Refused(why)) => Ok(Err(why)),
+            Err(Self::Stale) => Ok(Err(Refusal::StaleGeneration)),
+            Err(Self::State) => Ok(Err(Refusal::StateUnavailable)),
+            Err(Self::Other { class, message }) => Err(RuntimeFault {
+                class,
+                diagnostic: message.0,
+            }),
+        }
+    }
+
+    pub(crate) fn finish<T>(answer: RuntimeResult<T>) -> T {
+        match answer {
+            Ok(value) => value,
+            Err(error) => Self::from(error).raise(),
+        }
+    }
+
     /// Restore the exception payload at the consumer boundary. Only Other escapes.
     pub fn raise(self) -> ! {
         let Self::Other { class, message } = self else {
             unreachable!("the state family stays in the result")
         };
-        std::panic::panic_any(car_machine::caught::Raised { class, message })
+        std::panic::panic_any(Escaped {
+            class,
+            message: message.to_string(),
+        })
     }
 
     /// Keep the StateError family available for the caller's normal refusal handling.
@@ -57,9 +130,51 @@ impl StateFault {
 
 pub type StateResult<T> = Result<T, StateFault>;
 
+/// Direct callers historically treated a failed read as unreadable. The
+/// fallible path keeps that answer only for the state family.
+#[derive(Clone, Copy)]
+pub(crate) enum ReadMode {
+    Original,
+    Fallible,
+}
+
+impl ReadMode {
+    pub(crate) fn read<T>(self, call: impl FnOnce() -> StateResult<T>) -> RuntimeResult<Option<T>> {
+        match self {
+            Self::Original => Ok(call().ok()),
+            Self::Fallible => Ok(StateFault::attempt(call)?.ok()),
+        }
+    }
+}
+
 /// What a view, a table or a record reads when it cannot be read (the tag's `except Exception`): nothing more is said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;
+
+/// What `arm` is asked, as the wire hands it: every word a JSON value, checked as the tag checks it.
+#[derive(Clone, Debug)]
+pub struct ArmRequest {
+    pub capability: Value,
+    pub state: Value,
+    pub revision: Value,
+    pub generation: Value,
+    pub acknowledged_version: Value,
+    pub warnings: Value,
+    pub also: Value,
+    pub keep_on: Value,
+    pub actor: Value,
+}
+
+/// What `set_keep_on` is asked.
+#[derive(Clone, Debug)]
+pub struct KeepRequest {
+    pub capability: Value,
+    pub keep_on: Value,
+    pub send_again: Value,
+    pub generation: Value,
+    pub confirmed: Value,
+    pub actor: Value,
+}
 
 /// An arming row as the rest of the edition reads it (`state/arming._row`, with Keep on's two words).
 #[derive(Clone, Debug, PartialEq)]

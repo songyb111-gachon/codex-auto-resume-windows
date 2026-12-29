@@ -15,6 +15,9 @@ use car_machine::caught;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "arming_reads.rs"]
+mod reads;
+
 struct Script<'a> {
     target: &'a str,
     column: usize,
@@ -31,33 +34,41 @@ impl Script<'_> {
             1 => StateFault::State,
             2 => StateFault::Stale,
             3 => StateFault::Refused(Refusal::InvalidRequest),
-            _ => StateFault::Other {
-                class: if self.column == 4 {
+            _ => car_machine::lax::Fault::of(
+                if matches!(self.column, 4 | 6 | 7) {
                     "TypeError"
                 } else {
                     "OperationalError"
                 },
-                message: method.into(),
-            },
+                method,
+            )
+            .into(),
         })
     }
 }
 
 impl StatePort for Script<'_> {
     fn arming(&self) -> StateResult<Vec<(String, ArmRow)>> {
+        if self.column == 7 && self.calls.borrow().contains("arming") {
+            return self.answer("follow", vec![]);
+        }
         self.answer(
             "arming",
             vec![(
                 ID.into(),
                 ArmRow {
-                    state: ArmingState::Armed,
+                    state: if self.column == 6 {
+                        ArmingState::Shadow
+                    } else {
+                        ArmingState::Armed
+                    },
                     since: Some(NOW - 1.),
                     actor: Some(Actor::Dashboard),
                     reason: None,
                     statement_revision: None,
                     engine_version: None,
                     warnings: vec![],
-                    keep_on: true,
+                    keep_on: self.column != 7,
                     send_again: true,
                 },
             )],
@@ -520,10 +531,7 @@ fn the_state_returns_a_bad_sample_and_only_the_forwarder_raises_it() {
         let message = "float() argument must be a string or a real number";
         assert_eq!(
             state.aggregated(&samples),
-            Err(StateFault::Other {
-                class: "TypeError",
-                message: message.into()
-            })
+            Err(car_machine::lax::Fault::of("TypeError", message).into())
         );
         let outer = &r.faulted;
         // Even an installed fault cannot turn aggregation into a StateError.

@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use car_adv_machine::raised::RuntimeFault;
 use car_machine::json::Value;
 
 use super::arming::Move as MoveOptions;
@@ -30,24 +31,27 @@ use crate::vocabulary::{
 pub use car_machine::caught::{Raised, raised};
 
 /// An error of the state as `arming.py` meets it.
-fn fault(error: Error) -> StateFault {
-    match error {
-        Error::State { class, word, .. } => match (class, word) {
-            ("StaleGeneration", _) => StateFault::Stale,
-            ("Refused", Some(word)) => {
-                parse::<Refusal>(&word).map_or(StateFault::State, StateFault::Refused)
+impl From<Error> for StateFault {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::State { class, word, .. } => match (class, word) {
+                ("StaleGeneration", _) => StateFault::Stale,
+                ("Refused", Some(word)) => {
+                    parse::<Refusal>(&word).map_or(StateFault::State, StateFault::Refused)
+                }
+                _ => StateFault::State,
+            },
+            other => RuntimeFault {
+                class: other.class(),
+                diagnostic: other.into(),
             }
-            _ => StateFault::State,
-        },
-        other => StateFault::Other {
-            class: other.class(),
-            message: other.message(),
-        },
+            .into(),
+        }
     }
 }
 
 fn run<T>(result: super::errors::Result<T>) -> StateResult<T> {
-    result.map_err(fault)
+    result.map_err(StateFault::from)
 }
 
 fn word(each: &'static str) -> Value {
@@ -559,13 +563,26 @@ mod tests {
 
     #[test]
     fn a_raw_database_error_retains_its_class_and_message() {
+        use car_machine::lax::{DatabaseCause, Fault};
+        use std::error::Error as _;
+
         let raw = super::Error::Sqlite(rusqlite::Error::InvalidQuery);
         let message = raw.message();
+        let actual = seam::StateFault::from(raw).into_runtime().unwrap();
+        assert_eq!(actual.diagnostic.message(), message);
         assert_eq!(
-            super::fault(raw),
-            seam::StateFault::Other {
+            actual
+                .diagnostic
+                .source()
+                .unwrap()
+                .downcast_ref::<rusqlite::Error>(),
+            Some(&rusqlite::Error::InvalidQuery)
+        );
+        assert_eq!(
+            actual,
+            super::RuntimeFault {
                 class: "OperationalError",
-                message
+                diagnostic: Fault::database(DatabaseCause::Other, rusqlite::Error::InvalidQuery),
             }
         );
     }
