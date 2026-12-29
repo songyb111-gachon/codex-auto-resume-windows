@@ -4,13 +4,19 @@ use std::path::{Path, PathBuf};
 
 pub const CODEX_APP_NAME: &str = "OpenAI.Codex";
 pub fn newest_in_bin() -> Option<String> {
+    newest_in_bin_with(false)
+}
+pub fn newest_in_bin_with(include_hidden: bool) -> Option<String> {
     let bin = PathBuf::from(std::env::var_os("LOCALAPPDATA").filter(|each| !each.is_empty())?)
         .join("OpenAI")
         .join("Codex")
         .join("bin");
-    newest_under(&bin)
+    newest_under_with(&bin, include_hidden)
 }
 pub fn newest_under(bin: &Path) -> Option<String> {
+    newest_under_with(bin, false)
+}
+fn newest_under_with(bin: &Path, include_hidden: bool) -> Option<String> {
     use std::os::windows::fs::MetadataExt;
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM};
     std::fs::read_dir(bin)
@@ -18,9 +24,10 @@ pub fn newest_under(bin: &Path) -> Option<String> {
         .flatten()
         // Get-ChildItem -Directory without -Force skips hidden and system entries.
         .filter(|entry| {
-            entry.metadata().is_ok_and(|m| {
-                m.file_attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0 == 0
-            })
+            include_hidden
+                || entry.metadata().is_ok_and(|m| {
+                    m.file_attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0 == 0
+                })
         })
         .map(|entry| entry.path().join("codex.exe"))
         .filter(|path| path.is_file())

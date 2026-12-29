@@ -244,8 +244,6 @@ fn every_store_answer_is_forwarded_once_with_the_original_columns() {
                 Some(other) => Field::Odd(other),
             };
             assert_eq!((s.enabled(), s.observe_only()), (cell, cell));
-            assert_eq!(s.enabled().coerced(), cell.coerced());
-            assert_eq!(s.observe_only().literal_true(), cell.literal_true());
         }
         assert_eq!(
             settings.map(|s| ordered(vec![s.into_row()])),
@@ -342,6 +340,40 @@ fn selection_keeps_duplicate_states_and_only_matching_rows_in_source_order() {
             Err(Fault::from_class("UnicodeEncodeError"))
         );
         assert!(store.requested.take().is_empty());
+    }
+}
+
+#[test]
+fn session_switch_answers() {
+    for (input, coerced, literal) in [
+        (r#"{}"#, false, false),
+        (r#"{"enabled":null,"observe_only":null}"#, false, false),
+        (r#"{"enabled":false,"observe_only":false}"#, false, false),
+        (r#"{"enabled":true,"observe_only":true}"#, true, true),
+        (r#"{"enabled":0,"observe_only":0}"#, false, false),
+        (r#"{"enabled":1,"observe_only":1}"#, true, false),
+        (r#"{"enabled":"","observe_only":""}"#, false, false),
+        (r#"{"enabled":"no","observe_only":"no"}"#, true, false),
+        (r#"{"enabled":[],"observe_only":[]}"#, false, false),
+        (r#"{"enabled":[null],"observe_only":[null]}"#, true, false),
+        (r#"{"enabled":{},"observe_only":{}}"#, false, false),
+        (r#"{"enabled":{"x":0},"observe_only":{"x":0}}"#, true, false),
+    ] {
+        let row = car_machine::json::from_str(input)
+            .unwrap()
+            .into_object()
+            .unwrap();
+        let script = Script {
+            answer: Ok(row),
+            calls: Cell::new(0),
+        };
+        let settings = script.session_settings().unwrap();
+        let flags = [settings.enabled(), settings.observe_only()];
+        assert_eq!(
+            flags.map(|f| (f.coerced(), f.literal_true())),
+            [(coerced, literal); 2],
+            "{input}"
+        );
     }
 }
 

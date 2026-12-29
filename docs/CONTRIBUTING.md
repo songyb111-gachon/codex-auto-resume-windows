@@ -9,7 +9,10 @@ properties intact.
 - Windows 10/11. The product is Windows-only, and so is most of the test suite.
 - Python 3.13 or newer, standard library only, for the test suite, the build scripts and the Python
   sources in `src/`. From v0.6.27 the product itself is the Rust core and an archive bundles no
-  Python. Differential tests require the local Git tag `v0.6.26`. There are no third-party
+  Python. Differential tests, short soaks, live evidence validation and release builds need the
+  published tag `v0.6.26` locally. In a shallow checkout run `git fetch origin tag v0.6.26` first.
+  Optional local installation comparisons skip when the tag is absent. CI requires it.
+  There are no third-party
   dependencies on the Python side. What that promise covers is decided in one file,
   `scripts/python_support.json`: CI runs the suite on the Rust core, and every job that runs it uses
   Python 3.14.10 (`bundled_runtime`, a name kept from the releases that bundled that interpreter),

@@ -15,6 +15,7 @@ struct LegacyStore {
     rows: Vec<Row>,
     requested: RefCell<Vec<String>>,
     fail: Cell<bool>,
+    break_after_first: bool,
 }
 
 impl Store for LegacyStore {
@@ -56,6 +57,10 @@ impl Store for LegacyStore {
         if self.fail.get() {
             Err("StoreError")
         } else {
+            if self.break_after_first {
+                wanted(&self.rows[0]);
+                return Err("BrokenRead");
+            }
             Ok(self
                 .rows
                 .iter()
@@ -64,6 +69,33 @@ impl Store for LegacyStore {
                 .collect())
         }
     }
+}
+
+#[test]
+fn selection_observes_the_first_row_before_a_broken_read() {
+    let first = Row::from([("state".into(), Value::lit("queued"))]);
+    let store = LegacyStore {
+        rows: vec![first.clone(), Row::new()],
+        break_after_first: true,
+        ..Default::default()
+    };
+    let mut seen = Vec::new();
+    let answer = store.select_records(
+        &[RecordState::Queued],
+        Some(&HomeKey::lit("home")),
+        &mut |record| {
+            seen.push(record.to_row().clone());
+            false
+        },
+    );
+    assert_eq!(
+        (store.requested.take(), seen, answer),
+        (
+            vec!["queued".to_owned(), "home".to_owned()],
+            vec![first],
+            Err(Fault::from_class("BrokenRead"))
+        )
+    );
 }
 
 #[test]

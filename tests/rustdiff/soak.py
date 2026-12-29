@@ -9,9 +9,7 @@ What it starts, all on a scratch tree under %TEMP% (never the real install, Code
 
 * the watcher: a Rust tray host beside this tree's car_core.dll for --engine rust. The control run with
   --engine rust-console uses the same watcher loop in codex-auto-resume.exe --home H run without a tray.
-  --engine python uses the Python product of --reference TAG
-  taken out of git (the paired run's: v0.6.26 unless `--reference` names another), or else this tree's `src` - no longer the v0.6.26 tag's since
-  v0.6.27-beta.5's #75, which pairs with this PC's own Codex app where one runs - on the bundled Python 3.14.10
+  --engine python uses the release selected by --reference TAG (default v0.6.26) on the bundled 3.14.10
   (tests/rustdiff/refpython.py), with no reference guard - the soak is no reference run, its process lookups are the
   point, and they find only the stand-in processes below because ProgramW6432 and LOCALAPPDATA name the scratch tree;
 * the Codex stand-in (tests/rustdiff/SoakWorld.cs, compiled by csc): `ChatGPT.exe`, the app's main, in the scratch
@@ -724,9 +722,9 @@ class World:
         self.driver = base / "driver"
         self.outbox = self.driver / "outbox"
         from rustdiff.reference import raw
-        self.src = Path(src) if src else raw("v0.6.26")
+        self.src = Path(src) if src else raw(PARITY_REFERENCE)
         # Look up a named tag again before each helper in case its temporary tree was swept.
-        self.src_tag = None
+        self.src_tag = None if src else PARITY_REFERENCE
         self.started = []                 # (name, Popen) of every process this world started: ended by pid at the end
         self.probe = None                 # --probe: the file CAR_SOAK_PROBE names for the watcher
         self.keep_icons = False           # --fault icons-kept with --host-exe: CAR_SOAK_KEEP_ICONS for the watcher
@@ -1466,7 +1464,7 @@ class Soak:
         verdict["stopped_by_event"] = getattr(self, "stop_code", None) == 0
         verdict["left_running"] = [{"name": name, "pid": pid} for name, pid in left]
         children = sorted({name for s in self.samples for name in s["children"]})
-        report = {"engine": self.options.engine, "edition": self.edition, "reference": self.options.reference or "this tree's src",
+        report = {"engine": self.options.engine, "edition": self.edition, "reference": self.options.reference or PARITY_REFERENCE,
                   "fault": self.options.fault, "tray_light": self.world.tray_light,
                   "hours": self.options.hours, "slot_seconds": self.options.slot_seconds,
                   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - (time.monotonic() - self.origin))),
@@ -1606,7 +1604,7 @@ def main(argv=None) -> int:
     parser.add_argument("--sample-seconds", type=float, default=60.0)
     parser.add_argument("--drain", type=float, default=ANSWER_SECONDS, help="seconds after the run for the last answers")
     parser.add_argument("--reference", metavar="TAG", default=None,
-                        help="the Python product of this tag, taken out of git (default: this tree's src, the v0.6.26 tag's)")
+                        help="the Python product of this tag, taken out of git (default: v0.6.26)")
     parser.add_argument("--core-dir", default=None,
                         help="where the Rust core is (default: the edition's own workspace's release folder)")
     parser.add_argument("--host-exe", default=None,

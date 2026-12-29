@@ -154,7 +154,7 @@ def run(argv: list, env: dict, cwd: Path, timeout: float = 180) -> tuple:
 
 
 def tag_source() -> Path:
-    return ref26.published() / "src"
+    return ref26.published(optional=True) / "src"
 
 
 def tag_bridge(scratch: Scratch, home: Path, *words: str) -> tuple:

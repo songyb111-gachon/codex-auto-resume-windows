@@ -59,8 +59,6 @@ DOCUMENT = "docs/LIVE_ACCEPTANCE.md"
 
 sys.path.insert(0, str(ROOT / "scripts/build"))
 import ref26
-with ref26.tool_imports():
-    from codex_auto_resume import config, failures, machine      # noqa: E402
 
 FORMAT = "codex-auto-resume-live-acceptance/1"
 # The advanced edition's measurement harness writes its records here too, in this same envelope
@@ -115,14 +113,29 @@ VERDICTS = ("pass", "fail", "blocked")
 # Values the engine defines. Reading them from the engine rather than repeating them is
 # the point: a public code that is renamed renames itself here too, and evidence written
 # in the old words stops validating instead of quietly meaning nothing.
-VOCABULARY = {
-    "category": frozenset(failures.CATEGORIES),
-    "turn_status": frozenset(machine.TURN_STATUSES),
-    "overlay_while_paused": frozenset(machine.OVERLAYS),
-}
-VOCABULARY.update({key: frozenset(machine.PUBLIC_CODES) for key in
-                   ("code", "code_before", "code_after", "code_shown", "code_while_paused",
-                    "code_after_resume")})
+def _reference():
+    global config, VOCABULARY
+    if "VOCABULARY" not in globals():
+        with ref26.tool_imports():
+            from codex_auto_resume import config, failures, machine
+        VOCABULARY = {
+            "category": frozenset(failures.CATEGORIES),
+            "turn_status": frozenset(machine.TURN_STATUSES),
+            "overlay_while_paused": frozenset(machine.OVERLAYS),
+        }
+        VOCABULARY.update({key: frozenset(machine.PUBLIC_CODES) for key in
+                           ("code", "code_before", "code_after", "code_shown", "code_while_paused",
+                            "code_after_resume")})
+    return config, VOCABULARY
+
+
+def __getattr__(name):
+    if name in ("config", "VOCABULARY"):
+        _reference()
+        return globals()[name]
+    raise AttributeError(name)
+
+
 # Ids are aliases or they are not recorded. The shape is the one `diagnostics.Redactor`
 # writes: a prefix and the first eight hex characters of a keyed digest.
 ALIAS_KEYS = ("thread", "record", "chain")
@@ -353,7 +366,7 @@ def _observation_refusals(document) -> list:
                 found.append('"observed.%s" is %r; an id is recorded only as the alias the '
                              "diagnostics export writes, `%s-xxxxxxxx`"
                              % (key, value, "thread" if key == "thread" else "record"))
-        allowed = VOCABULARY.get(key)
+        allowed = _reference()[1].get(key)
         if allowed is not None and value is not None and value not in allowed:
             found.append('"observed.%s" is %r, which the engine does not define; it is one '
                          "of %s" % (key, value, ", ".join(sorted(allowed))))
@@ -528,6 +541,7 @@ def main(argv=None) -> int:
         except (AttributeError, OSError):
             pass
     args = build_parser().parse_args(argv)
+    config, _ = _reference()
     product_version = args.product_version or config.read_version(ROOT / config.PLUGIN_MANIFEST)
     result = review(Path(args.directory), product_version=product_version)
     return report(result, product_version=product_version)

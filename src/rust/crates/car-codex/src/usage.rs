@@ -27,17 +27,12 @@ impl Outcome {
     fn write(self, windows: Vec<(Bucket, WindowSlot, Window<'_>)>) -> Value {
         let include_windows = !matches!(self, Self::Unknown);
         let (available, reset, limit, reason) = match self {
-            Self::Unknown => (Null, Null, Value::lit("unknown"), "usage_snapshot_unknown"),
-            Self::NamedEmpty => (
-                Null,
-                Null,
-                Value::lit("unknown"),
-                "usage_no_exposed_windows",
-            ),
+            Self::Unknown => (Null, Null, Str::lit("unknown"), "usage_snapshot_unknown"),
+            Self::NamedEmpty => (Null, Null, Str::lit("unknown"), "usage_no_exposed_windows"),
             Self::Spending => (
                 Bool(false),
                 Null,
-                Value::lit("spend_or_credits"),
+                Str::lit("spend_or_credits"),
                 "account_spend_or_credit_block",
             ),
             Self::Exhausted { reset, kinds } => (
@@ -49,37 +44,29 @@ impl Outcome {
             Self::Reported => (
                 Bool(false),
                 Null,
-                Value::lit("unattributed"),
+                Str::lit("unattributed"),
                 "server_reports_rate_limit_reached",
             ),
             Self::OrdinaryBlocked => (
                 Bool(false),
                 Null,
-                Value::lit("unattributed"),
+                Str::lit("unattributed"),
                 "server_reports_ordinary_usage_blocked",
             ),
             Self::Available => (
                 Bool(true),
                 Null,
-                Value::lit("exposed_windows"),
+                Str::lit("exposed_windows"),
                 "exposed_windows_available_specific_model_bucket_not_guaranteed",
             ),
         };
         let mut row = Map::with_capacity(5);
         row.insert(Str::lit("available"), available);
         row.insert(Str::lit("reset_at"), reset);
-        row.insert(Str::lit("limit_type"), limit);
+        row.insert(Str::lit("limit_type"), limit.into());
         row.insert(Str::lit("reason"), Value::lit(reason));
         if include_windows {
-            row.insert(
-                Str::lit("windows"),
-                Array(
-                    windows
-                        .into_iter()
-                        .map(|(bucket, slot, window)| window.project(bucket, slot))
-                        .collect(),
-                ),
-            );
+            row.insert(Str::lit("windows"), project(windows));
         }
         Object(row)
     }
@@ -89,10 +76,37 @@ impl Outcome {
 pub fn usage_reply(value: &Value) -> Result<UsageReply, Fault> {
     let mut windows = Vec::new();
     let outcome = match value {
-        Object(reply) => decide(reply, &mut windows)?,
+        Object(reply) => decide(reply, &mut windows, true)?,
         _ => Outcome::Unknown,
     };
     Ok(UsageReply(outcome.write(windows)))
+}
+
+fn project(windows: Vec<(Bucket, WindowSlot, Window<'_>)>) -> Value {
+    Array(
+        windows
+            .into_iter()
+            .map(|(bucket, slot, window)| window.project(bucket, slot))
+            .collect(),
+    )
+}
+
+/// Reset credits read the exposed numbers independently of permission to spend.
+pub fn credit_windows(value: &Value) -> Result<Option<Vec<Value>>, Fault> {
+    let Object(reply) = value else {
+        return Ok(None);
+    };
+    let mut windows = Vec::new();
+    let outcome = decide(reply, &mut windows, false)?;
+    if matches!(outcome, Outcome::Unknown) {
+        return Ok(None);
+    }
+    let rows = project(windows);
+    if car_machine::domain::usage::StoredWindows::read(&rows)?.is_some() {
+        Ok(rows.into_array().ok())
+    } else {
+        Ok(None)
+    }
 }
 
 /// The checked answer borrows the caller's output, independent of the server document.
@@ -107,12 +121,17 @@ pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAns
 fn decide<'a>(
     reply: &'a Map,
     windows: &mut Vec<(Bucket, WindowSlot, Window<'a>)>,
+    check_permission: bool,
 ) -> Result<Outcome, Fault> {
     // Permission overrides only the spend cap. Explicit account limits still apply.
-    let permission = match wire::field(reply, "ordinaryUsageAllowed") {
-        Bool(on) => Some(*on),
-        Null => None,
-        _ => return Ok(Outcome::Unknown),
+    let permission = if check_permission {
+        match wire::field(reply, "ordinaryUsageAllowed") {
+            Bool(on) => Some(*on),
+            Null => None,
+            _ => return Ok(Outcome::Unknown),
+        }
+    } else {
+        None
     };
     let mut buckets = wire::buckets(reply).peekable();
     let mut named = buckets.peek().is_some();

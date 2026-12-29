@@ -7,7 +7,7 @@ use std::time::Duration;
 use car_machine::domain::ids::codex_app_family;
 use car_platform::appxstatus::package_status_ok;
 use car_platform::deployment::codex::{
-    newest_in_bin, package_engine, plugin_request, store_package,
+    newest_in_bin_with, package_engine, plugin_request, store_package,
 };
 use car_platform::kernel::package_records;
 use car_platform::realengine;
@@ -19,7 +19,8 @@ const HELP_LIMIT: Duration = Duration::from_secs(60);
 /// Codex app's own Store package where this process finds OpenAI's signature on it ([`super::official_engine`], offline).
 /// None where there is neither - and for this PC's real Codex while the real-engine guard is on.
 pub fn engine() -> Option<String> {
-    let found = newest_in_bin().or_else(store_engine)?;
+    // Preflight has always tried all builds, including hidden and system folders.
+    let found = newest_in_bin_with(true).or_else(store_engine)?;
     (!realengine::refused(false, &found)).then_some(found)
 }
 
@@ -44,6 +45,49 @@ pub fn takes_plugins(engine: &str) -> bool {
 mod tests {
     use super::*;
     use car_platform::kernel::{ORIGIN_STORE, PackageRecord};
+
+    #[test]
+    fn only_preflight_sees_a_hidden_build() {
+        use car_platform::spawn::CREATE_NO_WINDOW;
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+
+        let base = std::env::temp_dir().join(format!("car-hidden-build-{}", std::process::id()));
+        let dir = base.join(r"OpenAI\Codex\bin\a");
+        if let Some(folder) = std::env::var_os("CAR_TEST_HIDDEN_BUILD") {
+            let path = std::path::PathBuf::from(folder).join("codex.exe");
+            assert_eq!(
+                (engine(), car_platform::deployment::codex::newest_in_bin()),
+                (Some(path.to_str().unwrap().to_owned()), None)
+            );
+            return;
+        }
+
+        std::fs::create_dir(&base).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("codex.exe"), b"inert").unwrap();
+        let hidden = Command::new("attrib.exe")
+            .arg("+H")
+            .arg(&dir)
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+        assert!(hidden.success());
+        let result = Command::new(std::env::current_exe().unwrap())
+            .arg("only_preflight_sees_a_hidden_build")
+            .env("LOCALAPPDATA", &base)
+            .env("CAR_TEST_HIDDEN_BUILD", &dir)
+            .env(realengine::SWITCH, "1")
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(base).unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stdout)
+        );
+    }
 
     fn record(full_name: &str, origin: i32) -> PackageRecord {
         PackageRecord {
