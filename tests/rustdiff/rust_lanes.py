@@ -725,7 +725,7 @@ def main(argv=None) -> int:
         return 1
     if args.proxy:
         return run_proxy(part, args.report, args.reference_python, args.seconds, args.reach, args.outcomes)
-    os.environ["CODEX_AR_SURFACE_EXE"] = str(surface_probe())
+    os.environ["CODEX_AR_TRAY_PROBE_EXE"] = str(surface_probe())
     if args.files:
         if part or args.seconds:
             parser.error("--files runs the files named, not a part")

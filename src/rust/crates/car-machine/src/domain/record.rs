@@ -1,32 +1,66 @@
-//! An owned record view over the ordered row which arrived from storage or an existing store seam.
-//! Store validation still decides whether a persisted row is admissible. This view never changes the row.
+//! Recovery records preserve the order and contents of incoming rows.
+//! Store validation still decides whether a persisted row is admissible.
+
+mod borrowed;
+mod patch;
+
+pub use borrowed::{Field, IdRef, ListedRef, NumberRef, PendingRef, RecordRef, Timestamp};
+pub use patch::RecordPatch;
 
 use super::newtypes::{InterruptionId, ThreadId, TurnId};
 use super::states::RecordState;
-use crate::json::{Map, NULL, Str, Value};
+use crate::json::Value::{self, Float, Int, Null, Object, Str as Text};
+use crate::json::{Map, NULL, Str};
 use crate::lax::{Decode, Lax, Number};
 
-#[derive(Clone, Debug, PartialEq)]
+type Cell<'a> = &'a Value;
+type Columns<'a> = &'a Map;
+
+/// One ordered object, owned until the row is handed back to storage.
+#[derive(Clone, PartialEq)]
 pub struct Record {
-    row: Map,
+    object: Value,
+}
+
+impl std::fmt::Debug for Record {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Record")
+            .field("row", self.to_row())
+            .finish()
+    }
+}
+
+fn column<'a>(row: Columns<'a>, name: &str) -> Option<Cell<'a>> {
+    row.get(name)
 }
 
 impl Record {
     pub fn from_row(row: Map) -> Self {
-        Self { row }
+        Self {
+            object: Object(row),
+        }
+    }
+
+    pub fn as_ref(&self) -> RecordRef<'_> {
+        RecordRef::from_value(&self.object).expect("Record holds an object")
+    }
+
+    /// Lend the same object to adapters that still take a whole JSON answer.
+    pub fn as_value(&self) -> &Value {
+        &self.object
     }
 
     pub fn to_row(&self) -> &Map {
-        &self.row
+        self.as_ref().to_row()
     }
 
     pub fn into_row(self) -> Map {
-        self.row
+        self.object.into_object().expect("Record holds an object")
     }
 
-    /// A missing column is read as None, just as the existing row's optional field reads do.
-    pub fn field(&self, name: &str) -> &Value {
-        self.row.get(name).unwrap_or(&NULL)
+    /// Compatibility reads treat a missing column as null.
+    pub fn field(&self, name: &str) -> Cell<'_> {
+        column(self.to_row(), name).unwrap_or(&NULL)
     }
 
     fn view<T: Decode>(&self, name: &str) -> Lax<T> {
@@ -37,8 +71,7 @@ impl Record {
         }
     }
 
-    // Even mandatory IDs can have the wrong kind in a legacy seam's stand-in row. Preserve that information
-    // at the point where callers decide whether to raise; validated store rows always have typed IDs.
+    // Even mandatory IDs can have the wrong kind in an unvalidated row.
     pub fn id(&self) -> Lax<InterruptionId> {
         self.view("interruption_id")
     }
@@ -71,12 +104,12 @@ impl Record {
 impl<T: Decode> Decode for Option<T> {
     fn decode(value: &Value) -> Option<Self> {
         match value {
-            Value::Null => Some(None),
+            Null => Some(None),
             other => T::decode(other).map(Some),
         }
     }
 
     fn encode(&self) -> Value {
-        self.as_ref().map_or(Value::Null, Decode::encode)
+        self.as_ref().map_or(Null, Decode::encode)
     }
 }

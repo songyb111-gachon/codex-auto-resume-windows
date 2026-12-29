@@ -113,15 +113,18 @@ class TheLanesInRustYmlTests(unittest.TestCase):
             probe.parent.mkdir(parents=True)
             probe.touch()
             with unittest.mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "CARGO_TARGET_DIR": folder}):
-                os.environ.pop("CODEX_AR_SURFACE_EXE", None)
+                os.environ.pop("CODEX_AR_TRAY_PROBE_EXE", None)
                 self.assertEqual(lanes.surface_probe(), probe.resolve())
         asked = []
         with unittest.mock.patch.object(lanes, "surface_probe", lambda: "painter"), unittest.mock.patch.dict(os.environ), \
-                unittest.mock.patch.object(lanes, "run_lane", lambda *given: asked.append(os.environ["CODEX_AR_SURFACE_EXE"]) or 0), \
-                unittest.mock.patch.object(lanes, "run_files", lambda *given: asked.append(os.environ["CODEX_AR_SURFACE_EXE"]) or 0):
+                unittest.mock.patch.object(lanes, "run_lane", lambda *given: asked.append(os.environ["CODEX_AR_TRAY_PROBE_EXE"]) or 0), \
+                unittest.mock.patch.object(lanes, "run_files", lambda *given: asked.append(os.environ["CODEX_AR_TRAY_PROBE_EXE"]) or 0):
             self.assertEqual(lanes.main(["--lane", "standard", "--part", "1/7"]), 0)
             self.assertEqual(lanes.main(["--lane", "standard", "--files", "tests/test_tray_cards.py"]), 0)
         self.assertEqual(asked, ["painter", "painter"])
+        # Another program answers the pictures' questions: one name for the two gave the motion tests this one (12-29).
+        spoken = [path.read_text(encoding="utf-8") for path in (lanes.HERE / "rust_lanes.py", lanes.HERE / "surfacehost.py")]
+        self.assertFalse([text for text in spoken if "CODEX_AR_SURFACE_EXE" in text])
 
     def test_every_part_of_each_lane_runs(self):
         core = self.jobs["rust-core"]

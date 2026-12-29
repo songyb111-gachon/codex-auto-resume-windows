@@ -36,8 +36,8 @@ impl FieldDefault {
     pub fn value(self) -> Value {
         match self {
             FieldDefault::Null => Value::Null,
-            FieldDefault::Bool(on) => Value::Bool(on),
-            FieldDefault::Int(number) => Value::from(number),
+            FieldDefault::Bool(on) => on.into(),
+            FieldDefault::Int(number) => number.into(),
             FieldDefault::Float(number) => Value::Float(number),
             FieldDefault::Str(text) => Value::lit(text),
             FieldDefault::EmptyList => Value::Array(Vec::new()),
@@ -53,214 +53,9 @@ pub struct Field {
     pub coerce: Coerce,
 }
 
-const fn field(name: &'static str, default: FieldDefault, coerce: Coerce) -> Field {
-    Field {
-        name,
-        default,
-        coerce,
-    }
-}
-
+pub use super::keys::FIELDS;
 use Coerce as C;
 use FieldDefault as D;
-
-/// `FIELDS`, in the order the Python builds it.
-pub static FIELDS: &[Field] = &[
-    field("max_recovery_attempts", D::Int(4), C::Int(1, 20)),
-    field("max_no_progress", D::Int(3), C::Int(1, 10)),
-    field("max_chain_continuations", D::Int(6), C::Int(1, 10)),
-    field(
-        "retry_timing",
-        D::Str(ladder::DEFAULT_TIMING),
-        C::Choice(words::RETRY_TIMINGS),
-    ),
-    field(
-        "detection_lookback_hours",
-        D::Float(6.0),
-        C::Number(0.0, 168.0),
-    ),
-    field("notifications", D::Bool(true), C::Boolean),
-    field("show_tray", D::Bool(true), C::Boolean),
-    field("notification_card", D::Bool(true), C::Boolean),
-    field("start_with_codex", D::Bool(false), C::Boolean),
-    field(
-        "theme",
-        D::Str(words::DEFAULT_THEME),
-        C::Choice(words::THEMES),
-    ),
-    field(
-        "panel_theme",
-        D::Str(words::DEFAULT_PANEL_THEME),
-        C::Choice(words::PANEL_THEMES),
-    ),
-    field(
-        "design",
-        D::Str(words::DEFAULT_DESIGN),
-        C::Choice(words::DESIGNS),
-    ),
-    field("reduce_motion", D::Bool(false), C::Boolean),
-    field("codex_exe", D::Null, C::OptionalText),
-    field("recover_usage_limit", D::Bool(true), C::Boolean),
-    field("recover_network_transient", D::Bool(true), C::Boolean),
-    field("recover_timeout", D::Bool(true), C::Boolean),
-    field("recover_rate_limit_transient", D::Bool(true), C::Boolean),
-    field("recover_server_5xx", D::Bool(true), C::Boolean),
-    field("recover_stream_interrupted", D::Bool(true), C::Boolean),
-    field("notify_interruption", D::Bool(true), C::Boolean),
-    field("notify_starting", D::Bool(true), C::Boolean),
-    field("notify_result", D::Bool(true), C::Boolean),
-    field("notify_stopped", D::Bool(true), C::Boolean),
-    field("notify_needs_you", D::Bool(false), C::Boolean),
-    field("notify_needs_you_invalid", D::Bool(true), C::Boolean),
-    field("notify_needs_you_policy", D::Bool(true), C::Boolean),
-    field("notify_needs_you_auth", D::Bool(true), C::Boolean),
-    field("notify_needs_you_failure", D::Bool(true), C::Boolean),
-    field(
-        needsyou::STALL_FIELD,
-        D::Str(needsyou::DEFAULT_STALL),
-        C::Own(needsyou::STALL_WAITS, &needsyou::OWN_STALL),
-    ),
-    field(needsyou::SOUND_FIELD, D::Bool(false), C::Boolean),
-    field(
-        "interface_language",
-        D::Str(l10n::SYSTEM),
-        C::Choice(l10n::CHOICES),
-    ),
-    field(
-        "continuation_language",
-        D::Str(words::FOLLOW_INTERFACE),
-        C::Choice(words::CONTINUATION_LANGUAGES),
-    ),
-    field(
-        "continuation_style",
-        D::Str(continuation::DEFAULT_STYLE),
-        C::Style,
-    ),
-    field(
-        "custom_message_mode",
-        D::Str(continuation::DEFAULT_CUSTOM_MODE),
-        C::Choice(continuation::CUSTOM_MODES),
-    ),
-    field("custom_message", D::Null, C::Custom),
-    field("custom_message_usage_limit", D::Null, C::Custom),
-    field("custom_message_rate_limit_transient", D::Null, C::Custom),
-    field("custom_message_network_transient", D::Null, C::Custom),
-    field("custom_message_timeout", D::Null, C::Custom),
-    field("custom_message_server_5xx", D::Null, C::Custom),
-    field("custom_message_stream_interrupted", D::Null, C::Custom),
-    field(continuation::BY_THREAD_FIELD, D::Null, C::ByThread),
-    field(
-        "quiet_hours_start",
-        D::Str(quiet::DEFAULT_START),
-        C::Own(quiet::STARTS, &quiet::OWN_CLOCK),
-    ),
-    field(
-        "quiet_hours_end",
-        D::Str(quiet::DEFAULT_END),
-        C::Own(quiet::TIMES, &quiet::OWN_CLOCK),
-    ),
-    field(
-        "quiet_hours_days",
-        D::Str(quiet::DEFAULT_DAYS),
-        C::Own(quiet::DAY_CHOICES, &quiet::OWN_DAYS),
-    ),
-    field(
-        "default_tier",
-        D::Str(words::DEFAULT_TIER),
-        C::Choice(words::TIERS),
-    ),
-    field("objection_minutes", D::Int(5), C::Int(1, 60)),
-    field("observe_only", D::Bool(false), C::Boolean),
-    field(
-        "new_conversation_policy",
-        D::Str("resume"),
-        C::Choice(words::NEW_CONVERSATION_POLICIES),
-    ),
-    field(
-        "project_policy",
-        D::Str(projects::DEFAULT_POLICY),
-        C::Choice(words::PROJECT_POLICIES),
-    ),
-    field(projects::ALWAYS, D::Str(""), C::Keys),
-    field(projects::NEVER, D::Str(""), C::Keys),
-    field(
-        "retry_wait_1",
-        D::Str("s5"),
-        C::Own(ladder::FIRST_WAITS, &ladder::OWN_FIRST),
-    ),
-    field(
-        "retry_wait_2",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_3",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_4",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_5",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field("retry_jitter", D::Bool(false), C::Boolean),
-    field(
-        "chain_time_ceiling",
-        D::Str(ladder::DEFAULT_CEILING),
-        C::Own(ladder::CEILINGS, &ladder::OWN_CEILING),
-    ),
-    field(
-        "task_changed_guard",
-        D::Str(guards::DEFAULT_TASK_GUARD),
-        C::Choice(guards::TASK_GUARDS),
-    ),
-    field(
-        "context_guard",
-        D::Str(guards::DEFAULT_CONTEXT_GUARD),
-        C::Own(guards::CONTEXT_GUARDS, &guards::OWN_CONTEXT),
-    ),
-    field(
-        power::SLEEP_FIELD,
-        D::Str(power::DEFAULT_SLEEP),
-        C::Own(power::SLEEP_WAITS, &power::OWN_SLEEP),
-    ),
-    field(power::NETWORK_FIELD, D::Bool(false), C::Boolean),
-    field(
-        power::KEEP_AWAKE_FIELD,
-        D::Str(power::DEFAULT_KEEP_AWAKE),
-        C::Choice(power::KEEP_AWAKE_MODES),
-    ),
-    field(
-        power::AWAKE_CAP_FIELD,
-        D::Str(power::DEFAULT_AWAKE_CAP),
-        C::Own(power::AWAKE_CAPS, &power::OWN_AWAKE_CAP),
-    ),
-    field(
-        memguard::GUARD_FIELD,
-        D::Str(memguard::DEFAULT_MODE),
-        C::Choice(memguard::MODES),
-    ),
-    field(
-        memguard::LIMIT_FIELD,
-        D::Str(memguard::DEFAULT_LIMIT),
-        C::Own(memguard::LIMITS, &memguard::LIMIT_OWN),
-    ),
-    field(statusfile::FIELD, D::Bool(false), C::Boolean),
-    field(homes::FIELD, D::EmptyList, C::Homes),
-    field(homefind::SWITCH, D::Bool(true), C::Boolean),
-    field(homefind::DISMISSED, D::EmptyList, C::Dismissed),
-    field(
-        "notice_click",
-        D::Str("page"),
-        C::Choice(words::NOTICE_CLICKS),
-    ),
-    field(notice_kinds::FIELD, D::EmptyList, C::NoticeKinds),
-];
 
 /// `FIELDS[name]`.
 pub fn field_named(name: &str) -> Option<&'static Field> {
@@ -347,14 +142,16 @@ pub fn ranges(name: &str) -> Option<Map> {
         (_, C::Own(choices, _)) => {
             put("choices", list(choices));
             if ladder::STEP_FIELDS.contains(&name) {
-                let mut seconds = Map::new();
-                for choice in choices {
-                    let wait = ladder::WAIT_SECONDS
-                        .iter()
-                        .find(|(each, _)| each == choice)
-                        .map_or(0, |(_, s)| *s);
-                    seconds.insert(Str::from(*choice), Value::from(wait));
-                }
+                let seconds = choices
+                    .iter()
+                    .map(|choice| {
+                        let wait = ladder::WAIT_SECONDS
+                            .iter()
+                            .find(|(each, _)| each == choice)
+                            .map_or(0, |(_, s)| *s);
+                        (Str::from(*choice), Value::from(wait))
+                    })
+                    .collect();
                 put("seconds", Value::Object(seconds));
             }
         }
