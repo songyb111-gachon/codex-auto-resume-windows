@@ -4,9 +4,21 @@
 use super::*;
 use json::{Map, Str};
 
+enum Saved {
+    // The general bridge API returns a complete owned wire reply.
+    Whole(String, Map),
+    // The live window owns the parsed rows. Only that window can offer them back.
+    Page(std::sync::Weak<str>),
+}
+
+enum Target<'a> {
+    Whole,
+    Page(Option<&'a Arc<str>>),
+}
+
 #[derive(Default)]
 pub(super) struct Reader {
-    tail: Option<(String, Map)>,
+    tail: Option<Saved>,
     #[cfg(test)]
     bytes: usize,
 }
@@ -20,7 +32,7 @@ impl Reader {
         json::from_slice_bounded(text.as_bytes(), depth).ok()
     }
 
-    fn compact(&mut self, line: &str, id: u32) -> Option<Reply> {
+    fn compact(&mut self, line: &str, id: u32, target: Target<'_>) -> Option<Update> {
         if !(1024..=256 * 1024).contains(&line.len()) {
             return None;
         }
@@ -30,29 +42,81 @@ impl Reader {
         let at = body.find(r#","pending":"#)?;
         let status = self.parse(&body[..at], 62)?;
         let tail = &body[at + 1..];
-        if !self.tail.as_ref().is_some_and(|(saved, _)| saved == tail) {
-            let rest = self.parse(&format!("{{{tail}"), 63)?.into_object().ok()?;
-            if rest.contains_key(&Str::new("status")) || rest.contains_key(&Str::new("ok")) {
-                return None;
-            }
-            self.tail = Some((tail.to_owned(), rest));
-        }
         let mut reply = Map::new();
-        reply.insert("ok".into(), Value::Bool(true));
+        reply.insert("ok".into(), true.into());
+        if matches!(target, Target::Page(_)) && !matches!(status, Value::Object(_)) {
+            return None;
+        }
         reply.insert("status".into(), status);
-        reply.extend(self.tail.as_ref()?.1.clone());
-        Some(Reply::Ok(reply))
+        let key = match (&self.tail, &target) {
+            (Some(Saved::Page(saved)), Target::Page(Some(key)))
+                if saved.ptr_eq(&Arc::downgrade(key)) && key.as_ref() == tail =>
+            {
+                Some(Arc::clone(key))
+            }
+            (Some(Saved::Whole(saved, fields)), Target::Whole) if saved == tail => {
+                reply.extend(fields.clone());
+                None
+            }
+            _ => {
+                let rest = self.parse(&format!("{{{tail}"), 63)?.into_object().ok()?;
+                if rest.contains_key(&Str::new("status")) || rest.contains_key(&Str::new("ok")) {
+                    return None;
+                }
+                match target {
+                    Target::Page(_) => {
+                        let key: Arc<str> = tail.into();
+                        self.tail = Some(Saved::Page(Arc::downgrade(&key)));
+                        reply.extend(rest);
+                        Some(key)
+                    }
+                    Target::Whole => {
+                        self.tail = Some(Saved::Whole(tail.to_owned(), rest.clone()));
+                        reply.extend(rest);
+                        None
+                    }
+                }
+            }
+        };
+        Some(Update {
+            answer: Ok(Reply::Ok(reply)),
+            tail: key,
+        })
+    }
+
+    pub(super) fn page(&mut self, line: &str, id: u32, previous: Option<&Arc<str>>) -> Update {
+        self.compact(line, id, Target::Page(previous))
+            .unwrap_or_else(|| Update {
+                answer: envelope(line, id),
+                tail: None,
+            })
     }
 
     pub(super) fn read(&mut self, line: &str, id: u32) -> Answer {
-        if let Some(reply) = self.compact(line, id) {
-            return Ok(reply);
+        if let Some(reply) = self.compact(line, id, Target::Whole) {
+            return reply.answer;
         }
         #[cfg(test)]
         {
             self.bytes += line.len();
         }
         envelope(line, id)
+    }
+}
+
+impl crate::data::Data {
+    pub fn request(
+        &self,
+        client: &Client,
+        read: crate::data::Read,
+        call: Call,
+        post: impl FnOnce(Update) + Send + 'static,
+    ) -> Result<(), Error> {
+        if read == crate::data::Read::Dashboard {
+            client.page(call, self.tail.clone(), Box::new(post))
+        } else {
+            client.ask(call, move |answer| post(Update { answer, tail: None }))
+        }
     }
 }
 
@@ -117,3 +181,6 @@ fn only_exact_complete_members_can_be_reused() {
         compare(&mut reader, &good[..cut]);
     }
 }
+
+#[cfg(test)]
+mod checks;

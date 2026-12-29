@@ -10,6 +10,7 @@ use car_machine::{
 };
 use car_surface::wire::{Dashboard, Part, PendingRow, Reply, StatusSnapshot, Strings};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 mod demo;
 mod settings;
@@ -171,6 +172,7 @@ pub struct Data {
     pub(crate) settings_error: Option<String>,
     pub(crate) separate_status: bool,
     pub snapshot: Option<Dashboard>,
+    pub(crate) tail: Option<Arc<str>>,
     pub(crate) recent: Option<Vec<PendingRow>>,
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
@@ -287,9 +289,8 @@ impl Data {
             self.latest_status = Some(r);
             self.statuses += 1;
         }
-        if !self.loading.insert(r)
-            && !matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host)
-        {
+        // Each editor status has its own place in the answer order.
+        if !self.loading.insert(r) && r != Read::Status {
             return;
         }
         if matches!(r, Read::Describe | Read::Settings) {
@@ -407,8 +408,11 @@ impl Data {
         self.ask(Read::Dashboard);
         self.supplement()
     }
-    /// One call per actual one-second tick, even after sleep.
     pub fn tick(&mut self, now: u64, stamp: u64, reopening: bool) {
+        self.live_tick(now, || stamp, reopening)
+    }
+    /// One call per actual one-second tick, even after sleep.
+    pub(crate) fn live_tick(&mut self, now: u64, stamp: impl FnOnce() -> u64, reopening: bool) {
         self.ticks += 1;
         self.acknowledge(now);
         if self.ticks.is_multiple_of(5) {
@@ -426,9 +430,12 @@ impl Data {
             && !self.busy.waiting()
             && self.settings.is_some()
             && !self.loading(Read::Observe)
-            && self.stamp != stamp
         {
-            self.observing = stamp;
+            let current = stamp();
+            if self.stamp == current {
+                return;
+            }
+            self.observing = current;
             self.ask(Read::Observe)
         }
     }
@@ -461,28 +468,40 @@ impl Data {
             Part::Failed(_) => self.retained_facts.as_ref(),
         }
     }
-    fn apply(&mut self, reply: Option<Map>, now: u64) {
+    fn apply(&mut self, mut reply: Option<Map>, now: u64, tail: Option<Arc<str>>) {
         self.snapshot_revision += 1;
         self.snapshot_wait = false;
         self.start_detail = None;
         if !self.settings_failed || self.settings.is_some() {
             self.settings_error = None;
         }
-        let mut reply = reply;
-        self.recent = reply
-            .as_mut()
-            .and_then(|m| m.shift_remove("recent"))
-            .and_then(|v| v.into_array().ok())
-            .and_then(|rows| rows.into_iter().map(PendingRow::read).collect());
-        let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
-        if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
-            if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
-                self.retained_facts = Some(status);
-            }
+        if let (Some(old), Some(key)) = (self.tail.take(), &tail)
+            && Arc::ptr_eq(&old, key)
+            && let Some(dash) = &mut self.snapshot
+            && let Some(status) = reply
+                .as_mut()
+                .and_then(|m| m.shift_remove("status"))
+                .and_then(StatusSnapshot::read)
+        {
+            // The rows and week already belong to this snapshot.
+            dash.status = Part::Got(status);
         } else {
-            self.retained_facts = None;
+            self.recent = reply
+                .as_mut()
+                .and_then(|m| m.shift_remove("recent"))
+                .and_then(|v| v.into_array().ok())
+                .and_then(|rows| rows.into_iter().map(PendingRow::read).collect());
+            let next = reply.and_then(|m| Dashboard::read(Value::Object(m)));
+            if matches!(next.as_ref().map(|d| &d.status), Some(Part::Failed(_))) {
+                if let Some(Part::Got(status)) = self.snapshot.take().map(|d| d.status) {
+                    self.retained_facts = Some(status);
+                }
+            } else {
+                self.retained_facts = None;
+            }
+            self.snapshot = next;
         }
-        self.snapshot = next;
+        self.tail = tail.filter(|_| self.snapshot.is_some());
         let Some(dash) = &self.snapshot else {
             self.enabled = None;
             self.status = None;
@@ -537,6 +556,10 @@ impl Data {
         }
     }
     pub fn complete(&mut self, r: Read, answer: Answer, now: u64) {
+        self.receive(r, crate::bridge::Update { answer, tail: None }, now)
+    }
+    pub fn receive(&mut self, r: Read, update: crate::bridge::Update, now: u64) {
+        let crate::bridge::Update { answer, tail } = update;
         self.loading.remove(&r);
         if matches!(r, Read::Status | Read::StatusAt(_)) {
             self.statuses = self.statuses.saturating_sub(1);
@@ -587,7 +610,7 @@ impl Data {
                 if std::mem::take(&mut self.refreshing_again) {
                     self.ask(r)
                 } else {
-                    self.apply(map, now);
+                    self.apply(map, now, tail);
                     if self.page == "pending"
                         && self
                             .snapshot

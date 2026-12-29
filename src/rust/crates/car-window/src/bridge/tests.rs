@@ -94,9 +94,9 @@ pub(super) fn ask(p: &mut Pipe, now: u64, c: Call) -> mpsc::Receiver<Answer> {
         Some(Event::Ask(Waiting {
             call: c,
             waited: 0,
-            done: Box::new(move |a| {
+            done: Sink::Whole(Box::new(move |a| {
                 let _ = tx.send(a);
-            }),
+            })),
         })),
     );
     rx
