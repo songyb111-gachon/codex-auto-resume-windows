@@ -112,21 +112,26 @@ struct Deadlines {
     waiting: Option<Instant>,
 }
 
+impl Deadlines {
+    fn expired_at(&self, now: Instant) -> bool {
+        self.running.is_some_and(|end| now >= end) && self.waiting.is_none_or(|end| now >= end)
+    }
+}
+
 struct Worker {
     send: mpsc::SyncSender<(Request, mpsc::SyncSender<bool>)>,
     active: Arc<Mutex<Deadlines>>,
 }
 
 impl Worker {
-    fn start(deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>) -> Option<Self> {
+    fn start(deliver: Delivery) -> Option<Self> {
         Self::start_with(deliver, Instant::now)
     }
 
-    fn start_with(
-        deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>,
-        now: impl Fn() -> Instant + Send + 'static,
-    ) -> Option<Self> {
-        let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(1);
+    fn start_with(deliver: Delivery, now: impl Fn() -> Instant + Send + 'static) -> Option<Self> {
+        // Reserve the running slot at admission, even before the new thread
+        // wakes. Only one further request may wait behind it.
+        let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(2);
         let active = Arc::new(Mutex::new(Deadlines::default()));
         let running = active.clone();
         std::thread::Builder::new()
@@ -134,27 +139,17 @@ impl Worker {
             .spawn(move || {
                 for (request, reply) in receive {
                     let deadline = request.deadline;
-                    {
-                        let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
-                        call.waiting = None;
-                        if now() >= deadline {
-                            continue;
-                        }
-                        call.running = Some(deadline);
-                    }
-                    let shown = deliver(request);
+                    let shown = now() < deadline && deliver(request);
                     let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
-                    if now() >= deadline {
-                        // Retire only when no accepted request still needs this receiver.
-                        if call.waiting.is_none() {
-                            break;
-                        }
-                        call.running = None;
-                        continue;
+                    let finished = now();
+                    if call.expired_at(finished) {
+                        break;
                     }
-                    call.running = None;
+                    call.running = call.waiting.take();
                     drop(call);
-                    let _ = reply.send(shown);
+                    if finished < deadline {
+                        let _ = reply.send(shown);
+                    }
                 }
             })
             .ok()?;
@@ -171,24 +166,32 @@ impl Worker {
         if self.send.try_send((request, reply)).is_err() {
             return false;
         }
-        call.waiting = Some(deadline);
+        if call.running.is_some() {
+            call.waiting = Some(deadline);
+        } else {
+            call.running = Some(deadline);
+        }
         true
     }
 
-    fn expired_at(&self, now: Instant) -> bool {
-        let call = self.active.lock().unwrap_or_else(PoisonError::into_inner);
-
-        call.running.is_some_and(|end| now >= end) && call.waiting.is_none_or(|end| now >= end)
+    fn stalled(&self, now: Instant) -> bool {
+        self.active
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .running
+            .is_some_and(|end| now >= end)
     }
 }
 
 const MAX_WORKERS: usize = 3;
 
+type Delivery = Arc<dyn Fn(Request) -> bool + Send + Sync>;
+
 struct Workers {
     current: Mutex<Option<Worker>>,
     // Exactly one reference here and one per live worker. Only the holder of current
     // can add a reference. Returning from the thread releases its slot even on unwind.
-    deliver: Arc<dyn Fn(Request) -> bool + Send + Sync>,
+    deliver: Delivery,
 }
 
 impl Workers {
@@ -201,25 +204,39 @@ impl Workers {
 
     fn submit(&self, request: Request) -> bool {
         let deadline = request.deadline;
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.dispatch(request, reply, Instant::now, Worker::start)
+            && answer
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .unwrap_or(false)
+    }
+
+    fn dispatch(
+        &self,
+        request: Request,
+        reply: mpsc::SyncSender<bool>,
+        now: impl Fn() -> Instant,
+        start: impl FnOnce(Delivery) -> Option<Worker>,
+    ) -> bool {
         let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+        let checked = now();
+        if request.deadline <= checked {
+            return false;
+        }
         if current
             .as_ref()
-            .is_none_or(|worker| worker.expired_at(Instant::now()))
+            .is_none_or(|worker| worker.stalled(checked))
+            && Arc::strong_count(&self.deliver) <= MAX_WORKERS
+            && let Some(replacement) = start(self.deliver.clone())
         {
-            if Arc::strong_count(&self.deliver) > MAX_WORKERS {
-                return false;
-            }
-            *current = Worker::start(self.deliver.clone());
+            // Dropping the sender lets the old receiver drain its accepted
+            // work. On start failure it may already have recovered.
+            *current = Some(replacement);
         }
         let Some(worker) = current.as_ref() else {
             return false;
         };
-        let (reply, answer) = mpsc::sync_channel(1);
-        let sent = worker.enqueue(request, reply, Instant::now());
-        drop(current);
-        sent && answer
-            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .unwrap_or(false)
+        worker.enqueue(request, reply, now())
     }
 }
 
@@ -254,3 +271,6 @@ mod tests;
 
 #[cfg(test)]
 mod timing;
+
+#[cfg(test)]
+mod pool;
