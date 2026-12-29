@@ -67,24 +67,22 @@ pub fn request(runtime: &dyn Context, interruption_id: &Value) -> super::resets:
     }
     let now = runtime.now();
     let at = Value::Float(now);
-    let wrote = super::resets::call(
-        runtime,
-        "renew_override",
-        &[
-            interruption_id.clone(),
-            text(CAPABILITY),
-            text(OverrideKind::ForceOnce.as_str()),
-        ],
-        &[("at", at.clone())],
-    )
-    .and_then(|_| {
-        super::resets::call(
-            runtime,
-            "counted",
-            &[text(CAPABILITY), text(REQUESTED)],
-            &[("at", at)],
-        )
-    });
+    let wrote = super::resets::state(runtime, "renew_override")
+        .and_then(|state| {
+            state.renew_override(
+                interruption_id,
+                &text(CAPABILITY),
+                &text(OverrideKind::ForceOnce.as_str()),
+                &at,
+            )
+        })
+        .and_then(|_| {
+            super::resets::state(runtime, "counted")?.counted(
+                &text(CAPABILITY),
+                &text(REQUESTED),
+                &at,
+            )
+        });
     match wrote {
         Ok(_) => {}
         Err(error) if error.is_state() => return refusal(Refusal::StateUnavailable),

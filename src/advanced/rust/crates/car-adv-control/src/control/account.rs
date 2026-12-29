@@ -325,7 +325,11 @@ fn count(shared: &std::sync::Weak<dyn super::context::Owner>, code: &str) {
         shared.enter(&mut |runtime| {
             // D15 (seat d15f): `try: runtime.state.counted(...) except Exception: pass`.
             let _ = car_machine::caught::catch(|| {
-                super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[])
+                super::resets::state(runtime, "counted")?.counted(
+                    &text(CAPABILITY),
+                    &text(code),
+                    &Value::Null,
+                )
             });
         });
     }

@@ -8,7 +8,7 @@ use car_policy::classify::gates::{HELD, NOT_CHECKED, PASS, WAIT, decode_gates};
 
 use super::context::Context;
 use super::kit::{get, int, is, object, plus, text};
-use super::resets::{call, wake};
+use super::resets::{state, wake};
 use crate::state::freshness::number_of;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
 
@@ -87,12 +87,7 @@ fn read(rows: &[Map], checked_at: f64) -> &'static str {
 }
 
 fn stamped(runtime: &dyn Context, key: OptionKey) -> super::resets::Result<Value> {
-    call(
-        runtime,
-        "stamped",
-        &[text(CAPABILITY), text(key.as_str())],
-        &[],
-    )
+    state(runtime, "stamped")?.stamped(&text(CAPABILITY), &text(key.as_str()))
 }
 
 /// `_core(runtime, store)`: core's state of `folder` (the caller's store, a test's), else the runtime's own.
@@ -228,47 +223,26 @@ pub fn check_in(runtime: &dyn Context, folder: Option<&str>) -> Value {
         return answered(COALESCED);
     }
     let stamp = int((now as i64).max(1));
-    let stamped_now = match call(
-        runtime,
-        "stamp",
-        &[
-            text(CAPABILITY),
-            text(OptionKey::CheckAsked.as_str()),
-            stamp,
-        ],
-        &[],
-    ) {
-        Ok(done) => pyval::truthy(&done),
-        Err(_) => return unavailable(),
-    };
+    let capability = text(CAPABILITY);
+    let key = text(OptionKey::CheckAsked.as_str());
+    let stamped_now =
+        match state(runtime, "stamp").and_then(|store| store.stamp(&capability, &key, &stamp)) {
+            Ok(done) => done,
+            Err(_) => return unavailable(),
+        };
     let asked_core = stamped_now
         && match store.ask_early_check(now) {
             Ok(done) => done,
             Err(_) => return unavailable(),
         };
+    let remove = || state(runtime, "unstamp")?.unstamp(&capability, &key);
     if !asked_core {
-        if call(
-            runtime,
-            "unstamp",
-            &[text(CAPABILITY), text(OptionKey::CheckAsked.as_str())],
-            &[],
-        )
-        .is_err()
-        {
-            return unavailable();
-        }
+        let _ = remove();
         return unavailable();
     }
     if !wake(runtime) {
         store.early_check_taken();
-        if call(
-            runtime,
-            "unstamp",
-            &[text(CAPABILITY), text(OptionKey::CheckAsked.as_str())],
-            &[],
-        )
-        .is_err()
-        {
+        if remove().is_err() {
             return unavailable();
         }
         return answered(NOT_RUNNING);

@@ -9,8 +9,8 @@ use car_machine::json::{Map, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, get, int, length, list, shown, text, with};
-use super::resets::{Result, arg, call, codex_home, on, refused_here, stale, switched_off, wake};
+use super::kit::{among, get, int, length, shown, text, with};
+use super::resets::{Result, arg, codex_home, on, refused_here, stale, state, switched_off, wake};
 use crate::vocabulary::{Refusal, SteerState};
 
 pub const CAPABILITY: &str = "steer_send";
@@ -37,10 +37,11 @@ pub const WAITING: &[&str] = &[SteerState::Requested.as_str(), SteerState::Sendi
 /// `rows(runtime)`: every steer of the last 30 days, newest first; empty where none is or none can be read.
 pub fn rows(runtime: &dyn Context) -> Vec<Value> {
     let since = (runtime.now() - KEPT).max(0.0);
-    let Ok(found) = call(runtime, "steers", &[Value::Float(since)], &[]) else {
+    let Ok(found) = state(runtime, "steers").and_then(|store| store.steers(&Value::Float(since)))
+    else {
         return Vec::new();
     };
-    let mut shown_rows: Vec<Map> = list(&found).iter().map(|row| shown(row, SHOWN)).collect();
+    let mut shown_rows: Vec<Map> = found.iter().map(|row| shown(row, SHOWN)).collect();
     shown_rows.sort_by(|a, b| {
         let key = |row: &Map| (get(row, "created_at"), get(row, "steer_id"));
         let (a, b) = (key(a), key(b));
@@ -60,8 +61,8 @@ pub fn rows(runtime: &dyn Context) -> Vec<Value> {
 
 /// `waiting(runtime)`: how many steers wait for the watcher.
 pub fn waiting(runtime: &dyn Context) -> i64 {
-    match call(runtime, "waiting_steers", &[], &[]) {
-        Ok(found) => list(&found)
+    match state(runtime, "waiting_steers").and_then(|store| store.waiting_steers()) {
+        Ok(found) => found
             .iter()
             .filter(|row| among(&get(row, "state"), WAITING))
             .count() as i64,
@@ -99,15 +100,11 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
     let now = runtime.now();
-    let Ok(recent) = call(
-        runtime,
-        "steers",
-        &[Value::Float((now - DAY).max(0.0))],
-        &[],
-    ) else {
+    let Ok(recent) = state(runtime, "steers")
+        .and_then(|store| store.steers(&Value::Float((now - DAY).max(0.0))))
+    else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
-    let recent = list(&recent);
     let mine = |row: &&Map| pyval::eq(&get(row, "thread_id"), &thread);
     if recent
         .iter()
