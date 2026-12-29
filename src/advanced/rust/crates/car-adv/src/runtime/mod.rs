@@ -7,20 +7,6 @@
 //! have a unit left (the unit is spent at the claim, `crate::ledger`). The module's docstring at the tag is the
 //! specification; every function below names the part it ports.
 //!
-//! | here | `runtime.py` |
-//! |---|---|
-//! | this module | `Runtime.__init__`, `states`, `_rearmed_silent`, `_code_of`, `action`, `_tripped`, `_said_raised`, `wants`, `_once`, `_paired`, the module's helpers |
-//! | [`ask`] | `ask` and what it calls (`_takes`, `_ceiling`, `_conflict`, `_send_again`, `_alone`, `_remember`, `_first`, ...) |
-//! | [`claim`] | `claim` (P11) and `partition` (P12) |
-//! | [`records`] | `records` (P2), `_holders`, `_watched_records`, `conversation_off`, `_own_record_answer`, `_pictured_answer` |
-//! | [`tick`] | `tick` (P8), `resident` (P22), `_auto_check`, `_Errands` |
-//! | [`moved`] | `moved` (P14) and its tripwires, `_record_moved` |
-//! | [`start`] | `start_route` (P9), `supervise` (P13), `_held_start` |
-//! | [`lists`] | `eligibility` (P19), `sessions` (P18) |
-//! | [`measurement`] | `run_measurement`, `complete_measurement` (seat S7.4) |
-//!
-//! # How it is held
-//!
 //! Each runtime has a reentrant turn. A hook holds only its own code cell while calling back in through Scoped.
 pub(crate) mod agent_host;
 pub mod ask;
@@ -46,7 +32,7 @@ use car_machine::json::{Map, Value};
 use car_machine::textset::TextSet;
 use car_policy::plug::Point;
 
-use crate::arming::{Arming, CoreView, Lent, Memo, States};
+use crate::arming::{Arming, CoreView, Lent, Memo, Read, States};
 use crate::capabilities::{Binding, Code, Maker, Raised, Said};
 use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
@@ -56,6 +42,7 @@ use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, Error as StateError};
 use crate::statement::Catalogs;
 use crate::vocabulary::{ArmingState, CapabilityKind, JournalCode, OffReason};
+use car_adv_machine::raised::RuntimeResult;
 
 mod values;
 pub use values::*;
@@ -395,33 +382,50 @@ impl Runtime {
 
     /// `states(fresh=False, live=())`: what every capability stands at, read again past REFRESH_SECONDS.
     pub fn states(&self, fresh: bool, live: &[&str]) -> States {
-        let now = self.now();
-        let stale = match self.at.get() {
-            None => true,
-            Some(at) => !(0.0 <= now - at && now - at < REFRESH_SECONDS),
-        };
-        if fresh || stale {
-            let read = self.arming().read(None, None, live);
-            *self.states.borrow_mut() = read.states;
-            *self.since.borrow_mut() = read.since;
-            self.unreadable.set(read.failed);
-            self.at.set(Some(now));
-            if !read.failed {
-                let since: Vec<String> = self
-                    .since
-                    .borrow()
-                    .iter()
-                    .map(|(id, _)| id.clone())
-                    .collect();
-                for capability in since {
-                    if self.states.borrow().state_of(&capability) != ArmingState::Armed {
-                        self.down_at.borrow_mut().insert(capability, now);
-                    }
-                }
-                self.rearmed_silent();
-            }
+        if let Some(now) = self.refresh_at(fresh) {
+            self.cache(now, self.arming().read(None, None, live));
         }
         self.states.borrow().clone()
+    }
+
+    pub fn try_states(&self, fresh: bool, live: &[&str]) -> RuntimeResult<States> {
+        self.try_states_with(fresh, live, &self.arming())
+    }
+
+    fn try_states_with(
+        &self,
+        fresh: bool,
+        live: &[&str],
+        arming: &Arming<'_>,
+    ) -> RuntimeResult<States> {
+        if let Some(now) = self.refresh_at(fresh) {
+            self.cache(now, arming.try_read(None, None, live)?);
+        }
+        Ok(self.states.borrow().clone())
+    }
+
+    fn refresh_at(&self, fresh: bool) -> Option<f64> {
+        let now = self.now();
+        let recent = self
+            .at
+            .get()
+            .is_some_and(|at| (0.0..REFRESH_SECONDS).contains(&(now - at)));
+        (fresh || !recent).then_some(now)
+    }
+
+    fn cache(&self, now: f64, read: Read) {
+        *self.states.borrow_mut() = read.states;
+        *self.since.borrow_mut() = read.since;
+        self.unreadable.set(read.failed);
+        self.at.set(Some(now));
+        if !read.failed {
+            for (capability, _) in self.since.borrow().iter() {
+                if self.standing(capability) != ArmingState::Armed {
+                    self.down_at.borrow_mut().insert(capability.clone(), now);
+                }
+            }
+            self.rearmed_silent();
+        }
     }
 
     /// `self._states.get(capability, OFF)`, as the last read left it.
@@ -508,29 +512,6 @@ impl Runtime {
         }
     }
 
-    /// `_said_raised(definition)`: one line in the watcher's log for a hook that raised - the capability, the
-    /// exception's type (and the type it came from) and this edition's frames it passed. Never its message.
-    fn said_raised(&self, definition: &CapabilityDef, raised: &Raised) {
-        let Some(log) = &self.log else {
-            return;
-        };
-        let cause = raised
-            .cause
-            .as_ref()
-            .map(|cause| format!(" (from {cause})"))
-            .unwrap_or_default();
-        let at = raised
-            .at
-            .as_ref()
-            .filter(|at| !at.is_empty())
-            .map(|at| format!(" at {at}"))
-            .unwrap_or_default();
-        log(&format!(
-            "advanced {}: a hook raised {}{}{}",
-            definition.id, raised.class, cause, at
-        ));
-    }
-
     /// `_tripped(definition, record=None)`: a hook raised - off from here on, or, kept on (K8), passed over for
     /// `record` alone; a point with no record skips only the call it raised in.
     pub(crate) fn tripped(
@@ -539,7 +520,9 @@ impl Runtime {
         record: Option<&Value>,
         raised: &Raised,
     ) {
-        self.said_raised(definition, raised);
+        if let Some(log) = &self.log {
+            log(&raised.log_line(&definition.id));
+        }
         let turned = self
             .arming()
             .trip(&definition.id, OffReason::HookException)

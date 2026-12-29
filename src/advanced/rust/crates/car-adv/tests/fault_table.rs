@@ -5,6 +5,7 @@
 use car_adv::capabilities::{Code, Said, Spoke};
 use car_adv::plug::AdvancedPlug;
 use car_adv::runtime::{Options, Raise, claim::with_replaced_claim};
+use car_adv_machine::raised::{CapabilityFault, Raised, RuntimeFault};
 use car_adv_machine::vocabulary::{
     Actor, ArmingState, AutoResult, Measurement, OptionKey, Refusal,
 };
@@ -19,9 +20,11 @@ use car_adv_store::{
     state::{AdvancedState, Error},
 };
 use car_machine::json::{Map, Value, from_str};
+use car_machine::lax::{DatabaseCause, Fault as Diagnostic, FaultContext};
 use car_policy::plug::{Alternative, Answer, Guarded, Ledger, Point};
 use rusqlite::Connection;
 use std::cell::RefCell;
+use std::error::Error as _;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -29,6 +32,95 @@ use std::sync::{Arc, Mutex, PoisonError};
 const NOW: f64 = 1_800_000_000.25;
 const ID: &str = "parallel_dispatch";
 struct Counter(Mutex<u64>);
+
+#[test]
+fn a_capability_keeps_its_own_name_cause_and_place() {
+    for class in ["TypeError", "VendorFault", ""] {
+        let original = Raised {
+            class: class.to_owned(),
+            cause: Some("Root".into()),
+            at: Some("source:17".into()),
+        };
+        let typed = CapabilityFault::from(original.clone());
+        assert_eq!(
+            typed,
+            CapabilityFault {
+                diagnostic: FaultContext::from_external(class, ""),
+                cause: Some("Root".into()),
+                at: Some("source:17".into()),
+            }
+        );
+        assert_eq!(Raised::from(typed), original);
+    }
+    let missing = Raised::missing();
+    assert_eq!(
+        Raised::from(CapabilityFault::from(missing.clone())),
+        missing
+    );
+}
+
+#[test]
+fn a_caller_location_survives_the_conversion() {
+    let place = line!() + 1;
+    let typed = CapabilityFault::from(Raised::here("LocalFailure"));
+    let at = format!("fault_table.rs:{place}");
+    assert_eq!(
+        typed,
+        CapabilityFault {
+            diagnostic: FaultContext::from_external("LocalFailure", ""),
+            cause: None,
+            at: Some(at.clone()),
+        }
+    );
+    assert_eq!(
+        Raised::from(typed).log_line("test"),
+        format!("advanced test: a hook raised LocalFailure at {at}")
+    );
+}
+
+#[test]
+fn only_the_class_cause_and_nonempty_place_reach_the_log() {
+    let error = CapabilityFault {
+        diagnostic: FaultContext::from_external("External", "private"),
+        cause: Some("Inner".into()),
+        at: Some(String::new()),
+    };
+    assert_eq!(
+        Raised::from(error).log_line("test"),
+        "advanced test: a hook raised External (from Inner)"
+    );
+}
+
+#[test]
+fn the_extended_code_and_native_text_survive_the_port() {
+    use rusqlite::ffi;
+    let source = rusqlite::Error::SqliteFailure(
+        ffi::Error::new(ffi::SQLITE_BUSY_SNAPSHOT),
+        Some("snapshot detail".to_owned()),
+    );
+    let typed = StateFault::from(Error::Sqlite(source))
+        .into_runtime()
+        .unwrap();
+    let expected = rusqlite::Error::SqliteFailure(
+        ffi::Error::new(ffi::SQLITE_BUSY_SNAPSHOT),
+        Some("snapshot detail".to_owned()),
+    );
+    assert_eq!(
+        typed
+            .diagnostic
+            .source()
+            .unwrap()
+            .downcast_ref::<rusqlite::Error>(),
+        Some(&expected)
+    );
+    assert_eq!(
+        typed,
+        RuntimeFault {
+            class: "OperationalError",
+            diagnostic: Diagnostic::database(DatabaseCause::BusyOrLocked, expected),
+        }
+    );
+}
 
 impl car_adv_store::state::seam::Tokens for Counter {
     fn hex(&self, count: usize) -> String {
@@ -287,6 +379,13 @@ fn the_same_fault_on_a_loan_and_inside_a_state_write() {
     {
         let raw = fault.fail(&loan.0);
         assert_eq!(
+            std::error::Error::source(&raw)
+                .and_then(|e| e.downcast_ref::<rusqlite::Error>())
+                .map(ToString::to_string),
+            sqlite.then(|| message.to_owned()),
+            "{fault:?}"
+        );
+        assert_eq!(
             (
                 raw.class(),
                 raw.message().as_str(),
@@ -313,6 +412,55 @@ fn the_same_fault_on_a_loan_and_inside_a_state_write() {
             expected
         );
         assert_eq!(wrapped.is_state(), !matches!(fault, Type));
+        let port = StateFault::from(fault.fail(&loan.0));
+        let family = match fault {
+            State | Steer => Some(StateFault::State),
+            Stale => Some(StateFault::Stale),
+            Refused => Some(StateFault::Refused(Refusal::OptionInvalid)),
+            _ => None,
+        };
+        if let Some(expected) = family {
+            assert_eq!(port, expected);
+        } else {
+            let typed = port.clone().into_runtime().unwrap();
+            let expected = match fault {
+                Type => RuntimeFault::from(Diagnostic::of(class, message)),
+                _ => {
+                    let Error::Sqlite(source) = fault.fail(&loan.0) else {
+                        unreachable!()
+                    };
+                    let cause = if matches!(fault, Constraint) {
+                        DatabaseCause::Constraint
+                    } else {
+                        DatabaseCause::Other
+                    };
+                    RuntimeFault {
+                        class,
+                        diagnostic: Diagnostic::database(cause, source),
+                    }
+                }
+            };
+            assert_eq!(typed, expected);
+            assert_eq!(
+                typed
+                    .diagnostic
+                    .source()
+                    .map(|e| e.downcast_ref::<rusqlite::Error>().unwrap()),
+                expected
+                    .diagnostic
+                    .source()
+                    .map(|e| e.downcast_ref::<rusqlite::Error>().unwrap())
+            );
+            assert_eq!(StateFault::from(typed), port);
+            let escaped = car_machine::caught::catch(|| port.raise()).unwrap_err();
+            assert_eq!(
+                car_machine::caught::raised(&*escaped),
+                Some(&car_machine::caught::Raised {
+                    class,
+                    message: message.to_owned()
+                })
+            );
+        }
         assert_eq!(state.read(|db| Ok(sample(db.unwrap()))).unwrap(), original);
         let calls = Rc::new(RefCell::new(Vec::new()));
         let seen = calls.clone();
