@@ -113,7 +113,7 @@ fn discarded_reply_cannot_supply_rows() {
 }
 
 #[test]
-fn only_outstanding_supplements_are_shared_when_compatibility_finishes_first() {
+fn supplements_repeat_when_compatibility_finishes_first() {
     use Read::*;
     let mut data = Data::new();
     data.drain();
@@ -129,10 +129,12 @@ fn only_outstanding_supplements_are_shared_when_compatibility_finishes_first() {
         requests(&[Plugin, Access, Host, Compatibility, Dashboard])
     );
     data.complete(Compatibility, Err(Error::Lost), 5);
-    data.complete(Access, Err(Error::Lost), 5);
     data.complete(Dashboard, Err(Error::Lost), 5);
     data.f5();
-    assert_eq!(data.drain(), requests(&[Dashboard, Access, Compatibility]));
+    assert_eq!(
+        data.drain(),
+        requests(&[Dashboard, Plugin, Access, Host, Compatibility])
+    );
     data.building_on_screen();
     data.editors_ready();
     assert_eq!(data.drain(), requests(&[Status, Status]));

@@ -29,6 +29,7 @@ fn an_idle_hour_checks_the_image_on_the_fallback_only() {
     let mut checks = 0;
     pull(
         &clock,
+        true,
         || {
             checks += 1;
             false
@@ -126,6 +127,7 @@ fn lost_notice_or_renamed_folder_still_stops_before_handover() {
         let mut ended = false;
         pull(
             &core,
+            folder,
             &moved,
             |v| {
                 if text(&v, "kind") == "ended" {
@@ -157,9 +159,13 @@ fn only_the_first_real_image_change_requests_a_stop() {
     assert!(!moved());
     drop(watch);
     let watch = FolderNotice::for_image(&path).unwrap();
-    scratch.replace(false);
+    let old = scratch.0.join("old.exe");
+    fs::rename(&path, &old).unwrap();
     assert!(changes.rest(Duration::from_millis(200), Some(&watch)));
     assert!(moved());
+    fs::rename(old, &path).unwrap();
+    assert!(!moved());
+    scratch.replace(false);
     assert!(!moved());
 }
 
@@ -173,4 +179,57 @@ fn a_missing_image_at_either_end_preserves_the_original_rules() {
     fs::rename(image, other).unwrap();
     assert!(!unknown());
     assert!(present());
+}
+
+#[test]
+fn review_temporary_move_without_a_folder_signal() {
+    struct Brief {
+        files: Scratch,
+        elapsed: AtomicU32,
+        stops: AtomicU32,
+    }
+    impl Core for Brief {
+        fn next(&self, ms: u32) -> Option<String> {
+            let before = self.elapsed.fetch_add(ms, Ordering::Relaxed);
+            let after = before + ms;
+            let old = self.files.0.join("old.exe");
+            if before < 100 && after >= 100 {
+                fs::rename(self.files.image(), &old).unwrap();
+            }
+            if before < 1000 && after >= 1000 {
+                fs::rename(old, self.files.image()).unwrap();
+            }
+            (after >= 1500).then(|| r#"{"kind":"ended"}"#.into())
+        }
+        fn stop(&self) -> i32 {
+            self.stops.fetch_add(1, Ordering::Relaxed);
+            0
+        }
+        fn post(&self, _: Action) -> Value {
+            unreachable!()
+        }
+    }
+    let core = Brief {
+        files: Scratch::new(),
+        elapsed: AtomicU32::new(0),
+        stops: AtomicU32::new(0),
+    };
+    let path = core.files.image();
+    let probe = image_probe(&path);
+    let original = probe().unwrap();
+    let start = Instant::now();
+    pull(
+        &core,
+        false,
+        replacement(&path, &core.files.0),
+        |v| {
+            assert_eq!(v, decode(r#"{"kind":"ended"}"#));
+            true
+        },
+        || start + Duration::from_millis(core.elapsed.load(Ordering::Relaxed).into()),
+    );
+    assert_eq!(
+        (probe(), core.stops.load(Ordering::Relaxed)),
+        (Some(original), 1)
+    );
 }

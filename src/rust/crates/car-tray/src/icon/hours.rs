@@ -57,7 +57,7 @@ fn simulate(case: &str, old: bool) -> (usize, usize) {
         let wait = if old {
             Duration::from_secs(1)
         } else {
-            icon.delay(icon.epoch + at)
+            icon.delay(icon.epoch + at, now())
         };
         assert!(wait >= Duration::from_secs(1));
         at += wait;
@@ -103,14 +103,14 @@ fn retries_never_sleep_past_a_build_or_an_unconfirmed_delete() {
     let mut icon = stage::icon();
     let at = icon.epoch;
     icon.motion.retry = Some(at + Duration::from_secs(9));
-    assert_eq!(icon.delay(at), Duration::from_secs(9));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(9));
     icon.motion.failures = 3;
-    assert_eq!(icon.delay(at), Duration::from_secs(30));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(30));
     icon.tray.refused.borrow_mut().push_back(Change::Delete);
     icon.set_settings(&decode(r#"{"show_tray":false}"#));
-    assert_eq!(icon.delay(at), Duration::from_secs(1));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(1));
     icon.message(Message::Timer(SECOND), false);
-    assert_eq!(icon.delay(at), Duration::from_secs(30));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(30));
 }
 
 #[test]
@@ -119,12 +119,12 @@ fn only_a_visible_countdown_needs_the_next_second() {
     let at = icon.epoch;
     time::WALL.set(Some(100.));
     icon.content.snapshot = decode(r#"{"waiting":1,"next_at":102}"#);
-    assert_eq!(icon.delay(at), Duration::from_secs(1));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(1));
     set(&mut icon.content.snapshot, "enabled", false);
-    assert_eq!(icon.delay(at), Duration::from_secs(30));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(30));
     set(&mut icon.content.snapshot, "enabled", true);
     time::WALL.set(Some(102.));
-    assert_eq!(icon.delay(at), Duration::from_secs(30));
+    assert_eq!(icon.delay(at, now()), Duration::from_secs(30));
 }
 #[test]
 fn a_snapshot_shortens_the_wait_and_a_second_one_cannot_postpone_it() {
@@ -143,3 +143,43 @@ fn a_snapshot_shortens_the_wait_and_a_second_one_cannot_postpone_it() {
 }
 
 thread_local! {pub(super) static LOOKS:std::cell::Cell<usize>=const {std::cell::Cell::new(0)};}
+
+#[test]
+fn review_paint_crosses_countdown() {
+    let mut icon = stage::icon();
+    icon.motion.frames = Some(IconFrames::new(16, ICON_MOTION.at("tray_fine").i(), day()).unwrap());
+    icon.content.snapshot = decode(r#"{"enabled":true,"waiting":1,"next_at":100.001}"#);
+    time::WALL.set(Some(100.));
+    icon.tray.painted_at.set(Some(100.002));
+    icon.message(Message::Timer(SECOND), false);
+    assert_eq!(time::WALL.get(), Some(100.002));
+    assert_eq!(icon.motion.state, ICON_FOR_LIGHT.at("waiting").s());
+    icon.next_second(false);
+    icon.check_light("checking");
+    time::WALL.set(Some(99.));
+    icon.message(Message::Changed, false);
+    icon.next_second(false);
+    icon.check_light("waiting");
+}
+
+impl Icon {
+    pub(crate) fn next_second(&mut self, attention: bool) {
+        assert!(self.alarm.unwrap() <= Instant::now() + Duration::from_secs(1));
+        self.message(Message::Timer(SECOND), attention);
+    }
+    pub(crate) fn ready_frames(&mut self) {
+        self.motion.frames =
+            Some(IconFrames::new(16, ICON_MOTION.at("tray_fine").i(), day()).unwrap());
+        self.refresh(false);
+        assert!(self.registered && self.motion.retry.is_none() && !self.unseen());
+    }
+    pub(crate) fn check_light(&self, light: &str) {
+        assert_eq!(
+            (self.motion.state, self.last.as_str()),
+            (
+                ICON_FOR_LIGHT.at(light).s(),
+                self.parts().tooltip().as_str()
+            )
+        );
+    }
+}

@@ -350,7 +350,7 @@ impl Icon {
             through: None,
         };
         this.add();
-        this.arm(this.delay(this.epoch));
+        this.arm(this.delay(this.epoch, now()));
         if let Some(size) = this.tray.frame_size() {
             this.motion.build(
                 size,
@@ -483,10 +483,9 @@ impl Icon {
         {
             self.motion.build(size, look, &self.actions)
         }
+        let wall = now();
         if self.motion.frames.is_some() {
-            self.motion.state = ICON_FOR_LIGHT
-                .at(words::light(&shown, now(), attention))
-                .s();
+            self.motion.state = ICON_FOR_LIGHT.at(words::light(&shown, wall, attention)).s();
             self.motion.moving = icon_frame_ms(Some(self.motion.state), 0., false, 1)
                 .ok()
                 .flatten()
@@ -505,7 +504,7 @@ impl Icon {
                         && self.rect().is_some());
         }
         self.paint(true);
-        self.arm(self.delay(Instant::now()));
+        self.arm(self.delay(Instant::now(), wall));
     }
     fn paint(&mut self, refresh: bool) {
         // After a refusal each refresh changes the icon with its picture first, and adds it only where that is refused too:
@@ -611,7 +610,7 @@ impl Icon {
                 if self.retry_delete {
                     self.retry_delete = !self.tray.notify(Change::Delete, "", false);
                 }
-                self.arm(self.delay(Instant::now()));
+                self.arm(self.delay(Instant::now(), now()));
                 return None;
             }
         }

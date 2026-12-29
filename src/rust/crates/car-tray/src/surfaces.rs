@@ -425,7 +425,8 @@ impl Host {
         let messages = icon.tray.take();
         for message in messages {
             let Some(icon) = &mut self.icon else { break };
-            let input = icon.message(message, self.views.attention());
+            let attention = self.views.attention();
+            let input = icon.message(message, attention);
             if matches!(message, Message::Session(_))
                 && icon.away()
                 && let Some(cards) = &mut self.cards
@@ -436,8 +437,16 @@ impl Host {
                 self.motion()
             }
             if let Some(input) = input {
-                self.input(input)
+                self.input(input);
+                self.attention_changed(attention);
             }
+        }
+    }
+    fn attention_changed(&mut self, attention: bool) {
+        if attention != self.views.attention()
+            && let Some(icon) = &mut self.icon
+        {
+            icon.message(Message::Changed, false);
         }
     }
     fn draw(&mut self) -> Option<Duration> {
@@ -626,7 +635,10 @@ impl Surfaces for Host {
     fn tick(&mut self) -> Option<Duration> {
         self.clock.tick(self.epoch.elapsed());
         self.messages();
-        self.draw()
+        let attention = self.views.attention();
+        let wait = self.draw();
+        self.attention_changed(attention);
+        wait
     }
 }
 #[cfg(test)]

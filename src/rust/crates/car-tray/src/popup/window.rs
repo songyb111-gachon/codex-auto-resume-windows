@@ -112,7 +112,7 @@ pub(crate) struct Window {
     menu_failed: bool,
     held: bool,
     check: Duration,
-    change: Duration,
+    change: f64,
     day: Option<&'static str>,
     sampled: (Duration, f64),
 }
@@ -137,7 +137,7 @@ impl Window {
             menu_failed: false,
             held: false,
             check: Duration::ZERO,
-            change: Duration::ZERO,
+            change: 0.,
             day: None,
             sampled: (Duration::ZERO, 0.),
         }
@@ -500,9 +500,7 @@ impl Window {
         let next = if aside || self.aside.sweep(ms).is_some() {
             self.check
         } else {
-            self.change
-                .max(self.check)
-                .min(self.check + Duration::from_secs(29))
+            self.change_sample()
         };
         let mut wait = next.saturating_sub(now);
         if opening || moving {

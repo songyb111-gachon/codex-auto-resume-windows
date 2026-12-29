@@ -128,12 +128,17 @@ fn acknowledge(core: &dyn Core, cards: Option<Action>, ack: Action, log: &Log) {
     core.post(ack);
 }
 
-// A stuck UI, a lost notice, and a drive without change notifications
-// all have the same bound. Real core events cannot postpone this deadline.
+// Core events cannot postpone the identity check. Without a folder
+// signal retain the original bound even for a temporary move.
 const FALLBACK: Duration = Duration::from_millis(1200);
+const UNWATCHED: Duration = Duration::from_millis(250);
+fn probe_period(watching: bool) -> Duration {
+    if watching { FALLBACK } else { UNWATCHED }
+}
 
 fn pull(
     core: &dyn Core,
+    watching: bool,
     mut moved: impl FnMut() -> bool,
     mut send: impl FnMut(Value) -> bool,
     now: impl Fn() -> Instant,
@@ -143,7 +148,7 @@ fn pull(
     loop {
         let at = now();
         if !asked && at >= next {
-            next = at + FALLBACK;
+            next = at + probe_period(watching);
             if moved() {
                 asked = true;
                 let _ = catch(|| core.stop());
@@ -255,12 +260,15 @@ fn drive(
     let (tx, rx) = mpsc::channel();
     let bell = host.waker();
     let replaced = Arc::new(replacement(image, home));
+    let mut folder = FolderNotice::for_image(image);
+    let watching = folder.is_some();
     let moved = replaced.clone();
     let worker = car_machine::stack::try_spawn_deep("car-pump", move || {
         let outcome = catch(|| {
             car_platform::ui::host_window::in_mta(|| {
                 pull(
                     &*core,
+                    watching,
                     || moved(),
                     |event| tx.send(event).is_ok() && bell.wake(),
                     Instant::now,
@@ -277,10 +285,10 @@ fn drive(
     if worker.is_err() {
         return actions.finish(None);
     }
-    let mut folder = FolderNotice::for_image(image);
     let registry = car_platform::registry::WinRegistry::current_user();
     let mut changes = car_platform::ui::tray::Changes::new(&registry);
     let mut numbers = Instant::now() + MINUTE;
+    let mut lost = None;
     loop {
         if let Going::Over(_) = messages::pump() {
             return actions.finish(None);
@@ -305,12 +313,21 @@ fn drive(
                 Duration::from_millis(250)
             }
         };
+        // If reopening fails the reader may already be in a long wait.
+        let pace = lost.map_or(pace, |due: Instant| {
+            pace.min(due.saturating_duration_since(Instant::now()))
+        });
         if changes.rest(pace, folder.as_ref()) {
             folder = FolderNotice::for_image(image);
-            if replaced() {
-                folder = None;
-                let _ = catch(|| actions.core.stop());
-            }
+        } else if lost.is_none_or(|due| Instant::now() < due) {
+            continue;
+        }
+        if replaced() {
+            lost = None;
+            folder = None;
+            let _ = catch(|| actions.core.stop());
+        } else {
+            lost = folder.is_none().then(|| Instant::now() + UNWATCHED);
         }
     }
 }
