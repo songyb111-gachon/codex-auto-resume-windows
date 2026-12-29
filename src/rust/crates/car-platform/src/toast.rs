@@ -134,12 +134,12 @@ impl Worker {
         let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(2);
         let active = Arc::new(Mutex::new(Deadlines::default()));
         let running = active.clone();
-        std::thread::Builder::new()
-            .name("toast".into())
-            .spawn(move || {
+        car_machine::stack::try_spawn_deep("toast", move || {
+            let _ = car_machine::caught::catch(|| {
                 for (request, reply) in receive {
                     let deadline = request.deadline;
-                    let shown = now() < deadline && deliver(request);
+                    let shown = now() < deadline
+                        && car_machine::caught::catch(|| deliver(request)).unwrap_or(false);
                     let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
                     let finished = now();
                     if call.expired_at(finished) {
@@ -151,8 +151,9 @@ impl Worker {
                         let _ = reply.send(shown);
                     }
                 }
-            })
-            .ok()?;
+            });
+        })
+        .ok()?;
         Some(Self { send, active })
     }
 

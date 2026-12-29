@@ -323,6 +323,9 @@ class WrittenPromises(unittest.TestCase):
         for path in files:
             # Match both literal Windows paths and backslashes escaped for a string.
             code = path.read_text(encoding="utf-8").replace("\\\\", "\\")
+            if path == crates / "car-control/tests/ownreport_bytes.rs":
+                # Only the fixed privacy canary used by the report byte comparison.
+                code = code.replace(r'const PRIVATE: &str = "C:\Users\Avery\private";', "", 1)
             for name in HOME_PATH.findall(code):
                 if name == "RUNNER~1" and path.name in {"setup.rs", "ci83_project_root.rs", "setup_link_programs.rs"}:
                     continue  # CI short-name fixtures
