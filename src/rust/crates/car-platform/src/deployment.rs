@@ -251,7 +251,20 @@ impl Folder {
         }
     }
 
-    /// A pre-existing temporary is evidence for recovery. Never truncate it.
+    /// Under the installer lock, reject aliases before retiring a known
+    /// temporary. Keep its parent pinned through both no-follow opens.
+    pub fn discard_temporary(&self, child: &Path) -> io::Result<()> {
+        let _guard = self.parent(child)?;
+        let mut path = self.path.join(child).into_os_string();
+        path.push(".writing");
+        let path = PathBuf::from(path);
+        if crate::files::regular_identity(&path).is_none() {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        crate::setup::retire_ordinary(&path, None).map(|_| ())
+    }
+
+    /// Only the owning adapter may discard a prior temporary. Never truncate it.
     pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
         let _guard = self.parent(child)?;
         let dest = self.path.join(child);

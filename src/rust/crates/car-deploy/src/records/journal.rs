@@ -2,7 +2,7 @@
 //! paths from the pinned home and a stamp. No path from JSON becomes a command.
 use super::wire::*;
 use super::{Fault, Records, Result, Store};
-use car_machine::json::Value;
+use car_machine::{json, lax::Decode};
 use car_platform::deployment::Kind;
 use std::path::Path;
 
@@ -100,36 +100,61 @@ impl Journal {
     }
 
     pub fn read(bytes: &[u8], home: &str) -> Result<Self> {
-        let map = parse(bytes, LIMIT)?;
-        version(&map)?;
-        let copied = field(&map, "copied").map(boolean).transpose()?;
-        if map.len() != 4 + usize::from(copied.is_some())
-            || !word(&map, "home")?.eq_ignore_ascii_case(home)
+        let (bytes, members) = input(bytes, LIMIT)?;
+        let mut fields = json::from_slice_bounded(bytes, 5)
+            .map_err(|_| Fault::Damaged)?
+            .into_object()
+            .map_err(|_| Fault::Damaged)?;
+        let count = fields.len();
+        let mut take = |key: &str| fields.shift_remove(key);
+        version(
+            bytes,
+            take("version")
+                .and_then(|v| v.into_int().ok()?.as_u64())
+                .ok_or(Fault::Damaged)?,
+        )?;
+        let copied = take("copied")
+            .map(|v| bool::decode(&v).ok_or(Fault::Damaged))
+            .transpose()?;
+        let root = take("home")
+            .and_then(|v| String::decode(&v))
+            .ok_or(Fault::Damaged)?;
+        let written = take("written")
+            .and_then(|v| String::decode(&v))
+            .ok_or(Fault::Damaged)?;
+        let moved = take("moved")
+            .and_then(|v| v.into_array().ok())
+            .ok_or(Fault::Damaged)?;
+        if !fields.is_empty()
+            || !root.eq_ignore_ascii_case(home)
+            || !(1..=2).contains(&moved.len())
+            || members != count + 3 * moved.len()
         {
-            return Err(Fault::Damaged);
-        }
-        let moved = array(&map, "moved")?;
-        if !(1..=2).contains(&moved.len()) {
             return Err(Fault::Damaged);
         }
         let mut trees = Vec::new();
         let mut stamp = None;
         for entry in moved {
-            let Value::Object(fields) = entry else {
-                return Err(Fault::Damaged);
+            let mut fields = entry.into_object().map_err(|_| Fault::Damaged)?;
+            let mut word = |key: &str| {
+                fields
+                    .shift_remove(key)
+                    .and_then(|v| String::decode(&v))
+                    .ok_or(Fault::Damaged)
             };
-            let tree = match word(fields, "name")? {
+            let tree = match word("name")?.as_str() {
                 "app" => Tree::App,
                 "runtime" => Tree::Runtime,
                 _ => return Err(Fault::Damaged),
             };
-            let dest = word(fields, "target")?;
-            if fields.len() != 3 || !dest.eq_ignore_ascii_case(&target(home, tree)) {
+            let dest = word("target")?;
+            let aside = word("movedAside")?;
+            if !fields.is_empty() || !dest.eq_ignore_ascii_case(&target(home, tree)) {
                 return Err(Fault::Damaged);
             }
             let current = Stamp::parse(
-                word(fields, "movedAside")?
-                    .strip_prefix(dest)
+                aside
+                    .strip_prefix(&dest)
                     .and_then(|s| s.strip_prefix(".old-"))
                     .ok_or(Fault::Damaged)?,
             )?;
@@ -138,12 +163,7 @@ impl Journal {
             }
             trees.push(tree);
         }
-        let mut result = Self::new(
-            stamp.ok_or(Fault::Damaged)?,
-            &trees,
-            word(&map, "written")?,
-            false,
-        )?;
+        let mut result = Self::new(stamp.ok_or(Fault::Damaged)?, &trees, &written, false)?;
         result.copied = copied;
         Ok(result)
     }

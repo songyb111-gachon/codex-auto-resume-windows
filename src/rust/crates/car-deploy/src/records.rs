@@ -198,7 +198,17 @@ impl Pending {
     }
 }
 
+/// The reader also accepts a purge note whose trailing newline was lost.
+/// Keep the byte-exact publication check separate from this legacy rule.
 pub fn removal(bytes: &[u8]) -> Result<Removal> {
+    let text = std::str::from_utf8(bytes).map_err(|_| Fault::Damaged)?;
+    if text.trim_start_matches('\u{feff}').trim() == "purge" {
+        return Ok(Removal::Purge);
+    }
+    published_removal(bytes)
+}
+
+pub(crate) fn published_removal(bytes: &[u8]) -> Result<Removal> {
     match bytes {
         KEEP => Ok(Removal::Keep),
         PURGE => Ok(Removal::Purge),
@@ -207,6 +217,7 @@ pub fn removal(bytes: &[u8]) -> Result<Removal> {
 }
 
 pub trait Records: Home {
+    fn discard(&self, name: &str) -> Result<()>;
     fn prefix(&self, child: &Path) -> Result<(Vec<u8>, u64)>;
     fn directory_id(&self, child: &Path) -> Result<(String, u64)>;
     fn remark(&self, child: &Path, expected: &(String, u64)) -> Result<()>;
@@ -220,6 +231,19 @@ pub trait Records: Home {
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64>;
 }
 impl Records for Folder {
+    fn discard(&self, name: &str) -> Result<()> {
+        if !PUBLICATIONS.contains(&name) {
+            return Err(Fault::Damaged);
+        }
+        let temp = format!("{name}.writing");
+        match Home::inspect(self, Path::new(&temp)).map_err(Fault::Unreadable)? {
+            None => Ok(()),
+            Some(Kind::File(_)) => self
+                .discard_temporary(Path::new(name))
+                .map_err(|e| Fault::Unreadable(unreadable(e))),
+            _ => Err(Fault::Damaged),
+        }
+    }
     fn prefix(&self, child: &Path) -> Result<(Vec<u8>, u64)> {
         self.prefix(child)
             .map_err(|e| Fault::Unreadable(unreadable(e)))
@@ -274,10 +298,34 @@ impl Records for Folder {
             })
     }
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64> {
+        self.discard(name)?;
         self.publish(Path::new(name), bytes, replace)
             .map_err(|e| Fault::Unreadable(unreadable(e)))
     }
 }
+
+// Only these protocol names own a temporary sibling, both at entry and
+// when retrying a failed publication without releasing the installer lock.
+const PUBLICATIONS: &[&str] = &[
+    phase::PHASE,
+    crate::home::OWNER,
+    r"config\.owned-by-codex-auto-resume",
+    r"logs\.owned-by-codex-auto-resume",
+    PENDING,
+    CHOICE,
+    TAG,
+    REMOVING,
+    journal::JOURNAL,
+    pick::PICK,
+    pick::PICK_SCRIPT,
+    KEPT,
+    left::SIGN_IN,
+    left::EDITION,
+    "CodexAutoResumeSettings.exe.migrating",
+    "codex-auto-resume.ico.migrating",
+    r"uninstall\install.ps1.migrating",
+];
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum State {
     Interrupted(Pending, Option<Choice>),
@@ -285,16 +333,28 @@ pub enum State {
     Clear,
 }
 
+fn leaf(home: &dyn Records, name: &str) -> Result<Option<u64>> {
+    match home.inspect(Path::new(name)).map_err(Fault::Unreadable)? {
+        Some(Kind::File(size)) => Ok(Some(size)),
+        None => Ok(None),
+        _ => Err(Fault::Damaged),
+    }
+}
+
 pub fn pending(home: &dyn Records, version: &str) -> Result<State> {
-    let Some((bytes, stamp)) = home.read(PENDING, 4096)? else {
+    let Some(size) = leaf(home, PENDING)? else {
         return Ok(State::Clear);
     };
-    if matches!(
-        home.inspect(Path::new(MANIFEST))
-            .map_err(Fault::Unreadable)?,
-        Some(Kind::File(_))
-    ) && home.read(TAG, 0)?.is_none()
-    {
+    // Get-PendingInstall checks the tree before opening the record. A
+    // superseded line can still match Test-OwedStart for a known version.
+    let superseded = leaf(home, MANIFEST)?.is_some() && leaf(home, TAG)?.is_none();
+    if superseded && (version.is_empty() || size > 4096) {
+        return Ok(State::Clear);
+    }
+    let (bytes, stamp) = home
+        .read(PENDING, 4096)?
+        .ok_or(Fault::Unreadable(Unreadable::Changed))?;
+    if superseded {
         return Ok(if Pending::read(&bytes).is_ok_and(|p| p.owed(version)) {
             State::OwedStart
         } else {
@@ -302,8 +362,17 @@ pub fn pending(home: &dyn Records, version: &str) -> Result<State> {
         });
     }
     let record = Pending::read(&bytes)?;
-    let side = home.read(CHOICE, 32).ok().flatten();
-    let choice = record.choice(side.as_ref().map(|(b, _)| (b.as_slice(), stamp)));
+    let choice = if record.suffix == Suffix::None
+        && !matches!(record.origin, Origin::Existing(_))
+        && matches!(leaf(home, CHOICE), Ok(Some(0..=32)))
+    {
+        home.read(CHOICE, 32)
+            .ok()
+            .flatten()
+            .and_then(|(b, _)| Choice::read(&b, stamp))
+    } else {
+        record.choice(None)
+    };
     Ok(State::Interrupted(record, choice))
 }
 
@@ -324,41 +393,14 @@ impl<'a> Store<'a> {
     /// Only on entry under the installer lock. The rename is the commit
     /// point, even a complete temporary is never a substitute for its target.
     fn discard_unpublished(&self) -> Result<()> {
-        for name in [
-            phase::PHASE,
-            crate::home::OWNER,
-            r"config\.owned-by-codex-auto-resume",
-            r"logs\.owned-by-codex-auto-resume",
-            PENDING,
-            CHOICE,
-            TAG,
-            REMOVING,
-            journal::JOURNAL,
-            pick::PICK,
-            pick::PICK_SCRIPT,
-            KEPT,
-            left::SIGN_IN,
-            left::EDITION,
-            "CodexAutoResumeSettings.exe.migrating",
-            "codex-auto-resume.ico.migrating",
-            r"uninstall\install.ps1.migrating",
-        ] {
-            let temp = format!("{name}.writing");
-            let discard = || match self
-                .home
-                .inspect(Path::new(&temp))
-                .map_err(Fault::Unreadable)?
-            {
-                None => Ok(()),
-                Some(Kind::File(_)) => self.home.retire(&temp),
-                _ => Err(Fault::Damaged),
-            };
+        for &name in PUBLICATIONS {
+            let discard = self.home.discard(name);
             if name.ends_with(crate::home::OWNER)
                 || matches!(name, CHOICE | left::SIGN_IN | left::EDITION | KEPT)
             {
-                let _ = discard();
+                let _ = discard;
             } else {
-                discard()?;
+                discard?;
             }
         }
         // A cut between the script copy and the pick publication (or
@@ -415,7 +457,7 @@ impl<'a> Store<'a> {
                 .inspect(Path::new("app"))
                 .map_err(Fault::Unreadable)?,
             Some(Kind::Directory)
-        ) && self.home.read(TAG, 0)?.is_none()
+        ) && leaf(self.home, TAG)?.is_none()
         {
             self.home.write(TAG, &[], false)?;
         }
@@ -431,10 +473,7 @@ impl<'a> Store<'a> {
     }
 
     pub fn removing(&self, mode: Removal) -> Result<()> {
-        if mode == Removal::Keep
-            && let Some((bytes, _)) = self.home.read(REMOVING, 256)?
-        {
-            removal(&bytes)?;
+        if mode == Removal::Keep && leaf(self.home, REMOVING)?.is_some() {
             return Ok(());
         }
         let bytes = if mode == Removal::Keep { KEEP } else { PURGE };

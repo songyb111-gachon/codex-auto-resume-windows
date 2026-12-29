@@ -5,6 +5,15 @@ use car_deploy::output::{
 use car_deploy::plan::{Fact, INSTALL, REMOVE};
 use car_deploy::request::*;
 
+fn ready<'a>(bound: Bound<'a, '_>) -> Result<Asked<'a>, Refusal<'a>> {
+    bound
+        .after_checks(|_| Ok(()))
+        .map_err(|outcome| match outcome {
+            Outcome::Refused(reason) => reason,
+            other => panic!("unexpected failure {other:?}"),
+        })
+}
+
 fn parse<'a>(args: &[&'a str], now: &ObservedHome<'_>) -> Result<Asked<'a>, Refusal<'a>> {
     Request::parse(
         Origin::Script {
@@ -20,6 +29,7 @@ fn parse<'a>(args: &[&'a str], now: &ObservedHome<'_>) -> Result<Asked<'a>, Refu
         now,
         Answers::default(),
     )
+    .and_then(ready)
 }
 
 #[test]
@@ -153,6 +163,7 @@ fn setup<'a>(args: &[&'a str]) -> Result<Asked<'a>, Refusal<'a>> {
         &ObservedHome::default(),
         Answers::default(),
     )
+    .and_then(ready)
 }
 
 #[test]
@@ -261,6 +272,7 @@ fn answers_are_consumed_once() {
         &ObservedHome::default(),
         answers,
     )
+    .and_then(ready)
     .unwrap() else {
         panic!()
     };
@@ -361,6 +373,7 @@ fn retry_uses_the_original_install_and_a_new_answer_wins() {
             ..Default::default()
         },
     )
+    .and_then(ready)
     .unwrap() else {
         panic!()
     };

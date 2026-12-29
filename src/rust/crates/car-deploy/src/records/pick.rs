@@ -2,6 +2,7 @@
 //! counter in a historical pick can never authorize replacing the database.
 use super::wire::*;
 use super::{Fault, Result, Store, legal};
+use car_machine::{json, lax::Decode};
 use std::collections::BTreeSet;
 
 pub const PICK: &str = ".codex-auto-resume-pick.json";
@@ -120,34 +121,64 @@ impl Pick {
         self.installed == installed && !self.stopped
     }
     pub fn read(bytes: &[u8]) -> Result<Self> {
-        let map = parse(bytes, LIMIT)?;
-        if field(&map, "version").is_some() {
-            version(&map)?;
+        let (bytes, members) = input(bytes, LIMIT)?;
+        let mut fields = json::from_slice_bounded(bytes, 5)
+            .map_err(|_| Fault::Damaged)?
+            .into_object()
+            .map_err(|_| Fault::Damaged)?;
+        let count = fields.len();
+        let mut number = |key: &str| {
+            fields
+                .shift_remove(key)
+                .map(|v| {
+                    v.into_int()
+                        .ok()
+                        .and_then(|n| n.as_u64())
+                        .ok_or(Fault::Damaged)
+                })
+                .transpose()
+        };
+        if let Some(v) = number("version")? {
+            version(bytes, v)?;
             return Err(Fault::Damaged);
         }
-        let form = field(&map, "form").map(number).transpose()?;
+        let form = number("form")?;
         if let Some(v @ 7..) = form {
-            return Err(Fault::Newer(v));
+            return Err(newer(bytes, v));
         }
-        let change = field(&map, "change").map(number).transpose()?;
+        // Every accepted pick has a flat object and a list of strings.
+        if count != members {
+            return Err(Fault::Damaged);
+        }
+        let change = number("change")?;
         // beta.4 used unwrapped +1 and did not save the form.
         if form == Some(0)
             || (form.is_some() && change.is_none_or(|n| n > u64::from(u32::MAX)))
             || change.is_some_and(|n| n > 1 << 32)
-            || map.len() != 3 + usize::from(form.is_some()) + usize::from(change.is_some())
+            || fields.len() != 3
         {
             return Err(Fault::Damaged);
         }
-        let before = array(&map, "before")?;
+        let before = fields
+            .shift_remove("before")
+            .and_then(|v| v.into_array().ok())
+            .ok_or(Fault::Damaged)?;
         if before.len() > MAX_KEYS {
             return Err(Fault::Damaged);
         }
         let entries = before
             .iter()
-            .map(|v| Backup::parse(text(v)?))
+            .map(|v| Backup::parse(&String::decode(v).ok_or(Fault::Damaged)?))
             .collect::<Result<_>>()?;
-        let stopped = boolean(field(&map, "stopped").ok_or(Fault::Damaged)?)?;
-        let mut result = Self::new(word(&map, "installed")?, stopped, entries, None)?;
+        let stopped = fields
+            .shift_remove("stopped")
+            .and_then(|v| bool::decode(&v))
+            .ok_or(Fault::Damaged)?;
+        let installed = fields
+            .shift_remove("installed")
+            .and_then(|v| String::decode(&v))
+            .ok_or(Fault::Damaged)?;
+        let mut result = Self::new(&installed, stopped, entries, None)?;
         result.form = form.map(|v| v as u8);
         result.change = change;
         Ok(result)
