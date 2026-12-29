@@ -16,7 +16,9 @@ impl std::io::Read for Panicking {
 #[test]
 fn a_reader_that_panics_answers_what_it_had_read() {
     assert_eq!(
-        super::drained(Panicking(false)).join().ok(),
+        super::drained(Panicking(false))
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .ok(),
         Some(b"ok".to_vec())
     );
 }
@@ -60,6 +62,11 @@ fn a_stand_in_for_gh() {
     let Ok(role) = std::env::var(STAND_IN) else {
         return;
     };
+    if role == "answer" {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        eprint!("  reply  ");
+        return;
+    }
     if role == "gh" {
         let spawn =
             stand_in("started by gh").with_streams(Stream::Null, Stream::Inherit, Stream::Inherit);
@@ -113,4 +120,37 @@ fn what_gh_started_does_not_outlast_its_time_limit() {
     });
     assert_eq!(answer, Err(RunError::Timeout));
     assert!(started.elapsed() < std::time::Duration::from_secs(45));
+}
+
+thread_local! {
+    pub(super) static WAKES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn collect(role: &str, timeout: u64) -> Result<super::Answer, super::RunError> {
+    use car_platform::spawn::{Stream, SystemStarter};
+    let spawn = stand_in(role).with_streams(Stream::Null, Stream::Null, Stream::Piped);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let call = super::Call {
+        argv: stand_in_words(),
+        env: stand_in_env(role),
+        cwd: std::env::temp_dir().to_str().unwrap().to_owned(),
+        stdin: None,
+        timeout,
+        flags: 0,
+    };
+    super::collect(&mut child, &call)
+}
+
+#[test]
+fn report_waits_for_output() {
+    assert_eq!(collect("answer", 6), Ok((0, "reply".into(), String::new())));
+    assert!(WAKES.get() <= 2, "{} wakes", WAKES.get());
+}
+
+#[test]
+fn report_timeout() {
+    let start = std::time::Instant::now();
+    assert_eq!(collect("held", 1), Err(super::RunError::Timeout));
+    assert!((1.0..5.0).contains(&start.elapsed().as_secs_f64()));
+    assert!(WAKES.get() <= 1, "{} wakes", WAKES.get());
 }

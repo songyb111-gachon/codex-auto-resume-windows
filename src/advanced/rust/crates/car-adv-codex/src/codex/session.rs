@@ -178,19 +178,58 @@ fn read(
     }
 }
 
-/// Wait up to `seconds` for the process to end: whether it did.
-fn wait(process: &mut Child, seconds: f64) -> bool {
-    let until = Instant::now() + Duration::from_secs_f64(seconds);
-    loop {
-        match process.try_wait() {
-            Ok(Some(_)) => return true,
-            Ok(None) => {}
-            Err(_) => return false,
+/// One monotonic budget for a child and any pipes that must finish before it.
+#[derive(Clone, Copy)]
+pub struct Deadline(Instant);
+
+impl Deadline {
+    pub fn after(limit: Duration) -> Self {
+        Self(Instant::now() + limit)
+    }
+
+    pub fn receive<T>(self, reader: &Receiver<T>) -> Result<T, RecvTimeoutError> {
+        #[cfg(test)]
+        shutdown::WAKES.set(shutdown::WAKES.get() + 1);
+        reader.recv_timeout(self.0.saturating_duration_since(Instant::now()))
+    }
+
+    pub fn wait(self, child: &mut Child) -> std::io::Result<Option<std::process::ExitStatus>> {
+        self.wait_with(Instant::now, |limit| {
+            #[cfg(test)]
+            if !limit.is_zero() {
+                shutdown::WAKES.set(shutdown::WAKES.get() + 1);
+            }
+            child.wait_timeout(limit)
+        })
+    }
+
+    fn wait_with<T>(
+        self,
+        now: impl Fn() -> Instant,
+        mut wait: impl FnMut(Duration) -> std::io::Result<Option<T>>,
+    ) -> std::io::Result<Option<T>> {
+        loop {
+            // The platform takes whole milliseconds and reserves the largest for infinity.
+            let left = self.0.saturating_duration_since(now());
+            let millis = left
+                .as_nanos()
+                .div_ceil(1_000_000)
+                .min(u128::from(u32::MAX - 1));
+            let status = wait(Duration::from_millis(millis as u64))?;
+            if status.is_some() || left.is_zero() {
+                return Ok(status);
+            }
+            // A timer may return early. At the boundary check once with zero time left.
         }
-        if Instant::now() >= until {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn stop(process: &mut Child) {
+    let wait =
+        |child: &mut Child| Deadline::after(Duration::from_secs_f64(EXIT_SECONDS)).wait(child);
+    if !matches!(wait(process), Ok(Some(_))) {
+        let _ = process.kill();
+        let _ = wait(process);
     }
 }
 
@@ -229,7 +268,7 @@ pub struct Session {
     counts: Arc<Mutex<Counts>>,
     subscribed: Vec<Value>,
     recovery: bool,
-    reader: Option<std::thread::JoinHandle<()>>,
+    reader: Option<Receiver<()>>,
     own: Option<(Value, Value)>,
 }
 
@@ -303,9 +342,12 @@ impl Session {
                 Arc::clone(&self.events),
                 Arc::clone(&self.counts),
             );
-            self.reader = Some(car_machine::stack::spawn_deep(move || {
-                reading(stdout, input, send, events, counts)
-            }));
+            let (done, finished) = sync_channel(1);
+            car_machine::stack::spawn_deep(move || {
+                reading(stdout, input, send, events, counts);
+                let _ = done.send(());
+            });
+            self.reader = Some(finished);
         }
         Ok(())
     }
@@ -437,18 +479,9 @@ impl Session {
         );
         let reader = self.reader.take();
         car_adv_machine::outside_the_gil(move || {
-            if !wait(&mut process, EXIT_SECONDS) {
-                let _ = process.kill(); // only our own one-turn helper
-                wait(&mut process, EXIT_SECONDS);
-            }
+            stop(&mut process);
             if let Some(reader) = reader {
-                let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
-                while !reader.is_finished() && Instant::now() < until {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                if reader.is_finished() {
-                    let _ = reader.join();
-                }
+                let _ = Deadline::after(Duration::from_secs_f64(JOIN_SECONDS)).receive(&reader);
             }
         });
         if let Some(mark) = self.own.take() {
@@ -605,91 +638,7 @@ mod reader_ended_tests {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    #[test]
-    fn recovery_refuses_host_and_workspace_profile_before_writing_a_request() {
-        let home =
-            std::env::temp_dir().join(format!("car-v0629-agentwin-guard-{}", std::process::id()));
-        let id = "0a1b2c3d-0001-7000-8000-00000000000a";
-        let sessions = home.join("sessions");
-        std::fs::create_dir_all(&sessions).unwrap();
-        let path = sessions.join(format!("rollout-{id}.jsonl"));
-        let db = rusqlite::Connection::open(home.join("state_5.sqlite")).unwrap();
-        db.execute_batch("CREATE TABLE threads (id TEXT, rollout_path TEXT, source TEXT, thread_source TEXT, archived INTEGER, history_mode TEXT)").unwrap();
-        db.execute(
-            "INSERT INTO threads VALUES (?,?,'vscode','user',0,'paginated')",
-            [id, path.to_str().unwrap()],
-        )
-        .unwrap();
-        drop(db);
-        let backend = Backend::new(
-            Arc::new(car_codex::system::Platform::new()),
-            home.to_str().unwrap(),
-            r"C:\no-such-folder\codex.exe",
-            false,
-            "0.6.29",
-        );
-        let mut session = Session::new(backend, None, Some("headless_run"), Vec::new())
-            .unwrap()
-            .for_recovery();
-        // A picture's line, longer than any this product reads, keeps no conversation back.
-        let picture = "A".repeat(car_codex::values::MAX_ITEM_BYTES + 9);
-        for (origin, profile, refused) in [
-            ("vscode_agent_host", ":workspace", true),
-            ("Codex Desktop", "vscode-workspace-network", true),
-            ("Codex Desktop", ":workspace", false),
-            ("codex_vscode", ":workspace", false),
-        ] {
-            let raw = format!(
-                r#"{{"type":"session_meta","payload":{{"originator":"{origin}","id":"{id}"}}}}
-{{"type":"turn_context","payload":{{"active_permission_profile":{{"id":"{profile}"}}}}}}
-{{"type":"response_item","payload":{{"image":"{picture}"}}}}
-"#
-            );
-            std::fs::write(&path, raw).unwrap();
-            let mut params = Map::new();
-            params.insert("threadId".into(), Value::from(id));
-            let result = session.submit("thread/resume", Some(Value::Object(params)));
-            // A permitted request reaches the missing pipe. Neither case starts a process.
-            assert_eq!(
-                result,
-                Err(if refused {
-                    SessionError::Refused
-                } else {
-                    SessionError::Adapter("protocol_unavailable")
-                })
-            );
-        }
-        std::fs::remove_file(path).unwrap();
-        std::fs::remove_file(home.join("state_5.sqlite")).unwrap();
-        std::fs::remove_dir(sessions).unwrap();
-        std::fs::remove_dir(home).unwrap();
-    }
-
-    /// A pipe whose read panics, as a reader's own bug would.
-    struct Panicking;
-
-    impl std::io::Read for Panicking {
-        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
-            panic!("a reader's bug")
-        }
-    }
-
-    #[test]
-    fn a_reader_that_panics_ends_as_a_closed_stream() {
-        let (send, answers) = sync_channel(RESPONSES);
-        reading(
-            Panicking,
-            Arc::new(Mutex::new(None)),
-            send,
-            Arc::default(),
-            Arc::default(),
-        );
-        assert!(matches!(
-            answers.recv_timeout(Duration::from_secs(1)),
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
-        ));
-    }
-}
+#[cfg(test)]
+mod shutdown;

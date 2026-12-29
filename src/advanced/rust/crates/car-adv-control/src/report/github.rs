@@ -244,13 +244,15 @@ fn runner_words(argv: &[String]) -> String {
 }
 
 /// A pipe of gh's, read to its end by a thread of its own (`communicate`'s reader threads).
-fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::sync::mpsc::Receiver<Vec<u8>> {
+    let (send, bytes_read) = std::sync::mpsc::sync_channel(1);
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
         // D15: a panic ends the reader with what it had read
         let _ = car_machine::caught::catch(|| stream.read_to_end(&mut bytes));
-        bytes
-    })
+        let _ = send.send(bytes);
+    });
+    bytes_read
 }
 
 /// gh's input written whole and closed by a thread of its own, never waited for: one that gh does not read holds
@@ -264,12 +266,11 @@ fn fed(mut pipe: impl std::io::Write + Send + 'static, bytes: Vec<u8>) {
 
 impl Runner for ProcessRunner {
     /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
-    /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
+    /// the outputs received with the time left, then the exit waited for with what is left of it - so a gh that exited
     /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, the exit
     /// reaped, then GhTimeout - what is left of the output is not waited for (the tag does, with no limit). A thread of
     /// its own writes the input whole and closes it: a gh that does not read it is held to the same limit, and ends it.
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
-        use std::time::{Duration, Instant};
         // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the maintainer's
         // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
         // and first word, and answered as a gh that could not be started.
@@ -302,56 +303,52 @@ impl Runner for ProcessRunner {
             let _ = child.wait();
             return Err(RunError::Failed("OSError"));
         }
-        let deadline = Instant::now() + Duration::from_secs(call.timeout);
-        let readers: Vec<_> = [
-            child.stdout.take().map(drained),
-            child.stderr.take().map(drained),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if let Some(pipe) = child.stdin.take() {
-            fed(pipe, call.stdin.clone().unwrap_or_default());
-        }
-        let settled = (|| {
-            for reader in &readers {
-                while !reader.is_finished() {
-                    if Instant::now() >= deadline {
-                        return Ok(None);
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-            }
-            loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => return Ok(Some(status)),
-                    Ok(None) if Instant::now() < deadline => {
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    Ok(None) => return Ok(None),
-                    Err(_) => return Err(RunError::Failed("OSError")),
-                }
-            }
-        })()?;
-        let mut outputs = readers
-            .into_iter()
-            .map(|reader| reader.join().unwrap_or_default());
-        let Some(status) = settled else {
-            // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(RunError::Timeout);
-        };
-        let decode = |bytes: Vec<u8>| strip(&String::from_utf8_lossy(&bytes)).to_owned();
-        let out = decode(outputs.next().unwrap_or_default());
-        let err = decode(outputs.next().unwrap_or_default());
-        // `returncode`: Windows' exit code as the unsigned number it is (GetExitCodeProcess's DWORD).
-        Ok((
-            status.code().map_or(-1, |code| i64::from(code as u32)),
-            out,
-            err,
-        ))
+        collect(&mut child, call)
     }
+}
+
+fn collect(child: &mut Child, call: &Call) -> Result<Answer, RunError> {
+    use car_adv_codex::codex::session::Deadline;
+    use std::sync::mpsc::RecvTimeoutError;
+    let deadline = Deadline::after(std::time::Duration::from_secs(call.timeout));
+    let readers = [
+        child.stdout.take().map(drained),
+        child.stderr.take().map(drained),
+    ];
+    if let Some(pipe) = child.stdin.take() {
+        fed(pipe, call.stdin.clone().unwrap_or_default());
+    }
+    let mut outputs = [Vec::new(), Vec::new()];
+    let settled = 'wait: {
+        for (output, reader) in outputs.iter_mut().zip(readers.into_iter().flatten()) {
+            #[cfg(test)]
+            tests::WAKES.set(tests::WAKES.get() + 1);
+            match deadline.receive(&reader) {
+                Ok(bytes) => *output = bytes,
+                Err(RecvTimeoutError::Disconnected) => {}
+                Err(RecvTimeoutError::Timeout) => break 'wait None,
+            }
+        }
+        #[cfg(test)]
+        tests::WAKES.set(tests::WAKES.get() + 1);
+        deadline
+            .wait(child)
+            .map_err(|_| RunError::Failed("OSError"))?
+    };
+    let Some(status) = settled else {
+        // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(RunError::Timeout);
+    };
+    let decode = |bytes: Vec<u8>| strip(&String::from_utf8_lossy(&bytes)).to_owned();
+    let [out, err] = outputs;
+    // `returncode`: Windows' exit code as the unsigned number it is (GetExitCodeProcess's DWORD).
+    Ok((
+        status.code().map_or(-1, |code| i64::from(code as u32)),
+        decode(out),
+        decode(err),
+    ))
 }
 
 // ------------------------------------------------------------------------------ asking
