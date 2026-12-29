@@ -7,6 +7,9 @@ fn check(input: &str, expected: &str) {
     let compact = Options::wire().separators(",", ":");
     assert_eq!(to_string(&answer, &compact).unwrap(), expected, "{input}");
     let typed = UsageAnswer::try_from(&answer).unwrap();
+    let mut storage = Value::Null;
+    let direct = car_codex::usage::usage_answer(&from_str(input).unwrap(), &mut storage).unwrap();
+    assert_eq!(to_string(direct.as_value(), &compact).unwrap(), expected);
     assert_eq!(to_string(typed.as_value(), &compact).unwrap(), expected);
     let projected = typed
         .windows()
