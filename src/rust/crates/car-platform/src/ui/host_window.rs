@@ -15,13 +15,7 @@ use windows::{
 
 /// The UI owns the STA. The sole blocking event reader works in the MTA.
 pub fn in_mta<R>(run: impl FnOnce() -> R) -> Drawn<R> {
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-    // SAFETY: called on the reader thread. Apartment pairs the successful
-    // entry with CoUninitialize even on unwind, on that same thread.
-    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
-        .ok()
-        .step("CoInitializeEx")?;
-    let _apartment = Apartment(std::marker::PhantomData);
+    let _apartment = Apartment::mta().step("CoInitializeEx")?;
     Ok(run())
 }
 

@@ -1,12 +1,11 @@
-//! The host side of ABI 1. Keep the module loaded for process life. The watcher
-//! and outstanding action workers may still be executing in it at shutdown.
+//! The host side of ABI 1.
 use std::{env, os::windows::ffi::OsStrExt};
 
 use windows::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
     SetDefaultDllDirectories,
 };
-use windows::core::{PCSTR, PCWSTR};
+use windows::core::{Owned, PCWSTR, s};
 
 pub const DLL: &str = "car_core.dll";
 pub const ABI: i32 = 1;
@@ -33,6 +32,14 @@ fn companion(
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
     )
 }
+fn publish<T, R>(library: T, resolve: impl FnOnce(&T) -> Result<R, String>) -> Result<R, String> {
+    let core = resolve(&library)?;
+    // Workers may still execute these exports at shutdown. Only a fully
+    // resolved core keeps its library reference for the process lifetime.
+    std::mem::forget(library);
+    Ok(core)
+}
+
 impl Core {
     pub fn load() -> Result<Self, String> {
         // SAFETY: restrict subsequent loads before resolving any host import.
@@ -43,31 +50,35 @@ impl Core {
             return Err("no such file".into());
         }
         let wide: Vec<_> = file.as_os_str().encode_wide().chain(Some(0)).collect();
-        // SAFETY: terminated absolute path to our own companion. Only its
-        // directory and System32 can supply imports. No FreeLibrary on success.
-        let module = unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None, flags) }
-            .map_err(|e| format!("LoadLibraryExW error {}", e.code().0 & 0xffff))?;
-        macro_rules! export {
-            ($name:literal, $ty:ty) => {{
-                // SAFETY: the six fixed NUL-terminated names and exact function
-                // signatures of car-host's export_core!. No address escapes.
-                unsafe {
-                    let address = GetProcAddress(module, PCSTR(concat!($name, "\0").as_ptr()))
-                        .ok_or(concat!("missing ", $name))?;
-                    std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(address)
-                }
-            }};
+        // SAFETY: terminated absolute path to our own companion. Its new
+        // loader reference belongs exclusively to this guard.
+        let module = unsafe {
+            LoadLibraryExW(PCWSTR(wide.as_ptr()), None, flags).map(|module| Owned::new(module))
         }
-        Ok(Self {
-            start: export!("car_start", Request),
-            stop: export!("car_stop", unsafe extern "C" fn() -> i32),
-            bridge: export!("car_bridge", Request),
-            next: export!(
-                "car_next_event",
-                unsafe extern "C" fn(u32, *mut usize) -> *mut u8
-            ),
-            post: export!("car_post_action", Request),
-            free: export!("car_free", Release),
+        .map_err(|e| format!("LoadLibraryExW error {}", e.code().0 & 0xffff))?;
+        publish(module, |module| {
+            macro_rules! export {
+                ($name:literal, $ty:ty) => {{
+                    // SAFETY: the six fixed NUL-terminated names and exact function
+                    // signatures of car-host's export_core!. No address escapes.
+                    unsafe {
+                        let address = GetProcAddress(**module, s!($name))
+                            .ok_or(concat!("missing ", $name))?;
+                        std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(address)
+                    }
+                }};
+            }
+            Ok(Self {
+                start: export!("car_start", Request),
+                stop: export!("car_stop", unsafe extern "C" fn() -> i32),
+                bridge: export!("car_bridge", Request),
+                next: export!(
+                    "car_next_event",
+                    unsafe extern "C" fn(u32, *mut usize) -> *mut u8
+                ),
+                post: export!("car_post_action", Request),
+                free: export!("car_free", Release),
+            })
         })
     }
     fn take(&self, call: impl FnOnce(*mut usize) -> *mut u8) -> Option<String> {
@@ -179,3 +190,6 @@ fn ledger_core_companion_is_absolute_and_searches_only_beside_it_and_system32() 
     assert_eq!(path, exe.parent().unwrap().join("car_core.dll"));
     assert_eq!(flags.0, 0x100 | 0x800);
 }
+
+#[path = "guards.rs"]
+mod guards;

@@ -2,15 +2,15 @@
 //! its STA and the window. No persistent taskbar or registration changes.
 use super::{Colour, Drawn, Pixels, access::Access, frame::Room, window::Window};
 use std::rc::Rc;
-use windows::Win32::Foundation::POINT;
+
 use windows::Win32::Graphics::Gdi::{
     COLOR_BTNFACE, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW,
     COLOR_WINDOWFRAME, COLOR_WINDOWTEXT, GetSysColor,
 };
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, MB_ICONERROR, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION,
-    SystemParametersInfoW, WM_DESTROY, WM_GETOBJECT,
+    MB_ICONERROR, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    WM_DESTROY, WM_GETOBJECT,
 };
 use windows::core::{BOOL, HSTRING};
 
@@ -42,9 +42,7 @@ pub fn pointer() -> Pixels {
     if let Some(look) = super::elsewhere::look() {
         return Pixels::new(look.pointer.0, look.pointer.1, 1, 1);
     }
-    let mut point = POINT::default();
-    // SAFETY: stack storage for one screen coordinate.
-    let _ = unsafe { GetCursorPos(&mut point) };
+    let point = crate::win::window::cursor().unwrap_or_else(|point| point);
     Pixels::new(point.x, point.y, 1, 1)
 }
 

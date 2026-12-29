@@ -1,11 +1,11 @@
 //! Explorer's menu is used only when the drawn menu could not open.
 use super::*;
 use crate::ui::popup::Entry;
-use windows::Win32::{
-    Foundation::FreeLibrary,
-    System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
+use crate::win::window as desktop;
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
-use windows::core::PCSTR;
+use windows::core::{Owned, PCSTR};
 
 /// A modal fallback owns a separate, hidden window on its tracking
 /// thread. The host can cancel it without waiting for that thread.
@@ -61,24 +61,15 @@ impl Tracking {
             }
         }
         let _active = Active(self);
-        // SAFETY: the tracking thread keeps owner alive. Only return focus
-        // if this menu still owns it and the host has not cancelled it.
-        let previous = unsafe {
-            let front = GetForegroundWindow();
-            let _ = SetForegroundWindow(owner.window);
-            front
-        };
+        let previous = desktop::foreground();
+        desktop::activate(owner.window);
         let id = crate::ui::popup::native_row(owner.window, items, at, rtl);
         if restore && !self.0.lock().ok()?.cancelled {
-            // SAFETY: Windows validates the previous foreground window.
-            unsafe {
-                let mut pid = 0;
-                GetWindowThreadProcessId(previous, Some(&mut pid));
-                let now = GetForegroundWindow();
-                self.leave(now != owner.window && now != previous);
-                if now == owner.window && pid == std::process::id() {
-                    let _ = SetForegroundWindow(previous);
-                }
+            let (_, pid) = desktop::thread_process(previous);
+            let now = desktop::foreground();
+            self.leave(now != owner.window && now != previous);
+            if now == owner.window && pid == std::process::id() {
+                desktop::activate(previous);
             }
         }
         id
@@ -102,9 +93,10 @@ impl Tray {
             else {
                 return false;
             };
-            let ok = match (
-                GetProcAddress(lib, PCSTR(135usize as *const u8)),
-                GetProcAddress(lib, PCSTR(136usize as *const u8)),
+            let lib = Owned::new(lib);
+            match (
+                GetProcAddress(*lib, PCSTR(135usize as *const u8)),
+                GetProcAddress(*lib, PCSTR(136usize as *const u8)),
             ) {
                 (Some(mode), Some(flush)) => {
                     let set_mode: SetMode = std::mem::transmute(mode);
@@ -114,9 +106,7 @@ impl Tray {
                     true
                 }
                 _ => false,
-            };
-            let _ = FreeLibrary(lib);
-            ok
+            }
         }
     }
 }

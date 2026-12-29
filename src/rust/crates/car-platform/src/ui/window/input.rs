@@ -121,8 +121,7 @@ impl Inner {
             }
             WM_UPDATEUISTATE => {
                 let result = default(window, message, w, l);
-                // SAFETY: WM_QUERYUISTATE carries no pointers.
-                let state = unsafe { SendMessageW(window, WM_QUERYUISTATE, None, None) };
+                let state = send(window, Query::Cues);
                 self.sessions.notify(super::modal::Signal::Cues(
                     state.0 & UISF_HIDEACCEL as isize == 0,
                 ));
@@ -232,16 +231,14 @@ fn set_cursor(name: PCWSTR) {
 /// Windows asks for a cursor only as the pointer moves: what is under it now, where that is one of this thread's own
 /// windows, is asked as for a move. So a wait that ended leaves no hourglass over a pointer that rests.
 pub(super) fn cursor_again(window: HWND) {
-    let mut at = POINT::default();
-    let mut process = 0;
-    // SAFETY: questions into values of this frame, and two messages to a window of this very thread.
+    let Ok(at) = crate::win::window::cursor() else {
+        return;
+    };
+    // SAFETY: Windows validates both handles. Only ask our own thread.
     unsafe {
-        if GetCursorPos(&mut at).is_err() {
-            return;
-        }
         let under = WindowFromPoint(at);
         if under != window && !IsChild(window, under).as_bool() {
-            let thread = GetWindowThreadProcessId(under, Some(&mut process));
+            let (thread, _) = crate::win::window::thread_process(under);
             if thread != GetCurrentThreadId() {
                 return;
             }
@@ -253,17 +250,25 @@ pub(super) fn cursor_again(window: HWND) {
 /// Asks `under` for the pointer's look at `at`, as a move there does.
 pub(super) fn ask_again(under: HWND, at: POINT) {
     let place = LPARAM(((at.y & 0xFFFF) << 16 | at.x & 0xFFFF) as isize);
-    // SAFETY: two messages to a window of this very thread.
-    unsafe {
-        let over = SendMessageW(under, WM_NCHITTEST, None, Some(place)).0 & 0xFFFF;
-        let told = LPARAM((WM_MOUSEMOVE as isize) << 16 | over);
-        SendMessageW(
-            under,
-            WM_SETCURSOR,
-            Some(WPARAM(under.0 as usize)),
-            Some(told),
-        );
-    }
+    let over = send(under, Query::Hit(place)).0 & 0xFFFF;
+    let told = LPARAM((WM_MOUSEMOVE as isize) << 16 | over);
+    send(under, Query::Cursor(told));
+}
+
+enum Query {
+    Cues,
+    Hit(LPARAM),
+    Cursor(LPARAM),
+}
+
+fn send(window: HWND, query: Query) -> LRESULT {
+    let (message, w, l) = match query {
+        Query::Cues => (WM_QUERYUISTATE, None, None),
+        Query::Hit(place) => (WM_NCHITTEST, None, Some(place)),
+        Query::Cursor(hit) => (WM_SETCURSOR, Some(WPARAM(window.0 as usize)), Some(hit)),
+    };
+    // SAFETY: these three messages carry only values on the window's thread.
+    unsafe { SendMessageW(window, message, w, l) }
 }
 
 fn held() -> Held {

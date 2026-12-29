@@ -13,38 +13,22 @@
 //! None when it could not be asked, which the engine takes as not asked at all.
 
 use windows::Win32::Networking::NetworkListManager::{INetworkListManager, NetworkListManager};
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance,
-    CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, CoCreateInstance};
 
 pub const IPV4_INTERNET: i32 = 0x40;
 pub const IPV6_INTERNET: i32 = 0x400;
-/// COM is up on this thread in another mode (`RPC_E_CHANGED_MODE`).
-const RPC_E_CHANGED_MODE: i32 = -2147417850;
-
 /// NLM_CONNECTIVITY's flags as Windows reports them now, or None.
 pub fn connectivity() -> Option<i32> {
-    // SAFETY: COM initialisation of this thread, undone at the end only where this call did it, after the interface
-    // (the Network List Manager's typed class and interface, called while live) is dropped.
+    let _apartment = crate::win::Apartment::for_connectivity()?;
+    // SAFETY: the typed manager lives inside this apartment's scope.
     unsafe {
-        let code = CoInitializeEx(None, COINIT_MULTITHREADED).0;
-        if code != 0 && code != 1 && code != RPC_E_CHANGED_MODE {
-            return None;
-        }
-        let answer = (|| {
-            let manager: INetworkListManager = CoCreateInstance(
-                &NetworkListManager,
-                None,
-                CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
-            )
-            .ok()?;
-            manager.GetConnectivity().ok().map(|flags| flags.0)
-        })();
-        if code == 0 || code == 1 {
-            CoUninitialize();
-        }
-        answer
+        let manager: INetworkListManager = CoCreateInstance(
+            &NetworkListManager,
+            None,
+            CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
+        )
+        .ok()?;
+        manager.GetConnectivity().ok().map(|flags| flags.0)
     }
 }
 
