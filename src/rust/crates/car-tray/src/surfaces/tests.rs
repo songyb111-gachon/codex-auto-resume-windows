@@ -509,3 +509,29 @@ fn tray_popup_command_reuses_the_click_target_without_toggling_or_posting() {
     h.act(6);
     assert!(events.borrow().is_empty() && rx.try_recv().is_err());
 }
+
+#[test]
+fn review_retained_attention_tracks_visibility() {
+    let (mut h, _rx) = host();
+    h.views.popup = None;
+    h.snapshot(&decode(r#"{"enabled":true}"#), &decode(r#"{"read":true,"attention":true,"view":{"title":"Example","dashboard_text":"Open"},"menus":[]}"#));
+    h.icon.as_mut().unwrap().ready_frames();
+    h.icon.as_ref().unwrap().check_light("monitoring");
+    for (visible, light) in [(true, "attention"), (false, "monitoring")] {
+        h.icon
+            .as_ref()
+            .unwrap()
+            .tray
+            .messages
+            .borrow_mut()
+            .push_back(Message::Callback {
+                note: 0x400,
+                point: (0, 0),
+            });
+        h.tick();
+        assert_eq!(h.views.attention(), visible);
+        let icon = h.icon.as_mut().unwrap();
+        icon.next_second(h.views.attention());
+        icon.check_light(light);
+    }
+}

@@ -41,6 +41,7 @@ pub mod presence {
 #[derive(Default)]
 pub struct Tray {
     pub missing: Cell<bool>,
+    pub painted_at: Cell<Option<f64>>,
     pub calls: RefCell<Vec<Change>>,
     pub system_tip: Cell<bool>,
     pub refuse: Cell<bool>,
@@ -72,6 +73,9 @@ impl Tray {
         !self.refuse.take()
     }
     pub fn replace(&mut self, _: Option<Image>, change: Change, text: &str, system: bool) -> bool {
+        if let Some(at) = self.painted_at.take() {
+            crate::icon::time::WALL.set(Some(at));
+        }
         self.notify(change, text, system)
     }
     pub fn take(&self) -> VecDeque<Message> {

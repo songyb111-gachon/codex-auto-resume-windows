@@ -318,6 +318,7 @@ impl Model {
             Some(format!("tray popup {kind} failed ({reason})"))
         }
     }
+    #[cfg(test)]
     pub fn overlay(&self, day: Option<&str>, aside: Option<&str>) -> Option<PopupView> {
         self.overlay_at(day, aside, crate::icon::now())
     }

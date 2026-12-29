@@ -3,7 +3,7 @@ use super::*;
 impl Icon {
     // Frame and hover timers have their own cadence. A refused shell
     // operation and a live countdown retain the old second boundaries.
-    pub(super) fn delay(&self, at: Instant) -> Duration {
+    pub(super) fn delay(&self, at: Instant, wall: f64) -> Duration {
         let slow = Duration::from_secs(30);
         let second = Duration::from_secs(1);
         if self.retry_delete || (self.enabled() && !self.registered) {
@@ -18,7 +18,7 @@ impl Icon {
             && !self.unseen()
             && !words::flag(snapshot, "unavailable")
             && text(snapshot, "all_wait").is_empty()
-            && crate::wire::number(get(snapshot, "next_at")).is_some_and(|end| end > now())
+            && crate::wire::number(get(snapshot, "next_at")).is_some_and(|end| end > wall)
         {
             return second;
         }

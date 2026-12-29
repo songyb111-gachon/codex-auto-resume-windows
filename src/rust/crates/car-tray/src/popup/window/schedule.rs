@@ -3,14 +3,11 @@ use super::*;
 // The same one-second samples as before. Only the next sample that can
 // change a label needs a new view. A task reaches zero after its last
 // displayed second, even when its pattern contains no clock.
-pub(super) fn next_change(view: &PopupView, now: f64, sample: Duration, at: Duration) -> Duration {
-    let mut next = Duration::MAX;
+pub(super) fn next_change(view: &PopupView, now: f64) -> f64 {
+    let mut next = f64::INFINITY;
     let mut due = |end: f64, counts: bool| {
         if end > now {
-            let after = if counts { 0. } else { end - now };
-            let first = sample.saturating_sub(at).as_secs_f64();
-            let skip = (after - first).ceil() as u64;
-            next = next.min(sample.saturating_add(Duration::from_secs(skip)));
+            next = next.min(if counts { now } else { end });
         }
     };
     let timestamp = |key: &str| view.as_map().get(key).and_then(number);
@@ -33,6 +30,14 @@ pub(super) fn next_change(view: &PopupView, now: f64, sample: Duration, at: Dura
 }
 
 impl Window {
+    // Late frames move the next sample. Round only when choosing the
+    // wait so a later sample still sees the original wall deadline.
+    pub(super) fn change_sample(&self) -> Duration {
+        let (at, wall) = self.sampled;
+        let first = self.check.saturating_sub(at).as_secs_f64();
+        let skip = (self.change - wall - first).ceil().clamp(0., 29.) as u64;
+        self.check + Duration::from_secs(skip)
+    }
     fn seasonal(&self) -> bool {
         self.display.surface.as_ref().is_some_and(|s| {
             let theme = s.canvas.skin.theme();
@@ -43,8 +48,10 @@ impl Window {
     // monotonic clock stands still. Neither needs text measurement by itself.
     pub(super) fn changed(&self, now: Duration, icon: &Icon) -> bool {
         let (at, wall) = self.sampled;
-        now >= self.change
-            || (icon::now() - wall - now.saturating_sub(at).as_secs_f64()).abs() > 0.5
+        let current = icon::now();
+        current >= self.change
+            || current < wall
+            || (current - wall - now.saturating_sub(at).as_secs_f64()).abs() > 0.5
             || (self.seasonal() && icon::day() != self.day)
             || icon.rect().or(self.anchor) != self.anchor
     }
@@ -67,11 +74,11 @@ impl Window {
             .aside_on
             .then(|| text(&self.c.catalog, "status.aside"))
             .filter(|x| !x.is_empty());
-        let Some(view) = self.model.overlay(day, aside) else {
+        let Some(view) = self.model.overlay_at(day, aside, now) else {
             return Ok(());
         };
         self.sampled = (clock.now(), now);
-        self.change = next_change(&view, now, self.check, clock.now());
+        self.change = next_change(&view, now);
         let light = view.light().and_then(|s| s.as_str()).unwrap_or_default();
         if self.light != light {
             self.since = clock.now();

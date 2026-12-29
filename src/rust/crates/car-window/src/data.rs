@@ -289,8 +289,9 @@ impl Data {
             self.latest_status = Some(r);
             self.statuses += 1;
         }
-        // Each editor status has its own place in the answer order.
-        if !self.loading.insert(r) && r != Read::Status {
+        // Independent fallback reads can outlive their batch's Compatibility reply.
+        let repeat = matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host);
+        if !self.loading.insert(r) && !repeat {
             return;
         }
         if matches!(r, Read::Describe | Read::Settings) {
