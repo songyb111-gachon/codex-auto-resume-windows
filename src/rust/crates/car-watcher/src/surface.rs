@@ -96,19 +96,19 @@ pub(crate) use read::{Acted, tick_view, unavailable};
 pub fn icon_answers(control: &Control, snapshot: &mut Map) {
     let marks = snapshot
         .get("failures")
-        .filter(|found| car_machine::pyval::truthy(found))
-        .cloned();
-    let (failed, unconfirmed) = match &marks {
+        .filter(|found| car_machine::pyval::truthy(found));
+    let (failed, unconfirmed) = match marks {
         Some(Value::Object(marks)) => (
             control.failure_unseen(Some(marks)) == Ok(true),
             control.unconfirmed_unseen(Some(marks)) == Ok(true),
         ),
         _ => (false, false),
     };
+    let action = control.read_power_action();
     snapshot.insert("failure_unseen".into(), Value::Bool(failed));
     snapshot.insert("unconfirmed_unseen".into(), Value::Bool(unconfirmed));
     use car_policy::settings::poweraction::{READ_OK, READ_UNREADABLE};
-    let power = match control.read_power_action() {
+    let power = match action {
         Ok((why, doc)) if why == READ_OK => Some(doc),
         Ok((why, _)) if why != READ_UNREADABLE => None,
         _ => {
@@ -198,7 +198,7 @@ pub fn tray_view(
 ) -> Option<Value> {
     let mut shared = turn(popup)?;
     shared.read(control, now);
-    Some(shared.draw(snapshot, now))
+    Some(shared.draw(snapshot.clone(), now))
 }
 
 fn turn(popup: &Popup) -> Option<MutexGuard<'_, Shared>> {
@@ -225,9 +225,9 @@ pub(crate) fn refresh_words(
     };
     popup.adopt(&catalog);
     events.queue_strings(&catalog);
-    if let Some(last) = popup.snapshot.clone() {
+    if popup.snapshot.is_some() {
         let field = Value::Object(popup.field(crate::clock::wall()).map);
-        events.queue_snapshot(Value::Object(last), field);
+        events.queue_retained(&popup, field);
     }
 }
 
@@ -242,9 +242,9 @@ pub struct Field {
 }
 
 impl Shared {
-    fn draw(&mut self, snapshot: &Map, now: f64) -> Value {
+    fn draw(&mut self, snapshot: Map, now: f64) -> Value {
         let field = self.field(now);
-        self.snapshot = Some(snapshot.clone());
+        self.snapshot = Some(snapshot);
         Value::Object(field.map)
     }
 
@@ -278,7 +278,7 @@ impl Shared {
     pub fn field(&mut self, now: f64) -> Field {
         let clock = car_platform::localclock::Crt;
         let ctx = Ctx {
-            current: &self.language.clone(),
+            current: &self.language,
             clock: &clock,
         };
         let mut view = match self.model.view(&ctx, &Value::Float(now)) {

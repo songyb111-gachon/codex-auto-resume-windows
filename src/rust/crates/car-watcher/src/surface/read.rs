@@ -157,63 +157,72 @@ pub(crate) fn unavailable(popup: &Popup, events: &crate::events::Events, before:
     shared.read = true;
     shared.model.read_failed = true;
     let snapshot = Map::from([("unavailable".into(), true.into())]);
-    let field = shared.draw(&snapshot, crate::clock::wall());
-    events.queue_snapshot(Value::Object(snapshot), field);
+    let field = shared.draw(snapshot, crate::clock::wall());
+    events.queue_retained(&shared, field);
 }
 
 impl Shared {
-    /// A click can change the pending set and its earliest deadline as well as the switch.
-    pub(crate) fn sync_counts(&self, snapshot: &mut Map) {
-        if self.model.read_failed {
-            return;
-        }
-        snapshot.shift_remove("unavailable");
-        if let Some(Value::Object(status)) = &self.model.status
-            && let Some(on @ Value::Bool(_)) = status.get("enabled")
-        {
-            snapshot.insert("enabled".into(), on.clone());
-        }
-        let Some(rows) = &self.model.rows else { return };
-        let (mut waiting, mut held, mut unmatched) = (0usize, 0usize, 0usize);
-        let mut next = Value::Null;
-        for row in rows {
-            if !model::is_waiting(row).unwrap_or(false) {
-                continue;
-            }
-            waiting += 1;
-            let Value::Object(row) = row else { continue };
-            if row.get("hold").is_some_and(|v| !matches!(v, Value::Null)) {
-                held += 1;
-                continue;
-            }
-            if row.get("thread_enabled") != Some(&Value::Bool(false))
-                && matches!(row.get("overlays"), Some(Value::Array(tags)) if tags.contains(&"app_server_unmatched".into()))
-            {
-                unmatched += 1;
-            }
-            if let Some(due) = row.get("eligible_at")
-                && car_machine::pyval::truthy(due)
-                && (matches!(next, Value::Null)
-                    || car_machine::pyval::less(due, &next).unwrap_or(false))
-            {
-                next = due.clone();
-            }
-        }
-        for (key, count) in [
-            ("waiting", waiting),
-            ("running", rows.len() - waiting),
-            ("held", held),
-            ("unmatched", unmatched),
-        ] {
-            snapshot.insert(key.into(), Value::from(count as i64));
-        }
-        snapshot.insert("next_at".into(), next);
-        recovery_label(
-            snapshot,
-            rows.iter()
-                .filter_map(|row| car_machine::pyval::get(row, "state").ok()),
-        );
+    pub(crate) fn refresh_snapshot(&mut self, control: &Control) -> bool {
+        let Some(last) = self.snapshot.as_mut() else {
+            return false;
+        };
+        icon_answers(control, last);
+        sync_counts(&self.model, last);
+        true
     }
+}
+
+/// A click can change the pending set and its earliest deadline as well as the switch.
+pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
+    if model.read_failed {
+        return;
+    }
+    snapshot.shift_remove("unavailable");
+    if let Some(Value::Object(status)) = &model.status
+        && let Some(on @ Value::Bool(_)) = status.get("enabled")
+    {
+        snapshot.insert("enabled".into(), on.clone());
+    }
+    let Some(rows) = &model.rows else { return };
+    let (mut waiting, mut held, mut unmatched) = (0usize, 0usize, 0usize);
+    let mut next = Value::Null;
+    for row in rows {
+        if !model::is_waiting(row).unwrap_or(false) {
+            continue;
+        }
+        waiting += 1;
+        let Value::Object(row) = row else { continue };
+        if row.get("hold").is_some_and(|v| !matches!(v, Value::Null)) {
+            held += 1;
+            continue;
+        }
+        if row.get("thread_enabled") != Some(&Value::Bool(false))
+            && matches!(row.get("overlays"), Some(Value::Array(tags)) if tags.contains(&"app_server_unmatched".into()))
+        {
+            unmatched += 1;
+        }
+        if let Some(due) = row.get("eligible_at")
+            && car_machine::pyval::truthy(due)
+            && (matches!(next, Value::Null)
+                || car_machine::pyval::less(due, &next).unwrap_or(false))
+        {
+            next = due.clone();
+        }
+    }
+    for (key, count) in [
+        ("waiting", waiting),
+        ("running", rows.len() - waiting),
+        ("held", held),
+        ("unmatched", unmatched),
+    ] {
+        snapshot.insert(key.into(), Value::from(count as i64));
+    }
+    snapshot.insert("next_at".into(), next);
+    recovery_label(
+        snapshot,
+        rows.iter()
+            .filter_map(|row| car_machine::pyval::get(row, "state").ok()),
+    );
 }
 
 // The historical running count also includes submitting, queued and unconfirmed work.
@@ -249,7 +258,7 @@ pub(crate) fn tick_view(
         shared.read(&live, now);
         // What was asked before the click is of before it, the icon's own answers too.
         icon_answers(live.control, &mut snapshot);
-        shared.sync_counts(&mut snapshot);
+        sync_counts(&shared.model, &mut snapshot);
     } else {
         recovery_label(
             &mut snapshot,
@@ -267,9 +276,9 @@ pub(crate) fn tick_view(
             now,
         );
     }
-    let field = shared.draw(&snapshot, now);
+    let field = shared.draw(snapshot, now);
     // Sent before the popup is let go: a click after this one sends its own behind it, never before.
-    events.queue_snapshot(Value::Object(snapshot), field);
+    events.queue_retained(&shared, field);
 }
 
 impl Shared {

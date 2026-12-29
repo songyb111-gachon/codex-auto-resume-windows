@@ -128,6 +128,10 @@ pub struct Watcher {
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
+#[cfg(test)]
+#[path = "surface/tests/snapshots.rs"]
+mod snapshots;
+
 fn texts(value: &Value) -> Option<Vec<String>> {
     match value {
         Value::Array(items) => items
@@ -264,16 +268,12 @@ impl Watcher {
 
     /// Refresh the last tray snapshot from the popup's post-action state.
     fn snapshot_now(&self, control: &car_control::Control, popup: &mut crate::surface::Shared) {
-        let Some(mut last) = popup.snapshot.clone() else {
+        if !popup.refresh_snapshot(control) {
             return;
-        };
-        crate::surface::icon_answers(control, &mut last);
-        popup.sync_counts(&mut last);
-        popup.snapshot = Some(last.clone());
+        }
         let mut field = popup.field(crate::clock::wall()).map;
         field.insert("revision".into(), popup.acted.count().into());
-        self.events
-            .queue_snapshot(Value::Object(last), Value::Object(field));
+        self.events.queue_retained(popup, Value::Object(field));
     }
 
     /// The watcher's paths, once it runs.
