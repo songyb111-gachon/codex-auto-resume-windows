@@ -5,7 +5,7 @@ use car_machine::domain::states::EPOCH_USAGE;
 use car_machine::json::{Int, NULL};
 use car_machine::pyval;
 
-fn field<'a>(row: &'a Map, key: &str) -> &'a Value {
+pub(super) fn field<'a>(row: &'a Map, key: &str) -> &'a Value {
     row.get(key).unwrap_or(&NULL)
 }
 
@@ -39,10 +39,10 @@ pub(super) enum Restriction {
     Spending,
 }
 
-pub(super) fn restriction(row: &Map) -> Option<Restriction> {
+pub(super) fn restriction(row: &Map, allowed: bool) -> Option<Restriction> {
     let spending = match field(row, "spendControlReached") {
         Null | Bool(false) => false,
-        Bool(true) => true,
+        Bool(true) => !allowed,
         _ => return None,
     };
     let reported = match field(row, "rateLimitReachedType") {

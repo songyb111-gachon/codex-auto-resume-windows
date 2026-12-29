@@ -31,6 +31,9 @@ fn check(input: &str, expected: &str) {
         UsageDecision::SpendOrCredits => {
             assert!(expected.contains("account_spend_or_credit_block"))
         }
+        UsageDecision::OrdinaryBlocked => {
+            assert!(expected.contains("server_reports_ordinary_usage_blocked"))
+        }
         UsageDecision::Unattributed => {
             assert!(expected.contains("server_reports_rate_limit_reached"))
         }
@@ -92,5 +95,54 @@ fn proven_blocks_keep_priority_and_exhausted_kinds_are_sorted_distinct() {
     check(
         r#"{"rateLimits":{"rateLimitReachedType":"rate_limit_reached","daily":{"usedPercent":100}}}"#,
         r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_rate_limit_reached","windows":[]}"#,
+    );
+}
+
+#[test]
+fn a_denial_keeps_windows_and_has_its_own_reason() {
+    check(
+        r#"{"ordinaryUsageAllowed":false,"rateLimits":{"primary":{"usedPercent":2}}}"#,
+        r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_ordinary_usage_blocked","windows":[{"bucket":"legacy","window":"primary","used_percent":2,"window_minutes":null,"reset_at":null}]}"#,
+    );
+    check(
+        r#"{"ordinaryUsageAllowed":false}"#,
+        r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_ordinary_usage_blocked","windows":[]}"#,
+    );
+}
+
+#[test]
+fn stronger_limits_keep_their_reason() {
+    check(
+        r#"{"ordinaryUsageAllowed":false,"rateLimits":{"rateLimitReachedType":"rate_limit_reached"}}"#,
+        r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_rate_limit_reached","windows":[]}"#,
+    );
+    check(
+        r#"{"ordinaryUsageAllowed":true,"rateLimits":{"spendControlReached":true,"primary":{"usedPercent":100,"windowDurationMins":1}}}"#,
+        r#"{"available":false,"reset_at":null,"limit_type":"1m","reason":"one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed","windows":[{"bucket":"legacy","window":"primary","used_percent":100,"window_minutes":1,"reset_at":null}]}"#,
+    );
+    check(
+        r#"{"ordinaryUsageAllowed":true,"rateLimits":{"spendControlReached":true,"rateLimitReachedType":"workspace_member_usage_limit_reached"}}"#,
+        r#"{"available":false,"reset_at":null,"limit_type":"spend_or_credits","reason":"account_spend_or_credit_block","windows":[]}"#,
+    );
+}
+
+#[test]
+fn invalid_permission_stops_before_any_windows() {
+    for bad in ["0", "1", "1.0", "[]", "{}", r#""false""#] {
+        check(
+            &format!(
+                r#"{{"ordinaryUsageAllowed":{bad},"rateLimits":{{"primary":{{"usedPercent":{}}}}}}}"#,
+                "9".repeat(400)
+            ),
+            UNKNOWN,
+        );
+    }
+    check(
+        r#"{"ordinaryUsageAllowed":true,"rateLimits":{"spendControlReached":1}}"#,
+        UNKNOWN,
+    );
+    check(
+        r#"{"ordinaryUsageAllowed":true,"rateLimits":{"spendControlReached":true,"rateLimitReachedType":"new","primary":{"usedPercent":1}}}"#,
+        UNKNOWN,
     );
 }
