@@ -5,7 +5,11 @@ use car_machine::lax::{Decode, Lax};
 use car_machine::pyval;
 use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 
-use super::{GOVERNED_BY, Os, coerce, words};
+use super::{
+    GOVERNED_BY, Os, coerce,
+    keys::{self, Scalar, SettingKey},
+    words,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -40,19 +44,25 @@ impl Settings {
 
     /// Read one field without changing its JSON kind, including optional nulls.
     pub fn get<T: Decode>(&self, name: &str) -> Lax<T> {
-        Lax::decode(self.values.get(name).unwrap_or(&NULL).clone())
+        let raw = match keys::scalar(name) {
+            Some(Scalar::Switch(key)) => key.lookup(&self.values),
+            Some(Scalar::Integer(key)) => key.lookup(&self.values),
+            Some(Scalar::Number(key)) => key.lookup(&self.values),
+            None => return Lax::decode(self.raw(name).clone()),
+        };
+        Lax::decode(raw.unwrap_or(&NULL).clone())
     }
 
-    getters!(bool;
-        notifications, show_tray, notification_card, start_with_codex, reduce_motion,
-        recover_usage_limit, recover_network_transient, recover_timeout,
-        recover_rate_limit_transient, recover_server_5xx, recover_stream_interrupted,
-        notify_interruption, notify_starting, notify_result, notify_stopped, notify_needs_you,
-        notify_needs_you_invalid, notify_needs_you_policy, notify_needs_you_auth,
-        notify_needs_you_failure, observe_only, retry_jitter, needs_you_sound, wait_for_network, status_file, home_suggestions,
-    );
-    getters!(i64; max_recovery_attempts, max_no_progress, max_chain_continuations, objection_minutes);
-    getters!(f64; detection_lookback_hours);
+    fn raw(&self, name: &str) -> &Value {
+        self.values.get(name).unwrap_or(&NULL)
+    }
+
+    /// The key selects the result type. Only an unexpected value needs an owned copy.
+    pub fn read_key<T: Decode>(&self, key: SettingKey<T>) -> Lax<T> {
+        let raw = key.lookup(&self.values).unwrap_or(&NULL);
+        T::decode(raw).map_or_else(|| Lax::Odd(raw.clone()), Lax::Typed)
+    }
+
     getters!(Str;
         retry_timing, theme, panel_theme, design, codex_exe, interface_language, continuation_language,
         continuation_style, custom_message_mode, custom_message, custom_message_usage_limit,
@@ -64,14 +74,14 @@ impl Settings {
     );
 
     pub fn custom_message_by_thread(&self) -> Lax<Map> {
-        match self.values.get("custom_message_by_thread").unwrap_or(&NULL) {
+        match self.raw("custom_message_by_thread") {
             Value::Object(map) => Lax::Typed(map.clone()),
             value => Lax::Odd(value.clone()),
         }
     }
 
     fn array(&self, name: &str) -> Lax<Vec<Value>> {
-        match self.values.get(name).unwrap_or(&NULL) {
+        match self.raw(name) {
             Value::Array(items) => Lax::Typed(items.clone()),
             value => Lax::Odd(value.clone()),
         }
@@ -100,10 +110,14 @@ impl Settings {
 
     /// A category without a configurable switch remains enabled, as in the existing policy.
     pub fn category_enabled(&self, category: FailureCategory) -> bool {
-        self.get::<bool>(&format!("recover_{}", category.as_str()))
-            .typed()
-            .copied()
-            .unwrap_or(true)
+        self.switch_enabled(&format!("recover_{}", category.as_str()))
+    }
+
+    fn switch_enabled(&self, name: &str) -> bool {
+        match keys::scalar(name) {
+            Some(Scalar::Switch(key)) => self.read_key(key).typed().copied().unwrap_or(true),
+            _ => true,
+        }
     }
 
     pub fn notification_enabled(&self, event: &str) -> bool {
@@ -114,9 +128,6 @@ impl Settings {
             .iter()
             .find(|(name, _)| *name == event)
             .map_or(event, |(_, by)| *by);
-        self.get::<bool>(&format!("notify_{governed}"))
-            .typed()
-            .copied()
-            .unwrap_or(true)
+        self.switch_enabled(&format!("notify_{governed}"))
     }
 }

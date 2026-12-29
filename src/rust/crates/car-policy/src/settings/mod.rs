@@ -15,6 +15,7 @@ pub mod config;
 pub mod demo;
 pub mod homefind;
 pub mod homes;
+pub mod keys;
 pub mod managed;
 pub mod memguard;
 pub mod notice_kinds;
