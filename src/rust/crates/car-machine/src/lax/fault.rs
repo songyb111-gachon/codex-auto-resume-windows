@@ -1,5 +1,7 @@
 use std::borrow::Cow;
+use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 // One list for both directions. Every outside name stands whole, so a search for it finds this place.
 macro_rules! fault_classes {
@@ -82,18 +84,57 @@ impl<S: AsRef<str>> Class<S> {
     }
 }
 
+/// The decisions available before a database operation is translated to a public refusal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatabaseCause {
+    BusyOrLocked,
+    Constraint,
+    Other,
+}
+
+/// A single native failure shared by clones. Its diagnostic is never appended to the message.
+#[derive(Clone)]
+struct DatabaseFailure {
+    cause: DatabaseCause,
+    source: Arc<dyn Error + Send + Sync>,
+}
+
+impl PartialEq for DatabaseFailure {
+    fn eq(&self, other: &Self) -> bool {
+        self.cause == other.cause
+    }
+}
+impl Eq for DatabaseFailure {}
+
 /// A failure with a stable class name and its original diagnostic text.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Fault {
     class: Class<&'static str>,
     message: String,
+    database: Option<DatabaseFailure>,
 }
 
 impl Fault {
+    /// Preserve one source at the database boundary. A clone shares that source.
+    pub fn database(cause: DatabaseCause, source: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
+        let source = source.into();
+        let mut fault = Self::new(FaultKind::DatabaseOperation, source.to_string());
+        fault.database = Some(DatabaseFailure {
+            cause,
+            source: Arc::from(source),
+        });
+        fault
+    }
+
+    pub fn database_cause(&self) -> Option<DatabaseCause> {
+        self.database.as_ref().map(|db| db.cause)
+    }
+
     pub fn new(kind: FaultKind, message: impl Into<String>) -> Self {
         Self {
             class: Class::Known(kind),
             message: message.into(),
+            database: None,
         }
     }
 
@@ -102,6 +143,7 @@ impl Fault {
         Self {
             class: Class::parse(class),
             message: message.into(),
+            database: None,
         }
     }
 
@@ -131,6 +173,7 @@ impl Fault {
                 Class::External(class) => Class::External(Cow::Borrowed(class)),
             },
             message: Cow::Borrowed(&self.message),
+            database: self.database.as_ref(),
         }
     }
 }
@@ -157,20 +200,48 @@ impl fmt::Display for Fault {
     }
 }
 
-impl std::error::Error for Fault {}
+impl Error for Fault {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.database
+            .as_ref()
+            .map(|db| db.source.as_ref() as &dyn Error)
+    }
+}
 
 /// A diagnostic at a boundary, borrowing its text or taking ownership of supplied strings.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct FaultContext<'a> {
     class: Class<Cow<'a, str>>,
     message: Cow<'a, str>,
+    database: Option<&'a DatabaseFailure>,
+}
+
+impl fmt::Debug for FaultContext<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("FaultContext")
+            .field("class", &self.class)
+            .field("message", &self.message)
+            .finish()
+    }
+}
+
+impl Error for FaultContext<'_> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.database.map(|db| db.source.as_ref() as &dyn Error)
+    }
 }
 
 impl<'a> FaultContext<'a> {
+    pub fn database_cause(&self) -> Option<DatabaseCause> {
+        self.database.map(|db| db.cause)
+    }
+
     pub fn new(kind: FaultKind, message: impl Into<Cow<'a, str>>) -> Self {
         Self {
             class: Class::Known(kind),
             message: message.into(),
+            database: None,
         }
     }
 
@@ -178,6 +249,7 @@ impl<'a> FaultContext<'a> {
         Self {
             class: Class::parse(class.into()),
             message: message.into(),
+            database: None,
         }
     }
 

@@ -6,7 +6,7 @@
 //! What each boundary answers is still its own (the engine's `Err("Exception")`, the surface's `Raised` with a class,
 //! an attribute's `None`); this module gives them the one way to catch and the one way to read what a panic carried.
 
-use crate::lax::{FaultContext, FaultKind};
+use crate::lax::{Fault, FaultContext, FaultKind};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -42,6 +42,9 @@ pub fn raised(payload: &(dyn Any + Send)) -> Option<&Raised> {
 
 /// Borrow the complete diagnostic. Only text payloads infer a class from a prefix.
 pub fn fault_of(payload: &(dyn Any + Send)) -> FaultContext<'_> {
+    if let Some(fault) = payload.downcast_ref::<Fault>() {
+        return fault.context();
+    }
     if let Some(error) = raised(payload) {
         return FaultContext::from_external(error.class, error.message.as_str());
     }
