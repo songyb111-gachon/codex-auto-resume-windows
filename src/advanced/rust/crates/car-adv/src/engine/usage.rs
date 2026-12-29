@@ -24,15 +24,14 @@ use car_machine::localclock::LocalClock;
 use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 
 use super::continued::{answer_key, handed};
-use super::credits::Opener;
+use super::credits::{Opener, session_fault};
 use super::resetwatch::{Family, Row, num};
 use super::wrapwords::{self, Ask, Words};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
 use crate::control::meter::{
-    CLOSE_AFTER, METER, ON, PAUSE, STAGE_OPTIONS, WRAP_UP, acting, num_eq, option, percent,
-    reached, stage_key,
+    CLOSE_AFTER, METER, PAUSE, STAGE_OPTIONS, WRAP_UP, acting, num_eq, option, reached, stage_key,
 };
 use crate::control::meter::{FIVE_HOUR, WEEKLY, WINDOWS};
 use crate::state::scoped::Scoped;
@@ -126,10 +125,9 @@ pub fn number(value: &Value) -> Option<f64> {
 
 /// `dict.get(name)` of a JSON object, None for anything else.
 pub fn field<'a>(value: &'a Value, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
     match value {
-        Value::Object(map) => map.get(name).unwrap_or(&NULL),
-        _ => &NULL,
+        Value::Object(map) => map.get(name).unwrap_or(&car_machine::json::NULL),
+        _ => &car_machine::json::NULL,
     }
 }
 
@@ -148,8 +146,7 @@ pub fn is_word(value: &Value, word: &str) -> bool {
 
 /// `row[name]` of a row.
 pub fn cell<'a>(row: &'a Row, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    row.get(&car_machine::json::Str::new(name)).unwrap_or(&NULL)
+    row.get(name).unwrap_or(&car_machine::json::NULL)
 }
 
 /// `row[name] or 0`, as a number.
@@ -397,11 +394,11 @@ pub const SKIPS: [&str; 3] = [SKIP_CLOSED, SKIP_UNMATCHED, SKIP_NO_ENGINE];
 /// v0.6.26 final: after a look that did not read, the next look waits this long.
 pub const SKIP_WAIT: f64 = 60.0;
 
-fn option_or(options: &Map, key: &str, default: i64) -> Value {
-    option(options, key)
-        .cloned()
-        .unwrap_or_else(|| Value::from(default))
-}
+mod choices;
+use crate::control::meter::WindowPair;
+pub(crate) use choices::continue_after;
+pub(super) use choices::take_windows;
+use choices::{Poll, Wrap};
 
 /// `minutes in WINDOWS`.
 pub fn in_windows(minutes: &Value) -> bool {
@@ -414,6 +411,12 @@ pub fn windows(rows: &[(Family, Row)]) -> Vec<Row> {
         .filter(|(_, row)| in_windows(cell(row, "minutes")))
         .map(|(_, row)| row.clone())
         .collect()
+}
+
+pub(super) fn first_window<'a>(rows: &'a [(Family, Row)], minutes: &Value) -> Option<&'a Row> {
+    rows.iter()
+        .map(|(_, row)| row)
+        .find(|row| in_windows(cell(row, "minutes")) && eq(cell(row, "minutes"), minutes))
 }
 
 /// The meter's rows (`scoped.meter.rows()`).
@@ -555,12 +558,9 @@ pub fn reset_since(
     created_at: &Value,
     now: f64,
 ) -> Result<bool, Raised> {
-    let found: Vec<Row> = windows(rows)
-        .into_iter()
-        .filter(|row| eq(cell(row, "minutes"), minutes))
-        .collect();
+    let found = first_window(rows, minutes);
     let length = num(minutes)? * 60.0;
-    let Some(first) = found.first() else {
+    let Some(first) = found else {
         return Ok(now - num(created_at)? >= length);
     };
     let reset = cell(first, "reset_at");
@@ -597,13 +597,6 @@ pub fn touched(key: &str) -> Vec<i64> {
         .collect()
 }
 
-fn of<'a>(values: &'a Map, capability: &str, key: &str) -> Option<&'a Value> {
-    match values.get(capability) {
-        Some(Value::Object(options)) => options.get(key),
-        _ => None,
-    }
-}
-
 /// `order_problem(values, windows_=WINDOWS)`: (refusal word or None, warning word or None) - item (j): the warning at
 /// or below the wrap-up, the wrap-up below the words' stop, else "order"; a forced stop below the words' stop only warns.
 pub fn order_problem(
@@ -612,22 +605,10 @@ pub fn order_problem(
 ) -> Result<(Option<&'static str>, Option<&'static str>), Raised> {
     let mut warning = None;
     let type_error = |_| Raised::new("TypeError");
+    let stages = choices::Stages::read(values);
     for minutes in windows_ {
         let at = Value::from(*minutes);
-        let key = |capability: &str| stage_key(capability, &at).unwrap_or_default();
-        let words_key = crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default();
-        let warn = of(values, METER, key(METER))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_WARN));
-        let wrap = of(values, WRAP_UP, key(WRAP_UP))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_WRAP));
-        let words = of(values, WRAP_UP, words_key)
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_STOP_WORDS));
-        let forced = of(values, PAUSE, key(PAUSE))
-            .cloned()
-            .unwrap_or_else(|| Value::from(DEFAULT_PAUSE));
+        let [warn, wrap, words, forced] = stages.limits(&at);
         let ordered = car_machine::pyval::less_or_equal(&warn, &wrap).map_err(type_error)?
             && car_machine::pyval::less(&wrap, &words).map_err(type_error)?;
         if !ordered {
@@ -658,6 +639,7 @@ pub fn previews(
     let Ok((options, custom, meter)) = read else {
         return Ok(Vec::new());
     };
+    let wrap = Wrap::read(&options);
     let mut rows: Vec<(Value, Row)> = Vec::new();
     for row in windows(&meter) {
         let minutes = cell(&row, "minutes").clone();
@@ -680,25 +662,21 @@ pub fn previews(
             }
             None => false,
         };
+        let fallback = Value::from(DEFAULT_WRAP);
         let used = match (live, row) {
-            (true, Some(row)) => cell(row, "used_percent").clone(),
-            _ => option_or(
-                &options,
-                stage_key(WRAP_UP, &at).unwrap_or_default(),
-                DEFAULT_WRAP,
-            ),
+            (true, Some(row)) => cell(row, "used_percent"),
+            _ => wrap
+                .thresholds
+                .at(&at)
+                .copied()
+                .flatten()
+                .unwrap_or(&fallback),
         };
         let reset_at = match (live, row) {
             (true, Some(row)) => cell(row, "reset_at").clone(),
             _ => Value::from(now.trunc() as i64 + minutes * 60),
         };
-        let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
-        let stop_at = option_or(
-            &options,
-            crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &at).unwrap_or_default(),
-            DEFAULT_STOP_WORDS,
-        );
-        let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
+        let stop_at = wrap.stop(&at);
         let custom_words = custom
             .get(crate::control::meter::lookup(&CUSTOM_WORDINGS, &at).unwrap_or_default())
             .cloned()
@@ -706,13 +684,13 @@ pub fn previews(
         let words = wrapwords::render(
             &world.words(),
             &Ask {
-                style: &style,
+                style: &wrap.style,
                 minutes: &at,
-                used: &used,
-                stop_at: &stop_at,
+                used,
+                stop_at,
                 locale: locale.as_deref(),
                 reset_at: &reset_at,
-                include_reset,
+                include_reset: wrap.include_reset,
                 custom: &custom_words,
             },
         )
@@ -902,15 +880,16 @@ impl MeterInner {
     /// `_read()`: one usage read through a finite session of the meter's own - the windows core keeps, or a raise.
     fn read(&self) -> Result<Value, Raised> {
         let mut session: Box<dyn Channel> =
-            (self.world.open)(&self.paths, METER).map_err(|error| Raised::new(error.class()))?;
-        session
-            .enter()
-            .map_err(|error| Raised::new(error.class()))?;
-        let reply = session.call(crate::codex::credits::READ, Some(Value::Object(Map::new())));
+            (self.world.open)(&self.paths, METER).map_err(|error| session_fault(&error))?;
+        session.enter().map_err(|error| session_fault(&error))?;
+        let reply = session.call(
+            crate::codex::credits::READ,
+            Some(crate::codex::credits::detailed()),
+        );
         session.exit();
-        let reply = reply.map_err(|error| Raised::new(error.class()))?;
+        let reply = reply.map_err(|error| session_fault(&error))?;
         let parsed = crate::codex::credits::parse(&reply).map_err(|_| Raised::new("TypeError"))?;
-        Ok(field(&parsed, "windows").clone())
+        Ok(take_windows(parsed))
     }
 
     /// `look()`: the errand.
@@ -933,29 +912,30 @@ impl MeterInner {
         self.said = None;
         self.looked = Some(now);
         let found = self.read().unwrap_or(Value::Null);
-        if matches!(found, Value::Null) {
+        let Ok(Some(windows)) = car_machine::domain::usage::StoredWindows::read(&found) else {
             self.count("unreadable");
             return Ok(Value::Null);
-        }
-        bound.call(|scoped| scoped.handle().meter_save(&found))?;
+        };
+        bound.call(|scoped| scoped.handle().meter_save(windows.as_value()))?;
         self.count("read");
         bound.with(|scoped| {
             if scoped.armed(&Value::from(ANALYTICS)) {
                 let _ = scoped
                     .handle()
-                    .analytics_sample(&found, &Value::from(scoped.now()));
+                    .analytics_sample(windows.as_value(), &Value::from(scoped.now()));
             }
         });
         let options = bound.call(|scoped| scoped.options())?;
-        let on = acting(&options);
+        let on = WindowPair::switches(&options);
+        let warnings = WindowPair::thresholds(&options, METER).expect("registered stage");
         let rows = bound.call(meter_rows)?;
         for row in of_account(&self.world, &rows, &self.paths, Some(&bound))? {
             let minutes = cell(&row, "minutes");
-            if !acts_on(&on, minutes) {
+            if !on.enabled(minutes) {
                 continue;
             }
-            let threshold = percent(&options, METER, minutes);
-            if reached(&row, threshold.as_ref(), now)?
+            let threshold = warnings.threshold(minutes);
+            if reached(&row, threshold, now)?
                 && !eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
             {
                 let marked = bound.call(|scoped| {
@@ -995,11 +975,9 @@ impl Code for UsageMeter {
         let Ok((options, now, rows)) = read else {
             return Ok(Said::Defer);
         };
-        // `options.get(POLL_MINUTES, DEFAULT_POLL) * 60` inside the reference's try: None or a dict raise there.
-        let spacing = option_or(&options, "poll_minutes", DEFAULT_POLL);
-        if matches!(spacing, Value::Null | Value::Object(_)) {
+        let Poll::Minutes(spacing) = Poll::read(&options) else {
             return Ok(Said::Defer);
-        }
+        };
         if let Some(skipped) = inner.skipped_at
             && (0.0..SKIP_WAIT).contains(&(now - skipped))
         {
@@ -1139,6 +1117,7 @@ impl UsageWrapUp {
             return Ok(());
         }
         let options = bound.call(|scoped| scoped.options())?;
+        let wrap = Wrap::read(&options);
         let on = acting_of(bound);
         let rows = bound.call(meter_rows)?;
         let mut due = Vec::new();
@@ -1147,7 +1126,7 @@ impl UsageWrapUp {
             if !acts_on(&on, minutes) || now - num(cell(&row, "read_at"))? > FRESH {
                 continue;
             }
-            if reached(&row, percent(&options, WRAP_UP, minutes).as_ref(), now)? {
+            if reached(&row, wrap.thresholds.threshold(minutes), now)? {
                 due.push(row);
             }
         }
@@ -1159,24 +1138,20 @@ impl UsageWrapUp {
         let mut worded = Vec::new();
         for row in due {
             let minutes = cell(&row, "minutes").clone();
-            let style = option_or(&options, "wrap_style", wrapwords::DEFAULT_STYLE);
-            let stop_key =
-                crate::control::meter::lookup(&STOP_WORDS_OPTIONS, &minutes).unwrap_or_default();
-            let stop_at = option_or(&options, stop_key, DEFAULT_STOP_WORDS);
-            let include_reset = num_eq(&option_or(&options, "wrap_reset_time", ON), ON);
+            let stop_at = wrap.stop(&minutes);
             let custom_words = crate::control::meter::lookup(&CUSTOM_WORDINGS, &minutes)
                 .and_then(|key| custom.get(key).cloned())
                 .unwrap_or(Value::Null);
             let words = wrapwords::render(
                 &self.world.words(),
                 &Ask {
-                    style: &style,
+                    style: &wrap.style,
                     minutes: &minutes,
                     used: cell(&row, "used_percent"),
-                    stop_at: &stop_at,
+                    stop_at,
                     locale: locale.as_deref(),
                     reset_at: cell(&row, "reset_at"),
-                    include_reset,
+                    include_reset: wrap.include_reset,
                     custom: &custom_words,
                 },
             )
@@ -1243,7 +1218,7 @@ impl UsageWrapUp {
             return Ok(());
         }
         let options = bound.call(|scoped| scoped.options())?;
-        if !num_eq(&option_or(&options, "wrap_after_reset", ON), ON) {
+        if !continue_after(&options) {
             return Ok(());
         }
         let mine = bound.call(|scoped| {
@@ -1472,7 +1447,7 @@ impl Code for UsageWrapUp {
         if !later.is_empty()
             && bound
                 .call(|scoped| scoped.options())
-                .is_ok_and(|options| num_eq(&option_or(&options, "wrap_after_reset", ON), ON))
+                .is_ok_and(|options| continue_after(&options))
         {
             waiting.extend(later);
         }
@@ -1529,6 +1504,7 @@ impl PauseCore {
         }
         let now = bound.now();
         let options = bound.call(|scoped| scoped.options())?;
+        let pause = WindowPair::thresholds(&options, PAUSE).expect("registered stage");
         let on = acting_of(bound);
         let meter = bound.call(meter_rows)?;
         let rows = windows(&meter);
@@ -1537,11 +1513,7 @@ impl PauseCore {
         let mut any = false;
         for row in &rows {
             if !matches!(cell(row, "paused_reset_at"), Value::Null)
-                || reached(
-                    row,
-                    percent(&options, PAUSE, cell(row, "minutes")).as_ref(),
-                    now,
-                )?
+                || reached(row, pause.threshold(cell(row, "minutes")), now)?
             {
                 any = true;
                 break;
@@ -1560,8 +1532,7 @@ impl PauseCore {
             let family = family_of(row);
             let fresh =
                 !stale(row, &resets)? && current.iter().any(|held| same_family(held, &family));
-            let over =
-                acted && fresh && reached(row, percent(&options, PAUSE, minutes).as_ref(), now)?;
+            let over = acted && fresh && reached(row, pause.threshold(minutes), now)?;
             let held = cell(row, "paused_reset_at");
             let reset = cell(row, "reset_at");
             if over && !eq(held, reset) {

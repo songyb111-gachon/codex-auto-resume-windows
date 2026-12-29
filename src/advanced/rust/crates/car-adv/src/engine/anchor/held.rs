@@ -9,21 +9,16 @@ const LATE_LOOKS: u8 = 8;
 impl WindowAnchor {
     /// `_past_weekly(why, reading, now)`.
     pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Answer<Option<f64>> {
-        let windows = match reading {
-            Value::Object(_) => field(reading, "windows").clone(),
-            other if !car_machine::pyval::truthy(other) => Value::Null,
-            _ => return Err(Raised::new("AttributeError")),
-        };
-        let (_five, weekly) = windows_of(&windows).map_err(Raised::new)?;
-        let reset = weekly
-            .as_ref()
-            .map_or(Value::Null, |weekly| field(weekly, "reset_at").clone());
-        Ok(match int_value(&reset) {
-            Some(reset) if why == RESET && (reset as f64) > now => {
-                Some((reset + WINDOW_SECONDS) as f64)
-            }
-            _ => None,
-        })
+        let windows = reading_get(reading, "windows").map_err(Raised::new)?;
+        let weekly = select(windows).map_err(Raised::new)?.weekly;
+        Ok(
+            match weekly.and_then(|row| int_value(field(row, "reset_at"))) {
+                Some(reset) if why == RESET && (reset as f64) > now => {
+                    Some((reset + WINDOW_SECONDS) as f64)
+                }
+                _ => None,
+            },
+        )
     }
 
     /// `_skip(why, occurrence, reason, until)`.
@@ -101,7 +96,7 @@ impl WindowAnchor {
         let options = self.options().ok()?;
         let seen = self.stamped(OptionKey::AnchorSeenReset).ok()?;
         let done = self.stamped(OptionKey::AnchorResetDone).ok()?;
-        reset_due(&options, now, &seen, &done).ok()?
+        options.reset_due(now, &seen, &done).ok()?
     }
 
     /// `_held(why, occurrence, reason, longer)`: a passing failure, tried again in RETRY_EVERY while its span lasts.

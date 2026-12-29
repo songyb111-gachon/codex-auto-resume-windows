@@ -12,10 +12,10 @@ impl WindowAnchor {
         }
         let options = self.options()?;
         Ok(match why {
-            RESET => after_reset_on(&options),
+            RESET => options.after_reset,
             SLOT => {
                 let mut still = false;
-                for minute in picked(&options) {
+                for minute in options.times() {
                     still |= occurrence(occurred as f64, 0, minute, self.inner.local.as_ref())
                         .map_err(Raised::new)?
                         == occurred;

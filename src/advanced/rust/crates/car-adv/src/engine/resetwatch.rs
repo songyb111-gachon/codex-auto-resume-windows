@@ -44,10 +44,8 @@ fn key(name: &str) -> car_machine::json::Str {
     car_machine::json::Str::new(name)
 }
 
-fn get<'a>(row: &'a Row, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    row.get(&key(name)).unwrap_or(&NULL)
-}
+use super::usage::cell as get;
+use car_machine::json::Value::Null;
 
 /// `dict(row, **changes)`.
 pub fn with(row: &Row, changes: &[(&str, Value)]) -> Row {
@@ -86,12 +84,12 @@ pub fn blank(bucket: &Value, minutes: &Value) -> Row {
     for (name, value) in [
         ("bucket", bucket.clone()),
         ("minutes", minutes.clone()),
-        ("open_reset_at", Value::Null),
+        ("open_reset_at", Null),
         ("open_full", Value::Bool(false)),
-        ("last_closed_at", Value::Null),
+        ("last_closed_at", Null),
         ("resets", Value::from(0)),
         ("hits", Value::from(0)),
-        ("seen_at", Value::Null),
+        ("seen_at", Null),
         ("misses", Value::from(0)),
     ] {
         row.insert(key(name), value);
@@ -102,7 +100,7 @@ pub fn blank(bucket: &Value, minutes: &Value) -> Row {
 /// `by_time(row, now)`: step 1 alone, which needs no reading - (row, whether it reset).
 pub fn by_time(row: &Row, now: &Value) -> Result<(Row, bool), Raised> {
     let opened = get(row, "open_reset_at");
-    if !matches!(opened, Value::Null) && num(now)? >= num(opened)? + CLOSE_AFTER as f64 {
+    if !matches!(opened, Null) && num(now)? >= num(opened)? + CLOSE_AFTER as f64 {
         let resets = plus_one(get(row, "resets"))?;
         return Ok((
             with(
@@ -110,7 +108,7 @@ pub fn by_time(row: &Row, now: &Value) -> Result<(Row, bool), Raised> {
                 &[
                     ("resets", resets),
                     ("last_closed_at", opened.clone()),
-                    ("open_reset_at", Value::Null),
+                    ("open_reset_at", Null),
                     ("open_full", Value::Bool(false)),
                 ],
             ),
@@ -122,7 +120,7 @@ pub fn by_time(row: &Row, now: &Value) -> Result<(Row, bool), Raised> {
 
 /// `closed(row, now)`: step 5 - this edition's own credit reset the open window at `now`.
 pub fn closed(row: &Row, now: &Value) -> Result<Row, Raised> {
-    if matches!(get(row, "open_reset_at"), Value::Null) {
+    if matches!(get(row, "open_reset_at"), Null) {
         return Ok(row.clone());
     }
     Ok(with(
@@ -130,7 +128,7 @@ pub fn closed(row: &Row, now: &Value) -> Result<Row, Raised> {
         &[
             ("resets", plus_one(get(row, "resets"))?),
             ("last_closed_at", int_of(now)?),
-            ("open_reset_at", Value::Null),
+            ("open_reset_at", Null),
             ("open_full", Value::Bool(false)),
         ],
     ))
@@ -146,7 +144,7 @@ pub fn advance(
 ) -> Result<(Row, Vec<&'static str>), Raised> {
     let mut events = Vec::new();
     let seen = get(row, "seen_at");
-    if !matches!(seen, Value::Null) && num(now)? - num(seen)? > num(get(row, "minutes"))? * 60.0 {
+    if !matches!(seen, Null) && num(now)? - num(seen)? > num(get(row, "minutes"))? * 60.0 {
         events.push("gap");
     }
     let (mut row, reset) = by_time(row, now)?;
@@ -170,23 +168,23 @@ pub fn advance(
     let reset_at = field(window, "reset_at").clone();
     let opened = get(&row, "open_reset_at").clone();
     if early
-        && !matches!(opened, Value::Null)
-        && (matches!(reset_at, Value::Null) || (num(&reset_at)? - num(&opened)?).abs() > TOL as f64)
+        && !matches!(opened, Null)
+        && (matches!(reset_at, Null) || (num(&reset_at)? - num(&opened)?).abs() > TOL as f64)
     {
         row = with(
             &row,
             &[
                 ("resets", plus_one(get(&row, "resets"))?),
                 ("last_closed_at", int_of(now)?),
-                ("open_reset_at", Value::Null),
+                ("open_reset_at", Null),
                 ("open_full", Value::Bool(false)),
             ],
         );
         events.push("reset");
     }
-    if matches!(get(&row, "open_reset_at"), Value::Null)
+    if matches!(get(&row, "open_reset_at"), Null)
         && num(&used)? > 0.0
-        && !matches!(reset_at, Value::Null)
+        && !matches!(reset_at, Null)
         && num(&reset_at)? > num(now)?
     {
         let last = get(&row, "last_closed_at");
@@ -206,7 +204,7 @@ pub fn advance(
             events.push("opened");
         }
     }
-    if !matches!(get(&row, "open_reset_at"), Value::Null)
+    if !matches!(get(&row, "open_reset_at"), Null)
         && num(&used)? >= 100.0
         && !car_machine::pyval::truthy(get(&row, "open_full"))
     {
@@ -220,6 +218,13 @@ pub fn advance(
 /// `family_window(windows, family)`: the family's window in a reading's windows - the fullest (the first of equals),
 /// should a bucket list one length twice - or None.
 pub fn family_window(windows: &Value, family: &Family) -> Result<Option<Value>, Raised> {
+    Ok(selected(windows, family)?.cloned())
+}
+
+pub(super) fn selected<'a>(
+    windows: &'a Value,
+    family: &Family,
+) -> Result<Option<&'a Value>, Raised> {
     let Value::Array(windows) = windows else {
         return Ok(None);
     };
@@ -243,27 +248,19 @@ pub fn family_window(windows: &Value, family: &Family) -> Result<Option<Value>, 
             }
         };
     }
-    Ok(best.cloned())
+    Ok(best)
 }
 
-/// `count(rule, row)`: what a rule counts on its family's row - fills for a credit, resets for a message.
+mod choices;
+use choices::Cached;
+pub(super) use choices::{Counter, State};
+
 pub fn count(rule: &Row, row: &Row) -> Value {
-    if is_word(get(rule, "capability"), CREDIT) {
-        get(row, "hits").clone()
-    } else {
-        get(row, "resets").clone()
-    }
+    Counter::read(rule).count(row).clone()
 }
 
-/// `due(rule, row)`: whether a rule's occasion has come - adopted, and its family's count past its base by its ordinal.
 pub fn due(rule: &Row, row: Option<&Row>) -> Result<bool, Raised> {
-    if !is_word(get(rule, "state"), "counting") || matches!(get(rule, "base"), Value::Null) {
-        return Ok(false);
-    }
-    let Some(row) = row else {
-        return Ok(false);
-    };
-    Ok(num(&count(rule, row))? >= num(get(rule, "base"))? + num(get(rule, "ordinal"))?)
+    Counter::read(rule).due(row)
 }
 
 /// A family's key of a row.
@@ -357,7 +354,7 @@ impl Resets {
         capability: Option<&str>,
         pending: &Value,
     ) -> Result<Vec<Row>, Failed> {
-        let capability = capability.map_or(Value::Null, Value::from);
+        let capability = capability.map_or(Null, Value::from);
         self.call(|scoped| scoped.state.reset_rules(&capability, pending))
     }
 
@@ -403,12 +400,9 @@ impl Resets {
     pub fn end_rule(&self, rule_id: &Value, state: &str, reason: &str) -> Result<bool, Failed> {
         self.call(|scoped| {
             scoped.handle().resets_own(rule_id)?;
-            scoped.state.end_rule(
-                rule_id,
-                &Value::from(state),
-                &Value::from(reason),
-                &Value::Null,
-            )
+            scoped
+                .state
+                .end_rule(rule_id, &Value::from(state), &Value::from(reason), &Null)
         })
     }
 
@@ -426,7 +420,7 @@ impl Resets {
             scoped.handle().resets_writing()?;
             scoped
                 .state
-                .add_credit_spend(rule_id, bucket, minutes, occasion, &key, &Value::Null)
+                .add_credit_spend(rule_id, bucket, minutes, occasion, &key, &Null)
         })
     }
 
@@ -434,9 +428,7 @@ impl Resets {
         let outcome = Value::from(outcome);
         self.call(|scoped| {
             scoped.handle().resets_writing()?;
-            scoped
-                .state
-                .finish_credit_spend(spend_id, &outcome, &Value::Null)
+            scoped.state.finish_credit_spend(spend_id, &outcome, &Null)
         })
     }
 
@@ -457,7 +449,7 @@ impl Resets {
     pub fn carry_message(&self, rule_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
             scoped.handle().resets_writing()?;
-            scoped.state.carry_message(rule_id, &Value::Null)
+            scoped.state.carry_message(rule_id, &Null)
         })
     }
 
@@ -510,7 +502,7 @@ pub fn signal(
     let mut newest: Option<Value> = None;
     for row in &waiting {
         let detected = super::usage::get_of(row, "detected_at")?;
-        if !is_word(field(row, "category"), "usage_limit") || matches!(detected, Value::Null) {
+        if !is_word(field(row, "category"), "usage_limit") || matches!(detected, Null) {
             continue;
         }
         newest = match newest {
@@ -529,7 +521,7 @@ pub fn signal(
     let since = get(reading, "signal_at");
     Ok(match newest {
         Some(newest)
-            if matches!(since, Value::Null)
+            if matches!(since, Null)
                 || car_machine::pyval::greater(&newest, since)
                     .map_err(|_| Raised::new("TypeError"))? =>
         {
@@ -545,7 +537,7 @@ impl Watch<'_> {
         let stored = self.resets.windows().map_err(Failed::raised)?;
         let mut rows: Vec<(Family, Row)> = Vec::new();
         for rule in rules {
-            let family = (get(rule, "bucket").clone(), get(rule, "minutes").clone());
+            let family = family_of(rule);
             if find(&rows, &family).is_some() {
                 continue;
             }
@@ -585,12 +577,11 @@ impl Watch<'_> {
         now: f64,
     ) -> Result<bool, Raised> {
         let asked = get(reading, "asked_at");
-        if !matches!(asked, Value::Null) && (0.0..READ_SPACING).contains(&(now - num(asked)?)) {
+        if !matches!(asked, Null) && (0.0..READ_SPACING).contains(&(now - num(asked)?)) {
             return Ok(false);
         }
         if rules.iter().any(|rule| {
-            is_word(get(rule, "state"), "counting")
-                && matches!(get(rule, "adopted_at"), Value::Null)
+            is_word(get(rule, "state"), "counting") && matches!(get(rule, "adopted_at"), Null)
         }) {
             return Ok(true);
         }
@@ -602,14 +593,14 @@ impl Watch<'_> {
             } else {
                 0.0
             };
-            if !matches!(opened, Value::Null) {
+            if !matches!(opened, Null) {
                 let close = num(opened)? + CLOSE_AFTER as f64;
                 if now >= close && seen < close {
                     return Ok(true);
                 }
             }
             let last = get(row, "last_closed_at");
-            if !matches!(last, Value::Null) && seen < num(last)? + CLOSE_AFTER as f64 {
+            if !matches!(last, Null) && seen < num(last)? + CLOSE_AFTER as f64 {
                 return Ok(true);
             }
         }
@@ -617,7 +608,7 @@ impl Watch<'_> {
             return Ok(true);
         }
         let read = get(reading, "read_at");
-        Ok(matches!(read, Value::Null) || now - num(read)? >= POLL)
+        Ok(matches!(read, Null) || now - num(read)? >= POLL)
     }
 
     /// `read(params)`: this edition's own reading - Codex's reply parsed, or None for one that failed.
@@ -625,7 +616,7 @@ impl Watch<'_> {
         let reader = self.reader.as_mut()?;
         let reply = reader(params).ok()?;
         let parsed = credits::parse(&reply).ok()?;
-        if matches!(field(&parsed, "windows"), Value::Null) {
+        if matches!(field(&parsed, "windows"), Null) {
             return None;
         }
         Some(parsed)
@@ -639,8 +630,8 @@ impl Watch<'_> {
         at: &Value,
     ) -> Result<(), Raised> {
         for (index, (family, row)) in rows.iter_mut().enumerate() {
-            let window = family_window(windows, family)?;
-            let (after, found) = advance(row, window.as_ref(), at, self.early)?;
+            let window = selected(windows, family)?;
+            let (after, found) = advance(row, window, at, self.early)?;
             *row = after;
             events[index]
                 .1
@@ -686,25 +677,21 @@ impl Watch<'_> {
             }
         }
         let reading = self.resets.reading().map_err(Failed::raised)?;
-        let core = view.map_or(Value::Null, |view| view.last_usage());
-        if let Value::Array(pair) = &core
-            && pair.len() == 2
-            && matches!(pair[0], Value::Int(_) | Value::Float(_) | Value::Bool(_))
-        {
-            let at = num(&pair[0])?;
+        let core = view.map_or(Null, |view| view.last_usage());
+        if let Some(cached) = Cached::read(&core) {
+            let at = num(cached.at)?;
             let applied = get(&reading, "applied_at");
-            if (matches!(applied, Value::Null) || at > num(applied)?) && at <= now_f {
-                self.apply(&mut rows, &mut events, &pair[1], &pair[0])?;
+            if (matches!(applied, Null) || at > num(applied)?) && at <= now_f {
+                self.apply(&mut rows, &mut events, cached.windows, cached.at)?;
                 self.resets
-                    .set_reading(&[("applied_at".to_owned(), pair[0].clone())])
+                    .set_reading(&[("applied_at".to_owned(), cached.at.clone())])
                     .map_err(Failed::raised)?;
             }
         }
         let mut own = None;
         let found_signal = signal(view, &reading)?;
         let asked = get(&reading, "asked_at");
-        let spaced =
-            !matches!(asked, Value::Null) && (0.0..READ_SPACING).contains(&(now_f - num(asked)?));
+        let spaced = !matches!(asked, Null) && (0.0..READ_SPACING).contains(&(now_f - num(asked)?));
         if self.wanted(&rules, &rows, &reading, view, now_f)? || (fresh && !spaced) {
             let params = if self.light && !fresh {
                 credits::light()
@@ -720,7 +707,7 @@ impl Watch<'_> {
                 self.apply(&mut rows, &mut events, field(reading, "windows"), &now)?;
                 written.push(("read_at".to_owned(), now.clone()));
                 written.push(("applied_at".to_owned(), now.clone()));
-                if self.keep_credits && !matches!(field(reading, "credits"), Value::Null) {
+                if self.keep_credits && !matches!(field(reading, "credits"), Null) {
                     written.push(("credits".to_owned(), field(reading, "credits").clone()));
                     let known = car_machine::pyval::truthy(field(reading, "expiry_known"));
                     written.push(("expiry_known".to_owned(), Value::from(i64::from(known))));
@@ -753,7 +740,7 @@ impl Watch<'_> {
         now: &Value,
     ) -> Result<(), Raised> {
         for rule in rules {
-            let family = (get(rule, "bucket").clone(), get(rule, "minutes").clone());
+            let family = family_of(rule);
             let row = find(rows, &family);
             let seen: Vec<&'static str> = events
                 .iter()
@@ -763,9 +750,9 @@ impl Watch<'_> {
                 })
                 .map(|(_, found)| found.clone())
                 .unwrap_or_default();
-            let state = get(rule, "state");
+            let counter = Counter::read(rule);
             let Some(row) = row else { continue };
-            if !(is_word(state, "counting") || is_word(state, "ready")) {
+            if !matches!(counter.state, State::Counting | State::Ready) {
                 continue;
             }
             let held = if seen.contains(&"gone") {
@@ -776,13 +763,13 @@ impl Watch<'_> {
                 None
             };
             let rule_id = get(rule, "rule_id");
-            let outcome = if let Some(reason) = held.filter(|_| is_word(state, "counting")) {
-                let counted = if matches!(get(rule, "base"), Value::Null) {
+            let outcome = if let Some(reason) = held.filter(|_| counter.state == State::Counting) {
+                let counted = if matches!(counter.base, Null) {
                     0.0
                 } else {
-                    num(&count(rule, row))? - num(get(rule, "base"))?
+                    num(counter.count(row))? - num(counter.base)?
                 };
-                let ordinal = num(get(rule, "ordinal"))? - counted.max(0.0);
+                let ordinal = num(counter.ordinal)? - counted.max(0.0);
                 let ordinal = if ordinal >= 1.0 { ordinal } else { 1.0 };
                 let ordinal = if ordinal.fract() == 0.0 && ordinal.abs() < 9.0e15 {
                     Value::from(ordinal as i64)
@@ -796,18 +783,21 @@ impl Watch<'_> {
                         ("state", Value::from("held")),
                         ("reason", Value::from(reason)),
                         ("ordinal", ordinal),
-                        ("base", Value::Null),
-                        ("adopted_at", Value::Null),
+                        ("base", Null),
+                        ("adopted_at", Null),
                     ],
                 )
             } else if adopt
-                && is_word(state, "counting")
-                && matches!(get(rule, "adopted_at"), Value::Null)
+                && counter.state == State::Counting
+                && matches!(get(rule, "adopted_at"), Null)
             {
                 self.resets.change_rule(
                     rule_id,
                     &Value::from("counting"),
-                    &[("base", count(rule, row)), ("adopted_at", now.clone())],
+                    &[
+                        ("base", counter.count(row).clone()),
+                        ("adopted_at", now.clone()),
+                    ],
                 )
             } else {
                 continue;

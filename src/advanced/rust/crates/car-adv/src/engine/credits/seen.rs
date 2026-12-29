@@ -41,11 +41,11 @@ pub fn spend_seen(seen: &Seen, after: Option<&Value>, family: &Family) -> Seen2 
         Value::Bool(false) => return Seen2::Judged(Outcome::Contradicted),
         _ => return Seen2::Judged(Outcome::Unknown),
     }
-    let Ok(Some(window)) = resetwatch::family_window(field(after, "windows"), family) else {
+    let Ok(Some(window)) = resetwatch::selected(field(after, "windows"), family) else {
         return Seen2::Judged(Outcome::Unknown);
     };
-    let under = num(field(&window, "used_percent")).is_ok_and(|used| used < 100.0);
-    let reset_at = field(&window, "reset_at");
+    let under = num(field(window, "used_percent")).is_ok_and(|used| used < 100.0);
+    let reset_at = field(window, "reset_at");
     let moved =
         !matches!(reset_at, Value::Null) && !car_machine::pyval::eq(reset_at, &seen.reset_at);
     if under || moved {
@@ -62,25 +62,30 @@ pub(super) fn retry_allowed(
     looked: &resetwatch::Looked,
     session: &mut Lazy<'_>,
 ) -> bool {
-    let reading = looked
+    let fresh;
+    let detail = match looked
         .reading
-        .clone()
-        .filter(|reading| car_machine::pyval::truthy(field(reading, "expiry_known")))
-        .or_else(|| {
-            session
+        .as_ref()
+        .map(Detail::read)
+        .filter(|d| d.known)
+    {
+        Some(detail) => detail,
+        None => {
+            fresh = session
                 .get()
                 .ok()
-                .and_then(|channel| read_after(channel.as_mut()))
-        });
-    let Some(reading) = reading else { return false };
-    car_machine::pyval::truthy(field(&reading, "expiry_known"))
-        && num(field(&reading, "credits")).is_ok_and(|n| n > 0.0)
-        && resetwatch::family_window(field(&reading, "windows"), family)
-            .ok()
-            .flatten()
-            .is_some_and(|window| {
-                num(field(&window, "used_percent")).is_ok_and(|used| used >= 100.0)
-                    && !matches!(field(&window, "reset_at"), Value::Null)
-                    && field(&window, "reset_at") == get(row, "open_reset_at")
-            })
+                .and_then(|channel| read_after(channel.as_mut()));
+            let Some(reading) = fresh.as_ref() else {
+                return false;
+            };
+            Detail::read(reading)
+        }
+    };
+    detail.known
+        && num(detail.credits).is_ok_and(|n| n > 0.0)
+        && detail.window(family).ok().flatten().is_some_and(|window| {
+            window.exhausted()
+                && window.reset_at().is_some()
+                && field(window.as_value(), "reset_at") == get(row, "open_reset_at")
+        })
 }
