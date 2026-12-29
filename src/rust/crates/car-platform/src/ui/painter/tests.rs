@@ -7,6 +7,45 @@ use super::*;
 const WHITE: Colour = Colour::rgb(255, 255, 255);
 const INK: Colour = Colour::rgb(20, 40, 60);
 
+#[test]
+fn readback_checks_the_entire_layout_before_writing() {
+    let drawing = Drawing::new().unwrap();
+    for ground in [Ground::Opaque, Ground::Clear] {
+        let mut bitmap = Bitmap::new(&drawing, 3, 2, 1., ground).unwrap();
+        bitmap
+            .draw(|p| {
+                p.clear(INK);
+                p.fill(Rect::new(1., 1., 2., 1.), WHITE);
+            })
+            .unwrap();
+        for (length, stride) in [(23, 12), (25, 12), (24, 8), (24, 16), (24, u32::MAX)] {
+            let mut bytes = [91; 25];
+            let answer = bitmap.copy_pixels_into(&mut bytes[..length], stride);
+            assert_eq!(
+                answer,
+                Err(DrawError {
+                    step: "CopyPixels",
+                    code: 0
+                })
+            );
+            assert_eq!(bytes, [91; 25]);
+        }
+        let mut bytes = [91; 24];
+        bitmap.copy_pixels_into(&mut bytes, 12).unwrap();
+        let expected = [
+            [60, 40, 20, 255],
+            [60, 40, 20, 255],
+            [60, 40, 20, 255],
+            [60, 40, 20, 255],
+            [255; 4],
+            [255; 4],
+        ]
+        .concat();
+        assert_eq!(bytes.as_slice(), expected);
+        assert_eq!(bitmap.pixels().unwrap(), expected);
+    }
+}
+
 fn at(bitmap: &Bitmap, x: u32, y: u32) -> [u8; 4] {
     let start = ((y * bitmap.size.0 + x) * 4) as usize;
     bitmap.pixels().unwrap()[start..start + 4]

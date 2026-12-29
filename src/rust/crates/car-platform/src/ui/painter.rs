@@ -578,11 +578,8 @@ impl Bitmap {
     /// always stand on opaque pixels (SurfaceDrawn.OpaqueWords).
     pub fn opaque_labels(&mut self) {
         // SAFETY: this bitmap owns the target and no draw is in progress.
-        unsafe {
-            self.kit
-                .target
-                .SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE)
-        }
+        let target = &self.kit.target;
+        unsafe { target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE) }
     }
 
     /// `width` by `height` device pixels, each `1 / scale` DIPs.
@@ -641,29 +638,49 @@ impl Bitmap {
         }
     }
 
-    /// Its size in pixels.
     pub fn size(&self) -> (u32, u32) {
         self.size
     }
 
+    pub fn matches(&self, drawing: &Drawing, size: (u32, u32), scale: f32) -> bool {
+        self.size == size
+            && self.kit.scale == scale
+            && std::rc::Rc::ptr_eq(&self.kit.drawing.0, &drawing.0)
+    }
+
     /// Its bytes: blue, green, red, alpha, premultiplied, rows from the top. An opaque ground's alpha is 255.
     pub fn pixels(&self) -> Drawn<Vec<u8>> {
-        let (width, height) = self.size;
-        let mut bytes = vec![0u8; width as usize * height as usize * 4];
-        // SAFETY: the whole bitmap (a null rectangle) into a buffer of exactly its rows.
-        unsafe {
-            self.bitmap
-                .CopyPixels(std::ptr::null(), width * 4, &mut bytes)
-        }
-        .step("CopyPixels")?;
-        if self.ground == Ground::Opaque {
-            bytes
-                .as_chunks_mut::<4>()
-                .0
-                .iter_mut()
-                .for_each(|pixel| pixel[3] = 255);
-        }
+        let (stride, len) = self.layout()?;
+        let mut bytes = vec![0; len];
+        self.copy_pixels_into(&mut bytes, stride)?;
         Ok(bytes)
+    }
+
+    const INVALID_LAYOUT: DrawError = DrawError {
+        step: "CopyPixels",
+        code: 0,
+    };
+
+    fn layout(&self) -> Drawn<(u32, usize)> {
+        let (w, h) = self.size;
+        let stride = w.checked_mul(4).ok_or(Self::INVALID_LAYOUT)?;
+        let len = stride.checked_mul(h).ok_or(Self::INVALID_LAYOUT)?;
+        Ok((stride, len as usize))
+    }
+
+    /// Same bytes as `pixels`. Reject any padding or length mismatch before touching the destination.
+    pub fn copy_pixels_into(&self, bytes: &mut [u8], stride: u32) -> Drawn<()> {
+        if (stride, bytes.len()) != self.layout()? {
+            return Err(Self::INVALID_LAYOUT);
+        }
+        // SAFETY: the whole bitmap (a null rectangle) into a buffer of exactly its rows.
+        unsafe { self.bitmap.CopyPixels(std::ptr::null(), stride, bytes) }.step("CopyPixels")?;
+        if self.ground == Ground::Opaque {
+            for pixel in bytes.as_chunks_mut::<4>().0 {
+                pixel[3] = 255;
+            }
+        }
+        Ok(())
     }
 
     /// Drops the shadows it keeps.
