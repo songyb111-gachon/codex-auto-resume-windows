@@ -1,21 +1,16 @@
 //! Bounded decoding shared by the two Windows PowerShell records.
 use super::{Fault, Result};
-use car_machine::json::{self, Map, Str, Value};
+use car_machine::json;
 
-fn members(value: &Value) -> usize {
-    match value {
-        Value::Object(map) => map.len() + map.values().map(members).sum::<usize>(),
-        Value::Array(values) => values.iter().map(members).sum(),
-        _ => 0,
-    }
-}
-
-pub(super) fn parse(bytes: &[u8], limit: u32) -> Result<Map> {
+pub(super) fn input(bytes: &[u8], limit: u32) -> Result<(&[u8], usize)> {
     if bytes.len() > limit as usize {
         return Err(Fault::Damaged);
     }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let value = json::from_slice_bounded(bytes, 5).map_err(|_| Fault::Damaged)?;
+    Ok((bytes, members(bytes)))
+}
+
+fn members(bytes: &[u8]) -> usize {
     // The shared reader replaces duplicate keys. Count separators outside
     // strings so even a repeated key spelt with escapes fails closed.
     let (mut quoted, mut escaped, mut count) = (false, false, 0);
@@ -31,57 +26,33 @@ pub(super) fn parse(bytes: &[u8], limit: u32) -> Result<Map> {
             _ => {}
         }
     }
-    if count != members(&value) {
-        return Err(Fault::Damaged);
-    }
-    value.into_object().map_err(|_| Fault::Damaged)
+    count
 }
 
-pub(super) fn field<'a>(map: &'a Map, name: &str) -> Option<&'a Value> {
-    map.iter()
-        .find(|(k, _)| k.as_str() == Some(name))
-        .map(|(_, v)| v)
+// Only a future format has an unknown number of nested fields. In that
+// case compare with the decoded document, where duplicate keys collapsed.
+pub(super) fn newer(bytes: &[u8], number: u64) -> Fault {
+    if let Ok(document) = json::from_slice_bounded(bytes, 5)
+        && let Ok(unique) = json::to_string(&document, &json::Options::wire())
+        && members(bytes) == members(unique.as_bytes())
+    {
+        Fault::Newer(number)
+    } else {
+        Fault::Damaged
+    }
 }
 
-pub(super) fn text(value: &Value) -> Result<&str> {
-    match value {
-        Value::Str(s) => s.as_str().ok_or(Fault::Damaged),
-        _ => Err(Fault::Damaged),
-    }
-}
-pub(super) fn word<'a>(map: &'a Map, name: &str) -> Result<&'a str> {
-    text(field(map, name).ok_or(Fault::Damaged)?)
-}
-pub(super) fn number(value: &Value) -> Result<u64> {
-    match value {
-        Value::Int(n) => n.as_u64().ok_or(Fault::Damaged),
-        _ => Err(Fault::Damaged),
-    }
-}
-pub(super) fn version(map: &Map) -> Result<()> {
-    match number(field(map, "version").ok_or(Fault::Damaged)?)? {
+pub(super) fn version(bytes: &[u8], number: u64) -> Result<()> {
+    match number {
         0 => Err(Fault::Damaged),
         1 => Ok(()),
-        v => Err(Fault::Newer(v)),
-    }
-}
-pub(super) fn boolean(value: &Value) -> Result<bool> {
-    match value {
-        Value::Bool(v) => Ok(*v),
-        _ => Err(Fault::Damaged),
-    }
-}
-pub(super) fn array<'a>(map: &'a Map, name: &str) -> Result<&'a [Value]> {
-    match field(map, name) {
-        Some(Value::Array(values)) => Ok(values),
-        _ => Err(Fault::Damaged),
+        v => Err(newer(bytes, v)),
     }
 }
 
 // ConvertTo-Json uses EscapeHtml for these strings.
 pub(super) fn quote(value: &str) -> String {
-    let quoted =
-        json::to_string(&Value::Str(Str::new(value)), &json::Options::wire()).expect("string");
+    let quoted = json::to_string(&value.into(), &json::Options::wire()).expect("string");
     quoted
         .replace('\'', r"\u0027")
         .replace('&', r"\u0026")

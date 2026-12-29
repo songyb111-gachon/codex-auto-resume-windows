@@ -1,4 +1,5 @@
 //! Entry contracts. The bootstrap consumes Force before handing a change to the script.
+use crate::outcome::{Failure, Outcome};
 use crate::output::{Message, Name};
 use std::fmt;
 
@@ -125,6 +126,8 @@ pub struct ObservedHome<'a> {
     pub manifest: &'a str,
     pub pending: Option<&'a str>,
     pub resume: Option<Previous<'a>>,
+    /// Store::previous_sign_in, when there is a kept choice and no newer answer.
+    pub sign_in_left: Option<bool>,
     pub created: u64,
     pub app_created: u64,
     pub saved_accounts: bool,
@@ -393,22 +396,29 @@ pub enum Origin<'a> {
         expected: Option<ExpectedHome<'a>>,
     },
 }
+/// Bound switches and the snapshot used by the early version gate. The
+/// caller cannot obtain an installation operation until preflight succeeds.
+pub struct Bound<'a, 'h> {
+    flags: Flags<'a>,
+    expected: Option<ExpectedHome<'a>>,
+    answers: Answers,
+    archive: Archive<'h>,
+    now: &'h ObservedHome<'h>,
+}
+
 impl<'a> Request<'a> {
-    pub fn parse(
+    pub fn parse<'h>(
         origin: Origin<'a>,
         args: &[&'a str],
-        archive: Archive<'_>,
-        now: &ObservedHome<'_>,
+        archive: Archive<'h>,
+        now: &'h ObservedHome<'h>,
         answers: Answers,
-    ) -> Result<Asked<'a>, Refusal<'a>> {
+    ) -> Result<Bound<'a, 'h>, Refusal<'a>> {
         let setup = matches!(origin, Origin::Setup { .. });
         let f = bind(args, setup)?;
         let to = archive.edition;
         if f.edition.is_some_and(|e| e != to) {
             return Err(Refusal::WrongArchive);
-        }
-        if f.answers {
-            return Ok(Asked::AnswersOnly);
         }
         let (expected, updating, confirmation) = match origin {
             Origin::Script {
@@ -422,7 +432,7 @@ impl<'a> Request<'a> {
                 None,
             ),
         };
-        let operation = if f.uninstall {
+        if f.uninstall {
             if let Some(proof) = confirmation {
                 let Some((id, suffix)) = proof.split_once('|') else {
                     return Err(Refusal::RemovalChanged);
@@ -446,21 +456,53 @@ impl<'a> Request<'a> {
                     return Err(Refusal::RemovalChanged);
                 }
             }
+        } else if !f.answers
+            && (expected.as_ref().is_some_and(|e| !e.matches(now))
+                || (updating
+                    && now.version.is_empty()
+                    && !expected.as_ref().is_some_and(|e| {
+                        e.pending.is_some() || e.manifest.is_some_and(|m| !m.is_empty())
+                    })))
+        {
+            return Err(Refusal::Changed);
+        }
+        Ok(Bound {
+            flags: f,
+            expected,
+            answers,
+            archive,
+            now,
+        })
+    }
+}
+
+impl<'a> Bound<'a, '_> {
+    /// For installation, consume the claim, check desktop and plugin support,
+    /// verify the payload and prove ownership in the callback (PS 3066-3154).
+    /// Only then can a change of edition refuse or authorize use of the payload.
+    pub fn after_checks(
+        self,
+        check: impl FnOnce(&mut Option<Claim>) -> Result<(), Failure<'a>>,
+    ) -> Result<Asked<'a>, Outcome<'a>> {
+        let Self {
+            flags: f,
+            expected,
+            mut answers,
+            archive,
+            now,
+        } = self;
+        if f.answers {
+            return Ok(Asked::AnswersOnly);
+        }
+        let to = archive.edition;
+        let operation = if f.uninstall {
             Operation::Remove(if f.purge {
                 Removal::Purge
             } else {
                 Removal::Keep
             })
         } else {
-            if expected.as_ref().is_some_and(|e| !e.matches(now))
-                || (updating
-                    && now.version.is_empty()
-                    && !expected.as_ref().is_some_and(|e| {
-                        e.pending.is_some() || e.manifest.is_some_and(|m| !m.is_empty())
-                    }))
-            {
-                return Err(Refusal::Changed);
-            }
+            check(&mut answers.claim).map_err(Outcome::Failed)?;
             let (previous, version) = match &now.resume {
                 Some(Previous::First { .. }) => (None, ""),
                 Some(Previous::Existing { edition, version }) => (Some(*edition), *version),
@@ -471,7 +513,7 @@ impl<'a> Request<'a> {
                 None => Operation::Install(to),
                 Some(old) if old != to => {
                     if !f.allow {
-                        return Err(Refusal::Change(to));
+                        return Err(Outcome::Refused(Refusal::Change(to)));
                     }
                     match to {
                         Edition::Standard => Operation::ToStandard {
@@ -491,14 +533,19 @@ impl<'a> Request<'a> {
             (false, _, true) => Desktop::Remove,
             _ => Desktop::Preserve,
         };
-        Ok(Asked::Transaction(Self {
+        Ok(Asked::Transaction(Request {
             operation,
             entry: f.mode.map_or(Entry::Script, Entry::Handed),
             desktop,
             skip_startup: !f.uninstall
                 && (f.skip
-                    || (!answers.sign_in_answered
-                        && matches!(now.resume, Some(Previous::First { skip_startup: true })))),
+                    || (matches!(operation, Operation::Install(_))
+                        && !answers.sign_in_answered
+                        && match now.resume {
+                            Some(Previous::First { skip_startup }) => skip_startup,
+                            None => now.sign_in_left == Some(false),
+                            Some(Previous::Existing { .. }) => false,
+                        })),
             plugin: f.plugin.unwrap_or("codex-auto-resume"),
             display: Display {
                 silent: f.silent,
@@ -511,6 +558,9 @@ impl<'a> Request<'a> {
                 && !matches!(operation, Operation::ToStandard { .. }),
         }))
     }
+}
+
+impl<'a> Request<'a> {
     pub fn operation(&self) -> Operation {
         self.operation
     }

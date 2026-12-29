@@ -1,11 +1,17 @@
 #[path = "checkpoint.rs"]
 mod checkpoint;
-#[path = "historical.rs"]
-mod historical;
 #[path = "discovery.rs"]
 mod discovery;
+#[path = "historical.rs"]
+mod historical;
+#[path = "inspection.rs"]
+mod inspection;
+#[path = "order.rs"]
+mod order;
 #[path = "publication.rs"]
 mod publication;
+#[path = "review.rs"]
+mod review;
 use super::*;
 use crate::transaction::Installer;
 use car_platform::deployment::Folder;
@@ -54,6 +60,7 @@ impl Scratch {
             "Save-PendingInstall",
             "Get-PendingInstall",
             "Set-InstallTag",
+            "Test-OwedStart",
             "Write-RemovalFile",
             "Write-CopyJournal",
             "Test-FileFree",
@@ -64,6 +71,7 @@ impl Scratch {
             "Save-AdvancedSettings",
             "Install-KeptUninstaller",
             "Save-SignInLeft",
+            "Get-SignInLeft",
         ] {
             let start = SCRIPT.find(&format!("function {name} {{")).unwrap();
             let end = SCRIPT[start..].find("\n}").unwrap();
@@ -414,7 +422,14 @@ fn every_ascii_record_cut() {
     ] {
         assert!(removal(bytes).is_ok());
         for i in 0..bytes.len() {
-            assert_eq!(removal(&bytes[..i]), Err(Fault::Damaged));
+            let cut = &bytes[..i];
+            assert_eq!(published_removal(cut), Err(Fault::Damaged));
+            let read = if cut == b"purge" || cut == b"purge\r" {
+                Ok(crate::request::Removal::Purge)
+            } else {
+                Err(Fault::Damaged)
+            };
+            assert_eq!(removal(cut), read);
         }
     }
     for bad in [
@@ -489,13 +504,22 @@ $null=Write-RemovalFile $RemovalNote 'An uninstall of Codex Auto Resume is under
     assert_eq!(fs::read(tmp.path(REMOVING)).unwrap(), b"purge\r\n");
     tmp.put(&format!("{CHOICE}.writing"), "held");
     store.save(&first, Choice::Set).unwrap();
-    tmp.put(&format!("{PENDING}.writing"), "held");
+    let temporary = format!("{PENDING}.writing");
+    tmp.put(&temporary, "held");
+    let held = review::hold(&tmp, &temporary);
     assert!(store.save(&next, Choice::Set).is_err());
+    drop(held);
     assert_eq!(fs::read(tmp.path(PENDING)).unwrap(), first.bytes());
     tmp.put(TAG, "bad");
     tmp.put(r"app\.codex-plugin\plugin.json", "{}");
-    assert_eq!(pending(&folder, "1"), Err(Fault::Damaged));
+    assert_eq!(
+        pending(&folder, "1"),
+        Ok(State::Interrupted(first, Some(Choice::Set)))
+    );
     fs::remove_file(tmp.path(TAG)).unwrap();
+    fs::create_dir(tmp.path(TAG)).unwrap();
+    assert_eq!(pending(&folder, "1"), Err(Fault::Damaged));
+    fs::remove_dir(tmp.path(TAG)).unwrap();
     tmp.put(PENDING, "standard running on 1");
     assert_eq!(pending(&folder, "1"), Ok(State::OwedStart));
     assert_eq!(pending(&folder, "2"), Ok(State::Clear));
