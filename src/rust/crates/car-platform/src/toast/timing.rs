@@ -51,7 +51,10 @@ fn sequence(returned: u64, expected: bool) {
     let second = queue("second", false, 39);
     seconds.store(returned, Ordering::SeqCst);
     let now = start + Duration::from_secs(returned);
-    assert_eq!(worker.expired_at(now), returned >= 39);
+    assert_eq!(
+        worker.active.lock().unwrap().expired_at(now),
+        returned >= 39
+    );
     let (reply, refused) = mpsc::sync_channel(1);
     let third = Request {
         xml: "<toast/>".into(),
