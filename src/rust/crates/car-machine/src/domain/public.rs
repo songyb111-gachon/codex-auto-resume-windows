@@ -4,6 +4,8 @@
 //! reads `describe`. Nothing here reads settings or the clock. The word lists are generated into
 //! [`crate::vocab_gen::domain_public`]; `self_check` (which reads `failures.TAG_SHAPE`) is car-policy's (cut C1).
 
+use super::record::{Field, PendingRef};
+use super::states::RecordState;
 use crate::json::{
     Map, Str,
     Value::{self, Null, Object},
@@ -74,57 +76,61 @@ pub fn hold_for_tier(tier: &Value) -> Value {
     }
 }
 
-fn direct(state: &str) -> Option<&'static str> {
-    Some(match state {
-        "waiting_reset" | "waiting_poll" => "waiting_reset",
-        "waiting_for_usage" => "waiting_usage",
-        "waiting_for_app" | "waiting_for_loaded_thread" => "waiting_thread",
-        "waiting_backoff" => "scheduled",
-        "queued" => "submitted",
-        "withdrawn_unconfirmed" => "withdrawing",
-        "turn_started" => "turn_running",
-        "turn_completed" => "turn_finishing",
-        "recovered" => "recovered",
-        "completed_no_progress" => "no_progress",
-        "handed_over" => "handed_over",
-        "recovery_turn_failed" => "recovery_failed",
-        "stopped_by_user" => "stopped_by_user",
-        "outcome_unverified" => "outcome_unverified",
-        "resumed" => "delivered_legacy",
-        "cancelled" => "cancelled",
-        "superseded" | "superseded_by_user" => "superseded",
-        "retry_budget_exhausted" | "no_progress_exhausted" => "exhausted",
-        "failed" | "terminal_failure" => "failed_terminal",
-        "submission_unknown" => "submission_unknown",
-        _ => return None,
-    })
+/// The one public code for a stored record. Never reads settings.
+pub fn public_code(record: &Value) -> Py<&'static str> {
+    let Object(row) = record else {
+        return Err(crate::lax::FaultKind::MissingAttribute.class());
+    };
+    pending_code(PendingRef::from_row(row))
 }
 
-/// `public_code(record)`: the one public code for a stored record. Never reads settings.
-pub fn public_code(record: &Value) -> Py<&'static str> {
-    let state = get(record, "state")?;
-    if is(state, "waiting_retry") {
-        return Ok(
-            if is(get(record, "last_error")?, "queue_process_not_started") {
-                "failed_retryable"
-            } else {
-                "scheduled"
-            },
-        );
-    }
-    if is(state, "submitting") {
-        return Ok(
-            if is(get(record, "last_error")?, "awaiting_delivery_receipt")
-                || truthy(get(record, "queue_id")?)
+/// The narrow store projection and the complete tick record lend the same three columns.
+pub fn pending_code(row: PendingRef<'_>) -> Result<&'static str, &'static str> {
+    use RecordState::*;
+    let state = match row.state().required() {
+        Ok(state) => state,
+        Err(other) => {
+            pyval::hashable(other)?;
+            return Ok("outcome_unverified");
+        }
+    };
+    let error = || row.last_error().required().ok().and_then(Str::as_str);
+    Ok(match state {
+        WaitingRetry if error() == Some("queue_process_not_started") => "failed_retryable",
+        WaitingRetry | WaitingBackoff => "scheduled",
+        Submitting => {
+            if error() == Some("awaiting_delivery_receipt")
+                || match row.queue_id() {
+                    Field::Present(id) => !id.is_empty(),
+                    Field::Odd(value) => truthy(value),
+                    _ => false,
+                }
             {
                 "submitted"
             } else {
                 "submission_claimed"
-            },
-        );
-    }
-    pyval::hashable(state)?;
-    Ok(text(state).and_then(direct).unwrap_or("outcome_unverified"))
+            }
+        }
+        WaitingReset | WaitingPoll => "waiting_reset",
+        WaitingForUsage => "waiting_usage",
+        WaitingForApp | WaitingForLoadedThread => "waiting_thread",
+        Queued => "submitted",
+        WithdrawnUnconfirmed => "withdrawing",
+        TurnStarted => "turn_running",
+        TurnCompleted => "turn_finishing",
+        Recovered => "recovered",
+        CompletedNoProgress => "no_progress",
+        HandedOver => "handed_over",
+        RecoveryTurnFailed => "recovery_failed",
+        StoppedByUser => "stopped_by_user",
+        OutcomeUnverified => "outcome_unverified",
+        Resumed => "delivered_legacy",
+        Cancelled => "cancelled",
+        Superseded | SupersededByUser => "superseded",
+        RetryBudgetExhausted | NoProgressExhausted => "exhausted",
+        Failed | TerminalFailure => "failed_terminal",
+        SubmissionUnknown => "submission_unknown",
+    })
 }
 
 /// `eligible_at(record)`: when a waiting record is next looked at, or none.

@@ -184,6 +184,13 @@ impl Events {
         let _ = self.wait(SURFACE_WAIT_SECONDS, |queue| queue.closed);
     }
 
+    /// The popup owns the original. Only the queued event needs an independent copy.
+    pub(crate) fn queue_retained(&self, shared: &crate::surface::Shared, popup: Value) {
+        if let Some(snapshot) = &shared.snapshot {
+            self.queue_snapshot(Value::Object(snapshot.clone()), popup);
+        }
+    }
+
     /// The tray's snapshot and the popup's ready view (`surface::Shared::field`).
     pub fn queue_snapshot(&self, snapshot: Value, popup: Value) {
         self.push(event(

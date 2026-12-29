@@ -92,7 +92,7 @@ fn tooltip_distinguishes_started_turns_from_every_other_pending_state() {
             "state".into(),
             state.into(),
         )]))]);
-        shared.sync_counts(&mut snapshot);
+        read::sync_counts(&shared.model, &mut snapshot);
         assert_eq!(
             snapshot["waiting"],
             Value::from(i64::from(WAITING.contains(&state)))

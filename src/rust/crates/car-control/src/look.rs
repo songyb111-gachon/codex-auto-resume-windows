@@ -4,7 +4,10 @@
 use crate::error::Res;
 use crate::layer::{Control, State, from_store};
 use crate::status::{WatcherSeen, other_class};
-use car_machine::domain::{public, record::Record};
+use car_machine::domain::{
+    public,
+    record::{PendingRef, Record},
+};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_store::value::get;
@@ -76,10 +79,10 @@ fn code_rows(store: &Store) -> Res<Vec<Map>> {
 }
 
 /// Public codes are a small closed set. Count in first-seen order, not alphabetical order.
-fn codes(rows: impl IntoIterator<Item = Map>) -> Res<Vec<(Str, i64)>> {
+fn codes<'a>(rows: impl IntoIterator<Item = PendingRef<'a>>) -> Res<Vec<(Str, i64)>> {
     let mut counts: Vec<(Str, i64)> = Vec::new();
     for row in rows {
-        let code = public::public_code(&Value::Object(row)).map_err(other_class)?;
+        let code = public::pending_code(row).map_err(other_class)?;
         if let Some((_, n)) = counts
             .iter_mut()
             .find(|(key, _)| key.as_str() == Some(code))
@@ -149,13 +152,12 @@ impl Control {
             .and_then(|row| row.get("homes").cloned())
             .unwrap_or(Value::Null);
         let codes = match source {
-            Current::Bridge(store) => codes(code_rows(store)?)?,
-            Current::Tick(look) => codes(look.pending.iter().map(|record| {
-                CODE_COLUMNS
-                    .into_iter()
-                    .map(|key| (Str::from(key), record.field(key).clone()))
-                    .collect()
-            }))?,
+            Current::Bridge(store) => codes(code_rows(store)?.iter().map(PendingRef::from_row))?,
+            Current::Tick(look) => codes(
+                look.pending
+                    .iter()
+                    .map(|record| PendingRef::from_row(record.to_row())),
+            )?,
         };
         let pending = codes.iter().map(|(_, n)| n).sum();
         let marks = match source {
