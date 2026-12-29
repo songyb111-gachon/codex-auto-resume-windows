@@ -14,7 +14,8 @@ use car_machine::json::{Str, Value};
 
 use super::context::Context;
 use super::kit::{field, int, object, text};
-use super::resets::{Result, call, generation, refused_here, stale, standing};
+use super::resets::{Result, generation, refused_here, stale, standing};
+use crate::state::sql::Row;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal, WordingKey};
 
 pub mod peers;
@@ -119,8 +120,8 @@ pub fn bounded<T: Send + 'static>(
     receive.recv_timeout(left).map_err(|_| ())
 }
 
-fn wording(words: &Value, key: WordingKey) -> Value {
-    field(words, key.as_str())
+fn wording(words: &Row, key: WordingKey) -> Value {
+    super::kit::get(words, key.as_str())
 }
 
 /// `view(runtime, now=None)`: advanced-fleet.
@@ -130,9 +131,9 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
 
 /// `view(runtime, now=now)`: advanced-fleet at the time a caller names (the runtime's clock where it names none).
 pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
-    let read = || -> Result<(ArmingState, Value, Value)> {
+    let read = || -> Result<_> {
         let state = runtime.states(true, &[]).state_of(CAPABILITY);
-        let words = call(runtime, "wordings", &[text(CAPABILITY)], &[])?;
+        let words = super::resets::state(runtime, "wordings")?.wordings(&text(CAPABILITY))?;
         Ok((state, words, generation(runtime)?))
     };
     let Ok((state, words, generation)) = read() else {
@@ -159,12 +160,8 @@ pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
         return Ok(Value::Object(found));
     }
     let now = now.unwrap_or_else(|| runtime.now());
-    let stamp = call(
-        runtime,
-        "stamped",
-        &[text(CAPABILITY), text(OptionKey::FleetWaiting.as_str())],
-        &[],
-    )?;
+    let stamp = super::resets::state(runtime, "stamped")?
+        .stamped(&text(CAPABILITY), &text(OptionKey::FleetWaiting.as_str()))?;
     let waiting = peers::waiting_word(&stamp);
     let seen = runtime
         .fleet()
@@ -219,7 +216,7 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
         return Ok(Value::Object(found));
     }
     let wrote = (|| -> Result<(Value, Value, Value)> {
-        let words = call(runtime, "wordings", &[text(CAPABILITY)], &[])?;
+        let words = super::resets::state(runtime, "wordings")?.wordings(&text(CAPABILITY))?;
         let (was_alias, was_folder) = (
             wording(&words, WordingKey::FleetAlias),
             wording(&words, WordingKey::FleetFolder),

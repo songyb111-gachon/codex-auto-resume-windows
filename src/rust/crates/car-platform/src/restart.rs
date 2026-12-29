@@ -134,7 +134,11 @@ impl Kernel for Windows {
 /// user, full control, inherited by everything in it, nothing inherited from above. Whether Windows took it (a drive
 /// that keeps no access list does not). `sid` is checked by the caller.
 pub fn private_folder(directory: &Path, sid: &str) -> bool {
-    let sddl = wide(&format!("D:P(A;OICI;FA;;;{sid})"));
+    folder_acl(directory, &format!("D:P(A;OICI;FA;;;{sid})"))
+}
+
+pub(crate) fn folder_acl(directory: &Path, rules: &str) -> bool {
+    let sddl = wide(rules);
     let path = crate::paths::wide_file(directory);
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     let (mut present, mut defaulted) = (BOOL(0), BOOL(0));

@@ -16,7 +16,9 @@ impl std::io::Read for Panicking {
 #[test]
 fn a_reader_that_panics_answers_what_it_had_read() {
     assert_eq!(
-        super::drained(Panicking(false)).join().ok(),
+        super::drained(Panicking(false))
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .ok(),
         Some(b"ok".to_vec())
     );
 }
@@ -60,6 +62,21 @@ fn a_stand_in_for_gh() {
     let Ok(role) = std::env::var(STAND_IN) else {
         return;
     };
+    if role == "parent" {
+        let spawn =
+            stand_in("holding").with_streams(Stream::Inherit, Stream::Null, Stream::Inherit);
+        let _child = SystemStarter.start_listed(&spawn).unwrap();
+        return;
+    }
+    if role == "holding" {
+        std::io::copy(&mut std::io::stdin(), &mut std::io::sink()).unwrap();
+        return;
+    }
+    if role == "answer" {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        eprint!("  reply  ");
+        return;
+    }
     if role == "gh" {
         let spawn =
             stand_in("started by gh").with_streams(Stream::Null, Stream::Inherit, Stream::Inherit);
@@ -80,7 +97,9 @@ fn stand_in_words() -> Vec<String> {
 }
 
 fn stand_in_env(role: &str) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = std::env::vars().collect();
+    let mut env: Vec<(String, String)> = std::env::vars()
+        .filter(|(key, _)| key != STAND_IN)
+        .collect();
     env.push((STAND_IN.to_owned(), role.to_owned()));
     env
 }
@@ -113,4 +132,71 @@ fn what_gh_started_does_not_outlast_its_time_limit() {
     });
     assert_eq!(answer, Err(RunError::Timeout));
     assert!(started.elapsed() < std::time::Duration::from_secs(45));
+}
+
+thread_local! {
+    pub(super) static WAKES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn collect(role: &str, timeout: u64) -> Result<super::Answer, super::RunError> {
+    use car_platform::spawn::{Stream, SystemStarter};
+    let spawn = stand_in(role).with_streams(Stream::Null, Stream::Null, Stream::Piped);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let call = super::Call {
+        argv: stand_in_words(),
+        env: stand_in_env(role),
+        cwd: std::env::temp_dir().to_str().unwrap().to_owned(),
+        stdin: None,
+        timeout,
+        flags: 0,
+    };
+    super::collect(&mut child, &call)
+}
+
+#[test]
+fn report_waits_for_output() {
+    assert_eq!(collect("answer", 6), Ok((0, "reply".into(), String::new())));
+    assert!(WAKES.get() <= 2, "{} wakes", WAKES.get());
+}
+
+#[test]
+fn report_timeout() {
+    let start = std::time::Instant::now();
+    assert_eq!(collect("held", 1), Err(super::RunError::Timeout));
+    assert!((1.0..5.0).contains(&start.elapsed().as_secs_f64()));
+    assert!(WAKES.get() <= 1, "{} wakes", WAKES.get());
+}
+
+#[test]
+fn a_grandchild_holding_stderr_does_not_extend_the_deadline() {
+    use car_platform::spawn::{Stream, SystemStarter};
+    let spawn = stand_in("parent").with_streams(Stream::Piped, Stream::Null, Stream::Piped);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let release = child.stdin.take().unwrap();
+    assert!(
+        child
+            .wait_timeout(std::time::Duration::from_secs(6))
+            .unwrap()
+            .unwrap()
+            .success()
+    );
+    let call = super::Call {
+        argv: stand_in_words(),
+        env: stand_in_env("parent"),
+        cwd: std::env::temp_dir().to_str().unwrap().to_owned(),
+        stdin: None,
+        timeout: 1,
+        flags: 0,
+    };
+    let start = std::time::Instant::now();
+    let (send, done) = std::sync::mpsc::sync_channel(1);
+    let watchdog = std::thread::spawn(move || {
+        let _ = done.recv_timeout(std::time::Duration::from_secs(5));
+        drop(release);
+    });
+    let answer = super::collect(&mut child, &call);
+    let _ = send.send(());
+    watchdog.join().unwrap();
+    assert_eq!(answer, Err(super::RunError::Timeout));
+    assert!((1.0..4.0).contains(&start.elapsed().as_secs_f64()));
 }

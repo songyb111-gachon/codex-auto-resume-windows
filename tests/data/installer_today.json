@@ -1966,6 +1966,7 @@
         "out.push(\"-SkipStartup\")",
         "if self.edition_change() && self.answers.change {",
         "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
         "out.push(\"-DeleteSavedAccounts\")",
         "\"-SkipStartup\",",
         "\"-AllowEditionChange\",",
@@ -2409,6 +2410,42 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-deploy/src/home.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "if name.eq_ignore_ascii_case(\"install.ps1.writing\") {",
+        "if !name.eq_ignore_ascii_case(\"install.ps1\") {",
+        "if key == \"uninstall\" {",
+        "\"uninstall\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/output.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "AllowChange => \"       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.\",",
+        "BindingId => \"NamedParameterNotFound,install.ps1\",",
+        "ExtraId => \"PositionalParameterNotFound,install.ps1\",",
+        "AmbiguousId => \"AmbiguousParameter,install.ps1\",",
+        "DuplicateId => \"ParameterAlreadyBound,install.ps1\",",
+        "MissingId => \"MissingArgument,install.ps1\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/request.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"Uninstall\",",
+        "\"Uninstall\" => f.uninstall = true,"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-installer/src/carrier.rs",
       "versions": [
         "tree"
@@ -2433,6 +2470,7 @@
         "out.push(\"-SkipStartup\")",
         "if self.edition_change() && self.answers.change {",
         "out.push(\"-AllowEditionChange\");",
+        "if self.offers_deletion() && self.answers.delete_accounts {",
         "out.push(\"-DeleteSavedAccounts\")",
         "\"-SkipStartup\",",
         "\"-AllowEditionChange\",",

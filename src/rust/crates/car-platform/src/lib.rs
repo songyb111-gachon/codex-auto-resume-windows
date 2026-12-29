@@ -37,6 +37,7 @@ pub mod authenticode;
 pub mod cmdline;
 pub mod console;
 pub mod credman;
+pub mod deployment;
 pub mod dpapi;
 pub mod engine;
 pub mod files;

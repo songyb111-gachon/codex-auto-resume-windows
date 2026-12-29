@@ -9,7 +9,8 @@
 //! argument outside a closed list, an `OverflowError` for an `int` too large to be a time - as
 //! [`Error::Python`], named by their class.
 
-use car_machine::lax::Fault;
+use car_machine::lax::{DatabaseCause, Fault};
+use std::error::Error as _;
 use std::fmt;
 
 /// Which of the four `StoreError` classes.
@@ -72,12 +73,26 @@ impl Error {
         }
     }
 
-    /// The typed class and message after translation at a public store boundary.
+    fn database_cause(&self) -> DatabaseCause {
+        if self.is_busy() {
+            DatabaseCause::BusyOrLocked
+        } else if self.is_integrity() {
+            DatabaseCause::Constraint
+        } else {
+            DatabaseCause::Other
+        }
+    }
+
+    /// Borrowed conversion copies a native result code and its original optional message.
+    /// Move the error into a fault to retain non-copyable driver errors as well.
     pub fn fault(&self) -> Option<Fault> {
         match self {
             Error::Store(kind, message) => Some(Fault::of(kind.class(), message.clone())),
             Error::Python(class, message) => Some(Fault::of(class, message.clone())),
-            Error::Sqlite(_) => None,
+            Error::Sqlite(error) => Some(match copy_result(error) {
+                Some(source) => Fault::database(self.database_cause(), source),
+                None => Fault::database(self.database_cause(), error.to_string()),
+            }),
         }
     }
 
@@ -120,8 +135,36 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+fn copy_result(error: &rusqlite::Error) -> Option<rusqlite::Error> {
+    match error {
+        rusqlite::Error::SqliteFailure(code, message) => {
+            Some(rusqlite::Error::SqliteFailure(*code, message.clone()))
+        }
+        rusqlite::Error::InvalidQuery => Some(rusqlite::Error::InvalidQuery),
+        _ => None,
+    }
+}
+
+impl From<Error> for Fault {
+    fn from(error: Error) -> Self {
+        let cause = error.database_cause();
+        match error {
+            Error::Sqlite(source) => Fault::database(cause, source),
+            Error::Store(kind, message) => Fault::of(kind.class(), message),
+            Error::Python(class, message) => Fault::of(class, message),
+        }
+    }
+}
+
 impl From<Fault> for Error {
     fn from(fault: Fault) -> Self {
+        if let Some(source) = fault
+            .source()
+            .and_then(|source| source.downcast_ref::<rusqlite::Error>())
+            .and_then(copy_result)
+        {
+            return Error::Sqlite(source);
+        }
         let kind = match fault.class() {
             "StoreError" => Kind::Store,
             "UpgradePending" => Kind::UpgradePending,

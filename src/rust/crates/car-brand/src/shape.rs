@@ -8,15 +8,17 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::Py;
-use crate::pyfmt;
+use crate::error::{BrandError, Checked, boundary};
+use crate::number;
 use crate::tokens::design_name;
 
 pub use crate::tables_gen::{CSS_CORNER, DESIGN_SMOOTHING, HALF_STEPS, PROFILE_LIMIT, RHO_STEPS};
 
 /// `design_smoothing(design)`: how much a design smooths its corners.
-pub fn design_smoothing(design: Option<&str>) -> Py<f64> {
-    Ok(smoothing_for(design_name(design)?))
+pub(crate) fn design_smoothing_checked(design: Option<&str>) -> Checked<f64> {
+    Ok(smoothing_for(
+        design_name(design).map_err(BrandError::from_word)?,
+    ))
 }
 
 fn smoothing_for(design: &str) -> f64 {
@@ -39,8 +41,8 @@ pub struct Corner {
 
 /// `corner(radius, smoothing, budget)`: one corner in a box whose shorter side is `2 * budget`.
 pub fn corner(radius: f64, smoothing: f64, budget: f64) -> Corner {
-    let budget = pyfmt::max(0.0, budget);
-    let radius = pyfmt::max(0.0, pyfmt::min(radius, budget));
+    let budget = number::max(0.0, budget);
+    let radius = number::max(0.0, number::min(radius, budget));
     if radius <= 0.0 {
         return Corner {
             radius: 0.0,
@@ -53,8 +55,8 @@ pub fn corner(radius: f64, smoothing: f64, budget: f64) -> Corner {
             chord: 0.0,
         };
     }
-    let smoothing = pyfmt::max(0.0, pyfmt::min(smoothing, budget / radius - 1.0));
-    let p = pyfmt::min((1.0 + smoothing) * radius, budget);
+    let smoothing = number::max(0.0, number::min(smoothing, budget / radius - 1.0));
+    let p = number::min((1.0 + smoothing) * radius, budget);
     let arc = 90.0 * (1.0 - smoothing);
     let chord = (arc / 2.0).to_radians().sin() * radius * 2.0f64.sqrt();
     let alpha = (90.0 - arc) / 2.0;
@@ -154,7 +156,7 @@ pub fn corner_segments(found: &Corner, at_vertex: (f64, f64), name: &str) -> Vec
 /// to round.
 pub fn outline(rect: [f64; 4], radius: f64, smoothing: f64, corners: &[&str]) -> Vec<Segment> {
     let [left, top, right, bottom] = rect;
-    let budget = pyfmt::min(right - left, bottom - top) / 2.0;
+    let budget = number::min(right - left, bottom - top) / 2.0;
     let found = corner(radius, smoothing, budget);
     if found.radius * 2.0 <= 1.0 {
         return Vec::new();
@@ -304,8 +306,8 @@ fn unit(smoothing: f64) -> Profile {
         }
         let (u0, v0) = half[k.saturating_sub(1)];
         let (u1, v1) = half[(k + 1).min(last)];
-        let tangent = pyfmt::hypot(u1 - u0, v1 - v0);
-        let r = pyfmt::hypot(qx, qy);
+        let tangent = number::hypot(u1 - u0, v1 - v0);
+        let r = number::hypot(qx, qy);
         ts.push(qy / (qx + qy));
         rs.push(r);
         leans.push(if tangent > 0.0 && r > 0.0 {
@@ -322,7 +324,7 @@ fn unit(smoothing: f64) -> Profile {
         let i = bisect_left(&ts, t).max(1).min(ts.len() - 1);
         let (t0, t1) = (ts[i - 1], ts[i]);
         let share = if t1 > t0 {
-            pyfmt::min(1.0, pyfmt::max(0.0, (t - t0) / (t1 - t0)))
+            number::min(1.0, number::max(0.0, (t - t0) / (t1 - t0)))
         } else {
             0.0
         };
@@ -357,13 +359,13 @@ fn unit(smoothing: f64) -> Profile {
 pub fn profile(radius: f64, smoothing: f64, budget: f64) -> Profile {
     let found = corner(radius, smoothing, budget);
     let kept = (
-        key(pyfmt::round_to(found.radius, 6)),
-        key(pyfmt::round_to(found.smoothing, 6)),
+        key(number::round_to(found.radius, 6)),
+        key(number::round_to(found.smoothing, 6)),
     );
     if let Some(known) = PROFILES.with(|profiles| profiles.borrow().get(&kept).cloned()) {
         return known;
     }
-    let base = unit(pyfmt::round_to(found.smoothing, 9));
+    let base = unit(number::round_to(found.smoothing, 9));
     let size = found.radius;
     let made = Profile {
         corner: found,
@@ -393,7 +395,7 @@ pub fn edge_at(made: &Profile, u: f64) -> f64 {
     if u <= made.joint || made.bezier_u.len() < 2 {
         return arc_v(
             made.corner.radius,
-            pyfmt::max(0.0, pyfmt::min(u, made.corner.radius)),
+            number::max(0.0, number::min(u, made.corner.radius)),
         );
     }
     let (us, vs) = (&made.bezier_u, &made.bezier_v);
@@ -426,37 +428,42 @@ pub fn inside(x: f64, y: f64, rect: [f64; 4], radius: f64, smoothing: f64) -> bo
     let made = profile(
         radius,
         smoothing,
-        pyfmt::min(right - left, bottom - top) / 2.0,
+        number::min(right - left, bottom - top) / 2.0,
     );
     inside_corner(
         &made,
-        pyfmt::min(x - left, right - x),
-        pyfmt::min(y - top, bottom - y),
+        number::min(x - left, right - x),
+        number::min(y - top, bottom - y),
     )
 }
 
 /// `distance(x, y, half_width, half_height, radius, smoothing)`: signed distance to the rounded box centred on the
 /// origin; inside is negative.
-pub fn distance(
+fn distance_checked(
     x: f64,
     y: f64,
     half_width: f64,
     half_height: f64,
     radius: f64,
     smoothing: f64,
-) -> Py<f64> {
-    let made = profile(radius, smoothing, pyfmt::min(half_width, half_height));
+) -> Checked<f64> {
+    let made = profile(radius, smoothing, number::min(half_width, half_height));
     let p = made.p;
     let qx = x.abs() - (half_width - p);
     let qy = y.abs() - (half_height - p);
     if qx > 0.0 && qy > 0.0 {
         if !smoothed(&made.corner) {
-            return Ok(pyfmt::hypot(qx, qy) - p);
+            return Ok(number::hypot(qx, qy) - p);
         }
         let k = qy / (qx + qy) * RHO_STEPS.f() + 0.5;
-        let k = k.trunc() as usize;
-        let rho = made.rho.get(k).ok_or("IndexError")?;
-        return Ok((pyfmt::hypot(qx, qy) - rho) * made.lean[k]);
+        // An indeterminate angle uses the first sample.
+        let k = number::truncate_integer(if k.is_nan() { 0.0 } else { k })?;
+        let k = usize::try_from(k).map_err(|_| BrandError::IndexOutOfBounds)?;
+        let rho = made.rho.get(k).ok_or(BrandError::IndexOutOfBounds)?;
+        return Ok((number::hypot(qx, qy) - rho) * made.lean[k]);
     }
-    Ok(pyfmt::max(qx, qy) - p)
+    Ok(number::max(qx, qy) - p)
 }
+
+boundary!(design_smoothing(design: Option<&str>) -> f64 = design_smoothing_checked);
+boundary!(distance(x: f64, y: f64, half_width: f64, half_height: f64, radius: f64, smoothing: f64) -> f64 = distance_checked);

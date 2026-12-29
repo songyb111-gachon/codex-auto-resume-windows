@@ -10,12 +10,15 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use car_machine::domain::record::Record;
-use car_machine::json::{Str, Value};
+use car_machine::domain::session::SessionSettings;
+use car_machine::json::Value;
+use car_machine::lax::{Decode, Number};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::columns::{notice_select, record_select};
 use crate::errors::{Error, Kind, Result};
 use crate::migrations::migrate;
+use crate::policy::SessionSwitch;
 use crate::schema::{
     SCHEMA_VERSION, TABLES_V4, marked, readable_from, table_set, tables, validate_schema,
     write_mark,
@@ -266,7 +269,7 @@ impl Store {
             if writing && current == SCHEMA_VERSION && !marked(connection)? {
                 write_mark(connection)?;
             }
-            read_settings(connection)?;
+            read_session(connection)?;
             if check || migrated_from.is_some() {
                 if integer_text(connection, "PRAGMA quick_check")? != "ok" {
                     return Err(Error::store("State integrity check failed"));
@@ -586,46 +589,25 @@ pub struct SettingsFacts {
     pub observe_only: bool,
 }
 
-impl SettingsFacts {
-    pub fn into_row(self) -> Row {
-        let mut settings = Row::new();
-        settings.insert(Str::lit("enabled"), Value::Bool(self.enabled));
-        settings.insert(Str::lit("armed_at"), self.armed_at);
-        settings.insert(
-            Str::lit("poll_seconds"),
-            crate::value::int(self.poll_seconds),
-        );
-        settings.insert(Str::lit("observe_only"), Value::Bool(self.observe_only));
-        settings
-    }
+pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {
+    read_session(connection).map(SettingsFacts::from)
 }
 
-pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {
+pub(crate) fn read_session(connection: &Connection) -> Result<SessionSettings> {
     let found = rows(connection, "SELECT * FROM settings", &[])?;
     if found.len() != 1 || !crate::value::py_eq(get(&found[0], "singleton"), &crate::value::int(1))
     {
         return Err(Error::store("Invalid settings"));
     }
     let row = &found[0];
-    let enabled = flag(get(row, "enabled"), "enabled")?;
-    timestamp(get(row, "armed_at"), "armed_at", false)?;
-    let armed_at = get(row, "armed_at").clone();
+    let enabled = SessionSwitch::Enabled.stored(row)?;
+    let armed_at = get(row, "armed_at");
+    timestamp(armed_at, "armed_at", false)?;
+    let armed_at = Number::decode(armed_at).ok_or_else(|| Error::store("Invalid armed_at"))?;
     let poll = crate::validate::integer(get(row, "poll_seconds"), "poll_seconds")?;
-    if !(5..=3600).contains(&poll)
-        || (enabled && crate::value::py_eq(&armed_at, &crate::value::int(0)))
-    {
-        return Err(Error::store("Invalid settings"));
-    }
-    let observe_only = flag(
-        row.get("observe_only").unwrap_or(&crate::value::int(0)),
-        "observe_only",
-    )?;
-    Ok(SettingsFacts {
-        enabled,
-        armed_at,
-        poll_seconds: poll,
-        observe_only,
-    })
+    let session = SessionSettings::new(enabled, armed_at, poll, false)
+        .ok_or_else(|| Error::store("Invalid settings"))?;
+    Ok(session.with_observe_only(SessionSwitch::ObserveOnly.stored(row)?))
 }
 
 /// `time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(seconds))`.

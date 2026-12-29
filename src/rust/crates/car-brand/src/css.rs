@@ -1,29 +1,27 @@
 //! Everything that writes CSS, and nothing that decides a value (brand/css.py): the panel's stylesheet properties,
 //! byte for byte as the tag writes them.
 
-use crate::Py;
 use crate::checkbox::{CHECKBOX, check_mark_outline};
 use crate::data::D;
 use crate::design::{DESIGN_RADII, design_depth};
 use crate::elevation::{self, SHADOWS};
-use crate::light::{
-    GLOW, GLOW_BREATHES, STATUS_DOT, glow_extent, glow_phase, glow_radius, glow_reach,
-};
+use crate::error::{BrandError, Checked, boundary};
+use crate::light::{GLOW, STATUS_DOT, glow_extent, glow_phase, glow_radius, glow_reach};
 use crate::motion::MOTION;
-use crate::pyfmt;
+use crate::number as decimal;
 use crate::scale::{LAYOUT, LINE_HEIGHT, RADII, SPACING, TYPE_SCALE, parts as layout_parts};
-use crate::shape::{CSS_CORNER, design_smoothing};
+use crate::shape::{CSS_CORNER, design_smoothing_checked};
 use crate::tokens::{DESIGNS, THEMES, design_tokens, palette, theme_name};
 
 pub use crate::tables_gen::{CORNER_ROLES, GLOW_STOPS};
 
 /// `_number(value)`: a number as a stylesheet or a C# literal writes it: 14, 12.5, 0.3.
 pub fn number(value: f64) -> String {
-    let value = pyfmt::round_to(value, 4);
+    let value = decimal::round_to(value, 4);
     if value.fract() == 0.0 && value.is_finite() {
-        pyfmt::d(value)
+        decimal::truncated_decimal(value)
     } else {
-        pyfmt::repr(value)
+        decimal::shortest_decimal(value)
     }
 }
 
@@ -41,7 +39,7 @@ fn hyphens(name: &str) -> String {
 }
 
 /// `css_scale()`: the scale as CSS custom properties, for the panel's stylesheet.
-pub fn css_scale() -> Py<String> {
+fn css_scale_checked() -> Checked<String> {
     let mut parts = Vec::new();
     for (prefix, table) in [
         ("radius", &RADII),
@@ -68,31 +66,41 @@ pub fn css_scale() -> Py<String> {
     }
     parts.push(format!(
         "--transition: {}ms;",
-        pyfmt::d(MOTION.at("transition_ms").f())
+        decimal::truncated_decimal(MOTION.at("transition_ms").f())
     ));
     parts.push(format!(
         "--transition-press: {}ms;",
-        pyfmt::d(MOTION.at("press_ms").f())
+        decimal::truncated_decimal(MOTION.at("press_ms").f())
     ));
     parts.push(format!("--transition-ease: {};", css_ease()));
     let dot = STATUS_DOT.at("panel").f();
     parts.push(css_glow_geometry(dot));
-    for name in ["edge", "near", "far"] {
+    for (name, key) in [
+        ("edge", "edge_alpha"),
+        ("near", "near_alpha"),
+        ("far", "far_alpha"),
+    ] {
         parts.push(format!(
             "--glow-{name}-mix: {}%;",
-            number(GLOW.at(&format!("{name}_alpha")).f() * 100.0)
+            number(GLOW.at(key).f() * 100.0)
         ));
     }
     parts.push(format!("--glow-from: {};", number(dot / glow_extent(dot))));
-    for state in GLOW_BREATHES.strs() {
+    for (state, key) in [
+        ("monitoring", "monitoring_ms"),
+        ("waiting", "waiting_ms"),
+        ("recovering", "recovering_ms"),
+        ("attention", "attention_ms"),
+        ("failed", "failed_ms"),
+    ] {
         parts.push(format!(
             "--glow-{state}-ms: {}ms;",
-            pyfmt::d(GLOW.at(&format!("{state}_ms")).f())
+            decimal::truncated_decimal(GLOW.at(key).f())
         ));
     }
     parts.push(format!(
         "--glow-arc-ms: {}ms;",
-        pyfmt::d(GLOW.at("arc_ms").f())
+        decimal::truncated_decimal(GLOW.at("arc_ms").f())
     ));
     parts.push(format!(
         "--glow-arc-mix: {}%;",
@@ -115,13 +123,13 @@ pub fn css_scale() -> Py<String> {
         number(GLOW.at("arc_still_at").f())
     ));
     parts.push(css_check_box());
-    parts.push(css_corner()?);
+    parts.push(css_corner_checked()?);
     Ok(parts.join(" "))
 }
 
 /// `css_corner()`: Soft's corner where the panel's engine draws `corner-shape`.
-pub fn css_corner() -> Py<String> {
-    Ok(corner_css(design_smoothing(Some("soft"))?))
+fn css_corner_checked() -> Checked<String> {
+    Ok(corner_css(design_smoothing_checked(Some("soft"))?))
 }
 
 fn corner_css(smoothing: f64) -> String {
@@ -226,11 +234,11 @@ pub fn css_check_box() -> String {
 }
 
 /// `css_elevation(theme)`: `--elev-card`, `--elev-control`, `--elev-inset` and `--card-ground` for one theme.
-pub fn css_elevation(theme: Option<&str>) -> Py<String> {
-    let name = theme_name(theme)?;
+fn css_elevation_checked(theme: Option<&str>) -> Checked<String> {
+    let name = theme_name(theme).map_err(BrandError::from_word)?;
     let mut parts = Vec::new();
     for recipe in elevation::recipes(name) {
-        let listed: Vec<String> = elevation::listed(name, recipe)?
+        let listed: Vec<String> = elevation::listed_checked(name, recipe)?
             .iter()
             .map(|shadow| {
                 format!(
@@ -240,7 +248,7 @@ pub fn css_elevation(theme: Option<&str>) -> Py<String> {
                     css_length(shadow.dy.f()),
                     css_length(shadow.blur.f()),
                     hyphens(shadow.token),
-                    pyfmt::round_int(shadow.alpha.f() * 100.0)
+                    decimal::round_int(shadow.alpha.f() * 100.0)
                 )
             })
             .collect();
@@ -274,10 +282,12 @@ pub fn pairs(palette: &'static D) -> Vec<(&'static str, &'static str)> {
 /// What a design block adds for one (theme, design), as `css_design_blocks`' `extra` is called.
 pub type Extra<'a> = &'a dyn Fn(&str, &str) -> String;
 
-fn design_declarations(theme: &str, design: &str, extra: Option<Extra>) -> Py<String> {
-    let mut parts = vec![css_variables(&pairs(palette(Some(theme), Some(design))?))];
-    if !design_depth(Some(design))? {
-        let name = theme_name(Some(theme))?;
+fn design_declarations(theme: &str, design: &str, extra: Option<Extra>) -> Checked<String> {
+    let mut parts = vec![css_variables(&pairs(
+        palette(Some(theme), Some(design)).map_err(BrandError::from_word)?,
+    ))];
+    if !design_depth(Some(design)).map_err(BrandError::from_word)? {
+        let name = theme_name(Some(theme)).map_err(BrandError::from_word)?;
         let none: Vec<String> = SHADOWS
             .at(name)
             .keys()
@@ -293,7 +303,7 @@ fn design_declarations(theme: &str, design: &str, extra: Option<Extra>) -> Py<St
         .map(|(name, value)| format!("--radius-{}: {}px;", hyphens(name), number(value.f())))
         .collect();
     parts.push(radii.join(" "));
-    if design_smoothing(Some(design))? == 0.0 {
+    if design_smoothing_checked(Some(design))? == 0.0 {
         parts.push("--corner-shape: round;".to_owned());
     }
     if let Some(extra) = extra {
@@ -327,11 +337,11 @@ fn soft_colours(design: &str) -> bool {
 }
 
 /// `css_design_blocks(extra)`: the designs as the panel's stylesheet writes them.
-pub fn css_design_blocks(extra: Option<Extra>) -> Py<String> {
+fn css_design_blocks_checked(extra: Option<Extra>) -> Checked<String> {
     let mut blocks = Vec::new();
     for design in DESIGNS.strs() {
         if soft_colours(design)
-            && design_depth(Some(design))?
+            && design_depth(Some(design)).map_err(BrandError::from_word)?
             && same_radii(DESIGN_RADII.at(design), DESIGN_RADII.at("soft"))
         {
             continue;
@@ -347,3 +357,8 @@ pub fn css_design_blocks(extra: Option<Extra>) -> Py<String> {
     }
     Ok(blocks.join("\n"))
 }
+
+boundary!(css_scale() -> String = css_scale_checked);
+boundary!(css_corner() -> String = css_corner_checked);
+boundary!(css_elevation(theme: Option<&str>) -> String = css_elevation_checked);
+boundary!(css_design_blocks(extra: Option<Extra<'_>>) -> String = css_design_blocks_checked);

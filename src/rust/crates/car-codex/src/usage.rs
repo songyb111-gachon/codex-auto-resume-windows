@@ -1,206 +1,156 @@
-//! `codex/usage.py`: Codex's usage reply, read to an allowlist of numbers.
-//!
-//! Never the account it belongs to, never a plan name, never a balance: the fields below and nothing else, so a
-//! reply that grows cannot start carrying something this product then logs.
+//! Codex usage replies expose only public buckets and numeric windows.
 
 mod wire;
-use car_machine::domain::states;
+
+use car_machine::domain::usage::{
+    Bucket, UsageAnswer, UsageError, UsagePercent, UsageReply, WindowSlot,
+};
+use car_machine::json::Value::{Array, Bool, Null, Object};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::lax::{Fault, FaultKind};
+use car_machine::pyval::Py;
+use wire::{Restriction, Window};
 
-fn entry(pairs: Vec<(&'static str, Value)>) -> Map {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::lit(key), value);
+/// Only a completely understood nonempty set of windows permits availability.
+enum Outcome {
+    Unknown,
+    NamedEmpty,
+    Spending,
+    Exhausted { reset: Option<i64>, kinds: String },
+    Reported,
+    Available,
+}
+
+impl Outcome {
+    fn write(self, windows: Vec<Value>) -> Value {
+        let include_windows = !matches!(self, Self::Unknown);
+        let (available, reset, limit, reason) = match self {
+            Self::Unknown => (Null, Null, Value::lit("unknown"), "usage_snapshot_unknown"),
+            Self::NamedEmpty => (
+                Null,
+                Null,
+                Value::lit("unknown"),
+                "usage_no_exposed_windows",
+            ),
+            Self::Spending => (
+                Bool(false),
+                Null,
+                Value::lit("spend_or_credits"),
+                "account_spend_or_credit_block",
+            ),
+            Self::Exhausted { reset, kinds } => (
+                Bool(false),
+                reset.map_or(Null, Into::into),
+                kinds.into(),
+                "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed",
+            ),
+            Self::Reported => (
+                Bool(false),
+                Null,
+                Value::lit("unattributed"),
+                "server_reports_rate_limit_reached",
+            ),
+            Self::Available => (
+                Bool(true),
+                Null,
+                Value::lit("exposed_windows"),
+                "exposed_windows_available_specific_model_bucket_not_guaranteed",
+            ),
+        };
+        let mut row = Map::with_capacity(5);
+        row.insert(Str::lit("available"), available);
+        row.insert(Str::lit("reset_at"), reset);
+        row.insert(Str::lit("limit_type"), limit);
+        row.insert(Str::lit("reason"), Value::lit(reason));
+        if include_windows {
+            row.insert(Str::lit("windows"), Array(windows));
+        }
+        Object(row)
     }
-    map
 }
 
-fn unknown() -> Map {
-    entry(vec![
-        ("available", Value::Null),
-        ("reset_at", Value::Null),
-        ("limit_type", Value::lit("unknown")),
-        ("reason", Value::lit("usage_snapshot_unknown")),
-    ])
-}
-
-use car_machine::json::NULL;
-
-fn field<'a>(map: &'a Map, key: &str) -> &'a Value {
-    map.get(key).unwrap_or(&NULL)
-}
-
-/// `machine.epoch(value, *EPOCH_USAGE, integer=True, exact=True, finite=False)`.
-fn usage_epoch(value: &Value) -> Py<bool> {
-    let (low, high) = states::EPOCH_USAGE;
-    states::epoch(value, low, high, true, false)
-}
-
-// All directly exposed windows must use the same units and numeric domains.
-// Percentages at or above 100 still prove exhaustion for known windows.
-// A number past every comparison is not a valid one.
-fn valid_window(window: &Map) -> bool {
-    let zero = Value::from(0);
-    let used = field(window, "usedPercent");
-    let duration = field(window, "windowDurationMins");
-    let reset = field(window, "resetsAt");
-    pyval::is_number(used)
-        && pyval::is_finite(used) == Ok(true)
-        && pyval::less(used, &zero) == Ok(false)
-        && (matches!(duration, Value::Null)
-            || pyval::is_int(duration) && pyval::greater(duration, &zero) == Ok(true))
-        && (matches!(reset, Value::Null) || usage_epoch(reset) == Ok(true))
-}
-
-/// `parse_usage(value)`: allowlist numeric usage fields. Never retain account IDs, banners or credits.
-pub fn parse_usage(value: &Value) -> Py<Map> {
-    let Value::Object(reply) = value else {
-        return Ok(unknown());
+/// The normalized reply owns only the public fields and can outlive the server document.
+pub fn usage_reply(value: &Value) -> Result<UsageReply, Fault> {
+    let mut windows = Vec::new();
+    let outcome = match value {
+        Object(reply) => decide(reply, &mut windows)?,
+        _ => Outcome::Unknown,
     };
-    let buckets = wire::RateLimits::decode(reply).buckets;
-    let mut windows: Vec<Value> = Vec::new();
-    let mut blocked: Vec<Map> = Vec::new();
-    let (mut spending, mut explicit_limit, mut named) = (false, false, !buckets.is_empty());
-    let mut understood = true;
-    for (word, bucket) in &buckets {
-        let word = *word;
-        let Some(wire::Bucket(bucket)) = bucket.typed() else {
-            return Ok(unknown());
+    Ok(UsageReply(outcome.write(windows)))
+}
+
+/// The checked answer borrows the caller's output, independent of the server document.
+pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAnswer<'a>, Fault> {
+    *output = usage_reply(value)?.0;
+    UsageAnswer::try_from(&*output).map_err(|error| match error {
+        UsageError::Malformed(_) => Fault::new(FaultKind::InvalidValue, ""),
+        UsageError::Fault(fault) => fault,
+    })
+}
+
+fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {
+    let mut buckets = wire::buckets(reply).peekable();
+    let mut named = buckets.peek().is_some();
+    let mut restriction = Restriction::Clear;
+    let mut kinds = Vec::new();
+    let mut latest = Some(0);
+    for (bucket, raw) in buckets {
+        let Object(row) = raw else {
+            return Ok(Outcome::Unknown);
         };
-        named &= bucket.contains_key("primary") && bucket.contains_key("secondary");
-        let safe_id = if ["codex", "premium", "legacy"].contains(&word) {
-            word
-        } else {
-            "other"
+        let Some(limit) = wire::restriction(row) else {
+            return Ok(Outcome::Unknown);
         };
-        if !matches!(
-            field(bucket, "spendControlReached"),
-            Value::Null | Value::Bool(_)
-        ) {
-            return Ok(unknown());
-        }
-        spending |= matches!(bucket.get("spendControlReached"), Some(Value::Bool(true)));
-        understood &= wire::extra_windows_clear(bucket);
-        match field(bucket, "rateLimitReachedType") {
-            Value::Null => {}
-            Value::Str(kind) => match kind.as_str() {
-                Some("rate_limit_reached") => explicit_limit = true,
-                Some(
-                    "workspace_owner_credits_depleted"
-                    | "workspace_member_credits_depleted"
-                    | "workspace_owner_usage_limit_reached"
-                    | "workspace_member_usage_limit_reached",
-                ) => spending = true,
-                _ => understood = false,
-            },
-            _ => return Ok(unknown()),
-        }
-        for slot in ["primary", "secondary"] {
-            let window = field(bucket, slot);
-            if matches!(window, Value::Null) {
+        restriction = restriction.max(limit);
+        for slot in [WindowSlot::Primary, WindowSlot::Secondary] {
+            let Some(raw) = wire::exposed(row, slot) else {
+                named = false;
+                continue;
+            };
+            if matches!(raw, Null) {
                 continue;
             }
-            let Value::Object(window) = window else {
-                return Ok(unknown());
+            let Object(fields) = raw else {
+                return Ok(Outcome::Unknown);
             };
-            let used = field(window, "usedPercent");
-            if !pyval::is_number(used) || !pyval::is_finite(used)? || !valid_window(window) {
-                return Ok(unknown());
+            let Some(window) = Window::read(fields)? else {
+                return Ok(Outcome::Unknown);
+            };
+            if window.exhausted() {
+                latest = latest.zip(window.reset()).map(|(a, b)| a.max(b));
+                kinds.push(window.duration_label());
             }
-            let duration = field(window, "windowDurationMins");
-            let resets_at = field(window, "resetsAt");
-            let found = entry(vec![
-                ("bucket", Value::from(safe_id)),
-                ("window", Value::from(slot)),
-                ("used_percent", used.clone()),
-                ("window_minutes", duration.clone()),
-                ("reset_at", resets_at.clone()),
-            ]);
-            windows.push(Value::Object(found.clone()));
-            if !pyval::less(used, &Value::from(100))? {
-                blocked.push(found);
-            }
+            windows.push(window.project(bucket, slot));
         }
     }
-    let any_windows = !windows.is_empty();
-    let windows_value = Value::Array(windows);
-    if spending {
-        return Ok(entry(vec![
-            ("available", Value::Bool(false)),
-            ("reset_at", Value::Null),
-            ("limit_type", Value::lit("spend_or_credits")),
-            ("reason", Value::lit("account_spend_or_credit_block")),
-            ("windows", windows_value),
-        ]));
-    }
-    if !blocked.is_empty() {
-        let resets: Vec<&Value> = blocked.iter().map(|each| field(each, "reset_at")).collect();
-        let reset = if resets.iter().all(|each| !matches!(each, Value::Null)) {
-            pyval::max(&resets)?.clone()
-        } else {
-            Value::Null
-        };
-        let mut kinds: Vec<String> = blocked
-            .iter()
-            .map(|each| {
-                let minutes = field(each, "window_minutes");
-                let word = if pyval::truthy(minutes) {
-                    car_machine::pytext::py_str(minutes)
-                } else {
-                    "unknown".to_owned()
-                };
-                format!("{word}m")
-            })
-            .collect();
-        kinds.sort();
+
+    // Validate all exposed slots before acting on any block. A proven block
+    // survives uncertainty about other limits, but availability never does.
+    Ok(if restriction == Restriction::Spending {
+        Outcome::Spending
+    } else if !kinds.is_empty() {
+        kinds.sort_unstable();
         kinds.dedup();
-        return Ok(entry(vec![
-            ("available", Value::Bool(false)),
-            ("reset_at", reset),
-            ("limit_type", Value::from(kinds.join(","))),
-            (
-                "reason",
-                Value::lit("one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed"),
-            ),
-            ("windows", windows_value),
-        ]));
-    }
-    if explicit_limit {
-        return Ok(entry(vec![
-            ("available", Value::Bool(false)),
-            ("reset_at", Value::Null),
-            ("limit_type", Value::lit("unattributed")),
-            ("reason", Value::lit("server_reports_rate_limit_reached")),
-            ("windows", windows_value),
-        ]));
-    }
-    // Preserve a proven block. No partially understood reply can grant availability.
-    if !understood && any_windows {
-        return Ok(unknown());
-    }
-    if any_windows {
-        return Ok(entry(vec![
-            ("available", Value::Bool(true)),
-            ("reset_at", Value::Null),
-            ("limit_type", Value::lit("exposed_windows")),
-            (
-                "reason",
-                Value::lit("exposed_windows_available_specific_model_bucket_not_guaranteed"),
-            ),
-            ("windows", windows_value),
-        ]));
-    }
-    if named {
-        // Fourth round A2: every bucket names both windows and exposes neither (null): a known answer that tells
-        // nothing, as a refusal does: the record waits usage_unknown, and the method is not "Codex changed".
-        return Ok(entry(vec![
-            ("available", Value::Null),
-            ("reset_at", Value::Null),
-            ("limit_type", Value::lit("unknown")),
-            ("reason", Value::lit("usage_no_exposed_windows")),
-            ("windows", Value::Array(Vec::new())),
-        ]));
-    }
-    Ok(unknown())
+        Outcome::Exhausted {
+            reset: latest,
+            kinds: kinds.join(","),
+        }
+    } else if restriction == Restriction::Reported {
+        Outcome::Reported
+    } else if windows.is_empty() && named {
+        Outcome::NamedEmpty
+    } else if restriction == Restriction::Clear && !windows.is_empty() {
+        Outcome::Available
+    } else {
+        Outcome::Unknown
+    })
+}
+
+/// Existing callers take ownership of the same ordered object.
+pub fn parse_usage(value: &Value) -> Py<Map> {
+    let mut output = Null;
+    usage_answer(value, &mut output).map_err(|fault| fault.class())?;
+    output
+        .into_object()
+        .map_err(|_| FaultKind::InvalidValue.class())
 }

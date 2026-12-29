@@ -1,12 +1,13 @@
 //! Colour arithmetic on #RRGGBB, and nothing that decides a colour (brand/colour.py).
 
-use crate::Py;
+use crate::error::{BrandError, Checked, boundary};
+use crate::number::{floor_integer, max, min};
 
 /// `int(text, 16)` for one channel's two characters: ASCII hex digits, a sign or a space beside one digit.
 ///
 /// Python's `int()` also takes other scripts' decimal digits and Unicode spaces; no colour the product holds has
 /// one, and a colour that did would be a mistake in the table. Here such a colour is refused (ValueError).
-fn channel(part: &[char]) -> Py<i64> {
+fn channel(part: &[char]) -> Checked<i64> {
     let text: String = part.iter().collect();
     let trimmed = text.trim_matches(|c: char| matches!(c, ' ' | '\t'..='\r' | '\x1c'..='\x1f'));
     let (sign, digits) = match trimmed.strip_prefix('-') {
@@ -14,18 +15,18 @@ fn channel(part: &[char]) -> Py<i64> {
         None => (1, trimmed.strip_prefix('+').unwrap_or(trimmed)),
     };
     if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("ValueError");
+        return Err(BrandError::InvalidValue);
     }
     i64::from_str_radix(digits, 16)
         .map(|value| sign * value)
-        .map_err(|_| "ValueError")
+        .map_err(|_| BrandError::InvalidValue)
 }
 
 /// `#RRGGBB` to a byte triple (`rgb`).
-pub fn rgb(value: &str) -> Py<[i64; 3]> {
+pub(crate) fn rgb_checked(value: &str) -> Checked<[i64; 3]> {
     let text: Vec<char> = value.trim_start_matches('#').chars().collect();
     if text.len() != 6 {
-        return Err("ValueError");
+        return Err(BrandError::InvalidValue);
     }
     Ok([
         channel(&text[0..2])?,
@@ -48,33 +49,22 @@ pub fn hex(triple: [i64; 3]) -> String {
     format!("#{}{}{}", hex2(triple[0]), hex2(triple[1]), hex2(triple[2]))
 }
 
-/// `int(math.floor(x))`, with the errors math.floor raises.
-fn floor_int(x: f64) -> Py<i64> {
-    if x.is_nan() {
-        return Err("ValueError");
-    }
-    if x.is_infinite() {
-        return Err("OverflowError");
-    }
-    Ok(x.floor() as i64)
-}
-
 /// `one` moved `amount` of the way toward `other`, per channel, rounded half up (`mix`).
-pub fn mix(one: &str, other: &str, amount: f64) -> Py<String> {
-    let (a, b) = (rgb(one)?, rgb(other)?);
+pub(crate) fn mix_checked(one: &str, other: &str, amount: f64) -> Checked<String> {
+    let (a, b) = (rgb_checked(one)?, rgb_checked(other)?);
     let mut out = [0i64; 3];
     for index in 0..3 {
-        out[index] = floor_int(a[index] as f64 + (b[index] - a[index]) as f64 * amount + 0.5)?;
+        out[index] = floor_integer(a[index] as f64 + (b[index] - a[index]) as f64 * amount + 0.5)?;
     }
     Ok(hex(out))
 }
 
 /// Every channel times `factor`, rounded half up and held at 255: CSS `brightness()` (`brighten`).
-pub fn brighten(value: &str, factor: f64) -> Py<String> {
-    let channels = rgb(value)?;
+pub(crate) fn brighten_checked(value: &str, factor: f64) -> Checked<String> {
+    let channels = rgb_checked(value)?;
     let mut out = [0i64; 3];
     for index in 0..3 {
-        out[index] = floor_int(channels[index] as f64 * factor + 0.5)?.min(255);
+        out[index] = floor_integer(channels[index] as f64 * factor + 0.5)?.min(255);
     }
     Ok(hex(out))
 }
@@ -89,8 +79,8 @@ fn linear(byte: i64) -> f64 {
 }
 
 /// The relative luminance WCAG measures (`luminance`).
-pub fn luminance(value: &str) -> Py<f64> {
-    Ok(luminance_rgb(rgb(value)?))
+pub(crate) fn luminance_checked(value: &str) -> Checked<f64> {
+    Ok(luminance_rgb(rgb_checked(value)?))
 }
 
 fn luminance_rgb([red, green, blue]: [i64; 3]) -> f64 {
@@ -98,12 +88,44 @@ fn luminance_rgb([red, green, blue]: [i64; 3]) -> f64 {
 }
 
 /// WCAG contrast ratio (`contrast`).
-pub fn contrast(one: &str, other: &str) -> Py<f64> {
-    Ok(contrast_luminance(luminance(one)?, luminance(other)?))
+pub(crate) fn contrast_checked(one: &str, other: &str) -> Checked<f64> {
+    Ok(contrast_luminance(
+        luminance_checked(one)?,
+        luminance_checked(other)?,
+    ))
 }
 
 fn contrast_luminance(first: f64, second: f64) -> f64 {
-    let lighter = crate::pyfmt::max(first, second);
-    let darker = crate::pyfmt::min(first, second);
+    let lighter = max(first, second);
+    let darker = min(first, second);
     (lighter + 0.05) / (darker + 0.05)
+}
+
+boundary!(rgb(value: &str) -> [i64; 3] = rgb_checked);
+boundary!(mix(one: &str, other: &str, amount: f64) -> String = mix_checked);
+boundary!(brighten(value: &str, factor: f64) -> String = brighten_checked);
+boundary!(luminance(value: &str) -> f64 = luminance_checked);
+boundary!(contrast(one: &str, other: &str) -> f64 = contrast_checked);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checked_colour_refusals_keep_their_order() {
+        assert_eq!(
+            [
+                brighten_checked("invalid", f64::INFINITY),
+                brighten_checked("#000101", f64::INFINITY),
+                brighten_checked("#010001", f64::INFINITY),
+                mix_checked("#010305", "#010305", f64::NAN),
+            ],
+            [
+                Err(crate::BrandError::InvalidValue),
+                Err(crate::BrandError::NotANumber),
+                Err(crate::BrandError::InfiniteInteger),
+                Err(crate::BrandError::NotANumber),
+            ]
+        );
+    }
 }

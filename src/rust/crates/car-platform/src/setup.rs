@@ -103,6 +103,29 @@ fn spelled(path: &std::path::Path, short: bool) -> Option<PathBuf> {
 /// Release only the still-matching answer. Read and mark for deletion on
 /// one exclusive handle so a later setup's replacement cannot be removed.
 pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> {
+    if token.len() != 32
+        || !token
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
+        return Ok(());
+    }
+    take_claim(home, Some(token)).map(|_| ())
+}
+
+/// With no expected value the installer retires even an invalid ordinary claim.
+/// The answer producer may only withdraw its own still-matching token.
+pub(crate) fn take_claim(
+    home: &std::path::Path,
+    expected: Option<&str>,
+) -> std::io::Result<Option<[u8; 32]>> {
+    retire_ordinary(&home.join(".setup-claim"), expected)
+}
+
+pub(crate) fn retire_ordinary(
+    path: &std::path::Path,
+    expected: Option<&str>,
+) -> std::io::Result<Option<[u8; 32]>> {
     use std::{
         io::Read,
         os::windows::{
@@ -117,26 +140,33 @@ pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> 
             FILE_FLAG_OPEN_REPARSE_POINT, FileDispositionInfo, SetFileInformationByHandle,
         },
     };
-    if token.len() != 32
-        || !token
-            .bytes()
-            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
-    {
-        return Ok(());
-    }
     let mut file = std::fs::OpenOptions::new()
         .access_mode(GENERIC_READ.0 | DELETE.0)
         .read(true)
         .share_mode(0)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
-        .open(home.join(".setup-claim"))?;
+        .open(path)?;
     let m = file.metadata()?;
-    if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 || m.len() != 32 {
-        return Ok(());
+    if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+        return Ok(None);
     }
     let mut bytes = [0; 32];
-    file.read_exact(&mut bytes)?;
-    if bytes == token.as_bytes() {
+    let answer = if m.len() == 32 {
+        file.read_exact(&mut bytes).map(|()| Some(bytes))
+    } else {
+        Ok(None)
+    };
+    if let Some(token) = expected
+        && answer
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .map(|b| b.as_slice())
+            != Some(token.as_bytes())
+    {
+        return answer;
+    }
+    {
         let info = FILE_DISPOSITION_INFO { DeleteFile: true };
         // SAFETY: file owns this exclusive handle and info is the exact
         // FileDispositionInfo layout for the duration of the call.
@@ -149,7 +179,7 @@ pub fn return_claim(home: &std::path::Path, token: &str) -> std::io::Result<()> 
             )
         }?;
     }
-    Ok(())
+    answer
 }
 pub fn system_cmd() -> std::io::Result<PathBuf> {
     Ok(system_directory()?.join("cmd.exe"))

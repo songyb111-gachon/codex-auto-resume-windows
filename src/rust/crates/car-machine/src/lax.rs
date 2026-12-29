@@ -7,7 +7,7 @@
 
 mod fault;
 
-pub use fault::{Fault, FaultContext, FaultKind};
+pub use fault::{DatabaseCause, Fault, FaultContext, FaultKind};
 
 use crate::domain::states::RecordState;
 use crate::json::{Int, Str, Value};

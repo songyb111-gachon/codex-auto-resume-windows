@@ -1,0 +1,66 @@
+//! The public installer and the historical synchronous caller take the same
+//! recursive mutex. A parent PID, a handle or an environment hint cannot grant entry.
+use crate::event::{Answer, Unreadable};
+use crate::request::Refusal;
+use car_platform::sync::KeptMutex;
+use std::{marker::PhantomData, rc::Rc};
+
+pub const INSTALL_MUTEX: &str = r"Local\CodexAutoResume.Install";
+
+pub struct Installer(KeptMutex);
+
+impl Default for Installer {
+    fn default() -> Self {
+        Self(KeptMutex::new(INSTALL_MUTEX))
+    }
+}
+
+/// Kept on the acquiring thread, even when setup is entered recursively.
+pub struct Locked<'a> {
+    owner: &'a KeptMutex,
+    _thread: PhantomData<Rc<()>>,
+}
+
+impl Drop for Locked<'_> {
+    fn drop(&mut self) {
+        self.owner.give();
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum EnterError {
+    Refused(Refusal<'static>),
+    Recheck(Unreadable),
+}
+
+impl Installer {
+    /// Resolve any outside relaunch first. Reconciliation and snapshot verification
+    /// are mandatory even on a clean acquisition. The bool reports abandoned ownership.
+    pub fn enter(
+        &self,
+        recheck: impl FnOnce(bool) -> Answer<()>,
+    ) -> Result<Locked<'_>, EnterError> {
+        let abandoned = self
+            .0
+            .take()
+            .map_err(|_| EnterError::Refused(Refusal::Busy))?;
+        let guard = Locked {
+            owner: &self.0,
+            _thread: PhantomData,
+        };
+        recheck(abandoned).map_err(EnterError::Recheck)?;
+        Ok(guard)
+    }
+}
+
+#[cfg(test)]
+impl Installer {
+    pub(crate) fn scratch(name: &str) -> Self {
+        assert!(name.starts_with(r"Local\car-deploy-test-"));
+        Self(KeptMutex::new(name))
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/support/lock.rs"]
+mod tests;

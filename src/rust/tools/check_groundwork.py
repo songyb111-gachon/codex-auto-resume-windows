@@ -37,6 +37,7 @@ STANDARD = {
     "car-machine": set(),
     "car-words": {"car-machine"},                       # words -> machine
     "car-brand": set(),
+    "car-deploy": {"car-platform"},
     "car-config": {"car-machine"},                      # config -> machine (C2 cut config -> policy)
     "car-platform": {"car-machine"},                    # platform -> machine
     "car-policy": {"car-machine", "car-words"},         # C3/C4 cut policy -> codex, policy -> store
@@ -90,7 +91,7 @@ STANDARD = {
 }
 # Exact direct edges. Only the composition crate takes the full set of standard libraries.
 # Only the edition window needs car-ui and Direct2D.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
+LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,

@@ -7,9 +7,9 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, field, get, int, length, list, object, shown, text, with};
+use super::kit::{among, field, get, int, length, object, shown, text, with};
 use super::resets::{
-    Result, arg, call, codex_home, generation, on, refused_here, stale, switched_off, wake,
+    Result, arg, codex_home, generation, on, refused_here, stale, state, switched_off, wake,
 };
 use crate::codex::conversation::Conversation;
 use crate::codex::home::codex_os;
@@ -54,13 +54,8 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
         }
         Err(Failure::Raised(class)) => return Err(Error::python(class, "")),
     };
-    let read = || -> Result<(Vec<Map>, Value)> {
-        let rows = list(&call(
-            runtime,
-            "chats",
-            &[],
-            &[("thread_id", thread.clone())],
-        )?);
+    let read = || -> Result<_> {
+        let rows = state(runtime, "chats")?.chats(thread, &Value::Bool(false), &int(50))?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
@@ -200,35 +195,25 @@ pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if named && !crate::state::py::is_int(&chat_id) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    let pending = call(
-        runtime,
-        "chats",
-        &[],
-        &[
-            ("thread_id", thread.clone()),
-            ("pending", Value::Bool(true)),
-        ],
-    )?;
-    let Some(row) = list(&pending)
-        .into_iter()
+    let pending = state(runtime, "chats")?.chats(&thread, &Value::Bool(true), &int(50))?;
+    let Some(row) = pending
+        .iter()
         .find(|row| !named || get(row, "chat_id") == chat_id)
     else {
         return Ok(refused_here(Refusal::BeingSent, runtime));
     };
-    let cancelled = match call(
-        runtime,
-        "cancel_chat",
-        &[text(ChatReason::Cancelled.as_str())],
-        &[
-            ("record_id", get(&row, "record_id")),
-            ("thread_id", thread.clone()),
-            ("at", at),
-        ],
-    ) {
+    let cancelled = match state(runtime, "cancel_chat").and_then(|store| {
+        store.cancel_chat(
+            &text(ChatReason::Cancelled.as_str()),
+            &get(row, "record_id"),
+            &thread,
+            &at,
+        )
+    }) {
         Ok(cancelled) => cancelled,
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    if !pyval::truthy(&cancelled) {
+    if cancelled == 0 {
         return Ok(refused_here(Refusal::BeingSent, runtime));
     }
     Ok(accepted(runtime, view(runtime, &thread)))

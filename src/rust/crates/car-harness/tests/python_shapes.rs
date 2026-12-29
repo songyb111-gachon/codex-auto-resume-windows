@@ -360,6 +360,9 @@ fn mark(lines: &mut [Counts], tokens: &[Token<'_>], slot: usize) {
     lines[tokens[0].line][slot] = 1;
 }
 
+#[path = "python_shapes/arms.rs"]
+mod arms;
+
 fn count(tokens: &[Token<'_>], line_count: usize) -> Counts {
     let mut lines = vec![[0; COLUMNS.len()]; line_count];
     for (index, token) in tokens.iter().enumerate() {
@@ -423,17 +426,7 @@ fn count(tokens: &[Token<'_>], line_count: usize) -> Counts {
         }
         if text == "match" && (starts(next, &["method", "{"]) || starts(next, &["name", "{"])) {
             let arms = &next[2..group_end(&next[1..])];
-            let mut arm = 0;
-            while let Some(candidate) = arms.get(arm) {
-                if candidate.string.is_some() && starts(&arms[arm + 1..], &["=>"]) {
-                    mark(&mut lines, &arms[arm..], 12);
-                }
-                arm += if open(candidate.text) {
-                    group_end(&arms[arm..])
-                } else {
-                    1
-                };
-            }
+            arms::mark_arms(&mut lines, arms);
         }
     }
     let mut result = [0; COLUMNS.len()];
@@ -686,3 +679,6 @@ fn shipped_python_shapes_match_the_inventory() {
         );
     }
 }
+
+#[path = "python_shapes/lines.rs"]
+mod lines;

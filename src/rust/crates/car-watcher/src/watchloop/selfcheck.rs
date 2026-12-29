@@ -1,6 +1,10 @@
 //! The loop's self-check between ticks and the layout it says (`_self_check`, `_layout_said`).
 
 use super::*;
+use car_machine::domain::public::note::{
+    Blocked, Field, LayoutVersion, SelfCheckNote, StoredNote, UnknownError, UnknownLabel,
+    UpdatedFrom,
+};
 use car_machine::json::NULL;
 use std::collections::BTreeSet;
 
@@ -29,10 +33,8 @@ impl Loop {
     pub fn blocked(&self) -> bool {
         self.self_check_written
             .as_ref()
-            .and_then(|note| match note {
-                Value::Object(map) => map.get("blocked"),
-                _ => None,
-            })
+            .and_then(StoredNote::read)
+            .and_then(|note| note.field(Field::Blocked))
             .is_some_and(|word| !matches!(word, Value::Null))
     }
 }
@@ -134,7 +136,7 @@ pub(super) fn self_check(
             (Value::Null, Value::Null, Value::Null)
         }
     };
-    let word = judge.word(now).map_or(Value::Null, Value::from);
+    let word = judge.word(now).as_deref().and_then(Blocked::parse);
     state.judge = Some(judge);
     let first = state.self_check_written.is_none();
     if first {
@@ -172,22 +174,33 @@ pub(super) fn self_check(
         state.labels.version.as_ref().unwrap_or(&engine_word),
         pointer,
     );
-    let Ok(mut written) = car_machine::domain::public::self_check_note_with_label(
-        &Value::Float(started),
-        &word,
-        &state.unknown_error,
-        &untested,
-        &updated,
-        &label,
-    ) else {
-        return;
-    };
+    let mut fresh = SelfCheckNote::new(started);
+    if let Some(blocked) = word {
+        fresh = fresh.blocked(blocked);
+    }
+    if let Some(error) = UnknownError::new(&state.unknown_error) {
+        fresh = fresh.unknown_error(error);
+    }
+    if let Some(layout) = LayoutVersion::new(&untested) {
+        fresh = fresh.layout_untested(layout);
+    }
+    if let Some(version) = UpdatedFrom::new(&updated) {
+        fresh = fresh.updated_from(version);
+    }
+    if let Some(detail) = UnknownLabel::new(&label) {
+        fresh = fresh.unknown_label(detail);
+    }
+    let mut written = fresh.to_value();
     if let Value::Object(note) = &mut written {
         if let Some(memory) = world.warning_memory() {
             memory.save_receipts(note);
         }
-        if let Some(Value::Object(before)) = &state.self_check_written
-            && let Some(cell) = before.get("all_wait")
+        // Carry even an unrecognized cell until the guarded look replaces it.
+        if let Some(cell) = state
+            .self_check_written
+            .as_ref()
+            .and_then(StoredNote::read)
+            .and_then(|before| before.field(Field::AllWait))
         {
             note.insert("all_wait".into(), cell.clone());
         }
@@ -235,14 +248,8 @@ pub(super) fn self_check(
     match guarded(|| world.write_self_check(&written)) {
         Ok(()) => {
             state.retry.write = None;
-            if let Value::Object(map) = &written
-                && let Some(blocked) = map.get("blocked")
-                && !matches!(blocked, Value::Null)
-            {
-                world.info(&format!(
-                    "self-check: {}",
-                    car_machine::pytext::py_str(blocked)
-                ));
+            if let Some(blocked) = word {
+                world.info(&format!("self-check: {}", blocked.as_str()));
             }
         }
         Err(failed) => {

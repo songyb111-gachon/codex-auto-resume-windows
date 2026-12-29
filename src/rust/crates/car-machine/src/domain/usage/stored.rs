@@ -1,9 +1,13 @@
 //! The heartbeat keeps a bounded projection, independent of the availability decision.
 
 use super::answer::checked_windows;
-use super::{KEYS, MAX_TEXT, MAX_WINDOWS, UsagePercent, UsageWindow, WEEK_MINUTES, field};
-use crate::json::Value::{Array, Float, Object};
-use crate::json::{Options, Str, Value, to_string};
+use super::{
+    KEYS, MAX_TEXT, MAX_WINDOWS, UsageError, UsagePercent, UsageWindow, WEEK_MINUTES, field,
+};
+use crate::domain::record::NumberRef;
+use crate::domain::states::{EPOCH_STORE, epoch};
+use crate::json::Value::{self, Array, Float, Int, Object};
+use crate::json::{Options, Str, to_string};
 use crate::lax::Fault;
 
 /// One to eight complete windows within the heartbeat's numeric limits.
@@ -71,44 +75,84 @@ impl<'a> StoredWindows<'a> {
     }
 }
 
-/// The heartbeat's status projection always has a finite floating-point time and stored windows.
+/// Finished readings borrow their original fields. Only the heartbeat always supplies a float.
 #[derive(Clone, Copy, Debug)]
-pub struct UsageReading<'a> {
+pub struct UsageReading<'a, T = f64> {
     source: &'a Value,
-    read_at: f64,
+    read_at: T,
     windows: StoredWindows<'a>,
 }
 
 impl<'a> TryFrom<&'a Value> for UsageReading<'a> {
-    type Error = &'a Value;
+    type Error = UsageError<'a>;
 
     fn try_from(source: &'a Value) -> Result<Self, Self::Error> {
-        let Object(row) = source else {
-            return Err(source);
-        };
-        let Some(Float(read_at)) = field(source, "read_at") else {
-            return Err(source);
-        };
-        if row.len() != 2 || !read_at.is_finite() {
-            return Err(source);
-        }
-        let windows = StoredWindows::read(field(source, "windows").ok_or(source)?)
-            .ok()
-            .flatten()
-            .ok_or(source)?;
-        Ok(Self {
-            source,
-            read_at: *read_at,
-            windows,
+        Self::read(source, |at| match at {
+            Float(x) if x.is_finite() => Some(*x),
+            _ => None,
         })
     }
 }
 
-impl<'a> UsageReading<'a> {
+impl<'a> UsageReading<'a, NumberRef<'a>> {
+    /// The selected meter keeps the original number, even outside the store epoch.
+    pub fn meter(source: &'a Value) -> Result<Self, UsageError<'a>> {
+        Self::read(source, Self::number)
+    }
+
+    fn number(at: &'a Value) -> Option<NumberRef<'a>> {
+        match at {
+            Int(n) => Some(NumberRef::Int(n)),
+            Float(x) => Some(NumberRef::Float(*x)),
+            _ => None,
+        }
+    }
+
+    /// The finished status file checks key order and epoch before inspecting the windows.
+    pub fn status(source: &'a Value) -> Result<Self, UsageError<'a>> {
+        let Object(row) = source else {
+            return Err(UsageError::Malformed(source));
+        };
+        if !row
+            .keys()
+            .map(Str::as_str)
+            .eq([Some("read_at"), Some("windows")])
+            || !epoch(&row["read_at"], EPOCH_STORE.0, EPOCH_STORE.1, false, true)
+                .map_err(Fault::from_class)?
+        {
+            return Err(UsageError::Malformed(source));
+        }
+        Self::read(source, Self::number)
+    }
+}
+
+impl<'a, T> UsageReading<'a, T> {
+    fn read(
+        source: &'a Value,
+        time: impl FnOnce(&'a Value) -> Option<T>,
+    ) -> Result<Self, UsageError<'a>> {
+        let malformed = || UsageError::Malformed(source);
+        let (Object(row), Some(at), Some(raw)) =
+            (source, field(source, "read_at"), field(source, "windows"))
+        else {
+            return Err(malformed());
+        };
+        if row.len() != 2 {
+            return Err(malformed());
+        }
+        let read_at = time(at).ok_or_else(malformed)?;
+        let windows = StoredWindows::read(raw)?.ok_or_else(malformed)?;
+        Ok(Self {
+            source,
+            read_at,
+            windows,
+        })
+    }
+
     pub fn as_value(self) -> &'a Value {
         self.source
     }
-    pub fn read_at(self) -> f64 {
+    pub fn read_at(self) -> T {
         self.read_at
     }
     pub fn windows(self) -> StoredWindows<'a> {

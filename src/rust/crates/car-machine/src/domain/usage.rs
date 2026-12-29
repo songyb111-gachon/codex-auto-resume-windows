@@ -4,8 +4,9 @@
 //! window_minutes, reset_at) and nothing else; one that holds anything else, or is not what these rules make,
 //! is no reading at all.
 
-use crate::json::Value::{Array, Null, Object};
-use crate::json::{Map, Str, Value, from_str};
+use crate::json::Value::{self, Array, Int, Null, Object, Str as Text};
+use crate::json::{Map, Str, from_str};
+use crate::lax::Fault;
 use crate::pyval::{self, Py};
 use crate::vocab_gen::domain_usage::{KEYS, SLOTS};
 
@@ -17,6 +18,45 @@ pub use answer::{
     AvailableWindows, Bucket, UsageAnswer, UsageDecision, UsagePercent, UsageWindow, WindowSlot,
 };
 pub use stored::{StoredWindows, UsageReading};
+
+/// A rejected shape leaves the original available. A failed numeric check keeps its cause.
+#[derive(Debug, PartialEq)]
+pub enum UsageError<'a> {
+    Malformed(&'a Value),
+    Fault(Fault),
+}
+
+impl From<Fault> for UsageError<'_> {
+    fn from(fault: Fault) -> Self {
+        Self::Fault(fault)
+    }
+}
+
+/// Keep even a malformed response intact until a consumer decides what to read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsageReply(pub Value);
+
+impl UsageReply {
+    pub fn answer(&self) -> Result<UsageAnswer<'_>, UsageError<'_>> {
+        UsageAnswer::try_from(&self.0)
+    }
+
+    /// The cache projects only windows, even when the availability fields are malformed.
+    pub fn last_usage(&self, at: f64) -> Result<Option<LastUsage>, Fault> {
+        Ok(windows_of(&self.0)?.map(|windows| LastUsage { at, windows }))
+    }
+}
+
+/// Keyed requests keep their original order and values.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UsageRequests(pub Map);
+
+/// The last projected windows and the engine's own clock reading.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LastUsage {
+    pub at: f64,
+    pub windows: Vec<Value>,
+}
 
 fn field<'a>(source: &'a Value, key: &str) -> Option<&'a Value> {
     match source {
@@ -53,7 +93,7 @@ pub fn encode(windows: &Value) -> Py<Option<String>> {
 
 /// `decode(text)`: the windows the heartbeat stored, or `None` for anything that is not exactly a reading.
 pub fn decode(stored: &Value) -> Py<Option<Vec<Value>>> {
-    let Value::Str(text) = stored else {
+    let Text(text) = stored else {
         return Ok(None);
     };
     let Some(text) = text.as_str() else {
@@ -101,8 +141,16 @@ pub fn newest_made(reading: &Value, added: &Value) -> Py<Option<Value>> {
     {
         return Ok(None);
     }
-    Ok(meter_windows(found, reading)?
-        .map(|windows| object_of([("read_at", read_at.clone()), ("windows", Array(windows))])))
+    Ok(meter_windows(found, reading)?.map(|windows| {
+        Object(
+            [
+                (Str::lit("read_at"), read_at.clone()),
+                (Str::lit("windows"), Array(windows)),
+            ]
+            .into_iter()
+            .collect(),
+        )
+    }))
 }
 
 /// A dict keyed by a pair of values, as Python keys one.
@@ -125,7 +173,7 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
     // Only array elements can be rows. Characters and object keys never supply slots.
     let own = match field(reading, "windows") {
         Some(Array(items)) => items.as_slice(),
-        None | Some(Value::Str(_) | Object(_)) => &[],
+        None | Some(Text(_) | Object(_)) => &[],
         Some(value) if !pyval::truthy(value) => &[],
         _ => return Err("TypeError"),
     };
@@ -178,7 +226,7 @@ pub fn meter_windows(found: &Value, reading: &Value) -> Py<Option<Vec<Value>>> {
             let key = |each: &Value| -> (i64, Value) {
                 let none = i64::from(matches!(each, Null));
                 let number = match each {
-                    Value::Int(_) => each.clone(),
+                    Int(_) => each.clone(),
                     _ => Value::from(0),
                 };
                 (none, number)
@@ -231,15 +279,6 @@ fn tuple_less(a: &[Value], b: &[Value]) -> Py<bool> {
         }
     }
     Ok(a.len() < b.len())
-}
-
-/// A `Map` from pairs, in order.
-fn object_of<const N: usize>(pairs: [(&str, Value); N]) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::from(key), value);
-    }
-    Object(map)
 }
 
 #[cfg(test)]
