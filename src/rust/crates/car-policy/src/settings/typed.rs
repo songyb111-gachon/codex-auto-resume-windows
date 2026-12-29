@@ -8,6 +8,7 @@ use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 
 use keys::{Scalar, SettingKey};
 
+/// A complete, ordered snapshot of the configurable fields.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub(super) values: Map,
@@ -45,7 +46,7 @@ impl<'a, T: BorrowSetting<'a>> BorrowSetting<'a> for Option<T> {
 }
 
 impl Settings {
-    /// Decode once using the existing coercers. Unknown keys and invalid values are handled by coerce.
+    /// Decode known fields in schema order, falling back to each field?s default.
     pub fn read(os: &dyn Os, raw: &Value) -> Self {
         let mut values = defaults();
         if let Value::Object(given) = raw {

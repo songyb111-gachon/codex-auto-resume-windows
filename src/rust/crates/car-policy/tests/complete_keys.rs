@@ -35,7 +35,7 @@ fn wire(map: Map) -> String {
 fn choices_and_borrowed_fields_preserve_the_complete_answer() {
     for input in [
         "{}",
-        r#"{"theme":"dark","codex_exe":"  ?  ","custom_message":"Here","custom_message_by_thread":{"019a0000-0000-7000-8000-000000000001":"keep"},"codex_homes":[{"alias":"Work","path":"C:/sample"}],"notices_stay":["interruption"],"retry_wait_2":"m45"}"#,
+        r#"{"theme":"dark","codex_exe":"  \u00e9  ","custom_message":"Here","custom_message_by_thread":{"019a0000-0000-7000-8000-000000000001":"keep"},"codex_homes":[{"alias":"Work","path":"C:/sample"}],"notices_stay":["interruption"],"retry_wait_2":"m45"}"#,
         r#"{"theme":"Dark","codex_exe":"\ud800","custom_message":null,"custom_message_by_thread":{"bad":true},"codex_homes":[{"path":"C:/sample"}],"notices_stay":[false],"continuation_style":"careful"}"#,
     ] {
         let raw = compat::loads(input).unwrap();
@@ -75,7 +75,9 @@ fn choices_and_borrowed_fields_preserve_the_complete_answer() {
 
 #[test]
 fn switch_routes_and_unknown_raw_entries() {
-    let raw=compat::loads(r#"{"notify_starting":false,"notify_interruption":false,"notify_unknown":0,"notify_needs_you_auth":false,"recover_timeout":false,"recover_unknown":false}"#).unwrap();
+    let raw = compat::loads(
+        r#"{"notify_starting":false,"notify_interruption":false,"notify_unknown":0,"notify_needs_you_auth":false,"recover_timeout":false,"recover_unknown":false}"#,
+    ).unwrap();
     let typed = Settings::read(&Plain, &raw);
     let events = [
         "starting",
@@ -173,4 +175,26 @@ fn all_remaining_keys_round_trip_in_order() {
         assert_eq!(wire(defaults), wire(settings::defaults()));
         assert_eq!(wire(result), wire(settings::coerce(&Plain, &raw)));
     }
+}
+
+#[test]
+fn text_and_lists_borrow_the_original_storage() {
+    let raw =
+        compat::loads(r#"{"codex_exe":"  \u00e9  ","notices_stay":["interruption"]}"#).unwrap();
+    let settings = Settings::read(&Plain, &raw);
+    let text = settings.borrow(keys::codex_exe()).unwrap().unwrap();
+    let items = settings.borrow(keys::notices_stay()).unwrap();
+    let Value::Str(original) = &settings.as_map()["codex_exe"] else {
+        unreachable!()
+    };
+    let Value::Array(list) = &settings.as_map()["notices_stay"] else {
+        unreachable!()
+    };
+    assert!(std::ptr::eq(text, original));
+    assert!(!items.is_empty());
+    assert!(std::ptr::eq(items, list.as_slice()));
+    assert_eq!(
+        wire(settings.into_map()),
+        wire(settings::coerce(&Plain, &raw))
+    );
 }

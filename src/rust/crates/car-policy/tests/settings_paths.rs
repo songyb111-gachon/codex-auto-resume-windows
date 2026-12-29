@@ -201,5 +201,31 @@ fn load_and_patch_leave_the_same_bytes() {
             assert_eq!(std::fs::read(&path).unwrap(), bytes);
         }
     }
+}
 
+#[test]
+fn policy_checks_the_requested_spelling_before_normalization() {
+    let policy = Managed {
+        quiet_hours: vec![managed::quiet_window(&Value::from("07:00-10:00")).unwrap()],
+        ..Managed::default()
+    };
+    let effective = policy.clamp(Settings::read(&Plain, &parse("{}")));
+    let raw = parse(r#"{"theme":"dark","quiet_hours_start":"7:00","quiet_hours_end":"11:00"}"#);
+    let Value::Object(requested) = &raw else {
+        unreachable!()
+    };
+    let (kept, stop) = managed::admit(requested, effective.as_map(), &policy);
+    let expected = (
+        r#"{"theme": "dark"}"#.to_owned(),
+        Some("quiet_hours_start".into()),
+    );
+    assert_eq!((wire(kept), stop), expected);
+    let patch = SettingsPatch::validate(&Plain, &raw).unwrap();
+    let (kept, stop) = policy.admit(patch, &effective);
+    let original = kept
+        .requested()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    assert_eq!((wire(original), stop.clone()), expected);
+    assert_eq!((wire(kept.into_map()), stop), expected);
 }

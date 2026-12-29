@@ -47,10 +47,10 @@ mod choices;
 mod fields;
 mod patch;
 mod reading;
-pub use patch::SettingsPatch;
 mod typed;
 use FieldDefault as D;
 pub use fields::*;
+pub use patch::SettingsPatch;
 pub use reading::{Stamp, read, read_for_power, read_stamped, stamp};
 pub use typed::{BorrowSetting, Settings};
 
@@ -236,21 +236,21 @@ pub fn high_limits(values: &Value) -> Vec<&'static str> {
         .collect()
 }
 
-fn choice_of(values: &Value, name: &str, allowed: &[&str], default: &'static str) -> Value {
-    match get(values, name) {
-        Some(found) if is_str_in(found, allowed) => found.clone(),
-        _ => Value::from(default),
-    }
+fn choice_of<T: car_machine::lax::Decode>(values: &Value, key: keys::SettingKey<T>) -> Value {
+    get(values, key.name())
+        .and_then(T::decode)
+        .unwrap_or_else(|| key.default_value())
+        .encode()
 }
 
 /// `theme_preference(values)`: system, light or dark - never anything else.
 pub fn theme_preference(values: &Value) -> Value {
-    choice_of(values, "theme", words::THEMES, words::DEFAULT_THEME)
+    choice_of(values, keys::theme())
 }
 
 /// `design_preference(values)`: soft, classic or plain - never anything else.
 pub fn design_preference(values: &Value) -> Value {
-    choice_of(values, "design", words::DESIGNS, words::DEFAULT_DESIGN)
+    choice_of(values, keys::design())
 }
 
 /// `tier_of(values, own)`: the conversation's own tier, or else the default in `values`.
@@ -258,7 +258,7 @@ pub fn tier_of(values: &Value, own: &Value) -> Value {
     if pyval::in_tuple(own, words::TIERS) {
         return own.clone();
     }
-    choice_of(values, "default_tier", words::TIERS, words::DEFAULT_TIER)
+    choice_of(values, keys::default_tier())
 }
 
 /// `values or {}`: a falsy value reads as the empty dict; a truthy one that is not a dict has no `.get`.
@@ -311,7 +311,10 @@ fn fold(mut raw: Map) -> Map {
         .get("design")
         .is_some_and(|design| pyval::is(design, FOLDED_DESIGN))
     {
-        raw.insert(Str::lit("design"), Value::from(words::DEFAULT_DESIGN));
+        raw.insert(
+            Str::lit("design"),
+            Value::lit(keys::design().default_value().as_str()),
+        );
         raw.insert(Str::lit("reduce_motion"), Value::Bool(true));
     }
     if let Some(Value::Str(style)) = raw.get("continuation_style")

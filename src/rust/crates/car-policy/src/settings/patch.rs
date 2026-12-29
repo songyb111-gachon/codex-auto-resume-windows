@@ -2,12 +2,14 @@ use super::*;
 
 /// A strictly validated edit in request order, ready to merge into the stored settings.
 #[derive(Debug)]
-pub struct SettingsPatch {
+pub struct SettingsPatch<'a> {
+    // Policy compares the submitted spelling, even when storage uses a canonical value.
+    pub(super) requested: &'a Map,
     pub(super) values: Map,
 }
 
-impl SettingsPatch {
-    pub fn validate(os: &dyn Os, changes: &Value) -> Result<Self, SettingsError> {
+impl<'a> SettingsPatch<'a> {
+    pub fn validate(os: &dyn Os, changes: &'a Value) -> Result<Self, SettingsError> {
         let Value::Object(changes) = changes else {
             return Err(SettingsError::refused("settings must be an object"));
         };
@@ -29,7 +31,10 @@ impl SettingsPatch {
                 Str::from_surrogatepass(message).expect("whole names"),
             ));
         }
-        let mut clean = Map::new();
+        let mut patch = Self {
+            requested: changes,
+            values: Default::default(),
+        };
         for (name, value) in changes {
             let field = field_named(name.as_str().unwrap_or_default()).expect("known names only");
             if !right_type(field, value) {
@@ -54,11 +59,17 @@ impl SettingsPatch {
             if !same {
                 return Err(refuse(field.name, value));
             }
-            clean.insert(name.clone(), coerced);
+            patch.values.insert(name.clone(), coerced);
         }
-        Ok(Self { values: clean })
+        Ok(patch)
     }
 
+    /// Borrow the original entries that survived admission, in request order.
+    pub fn requested(&self) -> impl Iterator<Item = (&Str, &Value)> {
+        self.values.keys().map(|name| (name, &self.requested[name]))
+    }
+
+    /// Move out the validated values in their storage spelling.
     pub fn into_map(self) -> Map {
         self.values
     }

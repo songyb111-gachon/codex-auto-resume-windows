@@ -99,20 +99,20 @@ macro_rules! entry {
 macro_rules! declare {
     (Choice $name:ident($ty:ident::$default:ident $(, $coerce:expr)?)) => {
         pub const fn $name() -> SettingKey<$ty> {
-            SettingKey {name:stringify!($name),default:$ty::$default}
+            SettingKey { name: stringify!($name), default: $ty::$default }
         }
         declare!(@text $name);
     };
     (Text $name:ident($default:expr, $coerce:expr)) => {
         pub const fn $name<'a>() -> SettingKey<&'a Str> {
             static DEFAULT: Str = Str::lit($default);
-            SettingKey {name:stringify!($name), default:&DEFAULT}
+            SettingKey { name: stringify!($name), default: &DEFAULT }
         }
         declare!(@text $name);
     };
     (Optional $name:ident($coerce:expr)) => {
         pub const fn $name<'a>() -> SettingKey<Option<&'a Str>> {
-            SettingKey {name:stringify!($name), default:None}
+            SettingKey { name: stringify!($name), default: None }
         }
         declare!(@text $name);
     };
@@ -125,7 +125,7 @@ macro_rules! declare {
     };
     (List $name:ident($coerce:expr)) => {
         pub const fn $name<'a>() -> SettingKey<&'a [Value]> {
-            SettingKey {name:stringify!($name),default:&[]}
+            SettingKey { name: stringify!($name), default: &[] }
         }
         impl Settings {
             pub fn $name(&self) -> Lax<Vec<Value>> {
@@ -138,7 +138,7 @@ macro_rules! declare {
     };
     (Object $name:ident($coerce:expr)) => {
         pub const fn $name<'a>() -> SettingKey<Option<&'a Map>> {
-            SettingKey {name:stringify!($name),default:None}
+            SettingKey { name: stringify!($name), default: None }
         }
         impl Settings {
             pub fn $name(&self) -> Lax<Map> {
@@ -174,12 +174,12 @@ macro_rules! resolve {
     ($input:ident, Number $name:ident) => { resolve!(@scalar $input,Number $name); };
     ($input:ident, $other:ident $name:ident) => {};
     (@scalar $input:ident,$kind:ident $name:ident) => {
-        if $input == $name().name {return Some(Scalar::$kind($name()));}
+        if $input == $name().name { return Some(Scalar::$kind($name())); }
     };
 }
 
 macro_rules! schema {
-    ($($kind:ident  $name:ident ( $($args:tt)* )),* $(,)?) => {
+    ($($kind:ident $name:ident ( $($args:tt)* )),* $(,)?) => {
         $(declare!($kind $name ($($args)*));)*
         pub static FIELDS: &[Field] = &[$(entry!($kind $name ($($args)*))),*];
 

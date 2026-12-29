@@ -241,13 +241,17 @@ pub fn parse(places: &Value) -> Managed {
 pub fn fields(managed: &Managed) -> Vec<&'static str> {
     let mut names = Vec::new();
     if managed.force_observe_only {
-        names.push("observe_only");
+        names.push(keys::observe_only().name());
     }
     if managed.max_recovery_attempts.is_some() {
-        names.push("max_recovery_attempts");
+        names.push(keys::max_recovery_attempts().name());
     }
     if !managed.quiet_hours.is_empty() {
-        names.extend(["quiet_hours_start", "quiet_hours_end", "quiet_hours_days"]);
+        names.extend([
+            keys::quiet_hours_start().name(),
+            keys::quiet_hours_end().name(),
+            keys::quiet_hours_days().name(),
+        ]);
     }
     if managed.disable_status_file {
         names.extend(
@@ -343,18 +347,18 @@ enum Decision {
 
 impl Managed {
     /// Return only the permitted prefix and the first refusal, in request order.
-    pub fn admit(
+    pub fn admit<'a>(
         &self,
-        mut patch: SettingsPatch,
+        mut patch: SettingsPatch<'a>,
         effective: &Settings,
-    ) -> (SettingsPatch, Option<Str>) {
+    ) -> (SettingsPatch<'a>, Option<Str>) {
         let decide = self.admission(effective.as_map());
         let mut refused = None;
-        patch.values.retain(|name, value| {
+        patch.values.retain(|name, _| {
             if refused.is_some() {
                 return false;
             }
-            match decide(name, value) {
+            match decide(name, &patch.requested[name]) {
                 Decision::Keep => true,
                 Decision::Skip => false,
                 Decision::Stop => {
