@@ -45,6 +45,16 @@ class Transaction(unittest.TestCase):
 
 
 class Interfaces(unittest.TestCase):
+    def test_account_deletion_requires_both_answers(self):
+        path = "src/rust/crates/car-installer/src/flow.rs"
+        source = (today.ROOT / path).read_text(encoding="utf-8")
+        condition = "self.offers_deletion() && self.answers.delete_accounts"
+        self.assertIn(condition, source)
+        original = today.calls(path, source)
+        for word in ("self.offers_deletion()", "self.answers.delete_accounts"):
+            changed = source.replace(condition, condition.replace(word, "!" + word))
+            self.assertNotEqual(original, today.calls(path, changed))
+
     def test_working_tree_callers(self):
         self.assertEqual(reference()["tree"], today.inventory(today.current()))
 

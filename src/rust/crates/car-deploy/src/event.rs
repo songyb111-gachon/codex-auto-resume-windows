@@ -18,10 +18,10 @@ pub enum Unreadable {
 }
 pub type Answer<T> = Result<T, Unreadable>;
 
-/// Only the verifier may supply this witness. No constructor until ownership is proved.
-#[derive(Debug, PartialEq, Eq)]
-pub struct VerifiedHome {
-    _private: (),
+/// Bound to both the pinned folder and the acquiring thread's lock lifetime.
+pub struct VerifiedHome<'a> {
+    pub(crate) root: String,
+    pub(crate) home: Option<&'a dyn crate::home::Home>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,10 +98,10 @@ pub enum EngineRole {
     Uninstall(Removal),
     RemoveEntry,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub enum EngineSource<'a> {
     Archive,
-    Installed(&'a VerifiedHome),
+    Installed(&'a VerifiedHome<'a>),
 }
 pub trait Engine {
     fn run(

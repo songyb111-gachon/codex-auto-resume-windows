@@ -369,7 +369,7 @@ EXPRESSIONS = {
     "car-bin/src/lib.rs": r'installer_argv\(|installer_switches\(|let installer =|switches\.push|let mut switches|'
                            r'no_logo:|non_interactive:|pwsh::Run::File|"-No|"-ExecutionPolicy"|"-File"|^"Bypass"|if handover\.',
     "car-bin/src/setup.rs": r'let mut argv = .*uninstall|argv.push.*purge|cli::uninstall|--keep-logs',
-    "car-installer/src/flow.rs": r'out\.push|has\(&answered|^"-|if self\.answers|if !self\.upgrade|if self\.edition_change',
+    "car-installer/src/flow.rs": r'out\.push|has\(&answered|^"-|if self\.answers|if !self\.upgrade|if self\.edition_change|self\.offers_deletion\(',
     "car-platform/src/spawn/install.rs": r'/d|/v:off|for word in args|line\.push|chain\(args',
     "car-installer/src/install.rs": r'install_cmd\(|Install.cmd"|/d|/v:off|raw_arg|args\.join|args\.iter',
     "car-installer/src/remove.rs": r'--uninstall-from|no_logo:|non_interactive:|flow.switches|Run::File|'

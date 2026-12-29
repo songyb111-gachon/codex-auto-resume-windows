@@ -37,7 +37,7 @@ STANDARD = {
     "car-machine": set(),
     "car-words": {"car-machine"},                       # words -> machine
     "car-brand": set(),
-    "car-deploy": set(),
+    "car-deploy": {"car-platform"},
     "car-config": {"car-machine"},                      # config -> machine (C2 cut config -> policy)
     "car-platform": {"car-machine"},                    # platform -> machine
     "car-policy": {"car-machine", "car-words"},         # C3/C4 cut policy -> codex, policy -> store
