@@ -9,14 +9,15 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{among, field, get, int, is, is_int, length, list, object, shown, text, with};
+use super::kit::{among, get, int, is, is_int, length, object, shown, text, with};
 use super::resets::{
-    LONG, Result, SHORT_LIMIT, arg, call, generation, on, refusal, refused, refused_here, stale,
-    standing, switched_off, verdict,
+    LONG, Result, SHORT_LIMIT, arg, generation, on, refusal, refused, refused_here, stale,
+    standing, state, switched_off, verdict,
 };
 use crate::images::{self, ImageError, MOST_BYTES, MOST_IMAGES};
 use crate::state::Error;
-use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT};
+use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT, When};
+use crate::state::sql::{Row, get as input};
 use crate::vocabulary::{Measurement, PromptState, Refusal};
 
 pub const CAPABILITY: &str = "prompt_queue";
@@ -56,6 +57,13 @@ fn place(
         .unwrap_or_else(|| images::place(folder(runtime), &key(prompt), chosen))
 }
 
+fn placed(runtime: &dyn Context, prompt: &Value) -> bool {
+    matches!(
+        state(runtime, "placed_prompt").and_then(|s| s.placed_prompt(prompt)),
+        Ok(true)
+    )
+}
+
 /// A prompt id as `images.py` writes it (`%d`).
 fn key(prompt: &Value) -> String {
     match prompt {
@@ -72,13 +80,16 @@ fn own_text(value: &Value) -> String {
     }
 }
 
+fn pending(runtime: &dyn Context) -> Result<Vec<Row>> {
+    state(runtime, "prompts")?.prompts(&Value::Null, &Value::Bool(true))
+}
+
 /// `counts(runtime)`: how many prompts are still to go, and the steers waiting for the watcher - counts only.
 pub fn counts(runtime: &dyn Context) -> Map {
     let mut found = Map::new();
-    let Ok(rows) = call(runtime, "prompts", &[], &[]) else {
+    let Ok(rows) = pending(runtime) else {
         return found;
     };
-    let rows = list(&rows);
     if !rows.is_empty() {
         found.insert(Str::new("prompts"), int(rows.len() as i64));
         // Pending refreshes on a changed badge. Keep the text and paths out of it.
@@ -86,7 +97,7 @@ pub fn counts(runtime: &dyn Context) -> Map {
         use std::hash::{Hash, Hasher};
         for row in &rows {
             for field in SHOWN.iter().copied().chain(["record_state", "withdraw"]) {
-                format!("{:?}", get(row, field)).hash(&mut hash);
+                format!("{:?}", input(row, field)).hash(&mut hash);
             }
         }
         found.insert(
@@ -122,8 +133,8 @@ fn copies_of(runtime: &dyn Context, prompt: &Value) -> Value {
 
 /// `view(runtime)`: advanced-prompts.
 pub fn view(runtime: &dyn Context) -> Value {
-    let read = || -> Result<(Vec<Map>, Value)> {
-        let rows = list(&call(runtime, "prompts", &[], &[("pending", Value::Null)])?);
+    let read = || -> Result<(Vec<Row>, Value)> {
+        let rows = state(runtime, "prompts")?.prompts(&Value::Null, &Value::Null)?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
@@ -162,7 +173,7 @@ pub fn view(runtime: &dyn Context) -> Value {
         if among(&state, PENDING) {
             item.insert(
                 Str::new("images"),
-                copies_of(runtime, &get(row, "prompt_id")),
+                copies_of(runtime, input(row, "prompt_id")),
             );
         }
         shown_rows.push(Value::Object(item));
@@ -174,7 +185,7 @@ pub fn view(runtime: &dyn Context) -> Value {
     let pending_ids: Vec<String> = rows
         .iter()
         .filter(|row| among(&get(row, "state"), PENDING))
-        .map(|row| key(&get(row, "prompt_id")))
+        .map(|row| key(input(row, "prompt_id")))
         .collect();
     let (count, size) = images::kept(folder(runtime), &pending_ids);
     let mut pairs = vec![
@@ -250,12 +261,12 @@ fn images_failed(runtime: &dyn Context) -> bool {
 
 /// `sweep(runtime)`: every copy whose prompt is no longer still to go removed.
 pub fn sweep(runtime: &dyn Context) {
-    let Ok(rows) = call(runtime, "prompts", &[], &[("pending", Value::Bool(true))]) else {
+    let Ok(rows) = pending(runtime) else {
         return;
     };
-    let pending: Vec<String> = list(&rows)
+    let pending: Vec<String> = rows
         .iter()
-        .map(|row| key(&get(row, "prompt_id")))
+        .map(|row| key(input(row, "prompt_id")))
         .collect();
     runtime.state().sweep_images(&pending);
 }
@@ -310,8 +321,8 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
             chosen.push(named);
             continue;
         }
-        let read = match map.get("path") {
-            Some(Value::Str(path)) => match path.as_str() {
+        let read = match input(map, "path") {
+            Value::Str(path) => match path.as_str() {
                 Some(path) => images::read(path),
                 None => Err(ImageError::Refused("image_refused")),
             },
@@ -338,29 +349,20 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
     Ok(Ok((chosen, made)))
 }
 
-/// The schedule keywords an add and an edit pass on.
-fn schedule(argument: &Map) -> Vec<(&'static str, Value)> {
-    let while_running = arg(argument, "while_running");
-    vec![
-        ("at", arg(argument, "at")),
-        ("every", arg(argument, "every")),
-        (
-            "occurrences",
-            argument.get("occurrences").cloned().unwrap_or(int(1)),
-        ),
-        (
-            "depends",
-            Value::Bool(matches!(arg(argument, "depends"), Value::Bool(true))),
-        ),
-        (
-            "while_running",
-            if pyval::truthy(&while_running) {
-                while_running
-            } else {
-                text("queue")
-            },
-        ),
-    ]
+fn schedule(argument: &Map) -> When {
+    let while_running = input(argument, "while_running");
+    When {
+        at: arg(argument, "at"),
+        every: arg(argument, "every"),
+        occurrences: argument.get("occurrences").cloned().unwrap_or(int(1)),
+        depends: Value::Bool(matches!(input(argument, "depends"), Value::Bool(true))),
+        while_running: if pyval::truthy(while_running) {
+            while_running.clone()
+        } else {
+            text("queue")
+        },
+        ..When::default()
+    }
 }
 
 /// `except Refused as refused: ... except Exception: ...`, after `copies.drop(paths, made)`.
@@ -374,46 +376,40 @@ fn write_refusal(runtime: &dyn Context, error: Error) -> Value {
 
 /// `add(runtime, argument)`: advanced-prompt-add.
 pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    if stale(runtime, &arg(argument, "generation")) {
+    if stale(runtime, input(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let (thread, words) = (arg(argument, "thread_id"), arg(argument, "words"));
-    if !ids::is_uuid(&thread) {
+    let (thread, words) = (input(argument, "thread_id"), input(argument, "words"));
+    if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     if !standing(runtime, CAPABILITY) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    if switched_off(runtime, &thread) {
+    if switched_off(runtime, thread) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
-    if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > words_limit(runtime)
+    if car_policy::classify::continuation::validate_prompt(words).is_err()
+        || length(words) > words_limit(runtime)
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
-    let asked = argument
-        .get("images")
-        .cloned()
-        .unwrap_or(Value::Array(Vec::new()));
-    let (chosen, made) = match staged(runtime, &asked, None)? {
+    let empty = Value::Array(Vec::new());
+    let asked = argument.get("images").unwrap_or(&empty);
+    let (chosen, made) = match staged(runtime, asked, None)? {
         Ok(found) => found,
         Err(word) => return Ok(refused(&word, Some(runtime))),
     };
-    let mut keywords = schedule(argument);
-    keywords.push(("held", Value::Bool(!chosen.is_empty())));
-    keywords.push(("request_id", arg(argument, "request_id")));
-    keywords.push((
-        "pictures",
-        Value::Array(chosen.iter().map(|id| text(id)).collect()),
-    ));
-    let prompt = match call(
-        runtime,
-        "add_prompt",
-        &[thread, words, arg(argument, "trigger")],
-        &keywords,
-    ) {
-        Ok(prompt) => prompt,
+    let when = When {
+        held: Value::Bool(!chosen.is_empty()),
+        request: arg(argument, "request_id"),
+        pictures: Value::Array(chosen.iter().map(|id| text(id)).collect()),
+        ..schedule(argument)
+    };
+    let prompt = match state(runtime, "add_prompt")
+        .and_then(|s| s.add_prompt(thread, words, input(argument, "trigger"), &when))
+    {
+        Ok(prompt) => int(prompt),
         Err(error) => {
             images::drop_staged(folder(runtime), &made);
             return Ok(write_refusal(runtime, error));
@@ -422,20 +418,12 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !chosen.is_empty() {
         if place(runtime, &prompt, &chosen).is_err() {
             let at = Value::Float(runtime.now());
-            let _ = call(
-                runtime,
-                "cancel_prompt",
-                std::slice::from_ref(&prompt),
-                &[("at", at)],
-            );
+            let _ = cancel_at(runtime, &prompt, &at);
             images::drop_staged(folder(runtime), &made);
             sweep(runtime);
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
-        if !matches!(
-            call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
-            Ok(Value::Bool(true))
-        ) {
+        if !placed(runtime, &prompt) {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
@@ -444,6 +432,10 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         view(runtime),
         vec![("done", Value::Bool(true)), ("prompt", prompt)],
     ))
+}
+
+fn cancel_at(runtime: &dyn Context, prompt: &Value, at: &Value) -> Result<&'static str> {
+    state(runtime, "cancel_prompt")?.cancel_prompt(prompt, at)
 }
 
 /// `cancel(runtime, prompt, generation)`: advanced-prompt-cancel.
@@ -455,13 +447,8 @@ pub fn cancel(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Va
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let at = Value::Float(runtime.now());
-    let how = match call(
-        runtime,
-        "cancel_prompt",
-        std::slice::from_ref(prompt),
-        &[("at", at)],
-    ) {
-        Ok(how) => how,
+    let how = match cancel_at(runtime, prompt, &at) {
+        Ok(how) => text(how),
         Err(error) => return Ok(write_refusal(runtime, error)),
     };
     sweep(runtime);
@@ -480,14 +467,9 @@ pub fn go_on(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Val
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let at = Value::Float(runtime.now());
-    match call(
-        runtime,
-        "go_on_prompt",
-        std::slice::from_ref(prompt),
-        &[("at", at)],
-    ) {
-        Ok(moved) if pyval::truthy(&moved) => {}
-        Ok(_) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
+    match state(runtime, "go_on_prompt").and_then(|s| s.go_on_prompt(prompt, &at)) {
+        Ok(true) => {}
+        Ok(false) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     }
     Ok(with(view(runtime), vec![("done", Value::Bool(true))]))
@@ -495,39 +477,37 @@ pub fn go_on(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Val
 
 /// `edit(runtime, argument)`: advanced-prompt-edit.
 pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    let asked_generation = arg(argument, "generation");
-    if stale(runtime, &asked_generation) {
+    let asked_generation = input(argument, "generation");
+    if stale(runtime, asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let (prompt, words) = (arg(argument, "prompt"), arg(argument, "words"));
-    if !is_int(&prompt) {
+    let (prompt, words) = (input(argument, "prompt"), input(argument, "words"));
+    if !is_int(prompt) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     if !standing(runtime, CAPABILITY) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let row = match call(runtime, "prompt", std::slice::from_ref(&prompt), &[]) {
-        Ok(row) => row,
+    let row = match state(runtime, "prompt").and_then(|s| s.prompt(prompt)) {
+        Ok(Some(row)) => row,
+        Ok(None) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     };
-    let Value::Object(row) = &row else {
-        return Ok(refused_here(Refusal::InvalidRequest, runtime));
-    };
-    if switched_off(runtime, &get(row, "thread_id")) {
+    if switched_off(runtime, input(&row, "thread_id")) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
-    if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > words_limit(runtime)
+    if car_policy::classify::continuation::validate_prompt(words).is_err()
+        || length(words) > words_limit(runtime)
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
     let (mut chosen, mut made) = (None, Vec::new());
     // A message whose earlier save stopped before its pictures were in place has none to keep unsaid.
-    if get(row, "state") == text("held") {
+    if is(input(&row, "state"), PromptState::Held.as_str()) {
         chosen = Some(Vec::new());
     }
-    if argument.contains_key("images") {
-        match staged(runtime, &arg(argument, "images"), Some(&prompt))? {
+    if let Some(images) = argument.get("images") {
+        match staged(runtime, images, Some(prompt))? {
             Ok((ids, copies)) => {
                 chosen = Some(ids);
                 made = copies;
@@ -535,71 +515,59 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             Err(word) => return Ok(refused(&word, Some(runtime))),
         }
     }
-    let mut keywords = schedule(argument);
-    keywords.push(("now", Value::Float(runtime.now())));
-    keywords.push(("held", Value::Bool(chosen.is_some())));
-    keywords.push(("revision", arg(argument, "revision")));
+    let mut when = schedule(argument);
+    when.now = Value::Float(runtime.now());
+    when.held = Value::Bool(chosen.is_some());
+    when.revision = arg(argument, "revision");
     if let Some(ids) = &chosen {
-        keywords.push((
-            "pictures",
-            Value::Array(ids.iter().map(|id| text(id)).collect()),
-        ));
+        when.pictures = Value::Array(ids.iter().map(|id| text(id)).collect());
     }
-    let name = key(&prompt);
+    let name = key(prompt);
     let copies = images::of(folder(runtime), &name);
-    let Ok(kept) = runtime.state().pictures_kept(&prompt) else {
+    let Ok(kept) = runtime.state().pictures_kept(prompt) else {
         images::drop_staged(folder(runtime), &made);
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
-    let edited = call(
-        runtime,
-        "edit_prompt",
-        &[
-            prompt.clone(),
+    let edited = state(runtime, "edit_prompt").and_then(|s| {
+        s.edit_prompt(
+            prompt,
             asked_generation,
             words,
-            arg(argument, "trigger"),
-        ],
-        &keywords,
-    );
+            input(argument, "trigger"),
+            &when,
+        )
+    });
     if let Err(error) = edited {
         images::drop_staged(folder(runtime), &made);
         return Ok(write_refusal(runtime, error));
     }
     if let Some(chosen) = chosen {
-        let placed = place(runtime, &prompt, &chosen).is_ok()
-            && matches!(
-                call(runtime, "placed_prompt", std::slice::from_ref(&prompt), &[]),
-                Ok(Value::Bool(true))
-            );
+        let placed = place(runtime, prompt, &chosen).is_ok() && placed(runtime, prompt);
         if !placed {
             // Said to have failed: the message is the old one again, whole. Where it cannot be, it stays held, sent by
             // nobody, until it is edited once more or cancelled.
             images::drop_staged(folder(runtime), &made);
             if images::restore(folder(runtime), &name, &copies) {
-                let _ = runtime.state().undo_edit(row, &kept);
+                let _ = runtime.state().undo_edit(&row, &kept);
             }
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
     }
     Ok(with(
         view(runtime),
-        vec![("done", Value::Bool(true)), ("prompt", prompt)],
+        vec![("done", Value::Bool(true)), ("prompt", prompt.clone())],
     ))
 }
 
 /// `clear_done(runtime, argument)`: advanced-prompts-clear-done.
 pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    let asked_generation = arg(argument, "generation");
-    if stale(runtime, &asked_generation) {
+    let asked_generation = input(argument, "generation");
+    if stale(runtime, asked_generation) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let cleared = match call(
-        runtime,
-        "clear_done",
-        &[arg(argument, "prompts"), asked_generation],
-        &[],
-    ) {
+    let cleared = match state(runtime, "clear_done")
+        .and_then(|s| s.clear_done(input(argument, "prompts"), asked_generation))
+    {
         Ok(cleared) => cleared,
         Err(error) => return Ok(write_refusal(runtime, error)),
     };
@@ -608,8 +576,8 @@ pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         view(runtime),
         vec![
             ("done", Value::Bool(true)),
-            ("deleted", field(&cleared, "deleted")),
-            ("skipped", field(&cleared, "skipped")),
+            ("deleted", get(&cleared, "deleted")),
+            ("skipped", get(&cleared, "skipped")),
         ],
     ))
 }
