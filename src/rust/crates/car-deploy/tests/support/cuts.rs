@@ -26,6 +26,10 @@ fn seed(fresh: bool) -> Scratch {
     prepare(&s, if fresh { "first" } else { "update" });
     if !fresh {
         extras(&s);
+        for name in REQUIRED[2..4].iter().chain(WATCHER.iter()){
+            s.put(&format!(r"home\{name}"),"old");
+        }
+        s.put(r"home\app\src\codex_auto_resume\__init__.py","old");
         s.put(r"home\accounts\scratch", b"test");
         s.put(
             &format!(r"home\app\src\{ADVANCED_PACKAGE}\__init__.py"),
@@ -93,6 +97,8 @@ fn worker() {
     let cut: usize = fields.next().unwrap().parse().unwrap();
     let fresh: bool = fields.next().unwrap().parse().unwrap();
     let name = fields.next().unwrap();
+    let again=fields.collect::<Vec<_>>().join(" ");
+    let recovering=!again.is_empty();
     assert!(
         name.strip_prefix("car-deploy-")
             .unwrap()
@@ -109,7 +115,7 @@ fn worker() {
     let _guard = crate::points::observe(move |action, name| {
         let current = next;
         next += 1;
-        if current == cut {
+        if (!recovering && current==cut) || (recovering && format!("{action}:{name}")==again){
             let mut file = fs::File::create_new(&signal).unwrap();
             write!(file, "{action}:{name}").unwrap();
             file.sync_all().unwrap();
@@ -119,6 +125,10 @@ fn worker() {
         }
         Ok(())
     });
+    if recovering {
+        recover::recovered(&s,fresh);
+        panic!("missed recovery cut");
+    }
     panic!(
         "missed cut {cut}: {:?}",
         scenario(fresh).run_install(&s, flags(fresh), false)
@@ -127,6 +137,10 @@ fn worker() {
 
 fn stop_at(s: &Scratch, fresh: bool, index: usize, expected: &str) {
     let signal = s.path("paused");
+    let second=if signal.exists(){
+        fs::remove_file(&signal).unwrap();
+        expected
+    }else{""};
     let name = s.0.file_name().unwrap().to_str().unwrap();
     let lock = s.lock();
     drop(lock.enter(|_| Ok(())).unwrap());
@@ -136,7 +150,7 @@ fn stop_at(s: &Scratch, fresh: bool, index: usize, expected: &str) {
             "home::tests::forward::replacement::cuts::worker",
             "--nocapture",
         ])
-        .env(CHILD, format!("{index} {fresh} {name}"))
+        .env(CHILD, format!("{index} {fresh} {name} {second}"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .creation_flags(0x08000000)
@@ -221,6 +235,8 @@ fn intact(s: &Scratch, fresh: bool) {
     }
 }
 
+#[path="recover.rs"]
+mod recover;
 fn restart(s: &Scratch, fresh: bool) {
     let before = collect(&s.path("home"));
     let mut case = Case::default();
@@ -273,6 +289,10 @@ fn restart(s: &Scratch, fresh: bool) {
         }
     }
     intact(s, fresh);
+    if mapped(s,"home",PHASE).exists(){
+        s.put(&format!(r"payload\{MANIFEST}"),NEW);
+        recover::recovered(s,fresh);
+    }
 }
 
 #[test]

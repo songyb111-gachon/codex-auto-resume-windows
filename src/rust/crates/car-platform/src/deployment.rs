@@ -158,6 +158,14 @@ impl Folder {
         self.below(child.parent().ok_or(ErrorKind::InvalidInput)?)
     }
 
+    pub fn visible_file(&self, child:&Path)->io::Result<bool>{
+        use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN,FILE_ATTRIBUTE_SYSTEM};
+        let _guard=self.parent(child)?;
+        let file=self.ordinary(child)?;
+        Ok(file.metadata()?.file_attributes() & (FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM).0 ==0
+            && crate::files::open_identity(&file).is_some())
+    }
+
     pub fn inspect(&self, child: &Path) -> io::Result<Option<Kind>> {
         let inspect = || {
             let _guard = self.parent(child)?;
@@ -306,12 +314,8 @@ impl Folder {
             .create_new(true)
             .share_mode(0)
             .open(&temp)?;
-        Ok(Temporary {
-            parent,
-            dest,
-            temp,
-            file,
-        })
+        let identity=crate::files::open_identity(&file).ok_or(ErrorKind::InvalidData)?;
+        Ok(Temporary { file, cleanup: Unpublished{path:temp,identity:Some(identity)}, parent,dest })
     }
 
     pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
@@ -321,10 +325,22 @@ impl Folder {
 
 /// A temporary cannot replace the live record until the complete body was flushed.
 pub struct Temporary {
+    // Close our exclusive handle first. Keep the parent pinned through cleanup.
+    file: File,
+    cleanup: Unpublished,
     parent: Folder,
     dest: PathBuf,
-    temp: PathBuf,
-    file: File,
+}
+struct Unpublished {
+    path:PathBuf,
+    identity:Option<(u32,u64)>,
+}
+impl Drop for Unpublished {
+    fn drop(&mut self){
+        if self.identity.is_some(){
+            let _=crate::setup::retire_matching(&self.path,None,self.identity);
+        }
+    }
 }
 pub struct Flushed<'a> {
     staged: Temporary,
@@ -346,15 +362,20 @@ impl Flushed<'_> {
         let Temporary {
             parent,
             dest,
-            temp,
+            mut cleanup,
             file,
         } = self.staged;
         drop(file);
-        if replace {
-            crate::files::replace(&temp, &dest)?;
-        } else {
-            crate::files::rename(&temp, &dest)?;
+        let temp=&cleanup.path;
+        if crate::files::regular_identity(temp)!=cleanup.identity {
+            return Err(ErrorKind::InvalidData.into());
         }
+        if replace {
+            crate::files::replace(temp, &dest)?;
+        } else {
+            crate::files::rename(temp, &dest)?;
+        }
+        cleanup.identity=None;
         let name = dest.file_name().ok_or(ErrorKind::InvalidData)?;
         let written = parent.ordinary(Path::new(name))?;
         let stamp = written.metadata()?.last_write_time();

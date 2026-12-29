@@ -163,7 +163,7 @@ impl Folder {
     }
 }
 
-fn equal(a: &mut File, b: &mut File, mut left: u64) -> io::Result<()> {
+fn equal(a: &mut impl Read, b: &mut File, mut left: u64) -> io::Result<()> {
     let mut first = [0; 16384];
     let mut second = [0; 16384];
     while left > 0 {
@@ -174,4 +174,32 @@ fn equal(a: &mut File, b: &mut File, mut left: u64) -> io::Result<()> {
         left -= n as u64;
     }
     require(a.read(&mut first)? == 0 && b.read(&mut second)? == 0)
+}
+
+impl Folder {
+    /// Check a possibly interrupted copy without materialising a whole member.
+    pub fn check_copy_prefix(&self,src:&Folder,name:&Path,expected:&Evidence)->io::Result<()>{
+        let from=src.ordinary(name)?;
+        let mut to=self.ordinary(name)?;
+        self.check_entry(name,expected)?;
+        let size=to.metadata()?.len();
+        require(size<=from.metadata()?.len())?;
+        equal(&mut from.take(size),&mut to,size)?;
+        self.check_entry(name,expected)
+    }
+
+    pub fn restore_backup(&self,copy:&Path,dest:&Path,saved:&Evidence,current:Option<&Evidence>)->io::Result<()>{
+        require(!saved.directory() && copy.parent()==dest.parent())?;
+        let _pin=self.parent(dest)?;
+        self.check_entry(copy,saved)?;
+        if let Some(now)=current{
+            require(!now.directory())?;
+            self.check_entry(dest,now)?;
+            crate::files::replace(&self.path.join(copy),&self.path.join(dest))?;
+        }else{
+            rename(&self.path.join(copy),&self.path.join(dest))?;
+        }
+        self.check_entry(dest,saved)?;
+        require(self.inspect(copy)?.is_none())
+    }
 }

@@ -8,10 +8,10 @@ use std::io;
 #[derive(Default)]
 pub(super) struct Originals {
     // Only the two journal trees and the two root files may be moved.
-    moved: Vec<(String, Evidence)>,
-    roots: Vec<(RootFile, Option<Evidence>)>,
-    installed: Vec<(&'static str, Evidence)>,
-    settings: Option<Evidence>,
+    pub(super) moved: Vec<(String, Evidence)>,
+    pub(super) roots: Vec<(RootFile, Option<Evidence>)>,
+    pub(super) installed: Vec<(&'static str, Evidence)>,
+    pub(super) settings: Option<Evidence>,
 }
 
 impl From<io::Error> for Stop {

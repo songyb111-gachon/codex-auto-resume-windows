@@ -76,9 +76,15 @@ fn publication_retries_after_a_cut_even_with_the_same_store() {
         "1.2",
         None,
     );
+    tmp.put(&temp, "not our temporary");
+    assert!(store.save(&next, Choice::Set).is_err());
+    assert_eq!(fs::read(tmp.path(&temp)).unwrap(), b"not our temporary");
+    fs::remove_file(tmp.path(&temp)).unwrap();
     for cut in 0..=expected.len() {
         tmp.put(PENDING, "standard stopped off 1");
-        tmp.put(&temp, &expected[..cut]);
+        let failed=folder.temporary(Path::new(PENDING)).unwrap().flush(&expected[..cut]).unwrap();
+        assert!(tmp.path(&temp).exists());
+        drop(failed);
         store.save(&next, Choice::Set).unwrap();
         assert_eq!(fs::read(tmp.path(PENDING)).unwrap(), expected);
         assert!(!tmp.path(&temp).exists());

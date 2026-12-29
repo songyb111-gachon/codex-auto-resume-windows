@@ -41,8 +41,27 @@ fn field<'a>(
     found.next().is_none().then_some(index)
 }
 
+// Validate the whole bounded document, including unrelated entries, before
+// a projection can turn an unreadable answer into permission to remove.
+fn unique(value:&car_machine::json::Value)->Option<()>{
+    use car_machine::json::Value;
+    match value{
+        Value::Object(fields)=>{
+            let mut seen=std::collections::BTreeSet::new();
+            for (name,child) in fields.iter(){
+                if !seen.insert(name.as_str()?.to_lowercase()){return None;}
+                unique(child)?;
+            }
+        }
+        Value::Array(items)=>{for child in items{unique(child)?;}}
+        _=>{}
+    }
+    Some(())
+}
+
 fn listed(text: &str, plugin: Option<&str>) -> Option<Source> {
     let parsed = car_machine::json::from_slice_bounded(text.as_bytes(), 100).ok()?;
+    unique(&parsed)?;
     let mut top = parsed.into_object().ok()?;
     let list = if plugin.is_some() {
         "installed"

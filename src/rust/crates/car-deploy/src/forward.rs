@@ -21,6 +21,8 @@ use std::path::Path;
 
 include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
+mod recover;
+pub use recover::{Resolution,Registration};
 mod inspect;
 mod install;
 mod replace;

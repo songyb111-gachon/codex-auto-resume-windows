@@ -7,7 +7,7 @@ use crate::output::{Line, Message as M};
 use car_platform::deployment::{Folder, Kind};
 use car_platform::spawn::{Spawn, SystemStarter};
 use car_platform::sync::UpdateSignal;
-use std::collections::BTreeSet;
+use crate::event::{Output,Event};
 use std::time::Duration;
 
 /// A snapshot by itself does not authorize a close. The adapter checks the
@@ -59,6 +59,7 @@ pub struct Closed<'a> {
     pub messages: Vec<Line>,
     again: Option<(&'a Folder, u64)>,
     fallback: Vec<Option<usize>>,
+    unresolved:Option<(&'a Installation<'a>, Vec<(Identity,Option<usize>)>)>,
 }
 
 fn leaf(folder: &Folder, pid: u32, unsaved: bool) -> bool {
@@ -78,24 +79,20 @@ fn notes(folder: &Folder, unsaved: bool, mut read: Option<&mut Reader<'_>>) {
     let stem = if unsaved {
         "update-unsaved-"
     } else {
-        "reopen-after-update"
+        "reopen-after-update-"
     };
     let mut left = MAX_PROGRAMS;
     let _ = folder.visit(Some(dir), |entry| {
-        let lower = entry.to_ascii_lowercase();
-        if lower.starts_with(stem) && lower.ends_with(".txt") {
-            let path = dir.join(entry);
-            if matches!(folder.inspect(&path), Ok(Some(Kind::File(_)))) {
-                let data = if read.is_some() {
-                    folder.record(&path, 32768).ok().flatten()
-                } else {
-                    None
-                };
-                let _ = folder.retire(&path);
-                if let (Some(f), Some((bytes, stamp))) = (read.as_mut(), data) {
-                    f(entry, bytes, stamp);
-                }
-            }
+        let path=dir.join(entry);
+        let generated=entry.strip_prefix(stem).and_then(|s|s.strip_suffix(".txt"))
+            .and_then(|s|s.parse::<u32>().ok())
+            .is_some_and(|pid|pid>0 && file(unsaved,pid)==entry);
+        if generated && matches!(folder.visible_file(&path),Ok(true))
+            && let Ok(Some((bytes,stamp)))=folder.record(&path,32768)
+            && (unsaved || grammar::fresh(entry,&bytes).is_some())
+        {
+            let _=folder.retire(&path);
+            if let Some(f)=read.as_mut(){f(entry,bytes,stamp);}
         }
         left -= 1;
         Ok(left > 0)
@@ -144,6 +141,7 @@ impl Installation<'_> {
         folder: &'a Folder,
         desk: &impl Desktop,
         why: Purpose,
+        out:&mut dyn Output,
     ) -> Answer<Closed<'a>> {
         self.proof.check(folder)?;
         let update = why == Purpose::Update;
@@ -154,14 +152,14 @@ impl Installation<'_> {
         if self.dashboards()?.is_empty() {
             return Ok(report);
         }
-        report.messages.push(
+        let _=out.emit(Event::Line(
             if update {
                 M::CloseForUpdate
             } else {
                 M::CloseForRemoval
             }
             .line(),
-        );
+        ));
         if !self.dashboards()?.is_empty() {
             notes(folder, true, None);
             let stamp = desk.timestamp();
@@ -194,25 +192,23 @@ impl Installation<'_> {
                         image: row.displayed,
                     };
                     if let Some(page) = desk.close(&window, read) {
-                        fallback.push((who.pid, page));
+                        fallback.push((who,page));
                     }
                 }
                 self.wait_windows(folder, false)
             })();
             drop((a, b));
             // Keep the reopen obligation even if a later enumeration fails.
-            match waited.and_then(|_| self.dashboards()) {
-                Ok(still) => {
-                    let ids: BTreeSet<_> = still.iter().map(|w| w.pid).collect();
-                    report.unsaved = still.iter().filter(|r| leaf(folder, r.pid, true)).count();
-                    report.stuck = still.len() - report.unsaved;
-                    report.fallback = fallback
-                        .into_iter()
-                        .filter(|(pid, _)| !ids.contains(pid))
-                        .map(|(_, page)| page)
-                        .collect();
+            let still=waited.and_then(|_|self.dashboards()).or_else(|_|self.dashboards());
+            match still{
+                Ok(still)=>{
+                    report.unsaved=still.iter().filter(|r|leaf(folder,r.pid,true)).count();
+                    report.stuck=still.len()-report.unsaved;
+                    report.fallback=fallback.into_iter().filter(|(who,_)|!still.iter().any(|r|
+                        r.pid==who.pid && r.created.is_none_or(|birth|birth==who.created)))
+                        .map(|(_,page)|page).collect();
                 }
-                Err(_) => report.stuck = 1,
+                Err(_)=>{ report.stuck=1; report.unresolved=Some((self,fallback)); }
             }
             notes(folder, true, None);
         }
@@ -274,6 +270,13 @@ impl Closed<'_> {
                 }
             }),
         );
+        if let Some((site,waiting))=self.unresolved.take() && let Ok(still)=site.dashboards(){
+            for (who,page) in waiting{
+                if !still.iter().any(|r|r.pid==who.pid && r.created.is_none_or(|birth|birth==who.created)){
+                    self.fallback.push(page);
+                }
+            }
+        }
         for page in self.fallback.drain(..) {
             open(
                 page.filter(|&i| i < PAGES.len())

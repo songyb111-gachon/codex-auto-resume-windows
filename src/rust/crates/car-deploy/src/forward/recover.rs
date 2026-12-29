@@ -1,0 +1,195 @@
+//! Resume only a transaction belonging to this pinned home. The forward
+//! entry point alone remains deliberately incapable of discarding a journal.
+use super::*;
+use crate::records::{
+    backup::{Aside, Item, Purpose, SETTINGS_BACKUP},
+    journal::{JOURNAL, Tree},
+    phase::{PHASE, Snapshot, Undo},
+    pick::{PICK,Restore},
+};
+use car_machine::hash::{hex,sha256};
+use car_platform::deployment::Evidence;
+use Phase::*;
+
+mod files;
+mod reader;
+mod historical;
+use files::*;
+
+#[derive(Debug,PartialEq,Eq)]
+pub enum Registration {
+    Unchanged,
+    Confirmed,
+    Unconfirmed,
+}
+#[derive(Debug)]
+pub enum Resolution {
+    Installed(Success),
+    Restored(Registration),
+}
+fn require(ok:bool)->Result<()>{
+    if ok{Ok(())}else{Err(Unreadable::Changed.into())}
+}
+
+impl Locked<'_>{
+    /// A caller may enter here after a crash or a failed forward call.
+    /// An interrupted fresh installation is retried under this same lock.
+    pub fn resume(&self,mut input:Input<'_>,io:&mut Services<'_,impl Environment,impl Transport>)->Result<Resolution>{
+        match self.recover(&mut input,io){
+            Ok(None)=>self.forward(input,io).map(Resolution::Installed),
+            Ok(Some(done))=>Ok(done),
+            Err(mut stop)=>{
+                if stop.fault.is_some(){
+                    say(io.out,M::PreserveJournal);
+                }
+                stop.recovery.get_or_insert(Recovery::Reconcile);
+                Err(stop)
+            }
+        }
+    }
+
+    fn recover(&self,input:&mut Input<'_>,io:&mut Services<'_,impl Environment,impl Transport>)->Result<Option<Resolution>>{
+        let home=input.home;
+        let archive=input.payload;
+        let mut prior=false;
+        for name in [PHASE,JOURNAL,PICK,SETTINGS_BACKUP] {
+            prior |= home.inspect(Path::new(name))?.is_some();
+        }
+        for root in ROOTS {prior |= home.inspect(Path::new(&root.backup()))?.is_some();}
+        if !prior{return Ok(None);}
+        let flags=Request::switches(&input.origin,input.switches)
+            .map_err(|e|end(io.out,Outcome::Refused(e)))?;
+        let root=home::canonical(home.path())?;
+        let src=home::canonical(archive.path())?;
+        require(!home::inside(&root,&src) && !home::inside(&src,&root)
+            && home::location(home.path(),Some(home),input.excluded)? && home::payload(archive)?)?;
+        let answer=input.reply.take().map(|line|self.answer(home,archive,line)).transpose()?.flatten();
+        let proof=if let Some(token)=answer{
+            self.verify(home,Authority::Answer(token))?
+        }else{
+            match io.worker.claim(home)?{
+                ClaimReply::Owned(path)=>self.verify(home,Authority::Core(&path))?,
+                ClaimReply::Second(path)=>return Err(failed(io.out,F::Second(Location(&path)))),
+                _=>return Err(failed(io.out,F::Unclaimed(Location(&home.path().to_string_lossy())))),
+            }
+        };
+        let site=Installation{proof:&proof,catalog:io.environment,search:io.search,clock:io.environment};
+        let store=Store::new(&proof,home)?;
+        let Some(record)=store.coordinator()? else{
+            return historical::recover(&site,home,&store,io);
+        };
+        let target=record.intent.target.clone().ok_or(Fault::Damaged)?;
+        require(version(archive).as_ref()==Some(&target.version) && edition(archive)?==target.edition)?;
+        if record.progress.phase==Verified{
+            require(store.journal()?.is_none())?;
+            Records::retire(home,PHASE)?;
+            return Ok(None)
+        }
+        let saved=record.progress.evidence.as_ref().ok_or(Fault::Damaged)?;
+        let request=Request::resumed(&record.intent,flags,input.answers.progress);
+        let mut run=Run{home,archive,site:&site,store,request,target,
+            legacy:saved.legacy,first_here:record.intent.source.is_none(),
+            choice:if saved.keep{Choice::Keep}else{Choice::Set},
+            origin:record.intent.source.as_ref().map_or(Origin::First,|r|Origin::Existing(r.edition)),
+            record,written:input.written,originals:Default::default(),uninstaller:input.uninstaller};
+        io.worker.counted_steps(input.answers.progress);
+        let result=run.resolve(io);
+        result.map_err(|mut stop|{
+            stop.recovery.get_or_insert_with(||run.recovery());
+            stop
+        })
+    }
+}
+fn idle(site:&Installation<'_>,home:&Folder,child:Option<Identity>)->Result<()>{
+    let scan=site.scan()?;
+    if let Some(who)=child { require(!scan.still_running(who)?)?; }
+    for path in [CORE,home::REQUIRED[1],home::REQUIRED[2]]{
+        require(scan.running_from(&home.path().join(path))?.is_empty())?;
+    }
+    Ok(())
+}
+fn stopped(site:&Installation<'_>,worker:&mut dyn Worker,out:&mut dyn Output)->Result<()>{
+    // A historical engine's 2 conflates absence and an unreadable mutex.
+    // Ask the verified archive for the three-way answer even during a split move.
+    if site.watcher_ended(||worker.run(Source::Archive,Role::WatcherRunning,out).ok())?{
+        return Ok(())
+    }
+    lines(out,[M::NewWatcherHeld,M::StopRequested,M::KeepWhole].map(M::line));
+    Err(Unreadable::Changed.into())
+}
+
+impl Run<'_>{
+    fn saved(&self)->Result<&Snapshot>{Ok(self.record.progress.evidence.as_ref().ok_or(Fault::Damaged)?)}
+    fn advance(&mut self,next:Undo)->Result<()>{
+        self.record.progress.evidence.as_mut().ok_or(Fault::Damaged)?.rollback=next;
+        self.store.save_undo(&self.record)?;
+        #[cfg(test)]
+        crate::points::at("undo checkpoint",&format!("{next:?}"))?;
+        Ok(())
+    }
+    fn resolve(&mut self,io:&mut Services<'_,impl Environment,impl Transport>)->Result<Option<Resolution>>{
+        idle(self.site,self.home,self.record.progress.child)?;
+        self.check_journal()?;
+        if let Some(result)=self.record.progress.result{
+            return self.finish_accepted(result,io).map(Resolution::Installed).map(Some)
+        }
+        let phase=self.record.progress.phase;
+        let launched=matches!(phase,SetupStarting|SetupAccepted);
+        let changed=matches!(phase,RootsReplacing|SetupStarting|SetupAccepted);
+        if self.saved()?.rollback==Undo::Forward {
+            self.preflight()?;
+            if launched{
+                let _=io.worker.run(Source::Archive,Role::Stop,io.out);
+            }
+            if phase!=IntentRecorded{
+                stopped(self.site,io.worker,io.out)?;
+            }
+            if launched && self.upgrade(){self.convert(io.worker,io.out)?;}
+            self.advance(Undo::Reversing)?;
+        }
+        if self.saved()?.rollback==Undo::Reversing {
+            if phase!=IntentRecorded{stopped(self.site,io.worker,io.out)?;}
+            self.reverse(io.out)?;
+            self.advance(Undo::Registering)?;
+        }
+        if self.saved()?.rollback==Undo::Registering{
+            let code=if self.upgrade() && (changed || self.record.progress.stop_requested || self.record.progress.conversion_possible){
+                require(home::can_restart(self.home))?;
+                let old=&self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
+                require(version(self.home).as_ref()==Some(old))?;
+                reader::register(self.site,old,self.intent().running,self.intent().skip_startup,io.worker,io.out)?
+            }else{0};
+            self.advance(if code==2{Undo::Unconfirmed}else{Undo::Registered})?;
+        }
+        let unconfirmed=self.saved()?.rollback==Undo::Unconfirmed;
+        self.tidy_undo()?;
+        if self.upgrade(){
+            if unconfirmed && self.intent().running{
+                let source=self.intent().source.as_ref().ok_or(Fault::Damaged)?;
+                self.store.save(&Pending::new(Origin::Existing(source.edition),true,self.intent().skip_startup,
+                    &source.version,None),Choice::Set)?;
+            }
+            require(self.store.complete(unconfirmed && self.intent().running)?)?;
+        }
+        Records::retire(self.home,JOURNAL)?;
+        Records::retire(self.home,PHASE)?;
+        if !self.upgrade(){return Ok(None)}
+        say(io.out,M::FilesRestored);
+        Ok(Some(Resolution::Restored(if unconfirmed{Registration::Unconfirmed}
+            else if changed || self.record.progress.stop_requested || self.record.progress.conversion_possible {Registration::Confirmed}
+            else{Registration::Unchanged})))
+    }
+
+    fn finish_accepted(&mut self,result:SetupResult,io:&mut Services<'_,impl Environment,impl Transport>)->Result<Success>{
+        require(self.saved()?.rollback==Undo::Forward && home::payload(self.home)?
+            && version(self.home).as_ref()==Some(&self.target.version)
+            && edition(self.home)?==self.target.edition)?;
+        self.prepare_cleanup()?;
+        let cli=if self.record.progress.registration_due{
+            Discovery::find(io.environment,Check::Now(Core::Archive)).support(io.transport,io.out)?
+                .after_copy(io.environment,io.out).map_err(|e|failed(io.out,e))?
+        }else{None};
+        let watcher=Handover::resumed(self.site.proof,self.intent().running,self.saved()?.finishing);
+        self.commit(result,cli.as_ref(),&watcher,&mut Closed::default(),io)
+    }
+}

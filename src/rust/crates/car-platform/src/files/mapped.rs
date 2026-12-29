@@ -16,6 +16,11 @@ fn regular(info: &BY_HANDLE_FILE_INFORMATION) -> bool {
     info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 && info.nNumberOfLinks == 1
 }
 
+pub(crate) fn open_identity(file: &std::fs::File) -> Option<(u32,u64)> {
+    let info=inspect(HANDLE(file.as_raw_handle()),None)?;
+    regular(&info).then(||identity(info))
+}
+
 /// Identity of an ordinary file with just one name. Never follow a reparse point.
 pub fn regular_identity(path: &Path) -> Option<(u32, u64)> {
     let file = open_attributes(&wide_file(path), FILE_FLAG_OPEN_REPARSE_POINT.0).ok()??;

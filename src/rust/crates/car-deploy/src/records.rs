@@ -314,7 +314,7 @@ impl Records for Folder {
             })
     }
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64> {
-        self.discard(name)?;
+        if !PUBLICATIONS.contains(&name) { return Err(Fault::Damaged); }
         let map = |e| Fault::Unreadable(unreadable(e));
         let temp = self.temporary(Path::new(name)).map_err(map)?;
         #[cfg(test)]

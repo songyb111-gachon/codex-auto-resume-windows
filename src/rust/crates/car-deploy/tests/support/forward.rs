@@ -23,9 +23,16 @@ const NEW: &[u8] = br#"{"version":"1.2.0"}"#;
 const OLD: &[u8] = br#"{"version":"1.1.0"}"#;
 
 use std::cell::Cell;
-struct Desk(PathBuf, Cell<bool>, Cell<bool>, Cell<Duration>);
+#[path = "limits.rs"]
+mod limits;
+struct Desk(PathBuf, Cell<bool>, Cell<bool>, Cell<Duration>, Cell<usize>, &'static str);
 impl windows::Catalog for Desk {
     fn programs(&self) -> Answer<Vec<Program>> {
+        let n = self.4.get();
+        self.4.set(n + 1);
+        if (self.5 == "stop" && n == 1) || (self.5 == "unknown" && n >= 1) {
+            return Err(Unreadable::Changed);
+        }
         let mut programs = vec![];
         for (pid, member, seen) in [
             (20, WATCHER[0], self.1.replace(false)),
@@ -56,6 +63,7 @@ impl windows::Wait for Desk {
 impl windows::Desktop for Desk {
     type Signal = ();
     fn signal(&self, _: &str) -> Option<()> {
+        if self.5 == "timing" { crate::points::at("signal", "window").unwrap(); }
         Some(())
     }
     fn timestamp(&self) -> u64 {
@@ -121,9 +129,12 @@ impl Call for Cli {
 
 #[derive(Default)]
 struct Case {
+    recover:bool,
+    restored:bool,
     claim: Option<ClaimReply>,
     stderr: Vec<String>,
     interactive: bool,
+    problem: &'static str,
     setup: i32,
     doctor: i32,
     running: i32,
@@ -214,6 +225,9 @@ impl Output for Transcript {
         match event {
             Event::Boundary(p, c) => self.phases.push((p, c)),
             Event::Line(line) => {
+                if line.text == M::CloseForUpdate.line().text {
+                    crate::points::at("closing step", "window")?;
+                }
                 if self.collect_binding && line.stream == Stream::Error {
                     self.stderr.push(line.text);
                     return Ok(());
@@ -282,6 +296,7 @@ impl Case {
             Cell::new(self.interactive),
             Cell::new(self.interactive),
             Cell::new(Duration::ZERO),
+            Cell::new(0), self.problem,
         );
         let claim = format!(
             "answers: home, core, token\n{}\n{}\n{TOKEN}",
@@ -310,9 +325,8 @@ impl Case {
             stamp: Stamp::parse("20260101121314").unwrap(),
             written: WHEN,
         };
-        let result = guard.forward(
-            input,
-            &mut Services {
+        let recover=self.recover;
+        let mut services=Services {
                 environment: &desk,
                 search: Search {
                     installer: 12,
@@ -322,8 +336,17 @@ impl Case {
                 worker: self,
                 transport: &mut cli,
                 out: &mut trace,
-            },
-        );
+            };
+        let result=if recover{
+            match guard.resume(input,&mut services){
+                Ok(Resolution::Installed(ok))=>Ok(ok),
+                Ok(Resolution::Restored(_))=>{
+                    self.restored=true;
+                    Err(Stop{code:1,recovery:None,fault:None})
+                }
+                Err(stop)=>Err(stop)
+            }
+        }else{guard.forward(input,&mut services)};
         self.stderr = trace.stderr;
         self.lines = trace.lines;
         self.phases = trace.phases;

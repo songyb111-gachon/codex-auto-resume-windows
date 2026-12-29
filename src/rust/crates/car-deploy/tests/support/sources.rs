@@ -87,6 +87,8 @@ fn ownership_matches_the_script_lists() {
         (false, 0, r#"{"installed":[UNC]}"#),
         (false, 0, r#"{"INSTALLED":[UPPER]}"#),
         (false, 0, r#"{"installed":[]}"#),
+        (false,0,r#"{"installed":[],"v":0,"V":1}"#),
+        (false,0,r#"{"installed":[{"name":"other","meta":[{"v":0,"V":1}]}]}"#),
         (true, 0, r#"{"marketplaces":[]}"#),
         (true, 0, r#"{"marketplaces":0}"#),
         (true, 0, r#"{"marketplaces":[{}]}"#),

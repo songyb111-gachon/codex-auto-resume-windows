@@ -204,3 +204,49 @@ exit 2"#,
         [b"abc".to_vec(), b"xyz".to_vec()]
     );
 }
+#[test]
+fn successful_listing_keeps_its_result_with_large_diagnostics() {
+    let tmp = Scratch::new();
+    tmp.put(
+        "echo.ps1",
+        r#"[Console]::Out.Write('{"installed":[]}')
+[Console]::Error.Write(("x" * 16777217))
+exit 0"#,
+    );
+    let exe = car_platform::setup::system_directory()
+        .unwrap()
+        .join(r"WindowsPowerShell\v1.0\powershell.exe");
+    let mut env: Vec<_> = std::env::vars_os().collect();
+    for key in [
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "TEMP",
+        "TMP",
+        "CODEX_HOME",
+    ] {
+        env.retain(|(k, _)| !k.eq_ignore_ascii_case(std::ffi::OsStr::new(key)));
+        env.push((key.into(), tmp.0.clone().into_os_string()));
+    }
+    let mut captured = Spawn::new([
+        exe.to_str().unwrap(),
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        tmp.path("echo.ps1").to_str().unwrap(),
+    ])
+    .with_cwd(&tmp.0)
+    .with_env(env)
+    .capture(|request| car_platform::spawn::SystemStarter.start_listed_guarded(request, true))
+    .unwrap();
+    let code = captured.wait(Duration::from_secs(60)).unwrap();
+    if code.is_none() {
+        captured.end()
+    }
+    assert_eq!(code,Some(0));
+    let [out,err]=Call::streams(&mut captured).unwrap();
+    assert_eq!(out,br#"{"installed":[]}"#);
+    assert!(err.len()<=16*1024*1024);
+}
