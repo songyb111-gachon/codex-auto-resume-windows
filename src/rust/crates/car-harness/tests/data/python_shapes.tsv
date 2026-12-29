@@ -33,7 +33,7 @@ standard	car-engine	676	167	90	60	254	0	15	39	5	161	27	1	36	0
 standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0
 standard	car-installer	14	0	14	0	0	0	0	0	0	0	2	0	2	0
 standard	car-legacy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-standard	car-machine	579	55	57	15	42	3	10	35	16	4	29	0	0	0
+standard	car-machine	579	55	56	15	40	3	10	35	16	4	27	0	0	0
 standard	car-platform	106	3	139	0	4	3	0	8	17	7	2	0	0	0
 standard	car-policy	1013	133	83	36	85	15	18	76	30	11	38	0	0	0
 standard	car-scheduler	80	18	6	24	35	0	1	4	0	0	1	18	0	0
