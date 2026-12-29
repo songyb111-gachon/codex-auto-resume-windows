@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "07bf19dd223874032d6b8ff2dc7e01d08861129c5c805a454c91f298847d2fae"
+    "window": "78a91ed813a4817ee52607d9796109b5382cafbb3e739f9d63586ef8559f9108"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -150,17 +150,17 @@
       "size": "776x592"
     },
     "docs/images/notification-card-motion.png": {
-      "bytes": 1831981,
+      "bytes": 1831989,
       "frames": 461,
       "ms": 13200,
       "scenes": {
-        "C0": 179717,
-        "C1": 428193,
+        "C0": 179712,
+        "C1": 428201,
         "C2": 4755,
-        "C3": 1119945,
-        "C4": 99268
+        "C3": 1119951,
+        "C4": 99267
       },
-      "sha256": "52db738ba79cfbe3c658302eff4417557e7add2c3752109014629f08ed454301",
+      "sha256": "e97a5765af28c12597dc9074f5893e513f293d4ec6f652cb4716359bf3b61afb",
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "0886674852fe15e7a5a34aa4ac7e6f24eba88a434bdadd7c26d9f941426fdbcf",
-    "<motion:card-ko>": "b71fdbd8ca0155aa2829e04680f479ee0fb0374c0eba0f0bff637d6dd8167ff3",
+    "<motion:card-en>": "a6b6ab78bfda219c30815b8a53244b1cefd29707e12f6bdaca7c1efc1c42bd0e",
+    "<motion:card-ko>": "91017e4741bc59dc139f6753cc3885f4be0933c785ea47611f57974187068a7d",
     "<motion:logo-dark>": "2a86fee469b4044661d2a066bd20045b59ebffad0fd1f439dea553b21dac72b0",
     "<motion:logo-light>": "5511371310deee6c38238063ca6c77edd8a91afdadc461e44c978e404ed1dc18",
-    "<motion:popup-en>": "fb0ff1916a4782be8c820af86ea36c8c7e84f2239d28dea9973b29ba8b0a97d5",
-    "<motion:popup-ko>": "9dbc8d5e751a0d67c69bf2fd62747b5cd1527ffeae57606b3cb43cb5d00ef2dd",
-    "<motion:readme-en>": "ddbcad214e8960fa9c60ff87dec24c3a6a1413b0f68a59e0005cc85fb1e8de4d",
-    "<motion:readme-ko>": "0f1e4d42d1242518001f68b64841abdba603140a9d2152a9dd2a8f0245228c44"
+    "<motion:popup-en>": "08c6bf78d89fd053d6657655f98068a7eb9ce28cc76593925aeea3686dcabccd",
+    "<motion:popup-ko>": "3fb7f611094838af37e2d47563dffb7b71382f35c0acbca9321ed4e386d86ec3",
+    "<motion:readme-en>": "acb6d35dd38f4775342f657944e6283279b9604e8abd84da56d8e13ac0bd3e26",
+    "<motion:readme-ko>": "d272099d55d477522f692608d78aac2df4c98aa4b10143e52fc3c3d60ab81b19"
   }
 }

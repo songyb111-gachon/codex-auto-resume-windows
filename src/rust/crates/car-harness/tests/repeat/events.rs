@@ -390,6 +390,9 @@ pub const EVENTS: [Event; 30] = [
 /// The rounds of one action before it is judged: N. Its planted fault leaves something in every round, so fewer do.
 pub const ROUNDS: u64 = 4;
 const PLANTED: usize = 2;
+/// Its fault is measured from the call where the action's own first reading is: a table with a limit that is still
+/// warming before that rises beside the fault, and hid it from the rule (12-29, `LocalSource::accepted`).
+const WARMED: usize = ROUNDS as usize - PLANTED;
 
 /// The engine's own memories that have a limit.
 pub const BOUNDED: [(&str, &str); 12] = [
@@ -443,9 +446,19 @@ pub const BOUNDED: [(&str, &str); 12] = [
     ),
 ];
 
-fn one(edition: &str, event: &Event, plug: &Plug, bounded: &Bounded, rounds: usize) -> Found {
+fn one(
+    edition: &str,
+    event: &Event,
+    plug: &Plug,
+    bounded: &Bounded,
+    rounds: usize,
+    warmed: usize,
+) -> Found {
     let mut world = World::new(&format!("{edition}-{}", event.name), plug);
     let cache = world.cache();
+    for _ in 0..warmed {
+        (event.round)(&mut world);
+    }
     let found = meter::check(event.name, rounds, bounded, &*cache, &mut || {
         (event.round)(&mut world)
     });
@@ -481,14 +494,14 @@ pub fn all(edition: &str, plug: &Plug, bounded: &Bounded, rounds: u64) {
     let mut wrong: Vec<String> = Vec::new();
     for event in EVENTS.iter().filter(|event| wanted(event.name)) {
         let began = Instant::now();
-        let found = one(edition, event, plug, bounded, rounds);
+        let found = one(edition, event, plug, bounded, rounds, 0);
         println!("{}", found.told());
         if !found.kept.is_empty() {
             wrong.push(format!("{edition}: kept: {}", found.told()));
         }
         // Its own fault: the world keeps 48 bytes each time this action passes its seam, and the check says so.
         plant(event.seam);
-        let found = one(edition, event, plug, bounded, PLANTED);
+        let found = one(edition, event, plug, bounded, PLANTED, WARMED);
         plant("");
         if found.kept.is_empty() || !found.named("planted_leak") {
             wrong.push(format!(

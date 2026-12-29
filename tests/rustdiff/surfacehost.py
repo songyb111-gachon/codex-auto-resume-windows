@@ -16,8 +16,8 @@ CALLS: dict = {}
 def executable() -> Path:
     """The probe: the one named, the one the rust-build job built with the release programs, else built here. rust_lanes.py
     asks before its tests start: an icon waits five seconds for its first words, and a first build takes a minute."""
-    if os.environ.get("CODEX_AR_SURFACE_EXE"):
-        return Path(os.environ["CODEX_AR_SURFACE_EXE"])
+    if os.environ.get("CODEX_AR_TRAY_PROBE_EXE"):
+        return Path(os.environ["CODEX_AR_TRAY_PROBE_EXE"])
     workspace = ROOT / "src" / "rust"
     target = Path(os.environ.get("CARGO_TARGET_DIR") or workspace / "target").resolve()
     ready = target / "release" / "examples" / "surface_probe.exe"
