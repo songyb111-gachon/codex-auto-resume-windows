@@ -1,7 +1,7 @@
 //! Records: registering one, reading them back, and the rules a change must obey.
 
 use car_machine::domain::newtypes::{HomeKey, InterruptionId};
-use car_machine::domain::record::Record;
+use car_machine::domain::record::{Record, RecordRef};
 use car_machine::domain::states::{RecordState, plain_move};
 use car_machine::json::Str;
 use car_machine::json::Value;
@@ -19,17 +19,6 @@ use crate::validate::{is_usage, now as check_now, validated_record};
 use crate::value::{
     Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, truthy, words,
 };
-
-/// A record's `columns`, in their order; one it does not have is left out.
-fn only(mut row: Row, columns: &[&str]) -> Row {
-    let mut kept = Row::with_capacity(columns.len());
-    for name in columns {
-        if let Some((name, value)) = row.swap_remove_entry(*name) {
-            kept.insert(name, value);
-        }
-    }
-    kept
-}
 
 /// `register`'s keywords, at their defaults.
 #[derive(Clone, Debug)]
@@ -377,7 +366,8 @@ impl Store {
 
     /// `get(interruption_id)`.
     pub fn get(&self, interruption_id: &str) -> Result<Option<Row>> {
-        self.read(|connection| self.row(connection, interruption_id))
+        self.record_named(interruption_id)
+            .map(|row| row.map(Record::into_row))
     }
 
     pub fn record(&self, interruption_id: &InterruptionId) -> Result<Option<Record>> {
@@ -385,18 +375,30 @@ impl Store {
             .as_text()
             .as_str()
             .ok_or_else(|| Error::store("Invalid interruption_id"))?;
+        self.record_named(id)
+    }
+
+    fn record_named(&self, id: &str) -> Result<Option<Record>> {
         self.read(|connection| self.record_row(connection, id))
     }
 
     /// `all_records()`, oldest first.
     pub fn all_records(&self) -> Result<Vec<Row>> {
+        self.all_as(Record::into_row)
+    }
+
+    pub fn all_record_rows(&self) -> Result<Vec<Record>> {
+        self.all_as(std::convert::identity)
+    }
+
+    fn all_as<T>(&self, keep: impl Fn(Record) -> T) -> Result<Vec<T>> {
         self.read(|connection| {
             self.sorted_as(
                 connection,
                 "",
                 " ORDER BY detected_at, interruption_id",
                 &[],
-                Some,
+                |row| Some(keep(Record::from_row(row))),
             )
         })
     }
@@ -420,7 +422,9 @@ impl Store {
             .copied()
             .filter(|state| states.contains(state))
             .collect();
-        self.selected_as(&known, home_key, None, |row| wanted(&row).then_some(row))
+        self.selected_as(&known, home_key, None, |record| {
+            wanted(record.to_row()).then(|| record.into_row())
+        })
     }
 
     /// The same oldest-first query with typed states and home. The legacy row signature remains available.
@@ -438,6 +442,26 @@ impl Store {
         home_key: Option<&HomeKey>,
         follow: Option<(f64, f64)>,
     ) -> Result<Vec<Record>> {
+        self.filtered_at(states, home_key, follow, |_| true)
+    }
+
+    /// The filter sees each validated record inside the snapshot. Only kept records outlive it.
+    pub fn filter_records(
+        &self,
+        states: &[RecordState],
+        home_key: Option<&HomeKey>,
+        wanted: impl FnMut(RecordRef<'_>) -> bool,
+    ) -> Result<Vec<Record>> {
+        self.filtered_at(states, home_key, None, wanted)
+    }
+
+    fn filtered_at(
+        &self,
+        states: &[RecordState],
+        home_key: Option<&HomeKey>,
+        follow: Option<(f64, f64)>,
+        mut keep: impl FnMut(RecordRef<'_>) -> bool,
+    ) -> Result<Vec<Record>> {
         let wanted: Vec<&str> = STATES
             .iter()
             .copied()
@@ -453,15 +477,17 @@ impl Store {
                     .ok_or_else(|| Error::store("Invalid home_key"))
             })
             .transpose()?;
-        self.selected_as(&wanted, home, follow, |row| Some(Record::from_row(row)))
+        self.selected_as(&wanted, home, follow, |record| {
+            keep(record.as_ref()).then_some(record)
+        })
     }
 
-    fn selected_as<T>(
+    pub(crate) fn selected_as<T>(
         &self,
         wanted: &[&str],
         home_key: Option<&str>,
         follow: Option<(f64, f64)>,
-        keep: impl FnMut(Row) -> Option<T>,
+        mut keep: impl FnMut(Record) -> Option<T>,
     ) -> Result<Vec<T>> {
         if wanted.is_empty() {
             return Ok(Vec::new());
@@ -488,29 +514,9 @@ impl Store {
                 &format!(" AND state IN ({}){home}{live}", marks(wanted.len())),
                 " ORDER BY detected_at, interruption_id",
                 &parameters,
-                keep,
+                |row| keep(Record::from_row(row)),
             )
         })
-    }
-
-    /// `pending()`: every record not final.
-    pub fn pending(&self) -> Result<Vec<Row>> {
-        let states: Vec<String> = STATES
-            .iter()
-            .filter(|state| !TERMINAL.contains(state))
-            .map(|state| state.to_string())
-            .collect();
-        self.records_in(&states, None)
-    }
-
-    /// [`Store::pending`]'s records, only these columns of each held: for a look that repeats all day and reads a few.
-    pub fn pending_of(&self, columns: &[&str]) -> Result<Vec<Row>> {
-        let open: Vec<&str> = STATES
-            .iter()
-            .copied()
-            .filter(|state| !TERMINAL.contains(state))
-            .collect();
-        self.selected_as(&open, None, None, |row| Some(only(row, columns)))
     }
 
     /// `failure_marks()`: {failed_at, started_at, unconfirmed_at} for the icon.
@@ -545,44 +551,6 @@ impl Store {
             crate::value::float_or_null(finite_value(&unconfirmed, None)),
         );
         Ok(marks_found)
-    }
-
-    /// `history(include_hidden=False, limit=500)`: records for display, newest first.
-    pub fn history(&self, include_hidden: bool, limit: i64) -> Result<Vec<Row>> {
-        self.history_as(include_hidden, limit, Some)
-    }
-
-    /// [`Store::history`]'s records, only these columns of each held: for a look that repeats all day and reads a few.
-    pub fn history_of(
-        &self,
-        include_hidden: bool,
-        limit: i64,
-        columns: &[&str],
-    ) -> Result<Vec<Row>> {
-        self.history_as(include_hidden, limit, |row| Some(only(row, columns)))
-    }
-
-    fn history_as<T>(
-        &self,
-        include_hidden: bool,
-        limit: i64,
-        keep: impl FnMut(Row) -> Option<T>,
-    ) -> Result<Vec<T>> {
-        let limit = limit.clamp(1, 10000);
-        let filter = if include_hidden {
-            ""
-        } else {
-            " AND history_hidden_at IS NULL"
-        };
-        self.read(|connection| {
-            self.sorted_as(
-                connection,
-                filter,
-                &format!(" ORDER BY detected_at DESC, interruption_id LIMIT {limit}"),
-                &[],
-                keep,
-            )
-        })
     }
 
     /// `update(interruption_id, at=None, actor="engine", event=None, flags=0, **changes)`: a change within
