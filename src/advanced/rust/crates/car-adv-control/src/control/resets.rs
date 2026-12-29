@@ -8,18 +8,17 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{Map, NULL, Str, Value};
 use car_machine::pyval;
 
 use super::context::Context;
 use super::kit::{
-    among, field, get, int, is, is_bool, is_int, length, list, minus, object, or_zero, shown,
-    small, text,
+    among, get, int, is, is_bool, is_int, length, minus, object, or_zero, shown, small, text,
 };
 use crate::state::calls::{self, Call};
 use crate::state::resets::{CREDIT_RULES_LIMIT, MESSAGES_LIMIT};
 use crate::state::schema::BUCKETS;
-use crate::state::sql::Row;
+use crate::state::sql::{Row, get as cell};
 use crate::state::{AdvancedState, Error};
 use crate::vocabulary::{ArmingState, Measurement, Refusal, RuleState};
 
@@ -253,15 +252,10 @@ fn window<'a>(
 /// `view(runtime)`: advanced-resets.
 pub fn view(runtime: &dyn Context) -> Value {
     let read = || -> Result<_> {
-        let rules = list(&call(
-            runtime,
-            "reset_rules",
-            &[],
-            &[("pending", Value::Null)],
-        )?);
+        let rules = state(runtime, "reset_rules")?.reset_rules(&NULL, &NULL)?;
         let windows = state(runtime, "windows")?.windows()?;
         let reading = state(runtime, "reading")?.reading()?;
-        let spends = list(&call(runtime, "credit_spends", &[], &[])?);
+        let spends = state(runtime, "credit_spends")?.credit_spends(&NULL)?;
         let generation = generation(runtime)?;
         Ok((rules, windows, reading, spends, generation))
     };
@@ -419,77 +413,94 @@ pub fn view(runtime: &dyn Context) -> Value {
     ])
 }
 
+static OFF: Value = Value::Bool(false);
+
+fn add_credit(
+    runtime: &dyn Context,
+    bucket: &Value,
+    minutes: &Value,
+    ordinal: &Value,
+    repeat: &Value,
+    ask_first: &Value,
+) -> Result<i64> {
+    state(runtime, "add_reset_rule")?.add_reset_rule(
+        &text(CREDIT),
+        bucket,
+        minutes,
+        ordinal,
+        repeat,
+        ask_first,
+        &NULL,
+        &NULL,
+        &NULL,
+        &NULL,
+    )
+}
+
 /// `add(runtime, argument)`: advanced-reset-add.
 pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    let Some(capability) = kind(&arg(argument, "kind")) else {
+    let Some(capability) = kind(cell(argument, "kind")) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
     if runtime.registry().get(capability).is_none() {
         return Ok(refusal(Refusal::InvalidRequest));
     }
-    if stale(runtime, &arg(argument, "generation")) {
+    if stale(runtime, cell(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
     if !standing(runtime, capability) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let (bucket, minutes, ordinal) = (
-        arg(argument, "bucket"),
-        arg(argument, "minutes"),
-        arg(argument, "ordinal"),
+        cell(argument, "bucket"),
+        cell(argument, "minutes"),
+        cell(argument, "ordinal"),
     );
-    if occasion_problem(&bucket, &minutes, &ordinal) {
+    if occasion_problem(bucket, minutes, ordinal) {
         return Ok(refused_here(Refusal::OccasionInvalid, runtime));
     }
     let made = if capability == CREDIT {
-        let repeat = argument
-            .get("repeat")
-            .cloned()
-            .unwrap_or(Value::Bool(false));
-        let ask_first = argument
-            .get("ask_first")
-            .cloned()
-            .unwrap_or(Value::Bool(false));
-        if !is_bool(&repeat)
-            || !is_bool(&ask_first)
+        let repeat = argument.get("repeat").unwrap_or(&OFF);
+        let ask_first = argument.get("ask_first").unwrap_or(&OFF);
+        if !is_bool(repeat)
+            || !is_bool(ask_first)
             || argument.contains_key("words")
             || argument.contains_key("thread_id")
         {
             return Ok(refused_here(Refusal::InvalidRequest, runtime));
         }
-        call(
-            runtime,
-            "add_reset_rule",
-            &[text(CREDIT), bucket, minutes, ordinal],
-            &[("repeat", repeat), ("ask_first", ask_first)],
-        )
+        add_credit(runtime, bucket, minutes, ordinal, repeat, ask_first)
     } else {
-        let (thread, words) = (arg(argument, "thread_id"), arg(argument, "words"));
-        if car_machine::domain::ids::uuid_problem(&thread, false).is_some()
+        let (thread, words) = (cell(argument, "thread_id"), cell(argument, "words"));
+        if car_machine::domain::ids::uuid_problem(thread, false).is_some()
             || argument.contains_key("repeat")
             || argument.contains_key("ask_first")
         {
             return Ok(refused_here(Refusal::InvalidRequest, runtime));
         }
-        if car_policy::classify::continuation::validate_prompt(&words).is_err()
-            || length(&words) > words_limit(runtime)
+        if car_policy::classify::continuation::validate_prompt(words).is_err()
+            || length(words) > words_limit(runtime)
         {
             return Ok(refused_here(Refusal::MessageRefused, runtime));
         }
-        if switched_off(runtime, &thread) {
+        if switched_off(runtime, thread) {
             return Ok(refused_here(Refusal::ConversationOff, runtime));
         }
         let record = text(&runtime.state().tokens.hex(32));
-        call(
-            runtime,
-            "add_reset_rule",
-            &[text(MESSAGE), bucket, minutes, ordinal],
-            &[
-                ("thread_id", thread),
-                ("words", words),
-                ("record_id", record),
-            ],
-        )
+        state(runtime, "add_reset_rule").and_then(|store| {
+            store.add_reset_rule(
+                &text(MESSAGE),
+                bucket,
+                minutes,
+                ordinal,
+                &OFF,
+                &OFF,
+                thread,
+                words,
+                &record,
+                &NULL,
+            )
+        })
     };
     let rule = match made {
         Ok(rule) => rule,
@@ -499,7 +510,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     Ok(object(vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
-        ("rule", rule),
+        ("rule", int(rule)),
         ("generation", generation(runtime)?),
     ]))
 }
@@ -512,12 +523,10 @@ pub fn cancel(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Valu
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let done = match call(
-        runtime,
-        "cancel_reset_rule",
-        std::slice::from_ref(rule),
-        &[("at", Value::Float(runtime.now()))],
-    ) {
+    let at = Value::Float(runtime.now());
+    let done = match state(runtime, "cancel_reset_rule")
+        .and_then(|store| store.cancel_reset_rule(rule, &at))
+    {
         Ok(done) => done,
         Err(error) => return state_refusal(runtime, error),
     };
@@ -525,7 +534,7 @@ pub fn cancel(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Valu
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("rule", rule.clone()),
-        ("withdrawing", Value::Bool(is(&done, "withdrawing"))),
+        ("withdrawing", Value::Bool(done == "withdrawing")),
     ]))
 }
 
@@ -539,47 +548,40 @@ pub fn go_on(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value
     }
     // The audit's F20 (seat fixb): a state that cannot be read refuses as every other card does (state_unavailable);
     // the reference read the rule outside any try, so the bridge's hook raised and core counted a plug that failed.
-    let found = match call(runtime, "reset_rule", std::slice::from_ref(rule), &[]) {
-        Ok(found) => found,
+    let found = match state(runtime, "reset_rule").and_then(|store| store.reset_rule(rule)) {
+        Ok(Some(row)) if is(cell(&row, "state"), RuleState::Held.as_str()) => row,
+        Ok(_) => return Ok(refused_here(Refusal::UnknownRule, runtime)),
         Err(error) if error.is_state() => {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
         Err(error) => return Err(error),
     };
-    let Value::Object(found) = &found else {
-        return Ok(refused_here(Refusal::UnknownRule, runtime));
-    };
-    if !is(&get(found, "state"), RuleState::Held.as_str()) {
-        return Ok(refused_here(Refusal::UnknownRule, runtime));
-    }
-    let on_now = match &get(found, "capability") {
+    let on_now = match cell(&found, "capability") {
         Value::Str(text) => text.as_str().is_some_and(|text| on(runtime, text)),
         _ => false,
     };
     if !on_now {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let moved = call(
-        runtime,
-        "change_rule",
-        std::slice::from_ref(rule),
-        &[
-            ("expect", text(RuleState::Held.as_str())),
-            ("state", text(RuleState::Counting.as_str())),
-            ("reason", Value::Null),
-            ("base", Value::Null),
-            ("adopted_at", Value::Null),
-        ],
-    );
-    let moved = match moved {
-        Ok(moved) => moved,
+    let moved = state(runtime, "change_rule").and_then(|store| {
+        store.change_rule(
+            rule,
+            &text(RuleState::Held.as_str()),
+            &vec![
+                ("state".into(), text(RuleState::Counting.as_str())),
+                ("reason".into(), Value::Null),
+                ("base".into(), Value::Null),
+                ("adopted_at".into(), Value::Null),
+            ],
+        )
+    });
+    match moved {
+        Ok(true) => {}
+        Ok(false) => return Ok(refused_here(Refusal::UnknownRule, runtime)),
         Err(error) if error.is_state() => {
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
         Err(error) => return Err(error),
-    };
-    if !pyval::truthy(&moved) {
-        return Ok(refused_here(Refusal::UnknownRule, runtime));
     }
     wake(runtime);
     Ok(object(vec![
@@ -591,73 +593,61 @@ pub fn go_on(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value
 
 /// `credit_now(runtime, argument)`: advanced-credit-now.
 pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
-    if stale(runtime, &arg(argument, "generation")) {
+    if stale(runtime, cell(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
     if !on(runtime, CREDIT) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let family: (Value, Value);
+    let (found, windows);
+    let family;
     if argument.contains_key("rule") {
-        let rule = arg(argument, "rule");
-        let found = if is_int(&rule) {
-            call(runtime, "reset_rule", &[rule], &[])?
-        } else {
-            Value::Null
-        };
-        let ready = match &found {
-            Value::Object(found) => {
-                is(&get(found, "capability"), CREDIT)
-                    && is(&get(found, "state"), RuleState::Ready.as_str())
-            }
-            _ => false,
-        };
-        if !ready {
+        let rule = cell(argument, "rule");
+        if !is_int(rule) {
             return Ok(refused_here(Refusal::UnknownRule, runtime));
         }
-        family = (field(&found, "bucket"), field(&found, "minutes"));
+        found = state(runtime, "reset_rule")?.reset_rule(rule)?;
+        let Some(row) = found.as_ref().filter(|row| {
+            is(cell(row, "capability"), CREDIT) && is(cell(row, "state"), RuleState::Ready.as_str())
+        }) else {
+            return Ok(refused_here(Refusal::UnknownRule, runtime));
+        };
+        family = (cell(row, "bucket"), cell(row, "minutes"));
     } else if argument.contains_key("bucket") || argument.contains_key("minutes") {
-        family = (arg(argument, "bucket"), arg(argument, "minutes"));
-        if occasion_problem(&family.0, &family.1, &int(1)) {
+        family = (cell(argument, "bucket"), cell(argument, "minutes"));
+        if occasion_problem(family.0, family.1, &int(1)) {
             return Ok(refused_here(Refusal::OccasionInvalid, runtime));
         }
     } else {
-        let windows = state(runtime, "windows")?.windows()?;
-        let full: Vec<&(Value, Value)> = windows
+        windows = state(runtime, "windows")?.windows()?;
+        let mut full = windows
             .iter()
             .filter(|(_, row)| {
-                pyval::truthy(&get(row, "open_reset_at")) && pyval::truthy(&get(row, "open_full"))
+                pyval::truthy(cell(row, "open_reset_at")) && pyval::truthy(cell(row, "open_full"))
             })
-            .map(|(key, _)| key)
-            .collect();
-        if full.len() != 1 {
+            .map(|(key, _)| key);
+        let (Some(key), None) = (full.next(), full.next()) else {
             return Ok(refused_here(Refusal::OccasionInvalid, runtime));
-        }
-        family = full[0].clone();
+        };
+        family = (&key.0, &key.1);
     }
-    let mut now = 0.0;
-    let made = call(
-        runtime,
-        "add_reset_rule",
-        &[text(CREDIT), family.0, family.1, int(0)],
-        &[],
-    )
-    .and_then(|rule| {
-        now = runtime.now();
-        call(
-            runtime,
-            "change_rule",
-            std::slice::from_ref(&rule),
-            &[
-                ("state", text(RuleState::Ready.as_str())),
-                ("due_at", Value::Float(now)),
-                ("reason", Value::Null),
+    let made = add_credit(runtime, family.0, family.1, &int(0), &OFF, &OFF).and_then(|id| {
+        let rule = int(id);
+        let now = runtime.now();
+        // A concurrent cancellation leaves the row closed and keeps the original reply.
+        state(runtime, "change_rule")?.change_rule(
+            &rule,
+            &NULL,
+            &vec![
+                ("state".into(), text(RuleState::Ready.as_str())),
+                ("due_at".into(), Value::Float(now)),
+                ("reason".into(), Value::Null),
             ],
-        )
-        .map(|_| rule)
+        )?;
+        Ok((rule, now))
     });
-    let rule = match made {
-        Ok(rule) => rule,
+    let (rule, now) = match made {
+        Ok(made) => made,
         Err(error) => return state_refusal(runtime, error),
     };
     wake(runtime);
@@ -671,10 +661,11 @@ pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
 
 /// `counts(runtime)`: what P10's status shows of the reset actions - counts only; empty where none waits.
 pub fn counts(runtime: &dyn Context) -> Map {
-    let Ok(rules) = call(runtime, "reset_rules", &[], &[]) else {
+    let Ok(rules) = state(runtime, "reset_rules")
+        .and_then(|store| store.reset_rules(&NULL, &Value::Bool(true)))
+    else {
         return Map::new();
     };
-    let rules = list(&rules);
     if rules.is_empty() {
         return Map::new();
     }
