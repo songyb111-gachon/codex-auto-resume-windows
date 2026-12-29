@@ -11,6 +11,7 @@
 
 use car_machine::json::Str;
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_policy::plug::{Guarded, Point};
 
 use crate::claims::others_in_flight;
@@ -33,7 +34,7 @@ fn refused(gate: &str, reason: &str) -> Claimed {
 fn field<'a>(record: &'a Map, name: &str) -> Result<&'a Value> {
     record
         .get(name)
-        .ok_or_else(|| Error::Python("KeyError", format!("'{name}'")))
+        .ok_or_else(|| Error::typed(FaultKind::MissingField, format!("'{name}'")))
 }
 
 /// `dict(record, phase=phase)`.
@@ -63,7 +64,7 @@ impl Store {
             let on = |name: &str| matches!(settings.get(name), Some(Value::Bool(true)));
             let mut permitted = on("enabled") && !on("observe_only");
             if permitted && let Some(held) = held {
-                permitted = !held().map_err(|class| Error::Python(class, String::new()))?;
+                permitted = !held().map_err(|class| Error::reported(class, ""))?;
             }
             Ok(body(permitted))
         })

@@ -28,6 +28,7 @@
 //! reference answers None for (WRITES_ONLY) is not run at all. Read here only: this
 //! crate is the dev-only harness, never shipped.
 
+use car_machine::lax::FaultKind;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::Write;
@@ -87,9 +88,9 @@ fn asked_clock(session: i64) -> f64 {
 fn open(request: &Map) -> Value {
     let session = session_of(request);
     let Some(home) = request.get("home").and_then(car_store::value::text) else {
-        return raised(&car_store::Error::Python(
-            "TypeError",
-            "home is required".into(),
+        return raised(&car_store::Error::typed(
+            FaultKind::WrongKind,
+            "home is required",
         ));
     };
     let options = Options {
@@ -189,15 +190,15 @@ fn number(value: &Value, name: &str) -> Result<f64, car_store::Error> {
 }
 
 fn type_error(name: &str) -> car_store::Error {
-    car_store::Error::Python("TypeError", format!("{name} must be a number"))
+    car_store::Error::typed(FaultKind::WrongKind, format!("{name} must be a number"))
 }
 
 fn record_of(value: Value) -> Result<Map, car_store::Error> {
     match value.into_object() {
         Ok(record) => Ok(record),
-        _ => Err(car_store::Error::Python(
-            "TypeError",
-            "record must be a dict".into(),
+        _ => Err(car_store::Error::typed(
+            FaultKind::WrongKind,
+            "record must be a dict",
         )),
     }
 }
@@ -259,9 +260,9 @@ fn home_of(request: &Map) -> Option<&str> {
 
 fn legacy_open(request: &Map) -> Value {
     let Some(home) = home_of(request) else {
-        return raised(&car_store::Error::Python(
-            "TypeError",
-            "home is required".into(),
+        return raised(&car_store::Error::typed(
+            FaultKind::WrongKind,
+            "home is required",
         ));
     };
     match LegacyStore::open(Path::new(home), &crate::links::Probe) {
@@ -287,9 +288,9 @@ fn legacy_call(request: &Map) -> Value {
     });
     // the reference's closed LegacyStore meets None as its connection: AttributeError
     let found = found.unwrap_or_else(|| {
-        raised(&car_store::Error::Python(
-            "AttributeError",
-            "'NoneType' object has no attribute 'execute'".into(),
+        raised(&car_store::Error::typed(
+            FaultKind::MissingAttribute,
+            "'NoneType' object has no attribute 'execute'",
         ))
     });
     if faulted(&format!("LegacyStore.{method}")) {
@@ -311,9 +312,9 @@ fn legacy_close(request: &Map) -> Value {
 /// `downgrade_state(state_dir, target)`, `now` the reference's `time.time()` as the test's process reads it.
 fn downgrade(request: &Map) -> Value {
     let Some(home) = home_of(request) else {
-        return raised(&car_store::Error::Python(
-            "TypeError",
-            "home is required".into(),
+        return raised(&car_store::Error::typed(
+            FaultKind::WrongKind,
+            "home is required",
         ));
     };
     let found = crate::store::downgrade(Path::new(home), request);
@@ -572,8 +573,8 @@ pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
                 (Err(error), _) | (_, Err(error)) => Err(error),
             }
         }
-        _ => Err(car_store::Error::Python(
-            "ValueError",
+        _ => Err(car_store::Error::typed(
+            FaultKind::InvalidValue,
             format!("no guard {kind}"),
         )),
     }));

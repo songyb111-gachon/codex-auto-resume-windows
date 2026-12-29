@@ -5,6 +5,7 @@ use car_machine::domain::states::RecordState;
 use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
 use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
+use car_machine::lax::FaultKind;
 
 use crate::errors::{Error, Result};
 use crate::journal::finite_value;
@@ -231,9 +232,9 @@ impl Store {
     pub fn watcher_ended(&self, now: f64, end: &str) -> Result<bool> {
         check_now(now)?;
         if !matches!(end, "clean" | "memory_guard") {
-            return Err(Error::Python(
-                "ValueError",
-                "not how a watcher ends on purpose".into(),
+            return Err(Error::typed(
+                FaultKind::InvalidValue,
+                "not how a watcher ends on purpose",
             ));
         }
         self.transaction(|connection| {

@@ -16,18 +16,18 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_policy::classify::gates::{Limits, Vector};
 use car_store::claims::{Claim, Correlate, Withdrawn};
 use car_store::downgrade::downgrade_state_at;
 use car_store::open::{AdapterError, OpenState, Opened, Windows, open_state};
-use car_store::records::{Register, Update};
-use car_store::watcher::Beat;
-use car_store::{Error, LegacyStore, Options, Row, Store};
+use car_store::records::{RecordChanges, Register, Update};
+use car_store::{Error, LegacyStore, Options, Row, Store, watcher::Beat};
 
 type Answer = std::result::Result<Value, Error>;
 
 fn type_error(message: &str) -> Error {
-    Error::Python("TypeError", message.into())
+    Error::typed(FaultKind::WrongKind, message)
 }
 
 /// One call's arguments: positional, then by keyword (the core proxy's claims read it too: coreproxy_store.rs).
@@ -162,7 +162,7 @@ impl<'a> Call<'a> {
             found
                 .get(key)
                 .and_then(car_store::value::number)
-                .ok_or_else(|| Error::Python("KeyError", format!("'{key}'")))
+                .ok_or_else(|| Error::typed(FaultKind::MissingField, format!("'{key}'")))
         };
         let maybe = |key: &str| found.get(key).and_then(car_store::value::number);
         Ok(Some(Limits {
@@ -336,11 +336,9 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
         )?),
         "update" => {
             let mut changes = Map::new();
-            if let Some(kwargs) = call.kwargs {
-                for (name, value) in kwargs {
-                    if !NOT_KEYWORDS.contains(&name.as_str().unwrap_or_default()) {
-                        changes.insert(name.clone(), value.clone());
-                    }
+            for (name, value) in call.kwargs.into_iter().flatten() {
+                if !NOT_KEYWORDS.contains(&name.as_str().unwrap_or_default()) {
+                    changes.insert(name.clone(), value.clone());
                 }
             }
             let options = Update {
@@ -349,7 +347,8 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
                 event: call.optional_text(usize::MAX, "event")?,
                 flags: call.int_or(usize::MAX, "flags", 0),
             };
-            store.update(&k()?, &changes, &options)?;
+            let id = car_machine::domain::newtypes::InterruptionId::new(k()?.into());
+            store.update_record(&id, &RecordChanges::from_columns(changes), &options)?;
             Value::Null
         }
         // claims
@@ -571,8 +570,8 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
             call.optional_number(1, "until")?,
         )?),
         _ => {
-            return Err(Error::Python(
-                "AttributeError",
+            return Err(Error::typed(
+                FaultKind::MissingAttribute,
                 format!("'Store' object has no attribute '{method}'"),
             ));
         }
@@ -606,8 +605,8 @@ pub(crate) fn operate_legacy(store: &LegacyStore, method: &str, call: &Call<'_>)
         "disabled_threads" => Value::Array(store.disabled_threads()?),
         "version" => Value::from(store.version),
         _ => {
-            return Err(Error::Python(
-                "AttributeError",
+            return Err(Error::typed(
+                FaultKind::MissingAttribute,
                 format!("'LegacyStore' object has no attribute '{method}'"),
             ));
         }

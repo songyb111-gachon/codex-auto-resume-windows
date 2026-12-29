@@ -4,6 +4,7 @@
 use car_machine::domain::states::RecordState;
 use car_machine::json::Str;
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
@@ -77,7 +78,7 @@ fn followed(row: &Row, now: f64) -> Result<bool> {
         &Value::Float(now),
         &Value::Float(UNKNOWN_WINDOW),
     )
-    .map_err(|class| Error::Python(class, String::new()))
+    .map_err(|class| Error::reported(class, ""))
 }
 
 impl Store {
@@ -333,7 +334,10 @@ impl Store {
     ) -> Result<bool> {
         check_now(now)?;
         let Some((_, code)) = RESCAN_EVENTS.iter().find(|(name, _)| *name == outcome) else {
-            return Err(Error::Python("ValueError", "not a rescan outcome".into()));
+            return Err(Error::typed(
+                FaultKind::InvalidValue,
+                "not a rescan outcome",
+            ));
         };
         let reason = match text(reason) {
             Some(word) if has(REASONS, word) => reason.clone(),

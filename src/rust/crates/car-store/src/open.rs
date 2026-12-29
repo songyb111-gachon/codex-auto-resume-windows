@@ -5,6 +5,7 @@
 //! here both come in as a [`Windows`] the caller passes, so car-store reaches no Windows API and the
 //! policy -> codex edge is gone. car-platform (S3.1) gives the real one; a test gives a stand-in.
 
+use car_machine::lax::FaultKind;
 use std::any::Any;
 use std::path::Path;
 use std::sync::Arc;
@@ -79,8 +80,8 @@ pub fn open_state(
     options: &OpenState<'_>,
 ) -> Result<Opened> {
     if !POLICIES.contains(&options.legacy) {
-        return Err(Error::Python(
-            "ValueError",
+        return Err(Error::typed(
+            FaultKind::InvalidValue,
             format!("legacy must be one of {}", POLICIES.join(", ")),
         ));
     }

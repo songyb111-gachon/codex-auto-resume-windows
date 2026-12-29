@@ -212,3 +212,6 @@ fn typed_faults_preserve_public_classes_and_messages() {
         assert_eq!(error.message(), "kept message");
     }
 }
+
+#[path = "typed_reads/writes.rs"]
+mod writes;

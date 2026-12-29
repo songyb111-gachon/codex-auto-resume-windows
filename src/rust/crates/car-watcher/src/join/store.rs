@@ -38,9 +38,7 @@ macro_rules! reads {
 
 impl car_scheduler::Store for EngineStore {
     fn record(&self, id: &InterruptionId) -> Result<Option<Record>, Fault> {
-        self.0
-            .record(id)
-            .map_err(|error| Fault::from_class(error.class()))
+        self.0.record(id).map_err(car_store::Error::into_fault)
     }
 
     fn records_with(
@@ -50,7 +48,7 @@ impl car_scheduler::Store for EngineStore {
     ) -> Result<Vec<Record>, Fault> {
         self.0
             .records_with(states, home)
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
 
     fn followed_records(
@@ -61,7 +59,7 @@ impl car_scheduler::Store for EngineStore {
     ) -> Result<Vec<Record>, Fault> {
         self.0
             .records_at(states, home, Some(time()))
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
 
     reads! {
@@ -161,13 +159,13 @@ impl car_engine::Store for EngineStore {
     fn bind_home(&self, home: &str, default: &str) -> Result<(), Fault> {
         self.0
             .bind_home(home, default)
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
 
     fn owns_record(&self, id: &str, folder: &str) -> Result<bool, Fault> {
         self.0
             .owns_record(id, folder)
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
 
     fn record_facts(&self, id: &str, thread: &str) -> Option<Py<RecordFacts>> {
@@ -176,12 +174,12 @@ impl car_engine::Store for EngineStore {
         if !ids::is_digest(&key.to_value()) || !ids::is_uuid(&conversation.to_value()) {
             return None;
         }
-        match self.0.read_facts(&[key], &[conversation]) {
+        match py(self.0.read_facts(&[key], &[conversation])) {
             Ok(mut facts) => Some(Ok(RecordFacts {
                 record: facts.records.pop()?.map(Record::into_row),
                 thread_enabled: facts.thread_enabled.pop()?,
             })),
-            Err(error) => Some(Err(error.class())),
+            Err(class) => Some(Err(class)),
         }
     }
 
@@ -386,7 +384,7 @@ impl car_engine::Store for EngineStore {
     ) -> Result<(), Fault> {
         self.0
             .usage_left(key, token, now, why)
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
     fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Py<()> {
         py(self.0.usage_not_checked(interruption_id, now, why))
@@ -414,7 +412,7 @@ impl car_engine::Store for EngineStore {
     fn retried_at(&self, interruption_id: &str, at: f64) -> Result<bool, Fault> {
         self.0
             .retried_at(interruption_id, at)
-            .map_err(|error| Fault::from_class(error.class()))
+            .map_err(car_store::Error::into_fault)
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         Ok(self.0.early_check_asked(now))
@@ -463,6 +461,35 @@ mod tests {
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.len() == 64 && name.bytes().all(|b| b == b'd'))
         }
+    }
+
+    #[test]
+    fn typed_store_calls_keep_the_complete_refusal() {
+        let home = Home::new("diagnostic");
+        let mut store = Store::open(&home.0, Arc::new(Links)).unwrap();
+        store.close();
+        let store = EngineStore(Rc::new(store), None);
+        let id = "a".repeat(64);
+        let key = InterruptionId::new(id.as_str().into());
+        let states = [RecordState::WaitingReset];
+        let expected = Fault::of("StoreError", "Store is closed");
+        for fault in [
+            store.record(&key).unwrap_err(),
+            store.records_with(&states, None).unwrap_err(),
+            store
+                .followed_records(&states, None, &|| (NOW, 1.0))
+                .unwrap_err(),
+            store.bind_home("", &id).unwrap_err(),
+            store.owns_record(&id, &id).unwrap_err(),
+            store.retried_at(&id, NOW).unwrap_err(),
+        ] {
+            assert_eq!(fault, expected);
+        }
+        assert_eq!(
+            store.usage_left(&id, &Value::Null, f64::NAN, None),
+            Err(Fault::of("StoreError", "Invalid now"))
+        );
+        assert_eq!(store.get(&id), Err("StoreError"));
     }
 
     #[test]
