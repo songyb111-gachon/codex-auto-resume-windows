@@ -1,5 +1,6 @@
-//! Scalar keys and the ordered field schema.
+//! Typed keys and the ordered field schema.
 
+pub use super::choices::*;
 use super::*;
 use Coerce as C;
 use FieldDefault as D;
@@ -58,6 +59,24 @@ macro_rules! entry {
             coerce: $coerce,
         }
     };
+    (Choice $name:ident($ty:ident::$default:ident)) => {
+        entry!(Choice $name($ty::$default, C::Choice($ty::WORDS)))
+    };
+    (Choice $name:ident($ty:ident::$default:ident, $coerce:expr)) => {
+        entry!(field($name().name, D::Str($name().default.as_str()), $coerce))
+    };
+    (Text $name:ident($default:expr, $coerce:expr)) => {
+        entry!(field($name().name, D::Str($default), $coerce))
+    };
+    (Optional $name:ident($coerce:expr)) => {
+        entry!(field($name().name, D::Null, $coerce))
+    };
+    (Object $name:ident($coerce:expr)) => {
+        entry!(field($name().name, D::Null, $coerce))
+    };
+    (List $name:ident($coerce:expr)) => {
+        entry!(field($name().name, D::EmptyList, $coerce))
+    };
     (Switch $name:ident($($args:tt)*)) => {
         entry!(field($name().name, D::Bool($name().default), C::Boolean))
     };
@@ -78,7 +97,60 @@ macro_rules! entry {
 }
 
 macro_rules! declare {
-    (field($($args:tt)*)) => {};
+    (Choice $name:ident($ty:ident::$default:ident $(, $coerce:expr)?)) => {
+        pub const fn $name() -> SettingKey<$ty> {
+            SettingKey {name:stringify!($name),default:$ty::$default}
+        }
+        declare!(@text $name);
+    };
+    (Text $name:ident($default:expr, $coerce:expr)) => {
+        pub const fn $name<'a>() -> SettingKey<&'a Str> {
+            static DEFAULT: Str = Str::lit($default);
+            SettingKey {name:stringify!($name), default:&DEFAULT}
+        }
+        declare!(@text $name);
+    };
+    (Optional $name:ident($coerce:expr)) => {
+        pub const fn $name<'a>() -> SettingKey<Option<&'a Str>> {
+            SettingKey {name:stringify!($name), default:None}
+        }
+        declare!(@text $name);
+    };
+    (@text $name:ident) => {
+        impl Settings {
+            pub fn $name(&self) -> Lax<Str> {
+                self.read_text($name().name)
+            }
+        }
+    };
+    (List $name:ident($coerce:expr)) => {
+        pub const fn $name<'a>() -> SettingKey<&'a [Value]> {
+            SettingKey {name:stringify!($name),default:&[]}
+        }
+        impl Settings {
+            pub fn $name(&self) -> Lax<Vec<Value>> {
+                match self.borrow($name()) {
+                    Ok(items) => Lax::Typed(items.to_vec()),
+                    Err(raw) => Lax::Odd(raw.clone()),
+                }
+            }
+        }
+    };
+    (Object $name:ident($coerce:expr)) => {
+        pub const fn $name<'a>() -> SettingKey<Option<&'a Map>> {
+            SettingKey {name:stringify!($name),default:None}
+        }
+        impl Settings {
+            pub fn $name(&self) -> Lax<Map> {
+                match self.borrow($name()) {
+                    Ok(Some(items)) => Lax::Typed(items.clone()),
+                    Ok(None) => Lax::Odd(Value::Null),
+                    Err(raw) => Lax::Odd(raw.clone()),
+                }
+            }
+        }
+    };
+
     (Switch $name:ident($value:expr)) => { declare!(Switch $name($value, stringify!($name))); };
     (Switch $name:ident($value:expr, $wire:expr)) => { declare!(@key bool, $name, $wire, $value); };
     (Integer $name:ident($($args:tt)*)) => { declare!(@key i64, $name, stringify!($name), $($args)*); };
@@ -96,15 +168,23 @@ macro_rules! declare {
     };
 }
 
+macro_rules! resolve {
+    ($input:ident, Switch $name:ident) => { resolve!(@scalar $input,Switch $name); };
+    ($input:ident, Integer $name:ident) => { resolve!(@scalar $input,Integer $name); };
+    ($input:ident, Number $name:ident) => { resolve!(@scalar $input,Number $name); };
+    ($input:ident, $other:ident $name:ident) => {};
+    (@scalar $input:ident,$kind:ident $name:ident) => {
+        if $input == $name().name {return Some(Scalar::$kind($name()));}
+    };
+}
+
 macro_rules! schema {
-    ($($kind:ident $($name:ident)? ( $($args:tt)* )),* $(,)?) => {
-        $(declare!($kind $($name)? ($($args)*));)*
-        pub static FIELDS: &[Field] = &[$(entry!($kind $($name)? ($($args)*))),*];
+    ($($kind:ident  $name:ident ( $($args:tt)* )),* $(,)?) => {
+        $(declare!($kind $name ($($args)*));)*
+        pub static FIELDS: &[Field] = &[$(entry!($kind $name ($($args)*))),*];
 
         pub fn scalar(name: &str) -> Option<Scalar> {
-            $($(if name == $name().name {
-                return Some(Scalar::$kind($name()));
-            })?)*
+            $(resolve!(name, $kind $name);)*
             None
         }
     };
@@ -114,33 +194,17 @@ schema! {
     Integer max_recovery_attempts(4, 1, 20),
     Integer max_no_progress(3, 1, 10),
     Integer max_chain_continuations(6, 1, 10),
-    field(
-        "retry_timing",
-        D::Str(ladder::DEFAULT_TIMING),
-        C::Choice(words::RETRY_TIMINGS),
-    ),
+    Choice retry_timing(RetryTiming::Normal),
     Number detection_lookback_hours(6.0, 0.0, 168.0),
     Switch notifications(true),
     Switch show_tray(true),
     Switch notification_card(true),
     Switch start_with_codex(false),
-    field(
-        "theme",
-        D::Str(words::DEFAULT_THEME),
-        C::Choice(words::THEMES),
-    ),
-    field(
-        "panel_theme",
-        D::Str(words::DEFAULT_PANEL_THEME),
-        C::Choice(words::PANEL_THEMES),
-    ),
-    field(
-        "design",
-        D::Str(words::DEFAULT_DESIGN),
-        C::Choice(words::DESIGNS),
-    ),
+    Choice theme(Theme::System),
+    Choice panel_theme(PanelTheme::Same),
+    Choice design(Design::Soft),
     Switch reduce_motion(false),
-    field("codex_exe", D::Null, C::OptionalText),
+    Optional codex_exe(C::OptionalText),
     Switch recover_usage_limit(true),
     Switch recover_network_transient(true),
     Switch recover_timeout(true),
@@ -156,149 +220,82 @@ schema! {
     Switch notify_needs_you_policy(true),
     Switch notify_needs_you_auth(true),
     Switch notify_needs_you_failure(true),
-    field(
-        needsyou::STALL_FIELD,
-        D::Str(needsyou::DEFAULT_STALL),
-        C::Own(needsyou::STALL_WAITS, &needsyou::OWN_STALL),
-    ),
+    Text stall_after(needsyou::DEFAULT_STALL, C::Own(needsyou::STALL_WAITS, &needsyou::OWN_STALL)),
     Switch needs_you_sound(false, needsyou::SOUND_FIELD),
-    field(
-        "interface_language",
-        D::Str(l10n::SYSTEM),
-        C::Choice(l10n::CHOICES),
-    ),
-    field(
-        "continuation_language",
-        D::Str(words::FOLLOW_INTERFACE),
-        C::Choice(words::CONTINUATION_LANGUAGES),
-    ),
-    field(
-        "continuation_style",
-        D::Str(continuation::DEFAULT_STYLE),
-        C::Style,
-    ),
-    field(
-        "custom_message_mode",
-        D::Str(continuation::DEFAULT_CUSTOM_MODE),
-        C::Choice(continuation::CUSTOM_MODES),
-    ),
-    field("custom_message", D::Null, C::Custom),
-    field("custom_message_usage_limit", D::Null, C::Custom),
-    field("custom_message_rate_limit_transient", D::Null, C::Custom),
-    field("custom_message_network_transient", D::Null, C::Custom),
-    field("custom_message_timeout", D::Null, C::Custom),
-    field("custom_message_server_5xx", D::Null, C::Custom),
-    field("custom_message_stream_interrupted", D::Null, C::Custom),
-    field(continuation::BY_THREAD_FIELD, D::Null, C::ByThread),
-    field(
-        "quiet_hours_start",
-        D::Str(quiet::DEFAULT_START),
-        C::Own(quiet::STARTS, &quiet::OWN_CLOCK),
-    ),
-    field(
-        "quiet_hours_end",
-        D::Str(quiet::DEFAULT_END),
-        C::Own(quiet::TIMES, &quiet::OWN_CLOCK),
-    ),
-    field(
-        "quiet_hours_days",
-        D::Str(quiet::DEFAULT_DAYS),
-        C::Own(quiet::DAY_CHOICES, &quiet::OWN_DAYS),
-    ),
-    field(
-        "default_tier",
-        D::Str(words::DEFAULT_TIER),
-        C::Choice(words::TIERS),
-    ),
+    Choice interface_language(InterfaceLanguage::System),
+    Choice continuation_language(ContinuationLanguage::Follow),
+    Choice continuation_style(Style::Standard, C::Style),
+    Choice custom_message_mode(MessageMode::Global),
+    Optional custom_message(C::Custom),
+    Optional custom_message_usage_limit(C::Custom),
+    Optional custom_message_rate_limit_transient(C::Custom),
+    Optional custom_message_network_transient(C::Custom),
+    Optional custom_message_timeout(C::Custom),
+    Optional custom_message_server_5xx(C::Custom),
+    Optional custom_message_stream_interrupted(C::Custom),
+    Object custom_message_by_thread(C::ByThread),
+    Text quiet_hours_start(quiet::DEFAULT_START, C::Own(quiet::STARTS, &quiet::OWN_CLOCK)),
+    Text quiet_hours_end(quiet::DEFAULT_END, C::Own(quiet::TIMES, &quiet::OWN_CLOCK)),
+    Text quiet_hours_days(quiet::DEFAULT_DAYS, C::Own(quiet::DAY_CHOICES, &quiet::OWN_DAYS)),
+    Choice default_tier(Tier::Automatic),
     Integer objection_minutes(5, 1, 60),
     Switch observe_only(false),
-    field(
-        "new_conversation_policy",
-        D::Str("resume"),
-        C::Choice(words::NEW_CONVERSATION_POLICIES),
-    ),
-    field(
-        "project_policy",
-        D::Str(projects::DEFAULT_POLICY),
-        C::Choice(words::PROJECT_POLICIES),
-    ),
-    field(projects::ALWAYS, D::Str(""), C::Keys),
-    field(projects::NEVER, D::Str(""), C::Keys),
-    field(
-        "retry_wait_1",
-        D::Str("s5"),
-        C::Own(ladder::FIRST_WAITS, &ladder::OWN_FIRST),
-    ),
-    field(
-        "retry_wait_2",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_3",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_4",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
-    field(
-        "retry_wait_5",
-        D::Str("m15"),
-        C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER),
-    ),
+    Choice new_conversation_policy(NewConversation::Resume),
+    Choice project_policy(ProjectPolicy::Every),
+    Text project_keys_always("", C::Keys),
+    Text project_keys_never("", C::Keys),
+    Text retry_wait_1("s5", C::Own(ladder::FIRST_WAITS, &ladder::OWN_FIRST)),
+    Text retry_wait_2("m15", C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER)),
+    Text retry_wait_3("m15", C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER)),
+    Text retry_wait_4("m15", C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER)),
+    Text retry_wait_5("m15", C::Own(ladder::LATER_WAITS, &ladder::OWN_LATER)),
     Switch retry_jitter(false),
-    field(
-        "chain_time_ceiling",
-        D::Str(ladder::DEFAULT_CEILING),
-        C::Own(ladder::CEILINGS, &ladder::OWN_CEILING),
-    ),
-    field(
-        "task_changed_guard",
-        D::Str(guards::DEFAULT_TASK_GUARD),
-        C::Choice(guards::TASK_GUARDS),
-    ),
-    field(
-        "context_guard",
-        D::Str(guards::DEFAULT_CONTEXT_GUARD),
-        C::Own(guards::CONTEXT_GUARDS, &guards::OWN_CONTEXT),
-    ),
-    field(
-        power::SLEEP_FIELD,
-        D::Str(power::DEFAULT_SLEEP),
-        C::Own(power::SLEEP_WAITS, &power::OWN_SLEEP),
-    ),
+    Text chain_time_ceiling(ladder::DEFAULT_CEILING, C::Own(ladder::CEILINGS, &ladder::OWN_CEILING)),
+    Choice task_changed_guard(TaskGuard::Off),
+    Text context_guard(guards::DEFAULT_CONTEXT_GUARD, C::Own(guards::CONTEXT_GUARDS, &guards::OWN_CONTEXT)),
+    Text ask_after_sleep_minutes(power::DEFAULT_SLEEP, C::Own(power::SLEEP_WAITS, &power::OWN_SLEEP)),
     Switch wait_for_network(false, power::NETWORK_FIELD),
-    field(
-        power::KEEP_AWAKE_FIELD,
-        D::Str(power::DEFAULT_KEEP_AWAKE),
-        C::Choice(power::KEEP_AWAKE_MODES),
-    ),
-    field(
-        power::AWAKE_CAP_FIELD,
-        D::Str(power::DEFAULT_AWAKE_CAP),
-        C::Own(power::AWAKE_CAPS, &power::OWN_AWAKE_CAP),
-    ),
-    field(
-        memguard::GUARD_FIELD,
-        D::Str(memguard::DEFAULT_MODE),
-        C::Choice(memguard::MODES),
-    ),
-    field(
-        memguard::LIMIT_FIELD,
-        D::Str(memguard::DEFAULT_LIMIT),
-        C::Own(memguard::LIMITS, &memguard::LIMIT_OWN),
-    ),
+    Choice keep_awake(KeepAwake::Off),
+    Text keep_awake_hours(power::DEFAULT_AWAKE_CAP, C::Own(power::AWAKE_CAPS, &power::OWN_AWAKE_CAP)),
+    Choice memory_guard(MemoryGuard::Off),
+    Text memory_guard_limit(memguard::DEFAULT_LIMIT, C::Own(memguard::LIMITS, &memguard::LIMIT_OWN)),
     Switch status_file(false, statusfile::FIELD),
-    field(homes::FIELD, D::EmptyList, C::Homes),
+    List codex_homes(C::Homes),
     Switch home_suggestions(true, homefind::SWITCH),
-    field(homefind::DISMISSED, D::EmptyList, C::Dismissed),
-    field(
-        "notice_click",
-        D::Str("page"),
-        C::Choice(words::NOTICE_CLICKS),
-    ),
-    field(notice_kinds::FIELD, D::EmptyList, C::NoticeKinds),
+    List home_suggestions_dismissed(C::Dismissed),
+    Choice notice_click(NoticeClick::Page),
+    List notices_stay(C::NoticeKinds),
+}
+
+/// Resolve a configurable failure category without constructing a field name.
+pub fn recovery(category: &str) -> Option<SettingKey<bool>> {
+    Some(match category {
+        "usage_limit" => recover_usage_limit(),
+        "network_transient" => recover_network_transient(),
+        "timeout" => recover_timeout(),
+        "rate_limit_transient" => recover_rate_limit_transient(),
+        "server_5xx" => recover_server_5xx(),
+        "stream_interrupted" => recover_stream_interrupted(),
+        _ => return None,
+    })
+}
+
+/// Resolve an event through the switch that governs it.
+pub fn notification(event: &str) -> Option<SettingKey<bool>> {
+    let event = GOVERNED_BY
+        .iter()
+        .find(|(name, _)| *name == event)
+        .map_or(event, |(_, by)| *by);
+    Some(match event {
+        "interruption" => notify_interruption(),
+        "starting" => notify_starting(),
+        "result" => notify_result(),
+        "stopped" => notify_stopped(),
+        "needs_you" => notify_needs_you(),
+        "needs_you_invalid" => notify_needs_you_invalid(),
+        "needs_you_policy" => notify_needs_you_policy(),
+        "needs_you_auth" => notify_needs_you_auth(),
+        "needs_you_failure" => notify_needs_you_failure(),
+        _ => return None,
+    })
 }

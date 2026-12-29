@@ -11,6 +11,7 @@ use car_machine::pytext;
 use car_machine::pyval::{self, Num};
 
 use super::vocab_gen::managed as words;
+use super::{Settings, SettingsPatch, keys};
 use crate::classify::quiet;
 
 pub const KEY: &str = words::KEY;
@@ -175,11 +176,15 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
     {
         return None;
     }
-    let mut window = Map::new();
-    window.insert(Str::lit("quiet_hours_start"), Value::from(start));
-    window.insert(Str::lit("quiet_hours_end"), Value::from(end));
-    window.insert(Str::lit("quiet_hours_days"), Value::from(days));
-    Some(window)
+    Some(
+        [
+            (Str::lit(keys::quiet_hours_start().name()), start.into()),
+            (Str::lit(keys::quiet_hours_end().name()), end.into()),
+            (Str::lit(keys::quiet_hours_days().name()), days.into()),
+        ]
+        .into_iter()
+        .collect(),
+    )
 }
 
 /// `parse(places)`: what the places hold - one object per place read, HKEY_LOCAL_MACHINE's first, of a value's name to
@@ -188,7 +193,7 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
 pub fn parse(places: &Value) -> Managed {
     let mut switches: Vec<&str> = Vec::new();
     let mut ceilings: Vec<i64> = Vec::new();
-    let mut windows: Vec<Map> = Vec::new();
+    let mut windows = Vec::new();
     let places: &[Value] = match places {
         Value::Array(items) => items,
         _ => &[],
@@ -258,48 +263,54 @@ pub fn fields(managed: &Managed) -> Vec<&'static str> {
 
 /// `ceilings(managed)`: the settings a key holds under a ceiling, with the most it lets them be.
 pub fn ceilings(managed: &Managed) -> Map {
-    let mut held = Map::new();
-    if let Some(most) = managed.max_recovery_attempts {
-        held.insert(Str::lit("max_recovery_attempts"), Value::from(most));
-    }
-    held
+    managed
+        .max_recovery_attempts
+        .into_iter()
+        .map(|most| (Str::lit(keys::max_recovery_attempts().name()), most.into()))
+        .collect()
 }
 
 /// `clamp(values, managed)`: the settings as the keys leave them; with no key set, `values` itself.
 pub fn clamp(values: &Map, managed: &Managed) -> Map {
-    if !managed.active() {
-        return values.clone();
-    }
     let mut held = values.clone();
-    if managed.force_observe_only {
-        held.insert(Str::lit("observe_only"), Value::Bool(true));
+    managed.apply(&mut held);
+    held
+}
+
+impl Managed {
+    /// Apply restrictions in place to an owned settings snapshot, leaving storage untouched.
+    pub fn clamp(&self, mut settings: Settings) -> Settings {
+        self.apply(&mut settings.values);
+        settings
     }
-    if let (Some(most), Some(Value::Int(own))) = (
-        managed.max_recovery_attempts,
-        values.get("max_recovery_attempts"),
-    ) {
-        let own_value = Value::Int(own.clone());
-        let lower = Num::of(&own_value)
-            .and_then(|found| pyval::compare(found, Num::Whole(i128::from(most))))
-            .is_some_and(|order| order.is_le());
-        held.insert(
-            Str::lit("max_recovery_attempts"),
-            if lower { own_value } else { Value::from(most) },
-        );
-    }
-    if let Some(first) = managed.quiet_hours.first() {
-        for (name, value) in first {
-            held.insert(name.clone(), value.clone());
+
+    fn apply(&self, held: &mut Map) {
+        if self.force_observe_only {
+            held.insert(Str::lit(keys::observe_only().name()), true.into());
         }
-    }
-    if managed.disable_status_file {
-        for name in STATUS_FILE_FIELDS {
-            if let Some(field) = super::field_named(name) {
-                held.insert(Str::from(*name), field.default.value());
+        let attempts = keys::max_recovery_attempts();
+        if let (Some(most), Some(own @ Value::Int(_))) =
+            (self.max_recovery_attempts, attempts.lookup(held))
+            && !within(own, most)
+        {
+            held.insert(Str::lit(attempts.name()), most.into());
+        }
+        if let Some(first) = self.quiet_hours.first() {
+            for (name, value) in first {
+                held.insert(name.clone(), value.clone());
             }
         }
+        if self.disable_status_file {
+            let key = keys::status_file();
+            held.insert(Str::lit(key.name()), key.default_value().into());
+        }
     }
-    held
+}
+
+fn within(value: &Value, most: i64) -> bool {
+    Num::of(value)
+        .and_then(|found| pyval::compare(found, Num::Whole(i128::from(most))))
+        .is_some_and(|order| order.is_le())
 }
 
 fn same_type(a: &Value, b: &Value) -> bool {
@@ -309,31 +320,72 @@ fn same_type(a: &Value, b: &Value) -> bool {
 /// `admit(changes, effective, managed)`: an edit as the keys let it be stored - what to write, and the first setting
 /// refused or None.
 pub fn admit(changes: &Map, effective: &Map, managed: &Managed) -> (Map, Option<Str>) {
-    let decided = fields(managed);
+    let decide = managed.admission(effective);
     let mut kept = Map::new();
-    static NULL: Value = Value::Null;
     for (name, value) in changes {
-        let text = name.as_str().unwrap_or_default();
-        if !decided.contains(&text) {
-            kept.insert(name.clone(), value.clone());
-            continue;
+        match decide(name, value) {
+            Decision::Keep => {
+                kept.insert(name.clone(), value.clone());
+            }
+            Decision::Skip => {}
+            Decision::Stop => return (kept, Some(name.clone())),
         }
-        let current = effective.get(name).unwrap_or(&NULL);
-        if pyval::eq(value, current) && same_type(value, current) {
-            continue;
-        }
-        if text == "max_recovery_attempts"
-            && let (Value::Int(_), Some(most)) = (value, managed.max_recovery_attempts)
-            && Num::of(value)
-                .and_then(|found| pyval::compare(found, Num::Whole(i128::from(most))))
-                .is_some_and(|order| order.is_le())
-        {
-            kept.insert(name.clone(), value.clone());
-            continue;
-        }
-        return (kept, Some(name.clone()));
     }
     (kept, None)
+}
+
+/// A managed edit keeps this entry, omits an unchanged restriction, or stops at it.
+enum Decision {
+    Keep,
+    Skip,
+    Stop,
+}
+
+impl Managed {
+    /// Return only the permitted prefix and the first refusal, in request order.
+    pub fn admit(
+        &self,
+        mut patch: SettingsPatch,
+        effective: &Settings,
+    ) -> (SettingsPatch, Option<Str>) {
+        let decide = self.admission(effective.as_map());
+        let mut refused = None;
+        patch.values.retain(|name, value| {
+            if refused.is_some() {
+                return false;
+            }
+            match decide(name, value) {
+                Decision::Keep => true,
+                Decision::Skip => false,
+                Decision::Stop => {
+                    refused = Some(name.clone());
+                    false
+                }
+            }
+        });
+        (patch, refused)
+    }
+
+    fn admission<'a>(&'a self, effective: &'a Map) -> impl Fn(&Str, &Value) -> Decision + 'a {
+        let decided = fields(self);
+        move |name, value| {
+            let text = name.as_str().unwrap_or_default();
+            if !decided.contains(&text) {
+                return Decision::Keep;
+            }
+            let current = effective.get(name).unwrap_or(&car_machine::json::NULL);
+            if pyval::eq(value, current) && same_type(value, current) {
+                return Decision::Skip;
+            }
+            if text == keys::max_recovery_attempts().name()
+                && let (Value::Int(_), Some(most)) = (value, self.max_recovery_attempts)
+                && within(value, most)
+            {
+                return Decision::Keep;
+            }
+            Decision::Stop
+        }
+    }
 }
 
 /// `quiet_sources(own, managed)`: every window quiet hours are asked of - the settings' own, then each
