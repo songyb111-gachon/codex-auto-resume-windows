@@ -2,7 +2,7 @@
 //! (store/notices.py); counts and the last seven days (store/reporting.py).
 
 use car_machine::domain::states::RecordState;
-use car_machine::domain::usage::{StoredWindows, UsageReading};
+use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
 use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
 
@@ -163,7 +163,11 @@ pub fn heartbeat_usage<'a>(
         .into_iter()
         .collect(),
     );
-    Ok(UsageReading::try_from(&*output).ok())
+    match UsageReading::try_from(&*output) {
+        Ok(reading) => Ok(Some(reading)),
+        Err(UsageError::Malformed(_)) => Ok(None),
+        Err(UsageError::Fault(fault)) => Err(crate::machine::raised(fault.class())),
+    }
 }
 
 impl Store {

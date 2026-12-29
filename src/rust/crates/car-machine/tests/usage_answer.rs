@@ -39,7 +39,11 @@ fn a_borrowed_answer_keeps_field_order_and_exact_numbers() {
 }
 
 fn refused(raw: &Value) {
-    let original = UsageAnswer::try_from(raw).expect_err("must not grant availability");
+    let car_machine::domain::usage::UsageError::Malformed(original) =
+        UsageAnswer::try_from(raw).expect_err("must not grant availability")
+    else {
+        panic!("expected a malformed answer")
+    };
     assert!(std::ptr::eq(original, raw));
     for options in [Options::new(), Options::wire()] {
         assert_eq!(

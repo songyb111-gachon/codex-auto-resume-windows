@@ -5,6 +5,11 @@ use car_machine::json::{Options, Value, from_str, to_string};
 fn check(input: &str, expected: &str) {
     let answer = Value::Object(parse_usage(&from_str(input).unwrap()).unwrap());
     let compact = Options::wire().separators(",", ":");
+    let owned = car_codex::usage::usage_reply(&from_str(input).unwrap()).unwrap();
+    assert_eq!(
+        to_string(owned.answer().unwrap().as_value(), &compact).unwrap(),
+        expected
+    );
     assert_eq!(to_string(&answer, &compact).unwrap(), expected, "{input}");
     let typed = UsageAnswer::try_from(&answer).unwrap();
     let mut storage = Value::Null;
@@ -19,6 +24,7 @@ fn check(input: &str, expected: &str) {
     };
     assert_eq!(projected.as_ref(), fields.get("windows"));
     match typed.decision() {
+        UsageDecision::ProbeUnavailable => panic!("only the transport reports a failed probe"),
         UsageDecision::Unknown => assert_eq!(expected, UNKNOWN),
         UsageDecision::NoExposedWindows => assert_eq!(expected, EMPTY),
         UsageDecision::Available(_) => assert_eq!(expected, OPEN),

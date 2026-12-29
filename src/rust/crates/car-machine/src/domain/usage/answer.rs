@@ -1,8 +1,8 @@
 //! The allowlisted answer after Codex's modern and legacy replies have been resolved.
 
-use super::{EPOCH_USAGE, KEYS, field};
-use crate::json::Value::{Array, Bool, Float, Int as Integer, Null, Object};
-use crate::json::{Int, Value};
+use super::{EPOCH_USAGE, KEYS, UsageError, field};
+use crate::json::Int;
+use crate::json::Value::{self, Array, Bool, Float, Int as Integer, Null, Object};
 use crate::lax::Fault;
 use crate::pyval::{is_finite, text};
 
@@ -141,9 +141,10 @@ impl<'a> AvailableWindows<'a> {
     }
 }
 
-/// Proven blocks, exposed availability and both forms of uncertainty are distinct.
+/// A failed probe and a successful probe with an unknown snapshot count differently.
 #[derive(Clone, Copy, Debug)]
 pub enum UsageDecision<'a> {
+    ProbeUnavailable,
     Unknown,
     NoExposedWindows,
     SpendOrCredits,
@@ -168,14 +169,6 @@ pub(super) fn checked_windows(rows: &[Value]) -> impl ExactSizeIterator<Item = U
     })
 }
 
-impl<'a> TryFrom<&'a Value> for UsageAnswer<'a> {
-    type Error = &'a Value;
-
-    fn try_from(source: &'a Value) -> Result<Self, Self::Error> {
-        Self::checked(source).ok_or(source)
-    }
-}
-
 impl<'a> UsageAnswer<'a> {
     pub fn as_value(self) -> &'a Value {
         self.source
@@ -186,28 +179,42 @@ impl<'a> UsageAnswer<'a> {
     pub fn windows(self) -> Option<impl ExactSizeIterator<Item = UsageWindow<'a>>> {
         self.windows.map(checked_windows)
     }
+}
 
-    fn checked(source: &'a Value) -> Option<Self> {
-        let Object(row) = source else { return None };
-        let available = field(source, "available")?;
-        let reset = field(source, "reset_at")?;
-        let limit = text(field(source, "limit_type")?)?;
-        let reason = text(field(source, "reason")?)?;
+impl<'a> TryFrom<&'a Value> for UsageAnswer<'a> {
+    type Error = UsageError<'a>;
+
+    fn try_from(source: &'a Value) -> Result<Self, Self::Error> {
+        let malformed = || UsageError::Malformed(source);
+        let Object(row) = source else {
+            return Err(malformed());
+        };
+        let available = field(source, "available").ok_or_else(malformed)?;
+        let reset = field(source, "reset_at").ok_or_else(malformed)?;
+        let limit = field(source, "limit_type")
+            .and_then(text)
+            .ok_or_else(malformed)?;
+        let reason = field(source, "reason")
+            .and_then(text)
+            .ok_or_else(malformed)?;
         let windows = match field(source, "windows") {
             None if row.len() == 4 => None,
             Some(Array(items)) if row.len() == 5 => Some(items.as_slice()),
-            _ => return None,
+            _ => return Err(malformed()),
         };
         let mut exhausted = false;
         let mut latest = Some(0);
         for item in windows.unwrap_or_default() {
-            let window = UsageWindow::read(item).ok()??;
+            let window = UsageWindow::read(item)?.ok_or_else(malformed)?;
             if window.exhausted() {
                 exhausted = true;
                 latest = latest.zip(window.reset_at).map(|(a, b)| a.max(b));
             }
         }
         let decision = match (available, reset, limit, reason, windows) {
+            (Null, Null, "unknown", "usage_probe_unavailable", None) => {
+                UsageDecision::ProbeUnavailable
+            }
             (Null, Null, "unknown", "usage_snapshot_unknown", None) => UsageDecision::Unknown,
             (Null, Null, "unknown", "usage_no_exposed_windows", Some([])) => {
                 UsageDecision::NoExposedWindows
@@ -236,9 +243,9 @@ impl<'a> UsageAnswer<'a> {
                 "exposed_windows_available_specific_model_bucket_not_guaranteed",
                 Some(rows),
             ) if !exhausted && !rows.is_empty() => UsageDecision::Available(AvailableWindows(rows)),
-            _ => return None,
+            _ => return Err(malformed()),
         };
-        Some(Self {
+        Ok(Self {
             source,
             decision,
             windows,

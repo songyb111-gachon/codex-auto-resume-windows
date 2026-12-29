@@ -2,7 +2,9 @@
 
 mod wire;
 
-use car_machine::domain::usage::{Bucket, UsageAnswer, UsagePercent, WindowSlot};
+use car_machine::domain::usage::{
+    Bucket, UsageAnswer, UsageError, UsagePercent, UsageReply, WindowSlot,
+};
 use car_machine::json::Value::{Array, Bool, Null, Object};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::{Fault, FaultKind};
@@ -38,8 +40,8 @@ impl Outcome {
             ),
             Self::Exhausted { reset, kinds } => (
                 Bool(false),
-                reset.map_or(Null, Value::from),
-                Value::from(kinds),
+                reset.map_or(Null, Into::into),
+                kinds.into(),
                 "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed",
             ),
             Self::Reported => (
@@ -67,15 +69,23 @@ impl Outcome {
     }
 }
 
-/// The checked answer borrows the caller's output, independent of the server document.
-pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAnswer<'a>, Fault> {
+/// The normalized reply owns only the public fields and can outlive the server document.
+pub fn usage_reply(value: &Value) -> Result<UsageReply, Fault> {
     let mut windows = Vec::new();
     let outcome = match value {
         Object(reply) => decide(reply, &mut windows)?,
         _ => Outcome::Unknown,
     };
-    *output = outcome.write(windows);
-    UsageAnswer::try_from(&*output).map_err(|_| Fault::new(FaultKind::InvalidValue, ""))
+    Ok(UsageReply(outcome.write(windows)))
+}
+
+/// The checked answer borrows the caller's output, independent of the server document.
+pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAnswer<'a>, Fault> {
+    *output = usage_reply(value)?.0;
+    UsageAnswer::try_from(&*output).map_err(|error| match error {
+        UsageError::Malformed(_) => Fault::new(FaultKind::InvalidValue, ""),
+        UsageError::Fault(fault) => fault,
+    })
 }
 
 fn decide(reply: &Map, windows: &mut Vec<Value>) -> Result<Outcome, Fault> {

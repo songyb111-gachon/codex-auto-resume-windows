@@ -84,3 +84,30 @@ fn cleaning_checks_the_time_first_but_content_checks_both_fields() {
         Err("OverflowError")
     );
 }
+
+#[test]
+fn writing_converts_time_and_cleaning_preserves_it() {
+    for (at, written) in [
+        ("201", Some("201.0")),
+        ("0", Some("0.0")),
+        ("-0.0", Some("-0.0")),
+        ("201.5", Some("201.5")),
+        ("253402300799", Some("253402300799.0")),
+        ("253402300799.5", None),
+        ("-1.0", None),
+    ] {
+        let reading = format!(r#"{{"read_at":{at},"windows":[{SHUFFLED}]}}"#);
+        let original = format!("{PREFIX}{reading}}}");
+        let cleaned = clean(&from_str(&original).unwrap()).map(|value| compact(&value));
+        if let Some(time) = written {
+            assert_eq!(cleaned.unwrap(), original);
+            assert_eq!(
+                document(&reading).unwrap(),
+                format!(r#"{PREFIX}{{"read_at":{time},"windows":[{ROW}]}}}}"#)
+            );
+        } else {
+            assert_eq!(cleaned, Err("ValueError"));
+            assert_eq!(document(&reading).unwrap(), format!("{PREFIX}null}}"));
+        }
+    }
+}
