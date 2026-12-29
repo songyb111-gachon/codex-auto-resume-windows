@@ -42,7 +42,6 @@ ui = [
     "windows/Win32_System_Ole",
     "windows/Win32_System_SystemServices",
     "windows/Win32_System_Wmi",
-    "windows/Win32_UI_Accessibility",
     "windows/Win32_UI_Controls",
     "windows/Win32_UI_HiDpi",
 ]
@@ -103,6 +102,7 @@ windows = { version = "0.62", features = [
     "Win32_System_Variant",
     "Win32_System_WinRT",
     "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",

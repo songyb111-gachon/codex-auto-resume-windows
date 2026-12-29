@@ -1,5 +1,7 @@
 #[path = "checkpoint.rs"]
 mod checkpoint;
+#[path = "codex.rs"]
+mod codex;
 #[path = "discovery.rs"]
 mod discovery;
 #[path = "historical.rs"]
@@ -72,6 +74,24 @@ impl Scratch {
             "Install-KeptUninstaller",
             "Save-SignInLeft",
             "Get-SignInLeft",
+            "Get-InstalledPluginSource",
+            "Get-MarketplaceRoot",
+            "Write-PluginNotUpdated",
+            "Progress",
+            "Invoke-Codex",
+            "Quote-Argument",
+            "Get-KeepStateSetup",
+            "Start-StoppedWatcher",
+            "Get-UpdateEventName",
+            "Test-DashboardAnswered",
+            "Test-DashboardUnsaved",
+            "Close-OwnedDashboard",
+            "Open-ClosedDashboard",
+            "Get-OwnedMcpProcess",
+            "Get-OwnedDashboardProcess",
+            "Get-OwnedWatcherProcess",
+            "Get-InstallationHolder",
+            "Get-UninstallBlocker",
         ] {
             let start = SCRIPT.find(&format!("function {name} {{")).unwrap();
             let end = SCRIPT[start..].find("\n}").unwrap();

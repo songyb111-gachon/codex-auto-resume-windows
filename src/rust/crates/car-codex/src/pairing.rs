@@ -282,8 +282,7 @@ pub fn app_signed_by(system: &dyn System, identity: &str) -> bool {
         })
 }
 
-/// The package identity name of the Codex app (its family is `<name>_<publisher id>`).
-pub const CODEX_APP_NAME: &str = "OpenAI.Codex";
+pub use car_platform::deployment::codex::CODEX_APP_NAME;
 
 /// Whether the resolved path `path` lies inside the resolved folder `folder` (case as Windows ignores it).
 fn inside(path: &str, folder: &str) -> bool {

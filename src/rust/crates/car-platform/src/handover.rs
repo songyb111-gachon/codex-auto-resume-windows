@@ -50,6 +50,7 @@ struct Search<'a> {
     image: &'a dyn Fn(u32) -> Option<String>,
     name: String,
     target: String,
+    only: Option<u32>,
     images: HashMap<u32, bool>,
     found: Vec<(isize, u32)>,
 }
@@ -62,9 +63,9 @@ unsafe extern "system" fn each(window: HWND, lparam: LPARAM) -> BOOL {
 
 fn judge(window: HWND, lparam: LPARAM) {
     // SAFETY: the `Search` `windows_of` passed, alive for the whole enumeration.
-    let search = unsafe { &mut *(lparam.0 as *mut Search) };
-    // SAFETY: plain window queries.
+    // The same scope reads the window properties.
     unsafe {
+        let search = &mut *(lparam.0 as *mut Search);
         if !IsWindowVisible(window).as_bool()
             || GetWindow(window, GW_OWNER).is_ok_and(|owner| !owner.0.is_null())
         {
@@ -73,6 +74,12 @@ fn judge(window: HWND, lparam: LPARAM) {
         let mut pid = 0u32;
         GetWindowThreadProcessId(window, Some(&mut pid));
         if pid == 0 {
+            return;
+        }
+        if let Some(wanted) = search.only {
+            if wanted == pid && search.found.is_empty() {
+                search.found.push((window.0 as isize, pid));
+            }
             return;
         }
         let mut class = vec![0u16; 256];
@@ -99,7 +106,7 @@ fn judge(window: HWND, lparam: LPARAM) {
 
 /// `os.path.basename(text)`: what follows the last `\` or `/` after the drive (`ntpath.split`), as the reference takes
 /// a program's name - a path written with forward slashes included.
-fn basename(text: &str) -> String {
+pub(crate) fn basename(text: &str) -> String {
     car_machine::winpath::split(text).1
 }
 
@@ -111,12 +118,20 @@ pub fn windows_of(exe: &str) -> Vec<(isize, u32)> {
 
 /// The same, of the programs `image` says the processes run.
 pub(crate) fn windows_by(exe: &str, image: &dyn Fn(u32) -> Option<String>) -> Vec<(isize, u32)> {
+    find(exe, image, None)
+}
+pub(crate) fn find(
+    exe: &str,
+    image: &dyn Fn(u32) -> Option<String>,
+    only: Option<u32>,
+) -> Vec<(isize, u32)> {
     let target = spelled(exe);
     let name = normcase(&basename(&target));
     let mut search = Search {
         image,
         name,
         target,
+        only,
         images: HashMap::new(),
         found: Vec::new(),
     };

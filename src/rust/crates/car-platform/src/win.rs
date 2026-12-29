@@ -132,8 +132,7 @@ pub fn last_error() -> u32 {
 
 /// `OpenProcess(access, FALSE, pid)`: the process, owned; None where Windows refused.
 pub fn open_process(access: u32, pid: u32) -> Option<Handle> {
-    // SAFETY: plain values in; the handle that comes back is owned by the answer.
-    Handle::new(unsafe { OpenProcess(PROCESS_ACCESS_RIGHTS(access), false, pid) }.ok()?)
+    Handle::new(open_process_raw(access, false, pid))
 }
 
 /// `OpenProcess(access, inherit, pid)` as a ctypes caller sees it: the raw handle value (0 where refused), not owned.
