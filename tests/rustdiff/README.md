@@ -1,14 +1,17 @@
 # tests/rustdiff: the differential harness
 
 The Rust core port (v0.6.27, `PLAN.md` section 4) proves each piece it ports by running the same input through
-the reference and through Rust and comparing the outputs byte for byte (D12). The reference is a tag's own
-Python (D17: the v0.6.26 tag, `reference.STAND_IN` - it stood in as `v0.6.26-beta.2` until the final was tagged; `--reference` names the
-tag a run uses), taken out of git by `tests/released.py` and run in a process of its own on scratch homes, on the bundled
-Python 3.14.10 (`refpython.py`, below).
+the reference and through Rust and comparing the outputs byte for byte (D12). The default reference is the
+published Git tag `v0.6.26`. Both editions use `scripts/build/ref26.py`, which verifies the local tag,
+archives its commit into a temporary cache and checks the paths and bytes against a pinned SHA-256 digest.
+A missing or moved tag fails locally and on CI. No download is attempted for the packages.
+`reference.raw()` exposes the untouched files. `reference.package()` gives both editions the same private copy
+with only the reviewed core catalog values from `nu13.speak`. The reference processes use scratch homes
+and the bundled Python 3.14.10 (`refpython.py`, below). Older suite workers still use the checkout sources.
 
 | Piece | Where | What it does |
 |---|---|---|
-| reference | `reference.py` | the tag's tree (`released.package`), its catalogs giving the values v0.6.29's review of the words changed (`reference.package`, `nu13.speak`; those values are judged once, in diffs_leaves_words `test_reviewed_words`), run with every home in a scratch folder, PYTHONPATH the tag's `src` alone, no console window; answers are kept as bytes |
+| reference | `reference.py` | the published packages (`reference.raw`), its catalogs giving the values v0.6.29's review of the words changed (`reference.package`, `nu13.speak`; those values are judged once, in diffs_leaves_words `test_reviewed_words`), run with every home in a scratch folder, PYTHONPATH the tag's `src` alone, no console window; answers are kept as bytes |
 | Rust | `src/rust/crates/car-harness` (PLAN 1.2 row 17, `publish = false`) | `car-harness serve`: JSON-lines calls, the framing `controlcli serve` uses; `car-core-stub`: the stand-in for `codex-auto-resume.exe` (`bridge`/`mcp`/`cli` + the Python entry point's argv) |
 | Rust, from Python | `core.py` | where the binaries are (`CODEX_AR_CORE_EXE`, `CODEX_AR_HARNESS_EXE`, `CARGO_TARGET_DIR`, else the crate's release build), `build()`, `stub()`, `Harness` |
 | shim | `shim.py` | `CODEX_AR_CORE=rust`: the entry points' `main` runs the Rust binary (below) |
@@ -31,7 +34,7 @@ src/rust/crates/car-harness/Cargo.toml` (CARGO_BUILD_JOBS 4 unless set) and then
 standard workspace's release binaries and car-adv's `advprobe` and `advstore` examples, so no diff runs a stale binary; then
 every diff. Exit 0 identical, 1 a
 difference or a failure, 2 binaries missing. `--reference TAG` names another reference; the tag must be in the
-checkout (CI fetches the tags; a missing one fails there, as in `tests/released.py`). The crate is a member of
+checkout. CI fetches the tags. The crate is a member of
 the `src/rust/` workspace: its build goes to `src/rust/target` and its lock is `src/rust/Cargo.lock`.
 
 ## The reference's Python (`refpython.py`)

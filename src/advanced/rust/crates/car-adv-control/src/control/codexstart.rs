@@ -198,8 +198,7 @@ mod tests {
 
     #[test]
     fn the_script_is_the_tags_byte_for_byte() {
-        let source =
-            include_str!("../../../../../src/codex_auto_resume_advanced/control/codexstart.py");
+        let source = include_str!("../../../../../../../tests/data/ref26/codexstart.txt");
         let start = source.find("_WMI_CREATE = r\"\"\"").map(|at| at + 18);
         let script =
             start.and_then(|at| source[at..].find("\"\"\"").map(|end| &source[at..at + end]));

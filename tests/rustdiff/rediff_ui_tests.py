@@ -60,7 +60,7 @@ def main(argv=None) -> int:
     print("UI files and ledgered tests changed from %s to this checkout:\n%s" % (tag, changed.stdout.strip() or "  none"))
     sys.stdout.flush()
     sys.path[:0] = [str(ROOT / "tests")]
-    import released
+    from rustdiff.reference import raw
     import test_surface_ledger as rule
     from rustdiff import refpython
     with tempfile.TemporaryDirectory(prefix="car-ui-rediff-") as folder:
@@ -74,7 +74,7 @@ def main(argv=None) -> int:
         at_tag = {path.name for path in Path(folder, "tests").glob("test_*.py") if rule.imports_the_ui(path)}
     print("test files that import the UI at %s: %d; with no row in the ledger: %s" % (
         tag, len(at_tag), sorted(at_tag - set(ledger)) or "none"))
-    source = released.package(tag)
+    source = raw(tag)
     # S6.3's own comparisons (test_surface_*) are not run here: they compare the C# host with the Python window, whose reference side must
     # stay Python's (under the shim its words would be Rust's too); rediff_host_surface.py re-runs them against the tag.
     ids = sorted("%s.%s" % (name[:-3], test) for name, row in ledger.items() if not name.startswith("test_surface_")

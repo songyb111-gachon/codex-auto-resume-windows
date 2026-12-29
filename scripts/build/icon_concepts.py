@@ -19,10 +19,12 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+import ref26
 sys.path.insert(0, str(ROOT / "assets"))
 
-from codex_auto_resume import brand          # noqa: E402
+with ref26.tool_imports():
+    from codex_auto_resume import brand          # noqa: E402
 import make_icon                              # noqa: E402
 
 SIZES = (16, 20, 24, 32, 48, 64, 128, 256)

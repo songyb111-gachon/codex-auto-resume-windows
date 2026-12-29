@@ -15,6 +15,7 @@ Not loaded by run.py on its own (no `diffs_` prefix): diffs_advreport_*.py and d
 """
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
@@ -35,10 +36,10 @@ _TESTS: dict = {}
 
 
 def tests_folder(tag: str | None = None) -> Path:
-    """`src/advanced/tests` of the tag (the fixtures and the gh stand-in), taken out of git beside its package, once."""
-    root = advref.package(tag)
+    """`src/advanced/tests` of the tag (the fixtures and the gh stand-in), kept separate from the immutable package."""
     if (tag or advref.reference.TAG) in _TESTS:
         return _TESTS[tag or advref.reference.TAG]
+    advref.package(tag)  # A missing reference is fatal even when its extra fixtures are absent.
     prefix = advref.revision_path(ROOT, tag or advref.reference.TAG, "advanced/tests", missing_ok=True)
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag or advref.reference.TAG,
                               prefix + "/reportfixtures.py", prefix + "/ghfake.py",
@@ -46,6 +47,8 @@ def tests_folder(tag: str | None = None) -> Path:
                              capture_output=True, creationflags=NO_WINDOW)
     if archive.returncode != 0:
         raise unittest.SkipTest("%s's advanced tests are not in this checkout" % (tag or advref.reference.TAG))
+    root = Path(tempfile.mkdtemp(prefix="adv-report-fixtures-"))
+    atexit.register(shutil.rmtree, root, True)
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(root, filter="data")
     _TESTS[tag or advref.reference.TAG] = root / prefix

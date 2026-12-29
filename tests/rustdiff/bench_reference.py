@@ -49,7 +49,6 @@ for _folder in (str(ROOT / "tests"), str(ROOT / "src")):
     if _folder not in sys.path:
         sys.path.insert(0, _folder)
 
-import released  # noqa: E402
 from rustdiff import reference, refpython  # noqa: E402
 
 SCHEMA = "car-bench/1"
@@ -276,7 +275,7 @@ def tag_codexsim(tag: str, folder: Path) -> Path:
 
 def run_reference(tag: str, scratch: Path, *arguments, timeout: float = 3600, script: str = SCRIPT) -> dict:
     """SCRIPT on the tag's package with `arguments`; the one JSON line it printed."""
-    source = released.package(tag)
+    source = reference.raw(tag)
     profile = scratch / "profile"
     profile.mkdir(parents=True, exist_ok=True)
     sim = tag_codexsim(tag, scratch)

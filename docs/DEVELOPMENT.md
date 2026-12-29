@@ -2,8 +2,9 @@
 
 This project was built in five phases (0 to 4) by one human maintainer working with two AI coding tools.
 This page covers the work up to the v0.5 releases; [CHANGELOG.md](CHANGELOG.md) and
-[ROADMAP.md](ROADMAP.md) tell what came after - among it the port to Rust in v0.6.27, after which the
-Python package this history built stays in `src/` as the reference the Rust core is held to.
+[ROADMAP.md](ROADMAP.md) cover later work, including the Rust port in v0.6.27.
+The differential harness reads the published Python packages from the local Git tag `v0.6.26`.
+Some older tests still read the checkout's Python sources directly.
 For the windows, see `src/rust/crates/` today and the release tags for the earlier C# implementation.
 It is recorded here because the *investigation* is a large part of the value: most of the effort went
 into finding out what the Windows ChatGPT/Codex desktop app actually supports, and into proving what

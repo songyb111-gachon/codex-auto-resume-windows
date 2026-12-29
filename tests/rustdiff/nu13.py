@@ -126,9 +126,8 @@ def tag_pairs() -> dict:
     global _TAG_PAIRS
     if _TAG_PAIRS is None:
         sys.path[:0] = [str(ROOT / "tests")]
-        import released
         from rustdiff import reference
-        tagged = released.package(reference.TAG) / "codex_auto_resume" / "locales"
+        tagged = reference.raw() / "codex_auto_resume" / "locales"
         _TAG_PAIRS = {each.stem: (json.loads((LOCALES / each.name).read_text(encoding="utf-8")),
                                   json.loads(each.read_text(encoding="utf-8"))) for each in sorted(tagged.glob("*.json"))}
     return _TAG_PAIRS

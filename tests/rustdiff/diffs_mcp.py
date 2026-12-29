@@ -33,7 +33,7 @@ from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
 from rustdiff import core, intended, maintainerword, nopy, nu13, panelscript, reference, retry_stamp
 from rustdiff.diffs import RECORD
-from rustdiff.diffs_bridge import TEMPLATES
+from rustdiff.diffs_bridge import TEMPLATES, own_version
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
 
 ROOT = core.ROOT
@@ -250,10 +250,9 @@ def rewriting(workspace: Path, version: str) -> list:
     """wiregolden's rewriting: the pinned directories, and the version - the tag's, which the world says, and this
     checkout's, which the golden installation's heartbeat was written with - as `<version>`."""
     import make_screenshots as generator
-    from codex_auto_resume import config
 
     spelled = generator.workspace_spellings(workspace)
-    for each in sorted({version, config.version()}, key=len, reverse=True):
+    for each in sorted({version, own_version()}, key=len, reverse=True):
         marker = re.compile(r"(?<![0-9.])" + re.escape(each) + r"(?!\.?[0-9])")
         spelled.append((marker, "<version>"))
     return spelled
@@ -544,11 +543,9 @@ def special_day_clock(look: str) -> float:
 
 class PanelDiff(McpBase):
     def test_assets(self):
-        import released
-
         crate = ROOT / "src" / "rust" / "crates" / "car-control" / "assets"
         shipped = ROOT / "src" / "codex_auto_resume" / "mcp" / "assets"
-        tag = released.package(reference.TAG) / "codex_auto_resume" / "mcp" / "assets"
+        tag = reference.raw() / "codex_auto_resume" / "mcp" / "assets"
         for name in ("panel.css", "panel.js"):
             mine = (crate / name).read_bytes()
             if name == "panel.js":

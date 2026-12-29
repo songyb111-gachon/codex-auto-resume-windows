@@ -37,7 +37,7 @@ for _folder in (ROOT / "tests", ROOT / "scripts" / "build"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
-import released  # noqa: E402
+import ref26  # noqa: E402
 from rustdiff import refguard, refpython  # noqa: E402
 
 REFERENCE = "v0.6.26"
@@ -154,7 +154,7 @@ def run(argv: list, env: dict, cwd: Path, timeout: float = 180) -> tuple:
 
 
 def tag_source() -> Path:
-    return released.package(REFERENCE)
+    return ref26.published() / "src"
 
 
 def tag_bridge(scratch: Scratch, home: Path, *words: str) -> tuple:

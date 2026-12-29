@@ -56,8 +56,10 @@ import struct
 import sys
 import zlib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from codex_auto_resume import brand      # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/build"))
+import ref26
+with ref26.tool_imports():
+    from codex_auto_resume import brand      # noqa: E402
 
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 SUPERSAMPLE = brand.ICON_SUPERSAMPLE
@@ -200,7 +202,8 @@ def frame_rows(frames):
     """The frames a person should look at, as (what, [BGRA frames]): watching's breath and a turn, one
     sweep each of recovering and a failure as the frame timer steps them, attention's breath, and
     paused at rest. Nothing is drawn on the mark since v0.6.8."""
-    from codex_auto_resume import tray
+    with ref26.tool_imports():
+        from codex_auto_resume.ui import tray
     top = tray.ICON_MOTION["levels"] - 1
     accent = tray.icon_head_colour("watching")
     breath = list(range(top, -1, -1)) + list(range(1, top + 1))
@@ -228,7 +231,8 @@ def _frame(tray, state, elapsed):
 
 def contact_sheet(out: Path) -> Path:
     """Every frame at FRAME_SIZES on a light and a dark taskbar, as one PNG in `out`."""
-    from codex_auto_resume import tray
+    with ref26.tool_imports():
+        from codex_auto_resume.ui import tray
     pad = 4
     blocks = []
     for size in FRAME_SIZES:

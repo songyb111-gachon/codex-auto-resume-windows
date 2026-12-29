@@ -9,8 +9,7 @@ properties intact.
 - Windows 10/11. The product is Windows-only, and so is most of the test suite.
 - Python 3.13 or newer, standard library only, for the test suite, the build scripts and the Python
   sources in `src/`. From v0.6.27 the product itself is the Rust core and an archive bundles no
-  Python, so nobody installing a release needs one; `src/` stays in the tree as the reference the
-  Rust core is held to, and the whole test suite is written in Python. There are no third-party
+  Python. Differential tests require the local Git tag `v0.6.26`. There are no third-party
   dependencies on the Python side. What that promise covers is decided in one file,
   `scripts/python_support.json`: CI runs the suite on the Rust core, and every job that runs it uses
   Python 3.14.10 (`bundled_runtime`, a name kept from the releases that bundled that interpreter),
@@ -51,7 +50,7 @@ python -m unittest discover -s tests
 
 Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
 
-That runs the suite against the Python reference in `src/`. From v0.6.27 the same suite, unedited,
+That runs the suite against the Python sources in `src/`. From v0.6.27 the same suite, unedited,
 also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
 --release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
@@ -867,8 +866,7 @@ written anywhere outside your report's own folder.
 From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`, whose graph
 cargo enforces and `src/rust/tools/check_groundwork.py` holds to the plan in both directions
 ([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
-The Python package this section describes stays in `src/` as the reference the Rust core
-replaces behaviour for behaviour, and the rules below still hold it.
+The rules below cover the checkout sources that older tests still read.
 
 The Python package is built in layers, and its imports point one way: down or sideways,
 never up.

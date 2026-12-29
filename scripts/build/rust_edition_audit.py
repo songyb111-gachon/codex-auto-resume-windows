@@ -539,7 +539,7 @@ def rebuild_standard(root: Path, work: Path, release: str, setup: bool = False) 
     if (tree / "src" / "advanced").exists():
         raise SystemExit("(e) src/advanced/ could not be deleted from the exported tree")
     bash = shutil.which("bash")
-    environment = dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "2"))
+    environment = dict(os.environ, CAR_REF26_REPOSITORY=str(root.resolve()), CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "2"))
     steps = (("cargo build", [bash, "-c", ". tools/rustflags.sh release && cargo build --release --locked"],
               tree / "src" / "rust"),
              ("rust_release.py", [sys.executable, str(tree / "scripts" / "build" / "rust_release.py"), "--edition", "standard",

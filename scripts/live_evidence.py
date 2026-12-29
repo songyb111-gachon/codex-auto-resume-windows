@@ -57,8 +57,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_DIR = ROOT / "docs" / "evidence" / "live"
 DOCUMENT = "docs/LIVE_ACCEPTANCE.md"
 
-sys.path.insert(0, str(ROOT / "src"))
-from codex_auto_resume import config, failures, machine      # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+with ref26.tool_imports():
+    from codex_auto_resume import config, failures, machine      # noqa: E402
 
 FORMAT = "codex-auto-resume-live-acceptance/1"
 # The advanced edition's measurement harness writes its records here too, in this same envelope
@@ -526,7 +528,7 @@ def main(argv=None) -> int:
         except (AttributeError, OSError):
             pass
     args = build_parser().parse_args(argv)
-    product_version = args.product_version or config.version()
+    product_version = args.product_version or config.read_version(ROOT / config.PLUGIN_MANIFEST)
     result = review(Path(args.directory), product_version=product_version)
     return report(result, product_version=product_version)
 

@@ -135,7 +135,9 @@ def ensure(script, argv) -> int | None:
             ".".join(map(str, sys.version_info[:3])), version()))
     environment = dict(os.environ)
     environment[GUARD] = "1"
-    paths = [str(ROOT / "src"), str(ROOT / "tests")]
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    paths = [str(ref26.published() / "src"), str(ROOT / "tests")]
     environment["PYTHONPATH"] = os.pathsep.join(paths + [environment["PYTHONPATH"]] if environment.get("PYTHONPATH") else paths)
     done = run([str(script), *argv], env=environment, cwd=str(ROOT), capture=True)  # no console: the child's words are relayed
     for stream, data in ((sys.stdout, done.stdout), (sys.stderr, done.stderr)):

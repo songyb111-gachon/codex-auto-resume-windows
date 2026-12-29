@@ -212,7 +212,6 @@ def notes(text: str, version: str, repository=None) -> str:
 # they give in every language, and the phrases tests/test_gui_v0623_days.py already keeps out of the documents
 # (HIDDEN_PHRASES, held to that test by tests/test_release_notes_hidden.py). A word counts only whole, in any case, so
 # "day", "press" or "Monday" are never refused.
-DAYS_SOURCE = ROOT / "src" / "codex_auto_resume" / "brand" / "days.py"
 CATALOGS = ROOT / "src" / "codex_auto_resume" / "locales"
 ASIDE = "status.aside"
 HIDDEN_PHRASES = ("pick it up", "이어 둘게요")
@@ -220,7 +219,9 @@ HIDDEN_PHRASES = ("pick it up", "이어 둘게요")
 
 def day_looks() -> dict:
     """DAY_LOOKS as days.py writes it, read without importing the product."""
-    tree = ast.parse(DAYS_SOURCE.read_text(encoding="utf-8"))
+    import ref26
+    source = ref26.published() / "src/codex_auto_resume/brand/days.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "DAY_LOOKS" for t in node.targets):
             return ast.literal_eval(node.value)

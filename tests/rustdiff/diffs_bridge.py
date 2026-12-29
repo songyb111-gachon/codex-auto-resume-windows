@@ -21,26 +21,12 @@ import tempfile
 import unittest
 
 from rustdiff import bridgeworld as bw
+from rustdiff.bridgeworld import own_version
 from rustdiff import core, intended, nu13, reference
 from rustdiff.diffs import RECORD, Base, removed
 
 ROOT = core.ROOT
 TEMPLATES: dict = {}
-
-
-_OWN_VERSION = []
-
-
-def own_version() -> str:
-    """This tree's own `config.version()`: the version the golden installation's heartbeat is written with
-    (make_screenshots.pinned_installation), which a status reply carries as `code_version`."""
-    if not _OWN_VERSION:
-        if str(ROOT / "src") not in sys.path:
-            sys.path.insert(0, str(ROOT / "src"))
-        from codex_auto_resume import config
-
-        _OWN_VERSION.append(config.version())
-    return _OWN_VERSION[0]
 
 
 OWN_VERSION = "<this tree's version>"

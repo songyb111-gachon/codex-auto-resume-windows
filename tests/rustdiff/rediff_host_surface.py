@@ -62,9 +62,9 @@ def main(argv=None) -> int:
     print("ported files changed from %s to this checkout:\n%s" % (tag, changed.stdout.strip() or "  none"))
     sys.stdout.flush()
     sys.path[:0] = [str(ROOT / "tests")]
-    import released
+    from rustdiff.reference import raw
     from rustdiff import refpython
-    source = released.package(tag)
+    source = raw(tag)
     environment = dict(os.environ, PYTHONPATH=os.pathsep.join([str(source), str(ROOT / "tests")]))
     environment.pop("CODEX_AR_EDITION", None)
     status = subprocess.run(refpython.command(UNITTEST, "test_surface_parity", "test_surface_windows", "test_host_seams",

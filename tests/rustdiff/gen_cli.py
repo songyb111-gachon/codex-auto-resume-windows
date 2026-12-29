@@ -3,7 +3,7 @@
 The four argparse parsers `codex-auto-resume.exe` stands in for - `cli.build_parser()` (prog auto_resume),
 `scripts/plugin_setup.py`'s `build_parser()` (prog plugin_setup), `controlcli.build_parser()` (prog
 codex-auto-resume-control, the `bridge` role) and `mcpserver.main`'s (prog codex-auto-resume-mcp, the `mcp` role) - are
-read from the tag (`released.package`), every action with its option strings, dest, nargs, default, type, choices and
+read from the tag (`ref26.published`), every action with its option strings, dest, nargs, default, type, choices and
 metavar, and every parser's usage and help text as argparse formats them in a pipe (no COLUMNS: 80 wide), so car-bin's
 parser (`argparse.rs`) accepts, refuses and prints exactly what the tag's does.
 
@@ -144,8 +144,7 @@ _TREES: dict = {}
 
 
 def tree(tag: str) -> Path:
-    """`tag`'s src, scripts and plugin manifest taken out of git once, into a temporary folder (released.package takes
-    src alone; plugin_setup.py is in scripts)."""
+    """Add the tag's scripts, launcher and assets to a private copy of the verified input."""
     import atexit
     import io
     import shutil
@@ -154,14 +153,22 @@ def tree(tag: str) -> Path:
 
     if tag in _TREES:
         return _TREES[tag]
-    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src", "scripts",
-                              ".codex-plugin/plugin.json", "assets"], capture_output=True, creationflags=NO_WINDOW)
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    pinned = tag == ref26.TAG
+    source = ref26.published() if pinned else None
+    paths = ["src/auto_resume.py"] if pinned else ["src", ".codex-plugin/plugin.json"]
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", ref26.COMMIT if pinned else tag,
+                              *paths, "scripts", "assets"], capture_output=True, creationflags=NO_WINDOW)
     if archive.returncode != 0:
         raise SystemExit("%s is not in this checkout" % tag)
     folder = Path(tempfile.mkdtemp(prefix="car-v0627-mcp-tree-%s-" % tag))
     atexit.register(shutil.rmtree, folder, True)
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(folder, filter="data")
+    if source:
+        for directory in ("src", ".codex-plugin"):
+            shutil.copytree(source / directory, folder / directory, dirs_exist_ok=True)
     _TREES[tag] = folder
     return folder
 
