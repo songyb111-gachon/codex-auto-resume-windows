@@ -22,8 +22,9 @@ use crate::notice_uris::{
     open_page, parse_cancel_uri, parse_open_uri, parse_power_stop_uri, with_open_codex_flag,
 };
 use crate::notify::{self, MAX_TOAST_ACTIONS};
-use crate::py::{self, str_of};
-use crate::seam::{CardControl, Raised, caught};
+use crate::popup::words::display_value;
+use crate::py;
+use crate::seam::{CardControl, SurfaceError, caught};
 use crate::speech::Speech;
 
 /// The setting that turns the card off.
@@ -125,17 +126,7 @@ impl Notice {
     pub fn toast_content(&self) -> Py<Map> {
         let mut content = Map::new();
         for (name, value) in &self.content {
-            let value = match name.as_str() {
-                Some("extra") => Value::Array(py::items(value)?),
-                Some("more") => {
-                    let mut pairs = Vec::new();
-                    for pair in py::items(value)? {
-                        pairs.push(Value::Array(py::items(&pair)?));
-                    }
-                    Value::Array(pairs)
-                }
-                _ => value.clone(),
-            };
+            let value = toast_field(name, value)?;
             content.insert(name.clone(), value);
         }
         Ok(content)
@@ -187,25 +178,29 @@ fn frozen(content: &Map) -> Py<Vec<(Str, Value)>> {
     let mut found = Vec::new();
     for name in names {
         let value = &content[name];
-        let value = match name.as_str() {
-            Some("extra") => Value::Array(py::items(value)?),
-            Some("more") => {
-                let mut pairs = Vec::new();
-                for pair in py::items(value)? {
-                    pairs.push(Value::Array(py::items(&pair)?));
-                }
-                Value::Array(pairs)
-            }
-            _ => value.clone(),
-        };
+        let value = toast_field(name, value)?;
         found.push((name.clone(), value));
     }
     Ok(found)
 }
 
-fn field<'a>(content: &'a Map, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    content.get(name).unwrap_or(&NULL)
+/// Frozen and restored content use the same list conversion, including damaged entries.
+fn toast_field(name: &Str, value: &Value) -> Result<Value, &'static str> {
+    Ok(match name.as_str() {
+        Some("extra") => Value::Array(py::items(value)?),
+        Some("more") => {
+            let mut pairs = Vec::new();
+            for pair in py::items(value)? {
+                pairs.push(Value::Array(py::items(&pair)?));
+            }
+            Value::Array(pairs)
+        }
+        _ => value.clone(),
+    })
+}
+
+pub(crate) fn field<'a>(content: &'a Map, name: &str) -> &'a Value {
+    content.get(name).unwrap_or(&car_machine::json::NULL)
 }
 
 /// `toast_actions(content)`: the buttons a toast with this content shows.
@@ -255,14 +250,16 @@ fn notice(
 // ------------------------------------------------------------- a click on the notice itself
 /// `click_destination(values, chat)`: where a click goes under these settings.
 pub fn click_destination(values: &Value, chat: bool) -> &'static str {
-    let chosen = match values {
-        Value::Object(map) if chat => map.get(CLICK_SETTING).cloned().unwrap_or(Value::Null),
-        _ if chat => Value::Null,
-        _ => Value::from(DEFAULT_CLICK),
+    let Value::Object(values) = values else {
+        return DEFAULT_CLICK;
     };
+    if !chat {
+        return DEFAULT_CLICK;
+    }
+    let chosen = field(values, CLICK_SETTING);
     CLICK_DESTINATIONS
         .into_iter()
-        .find(|each| pyval::is(&chosen, each))
+        .find(|each| pyval::is(chosen, each))
         .unwrap_or(DEFAULT_CLICK)
 }
 
@@ -338,233 +335,168 @@ fn build_bare(
     identity: &Value,
     sound: bool,
 ) -> Py<Option<Notice>> {
-    let empty = Value::Object(Map::new());
-    let detail = match detail {
-        Value::Object(_) => detail,
-        _ => &empty,
-    };
-    let get = |name: &str| pyval::get(detail, name).cloned().unwrap_or(Value::Null);
-    let usage = Value::from("usage_limit");
-    let thread_id = get("thread_id");
-    let state = get("state");
+    use fields::{Event, LimitWords, Outcome};
     let event_text = pyval::text(event).unwrap_or("");
-    let is = |name: &str| pyval::is(event, name);
-    if is("interruption") {
-        let category = py::or(&get("category"), &usage).clone();
-        let hold = get("hold");
-        let content = notify::scheduled_content(
-            speech,
-            &thread_id,
-            &get("interruption_id"),
-            &get("reset_at"),
-            &category,
-            identity,
-            &hold,
-        )?;
-        let line = if !matches!(hold, Value::Null) {
-            Some(Value::from(notify::held_message(speech, &hold)?))
-        } else if pyval::eq(&category, &usage) {
-            None
-        } else {
-            Some(Value::from(speech.message("toast_transient")?))
-        };
-        let chip = chip_of(speech, &category)?;
-        return notice(
-            speech,
-            "interruption",
-            &content,
-            thread_id,
-            Some(chip),
-            Some("waiting"),
-            line,
-        )
-        .map(Some);
-    }
-    if is("objection") {
-        let category = py::or(&get("category"), &usage).clone();
-        let until = get("until");
-        let content = notify::objection_content(
-            speech,
-            &thread_id,
-            &get("interruption_id"),
-            &until,
-            &category,
-            identity,
-        )?;
-        let chip = chip_of(speech, &category)?;
-        let line = Value::from(notify::objection_message(speech, &until)?);
-        return notice(
-            speech,
-            "interruption",
-            &content,
-            thread_id,
-            Some(chip),
-            Some("waiting"),
-            Some(line),
-        )
-        .map(Some);
-    }
-    if is("starting") {
-        let changed = matches!(get("task_changed"), Value::Bool(true));
-        let content = notify::starting_content(speech, &thread_id, identity, changed)?;
-        return notice(speech, "starting", &content, thread_id, None, None, None).map(Some);
-    }
-    if is("result") {
-        if pyval::is(&state, "turn_started") || pyval::is(&state, "resumed") {
-            let content = notify::resumed_content(speech, &thread_id, identity)?;
-            return notice(speech, "resumed", &content, thread_id, None, None, None).map(Some);
+    let decoded = fields::decode(event_text, detail).map_err(car_machine::lax::FaultKind::class)?;
+    let get = |name: &str| pyval::get(detail, name).unwrap_or(&car_machine::json::NULL);
+    let thread = get("thread_id");
+    let usage = Value::from("usage_limit");
+    let category = || py::or(get("category"), &usage);
+    let plain =
+        |kind: &str, content: Map| notice(speech, kind, &content, Value::Null, None, None, None);
+    let task =
+        |kind: &str, content: Map| notice(speech, kind, &content, thread.clone(), None, None, None);
+    let built = match decoded {
+        Event::Silent => return Ok(None),
+        Event::Scheduled { reset, hold } => {
+            let category = category();
+            let content = notify::scheduled_content(
+                speech,
+                thread,
+                get("interruption_id"),
+                reset,
+                category,
+                identity,
+                hold,
+            )?;
+            let line = if !matches!(hold, Value::Null) {
+                Some(Value::from(notify::held_message(speech, hold)?))
+            } else if pyval::eq(category, &usage) {
+                None
+            } else {
+                Some(Value::from(speech.message("toast_transient")?))
+            };
+            notice(
+                speech,
+                "interruption",
+                &content,
+                thread.clone(),
+                Some(chip_of(speech, category)?),
+                Some("waiting"),
+                line,
+            )?
         }
-        let certain = !pyval::is(&state, "submission_unknown");
-        let content = notify::attempt_failed_content(speech, &thread_id, identity, certain)?;
-        let kind = if certain { "failed" } else { "unknown" };
-        return notice(speech, kind, &content, thread_id, None, None, None).map(Some);
-    }
-    if is("needs_you") {
-        let kind = get("category");
-        let minutes = get("minutes");
-        let content =
-            notify::needs_you_content(speech, &thread_id, &kind, identity, &minutes, sound)?;
-        let chip = notify::needs_you_label(speech, &kind)?;
-        let line = Value::from(notify::needs_you_message(speech, &kind, &minutes)?);
-        return notice(
-            speech,
-            "needs_you",
-            &content,
-            thread_id,
-            Some(chip),
-            Some("attention"),
-            Some(line),
-        )
-        .map(Some);
-    }
-    if is("after_sleep") {
-        let content = notify::after_sleep_content(speech, &get("slept"), &get("count"))?;
-        return notice(
-            speech,
-            "after_sleep",
-            &content,
-            Value::Null,
-            None,
-            None,
-            None,
-        )
-        .map(Some);
-    }
-    if is("memory_warning") || is("memory_stopped") {
-        let content = notify::memory_content(speech, event, &get("used"), &get("limit"))?;
-        return notice(speech, event_text, &content, Value::Null, None, None, None).map(Some);
-    }
-    if is("near_limit") {
-        let said = get("kind");
-        let kind = match notify::near_limit_kind(&said) {
-            Some(kind) => format!("near_limit_{kind}"),
-            None => "near_limit".to_owned(),
-        };
-        let content = notify::near_limit_content(
-            speech,
-            &get("minutes"),
-            &get("percent"),
-            &get("reset_at"),
-            &said,
-        )?;
-        return notice(speech, &kind, &content, Value::Null, None, None, None).map(Some);
-    }
-    if is("update_offered") {
-        let prerelease = Value::Bool(matches!(get("prerelease"), Value::Bool(true)));
-        return match notify::update_offered_content(speech, &get("version"), &prerelease)? {
-            None => Ok(None),
-            Some(content) => notice(
+        Event::Objection(until) => {
+            let category = category();
+            let content = notify::objection_content(
                 speech,
-                "update_offered",
+                thread,
+                get("interruption_id"),
+                until,
+                category,
+                identity,
+            )?;
+            let chip = chip_of(speech, category)?;
+            let line = Value::from(notify::objection_message(speech, until)?);
+            notice(
+                speech,
+                "interruption",
                 &content,
-                Value::Null,
-                None,
-                None,
-                None,
-            )
-            .map(Some),
-        };
-    }
-    if is("restart_gave_up") {
-        let content = notify::restart_gave_up_content(speech)?;
-        return notice(
-            speech,
-            "restart_gave_up",
-            &content,
-            Value::Null,
-            None,
-            None,
-            None,
-        )
-        .map(Some);
-    }
-    if is("account_changed") || is("accounts_exhausted") {
-        let content = account_changed_content(speech, &get("count"), event_text, &get("why"))?;
-        return notice(speech, event_text, &content, Value::Null, None, None, None).map(Some);
-    }
-    if is("unknown_label") || is("all_wait") {
-        let content = if is("all_wait") {
-            crate::all_wait::content(speech, detail)?
-        } else {
-            notify::unknown_label_content(speech, detail)?
-        };
-        return notice(speech, event_text, &content, Value::Null, None, None, None).map(Some);
-    }
-    if is("python_returned") {
-        let content = match pyval::get(detail, "content")? {
-            Value::Null if !matches!(detail, Value::Object(map) if map.contains_key("content")) => {
-                return Err("KeyError");
-            }
-            Value::Object(map) => map.clone(),
-            _ => return Err("AttributeError"),
-        };
-        return notice(
-            speech,
-            "python_returned",
-            &content,
-            Value::Null,
-            None,
-            None,
-            None,
-        )
-        .map(Some);
-    }
-    if POWER_STATUS.iter().any(|(name, _)| is(name)) {
-        let content = notify::power_content(speech, event, detail)?;
-        return notice(speech, event_text, &content, Value::Null, None, None, None).map(Some);
-    }
-    if is("stopped") {
-        let reason = get("reason");
-        if notify::is_not_resumed(&reason)? {
-            let category = py::or(&get("category"), &usage).clone();
+                thread.clone(),
+                Some(chip),
+                Some("waiting"),
+                Some(line),
+            )?
+        }
+        Event::Starting(changed) => task(
+            "starting",
+            notify::starting_content(speech, thread, identity, changed)?,
+        )?,
+        Event::Result(Outcome::Started) => task(
+            "resumed",
+            notify::resumed_content(speech, thread, identity)?,
+        )?,
+        Event::Result(outcome) => {
+            let certain = matches!(outcome, Outcome::Failed);
+            task(
+                if certain { "failed" } else { "unknown" },
+                notify::attempt_failed_content(speech, thread, identity, certain)?,
+            )?
+        }
+        Event::NeedsYou(minutes) => {
+            let kind = get("category");
             let content =
-                notify::not_resumed_content(speech, &thread_id, identity, &reason, &category)?;
-            let chip = chip_of(speech, &category)?;
-            let line = Value::from(notify::not_resumed_message(speech, &reason)?);
-            return notice(
+                notify::needs_you_content(speech, thread, kind, identity, minutes, sound)?;
+            let chip = notify::needs_you_label(speech, kind)?;
+            let line = Value::from(notify::needs_you_message(speech, kind, minutes)?);
+            notice(
                 speech,
-                "stopped",
+                "needs_you",
                 &content,
-                thread_id,
+                thread.clone(),
                 Some(chip),
                 Some("attention"),
                 Some(line),
-            )
-            .map(Some);
+            )?
         }
-        let reason = if pyval::is(&state, "no_progress_exhausted") {
-            Value::from("no_progress")
-        } else if pyval::is(&reason, "chain_time_cap") {
-            Value::from("time")
-        } else if pyval::is(&state, "retry_budget_exhausted") {
-            Value::from("attempts")
-        } else {
-            Value::Null
-        };
-        let content = notify::stopped_content(speech, &thread_id, identity, &reason)?;
-        return notice(speech, "stopped", &content, thread_id, None, None, None).map(Some);
-    }
-    Ok(None)
+        Event::AfterSleep(slept, count) => plain(
+            event_text,
+            notify::after_sleep_content(speech, slept, count)?,
+        )?,
+        Event::Memory(used, limit) => plain(
+            event_text,
+            notify::memory_content(speech, event, used, limit)?,
+        )?,
+        Event::Limit {
+            kind,
+            minutes,
+            percent,
+            reset,
+        } => {
+            let name = LimitWords::read(kind).map_or("near_limit", |words| words.name);
+            plain(
+                name,
+                notify::near_limit_content(speech, minutes, percent, reset, kind)?,
+            )?
+        }
+        Event::Update(version, prerelease) => {
+            let Some(content) =
+                notify::update_offered_content(speech, version, &Value::Bool(prerelease))?
+            else {
+                return Ok(None);
+            };
+            plain(event_text, content)?
+        }
+        Event::Restart => plain(event_text, notify::restart_gave_up_content(speech)?)?,
+        Event::Account(count, why) => plain(
+            event_text,
+            account_changed_content(speech, count, event_text, why)?,
+        )?,
+        Event::UnknownLabel => plain(event_text, notify::unknown_label_content(speech, detail)?)?,
+        Event::AllWait => plain(event_text, crate::all_wait::content(speech, detail)?)?,
+        Event::Stored(content) => {
+            notice(speech, event_text, content, Value::Null, None, None, None)?
+        }
+        Event::Power => plain(event_text, notify::power_content(speech, event, detail)?)?,
+        Event::Stopped { reason, .. } if notify::is_not_resumed(reason)? => {
+            let category = category();
+            let content = notify::not_resumed_content(speech, thread, identity, reason, category)?;
+            let chip = chip_of(speech, category)?;
+            let line = Value::from(notify::not_resumed_message(speech, reason)?);
+            notice(
+                speech,
+                "stopped",
+                &content,
+                thread.clone(),
+                Some(chip),
+                Some("attention"),
+                Some(line),
+            )?
+        }
+        Event::Stopped { reason, state } => {
+            let reason = match state {
+                Some("no_progress_exhausted") => Value::from("no_progress"),
+                _ if pyval::is(reason, "chain_time_cap") => Value::from("time"),
+                Some("retry_budget_exhausted") => Value::from("attempts"),
+                _ => Value::Null,
+            };
+            task(
+                "stopped",
+                notify::stopped_content(speech, thread, identity, &reason)?,
+            )?
+        }
+    };
+    Ok(Some(built))
 }
 
 /// `build_demo(now)`: an interruption's card from the made-up task, its title saying Demo and every button inert.
@@ -581,7 +513,7 @@ pub fn build_demo(speech: &Speech, now: &Value) -> Py<Notice> {
         &Value::Array(Vec::new()),
     )?
     .ok_or("TypeError")?;
-    let title = speech.text("demo.card_title", &[("title", str_of(&built.title))])?;
+    let title = speech.text("demo.card_title", &[("title", display_value(&built.title))])?;
     let actions = built
         .actions
         .iter()
@@ -600,7 +532,7 @@ pub fn build_demo(speech: &Speech, now: &Value) -> Py<Notice> {
 }
 
 /// What Windows says now, as `deliver` reads it: `dict((probe or _presence)() or {})`, `{}` where it raised.
-fn presence_answers(probe: &dyn Fn() -> Result<Value, Raised>) -> Map {
+fn presence_answers(probe: &dyn Fn() -> Result<Value, SurfaceError>) -> Map {
     match caught(probe) {
         Ok(value) => py::dict(py::or(&value, &Value::Object(Map::new()))).unwrap_or_default(),
         Err(_) => Map::new(),
@@ -613,7 +545,7 @@ pub fn show_demo(
     found: &Notice,
     inbox: Option<&Inbox<Notice>>,
     setting: &Value,
-    probe: &dyn Fn() -> Result<Value, Raised>,
+    probe: &dyn Fn() -> Result<Value, SurfaceError>,
 ) -> bool {
     let Some(inbox) =
         inbox.filter(|inbox| matches!(setting, Value::Bool(true)) && inbox.attached())
@@ -635,6 +567,9 @@ pub fn build_power_stopped(speech: &Speech, stay: &Value) -> Py<Notice> {
 }
 
 mod cancellation;
+pub(crate) mod count;
+pub(crate) mod fields;
+pub(crate) mod link;
 pub use cancellation::{build_cancelled, receipt as cancel_receipt, requested as cancel_requested};
 
 /// `with_open_codex(notice, on)` (v0.6.18, an edition's): a click that opens Codex at its conversation.
@@ -670,17 +605,12 @@ pub fn with_open_codex(found: &Notice, on: bool) -> Py<Notice> {
 pub fn told(
     found: &Notice,
     detail: &Value,
-    opened: Option<&dyn Fn() -> Result<Value, Raised>>,
+    opened: Option<&dyn Fn() -> Result<Value, SurfaceError>>,
     at: Value,
 ) -> Py<Value> {
-    let empty = Value::Object(Map::new());
-    let detail = match detail {
-        Value::Object(_) => detail,
-        _ => &empty,
-    };
-    let get = |name: &str| pyval::get(detail, name).cloned().unwrap_or(Value::Null);
+    let get = |name: &str| pyval::get(detail, name).unwrap_or(&car_machine::json::NULL);
     let category = match get("category") {
-        value if pyval::truthy(&value) => value,
+        value if pyval::truthy(value) => value.clone(),
         _ if found.kind == "interruption" => Value::from("usage_limit"),
         _ => Value::Null,
     };
@@ -688,9 +618,9 @@ pub fn told(
     let thread = get("thread_id");
     let mut index = Value::Null;
     if let Some(opened) = opened
-        && (pyval::truthy(&key) || pyval::truthy(&thread))
+        && (pyval::truthy(key) || pyval::truthy(thread))
     {
-        index = place_of(opened, &key, &thread).unwrap_or(Value::Null);
+        index = place_of(opened, key, thread).unwrap_or(Value::Null);
     }
     pyval::hashable(&category)?;
     let kept = if pyval::text(&category).is_some_and(|word| CATEGORIES.contains(&word)) {
@@ -707,7 +637,7 @@ pub fn told(
 }
 
 fn place_of(
-    opened: &dyn Fn() -> Result<Value, Raised>,
+    opened: &dyn Fn() -> Result<Value, SurfaceError>,
     key: &Value,
     thread: &Value,
 ) -> Option<Value> {
@@ -744,7 +674,7 @@ pub fn deliver(
     found: &Notice,
     inbox: Option<&Inbox<Notice>>,
     setting: &Value,
-    probe: &dyn Fn() -> Result<Value, Raised>,
+    probe: &dyn Fn() -> Result<Value, SurfaceError>,
     show: Show,
 ) -> Py<(&'static str, bool)> {
     let mut allowed = false;
@@ -775,9 +705,9 @@ pub fn complete(found: &Notice, card_shown: &Value, show: Show) -> Py<bool> {
 
 // ------------------------------------------------------------------------- the buttons
 /// A callback of the host's given a text: an answer, or the exception it raised.
-pub type TextCall<'a, R> = &'a dyn Fn(&str) -> Result<R, Raised>;
+pub type TextCall<'a, R> = &'a dyn Fn(&str) -> Result<R, SurfaceError>;
 /// The callback a notice is announced through.
-pub type Announce<'a> = &'a dyn Fn(Notice) -> Result<(), Raised>;
+pub type Announce<'a> = &'a dyn Fn(Notice) -> Result<(), SurfaceError>;
 
 /// What `activate` may call, each None where the host has no such thing.
 pub struct Activation<'a> {
@@ -803,10 +733,10 @@ fn identifier(code: &str) -> bool {
 
 /// A refusal's code, as a log line may name it: the code where it is an identifier, else "unrecognised code";
 /// None where the exception carries no code (a text, not empty).
-fn refusal(raised: &Raised) -> Option<String> {
+fn refusal(raised: &SurfaceError) -> Option<String> {
     match &raised.code {
         Value::Str(code) if !code.is_empty() => {
-            let code = py::text_of(code);
+            let code = crate::popup::words::display_text(code);
             Some(if identifier(&code) {
                 code
             } else {
@@ -933,7 +863,7 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
     if matches!(changed, Value::Bool(false)) {
         say(&format!(
             "thread {}: a notification card's cancel changed nothing; it had already finished",
-            str_of(&thread_id)
+            display_value(&thread_id)
         ));
         return Ok("already_finished".into());
     }
@@ -945,7 +875,7 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
     };
     say(&format!(
         "thread {}: {outcome} from a notification card",
-        str_of(&thread_id)
+        display_value(&thread_id)
     ));
     if let Some(announce) = with.announce
         && pyval::truthy(&thread_id)
@@ -1021,9 +951,9 @@ pub fn account_changed_content(
             None,
         ));
     }
-    let waiting = match py::Whole::of(count) {
+    let waiting = match count::Whole::of(count) {
         Ok(whole) if whole.is_positive() => whole,
-        _ => py::Whole::from_i64(1),
+        _ => count::Whole::from_i64(1),
     };
     Ok(notify::content(
         speech.message("toast_account_changed")?,

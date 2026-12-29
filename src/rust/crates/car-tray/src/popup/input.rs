@@ -202,14 +202,44 @@ pub(super) fn fields(parts: &[Value]) -> Option<Call> {
 #[derive(Default)]
 pub(super) struct Model {
     pub field: Option<PopupField>,
-    busy: Vec<(Busy, Option<u64>)>,
-    revision: u64,
+    busy: Vec<(Busy, Option<Revision>)>,
+    revision: Revision,
 }
-fn revision(v: &Value) -> Option<u64> {
-    if let Value::Int(n) = get(v, "revision") {
-        n.as_i64().and_then(|i| i.try_into().ok())
-    } else {
-        None
+
+#[derive(Clone, Copy, Default, Eq, PartialEq, Ord, PartialOrd)]
+struct Revision(u64);
+
+#[test]
+fn rejected_snapshots_leave_the_entire_last_reply_and_revision_intact() {
+    let read = |text: &str| car_machine::json::from_str(text).unwrap();
+    let mut model = Model::default();
+    let original = read(
+        r#"{"view":{"title":"A","future":12},"menus":[["row",[]]],"read":true,"attention":false}"#,
+    );
+    let mut initial = original.clone();
+    set(&mut initial, "revision", 7);
+    assert!(model.snapshot(&initial));
+    assert!(!model.snapshot(&read(r#"{"revision":9,"view":false}"#)));
+    let mut stale = read(r#"{"view":null,"menus":[],"read":true,"attention":true}"#);
+    set(&mut stale, "revision", 6);
+    assert!(!model.snapshot(&stale));
+    assert_eq!(model.field.take().unwrap().into_value(), original);
+    set(&mut stale, "revision", 7);
+    assert!(model.snapshot(&stale));
+    for odd in ["null", "-1", "1.5", "true", "[]", "9223372036854775808"] {
+        let mut reply = original.clone();
+        set(&mut reply, "revision", read(odd));
+        assert!(model.snapshot(&reply));
+        assert_eq!(model.field.take().unwrap().into_value(), original);
+    }
+}
+
+impl Revision {
+    fn read(v: &Value) -> Option<Self> {
+        let Value::Int(n) = get(v, "revision") else {
+            return None;
+        };
+        Some(Self(n.as_i64()?.try_into().ok()?))
     }
 }
 impl Model {
@@ -245,15 +275,14 @@ impl Model {
         true
     }
     pub fn snapshot(&mut self, v: &Value) -> bool {
+        let revision = Revision::read(v).unwrap_or(self.revision);
+        if revision < self.revision {
+            return false;
+        }
         let Some(field) = PopupField::read(v.clone()) else {
             return false;
         };
-        if let Some(n) = revision(v) {
-            if n < self.revision {
-                return false;
-            }
-            self.revision = n;
-        }
+        self.revision = revision;
         self.busy
             .retain(|(_, answered)| answered.is_none_or(|n| n > self.revision));
         self.field = Some(field);
@@ -273,16 +302,16 @@ impl Model {
         if let Some(k) = key
             && let Some((_, answered)) = self.busy.iter_mut().find(|(b, _)| *b == k)
         {
-            *answered = Some(revision(reply).unwrap_or(0));
+            *answered = Some(Revision::read(reply).unwrap_or_default());
             self.busy
-                .retain(|(_, r)| r.is_none_or(|n| n == 0 || n > self.revision));
+                .retain(|(_, r)| r.is_none_or(|n| n == Revision::default() || n > self.revision));
         }
         if flag(reply, "ok") {
             None
         } else {
             let e = get(reply, "error");
             let reason = if e == &Value::Null {
-                "RuntimeError".into()
+                car_machine::lax::FaultKind::Runtime.class().into()
             } else {
                 car_machine::pytext::py_str(e)
             };

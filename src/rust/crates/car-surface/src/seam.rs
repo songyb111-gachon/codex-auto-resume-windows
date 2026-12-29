@@ -15,39 +15,69 @@ use car_machine::pyval::Py;
 use car_platform::spawn::{Spawn, SpawnError, SystemStarter};
 pub use car_platform::toast::ToastSink;
 
-/// An exception a seam's call raised, as the reference reads one: its class's name and its `code` attribute (a
-/// control layer's refusal carries one), `Value::Null` where it has none.
+use car_machine::lax::FaultKind;
+
+/// Keep unrecognized external classes verbatim. Common failures need no allocation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Raised {
-    pub class: String,
-    pub code: Value,
+pub enum FailureClass {
+    Known(FaultKind),
+    External(String),
+}
+impl FailureClass {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Known(kind) => kind.class(),
+            Self::External(name) => name,
+        }
+    }
+}
+impl std::ops::Deref for FailureClass {
+    type Target = str;
+    fn deref(&self) -> &str {
+        self.as_str()
+    }
+}
+impl std::fmt::Display for FailureClass {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
-impl Raised {
+/// A control refusal can carry a code of any stored kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SurfaceError {
+    pub class: FailureClass,
+    pub code: Value,
+}
+pub use SurfaceError as Raised;
+
+impl SurfaceError {
     pub fn new(class: &str) -> Self {
+        Self::coded(class, Value::Null)
+    }
+    pub fn coded(class: &str, code: Value) -> Self {
+        let class = match FaultKind::from_class(class) {
+            Some(kind) => FailureClass::Known(kind),
+            None => FailureClass::External(class.into()),
+        };
+        Self { class, code }
+    }
+}
+impl From<FaultKind> for SurfaceError {
+    fn from(kind: FaultKind) -> Self {
         Self {
-            class: class.to_owned(),
+            class: FailureClass::Known(kind),
             code: Value::Null,
         }
     }
-
-    pub fn coded(class: &str, code: Value) -> Self {
-        Self {
-            class: class.to_owned(),
-            code,
-        }
-    }
 }
-
-/// `try: body() except Exception` for a panic as well as an `Err` (D15, review8 S2): where the reference's surfaces
-/// catch every exception a seam raised (`perform`, `activate`, `deliver`'s probe, `told`'s store), a panic is the
-/// exception the port's seams cannot carry in a `Result`, so it answers as one. The class is the payload's where it
-/// is a [`Raised`] or a text of the form `ClassName: ...` (a Python exception's name ending in `Error` or
-/// `Exception`), else `Exception`: car-machine's one catcher (`caught::class_of`), shared since Integration 7.
-pub fn caught<T>(body: impl FnOnce() -> Result<T, Raised>) -> Result<T, Raised> {
-    car_machine::caught::caught(body, |payload| match payload.downcast_ref::<Raised>() {
-        Some(raised) => raised.clone(),
-        None => Raised::new(&car_machine::caught::class_of(&*payload)),
+/// Keep a refusal carried by a panic, including its code.
+pub fn caught<T>(body: impl FnOnce() -> Result<T, SurfaceError>) -> Result<T, SurfaceError> {
+    car_machine::caught::caught(body, |payload| {
+        match payload.downcast_ref::<SurfaceError>() {
+            Some(raised) => raised.clone(),
+            None => SurfaceError::new(&car_machine::caught::class_of(&*payload)),
+        }
     })
 }
 
@@ -102,7 +132,7 @@ impl Launch for SystemLaunch {
 /// The class of the exception `subprocess.Popen` raises for what car-platform's starter answered.
 pub fn launch_error(error: &SpawnError) -> &'static str {
     match error {
-        SpawnError::Os(_) => "OSError",
+        SpawnError::Os(_) => FaultKind::Io.class(),
         SpawnError::Timeout => "TimeoutExpired",
     }
 }
@@ -111,49 +141,58 @@ pub fn launch_error(error: &SpawnError) -> &'static str {
 /// What a card's button asks the control layer (`notifier.activate`): car-control's `Control`.
 pub trait CardControl {
     /// `control.cancel_interruption(interruption_id, actor="toast")`.
-    fn cancel_interruption(&self, interruption_id: &str, actor: &str) -> Result<Value, Raised>;
+    fn cancel_interruption(
+        &self,
+        interruption_id: &str,
+        actor: &str,
+    ) -> Result<Value, SurfaceError>;
     /// `control.stop_power_countdown(nonce, actor="toast")`.
-    fn stop_power_countdown(&self, nonce: &str, actor: &str) -> Result<Value, Raised>;
+    fn stop_power_countdown(&self, nonce: &str, actor: &str) -> Result<Value, SurfaceError>;
 }
 
 /// The control calls the popup may make (`model.CONTROL_CALLS`): car-control's `Control`, in process.
 pub trait PopupControl {
-    fn list_pending(&self, source: Option<&Value>) -> Result<Value, Raised>;
-    fn get_status(&self) -> Result<Value, Raised>;
-    fn set_enabled(&self, enabled: bool) -> Result<Value, Raised>;
+    fn list_pending(&self, source: Option<&Value>) -> Result<Value, SurfaceError>;
+    fn get_status(&self) -> Result<Value, SurfaceError>;
+    fn set_enabled(&self, enabled: bool) -> Result<Value, SurfaceError>;
     fn set_interruption_recovery(
         &self,
         interruption_id: &Value,
         thread_id: &Value,
         enabled: bool,
-    ) -> Result<Value, Raised>;
+    ) -> Result<Value, SurfaceError>;
     fn postpone(
         &self,
         interruption_id: &Value,
         thread_id: &Value,
         preset: &Value,
-    ) -> Result<Value, Raised>;
-    fn unpostpone(&self, interruption_id: &Value, thread_id: &Value) -> Result<Value, Raised>;
-    fn release_hold(&self, interruption_id: &Value, thread_id: &Value) -> Result<Value, Raised>;
+    ) -> Result<Value, SurfaceError>;
+    fn unpostpone(&self, interruption_id: &Value, thread_id: &Value)
+    -> Result<Value, SurfaceError>;
+    fn release_hold(
+        &self,
+        interruption_id: &Value,
+        thread_id: &Value,
+    ) -> Result<Value, SurfaceError>;
     fn set_thread_tier(
         &self,
         thread_id: &Value,
         tier: &Value,
         interruption_id: &Value,
-    ) -> Result<Value, Raised>;
+    ) -> Result<Value, SurfaceError>;
     fn set_project_rule(
         &self,
         interruption_id: &Value,
         thread_id: &Value,
         always: bool,
         source: Option<&Value>,
-    ) -> Result<Value, Raised>;
+    ) -> Result<Value, SurfaceError>;
     fn set_once_words(
         &self,
         interruption_id: &Value,
         thread_id: &Value,
         words: &Value,
-    ) -> Result<Value, Raised>;
+    ) -> Result<Value, SurfaceError>;
 }
 
 /// The store the icon's snapshot is read from (`tray.snapshot_from`): car-store's `Store`.
@@ -170,18 +209,18 @@ pub trait StoredSettings {
     /// Whether the control layer has `get_settings` (`getattr(control, "get_settings", None) is not None`).
     fn has_get_settings(&self) -> bool;
     /// `control.get_settings()`, called only where it has one.
-    fn get_settings(&self) -> Result<Value, Raised>;
+    fn get_settings(&self) -> Result<Value, SurfaceError>;
     /// `control.settings_path()`, None where it has no such call.
-    fn settings_path(&self) -> Option<Result<Value, Raised>>;
+    fn settings_path(&self) -> Option<Result<Value, SurfaceError>>;
     /// `os.stat(path)`: (st_mtime_ns, st_size), or Err for an OSError.
-    fn stat(&self, path: &Value) -> Result<(i128, u64), Raised>;
+    fn stat(&self, path: &Value) -> Result<(i128, u64), SurfaceError>;
 }
 
 /// What the icon does with what it read (`StoredMixin`'s other half): the C# host's popup and menu take the words,
 /// the theme and Reduce motion; the watcher's log takes the line.
 pub trait TraySurface {
     /// `tray_popup.adopt_settings(values)`.
-    fn adopt_settings(&self, values: &Map) -> Result<(), Raised>;
+    fn adopt_settings(&self, values: &Map) -> Result<(), SurfaceError>;
     /// `self.strings`.
     fn strings(&self) -> Map;
     /// `self.set_strings(strings)`.

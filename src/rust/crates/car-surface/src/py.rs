@@ -1,94 +1,12 @@
-//! What the surfaces' Python does with a value of any type, where car-machine's `pyval` and `pytext` stop: `str()` of a
-//! list or a dict, `list()` and `dict()` of anything, `in`, unpacking a pair, `int()` without a bound, and `sorted`.
-//!
-//! Every function answers what the reference answers, the error being the name of the exception class it raises.
+//! Conversions still required by callers that read stored or externally supplied cells.
+use car_machine::lax::FaultKind;
 
-use std::cmp::Ordering;
-
-use car_machine::json::{Int, Map, Str, Value};
-use car_machine::pytext::{self, float_repr};
+use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 
-/// A Python `str` as Rust text: a lone surrogate (which no caller of the surfaces hands over) as U+FFFD.
-pub fn text_of(text: &Str) -> String {
-    String::from_utf8_lossy(text.as_bytes()).into_owned()
-}
-
-/// `str(value)`.
-pub fn str_of(value: &Value) -> String {
-    match value {
-        Value::Str(text) => text_of(text),
-        Value::Array(_) | Value::Object(_) => repr(value),
-        other => pytext::py_str(other),
-    }
-}
-
-/// `repr(value)` of what a JSON document holds (a dict and a list as Python writes them).
-pub fn repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::Int(int) => int.to_string(),
-        Value::Float(x) => float_repr(*x),
-        Value::Str(text) => repr_str(text),
-        Value::Array(items) => {
-            let parts: Vec<String> = items.iter().map(repr).collect();
-            format!("[{}]", parts.join(", "))
-        }
-        Value::Object(map) => {
-            let parts: Vec<String> = map
-                .iter()
-                .map(|(key, item)| format!("{}: {}", repr_str(key), repr(item)))
-                .collect();
-            format!("{{{}}}", parts.join(", "))
-        }
-    }
-}
-
-/// Whether `str.isprintable()` is false of a code point, for the ones repr escapes. ASCII and the C1 controls, the
-/// separators and the format characters a text is likely to hold are exact; the rest of Unicode is taken as printable
-/// (recorded in AUDIT-v0628: only a list or a dict given where an id belongs is ever written this way).
-fn unprintable(point: u32) -> bool {
-    matches!(point,
-        0..=0x1F | 0x7F..=0xA0 | 0xAD | 0x600..=0x605 | 0x61C | 0x6DD | 0x70F | 0x180E | 0x1680
-        | 0x2000..=0x200F | 0x2028..=0x202F | 0x205F..=0x2064 | 0x2066..=0x206F | 0x3000 | 0xD800..=0xDFFF
-        | 0xE000..=0xF8FF | 0xFEFF | 0xFFF9..=0xFFFB | 0xFFFE | 0xFFFF | 0xF0000..)
-}
-
-fn repr_str(text: &Str) -> String {
-    let points: Vec<u32> = text.code_points().collect();
-    let has_single = points.contains(&u32::from(b'\''));
-    let has_double = points.contains(&u32::from(b'"'));
-    let quote = if has_single && !has_double { '"' } else { '\'' };
-    let mut out = String::new();
-    out.push(quote);
-    for point in points {
-        match point {
-            0x5C => out.push_str("\\\\"),
-            0x09 => out.push_str("\\t"),
-            0x0A => out.push_str("\\n"),
-            0x0D => out.push_str("\\r"),
-            _ if point == u32::from(quote) => {
-                out.push('\\');
-                out.push(quote);
-            }
-            _ if point == 0x20 => out.push(' '),
-            _ if unprintable(point) => {
-                if point < 0x100 {
-                    out.push_str(&format!("\\x{point:02x}"));
-                } else if point < 0x10000 {
-                    out.push_str(&format!("\\u{point:04x}"));
-                } else {
-                    out.push_str(&format!("\\U{point:08x}"));
-                }
-            }
-            _ => out.push(char::from_u32(point).unwrap_or('\u{fffd}')),
-        }
-    }
-    out.push(quote);
-    out
-}
+pub use crate::popup::words::{
+    display_text as text_of, display_value as str_of, quoted_value as repr,
+};
 
 /// `iter(value)` as a list: a list's items, a text's characters, a dict's keys; anything else is not iterable.
 pub fn items(value: &Value) -> Py<Vec<Value>> {
@@ -99,20 +17,17 @@ pub fn items(value: &Value) -> Py<Vec<Value>> {
             .map(|point| Value::Str(Str::from_code_points([point]).unwrap_or_default()))
             .collect()),
         Value::Object(map) => Ok(map.keys().map(|key| Value::Str(key.clone())).collect()),
-        _ => Err("TypeError"),
+        _ => Err(FaultKind::WrongKind.class()),
     }
 }
 
 /// `a, b = value`: the two items of anything iterable of exactly two.
 pub fn pair(value: &Value) -> Py<(Value, Value)> {
-    let found = items(value)?;
-    if found.len() != 2 {
-        return Err("ValueError");
-    }
-    let mut each = found.into_iter();
-    let first = each.next().unwrap_or(Value::Null);
-    let second = each.next().unwrap_or(Value::Null);
-    Ok((first, second))
+    let pair: [Value; 2] = items(value)?
+        .try_into()
+        .map_err(|_| FaultKind::InvalidValue.class())?;
+    let [left, right] = pair;
+    Ok((left, right))
 }
 
 /// `dict(value)`: a dict as it is, or a dict of the pairs an iterable gives.
@@ -122,21 +37,18 @@ pub fn dict(value: &Value) -> Py<Map> {
         Value::Array(_) | Value::Str(_) => {
             let mut made = Map::new();
             for entry in items(value)? {
-                let parts = items(&entry)?;
-                if parts.len() != 2 {
-                    return Err("ValueError");
-                }
-                let key = match &parts[0] {
+                let (name, cell) = pair(&entry)?;
+                let key = match &name {
                     Value::Str(key) => key.clone(),
-                    Value::Array(_) | Value::Object(_) => return Err("TypeError"),
+                    Value::Array(_) | Value::Object(_) => return Err(FaultKind::WrongKind.class()),
                     // A dict of a JSON document is keyed by texts; a key of another kind is not one this port keeps.
                     other => Str::from(str_of(other)),
                 };
-                made.insert(key, parts[1].clone());
+                made.insert(key, cell);
             }
             Ok(made)
         }
-        _ => Err("TypeError"),
+        _ => Err(FaultKind::WrongKind.class()),
     }
 }
 
@@ -146,7 +58,7 @@ pub fn contains(container: &Value, needle: &str) -> Py<bool> {
         Value::Str(text) => Ok(text_of(text).contains(needle)),
         Value::Array(found) => Ok(found.iter().any(|item| pyval::is(item, needle))),
         Value::Object(map) => Ok(map.contains_key(needle)),
-        _ => Err("TypeError"),
+        _ => Err(FaultKind::WrongKind.class()),
     }
 }
 
@@ -183,144 +95,13 @@ pub fn eq_text(value: &Value, text: &str) -> bool {
 /// `dict.get(key)` of a dict that must be one: `{}` stands in for a falsy value (`value or {}`), and anything else
 /// truthy has no `.get`.
 pub fn get_or_empty<'a>(value: &'a Value, key: &str) -> Py<&'a Value> {
-    static NULL: Value = Value::Null;
     if !pyval::truthy(value) {
-        return Ok(&NULL);
+        return Ok(&car_machine::json::NULL);
     }
     pyval::get(value, key)
 }
 
-// ------------------------------------------------------------------- int() without a bound
-/// A Python int, as its sign and its decimal digits (no leading zeros; "0" for zero).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Whole {
-    pub negative: bool,
-    pub digits: String,
-}
-
-impl Whole {
-    pub fn from_i64(value: i64) -> Whole {
-        Whole {
-            negative: value < 0,
-            digits: value.unsigned_abs().to_string(),
-        }
-    }
-
-    fn of_text(text: String) -> Whole {
-        let (negative, digits) = match text.strip_prefix('-') {
-            Some(rest) => (true, rest.to_owned()),
-            None => (false, text),
-        };
-        let digits = digits.trim_start_matches('0');
-        if digits.is_empty() {
-            Whole {
-                negative: false,
-                digits: "0".into(),
-            }
-        } else {
-            Whole {
-                negative,
-                digits: digits.into(),
-            }
-        }
-    }
-
-    /// `int(value)`: a bool or an int as it is, a float truncated toward zero (NaN a ValueError, an infinity an
-    /// OverflowError), a text as `int(text)` reads one; anything else a TypeError.
-    pub fn of(value: &Value) -> Py<Whole> {
-        match value {
-            Value::Bool(on) => Ok(Whole::from_i64(i64::from(*on))),
-            Value::Int(int) => Ok(Whole::of_text(int.to_string())),
-            Value::Float(x) => {
-                if x.is_nan() {
-                    return Err("ValueError");
-                }
-                if x.is_infinite() {
-                    return Err("OverflowError");
-                }
-                let text = format!("{:.0}", x.trunc().abs());
-                let mut whole = Whole::of_text(text);
-                whole.negative = whole.digits != "0" && *x < 0.0;
-                Ok(whole)
-            }
-            Value::Str(text) => {
-                let text = text.as_str().ok_or("ValueError")?;
-                pytext::parse_int(text, 10).ok_or("ValueError")?;
-                let digits: String = text
-                    .chars()
-                    .filter_map(|c| pytext::decimal_value(c).and_then(|d| char::from_digit(d, 10)))
-                    .collect();
-                if digits.len() > 4300 {
-                    return Err("ValueError");
-                }
-                let mut whole = Whole::of_text(digits);
-                whole.negative = whole.digits != "0" && pytext::strip(text).starts_with('-');
-                Ok(whole)
-            }
-            _ => Err("TypeError"),
-        }
-    }
-
-    pub fn is_zero(&self) -> bool {
-        self.digits == "0"
-    }
-
-    pub fn is_positive(&self) -> bool {
-        !self.negative && !self.is_zero()
-    }
-
-    pub fn small(&self) -> Option<i64> {
-        let magnitude: i64 = self.digits.parse().ok()?;
-        Some(if self.negative { -magnitude } else { magnitude })
-    }
-
-    /// `divmod(self, by)` of a non-negative int by a small positive one.
-    pub fn divmod(&self, by: u64) -> (Whole, u64) {
-        let mut quotient = String::with_capacity(self.digits.len());
-        let mut rest: u128 = 0;
-        for digit in self.digits.bytes() {
-            rest = rest * 10 + u128::from(digit - b'0');
-            let place = rest / u128::from(by);
-            rest %= u128::from(by);
-            if !(quotient.is_empty() && place == 0) {
-                quotient.push(char::from(b'0' + place as u8));
-            }
-        }
-        if quotient.is_empty() {
-            quotient.push('0');
-        }
-        (
-            Whole {
-                negative: false,
-                digits: quotient,
-            },
-            rest as u64,
-        )
-    }
-
-    /// Ordering against a small int.
-    pub fn cmp_small(&self, other: i64) -> Ordering {
-        match self.small() {
-            Some(value) => value.cmp(&other),
-            None if self.negative => Ordering::Less,
-            None => Ordering::Greater,
-        }
-    }
-}
-
-impl std::fmt::Display for Whole {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.negative {
-            formatter.write_str("-")?;
-        }
-        formatter.write_str(&self.digits)
-    }
-}
-
-/// An int of a JSON document as a `Whole`.
-pub fn whole_of_int(int: &Int) -> Whole {
-    Whole::of_text(int.to_string())
-}
+pub use crate::notifier::count::{Whole, from_integer as whole_of_int};
 
 // ------------------------------------------------------------------------------- sorted
 /// `sorted(items, key=...)`: stable, comparing keys with `<` only, as CPython's sort does; a comparison that raises
@@ -355,7 +136,7 @@ pub fn tuple_less(a: &[Value], b: &[Value]) -> Py<bool> {
 
 /// `min(values)`: the first of the smallest.
 pub fn min_of<'a>(values: &[&'a Value]) -> Py<&'a Value> {
-    let mut best = *values.first().ok_or("ValueError")?;
+    let mut best = *values.first().ok_or(FaultKind::InvalidValue.class())?;
     for candidate in &values[1..] {
         if pyval::less(candidate, best)? {
             best = candidate;
