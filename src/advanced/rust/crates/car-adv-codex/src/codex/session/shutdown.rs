@@ -20,6 +20,7 @@ fn helper() {
     }
 }
 
+#[cfg(test)]
 fn helper_session(role: &str) -> Session {
     let mut env: Vec<_> = std::env::vars_os().collect();
     env.push((ROLE.into(), role.into()));
@@ -97,7 +98,10 @@ thread_local! {
 fn process_deadline() {
     use std::cell::Cell;
     let start = Instant::now();
-    let end = Deadline(start + Duration::from_millis(4000));
+    let end = Deadline {
+        start,
+        limit: Duration::from_millis(4000),
+    };
     for (exit, expected, waits) in [
         (3999999, Some(17), &[4000][..]),
         (4000000, Some(17), &[4000]),
@@ -125,7 +129,10 @@ fn process_deadline() {
 fn early_timer_and_exit_between_waits() {
     use std::cell::Cell;
     let start = Instant::now();
-    let end = Deadline(start + Duration::from_secs(4));
+    let end = Deadline {
+        start,
+        limit: Duration::from_secs(4),
+    };
     let clock = Cell::new(start);
     let mut steps = [
         (4000, 3_999_999, None),

@@ -250,6 +250,7 @@ fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::sync::mpsc::
         let mut bytes = Vec::new();
         // D15: a panic ends the reader with what it had read
         let _ = car_machine::caught::catch(|| stream.read_to_end(&mut bytes));
+        drop(stream);
         let _ = send.send(bytes);
     });
     bytes_read

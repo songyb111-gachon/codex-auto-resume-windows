@@ -180,17 +180,34 @@ fn read(
 
 /// One monotonic budget for a child and any pipes that must finish before it.
 #[derive(Clone, Copy)]
-pub struct Deadline(Instant);
+pub struct Deadline {
+    start: Instant,
+    limit: Duration,
+}
 
 impl Deadline {
     pub fn after(limit: Duration) -> Self {
-        Self(Instant::now() + limit)
+        Self {
+            start: Instant::now(),
+            limit,
+        }
+    }
+
+    pub fn seconds(seconds: f64) -> Self {
+        Self {
+            start: Instant::now(),
+            limit: Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::MAX),
+        }
+    }
+
+    fn remaining(self, now: Instant) -> Duration {
+        self.limit.saturating_sub(now.duration_since(self.start))
     }
 
     pub fn receive<T>(self, reader: &Receiver<T>) -> Result<T, RecvTimeoutError> {
         #[cfg(test)]
         shutdown::WAKES.set(shutdown::WAKES.get() + 1);
-        reader.recv_timeout(self.0.saturating_duration_since(Instant::now()))
+        reader.recv_timeout(self.remaining(Instant::now()))
     }
 
     pub fn wait(self, child: &mut Child) -> std::io::Result<Option<std::process::ExitStatus>> {
@@ -210,7 +227,7 @@ impl Deadline {
     ) -> std::io::Result<Option<T>> {
         loop {
             // The platform takes whole milliseconds and reserves the largest for infinity.
-            let left = self.0.saturating_duration_since(now());
+            let left = self.remaining(now());
             let millis = left
                 .as_nanos()
                 .div_ceil(1_000_000)
@@ -225,8 +242,7 @@ impl Deadline {
 }
 
 fn stop(process: &mut Child) {
-    let wait =
-        |child: &mut Child| Deadline::after(Duration::from_secs_f64(EXIT_SECONDS)).wait(child);
+    let wait = |child: &mut Child| Deadline::seconds(EXIT_SECONDS).wait(child);
     if !matches!(wait(process), Ok(Some(_))) {
         let _ = process.kill();
         let _ = wait(process);
@@ -481,7 +497,7 @@ impl Session {
         car_adv_machine::outside_the_gil(move || {
             stop(&mut process);
             if let Some(reader) = reader {
-                let _ = Deadline::after(Duration::from_secs_f64(JOIN_SECONDS)).receive(&reader);
+                let _ = Deadline::seconds(JOIN_SECONDS).receive(&reader);
             }
         });
         if let Some(mark) = self.own.take() {
