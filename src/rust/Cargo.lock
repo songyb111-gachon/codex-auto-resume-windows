@@ -64,6 +64,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-deploy"
+version = "0.0.0"
+dependencies = [
+ "car-machine",
+]
+
+[[package]]
 name = "car-engine"
 version = "0.0.0"
 dependencies = [
