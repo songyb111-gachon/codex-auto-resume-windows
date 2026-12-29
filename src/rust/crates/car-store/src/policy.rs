@@ -1,15 +1,17 @@
 //! The switches the state holds: recovery on or off, and per conversation; the tiers and holds of schema 4
 //! (store/policy.py).
 
+use car_machine::domain::session::SessionSettings;
 use car_machine::json::Str;
 use car_machine::json::Value;
+use car_machine::lax::Decode;
 use rusqlite::Connection;
 
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
 use crate::machine::vocab::{EXHAUSTED, HOLDS, TERMINAL, WAITING};
 use crate::machine::{has, hold_for_tier, ids};
-use crate::session::{Store, read_settings};
+use crate::session::{SettingsFacts, Store, read_session, read_settings};
 use crate::validate::{flag, now as check_now, uuid_text, validated_tier};
 use crate::value::{Row, execute, first, get, int, marks, string, text_of, tuples, words};
 
@@ -39,6 +41,62 @@ fn thread_tier(connection: &Connection, thread_id: &str) -> Result<Value> {
     }
 }
 
+/// A session switch at a row boundary, before the caller chooses its reading rule.
+#[derive(Clone, Copy, Debug)]
+pub enum SessionSwitch {
+    Enabled,
+    ObserveOnly,
+}
+
+impl SessionSwitch {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Enabled => "enabled",
+            Self::ObserveOnly => "observe_only",
+        }
+    }
+
+    /// Permission gates require a boolean, even if another cell compares equal to one.
+    pub fn literal_true(self, row: &Row) -> bool {
+        matches!(get(row, self.name()), Value::Bool(true))
+    }
+
+    /// Store readers that accept nonempty values also distinguish empty BLOBs.
+    pub fn coerced(self, row: &Row) -> bool {
+        row.get(self.name()).is_some_and(crate::value::truthy)
+    }
+
+    pub(crate) fn stored(self, row: &Row) -> Result<bool> {
+        let name = self.name();
+        match row.get(name) {
+            None if matches!(self, Self::ObserveOnly) => Ok(false),
+            cell => flag(cell.unwrap_or(&car_machine::json::NULL), name),
+        }
+    }
+}
+
+impl From<SessionSettings> for SettingsFacts {
+    fn from(session: SessionSettings) -> Self {
+        Self {
+            enabled: session.enabled(),
+            armed_at: session.armed_at().encode(),
+            poll_seconds: session.poll_seconds(),
+            observe_only: session.observe_only(),
+        }
+    }
+}
+
+impl SettingsFacts {
+    pub fn into_row(self) -> Row {
+        let mut settings = Row::new();
+        settings.insert(Str::lit("enabled"), self.enabled.into());
+        settings.insert(Str::lit("armed_at"), self.armed_at);
+        settings.insert(Str::lit("poll_seconds"), int(self.poll_seconds));
+        settings.insert(Str::lit("observe_only"), self.observe_only.into());
+        settings
+    }
+}
+
 impl Store {
     /// Catch a restrictive tier chosen after detection but before the row existed.
     pub(crate) fn registration_hold(connection: &Connection, row: &mut Row) -> Result<()> {
@@ -56,12 +114,13 @@ impl Store {
         self.read(read_settings)
     }
 
+    pub fn session_settings(&self) -> Result<SessionSettings> {
+        self.read(read_session)
+    }
+
     /// Serialize the last check before a watcher start with Pause. Observe only still needs its watcher.
     pub fn start_if_enabled<T>(&self, start: impl FnOnce() -> T) -> Result<Option<T>> {
-        self.transaction(|connection| {
-            let settings = read_settings(connection)?;
-            Ok(matches!(settings.get("enabled"), Some(Value::Bool(true))).then(start))
-        })
+        self.transaction(|connection| Ok(read_session(connection)?.enabled().then(start)))
     }
 
     /// `set_enabled(enabled, now)`: a new enable period starts at `now`.
@@ -71,13 +130,12 @@ impl Store {
             return Err(Error::store("Cannot arm with zero timestamp"));
         }
         self.transaction(|connection| {
-            let settings = read_settings(connection)?;
-            let was = matches!(get(&settings, "enabled"), Value::Bool(true));
-            let armed_at = if enabled && !was {
+            let settings = read_session(connection)?;
+            let armed_at = if enabled && !settings.enabled() {
                 remember_stop(connection, "paused")?;
                 Value::Float(now)
             } else {
-                get(&settings, "armed_at").clone()
+                settings.armed_at().encode()
             };
             execute(
                 connection,
@@ -91,10 +149,7 @@ impl Store {
     /// `set_observe_only(observe_only)`: returns whether it changed.
     pub fn set_observe_only(&self, observe_only: bool) -> Result<bool> {
         self.transaction(|connection| {
-            let before = matches!(
-                get(&read_settings(connection)?, "observe_only"),
-                Value::Bool(true)
-            );
+            let before = read_session(connection)?.observe_only();
             if before != observe_only {
                 if !observe_only {
                     remember_stop(connection, "observe_only")?;
