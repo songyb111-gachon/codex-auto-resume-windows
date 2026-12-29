@@ -22,9 +22,13 @@ CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framewo
 class LookTests(unittest.TestCase):
     def test_the_pump_checks_the_same_image_as_the_allocation_probe(self):
         source = (test_host_shell.TRAY / "pump.rs").read_text(encoding="utf-8")
-        self.assertIn("let probe = image_probe(&image);", source)
+        self.assertIn("let replaced = Arc::new(replacement(image, home));", source)
+        source = source.split("fn replacement(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("let probe = image_probe(image);", source)
         self.assertIn("let original = probe();", source)
-        self.assertIn("if original.is_none() || probe() == original {", source)
+        self.assertRegex(source, r"if original\.is_none\(\)\s*\|\| asked\.load\(Ordering::Relaxed\)"
+                                 r"\s*\|\| probe\(\) == original\s*\|\| asked\.swap\(true, Ordering::Relaxed\)"
+                                 r"\s*\{\s*return false;")
         cost = test_host_shell.TRAY.parent / "tests/image_cost.rs"
         self.assertIn("let probe = car_platform::files::image_probe(&path);",
                       cost.read_text(encoding="utf-8"))

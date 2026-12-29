@@ -51,6 +51,26 @@ PYTHON_CHOICE = re.compile(r"^(name\.python_choice|statement\.python_choice\.\w+
 
 # Sentences in the shipped code that name Python, by file and a piece of the literal, each with its class and why.
 SENTENCES = {
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  A watcher held the state when it was to be converted for the Python version, so that version was not put back.\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  The state could not be converted for the Python version that was installed, so that version was not put back.\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [!]  The Python version that was installed names no version this installer can read, so the state was not converted for it.\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] The Python version that was installed here was put back as it was\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  Part of the Python version is still open in a running program, usually the window that started this update; it is removed after that program has closed, at the latest when the watcher next starts\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] The Python runtime of the version this replaced was removed\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [x]  Setup did not complete, so the Python version that was installed is put back; read the message above.\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  [ok] Removed the Pythons chosen in the advanced edition, which this version does not use\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"  A Python chosen in the advanced edition is still in use; it is removed by the next update or repair\""):
+        "A: the frozen installer reports migration of the earlier runtime (src/setup/rust/install.ps1)",
+    ("src/rust/crates/car-deploy/src/output.rs", "\"[ok] Bundled Python\""):
+        "A: the progress reader matches a line from older installers (src/setup/rust/install.ps1)",
     ("src/rust/crates/car-bin/src/cli.rs", "its interpreter"):
         "A: the health check says it only of a sign-in value that is not the Rust host's - a Python version's, whose "
         "first word is its interpreter (autostart_missing)",

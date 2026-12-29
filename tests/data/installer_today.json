@@ -2349,7 +2349,7 @@
       ]
     },
     {
-      "path": "src/rust/crates/car-bin/src/cli.rs",
+      "path": "src/rust/crates/car-bin/src/cli/command.rs",
       "versions": [
         "tree"
       ],

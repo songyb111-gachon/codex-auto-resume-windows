@@ -19,7 +19,9 @@ class OpenFlyoutTickOnHostTests(unittest.TestCase):
 
     def test_the_closed_flyout_still_holds_it_still(self):
         source = (TRAY / "icon.rs").read_text(encoding="utf-8")
-        self.assertIn('&& !self.placement.hidden()', source)
+        hidden = source.split("fn hidden(&mut self) -> bool {", 1)[1].split("\n    }", 1)[0]
+        self.assertTrue(hidden.rstrip().endswith("self.placement.hidden()"))
+        self.assertRegex(source, r"&& !self\.hidden\(\)\s*&& self\.rect\(\)\.is_some\(\)")
         self.assertIn('&& self.rect().is_some()', source)
 
     def test_reduce_motion_or_windows_animations_off_hold_it_still_in_the_open_flyout(self):

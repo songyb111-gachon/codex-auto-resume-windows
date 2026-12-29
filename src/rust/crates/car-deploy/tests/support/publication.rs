@@ -58,7 +58,8 @@ fn script_json_and_both_opaque_copies_match_on_disk() {
     tmp.put(&format!(r"{SETTINGS}\one\two"), b"\0binary");
     let result = tmp.script(
         r#"
-$OwnedHome=$pwd.Path
+# Use the scratch root passed to both writers, including its short spelling.
+$OwnedHome=$env:TEMP
 function Get-Date { '2026-12-29T10:01:02+09:00' }
 function Get-StateForm {param($state,[switch]$Change) if($Change){4294967295L}else{6}}
 $PickRecordName='pick'

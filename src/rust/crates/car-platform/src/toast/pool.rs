@@ -61,9 +61,12 @@ impl Scene {
         let (sent, calls) = mpsc::sync_channel(6);
         let pool = Workers::new(move |r| {
             let (release, wait) = mpsc::sync_channel(1);
+            let fail = r.id == "panic";
             sent.try_send((r.id, std::thread::current().id(), release))
                 .unwrap();
-            wait.recv_timeout(LIMIT).unwrap_or(false)
+            let shown = wait.recv_timeout(LIMIT).unwrap_or(false);
+            assert!(!fail, "delivery failed");
+            shown
         });
         Self {
             pool,
@@ -96,6 +99,22 @@ impl Scene {
         second.2.send(true).unwrap();
         answered(b, true);
         assert!(self.calls.try_recv().is_err());
+    }
+}
+
+#[test]
+fn a_failed_delivery_keeps_the_waiting_warning_and_frees_both_slots() {
+    let scene = Scene::new();
+    let first = scene.submit("panic");
+    let (_, worker, release) = scene.call("panic");
+    let warning = scene.submit("warning");
+    release.send(true).unwrap();
+    assert_eq!(first.recv_timeout(LIMIT), Ok(false));
+    for (id, answer) in [("warning", warning), ("next", scene.submit("next"))] {
+        let (_, thread, release) = scene.call(id);
+        assert_eq!(worker, thread);
+        release.send(true).unwrap();
+        answered(answer, true);
     }
 }
 

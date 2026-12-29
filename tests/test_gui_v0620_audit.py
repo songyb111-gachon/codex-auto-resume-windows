@@ -13,7 +13,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("self.once(w, 180)", bridge)
         process = (WINDOW / "bridge/process.rs").read_text(encoding="utf-8").split("fn read_bridge(", 1)[1]
         self.assertLess(process.index('worker("bridge once output"'), process.index('worker("bridge once input"'))
-        self.assertIn("stop.load(Ordering::Acquire)", process)
+        self.assertRegex(process, r"if stop\.flag\.load\(Ordering::Acquire\) \{\s*return Err\(Error::Closed\);")
         self.assertIn("limit.saturating_sub(start.elapsed())", process)
         self.assertIn("return Err(Error::Timeout)", process)
 

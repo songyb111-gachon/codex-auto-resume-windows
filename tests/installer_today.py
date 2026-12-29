@@ -192,9 +192,15 @@ def result_of(pc, folder, before, done):
     after = snapshot(pc, [(folder / "install/install.ps1").read_bytes()])
     trace = pc.folder / "trace"
 
+    roots = []
+    for path, name in ((pc.home, "<home>"), (folder, "<archive>"), (pc.folder, "<scratch>")):
+        # The shell expands short profile names even when the leaf has already been removed.
+        for spelling in (path, path.resolve()):
+            roots.append((re.compile(re.escape(str(spelling)), re.I), name))
+
     def clean(value):
-        for path, name in ((pc.home, "<home>"), (folder, "<archive>"), (pc.folder, "<scratch>")):
-            value = re.sub(re.escape(str(path)), name, value, flags=re.I)
+        for pattern, name in roots:
+            value = pattern.sub(name, value)
         return re.sub(r"\.old-\d{14}", ".old-<stamp>", value)
 
     events = []

@@ -16,7 +16,8 @@ fn row(tmp: &Scratch, path: &str, pid: u32, parent: u32) -> Program {
         pid,
         parent,
         created: Some(u64::from(pid) * 10),
-        image: Some(path.to_str().unwrap().into()),
+        // The process catalog reports the expanded image path even under a short TEMP.
+        image: Some(crate::home::canonical(&path).unwrap()),
     }
 }
 fn ids(rows: Vec<Identity>) -> Vec<u32> {

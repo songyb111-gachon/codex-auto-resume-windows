@@ -244,11 +244,14 @@ fn an_unreadable_journal_is_not_absent_or_corrupt() {
     assert_eq!(store.journal(), Ok(None));
     tmp.put(JOURNAL, "partial");
     let held = fs::OpenOptions::new()
-        .read(true)
+        .write(true)
         .share_mode(0)
         .open(tmp.path(JOURNAL))
         .unwrap();
-    assert!(matches!(store.journal(), Err(Fault::Unreadable(_))));
+    // Deny reads of the bytes as well as a second open.
+    held.lock().unwrap();
+    let answer = store.journal();
+    assert!(matches!(answer, Err(Fault::Unreadable(_))), "{answer:?}");
     drop(held);
     assert_eq!(store.journal(), Err(Fault::Damaged));
     tmp.put(JOURNAL, r#"{"version":42}"#);
