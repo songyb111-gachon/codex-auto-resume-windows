@@ -67,6 +67,8 @@ impl std::error::Error for SpawnError {}
 /// A process to start: the whole of the request, and nothing started yet.
 #[derive(Debug, Clone)]
 pub struct Spawn {
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    pub(crate) console: Option<std::sync::Arc<crate::pseudoconsole::Host>>,
     capture: Option<std::sync::Arc<[std::fs::File; 2]>>,
     batch_line: Option<String>,
     argv: Vec<String>,
@@ -89,6 +91,8 @@ impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
     pub fn new<S: Into<String>>(argv: impl IntoIterator<Item = S>) -> Self {
         Spawn {
+            #[cfg(any(test, feature = "pseudoconsole"))]
+            console: None,
             capture: None,
             batch_line: None,
             argv: argv.into_iter().map(Into::into).collect(),
@@ -290,18 +294,11 @@ impl SystemStarter {
     /// and working folder. A request whose streams are not all NUL is refused: a stream this process reads is not a
     /// detached start. The real-engine guard is [`SystemStarter::start_listed_guarded`]'s.
     pub fn start_detached(&self, spawn: &Spawn, test: bool) -> Result<Detached, SpawnError> {
-        use windows::Win32::Foundation::{
-            CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, GENERIC_READ, GENERIC_WRITE,
-            HANDLE,
-        };
-        use windows::Win32::Security::SECURITY_ATTRIBUTES;
-        use windows::Win32::Storage::FileSystem::{
-            CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
-        };
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
         use windows::Win32::System::Threading::{
-            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
+            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT,
         };
-        use windows::core::w;
         if spawn.argv.is_empty() {
             return Err(SpawnError::Os(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -334,57 +331,11 @@ impl SystemStarter {
         if block.is_some() {
             flags |= CREATE_UNICODE_ENVIRONMENT.0;
         }
-        // NUL, opened once (`os.open(os.devnull, os.O_RDWR)`) and handed down as three inheritable duplicates.
-        let plain = SECURITY_ATTRIBUTES {
-            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: std::ptr::null_mut(),
-            bInheritHandle: false.into(),
-        };
-        // SAFETY: a NUL-terminated name and attributes that live across the call; the handle is closed below.
-        let nul = unsafe {
-            CreateFileW(
-                w!("NUL"),
-                GENERIC_READ.0 | GENERIC_WRITE.0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                Some(&plain),
-                OPEN_EXISTING,
-                FILE_ATTRIBUTE_NORMAL,
-                None,
-            )
-        }
-        .map_err(|error| SpawnError::Os(os_refusal(&error)))?;
-        let mut streams = [HANDLE::default(); 3];
-        let mut duplicated = Ok(());
-        for slot in &mut streams {
-            // SAFETY: this process's own NUL handle duplicated into this process; each copy is closed below.
-            duplicated = unsafe {
-                DuplicateHandle(
-                    GetCurrentProcess(),
-                    nul,
-                    GetCurrentProcess(),
-                    slot,
-                    0,
-                    true,
-                    DUPLICATE_SAME_ACCESS,
-                )
-            };
-            if duplicated.is_err() {
-                break;
-            }
-        }
-        let close_streams = |streams: &[HANDLE; 3]| {
-            // SAFETY: handles this function opened, each closed once; an empty slot is skipped.
-            unsafe {
-                for each in streams.iter().filter(|each| !each.is_invalid()) {
-                    let _ = CloseHandle(*each);
-                }
-                let _ = CloseHandle(nul);
-            }
-        };
-        if let Err(error) = duplicated {
-            close_streams(&streams);
-            return Err(SpawnError::Os(os_refusal(&error)));
-        }
+        // Use the listed starter's NUL and three separately owned inheritable duplicates.
+        let nul = open_nul().map_err(SpawnError::Os)?;
+        let duplicate = || inheritable_copy(HANDLE(nul.as_raw_handle())).map_err(SpawnError::Os);
+        let ends = [duplicate()?, duplicate()?, duplicate()?];
+        let streams = ends.each_ref().map(|end| HANDLE(end.as_raw_handle()));
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         // The one CreateProcessW of the listed starts (`create_listed`): the three NUL duplicates in
         // STARTF_USESTDHANDLES and in the handle list, nothing else inherited.
@@ -395,9 +346,11 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &streams,
+            console: None,
             every_handle: false,
         });
-        close_streams(&streams);
+        drop(ends);
+        drop(nul);
         let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
         // SAFETY: the thread handle CreateProcessW gave, closed once; the process handle is owned from here on.
         let process = unsafe {
@@ -1131,25 +1084,35 @@ fn stream_inherited(
     which: windows::Win32::System::Console::STD_HANDLE,
     input: bool,
 ) -> std::io::Result<std::os::windows::io::OwnedHandle> {
-    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
     if let Some(own) = own_standard(which) {
         return inheritable_copy(own);
     }
-    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
-    // SAFETY: both ends are written by the call and owned below, each closed once.
-    unsafe { windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, 0) }
-        .map_err(|error| os_refusal(&error))?;
-    // SAFETY: the two ends CreatePipe just made, each owned once.
-    let (read, write) = unsafe {
-        (
-            OwnedHandle::from_raw_handle(read.0),
-            OwnedHandle::from_raw_handle(write.0),
-        )
-    };
+    let (read, write) = pipe(0)?;
     let (kept, closed) = if input { (read, write) } else { (write, read) };
     drop(closed);
     inheritable_copy(HANDLE(kept.as_raw_handle()))
+}
+
+pub(crate) fn pipe(
+    capacity: u32,
+) -> std::io::Result<(
+    std::os::windows::io::OwnedHandle,
+    std::os::windows::io::OwnedHandle,
+)> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::HANDLE;
+    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
+    // SAFETY: both outputs are valid and each successful handle is owned once.
+    unsafe {
+        windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, capacity)
+            .map_err(|error| os_refusal(&error))?;
+        Ok((
+            OwnedHandle::from_raw_handle(read.0),
+            OwnedHandle::from_raw_handle(write.0),
+        ))
+    }
 }
 
 /// `Popen._filter_handle_list`: no empty slot, no handle twice, and no console pseudo-handle (its low two bits set
@@ -1184,6 +1147,7 @@ struct Creation<'a> {
     folder: Option<&'a [u16]>,
     streams: [windows::Win32::Foundation::HANDLE; 3],
     listed: &'a [windows::Win32::Foundation::HANDLE],
+    console: Option<windows::Win32::System::Console::HPCON>,
     /// `bInheritHandles` TRUE with no list: every inheritable handle (.NET's `Process.Start`).
     every_handle: bool,
 }
@@ -1205,13 +1169,14 @@ fn create_listed(
         folder,
         streams,
         listed,
+        console,
         every_handle,
     } = creation;
     let mut startup = STARTUPINFOEXW {
         StartupInfo: place::startup(),
         ..Default::default()
     };
-    if streams.iter().any(|each| !each.0.is_null()) {
+    if console.is_some() || streams.iter().any(|each| !each.0.is_null()) {
         startup.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdInput = streams[0];
         startup.StartupInfo.hStdOutput = streams[1];
@@ -1221,30 +1186,41 @@ fn create_listed(
     // pointers (aligned as the list must be).
     let mut buffer: Vec<usize> = Vec::new();
     let mut list = LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut());
-    if !listed.is_empty() {
+    let attribute = match console {
+        Some(host) => (
+            windows::Win32::System::Threading::PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+            host.0 as *const core::ffi::c_void,
+            std::mem::size_of_val(&host),
+        ),
+        None => (
+            PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            listed.as_ptr().cast(),
+            std::mem::size_of_val(listed),
+        ),
+    };
+    let extended = console.is_some() || !listed.is_empty();
+    if extended {
         let mut size = 0usize;
         // SAFETY: a size query; nothing is written but `size`.
         let _ = unsafe { InitializeProcThreadAttributeList(None, 1, None, &mut size) };
         buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>()).max(1)];
         list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
-        // SAFETY: `buffer` holds at least `size` bytes and outlives the list, which is deleted below.
-        unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size) }?;
-        // SAFETY: the handle array outlives the list (CreateProcessW reads it); its size is the array's.
-        let updated = unsafe {
-            UpdateProcThreadAttribute(
+        // SAFETY: aligned storage, the handle array or the live console itself
+        // (not its address) and the storage all outlive process creation.
+        unsafe {
+            InitializeProcThreadAttributeList(Some(list), 1, None, &mut size)?;
+            if let Err(error) = UpdateProcThreadAttribute(
                 list,
                 0,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
-                Some(listed.as_ptr().cast()),
-                std::mem::size_of_val(listed),
+                attribute.0 as usize,
+                Some(attribute.1),
+                attribute.2,
                 None,
                 None,
-            )
-        };
-        if let Err(error) = updated {
-            // SAFETY: the list initialised above, deleted once.
-            unsafe { DeleteProcThreadAttributeList(list) };
-            return Err(error);
+            ) {
+                DeleteProcThreadAttributeList(list);
+                return Err(error);
+            }
         }
         startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
         startup.lpAttributeList = list;
@@ -1269,7 +1245,7 @@ fn create_listed(
             &mut started,
         )
     };
-    if !listed.is_empty() {
+    if extended {
         // SAFETY: the list initialised above, deleted once; `buffer` is dropped after it.
         unsafe { DeleteProcThreadAttributeList(list) };
     }
@@ -1326,7 +1302,18 @@ impl SystemStarter {
             .map(working_folder)
             .transpose()
             .map_err(SpawnError::Os)?;
-        let capture::Ends { theirs, ours } = capture::prepare(spawn)?;
+        #[cfg(any(test, feature = "pseudoconsole"))]
+        let console = spawn.console.as_ref().map(|host| host.handle());
+        #[cfg(not(any(test, feature = "pseudoconsole")))]
+        let console = None;
+        let capture::Ends { theirs, ours } = if console.is_some() {
+            capture::Ends {
+                theirs: vec![None, None, None],
+                ours: [None, None, None],
+            }
+        } else {
+            capture::prepare(spawn)?
+        };
         let streams: [HANDLE; 3] = std::array::from_fn(|slot| {
             theirs[slot]
                 .as_ref()
@@ -1349,7 +1336,8 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &listed,
-            every_handle: spawn.every_handle,
+            console,
+            every_handle: console.is_none() && spawn.every_handle,
         });
         // The child's ends are its own now (or nobody's): closed here, so ours sees the end when the child closes its.
         drop(theirs);
