@@ -5,10 +5,13 @@
 //! program's dispatcher and helper over stand-in hands that log `pwsh.run` and the sleeps, the heartbeat writing for real
 //! in the case's scratch folder through the product's own file calls) and `wm.role_constants`.
 
+#[path = "reference_wmi.rs"]
+mod reference;
 use car_adv_codex::codex::wmi_escape;
 use car_adv_codex::codex::wmi_escape::{Chain, Facts, Handle, Raised};
 use car_adv_machine::jsonx::object;
 use car_machine::json::{Map, Value};
+use car_platform::wmi::Answer;
 
 use crate::ops_win::{Script, int_of};
 use crate::{Context, Failure, Out, arg, text};
@@ -195,28 +198,19 @@ fn maybe_bool(value: Option<&Value>) -> Option<bool> {
 }
 
 impl wmi_escape::RoleHands for RoleFake {
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, Raised> {
+    fn create(&mut self, command: &str, timeout: f64) -> Answer {
         let mut map = Map::new();
-        for (name, value) in values {
-            map.insert(name.as_str().into(), value.as_str().into());
-        }
+        map.insert("HEARTBEAT_CMD".into(), command.into());
         self.log.push(Value::Array(vec![
             "pwsh".into(),
-            script.into(),
+            reference::WMI_SCRIPT.into(),
             Value::Object(map),
             timeout.into(),
         ]));
         match &self.script.answer("pwsh", 0.into()) {
-            Err(_) => Err(Raised("PowerShellError")),
-            Ok(Value::Str(word)) if word.as_str() == Some("timeout") => {
-                Err(Raised("TimeoutExpired"))
-            }
-            Ok(code) => Ok(int_of(code) as i32),
+            Err(_) => Answer::Failed,
+            Ok(Value::Str(word)) if word.as_str() == Some("timeout") => Answer::Timeout,
+            Ok(code) => reference::reply(int_of(code)),
         }
     }
     fn sleep(&mut self, seconds: f64) {
@@ -320,12 +314,10 @@ pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
                 &text(arg(args, 3))?,
             );
             let mut values = Map::new();
-            for (name, value) in &plan.values {
-                values.insert(name.as_str().into(), value.as_str().into());
-            }
+            values.insert("HEARTBEAT_CMD".into(), plan.command.into());
             let mut log = vec![Value::Array(vec![
                 "pwsh".into(),
-                plan.script.into(),
+                reference::WMI_SCRIPT.into(),
                 Value::Object(values),
                 plan.timeout.into(),
             ])];
@@ -366,7 +358,7 @@ pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
             arg(args, 2),
         ))),
         "wm.constants" => Ok(Value::Array(vec![
-            wmi_escape::WMI_SCRIPT.into(),
+            reference::WMI_SCRIPT.into(),
             wmi_escape::BOOTSTRAP.into(),
             wmi_escape::CREATE_SUSPENDED.into(),
             wmi_escape::NO_WINDOW.into(),
