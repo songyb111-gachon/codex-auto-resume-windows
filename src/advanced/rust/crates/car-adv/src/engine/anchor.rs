@@ -104,10 +104,7 @@ pub fn encode_time(hour: &Value, minute: &Value) -> Option<i64> {
 
 /// `decode_time(value)`: the minute of the day a time option holds, or None.
 pub fn decode_time(value: &Value) -> Option<i64> {
-    let value = int(value)?;
-    (TIME_SHIFT..=TIME_RANGE.1)
-        .contains(&value)
-        .then_some(value - TIME_SHIFT)
+    choices::minute(int(value)?)
 }
 
 /// `clock_text(value)`: HH:MM, "" for off.
@@ -117,27 +114,15 @@ pub fn clock_text(value: &Value) -> String {
     })
 }
 
-/// `picked(options)`: the minutes of the day of the times picked, each once, in order.
+mod choices;
+use choices::Schedule;
+
 pub fn picked(options: &Value) -> Vec<i64> {
-    let mut found: Vec<i64> = TIME_OPTIONS
-        .iter()
-        .filter_map(|key| decode_time(field(options, key.as_str())))
-        .collect();
-    found.sort_unstable();
-    found.dedup();
-    found
+    Schedule::read(options).times()
 }
 
-/// `after_reset_on(options)`: on unless a person turned it off (a missing value is on).
 pub fn after_reset_on(options: &Value) -> bool {
-    let found = match options {
-        Value::Object(map) => map.get(OptionKey::AnchorAfterReset.as_str()).cloned(),
-        _ => None,
-    };
-    sql::py_eq(
-        &found.unwrap_or(Value::Int(ON.into())),
-        &Value::Int(ON.into()),
-    )
+    Schedule::read(options).after_reset
 }
 
 /// `int(now)`: a float truncated toward zero; a NaN is a ValueError, an infinity an OverflowError.
@@ -190,30 +175,11 @@ pub fn slot_due(
     done: &Value,
     local: &dyn LocalClock,
 ) -> Py<Option<i64>> {
-    let mut due: Option<i64> = None;
-    for minute in picked(options) {
-        for days in [0, -1] {
-            let found = occurrence(now, days, minute, local)?;
-            if (found as f64) <= now && now < (found + SLOT_GRACE) as f64 && after(found, done)? {
-                due = Some(due.map_or(found, |due| due.max(found)));
-            }
-        }
-    }
-    Ok(due)
+    Schedule::read(options).slot_due(now, done, local)
 }
 
-/// `reset_due(options, now, seen, done)`: the reset seen that is due now, or None.
 pub fn reset_due(options: &Value, now: f64, seen: &Value, done: &Value) -> Py<Option<i64>> {
-    let Some(seen) = int(seen) else {
-        return Ok(None);
-    };
-    if !after_reset_on(options) || now < (seen + AFTER_RESET) as f64 {
-        return Ok(None);
-    }
-    if !matches!(done, Value::Null) && !after(seen, done)? {
-        return Ok(None);
-    }
-    Ok(Some(seen))
+    Schedule::read(options).reset_due(now, seen, done)
 }
 
 /// `next_due(options, now, slot_done, seen, reset_done)`: the earliest occasion still to come, or None.
@@ -226,7 +192,8 @@ pub fn next_due(
     local: &dyn LocalClock,
 ) -> Py<Option<i64>> {
     let mut found: Vec<i64> = Vec::new();
-    for minute in picked(options) {
+    let schedule = Schedule::read(options);
+    for minute in schedule.times() {
         for days in [0, 1] {
             let at = occurrence(now, days, minute, local)?;
             if (at as f64) > now && int(slot_done).is_none_or(|done| at > done) {
@@ -234,7 +201,7 @@ pub fn next_due(
             }
         }
     }
-    if after_reset_on(options)
+    if schedule.after_reset
         && let Some(seen) = int(seen)
         && int(reset_done).is_none_or(|done| seen > done)
         && ((seen + AFTER_RESET) as f64) > now
@@ -244,37 +211,12 @@ pub fn next_due(
     Ok(found.into_iter().min())
 }
 
-/// `for window in windows or ()`, the dicts among them; a truthy value that cannot be iterated is a TypeError.
-fn rows(windows: &Value) -> Py<Vec<&Value>> {
-    match windows {
-        Value::Array(items) => Ok(items
-            .iter()
-            .filter(|each| matches!(each, Value::Object(_)))
-            .collect()),
-        Value::Object(_) | Value::Str(_) => Ok(Vec::new()),
-        other if !sql::truthy(other) => Ok(Vec::new()),
-        _ => Err("TypeError"),
-    }
-}
+mod windows;
+use windows::{Selected, select};
 
-/// `windows_of(windows)`: (the 5-hour window, the weekly window) of one reading, the `codex` bucket's else `legacy`.
 pub fn windows_of(windows: &Value) -> Py<(Option<Value>, Option<Value>)> {
-    let rows = rows(windows)?;
-    for bucket in ["codex", "legacy"] {
-        let mine: Vec<&Value> = rows
-            .iter()
-            .copied()
-            .filter(|window| *field(window, "bucket") == word(bucket))
-            .collect();
-        let minutes = |window: &&Value, wanted: i64| {
-            sql::py_eq(field(window, "window_minutes"), &Value::Int(wanted.into()))
-        };
-        if let Some(five) = mine.iter().find(|window| minutes(window, FIVE_HOUR)) {
-            let weekly = mine.iter().find(|window| minutes(window, WEEKLY));
-            return Ok((Some((*five).clone()), weekly.map(|each| (*each).clone())));
-        }
-    }
-    Ok((None, None))
+    let pair = select(windows)?;
+    Ok((pair.five.cloned(), pair.weekly.cloned()))
 }
 
 /// `(reading or {}).get(name)`: a falsy reading is `{}`; a truthy one that is not a dict raises AttributeError.
@@ -306,15 +248,15 @@ fn numeric(value: &Value) -> Py<f64> {
 
 /// `running_reset(reading, now)`: the reset ahead of a 5-hour window this reading shows running, or None.
 pub fn running_reset(reading: &Value, now: f64) -> Py<Option<i64>> {
-    let (five, _weekly) = windows_of(reading_get(reading, "windows")?)?;
+    let Selected { five, .. } = select(reading_get(reading, "windows")?)?;
     let Some(five) = five else {
         return Ok(None);
     };
-    let Some(reset) = int(field(&five, "reset_at")) else {
+    let Some(reset) = int(field(five, "reset_at")) else {
         return Ok(None);
     };
     // `not five["used_percent"] > 0`: a NaN is not above it either.
-    if numeric(item(&five, "used_percent")?)?.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+    if numeric(item(five, "used_percent")?)?.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
     {
         return Ok(None);
     }
@@ -323,22 +265,22 @@ pub fn running_reset(reading: &Value, now: f64) -> Py<Option<i64>> {
 
 /// `judge(first, second)`: what two readings at least STEADY_GAP apart say of the 5-hour window.
 pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
-    let mut found: Vec<(f64, Value)> = Vec::new();
+    let mut found: Vec<(f64, &Value)> = Vec::new();
     for reading in [first, second] {
-        let (five, weekly) = windows_of(reading_get(reading, "windows")?)?;
+        let Selected { five, weekly } = select(reading_get(reading, "windows")?)?;
         let at = reading_get(reading, "at")?;
         let (Some(five), Some(at)) = (five, crate::control::meter::number(at)) else {
             return Ok(UNREADABLE);
         };
         if let Some(weekly) = weekly
-            && numeric(item(&weekly, "used_percent")?)? >= 100.0
+            && numeric(item(weekly, "used_percent")?)? >= 100.0
         {
             return Ok(WEEKLY_FULL);
         }
         found.push((at, five));
     }
-    let (at1, five1) = &found[0];
-    let (at2, five2) = &found[1];
+    let (at1, five1) = found[0];
+    let (at2, five2) = found[1];
     if numeric(item(five1, "used_percent")?)? > 0.0 || numeric(item(five2, "used_percent")?)? > 0.0
     {
         return Ok(RUNNING);
@@ -351,7 +293,7 @@ pub fn judge(first: &Value, second: &Value) -> Py<&'static str> {
         return Ok(UNREADABLE);
     }
     let window = WINDOW_SECONDS as f64;
-    let steady = [(*at1, reset1), (*at2, reset2)]
+    let steady = [(at1, reset1), (at2, reset2)]
         .iter()
         .all(|(at, reset)| (((*reset as f64) - at) - window).abs() <= OFFSET_TOLERANCE);
     let moving = ((reset2 - reset1) as f64) >= (at2 - at1) - DRIFT_TOLERANCE;
@@ -1634,10 +1576,9 @@ impl WindowAnchor {
         self.bound()?.now()
     }
 
-    fn options(&self) -> Answer<Value> {
-        Ok(Value::Object(
-            self.bound()?.read(|scoped| scoped.options())?,
-        ))
+    fn options(&self) -> Answer<Schedule> {
+        let options = self.bound()?.read(|scoped| scoped.options())?;
+        Ok(Schedule::read(&Value::Object(options)))
     }
 
     // ------------------------------------------------------------------ P8
@@ -1719,14 +1660,16 @@ impl WindowAnchor {
     fn occasion(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
         let options = self.options()?;
         let done = self.stamped(OptionKey::AnchorSlotDone)?;
-        if let Some(slot) =
-            slot_due(&options, now, &done, self.inner.local.as_ref()).map_err(Raised::new)?
+        if let Some(slot) = options
+            .slot_due(now, &done, self.inner.local.as_ref())
+            .map_err(Raised::new)?
         {
             return Ok(Some((SLOT, slot)));
         }
         let seen = self.stamped(OptionKey::AnchorSeenReset)?;
         let reset_done = self.stamped(OptionKey::AnchorResetDone)?;
-        Ok(reset_due(&options, now, &seen, &reset_done)
+        Ok(options
+            .reset_due(now, &seen, &reset_done)
             .map_err(Raised::new)?
             .map(|seen| (RESET, seen)))
     }
@@ -1750,7 +1693,7 @@ impl WindowAnchor {
 
     /// `_learn_due(now)`.
     fn learn_due(&self, now: f64) -> Answer<bool> {
-        if !self.memory().held_open.is_empty() || !after_reset_on(&self.options()?) {
+        if !self.memory().held_open.is_empty() || !self.options()?.after_reset {
             return Ok(false);
         }
         if let Some(seen) = int_value(&self.stamped(OptionKey::AnchorSeenReset)?)
@@ -1810,17 +1753,17 @@ impl WindowAnchor {
             Value::Bool(false) => return self.skip(why, occurrence, "signed_out", None),
             _ => return self.skip(why, occurrence, "unreadable", None),
         }
-        let (five, weekly) = windows_of(field(&reading, "windows")).map_err(Raised::new)?;
+        let Selected { five, weekly } = select(field(&reading, "windows")).map_err(Raised::new)?;
         let Some(five) = five else {
             return self.skip(why, occurrence, "unreadable", None);
         };
         if let Some(weekly) = weekly
-            && numeric_of(item_of(&weekly, "used_percent")?)? >= 100.0
+            && numeric_of(item_of(weekly, "used_percent")?)? >= 100.0
         {
             let until = self.past_weekly(why, &reading, now)?;
             return self.skip(why, occurrence, "weekly", until);
         }
-        if numeric_of(item_of(&five, "used_percent")?)? > 0.0 {
+        if numeric_of(item_of(five, "used_percent")?)? > 0.0 {
             return self.skip(why, occurrence, "running", None);
         }
         self.memory().pending = Some(Pending {
@@ -2154,7 +2097,7 @@ impl WindowAnchor {
     fn verified(&self, found: &str, reading: &Value, pending: &Pending) -> Answer<()> {
         let started = pending.occurrence;
         if found == RUNNING && !matches!(reading, Value::Null) {
-            let (five, _weekly) = windows_of(field(reading, "windows")).map_err(Raised::new)?;
+            let Selected { five, .. } = select(field(reading, "windows")).map_err(Raised::new)?;
             let reset = match &five {
                 Some(five) => item_of(five, "reset_at")?.clone(),
                 None => Value::Null,
@@ -2250,7 +2193,7 @@ impl WindowAnchor {
                 &Value::Object(car_machine::json::Map::new()),
             )?;
             let parsed = crate::codex::credits::parse(&reply).map_err(Raised::new)?;
-            Ok((field(&parsed, "windows").clone(), signed))
+            Ok((super::usage::take_windows(parsed), signed))
         });
         let Ok(Ok((windows, signed))) = found else {
             return Value::Null;

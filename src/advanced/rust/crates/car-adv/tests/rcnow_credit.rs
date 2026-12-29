@@ -328,13 +328,9 @@ fn record(home: &Home) -> Option<(i64, i64, i64, i64)> {
         })
 }
 
-fn consumes(shared: &Arc<world::Shared>) -> usize {
-    let log = shared.take_log();
-    car_machine::json::to_string(&log, &car_machine::json::Options::new())
-        .unwrap()
-        .matches("\"session.submit\"")
-        .count()
-}
+#[path = "rcnow_credit/choices.rs"]
+mod choices;
+use choices::consumes;
 
 fn plant(home: &Home, engine: &str, outcome: Outcome) {
     assert!(

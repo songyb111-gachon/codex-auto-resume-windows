@@ -33,6 +33,9 @@ use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
 use crate::proof::{Because, Outcome, Route, Standing};
 
+mod choice;
+use choice::{Choice, Detail};
+use resetwatch::State;
 mod seen;
 use seen::{Seen2, read_after, spend_seen};
 
@@ -124,7 +127,7 @@ impl<'a> Lazy<'a> {
     }
 }
 
-fn session_raise(error: &SessionError) -> Raised {
+pub(super) fn session_fault(error: &SessionError) -> Raised {
     Raised::new(error.class())
 }
 
@@ -149,14 +152,7 @@ pub fn awaits_usage(view: &dyn View) -> Result<bool, Raised> {
     Ok(false)
 }
 
-fn get<'a>(row: &'a Row, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    row.get(&car_machine::json::Str::new(name)).unwrap_or(&NULL)
-}
-
-fn failed(error: Failed) -> Raised {
-    error.raised()
-}
+use super::usage::cell as get;
 
 /// What the errand keeps between looks: the rules that read usage lately (`_tried`), in this process.
 pub struct Inner {
@@ -352,10 +348,10 @@ impl Inner {
         let light = self.measured("mu", true);
         let looked = {
             let mut reader = |params: &Value| -> Result<Value, Raised> {
-                let opened = session.get().map_err(|error| session_raise(&error))?;
+                let opened = session.get().map_err(|error| session_fault(&error))?;
                 opened
                     .call(credits::READ, Some(params.clone()))
-                    .map_err(|error| session_raise(&error))
+                    .map_err(|error| session_fault(&error))
             };
             let mut watch = Watch {
                 resets: handle,
@@ -374,10 +370,17 @@ impl Inner {
         let mut trip = self.spend_unknown(handle, session, guards, view, &looked)?;
         let rules = handle
             .reset_rules(Some(CAPABILITY), &Value::Bool(true))
-            .map_err(failed)?;
+            .map_err(Failed::raised)?;
         for rule in rules {
-            let found =
-                self.consider(&rule, &looked, handle, session, guards, view, &mut detailed)?;
+            let found = self.consider(
+                Choice::read(&rule),
+                &looked,
+                handle,
+                session,
+                guards,
+                view,
+                &mut detailed,
+            )?;
             if trip.is_none() {
                 trip = found;
             }
@@ -416,7 +419,7 @@ impl Inner {
     #[allow(clippy::too_many_arguments)]
     fn consider(
         &mut self,
-        rule: &Row,
+        rule: Choice<'_>,
         looked: &resetwatch::Looked,
         handle: &Resets,
         session: &mut Lazy<'_>,
@@ -424,39 +427,39 @@ impl Inner {
         view: &dyn View,
         detailed: &mut Option<Option<Value>>,
     ) -> Result<Option<&'static str>, Raised> {
-        let family: Family = (get(rule, "bucket").clone(), get(rule, "minutes").clone());
-        let row = resetwatch::find(&looked.rows, &family).cloned();
+        let family = &rule.family;
+        let row = resetwatch::find(&looked.rows, family);
         let now = handle.now();
-        for event in looked.events_of(&family) {
+        for event in looked.events_of(family) {
             if event == "gap" || event == "gone" {
                 self.count(event);
             }
         }
         let Some(row) = row else { return Ok(None) };
-        if is_word(get(rule, "state"), "held") {
+        if rule.counter.state == State::Held {
             return Ok(None);
         }
-        let full = car_machine::pyval::truthy(get(&row, "open_reset_at"))
-            && car_machine::pyval::truthy(get(&row, "open_full"));
-        if car_machine::pyval::eq(get(rule, "ordinal"), &Value::from(0)) {
-            if now - num(get(rule, "created_at"))? >= USE_NOW || !full {
-                return self.lapse(rule, &row, handle);
+        let full = car_machine::pyval::truthy(get(row, "open_reset_at"))
+            && car_machine::pyval::truthy(get(row, "open_full"));
+        if car_machine::pyval::eq(rule.counter.ordinal, &Value::from(0)) {
+            if now - num(rule.created)? >= USE_NOW || !full {
+                return self.lapse(&rule, row, handle);
             }
             if !awaits_usage(view)? {
-                self.ready(handle, rule, "nothing_waiting")?;
+                self.ready(handle, &rule, "nothing_waiting")?;
                 return Ok(None);
             }
-            return self.spend(rule, &row, handle, session, guards, view, detailed, true);
+            return self.spend(&rule, row, handle, session, guards, view, detailed, true);
         }
-        let mut rule = rule.clone();
-        if is_word(get(&rule, "state"), "counting") {
-            if !resetwatch::due(&rule, Some(&row))? {
+
+        if rule.counter.state == State::Counting {
+            if !rule.counter.due(Some(row))? {
                 return Ok(None);
             }
             self.count("hit");
             handle
                 .change_rule(
-                    get(&rule, "rule_id"),
+                    rule.id,
                     &Value::from("counting"),
                     &[
                         ("state", Value::from("ready")),
@@ -464,19 +467,12 @@ impl Inner {
                         ("reason", Value::Null),
                     ],
                 )
-                .map_err(failed)?;
-            rule = resetwatch::with(
-                &rule,
-                &[
-                    ("state", Value::from("ready")),
-                    ("due_at", Value::from(now)),
-                ],
-            );
+                .map_err(Failed::raised)?;
         }
         if !full {
-            return self.lapse(&rule, &row, handle);
+            return self.lapse(&rule, row, handle);
         }
-        let reason = get(&rule, "reason");
+        let reason = rule.reason;
         if WAITS_FOR_A_PERSON.iter().any(|word| is_word(reason, word)) {
             return Ok(None);
         }
@@ -484,18 +480,18 @@ impl Inner {
             self.ready(handle, &rule, "nothing_waiting")?;
             return Ok(None);
         }
-        self.spend(&rule, &row, handle, session, guards, view, detailed, false)
+        self.spend(&rule, row, handle, session, guards, view, detailed, false)
     }
 
-    fn ready(&self, handle: &Resets, rule: &Row, reason: &str) -> Result<(), Raised> {
-        if !is_word(get(rule, "reason"), reason) {
+    fn ready(&self, handle: &Resets, rule: &Choice<'_>, reason: &str) -> Result<(), Raised> {
+        if !is_word(rule.reason, reason) {
             handle
                 .change_rule(
-                    get(rule, "rule_id"),
+                    rule.id,
                     &Value::from("ready"),
                     &[("reason", Value::from(reason))],
                 )
-                .map_err(failed)?;
+                .map_err(Failed::raised)?;
             if reason == "ask_first" {
                 self.count("asked");
             }
@@ -505,7 +501,7 @@ impl Inner {
 
     fn lapse(
         &self,
-        rule: &Row,
+        rule: &Choice<'_>,
         row: &Row,
         handle: &Resets,
     ) -> Result<Option<&'static str>, Raised> {
@@ -514,12 +510,18 @@ impl Inner {
         Ok(None)
     }
 
-    fn finished(&self, rule: &Row, row: &Row, handle: &Resets, reason: &str) -> Result<(), Raised> {
-        let repeat = car_machine::pyval::truthy(get(rule, "repeat"));
-        if repeat && num(get(rule, "ordinal"))? > 0.0 {
+    fn finished(
+        &self,
+        rule: &Choice<'_>,
+        row: &Row,
+        handle: &Resets,
+        reason: &str,
+    ) -> Result<(), Raised> {
+        let repeat = rule.repeat;
+        if repeat && num(rule.counter.ordinal)? > 0.0 {
             handle
                 .change_rule(
-                    get(rule, "rule_id"),
+                    rule.id,
                     &Value::Null,
                     &[
                         ("state", Value::from("counting")),
@@ -530,11 +532,11 @@ impl Inner {
                         ("due_at", Value::Null),
                     ],
                 )
-                .map_err(failed)?;
+                .map_err(Failed::raised)?;
         } else {
             handle
-                .end_rule(get(rule, "rule_id"), "done", reason)
-                .map_err(failed)?;
+                .end_rule(rule.id, "done", reason)
+                .map_err(Failed::raised)?;
         }
         Ok(())
     }
@@ -561,7 +563,7 @@ impl Inner {
     #[allow(clippy::too_many_arguments)]
     fn spend(
         &mut self,
-        rule: &Row,
+        rule: &Choice<'_>,
         row: &Row,
         handle: &Resets,
         session: &mut Lazy<'_>,
@@ -571,9 +573,9 @@ impl Inner {
         clicked: bool,
     ) -> Result<Option<&'static str>, Raised> {
         let now = handle.now();
-        let rule_id = get(rule, "rule_id").clone();
+        let rule_id = rule.id;
         if detailed.is_none() {
-            if let Some(last) = self.tried_at(&rule_id)
+            if let Some(last) = self.tried_at(rule_id)
                 && (0.0..resetwatch::READ_SPACING).contains(&(now - last))
             {
                 return Ok(None);
@@ -585,41 +587,34 @@ impl Inner {
                     .and_then(|channel| read_after(channel.as_mut())),
             );
         }
-        self.set_tried(&rule_id, now);
-        let Some(Some(reading)) = detailed.clone() else {
+        self.set_tried(rule_id, now);
+        let Some(Some(reading)) = detailed.as_ref() else {
             self.ready(handle, rule, "count_unknown")?;
             return Ok(None);
         };
-        let known = car_machine::pyval::truthy(field(&reading, "expiry_known"));
+        let detail = Detail::read(reading);
         handle
             .set_reading(&[
-                ("credits".to_owned(), field(&reading, "credits").clone()),
-                ("expiry_known".to_owned(), Value::from(i64::from(known))),
+                ("credits".to_owned(), detail.credits.clone()),
                 (
-                    "nearest_expiry".to_owned(),
-                    field(&reading, "nearest_expiry").clone(),
+                    "expiry_known".to_owned(),
+                    Value::from(i64::from(detail.known)),
                 ),
+                ("nearest_expiry".to_owned(), detail.nearest.clone()),
                 ("read_at".to_owned(), Value::from(handle.now())),
             ])
-            .map_err(failed)?;
-        let family: Family = (get(rule, "bucket").clone(), get(rule, "minutes").clone());
-        let window = resetwatch::family_window(field(&reading, "windows"), &family)?;
-        let lapsed = match &window {
-            None => true,
-            Some(window) => {
-                num(field(window, "used_percent"))? < 100.0
-                    || matches!(field(window, "reset_at"), Value::Null)
-            }
-        };
-        if lapsed {
+            .map_err(Failed::raised)?;
+        let family = &rule.family;
+        let window = detail.window(family)?;
+        if !window.is_some_and(|w| w.exhausted() && w.reset_at().is_some()) {
             return self.lapse(rule, row, handle);
         }
-        let count = field(&reading, "credits");
+        let count = detail.credits;
         if matches!(count, Value::Null) {
             self.ready(handle, rule, "count_unknown")?;
             return Ok(None);
         }
-        if !known {
+        if !detail.known {
             self.ready(handle, rule, "expiry_unknown")?;
             return Ok(None);
         }
@@ -631,10 +626,10 @@ impl Inner {
         let now = handle.now();
         let recent = handle
             .credit_spends(&Value::from(now - WEEK))
-            .map_err(failed)?;
+            .map_err(Failed::raised)?;
         let mine = recent.iter().find(|spend| {
-            car_machine::pyval::eq(get(spend, "bucket"), get(rule, "bucket"))
-                && car_machine::pyval::eq(get(spend, "minutes"), get(rule, "minutes"))
+            car_machine::pyval::eq(get(spend, "bucket"), &family.0)
+                && car_machine::pyval::eq(get(spend, "minutes"), &family.1)
                 && car_machine::pyval::eq(get(spend, "occasion"), get(row, "hits"))
         });
         if let Some(mine) = mine {
@@ -660,7 +655,7 @@ impl Inner {
         // narrowing (every world but the product's).
         let mut attempt: Option<String> = None;
         // The reading above can take long. The rule may have been cancelled during it, and the last recovery it was for.
-        if !handle.stands(&rule_id).map_err(failed)? {
+        if !handle.stands(rule_id).map_err(Failed::raised)? {
             return Ok(None);
         }
         if !awaits_usage(view)? {
@@ -668,7 +663,7 @@ impl Inner {
             return Ok(None);
         }
         if !clicked {
-            let ask_first = car_machine::pyval::truthy(get(rule, "ask_first"));
+            let ask_first = rule.ask_first;
             if ask_first || !self.measured("mr", true) {
                 match (!ask_first).then(|| self.automatic_here(now)).flatten() {
                     Some(engine) => attempt = Some(engine),
@@ -699,18 +694,12 @@ impl Inner {
             key: key.clone(),
             count: count.clone(),
             reset_at: window
-                .as_ref()
-                .map_or(Value::Null, |window| field(window, "reset_at").clone()),
+                .and_then(|w| w.reset_at())
+                .map_or(Value::Null, Value::from),
         });
         let spend = handle
-            .add_credit_spend(
-                &rule_id,
-                get(rule, "bucket"),
-                get(rule, "minutes"),
-                get(row, "hits"),
-                &key,
-            )
-            .map_err(failed)?;
+            .add_credit_spend(rule_id, &family.0, &family.1, get(row, "hits"), &key)
+            .map_err(Failed::raised)?;
         let Some(spend) = spend else {
             self.settle(seen.as_ref(), Outcome::Void, now);
             return Ok(None);
@@ -734,7 +723,7 @@ impl Inner {
 
     fn settled(
         &self,
-        rule: &Row,
+        rule: &Choice<'_>,
         row: &Row,
         handle: &Resets,
         outcome: &Value,
@@ -744,8 +733,8 @@ impl Inner {
         }
         if is_word(outcome, "unknown") {
             handle
-                .end_rule(get(rule, "rule_id"), "done", "unknown")
-                .map_err(failed)?;
+                .end_rule(rule.id, "done", "unknown")
+                .map_err(Failed::raised)?;
         } else {
             let word = car_machine::pyval::text(outcome).unwrap_or_default();
             let Some((reason, _)) = outcome_reason(word) else {
@@ -760,7 +749,7 @@ impl Inner {
     #[allow(clippy::too_many_arguments)]
     fn ask(
         &mut self,
-        rule: &Row,
+        rule: &Choice<'_>,
         row: &Row,
         handle: &Resets,
         session: &mut Lazy<'_>,
@@ -781,7 +770,7 @@ impl Inner {
                 // Asked last here: a rule cancelled before this moment spends nothing. Marked as asked just before it is:
                 // a spend no watcher ever asked for is told from one whose answer was not seen.
                 if permitted
-                    && matches!(handle.stands(get(rule, "rule_id")), Ok(true))
+                    && matches!(handle.stands(rule.id), Ok(true))
                     && handle.mark_asked(spend).is_ok()
                 {
                     written = true;
@@ -797,12 +786,12 @@ impl Inner {
                 None => {}
                 Some(Ok(found)) => sequence = Some(found),
                 Some(Err(error)) if is_adapter(&error) => sequence = None,
-                Some(Err(error)) => return Err(session_raise(&error)),
+                Some(Err(error)) => return Err(session_fault(&error)),
             }
         }
         let (Some(sequence), Some(channel)) = (sequence, opened) else {
             if !retry && !written {
-                handle.drop_credit_spend(spend).map_err(failed)?;
+                handle.drop_credit_spend(spend).map_err(Failed::raised)?;
                 let _ = handle.mark_asked(spend);
                 self.settle(seen, Outcome::Void, handle.now());
             }
@@ -822,21 +811,23 @@ impl Inner {
                 if !not_found {
                     return Ok(None);
                 }
-                if !handle.drop_credit_spend(spend).map_err(failed)? {
+                if !handle.drop_credit_spend(spend).map_err(Failed::raised)? {
                     handle
                         .finish_credit_spend(spend, "nothing_to_reset")
-                        .map_err(failed)?;
+                        .map_err(Failed::raised)?;
                 }
                 self.settle(seen, Outcome::Void, handle.now());
                 self.ready(handle, rule, "no_method")?;
                 return Ok(None);
             }
-            Err(error) => return Err(session_raise(&error)),
+            Err(error) => return Err(session_fault(&error)),
         };
         if outcome == "unknown" {
             return Ok(None);
         }
-        handle.finish_credit_spend(spend, outcome).map_err(failed)?;
+        handle
+            .finish_credit_spend(spend, outcome)
+            .map_err(Failed::raised)?;
         if outcome == "reset" || outcome == "already_redeemed" {
             let watch = Watch {
                 resets: handle,
@@ -845,15 +836,15 @@ impl Inner {
                 light: false,
                 keep_credits: false,
             };
-            let family: Family = (get(rule, "bucket").clone(), get(rule, "minutes").clone());
-            watch.own_reset(&family, &Value::from(handle.now()))?;
+            let family = &rule.family;
+            watch.own_reset(family, &Value::from(handle.now()))?;
             if let Some(seen) = seen {
                 // Seat nt-b (RC): what MR's automatic half shows, seen by one fresh detailed reading right after the
                 // answer - the count down by exactly one, the window moved, ordinary usage allowed. Seat rcnow: where
                 // only the window has not moved yet, one more reading 30 s later (NARROW-TRY-DESIGN 2.1's verify read),
                 // b2fix: at a later check, the attempt in flight until then.
                 let came = if outcome == "reset" {
-                    match spend_seen(seen, read_after(channel.as_mut()).as_ref(), &family) {
+                    match spend_seen(seen, read_after(channel.as_mut()).as_ref(), family) {
                         Seen2::Unmoved => {
                             self.owed.push(Owed {
                                 seen: seen.clone(),
@@ -895,7 +886,7 @@ impl Inner {
         let now = handle.now();
         for spend in handle
             .credit_spends(&Value::from(now - WEEK))
-            .map_err(failed)?
+            .map_err(Failed::raised)?
         {
             if !matches!(get(&spend, "outcome"), Value::Null) {
                 continue;
@@ -908,7 +899,7 @@ impl Inner {
                 && handle.never_asked(get(&spend, "spend_id"))
                 && handle
                     .drop_credit_spend(get(&spend, "spend_id"))
-                    .map_err(failed)?
+                    .map_err(Failed::raised)?
             {
                 let _ = handle.mark_asked(get(&spend, "spend_id"));
                 // The watcher ended between writing the spend down and asking for it: nothing was spent, and the rule, if
@@ -919,7 +910,10 @@ impl Inner {
                 }
                 continue;
             }
-            let rule = handle.reset_rule(get(&spend, "rule_id")).map_err(failed)?;
+            let stored = handle
+                .reset_rule(get(&spend, "rule_id"))
+                .map_err(Failed::raised)?;
+            let rule = stored.as_ref().map(Choice::read);
             let family = (
                 get(&spend, "bucket").clone(),
                 get(&spend, "minutes").clone(),
@@ -928,14 +922,15 @@ impl Inner {
             if tries == 1.0
                 && self.measured("mr", true)
                 && let Some(rule) = &rule
-                && handle.stands(get(&spend, "rule_id")).map_err(failed)?
+                && handle
+                    .stands(get(&spend, "rule_id"))
+                    .map_err(Failed::raised)?
                 && let Some(row) = resetwatch::find(&looked.rows, &family)
                 && get(row, "hits") == get(&spend, "occasion")
-                && (num(get(rule, "ordinal"))? != 0.0
-                    || now - num(get(rule, "created_at"))? < USE_NOW)
+                && (num(rule.counter.ordinal)? != 0.0 || now - num(rule.created)? < USE_NOW)
                 && seen::retry_allowed(&family, row, looked, session)
                 && awaits_usage(view)?
-                && handle.retry_credit_spend(id).map_err(failed)?
+                && handle.retry_credit_spend(id).map_err(Failed::raised)?
             {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
                 self.ask(rule, row, handle, session, guards, id, &key, true, None)?;
@@ -943,22 +938,21 @@ impl Inner {
             }
             handle
                 .finish_credit_spend(get(&spend, "spend_id"), "unknown")
-                .map_err(failed)?;
+                .map_err(Failed::raised)?;
             // Seat nt-b (RC): a spend begun as evidence whose outcome is unknown closes the route on its engine.
             if let Some(narrowing) = &self.narrowing {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
                 narrowing.proof.settle(&key, Outcome::Unknown, now);
             }
-            if let Some(rule) = rule {
-                let state = get(&rule, "state");
-                if ["counting", "ready", "held"]
-                    .iter()
-                    .any(|word| is_word(state, word))
-                {
-                    handle
-                        .end_rule(get(&rule, "rule_id"), "done", "unknown")
-                        .map_err(failed)?;
-                }
+            if let Some(rule) = rule
+                && matches!(
+                    rule.counter.state,
+                    State::Counting | State::Ready | State::Held
+                )
+            {
+                handle
+                    .end_rule(rule.id, "done", "unknown")
+                    .map_err(Failed::raised)?;
             }
             self.count("unknown");
             return Ok(Some("submission_unknown"));

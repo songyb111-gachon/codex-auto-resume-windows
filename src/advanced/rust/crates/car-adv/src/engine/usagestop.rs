@@ -21,12 +21,12 @@ use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
 use super::stopkept::{eq, find, forget, pop, put};
 use super::usage::{
-    AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, enabled_latest,
-    is_time, is_word, meter_rows, reset_since, source_of, windows,
+    AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, continue_after,
+    enabled_latest, first_window, is_time, is_word, meter_rows, reset_since, source_of,
 };
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::ipc::Gate;
-use crate::control::meter::{WRAP_UP, switched_on};
+use crate::control::meter::WRAP_UP;
 
 mod notices;
 mod owed;
@@ -170,18 +170,13 @@ pub fn counts_here(
     {
         return Ok(true);
     }
-    let found: Vec<Row> = windows(rows)
-        .into_iter()
-        .filter(|meter| eq(cell(meter, "minutes"), cell(row, "chain")))
-        .collect();
-    let reset = found
-        .first()
-        .map_or(Value::Null, |meter| cell(meter, "reset_at").clone());
-    if !is_time(&reset) {
+    let reset = first_window(rows, cell(row, "chain"))
+        .map_or(&car_machine::json::NULL, |meter| cell(meter, "reset_at"));
+    if !is_time(reset) {
         return Ok(false);
     }
     let length = num(cell(row, "chain"))? * 60.0;
-    let mut reset_at = num(&reset)?;
+    let mut reset_at = num(reset)?;
     if reset_at - length > num(cell(row, "created_at"))? {
         reset_at -= length;
     }
@@ -410,7 +405,7 @@ impl StopInner {
             return false;
         };
         match bound.call(|scoped| scoped.options_of(&Value::from(WRAP_UP))) {
-            Ok(options) => switched_on(&options, "wrap_after_reset"),
+            Ok(options) => continue_after(&options),
             Err(_) => false,
         }
     }
@@ -881,25 +876,22 @@ impl StopInner {
         let since = num(cell(row, "created_at"))?;
         let mut waiting = false;
         for rule in rules {
-            let state = cell(&rule, "state");
+            let state = resetwatch::State::read(&rule);
             let flying = is_word(cell(&rule, "record_state"), "in_flight");
             let sent = ["sent_at", "launching_at"]
                 .iter()
                 .map(|name| cell(&rule, name))
                 .find(|value| is_time(value))
                 .cloned();
-            if is_word(state, "done")
+            if state == resetwatch::State::Done
                 && is_time(cell(&rule, "sent_at"))
                 && num(cell(&rule, "sent_at"))? >= since
             {
                 return Ok(Some((INSTEAD, Some(rule))));
             }
-            if !is_word(state, "ready") {
-                let family: Family = (
-                    cell(&rule, "bucket").clone(),
-                    cell(&rule, "minutes").clone(),
-                );
-                if is_word(state, "counting")
+            if state != resetwatch::State::Ready {
+                let family = resetwatch::family_of(&rule);
+                if state == resetwatch::State::Counting
                     && on
                     && counts_here(&rule, resetwatch::find(&counted, &family), row, rows, now)?
                 {
