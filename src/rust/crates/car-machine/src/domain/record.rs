@@ -4,12 +4,16 @@
 mod borrowed;
 mod patch;
 
-pub use borrowed::{Field, IdRef, ListedRef, NumberRef, PendingRef, RecordRef, Timestamp};
-pub use patch::RecordPatch;
+pub use borrowed::{
+    Field, IdRef, ListedRef, NumberRef, PendingRef, RecordKind, RecordRef, Timestamp,
+};
+pub use patch::{
+    OutgoingClientId, OutgoingMut, OutgoingPatch, RecordPatch, RecoveryClientId, RecoveryMut,
+};
 
 use super::newtypes::{InterruptionId, ThreadId, TurnId};
 use super::states::RecordState;
-use crate::json::Value::{self, Float, Int, Null, Object, Str as Text};
+use crate::json::Value::{self, Array, Float, Int, Null, Object, Str as Text};
 use crate::json::{Map, NULL, Str};
 use crate::lax::{Decode, Lax, Number};
 

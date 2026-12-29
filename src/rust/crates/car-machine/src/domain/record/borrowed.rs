@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use super::{Cell, Columns, Float, Int, Null, Object, RecordState, Str, Text, column};
+use super::{Array, Cell, Columns, Float, Int, Null, Object, RecordState, Str, Text, column};
 use crate::domain::newtypes::{HomeKey, InterruptionId, ThreadId, TurnId};
 use crate::json::{self, NULL};
 use crate::lax::Decode;
@@ -16,6 +16,11 @@ pub enum Field<'a, T> {
 }
 
 impl<'a, T> Field<'a, T> {
+    /// A supplied key may still contain null or a value of an unexpected kind.
+    pub fn supplied(&self) -> bool {
+        !matches!(self, Self::Missing)
+    }
+
     /// Report the offending cell, using the legacy null for an absent key.
     pub fn required(self) -> Result<T, Cell<'a>> {
         match self {
@@ -32,6 +37,18 @@ impl<'a, T> Field<'a, T> {
             Self::Present(value) => Ok(Some(value)),
             Self::Odd(value) => Err(value),
         }
+    }
+}
+
+impl Field<'_, bool> {
+    /// Only a literal boolean grants a strict permission.
+    pub fn literal_true(self) -> bool {
+        matches!(self, Self::Present(true))
+    }
+
+    /// Cancellation and deletion also accept nonzero numbers and nonempty collections.
+    pub fn coerced(self) -> bool {
+        self.literal_true() || self.required().err().is_some_and(crate::pyval::truthy)
     }
 }
 
@@ -55,6 +72,28 @@ pub enum NumberRef<'a> {
     Float(f64),
 }
 
+impl Field<'_, NumberRef<'_>> {
+    /// Arithmetic accepts booleans as zero and one. Strict readers use the field directly.
+    pub fn arithmetic(self) -> Option<f64> {
+        match self {
+            Self::Present(NumberRef::Int(n)) => Some(
+                n.as_i64()
+                    .map(|i| i as f64)
+                    .or_else(|| n.as_u64().map(|i| i as f64))
+                    .unwrap_or_else(|| n.to_string().parse().unwrap_or(f64::INFINITY)),
+            ),
+            Self::Present(NumberRef::Float(n)) => Some(n),
+            Self::Odd(v) => crate::pyval::Num::of(v).map(|n| n.as_f64()),
+            _ => None,
+        }
+    }
+
+    /// Deadline checks also replace negative zero and nonnumeric cells with positive zero.
+    pub fn or_zero(self) -> f64 {
+        self.arithmetic().filter(|n| *n != 0.0).unwrap_or(0.0)
+    }
+}
+
 /// The clock readings used to follow a record and schedule its next attempt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Timestamp {
@@ -65,6 +104,23 @@ pub enum Timestamp {
     FirstQueued,
     TurnStarted,
     Outcome,
+    QueuedSince,
+    Now,
+    Completed,
+    UsageProbe,
+    NotBefore,
+    Withdrawn,
+    Started,
+    Resumed,
+    LastClaim,
+    ChainFirstDetected,
+    GateEval,
+    Objection,
+    ObjectionUntil,
+    Sent,
+    Seen,
+    Created,
+    ChainStarted,
 }
 
 fn read<'a, T>(
@@ -97,7 +153,37 @@ fn category(cell: Cell<'_>) -> Option<FailureCategory> {
     FailureCategory::parse(text(cell)?.as_str()?)
 }
 
-/// A borrowed recovery object. Only the requested column is interpreted.
+fn items(cell: Cell<'_>) -> Option<impl ExactSizeIterator<Item = Cell<'_>>> {
+    match cell {
+        Array(values) => Some(values.iter()),
+        _ => None,
+    }
+}
+
+fn number(cell: Cell<'_>) -> Option<NumberRef<'_>> {
+    match cell {
+        Int(value) => Some(NumberRef::Int(value)),
+        Float(value) => Some(NumberRef::Float(*value)),
+        _ => None,
+    }
+}
+
+macro_rules! fields {
+    ($ty:ty, $decode:expr, $($method:ident => $key:literal),+ $(,)?) => {
+        $(pub fn $method(self) -> Field<'a, $ty> {
+            read(self.row, $key, $decode)
+        })+
+    };
+}
+
+/// Routing depends on the presence of identifiers, before either value is decoded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordKind {
+    Recovery,
+    Outgoing,
+}
+
+/// A borrowed record. Only the requested column is interpreted.
 #[derive(Clone, Copy, Debug)]
 pub struct RecordRef<'a> {
     object: Cell<'a>,
@@ -105,6 +191,28 @@ pub struct RecordRef<'a> {
 }
 
 impl<'a> RecordRef<'a> {
+    pub fn kind(self) -> RecordKind {
+        if column(self.row, "record_id").is_some() && column(self.row, "interruption_id").is_none()
+        {
+            RecordKind::Outgoing
+        } else {
+            RecordKind::Recovery
+        }
+    }
+
+    /// A claim additionally requires a phase key, even when its value is null.
+    pub fn owns_claim(self) -> bool {
+        self.kind() == RecordKind::Outgoing && column(self.row, "phase").is_some()
+    }
+
+    pub fn record_id(self) -> Field<'a, &'a Str> {
+        read(self.row, "record_id", text)
+    }
+
+    pub fn phase(self) -> Field<'a, &'a Str> {
+        read(self.row, "phase", text)
+    }
+
     pub fn from_value(object: Cell<'a>) -> Option<Self> {
         let Object(row) = object else { return None };
         Some(Self { object, row })
@@ -142,6 +250,90 @@ impl<'a> RecordRef<'a> {
         read(self.row, "attempt_count", i64::decode)
     }
 
+    /// Detection accepts only integers here, including values outside the machine range.
+    pub fn retry_after(self) -> Field<'a, &'a json::Int> {
+        read(self.row, "retry_after", |cell| match cell {
+            Int(delay) => Some(delay),
+            _ => None,
+        })
+    }
+
+    /// Detection passes these extensible details to the classifier unchanged.
+    pub fn shape(self) -> Field<'a, Columns<'a>> {
+        read(self.row, "shape", |cell| match cell {
+            Object(details) => Some(details),
+            _ => None,
+        })
+    }
+
+    pub fn chain(self) -> Field<'a, RecordRef<'a>> {
+        read(self.row, "chain", RecordRef::from_value)
+    }
+
+    pub fn takes(self) -> Field<'a, impl ExactSizeIterator<Item = Cell<'a>>> {
+        read(self.row, "takes", items)
+    }
+
+    pub fn categories(self) -> Field<'a, impl ExactSizeIterator<Item = Cell<'a>>> {
+        read(self.row, "categories", items)
+    }
+
+    pub fn chain_origin_id(self) -> Field<'a, IdRef<'a, InterruptionId>> {
+        read(self.row, "chain_origin_id", id)
+    }
+
+    pub fn held(self) -> bool {
+        !matches!(self.hold(), Field::Missing | Field::Null)
+    }
+
+    fields!(&'a Str, text,
+        state_text => "state",
+        holder => "holder",
+        loaded => "loaded",
+        hold => "hold",
+        withdraw_reason => "withdraw_reason",
+        last_error => "last_error",
+        gate_eval => "gate_eval",
+        limit_type => "limit_type",
+        recovery_turn_status => "recovery_turn_status",
+        task_print => "task_print",
+        client_id => "client_id",
+        words => "words",
+        words_hash => "words_hash",
+        purpose => "purpose",
+        reason => "reason",
+        gate => "gate",
+        agent_host_version => "agent_host_version",
+    );
+    fields!(bool, bool::decode,
+        cancel_requested => "cancel_requested",
+        withdraw_deleted => "withdraw_deleted",
+        user_joined => "user_joined",
+        after_user_work => "after_user_work",
+        uncertain => "uncertain",
+        legacy => "legacy",
+        withdraw => "withdraw",
+        pause_keeps => "pause_keeps",
+        session_delete_unknown => "session_delete_unknown",
+        route => "route",
+        app => "app",
+        admissible => "admissible",
+        opening => "opening",
+        turn_idle => "turn_idle",
+    );
+    fields!(i64, i64::decode,
+        recovery_attempts => "recovery_attempts",
+        retry_count => "retry_count",
+        ordinal => "ordinal",
+        budget_resets => "budget_resets",
+        chain_continuations => "chain_continuations",
+        no_progress_count => "no_progress_count",
+        withdraw_failures => "withdraw_failures",
+        context_tokens => "context_tokens",
+        retry_now_count => "retry_now_count",
+    );
+    fields!(NumberRef<'a>, number, usage_unavailable_seconds => "usage_unavailable_seconds");
+
     pub fn timestamp(self, which: Timestamp) -> Field<'a, NumberRef<'a>> {
         let name = match which {
             Timestamp::Detected => "detected_at",
@@ -151,12 +343,25 @@ impl<'a> RecordRef<'a> {
             Timestamp::FirstQueued => "first_queued_at",
             Timestamp::TurnStarted => "turn_started_at",
             Timestamp::Outcome => "outcome_at",
+            Timestamp::QueuedSince => "queued_since",
+            Timestamp::Now => "now",
+            Timestamp::Completed => "completed_at",
+            Timestamp::UsageProbe => "usage_probe_at",
+            Timestamp::NotBefore => "not_before",
+            Timestamp::Withdrawn => "withdrawn_at",
+            Timestamp::Started => "started_at",
+            Timestamp::Resumed => "resumed_at",
+            Timestamp::LastClaim => "last_claim_at",
+            Timestamp::ChainFirstDetected => "chain_first_detected_at",
+            Timestamp::GateEval => "gate_eval_at",
+            Timestamp::Objection => "objection_at",
+            Timestamp::ObjectionUntil => "objection_until",
+            Timestamp::Sent => "sent_at",
+            Timestamp::Seen => "seen_at",
+            Timestamp::Created => "created_at",
+            Timestamp::ChainStarted => "chain_started_at",
         };
-        read(self.row, name, |cell| match cell {
-            Int(value) => Some(NumberRef::Int(value)),
-            Float(value) => Some(NumberRef::Float(*value)),
-            _ => None,
-        })
+        read(self.row, name, number)
     }
 
     pub fn category(self) -> Field<'a, FailureCategory> {
