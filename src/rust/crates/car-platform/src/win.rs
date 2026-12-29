@@ -35,7 +35,7 @@ use windows::Win32::System::Threading::{
     CancelWaitableTimer, CreateEventW, CreateMutexW, GetProcessTimes, OpenEventW, OpenProcess,
     OpenProcessToken, PROCESS_ACCESS_RIGHTS, ReleaseMutex, ResetEvent,
     SYNCHRONIZATION_ACCESS_RIGHTS, SetEvent, SetWaitableTimer, TerminateProcess,
-    WaitForSingleObject,
+    WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows::core::{PCWSTR, s, w};
 
@@ -105,8 +105,23 @@ impl Drop for Local {
 
 /// `WaitForSingleObject(handle, millis)`: its answer. Waiting on a handle that is not open answers `WAIT_FAILED`.
 pub fn wait(handle: HANDLE, millis: u32) -> WAIT_EVENT {
-    // SAFETY: no memory is passed; a stale or foreign handle value only makes the wait fail.
-    unsafe { WaitForSingleObject(handle, millis) }
+    wait_handles(&[handle], millis)
+}
+
+/// Wait for the first signalled handle, in slice order.
+pub(crate) fn wait_handles(handles: &[HANDLE], millis: u32) -> WAIT_EVENT {
+    // SAFETY: callers keep their handles and the slice alive throughout the wait.
+    unsafe {
+        match handles {
+            [one] => WaitForSingleObject(*one, millis),
+            _ => WaitForMultipleObjects(handles, false, millis),
+        }
+    }
+}
+
+/// Windows signals the thread handle after normal return and after unwinding.
+pub fn thread_ended(thread: &std::thread::JoinHandle<()>, millis: u32) -> bool {
+    wait(HANDLE(thread.as_raw_handle()), millis) == windows::Win32::Foundation::WAIT_OBJECT_0
 }
 
 /// `GetLastError()` of the calling thread, as its number.

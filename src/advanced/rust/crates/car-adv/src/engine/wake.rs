@@ -11,7 +11,8 @@
 //! stands on, or no tick has come for STALE seconds. The real timer is car-platform `wake`'s, built only where none
 //! was handed (never in a test).
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use car_config::Paths;
 use car_machine::caught::catch;
@@ -98,7 +99,15 @@ pub fn thread_start(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
 struct Watch {
     ticked: Option<f64>,
     stale: f64,
-    watching: bool,
+    watching: Option<mpsc::SyncSender<()>>,
+}
+
+fn supervise(
+    mut look: impl FnMut() -> Answer<bool>,
+    mut wait: impl FnMut(Duration) -> bool,
+) -> Answer<()> {
+    while look()? && wait(Duration::from_secs_f64(WATCH_EVERY)) {}
+    Ok(())
 }
 
 struct Inner {
@@ -130,7 +139,7 @@ impl WakeForReset {
                 watch: Mutex::new(Watch {
                     ticked: None,
                     stale: STALE,
-                    watching: false,
+                    watching: None,
                 }),
                 asked: Mutex::new((None, None)),
             }),
@@ -393,16 +402,10 @@ impl WakeForReset {
                 Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
             )
         }) else {
-            if self.with_timer(|timer| timer.cancel())? {
-                self.count(&bound, "cancelled")?;
-            }
-            return Ok(());
+            return self.cancel(&bound);
         };
         if !self.windows_allows(&bound, now)? {
-            if self.with_timer(|timer| timer.cancel())? {
-                self.count(&bound, "cancelled")?;
-            }
-            return Ok(());
+            return self.cancel(&bound);
         }
         let current = self.with_timer(|timer| timer.due());
         if current == Some(wake_at) {
@@ -416,9 +419,21 @@ impl WakeForReset {
                 self.count(&bound, "set")?;
             }
             self.watch();
-        } else if self.with_timer(|timer| timer.cancel())? {
+        } else {
             // A move Windows refused leaves no timer at the old time (seatA:B-M6).
-            self.count(&bound, "cancelled")?;
+            self.cancel(&bound)?;
+        }
+        Ok(())
+    }
+
+    fn cancel(&self, bound: &Bound) -> Answer<()> {
+        if self.with_timer(|timer| timer.cancel())? {
+            // One pending look suffices, including cancellation just before the wait.
+            // A timer set again in the meantime still needs the same watch.
+            if let Some(signal) = &lock(&self.inner.watch).watching {
+                let _ = signal.try_send(());
+            }
+            self.count(bound, "cancelled")?;
         }
         Ok(())
     }
@@ -442,13 +457,15 @@ impl WakeForReset {
     }
 
     fn watch(&self) {
-        {
+        let wake = {
             let mut watch = lock(&self.inner.watch);
-            if watch.watching {
+            if watch.watching.is_some() {
                 return;
             }
-            watch.watching = true;
-        }
+            let (signal, wake) = mpsc::sync_channel(1);
+            watch.watching = Some(signal);
+            wake
+        };
         let looking = self.clone();
         let target: Box<dyn FnOnce() + Send> = Box::new(move || {
             // A look that raised ends the thread where it stood, as the reference's uncaught raise does, and so does one
@@ -457,31 +474,32 @@ impl WakeForReset {
             // cancel Windows refused left `watching` set and no watch ran again until the watcher restarted). The timer
             // it holds is still set, moved or cancelled at every tick.
             let looked = catch(|| {
-                loop {
-                    match looking.look() {
-                        Ok(true) => {
-                            std::thread::sleep(std::time::Duration::from_secs_f64(WATCH_EVERY));
-                        }
-                        Ok(false) => return true,
-                        Err(_) => return false,
-                    }
-                }
+                supervise(
+                    || looking.look(),
+                    |limit| wake.recv_timeout(limit) != Err(mpsc::RecvTimeoutError::Disconnected),
+                )
             });
-            if !matches!(looked, Ok(true)) {
-                lock(&looking.inner.watch).watching = false;
+            if !matches!(looked, Ok(Ok(()))) {
+                lock(&looking.inner.watch).watching = None;
             }
         });
         // `except Exception: watching = False` - a start that panicked too (D15).
         if !matches!(catch(|| (self.inner.start)(target)), Ok(Ok(()))) {
-            lock(&self.inner.watch).watching = false;
+            lock(&self.inner.watch).watching = None;
         }
     }
 
     /// `look()`: one look of the watch - the timer cancelled where the capability no longer stands on or no tick came
     /// for STALE seconds. Whether to go on looking; the timer's raise on cancelling goes out, as the reference's.
     pub fn look(&self) -> Answer<bool> {
-        if self.with_timer(|timer| timer.due()).is_none() {
-            lock(&self.inner.watch).watching = false;
+        // Retire before releasing the timer so a concurrent set cannot miss its watch.
+        if self.with_timer(|timer| {
+            if timer.due().is_some() {
+                return false;
+            }
+            lock(&self.inner.watch).watching = None;
+            true
+        }) {
             return Ok(false);
         }
         let (ticked, stale) = {
@@ -506,12 +524,15 @@ impl WakeForReset {
         if standing && fresh {
             return Ok(true);
         }
-        self.with_timer(|timer| timer.cancel())?;
+        self.with_timer(|timer| {
+            timer.cancel()?;
+            lock(&self.inner.watch).watching = None;
+            Ok(())
+        })?;
         if let Some(bound) = bound {
             // Counted only while on (`except Exception: pass`, a panic too).
             let _ = catch(|| self.count(&bound, "cancelled"));
         }
-        lock(&self.inner.watch).watching = false;
         Ok(false)
     }
 }
@@ -547,3 +568,6 @@ impl Code for WakeForReset {
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(WakeForReset::new(paths.clone(), None, None)))
 }
+
+#[cfg(test)]
+mod waits;
