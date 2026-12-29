@@ -1,5 +1,5 @@
 //! The shell callbacks and motion clock of TrayIcon.cs. Timers 1, 2 and 3
-//! keep the second, the current frame cadence and the hover probe separate.
+//! keep the next status change, the current frame cadence and the hover probe separate.
 #[cfg(test)]
 use crate::stage::{Image, Placement, Tray, desktop, presence};
 use crate::{
@@ -34,7 +34,15 @@ use std::{
 const SECOND: usize = 1;
 const FRAME: usize = 2;
 const PROBE: usize = 3;
+#[cfg(test)]
+pub(crate) mod time {
+    thread_local! { pub static WALL: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) }; }
+}
 pub fn now() -> f64 {
+    #[cfg(test)]
+    if let Some(at) = time::WALL.get() {
+        return at;
+    }
     SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()
@@ -288,6 +296,7 @@ pub struct Icon {
     ambient: std::cell::RefCell<car_ui::still::Ambient>,
     motion: Motion,
     placement: Placement,
+    alarm: Option<Instant>,
     epoch: Instant,
     last: String,
     failed: bool,
@@ -295,6 +304,29 @@ pub struct Icon {
     pub through: Option<f64>,
 }
 impl Icon {
+    fn arm(&mut self, delay: Duration) {
+        let now = Instant::now();
+        let due =
+            self.epoch + Duration::from_secs(now.duration_since(self.epoch).as_secs()) + delay;
+        if self.alarm.is_some_and(|old| {
+            old <= due && now.saturating_duration_since(old) < Duration::from_secs(1)
+        }) {
+            return;
+        }
+        let ms = due
+            .saturating_duration_since(now)
+            .as_nanos()
+            .div_ceil(1_000_000);
+        self.tray.timer(SECOND, Some(ms.max(1) as u32));
+        self.alarm = Some(due);
+    }
+    fn hidden(&mut self) -> bool {
+        #[cfg(test)]
+        {
+            hours::LOOKS.set(hours::LOOKS.get() + 1);
+        }
+        self.placement.hidden()
+    }
     pub fn create(e: &Value, actions: Actions) -> Option<Self> {
         let tray = Tray::new(Path::new(text(e, "icon"))).ok()?;
         tray.on_session_end(actions.session_end());
@@ -310,6 +342,7 @@ impl Icon {
             ambient: Default::default(),
             motion: Motion::default(),
             placement: Placement::default(),
+            alarm: None,
             epoch: Instant::now(),
             last: String::new(),
             failed: false,
@@ -317,7 +350,7 @@ impl Icon {
             through: None,
         };
         this.add();
-        this.tray.timer(SECOND, Some(1000));
+        this.arm(this.delay(this.epoch));
         if let Some(size) = this.tray.frame_size() {
             this.motion.build(
                 size,
@@ -358,12 +391,14 @@ impl Icon {
     }
     pub fn strings(&mut self, e: &Value) {
         self.content.strings(e);
+        self.arm(Duration::from_secs(1));
         self.last.clear()
     }
     pub fn enabled(&self) -> bool {
         get(&self.content.settings, "show_tray") != &Value::Bool(false)
     }
     pub fn set_settings(&mut self, settings: &Value) {
+        self.arm(Duration::from_secs(1));
         let was = self.enabled();
         self.content.settings = settings.clone();
         if self.enabled() != was {
@@ -406,6 +441,7 @@ impl Icon {
         if ok {
             tip.clone_into(&mut self.last)
         } else {
+            self.arm(Duration::from_secs(1));
             self.motion.key = None;
             self.motion.pace = None;
             self.tray.timer(FRAME, None);
@@ -465,10 +501,11 @@ impl Icon {
                         false,
                         false,
                         true,
-                    ) && !self.placement.hidden()
+                    ) && !self.hidden()
                         && self.rect().is_some());
         }
         self.paint(true);
+        self.arm(self.delay(Instant::now()));
     }
     fn paint(&mut self, refresh: bool) {
         // After a refusal each refresh changes the icon with its picture first, and adds it only where that is refused too:
@@ -568,13 +605,19 @@ impl Icon {
         self.session.held()
     }
     pub fn message(&mut self, message: Message, attention: bool) -> Option<Input> {
-        if !self.enabled() && !matches!(message, Message::Close | Message::Session(_)) {
-            match message {
-                Message::Timer(SECOND) if self.retry_delete => {
+        if message == Message::Timer(SECOND) {
+            self.alarm = None;
+            if !self.enabled() {
+                if self.retry_delete {
                     self.retry_delete = !self.tray.notify(Change::Delete, "", false);
                 }
-                Message::Restart => self.retry_delete = false,
-                _ => {}
+                self.arm(self.delay(Instant::now()));
+                return None;
+            }
+        }
+        if !self.enabled() && !matches!(message, Message::Close | Message::Session(_)) {
+            if message == Message::Restart {
+                self.retry_delete = false;
             }
             return None;
         }
@@ -596,7 +639,11 @@ impl Icon {
                 }
                 other => return Some(other),
             },
-            Message::Restart => return Some(Input::Restart),
+            Message::Changed => self.arm(Duration::from_secs(1)),
+            Message::Restart => {
+                self.arm(Duration::from_secs(1));
+                return Some(Input::Restart);
+            }
             Message::Timer(PROBE) => {
                 self.tray.timer(PROBE, None);
                 let _dpi = PerMonitor::enter();
@@ -610,7 +657,10 @@ impl Icon {
                 }
             }
             Message::Timer(FRAME) => self.paint(false),
-            Message::Timer(_) => self.refresh(attention),
+            Message::Timer(_) => {
+                self.ask_again();
+                self.refresh(attention)
+            }
             Message::Frames => self.built(attention),
             Message::Session(n) => {
                 if self.session.update(n) {
@@ -628,3 +678,8 @@ impl Icon {
 }
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod hours;
+
+mod deadline;

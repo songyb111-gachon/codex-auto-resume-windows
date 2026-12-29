@@ -25,8 +25,12 @@ pub mod fonts;
 pub mod layer;
 mod native;
 pub use native::Tracking;
+mod changes;
+mod folder_notice;
+pub use folder_notice::FolderNotice;
 pub mod notice;
 mod placement;
+pub use changes::Changes;
 mod plain;
 #[cfg(feature = "soak-tray")]
 mod soak;
@@ -40,6 +44,7 @@ pub enum Message {
     Callback { note: u16, point: (i32, i32) },
     Session(usize),
     Timer(usize),
+    Changed,
     Restart,
     Frames,
     Close,
@@ -51,6 +56,8 @@ fn decode(msg: u32, w: usize, l: isize, restart: u32) -> Option<Message> {
             point: (w as i16 as i32, (w >> 16) as i16 as i32),
         },
         WM_TIMER => Message::Timer(w),
+        WM_SETTINGCHANGE | WM_THEMECHANGED | WM_TIMECHANGE | WM_SYSCOLORCHANGE
+        | WM_DISPLAYCHANGE | WM_POWERBROADCAST => Message::Timer(1),
         WM_WTSSESSION_CHANGE => Message::Session(w),
         FRAMES => Message::Frames,
         WM_ENDSESSION if w != 0 => Message::Close,
@@ -66,6 +73,17 @@ struct Queue {
     ending: Option<Box<dyn FnOnce()>>,
 }
 thread_local! {static QUEUES:RefCell<Vec<Queue>>=const{RefCell::new(Vec::new())};}
+
+/// Coalesce updates until the host drains this thread's shell messages.
+pub fn changed() {
+    QUEUES.with_borrow_mut(|all| {
+        for q in all {
+            if !q.messages.contains(&Message::Changed) {
+                q.messages.push_back(Message::Changed);
+            }
+        }
+    })
+}
 
 unsafe extern "system" fn receive(window: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     car_machine::caught::catch(|| {
@@ -314,6 +332,18 @@ impl Tray {
         unsafe {
             match ms {
                 Some(ms) => {
+                    let ms = if id == 1 && ms > 1000 {
+                        let time = windows::Win32::System::SystemInformation::GetLocalTime();
+                        let seconds = u32::from(time.wHour) * 3600
+                            + u32::from(time.wMinute) * 60
+                            + u32::from(time.wSecond);
+                        before_midnight(
+                            ms,
+                            (86_400 - seconds) * 1000 - u32::from(time.wMilliseconds),
+                        )
+                    } else {
+                        ms
+                    };
                     SetTimer(Some(self.hidden.window), id, ms, None);
                 }
                 None => {
@@ -469,4 +499,32 @@ fn only_confirmed_sign_out_closes_the_tray() {
     assert_eq!(decode(WM_QUERYENDSESSION, 0, 0, 0), None);
     assert_eq!(decode(WM_ENDSESSION, 0, 0, 0), None);
     assert_eq!(decode(WM_ENDSESSION, 1, 0, 0), Some(Message::Close));
+}
+
+#[test]
+fn appearance_changes_refresh_the_icon_and_surface_motion() {
+    for msg in [
+        WM_TIMECHANGE,
+        WM_SYSCOLORCHANGE,
+        WM_SETTINGCHANGE,
+        WM_THEMECHANGED,
+        WM_DISPLAYCHANGE,
+        WM_POWERBROADCAST,
+    ] {
+        assert_eq!(decode(msg, 0, 0, 9), Some(Message::Timer(1)));
+    }
+}
+
+// Leave the deadline on the same second boundary as a live countdown.
+fn before_midnight(ms: u32, left: u32) -> u32 {
+    ms - ms.saturating_sub(left) / 1000 * 1000
+}
+
+#[test]
+fn changing_day_keeps_the_first_old_sample_after_midnight() {
+    assert_eq!(before_midnight(30_000, 2100), 3000);
+    assert_eq!(before_midnight(29_200, 1200), 1200);
+    assert_eq!(before_midnight(29_200, 1201), 2200);
+    assert_eq!(before_midnight(900, 100), 900);
+    assert_eq!(before_midnight(30_000, 40_000), 30_000);
 }

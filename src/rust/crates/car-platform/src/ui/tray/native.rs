@@ -107,10 +107,10 @@ impl Tray {
                 GetProcAddress(lib, PCSTR(136usize as *const u8)),
             ) {
                 (Some(mode), Some(flush)) => {
-                    std::mem::transmute::<unsafe extern "system" fn() -> isize, SetMode>(mode)(
-                        if dark { 2 } else { 0 },
-                    );
-                    std::mem::transmute::<unsafe extern "system" fn() -> isize, Flush>(flush)();
+                    let set_mode: SetMode = std::mem::transmute(mode);
+                    let flush: Flush = std::mem::transmute(flush);
+                    set_mode(if dark { 2 } else { 0 });
+                    flush();
                     true
                 }
                 _ => false,
