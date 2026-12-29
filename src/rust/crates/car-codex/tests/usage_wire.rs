@@ -14,6 +14,12 @@ fn compare(raw: &str, expected: Result<&str, &str>) {
         .map(|answer| to_string(answer.as_value(), &options).unwrap())
         .map_err(|fault| fault.class());
     assert_eq!(direct, old, "{raw}");
+    let owned = car_codex::usage::usage_reply(&source);
+    drop(source);
+    let owned = owned
+        .map(|reply| to_string(reply.answer().unwrap().as_value(), &options).unwrap())
+        .map_err(|fault| fault.class());
+    assert_eq!(owned, old, "{raw}");
 }
 
 #[test]

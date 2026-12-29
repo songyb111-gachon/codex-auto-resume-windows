@@ -7,7 +7,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use car_machine::domain::usage::StoredWindows;
+use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
 use car_machine::domain::{public, states};
 use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{self, Map, Options, Str, Value};
@@ -246,26 +246,11 @@ pub fn clean(value: &Value) -> Py<Value> {
                 .is_some_and(|pending| i128::from(pending) == total) => {}
         _ => return Err("ValueError"),
     }
-    match field("usage") {
-        Value::Null => {}
-        Value::Object(used) => {
-            let ordered = used.len() == 2
-                && used
-                    .keys()
-                    .map(|key| key.as_str())
-                    .eq([Some("read_at"), Some("windows")]);
-            if !ordered || time(&used["read_at"])?.is_none() {
-                return Err("ValueError");
-            }
-            // StoredWindows requires exactly the five public fields. Preserve their input order.
-            if StoredWindows::read(&used["windows"])
-                .map_err(|fault| fault.class())?
-                .is_none()
-            {
-                return Err("ValueError");
-            }
-        }
-        _ => return Err("ValueError"),
+    if !matches!(field("usage"), Null) {
+        UsageReading::status(field("usage")).map_err(|error| match error {
+            UsageError::Malformed(_) => "ValueError",
+            UsageError::Fault(fault) => fault.class(),
+        })?;
     }
     Ok(value.clone())
 }

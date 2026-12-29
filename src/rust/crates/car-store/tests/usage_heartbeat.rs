@@ -43,6 +43,30 @@ fn compact(value: &Value) -> String {
 }
 
 #[test]
+fn decoding_checks_windows_first_then_projects_any_finite_time_as_a_float() {
+    use car_store::watcher::heartbeat_usage;
+    let mut output = Value::Null;
+    for (at, expected) in [("201", "201.0"), ("-1.0", "-1.0"), ("201.5", "201.5")] {
+        let reading = heartbeat_usage(&Value::from(INPUT), &from_str(at).unwrap(), &mut output)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            compact(reading.as_value()),
+            format!(r#"{{"read_at":{expected},"windows":{STORED}}}"#)
+        );
+    }
+    let huge = INPUT.replace("-0.0", &"9".repeat(400));
+    let fault = heartbeat_usage(&Value::from(huge), &Value::Null, &mut output).unwrap_err();
+    assert_eq!(fault.class(), "OverflowError");
+    assert!(
+        heartbeat_usage(&Value::from(INPUT), &Value::Bool(true), &mut output)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(output, Value::Null);
+}
+
+#[test]
 fn actual_heartbeat_keeps_compact_bytes_and_previous_good_reading() {
     let folder = std::env::temp_dir().join(format!("usage-heartbeat-{}", std::process::id()));
     std::fs::create_dir(&folder).unwrap();

@@ -47,10 +47,11 @@ fn heartbeat_writes_compact_windows_and_projects_a_float_time() {
         projected.replace("\"read_at\":", "\"account\":0,\"read_at\":"),
     ] {
         let odd = from_str(&invalid).unwrap();
-        assert!(std::ptr::eq(
-            UsageReading::try_from(&odd).unwrap_err(),
-            &odd
-        ));
+        let usage::UsageError::Malformed(original) = UsageReading::try_from(&odd).unwrap_err()
+        else {
+            panic!("expected a malformed reading")
+        };
+        assert!(std::ptr::eq(original, &odd));
     }
     let reply = from_str(&format!(r#"{{"credits":{{}},"windows":{input}}}"#)).unwrap();
     assert_eq!(
