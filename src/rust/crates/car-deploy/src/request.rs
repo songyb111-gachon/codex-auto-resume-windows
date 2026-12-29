@@ -59,7 +59,6 @@ pub enum Handover {
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Entry {
-    Answers,
     Handed(Handover),
     Script,
 }
@@ -69,6 +68,8 @@ pub enum Refusal<'a> {
     Marketplace,
     Desktop,
     Parameter(&'a str),
+    Positional(&'a str),
+    Ambiguous(&'a str, &'static str),
     Duplicate(&'static str),
     Missing(&'static str),
     Change(Edition),
@@ -86,12 +87,6 @@ impl Refusal<'_> {
             _ => 1,
         }
     }
-    pub fn lines(self) -> Vec<Message<'static>>
-    where
-        Self: 'static,
-    {
-        self.messages()
-    }
 }
 impl<'a> Refusal<'a> {
     pub fn messages(self) -> Vec<Message<'a>> {
@@ -100,8 +95,12 @@ impl<'a> Refusal<'a> {
             Self::Marketplace => vec![WrongMarket],
             Self::Desktop => vec![DesktopConflict],
             Self::Parameter(name) => vec![Binding(Name(name)), BindingId],
-            Self::Duplicate(name) => vec![Duplicate(Name(name))],
-            Self::Missing(name) => vec![MissingValue(Name(name))],
+            Self::Positional(word) => vec![Extra(Name(word)), ExtraId],
+            Self::Ambiguous(word, options) => {
+                vec![Ambiguous(Name(word), Name(options)), AmbiguousId]
+            }
+            Self::Duplicate(name) => vec![Duplicate(Name(name)), DuplicateId],
+            Self::Missing(name) => vec![MissingValue(Name(name)), MissingId],
             Self::Change(to) => vec![
                 Blank,
                 to.statement(),
@@ -121,12 +120,21 @@ impl<'a> Refusal<'a> {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ObservedHome<'a> {
     pub edition: Option<Edition>,
+    /// The gate sees no version without a runtime. Repair still sees the manifest.
     pub version: &'a str,
     pub manifest: &'a str,
     pub pending: Option<&'a str>,
+    pub resume: Option<Previous<'a>>,
     pub created: u64,
     pub app_created: u64,
     pub saved_accounts: bool,
+}
+
+/// A validated interrupted install or removal overrides the partially replaced app tree.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Previous<'a> {
+    First { skip_startup: bool },
+    Existing { edition: Edition, version: &'a str },
 }
 #[derive(Debug, PartialEq, Eq)]
 pub struct ExpectedHome<'a> {
@@ -148,10 +156,29 @@ impl ExpectedHome<'_> {
 /// The platform will compare both canonical identities before constructing this evidence.
 pub struct Claim([u8; 32]);
 impl Claim {
-    pub fn matched(token: &str, home_matches: bool, core_matches: bool) -> Option<Self> {
+    /// The verifier supplies the consumed marker and compares both ordinary locations.
+    /// Discard both strings immediately, including on a malformed or stale answer.
+    pub fn from_reply(
+        reply: &str,
+        written: &str,
+        same_home_and_core: impl FnOnce(&str, &str) -> bool,
+    ) -> Option<Self> {
+        let mut lines = reply.lines();
+        if lines.next()? != "answers: home, core, token" {
+            return None;
+        }
+        let (home, core, token) = (lines.next()?, lines.next()?, lines.next()?);
+        if lines.next().is_some()
+            || token != written
+            || home.trim().is_empty()
+            || core.trim().is_empty()
+        {
+            return None;
+        }
         let bytes: [u8; 32] = token.as_bytes().try_into().ok()?;
-        (home_matches && core_matches && bytes.iter().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f')))
-            .then_some(Self(bytes))
+        (bytes.iter().all(|b| matches!(b,b'0'..=b'9'|b'a'..=b'f'))
+            && same_home_and_core(home, core))
+        .then_some(Self(bytes))
     }
     pub fn consume(self) -> [u8; 32] {
         self.0
@@ -247,34 +274,62 @@ fn bind<'a>(args: &[&'a str], setup: bool) -> Result<Flags<'a>, Refusal<'a>> {
             } else if f.market.is_none() {
                 f.market = Some(raw)
             } else {
-                return Err(Refusal::Parameter(raw));
+                return Err(Refusal::Positional(raw));
             }
             continue;
         };
-        let Some(index) = KEYS.iter().position(|k| k.eq_ignore_ascii_case(word)) else {
+        let limit = if setup { KEYS.len() } else { 10 };
+        let mut candidates = KEYS[..limit].iter().enumerate().filter(|(_, key)| {
+            key.eq_ignore_ascii_case(word)
+                || (!setup
+                    && !word.is_empty()
+                    && key.len() >= word.len()
+                    && key[..word.len()].eq_ignore_ascii_case(word))
+        });
+        let Some((index, &key)) = candidates.next() else {
             return Err(if setup {
                 Refusal::Usage
             } else {
                 Refusal::Parameter(word)
             });
         };
-        if setup && !matches!(index,0|3..=5|10..=12) {
+        if setup
+            && !matches!(
+                key,
+                "SkipStartup"
+                    | "AllowEditionChange"
+                    | "DeleteSavedAccounts"
+                    | "Silent"
+                    | "Answers"
+                    | "Handover"
+                    | "Edition"
+            )
+        {
             return Err(Refusal::Usage);
         }
-        if !setup && index >= 10 {
-            return Err(Refusal::Parameter(word));
+        if candidates.next().is_some() {
+            let options = match key {
+                "SkipStartup" => "-SkipStartup -Silent",
+                "Purge" => "-Purge -PluginName",
+                _ => "-DeleteSavedAccounts -DesktopShortcut",
+            };
+            return Err(Refusal::Ambiguous(word, options));
         }
-        let key = KEYS[index];
         if !setup && seen[index] {
             return Err(Refusal::Duplicate(key));
         }
         seen[index] = true;
         let mut value = || {
-            iter.next().ok_or(if setup {
-                Refusal::Usage
-            } else {
-                Refusal::Missing(key)
-            })
+            iter.next()
+                .filter(|s| {
+                    !s.starts_with('-')
+                        || (key == "PluginName" && s.eq_ignore_ascii_case("-SkipStartup"))
+                })
+                .ok_or(if setup {
+                    Refusal::Usage
+                } else {
+                    Refusal::Missing(key)
+                })
         };
         match key {
             "SkipStartup" => f.skip = true,
@@ -406,7 +461,13 @@ impl<'a> Request<'a> {
             {
                 return Err(Refusal::Changed);
             }
-            match now.edition {
+            let (previous, version) = match &now.resume {
+                Some(Previous::First { .. }) => (None, ""),
+                Some(Previous::Existing { edition, version }) => (Some(*edition), *version),
+                None if now.manifest.is_empty() => (now.edition, now.version),
+                None => (now.edition, now.manifest),
+            };
+            match previous {
                 None => Operation::Install(to),
                 Some(old) if old != to => {
                     if !f.allow {
@@ -419,7 +480,7 @@ impl<'a> Request<'a> {
                         Edition::Advanced => Operation::ToAdvanced,
                     }
                 }
-                Some(_) if !now.version.is_empty() && now.version == archive.version => {
+                Some(_) if !version.is_empty() && version == archive.version => {
                     Operation::Repair(to)
                 }
                 Some(_) => Operation::Update(to),
@@ -434,7 +495,10 @@ impl<'a> Request<'a> {
             operation,
             entry: f.mode.map_or(Entry::Script, Entry::Handed),
             desktop,
-            skip_startup: !f.uninstall && f.skip,
+            skip_startup: !f.uninstall
+                && (f.skip
+                    || (!answers.sign_in_answered
+                        && matches!(now.resume, Some(Previous::First { skip_startup: true })))),
             plugin: f.plugin.unwrap_or("codex-auto-resume"),
             display: Display {
                 silent: f.silent,

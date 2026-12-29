@@ -2409,6 +2409,30 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-deploy/src/output.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "AllowChange => \"       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.\",",
+        "BindingId => \"NamedParameterNotFound,install.ps1\",",
+        "ExtraId => \"PositionalParameterNotFound,install.ps1\",",
+        "AmbiguousId => \"AmbiguousParameter,install.ps1\",",
+        "DuplicateId => \"ParameterAlreadyBound,install.ps1\",",
+        "MissingId => \"MissingArgument,install.ps1\","
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/request.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"Uninstall\",",
+        "\"Uninstall\" => f.uninstall = true,"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-installer/src/carrier.rs",
       "versions": [
         "tree"

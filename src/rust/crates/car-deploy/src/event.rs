@@ -4,6 +4,10 @@ use crate::plan::{Checkpoint, Phase};
 use crate::request::{Edition, ObservedHome, Removal};
 use std::time::Duration;
 
+pub const CORE_ANSWER_LIMIT: Duration = Duration::from_secs(180);
+pub const SETUP_ANSWER_LIMIT: Duration = Duration::from_secs(240);
+pub const CODEX_LIMIT: Duration = Duration::from_secs(300);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unreadable {
     Denied,
@@ -60,7 +64,12 @@ pub enum Role {
     Holder,
 }
 pub trait Processes {
-    fn occupant(&self, home: &VerifiedHome, role: Role) -> Answer<Option<Identity>>;
+    fn occupants(
+        &self,
+        home: &VerifiedHome,
+        role: Role,
+        visit: &mut dyn FnMut(Identity),
+    ) -> Answer<()>;
     fn still_running(&self, who: Identity) -> Answer<bool>;
     fn request_close(&mut self, home: &VerifiedHome, who: Identity) -> Answer<()>;
 }
@@ -134,3 +143,6 @@ pub enum Event {
 pub trait Output {
     fn emit(&mut self, event: Event) -> Answer<()>;
 }
+
+#[cfg(test)]
+mod scripted;

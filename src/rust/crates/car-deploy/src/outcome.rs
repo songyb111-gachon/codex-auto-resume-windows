@@ -1,5 +1,5 @@
 //! Transaction exits. Setup's qualified successes are not transaction exit codes.
-use crate::output::{Detail, Location, Message, Revision};
+use crate::output::{Detail, Location, Message, Name, Revision, refusal};
 use crate::request::{Refusal, Removal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +41,45 @@ pub enum Rollback {
     Unregistered,
     KeptNew,
     Partial,
+    MoveFailed,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum RecordFault {
+    Pending,
+    Journal,
+    MissingMoves,
+    Move,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Stage {
+    First,
+    Existing,
+    Removal,
+}
+impl Stage {
+    fn unchanged(self) -> Message<'static> {
+        match self {
+            Self::First => Message::NoInstall,
+            Self::Existing => Message::Unchanged,
+            Self::Removal => Message::NoRemoval,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Start<'a> {
+    Refused(Name<'a>, i32),
+    NoAnswer(Name<'a>, i32),
+}
+impl<'a> Start<'a> {
+    fn diagnostic(self) -> Message<'a> {
+        match self {
+            Self::Refused(name, code) => refusal(name, code),
+            Self::NoAnswer(name, code) => Message::NoAnswer(name, code),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -49,7 +88,10 @@ pub enum Failure<'a> {
     MissingPayload,
     MissingCodex,
     Unsupported,
-    MissingCore,
+    InvalidLocation,
+    MissingCore(Stage),
+    MissingWatcher(Location<'a>, Name<'a>, Stage),
+    Unresolved { removal: bool },
     Unclaimed(Location<'a>),
     Second(Location<'a>),
     Unverified(Location<'a>),
@@ -57,11 +99,14 @@ pub enum Failure<'a> {
     StopUnconfirmed,
     Blocked,
     StopFailed,
+    StopNotAsked,
+    RemovalIncomplete,
     RemovalRecord,
     Plugin,
     Market,
     StateHeld,
-    ProgramsHeld,
+    StateChanged(Location<'a>),
+    ProgramsHeld { runtime_kept: bool },
     Entry,
     Leftover(Location<'a>),
     CopyFirst,
@@ -69,17 +114,22 @@ pub enum Failure<'a> {
     CopyPartial,
     SetupFirst,
     SetupReplaced,
+    Setup,
+    Restart,
+    LostCore { restoring: bool, upgrade: bool },
     Rollback(Rollback),
     Problems,
     Conversion,
     Disarm(Location<'a>),
-    // The originating stage has already emitted its detailed diagnostic.
-    InvalidRecord,
-    InvalidPayload,
-    EngineStart,
-    RootReplacement,
+    InvalidRecord(RecordFault),
+    InvalidPayload(Location<'a>),
+    EngineStart(Start<'a>, Stage),
+    RootReplacement(Name<'a>, Detail<'a>),
     RemovalStart,
-    InterruptedPick,
+    InterruptedPick(Detail<'a>),
+    InterruptedRemoval(Location<'a>),
+    PreviousRunning,
+    CannotRestore,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -112,7 +162,13 @@ impl<'a> Outcome<'a> {
                     | MissingPayload
                     | MissingCodex
                     | Unsupported
-                    | MissingCore
+                    | InvalidLocation
+                    | MissingCore(_)
+                    | MissingWatcher(..)
+                    | Unresolved { .. }
+                    | EngineStart(..)
+                    | StopNotAsked
+                    | StopFailed
                     | Unclaimed(_)
                     | Second(_)
                     | Unverified(_)
@@ -121,7 +177,7 @@ impl<'a> Outcome<'a> {
                     | CopyRestored
                     | Conversion
                     | Disarm(_)
-                    | InvalidPayload
+                    | InvalidPayload(_)
                     | Rollback(self::Rollback::Restored)
             ),
         }
@@ -190,7 +246,28 @@ impl<'a> Failure<'a> {
             Self::MissingPayload => vec![MissingPayload],
             Self::MissingCodex => vec![MissingCodex, RunCodex],
             Self::Unsupported => vec![NoPluginSupport],
-            Self::MissingCore => vec![MissingCore, GoneFromPayload],
+            Self::InvalidLocation => vec![Unclaimed],
+            Self::Unresolved { removal } => {
+                vec![Unresolved(Name(if removal {
+                    "removed"
+                } else {
+                    "installed"
+                }))]
+            }
+            Self::MissingCore(stage) => vec![
+                MissingCore,
+                GoneFromPayload,
+                stage.unchanged(),
+                Unsigned,
+                SigningLink,
+            ],
+            Self::MissingWatcher(path, name, stage) => vec![
+                WatcherPayload(path),
+                Incomplete(name, Detail("this installer came with it")),
+                stage.unchanged(),
+                Unsigned,
+                SigningLink,
+            ],
             Self::Unclaimed(home) => vec![
                 Unclaimed,
                 Path(home),
@@ -210,10 +287,19 @@ impl<'a> Failure<'a> {
             Self::StopUnconfirmed => vec![CannotConfirmStop],
             Self::Blocked => vec![CloseHolder],
             Self::StopFailed => vec![CannotStop, WaitAndRetry],
+            Self::StopNotAsked => vec![CannotAskStop],
+            Self::RemovalIncomplete => vec![RuntimeKeptIndented],
             Self::RemovalRecord => vec![CannotRecordRemoval],
             Self::Plugin | Self::Market => vec![RuntimeKept],
             Self::StateHeld => vec![CloseAndRemove],
-            Self::ProgramsHeld => vec![CloseApp, AlreadyStopped, RuntimeKept],
+            Self::StateChanged(path) => vec![StateHeld, Path(path)],
+            Self::ProgramsHeld { runtime_kept } => {
+                let mut lines = vec![CloseApp, AlreadyStopped];
+                if runtime_kept {
+                    lines.push(RuntimeKept);
+                }
+                lines
+            }
             Self::Entry => vec![Retry],
             Self::Leftover(path) => vec![RemoveFailed(path)],
             Self::CopyFirst => vec![FirstFailed, RetryInstaller],
@@ -221,6 +307,20 @@ impl<'a> Failure<'a> {
             Self::CopyPartial => vec![AsideKept, RetryInstaller],
             Self::SetupFirst => vec![SetupFailed, NotWatching, RetrySetup],
             Self::SetupReplaced => vec![SetupFailed, AlreadyReplaced, RetrySetup],
+            Self::Setup => vec![SetupFailed],
+            Self::Restart => vec![RestartFailed, StartOrRetry],
+            Self::LostCore { restoring, upgrade } => {
+                let mut lines = vec![GoneFromCopy];
+                if restoring {
+                    lines.push(PuttingBack);
+                } else if upgrade {
+                    lines.extend([ReplacedAlready, RetrySetup]);
+                } else {
+                    lines.push(CopiedOnly);
+                }
+                lines.extend([Unsigned, SigningLink]);
+                lines
+            }
             Self::Rollback(Rollback::Restored) => vec![Restored],
             Self::Rollback(Rollback::Unregistered) => vec![NotRegistered],
             Self::Rollback(Rollback::KeptNew) => vec![KeptNew, RepairAgain],
@@ -233,12 +333,23 @@ impl<'a> Failure<'a> {
                 OnlySettings,
             ],
             Self::RemovalStart => vec![CannotRemove],
-            Self::Rollback(Rollback::Partial)
-            | Self::InvalidRecord
-            | Self::InvalidPayload
-            | Self::EngineStart
-            | Self::RootReplacement
-            | Self::InterruptedPick => vec![],
+            Self::Rollback(Rollback::MoveFailed) => vec![KeptInPlace, RetryInstaller],
+            Self::Rollback(Rollback::Partial) => vec![RestoreFailed, RegisteredAgain],
+            Self::InvalidRecord(fault) => match fault {
+                RecordFault::Pending => vec![BadPending],
+                RecordFault::Journal => vec![BadJournal, PreserveJournal],
+                RecordFault::MissingMoves => vec![MissingMoves],
+                RecordFault::Move => vec![BadMove],
+            },
+            Self::InvalidPayload(path) => vec![Payload(path)],
+            Self::EngineStart(why, stage) => {
+                vec![why.diagnostic(), stage.unchanged(), Unsigned, SigningLink]
+            }
+            Self::RootReplacement(name, reason) => vec![RootFailed(name, reason)],
+            Self::InterruptedPick(reason) => vec![Message::Failure(reason)],
+            Self::InterruptedRemoval(path) => vec![InterruptedRemoval(path)],
+            Self::PreviousRunning => vec![PreviousStillRunning],
+            Self::CannotRestore => vec![CannotRestore],
         }
     }
 }

@@ -1,6 +1,11 @@
 //! English wire text. Indentation and continuation lines belong to the protocol.
 use crate::request::Edition;
 use std::fmt::{self, Display};
+use std::time::Duration;
+
+pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";
+pub const WINDOW_CLOSE: Duration = Duration::from_secs(30);
+pub const WINDOW_READ: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Stream {
@@ -20,6 +25,10 @@ impl Line {
     }
     pub fn log(&self) -> Option<String> {
         (!is_count(&self.text)).then(|| format!("{}\n", self.text))
+    }
+    /// The carrier's window uses signed 32-bit counts and a CRLF log.
+    pub fn carrier_log(&self) -> Option<String> {
+        (!count_with_limit(&self.text, i32::MAX as u64)).then(|| self.wire())
     }
 }
 
@@ -49,7 +58,8 @@ impl Display for Revision {
 }
 
 macro_rules! catalog {
-    ($($key:ident => $text:literal,)* ; $($variant:ident($($arg:ident : $ty:ty),+) => $fmt:literal,)*) => {
+    ($($key:ident => $text:literal,)* ;
+        $($variant:ident($($arg:ident : $ty:ty),+) => $fmt:literal,)*) => {
         #[derive(Debug,Clone,Copy)]
         pub enum Message<'a> { $($key,)* $($variant($($ty),+),)* }
         impl Message<'_> {
@@ -59,7 +69,9 @@ macro_rules! catalog {
                     WrongMarket | BadPending | PreserveJournal | MissingMoves | BadMove
                     | StateChanged | PreviousStillRunning | CannotRestore | MissingPackage
                     | BadVersion(_) | InterruptedRemoval(_) | IncompleteCopy(_) | Binding(_)
-                    | BindingId | Duplicate(_) | MissingValue(_) | Exception(_) => Stream::Error,
+                    | BindingId | Duplicate(_) | MissingValue(_) | Exception(_) | Extra(_)
+                    | ExtraId | Ambiguous(..) | AmbiguousId | DuplicateId | MissingId
+                    | StopUnconfirmed => Stream::Error,
                     _ => Stream::Out,
                 };
                 let text = match self {
@@ -163,6 +175,7 @@ catalog! {
     RemovePlugin => "  Removing the Codex plugin",
     Retry => "       Close the ChatGPT/Codex app and run this again.",
     RuntimeKept => "The installed runtime was kept so this uninstall can be retried.",
+    RuntimeKeptIndented => "    The installed runtime was kept so this uninstall can be retried.",
     RemoveMarket => "  Removing the marketplace this installation registered",
     NotOwned => "       Leaving it configured because this installation no longer owns it.",
     RemoveFiles => "  Removing program files",
@@ -260,7 +273,15 @@ catalog! {
     ToStandard => "Advanced edition -> Standard edition; settings and pending recoveries are kept; the advanced features go, and their code with them",
     Second => "Running two watchers could resume the same task twice, so setup stopped. Remove the other installation first, then run setup again.",
     BindingId => "NamedParameterNotFound,install.ps1",
+    ExtraId => "PositionalParameterNotFound,install.ps1",
+    AmbiguousId => "AmbiguousParameter,install.ps1",
+    DuplicateId => "ParameterAlreadyBound,install.ps1",
+    MissingId => "MissingArgument,install.ps1",
+    SaveChanges => "       A Dashboard window has unsaved Settings changes: save or undo them, then close it.",
+    CloseWindow => "       A Dashboard window could not be closed: close it.",
     Bootstrap => "Codex Auto Resume - setting up",
+    WindowClosed => "The progress window was still open; it was closed.",
+    StillRunning => "The installer was still running when the window stopped waiting for it.",
     NoDigest => "  This version has no pinned digest, and a local file has no published",
     ChecksOnly => "  checksum to fetch. Only the contents checks below apply.",
     Begin => "  Installing",
@@ -276,6 +297,10 @@ catalog! {
     GoneFromCopy => "  [x]  A security program on this PC may have stopped or removed codex-auto-resume.exe: it was copied into place and is gone.",
     ;
     Binding(name: Name<'a>) => "A parameter cannot be found that matches parameter name '{name}'.",
+    Extra(word:Name<'a>) => "A positional parameter cannot be found that accepts argument '{word}'.",
+    Ambiguous(word:Name<'a>,options:Name<'a>) => "Parameter cannot be processed because the parameter name '{word}' is ambiguous. Possible matches include: {options}.",
+    Holder(name:Name<'a>,pid:u32,path:Location<'a>) => "       {name} (process {pid}) is running {path}",
+    FileHeld(path:Location<'a>) => "       {path} is in use.",
     Duplicate(name: Name<'a>) => "Cannot bind parameter because parameter '{name}' is specified more than once. To provide multiple values to parameters that can accept multiple values, use the array syntax. For example, \"-parameter value1,value2,value3\".",
     MissingValue(name: Name<'a>) => "Missing an argument for parameter '{name}'. Specify a parameter of type 'System.String' and try again.",
     Archive(path: Location<'a>) => "  Using the archive you provided: {path}",
@@ -359,8 +384,11 @@ catalog! {
     LeftStopped(what:Revision) => "The watcher was not running before this {what}, so it was left stopped; nothing is being watched yet.",
     Unexpected(what:Revision) => "The watcher had ended unexpectedly before this {what} (in this sign-in, not by a stop or a restart), so it was started again and is running.",
     Ended(code:i32) => "The installer ended with code {code}.",
+    WindowFailed(reason:Detail<'a>) => "The progress window could not be started: {reason}",
+    InstallerFailed(reason:Detail<'a>) => "The installer could not be started: {reason}",
     WindowEnd(code:i32) => "codex-auto-resume-setup: ended {code}",
     Count(step:Step,done:i32,total:i32) => "  progress: {step} {done}/{total}",
+    EngineCount(step:Step,done:i32,total:i32) => "    progress: {step} {done}/{total}",
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -404,11 +432,18 @@ impl Progress {
             return None;
         }
         *last = percent;
-        Some(Message::Count(step, done, total))
+        Some(match step {
+            Step::Setup | Step::Doctor => Message::EngineCount(step, done, total),
+            _ => Message::Count(step, done, total),
+        })
     }
 }
 
 pub fn is_count(line: &str) -> bool {
+    count_with_limit(line, u64::MAX)
+}
+
+fn count_with_limit(line: &str, limit: u64) -> bool {
     let Some((step, count)) = line
         .trim()
         .strip_prefix("progress: ")
@@ -425,7 +460,8 @@ pub fn is_count(line: &str) -> bool {
             .bytes()
             .chain(total.bytes())
             .all(|b| b.is_ascii_digit())
-        && matches!((done.parse::<u64>(),total.parse::<u64>()),(Ok(d),Ok(t)) if t>0 && d<=t)
+        && matches!((done.parse::<u64>(),total.parse::<u64>()),(Ok(d),Ok(t))
+            if t>0 && d<=t && t<=limit)
 }
 
 pub fn refusal(name: Name<'_>, error: i32) -> Message<'_> {
