@@ -43,13 +43,16 @@ use os::Os;
 use ownvalues::Own;
 use vocab_gen::settings as words;
 
+mod choices;
 mod fields;
+mod patch;
 mod reading;
 mod typed;
 use FieldDefault as D;
 pub use fields::*;
+pub use patch::SettingsPatch;
 pub use reading::{Stamp, read, read_for_power, read_stamped, stamp};
-pub use typed::Settings;
+pub use typed::{BorrowSetting, Settings};
 
 pub const CONFIG_VERSION: i64 = 2;
 /// The most a settings file may hold (v0.6.23): 4 MiB.
@@ -158,19 +161,7 @@ fn storable(value: Value, default: Value) -> Value {
 
 /// `coerce(raw)`: a complete settings dict from a candidate mapping; unknown keys dropped, invalid values defaulted.
 pub fn coerce(os: &dyn Os, raw: &Value) -> Map {
-    let mut values = defaults();
-    if let Value::Object(given) = raw {
-        for field in FIELDS {
-            if let Some(found) = given.get(field.name) {
-                let coerced = coerce_field(os, field, found);
-                values.insert(
-                    Str::lit(field.name),
-                    storable(coerced, field.default.value()),
-                );
-            }
-        }
-    }
-    values
+    Settings::read(os, raw).into_map()
 }
 
 /// `_right_type(name, value)`: whether `value` is of this field's type, asked before anything looks at the value.
@@ -217,55 +208,7 @@ fn refuse(name: &str, value: &Value) -> SettingsError {
 
 /// `validate_update(changes)`: strictly validate an explicit edit - a bad value is refused, never replaced.
 pub fn validate_update(os: &dyn Os, changes: &Value) -> Result<Map, SettingsError> {
-    let Value::Object(changes) = changes else {
-        return Err(SettingsError::refused("settings must be an object"));
-    };
-    let mut unknown: Vec<&Str> = changes
-        .keys()
-        .filter(|name| name.as_str().is_none_or(|n| field_named(n).is_none()))
-        .collect();
-    unknown.sort();
-    unknown.dedup();
-    if !unknown.is_empty() {
-        let mut message: Vec<u8> = b"unknown setting: ".to_vec();
-        for (index, name) in unknown.iter().enumerate() {
-            if index > 0 {
-                message.extend_from_slice(b", ");
-            }
-            message.extend_from_slice(name.as_bytes());
-        }
-        return Err(SettingsError::Refused(
-            Str::from_surrogatepass(message).expect("whole names"),
-        ));
-    }
-    let mut clean = Map::new();
-    for (name, value) in changes {
-        let field = field_named(name.as_str().unwrap_or_default()).expect("known names only");
-        if !right_type(field, value) {
-            return Err(refuse(field.name, value));
-        }
-        match json::to_string(value, &Options::wire()) {
-            Ok(_) => {}
-            Err(json::Error::TooDeep) => return Err(SettingsError::Raised("RecursionError")),
-            Err(_) => {
-                return Err(SettingsError::refused(format!(
-                    "invalid value for {}: it holds half of a character pair, which cannot be stored",
-                    field.name
-                )));
-            }
-        }
-        let coerced = coerce_field(os, field, value);
-        let same = pyval::eq(&coerced, value)
-            || (field.name == "codex_exe" && matches!(value, Value::Null))
-            || own(field.name)
-                .and_then(|spec| ownvalues::canonical(Some(spec), value, &[]))
-                .is_some_and(|spelled| pyval::eq(&spelled, &coerced));
-        if !same {
-            return Err(refuse(field.name, value));
-        }
-        clean.insert(name.clone(), coerced);
-    }
-    Ok(clean)
+    SettingsPatch::validate(os, changes).map(SettingsPatch::into_map)
 }
 
 // ------------------------------------------------------------------------------------------ readers of values
@@ -293,21 +236,21 @@ pub fn high_limits(values: &Value) -> Vec<&'static str> {
         .collect()
 }
 
-fn choice_of(values: &Value, name: &str, allowed: &[&str], default: &'static str) -> Value {
-    match get(values, name) {
-        Some(found) if is_str_in(found, allowed) => found.clone(),
-        _ => Value::from(default),
-    }
+fn choice_of<T: car_machine::lax::Decode>(values: &Value, key: keys::SettingKey<T>) -> Value {
+    get(values, key.name())
+        .and_then(T::decode)
+        .unwrap_or_else(|| key.default_value())
+        .encode()
 }
 
 /// `theme_preference(values)`: system, light or dark - never anything else.
 pub fn theme_preference(values: &Value) -> Value {
-    choice_of(values, "theme", words::THEMES, words::DEFAULT_THEME)
+    choice_of(values, keys::theme())
 }
 
 /// `design_preference(values)`: soft, classic or plain - never anything else.
 pub fn design_preference(values: &Value) -> Value {
-    choice_of(values, "design", words::DESIGNS, words::DEFAULT_DESIGN)
+    choice_of(values, keys::design())
 }
 
 /// `tier_of(values, own)`: the conversation's own tier, or else the default in `values`.
@@ -315,7 +258,7 @@ pub fn tier_of(values: &Value, own: &Value) -> Value {
     if pyval::in_tuple(own, words::TIERS) {
         return own.clone();
     }
-    choice_of(values, "default_tier", words::TIERS, words::DEFAULT_TIER)
+    choice_of(values, keys::default_tier())
 }
 
 /// `values or {}`: a falsy value reads as the empty dict; a truthy one that is not a dict has no `.get`.
@@ -329,33 +272,34 @@ fn mapping(values: &Value) -> Py<Option<&Map>> {
 
 /// `category_enabled(values, category)`: whether automatic recovery is allowed for one failure category.
 pub fn category_enabled(values: &Value, category: &str) -> Py<bool> {
-    let key = format!("recover_{category}");
-    let Some(field) = field_named(&key) else {
+    let Some(key) = keys::recovery(category) else {
         return Ok(true);
     };
-    let found = mapping(values)?.and_then(|map| map.get(key.as_str()).cloned());
-    Ok(pyval::truthy(
-        &found.unwrap_or_else(|| field.default.value()),
-    ))
+    Ok(enabled(mapping(values)?, key))
 }
 
-/// `notification_enabled(values, event)`.
+fn enabled(values: Option<&Map>, key: keys::SettingKey<bool>) -> bool {
+    values
+        .and_then(|values| key.lookup(values))
+        .map_or(key.default_value(), pyval::truthy)
+}
+
 pub fn notification_enabled(values: &Value, event: &str) -> Py<bool> {
     let map = mapping(values)?;
-    let lookup = |key: &str, otherwise: Value| {
-        map.and_then(|map| map.get(key).cloned())
-            .unwrap_or(otherwise)
-    };
-    if !pyval::truthy(&lookup("notifications", Value::Bool(true))) {
+    if !enabled(map, keys::notifications()) {
         return Ok(false);
     }
-    let governed = GOVERNED_BY
-        .iter()
-        .find(|(name, _)| *name == event)
-        .map_or(event, |(_, by)| *by);
-    let key = format!("notify_{governed}");
-    let otherwise = field_named(&key).map_or(Value::Bool(true), |field| field.default.value());
-    Ok(pyval::truthy(&lookup(&key, otherwise)))
+    if let Some(key) = keys::notification(event) {
+        return Ok(enabled(map, key));
+    }
+    // An unvalidated object can also hold a switch for an unknown event.
+    Ok(map
+        .and_then(|values| {
+            values.iter().find_map(|(name, value)| {
+                (name.as_str()?.strip_prefix("notify_") == Some(event)).then_some(value)
+            })
+        })
+        .is_none_or(pyval::truthy))
 }
 
 // ------------------------------------------------------------------------------------------ persistence
@@ -367,7 +311,10 @@ fn fold(mut raw: Map) -> Map {
         .get("design")
         .is_some_and(|design| pyval::is(design, FOLDED_DESIGN))
     {
-        raw.insert(Str::lit("design"), Value::from(words::DEFAULT_DESIGN));
+        raw.insert(
+            Str::lit("design"),
+            Value::lit(keys::design().default_value().as_str()),
+        );
         raw.insert(Str::lit("reduce_motion"), Value::Bool(true));
     }
     if let Some(Value::Str(style)) = raw.get("continuation_style")
@@ -383,7 +330,7 @@ fn fold(mut raw: Map) -> Map {
 /// `_migrate(raw)`: bring an older settings file forward without losing what the user chose.
 pub fn migrate(raw: &Value) -> Map {
     let Value::Object(raw) = raw else {
-        return Map::new();
+        return Default::default();
     };
     let versioned = match raw.get("config_version") {
         Some(Value::Int(int)) => {
@@ -394,7 +341,7 @@ pub fn migrate(raw: &Value) -> Map {
     };
     if !versioned {
         // v0.4.x wrote a flat file with no version marker: its fields that still exist keep their values.
-        let kept: Map = FIELDS
+        let kept = FIELDS
             .iter()
             .filter_map(|field| {
                 raw.get(field.name)
@@ -408,15 +355,12 @@ pub fn migrate(raw: &Value) -> Map {
 
 /// Display only (E5). Actions and edits must use [read] or [kept].
 pub fn load(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    match read(os, path) {
-        Err(SettingsError::Unreadable { .. }) => Ok(defaults()),
-        other => other,
-    }
+    Settings::load(os, path).map(Settings::into_map)
 }
 
-/// `kept(path)`: what a save keeps - never the defaults for a file it cannot read.
+/// Read for an edit, refusing unreadable files and unsupported versions.
 pub fn kept(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
-    reading::read_open(os, path, true, |p| car_machine::pyfile::open(p)).map(|(values, _)| values)
+    Settings::kept(os, path).map(Settings::into_map)
 }
 
 /// The bytes `save` writes for a complete settings dict: with config_version, indent 2, keys sorted, UTF-8.
@@ -584,9 +528,18 @@ pub fn save_within(
     values: &Value,
     bound: u64,
 ) -> Result<Map, SettingsError> {
-    let complete = Settings::read(os, values).into_map();
+    persist(os, path, values, bound).map(Settings::into_map)
+}
+
+fn persist(
+    os: &dyn Os,
+    path: &Path,
+    values: &Value,
+    bound: u64,
+) -> Result<Settings, SettingsError> {
+    let complete = Settings::read(os, values);
     let bound = bound.min(MAX_SETTINGS_BYTES);
-    let data = file_bytes(&complete)?;
+    let data = file_bytes(complete.as_map())?;
     if data.len() as u64 > bound {
         return Err(SettingsError::refused(format!(
             "the settings would be {} bytes, past the {bound} allowed",
@@ -614,13 +567,7 @@ pub fn save_within(
 
 /// `update(path, changes)`: validate and merge an edit into the stored settings.
 pub fn update(os: &dyn Os, path: &Path, changes: &Value) -> Result<Map, SettingsError> {
-    let clean = validate_update(os, changes)?;
-    // The first save of all makes the folder, and holds the file in it like any other.
-    let _ = path.parent().map(std::fs::create_dir_all);
-    let _held = hold(path)?;
-    let mut merged = kept(os, path)?;
-    for (name, value) in clean {
-        merged.insert(name, value);
-    }
-    save(os, path, &Value::Object(merged))
+    SettingsPatch::validate(os, changes)?
+        .update(os, path)
+        .map(Settings::into_map)
 }

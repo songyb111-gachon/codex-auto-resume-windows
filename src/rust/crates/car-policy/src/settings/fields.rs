@@ -1,6 +1,7 @@
 //! The settings' fields: the `Field` table, its lookups, the previews and ranges, and `coerce_field`.
 
 use super::*;
+use Value::{Array, Bool, Float, Int, Null, Object};
 
 /// What a field's raw value is coerced by (each coercer always answers a valid value).
 #[derive(Clone, Copy, Debug)]
@@ -35,12 +36,12 @@ pub enum FieldDefault {
 impl FieldDefault {
     pub fn value(self) -> Value {
         match self {
-            FieldDefault::Null => Value::Null,
+            FieldDefault::Null => Null,
             FieldDefault::Bool(on) => on.into(),
             FieldDefault::Int(number) => number.into(),
-            FieldDefault::Float(number) => Value::Float(number),
+            FieldDefault::Float(number) => Float(number),
             FieldDefault::Str(text) => Value::lit(text),
-            FieldDefault::EmptyList => Value::Array(Vec::new()),
+            FieldDefault::EmptyList => Array(Vec::new()),
         }
     }
 }
@@ -99,13 +100,13 @@ pub fn field_type(name: &str) -> &'static str {
 
 /// `ladder.previews()` as a surface is told it: each preset's waits, in the presets' order.
 fn previews() -> Value {
-    Value::Object(
+    Object(
         ladder::previews()
             .into_iter()
             .map(|(name, waits)| {
                 (
                     Str::from(name),
-                    Value::Array(waits.into_iter().map(Value::from).collect()),
+                    Array(waits.into_iter().map(Value::from).collect()),
                 )
             })
             .collect(),
@@ -118,19 +119,19 @@ pub fn ranges(name: &str) -> Option<Map> {
     let mut put = |key: &str, value: Value| {
         range.insert(Str::from(key), value);
     };
-    let list = |items: &[&str]| Value::Array(items.iter().map(|each| Value::from(*each)).collect());
+    let list = |items: &[&str]| Array(items.iter().map(|each| Value::from(*each)).collect());
     let field = field_named(name)?;
     match (name, field.coerce) {
         (_, C::Int(low, high)) => {
-            put("min", Value::from(low));
-            put("max", Value::from(high));
+            put("min", low.into());
+            put("max", high.into());
             if let Some((_, high)) = HIGH_LIMITS.iter().find(|(limit, _)| *limit == name) {
-                put("high", Value::from(*high));
+                put("high", (*high).into());
             }
         }
         (_, C::Number(low, high)) => {
-            put("min", Value::Float(low));
-            put("max", Value::Float(high));
+            put("min", Float(low));
+            put("max", Float(high));
         }
         ("retry_timing", C::Choice(choices)) => {
             put("choices", list(choices));
@@ -152,7 +153,7 @@ pub fn ranges(name: &str) -> Option<Map> {
                         (Str::from(*choice), Value::from(wait))
                     })
                     .collect();
-                put("seconds", Value::Object(seconds));
+                put("seconds", Object(seconds));
             }
         }
         _ => return None,
@@ -171,11 +172,11 @@ pub fn coerce_field(os: &dyn Os, field: &Field, raw: &Value) -> Value {
     let default = field.default.value();
     match field.coerce {
         C::Boolean => match raw {
-            Value::Bool(_) => raw.clone(),
+            Bool(_) => raw.clone(),
             _ => default,
         },
         C::Int(low, high) => match raw {
-            Value::Int(int)
+            Int(int)
                 if int
                     .as_i64()
                     .is_some_and(|number| low <= number && number <= high) =>
@@ -185,12 +186,12 @@ pub fn coerce_field(os: &dyn Os, field: &Field, raw: &Value) -> Value {
             _ => default,
         },
         C::Number(low, high) => match (raw, Num::of(raw)) {
-            (Value::Int(_) | Value::Float(_), Some(number)) => {
+            (Int(_) | Float(_), Some(number)) => {
                 let inside = pyval::compare(Num::Real(low), number)
                     .is_some_and(|order| order.is_le())
                     && pyval::compare(number, Num::Real(high)).is_some_and(|order| order.is_le());
                 if inside {
-                    Value::Float(number.as_f64())
+                    Float(number.as_f64())
                 } else {
                     default
                 }
@@ -217,7 +218,7 @@ pub fn coerce_field(os: &dyn Os, field: &Field, raw: &Value) -> Value {
             _ => default,
         },
         C::Custom => match raw {
-            Value::Null => Value::Null,
+            Null => Null,
             _ => match continuation::validate_custom(raw) {
                 Ok(_) => raw.clone(),
                 Err(_) => default,
