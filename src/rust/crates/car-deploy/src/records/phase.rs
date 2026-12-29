@@ -67,9 +67,13 @@ impl Intent {
             return Err(Fault::Damaged);
         }
         for r in self.source.iter().chain(self.target.iter()) {
-            if r.version.is_empty() || r.version.len() > 256 || !legal(&r.version) {
+            if r.version.len() > 256 || !legal(&r.version) {
                 return Err(Fault::Damaged);
             }
+        }
+        // A missing old manifest still admits a full repair. A new payload needs a version.
+        if self.target.as_ref().is_some_and(|r| r.version.is_empty()) {
+            return Err(Fault::Damaged);
         }
         let inv = &self.inventory;
         if inv.asides.len() > 4096
@@ -238,7 +242,18 @@ impl Store<'_> {
         } else if next.position()? != 0 {
             return Err(Fault::Damaged);
         }
-        self.require_journal(next)?;
+        // Commit retires v1 before deleting approved accounts. A second
+        // publication in this phase records what remains after that retirement.
+        let committing = |c: &Coordinator| {
+            c.progress.phase == Phase::Committing && c.progress.checkpoint == Checkpoint::Intent
+        };
+        if !(old.as_ref().is_some_and(committing)
+            && committing(next)
+            && !next.progress.cleanup_due
+            && self.journal()?.is_none())
+        {
+            self.require_journal(next)?;
+        }
         self.home.write(PHASE, &bytes, old.is_some())?;
         Ok(())
     }

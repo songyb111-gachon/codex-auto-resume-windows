@@ -221,24 +221,38 @@ pub fn free_to_replace(home: &dyn Home) -> Answer<bool> {
 }
 
 pub fn payload(archive: &dyn Home) -> Answer<bool> {
-    for required in [
-        r"app\bin\codex-auto-resume.exe",
-        r"runtime\python.exe",
-        r"runtime\pythonw.exe",
-        r"app\scripts\plugin_setup.py",
-        "CodexAutoResumeSettings.exe",
-        "codex-auto-resume.ico",
-    ] {
+    for required in REQUIRED {
         if !file(archive, required)? {
             return Ok(false);
         }
     }
-    for critical in [r"app\bin\CodexAutoResume.exe", r"app\bin\car_core.dll"] {
+    Ok(missing_watcher(archive)?.is_none())
+}
+
+pub(crate) const REQUIRED: [&str; 6] = names::payload();
+
+mod names {
+    pub const fn payload() -> [&'static str; 6] {
+        [
+            r"app\bin\codex-auto-resume.exe",
+            r"runtime\python.exe",
+            r"runtime\pythonw.exe",
+            r"app\scripts\plugin_setup.py",
+            "CodexAutoResumeSettings.exe",
+            "codex-auto-resume.ico",
+        ]
+    }
+}
+
+pub(crate) const WATCHER: [&str; 2] = [r"app\bin\CodexAutoResume.exe", r"app\bin\car_core.dll"];
+
+pub(crate) fn missing_watcher(archive: &dyn Home) -> Answer<Option<&'static str>> {
+    for critical in WATCHER {
         if !matches!(archive.inspect(Path::new(critical))?, Some(Kind::File(1..))) {
-            return Ok(false);
+            return Ok(Some(&critical[4..]));
         }
     }
-    Ok(true)
+    Ok(None)
 }
 
 pub struct Consumed<'a> {
