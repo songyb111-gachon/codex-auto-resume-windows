@@ -115,6 +115,7 @@ pub trait Engine {
 pub enum PluginCommand {
     Support,
     ListPlugins,
+    ListAll,
     ListMarkets,
     AddMarket,
     RemoveMarket,

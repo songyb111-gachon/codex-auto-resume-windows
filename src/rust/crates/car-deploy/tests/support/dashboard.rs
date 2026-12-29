@@ -1,0 +1,204 @@
+use super::*;
+use crate::windows::protocol::{file, name};
+use crate::windows::{Desktop, Purpose, Window};
+use car_platform::spawn::Spawn;
+use std::cell::RefCell;
+
+const EXE: &str = "CodexAutoResumeSettings.exe";
+struct Desk<'a> {
+    tmp: &'a Scratch,
+    time: Time,
+    case: &'static str,
+    sent: Cell<bool>,
+    active: Cell<bool>,
+    launches: RefCell<Vec<String>>,
+}
+struct Raised<'a>(&'a Cell<bool>);
+impl Drop for Raised<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+impl Catalog for Desk<'_> {
+    fn programs(&self) -> Answer<Vec<Program>> {
+        let ms = self.time.0.get();
+        let mut program = row(self.tmp, EXE, 7, 0);
+        if self.active.get() && self.case == "unsaved" {
+            self.tmp
+                .put(&format!("config\\{}", file(true, 7)), "unsaved");
+        }
+        if self.active.get() && self.case == "late" && ms >= 9750 {
+            self.tmp.put(
+                &format!("config\\{}", file(false, 7)),
+                "--page=history --outside",
+            );
+        }
+        if (self.case == "late" && ms >= 10000) || (self.sent.get() && self.case == "old") {
+            return Ok(vec![]);
+        }
+        if self.case == "unknown" {
+            program.created = None;
+        }
+        Ok(vec![program])
+    }
+}
+impl<'a> Desktop for Client<'a> {
+    type Signal = Raised<'a>;
+    fn timestamp(&self) -> u64 {
+        0
+    }
+    fn signal(&self, event: &str) -> Option<Raised<'a>> {
+        assert_eq!(event, name(self.0.tmp.0.to_str().unwrap()));
+        self.0.active.set(true);
+        Some(Raised(&self.0.active))
+    }
+    fn close(&self, w: &Window, read: bool) -> Option<Option<usize>> {
+        assert_eq!(
+            w.who,
+            Identity {
+                pid: 7,
+                created: 70
+            }
+        );
+        assert!(self.0.active.get());
+        self.0.sent.set(true);
+        Some(read.then_some(2))
+    }
+    fn open(&self, start: &Spawn) -> bool {
+        assert!(!self.0.active.get());
+        assert_eq!(Path::new(&start.argv()[0]), self.0.tmp.path(EXE));
+        self.0
+            .launches
+            .borrow_mut()
+            .push(start.argv()[1..].join(" "));
+        true
+    }
+}
+struct Client<'a>(&'a Desk<'a>);
+
+#[test]
+fn dashboard_script_answers_and_reopens() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    tmp.put(EXE, "never run");
+    let script=tmp.script(r#"
+$InstallHome=$OwnedHome=$PSScriptRoot
+$note=Join-Path $OwnedHome 'config\reopen-after-update-7.txt'
+$dirty=Join-Path $OwnedHome 'config\update-unsaved-7.txt'
+function Remove-OwnedItem($path) { [IO.File]::Delete($path) }
+function Get-Date { ([datetime]'2020-01-01').AddMilliseconds($script:ms) }
+function Start-Sleep($Milliseconds){ $script:ms+=$Milliseconds }
+function Get-OwnedDashboardProcess {
+    if ($case -eq 'unsaved') { [IO.File]::WriteAllText($dirty,'unsaved') }
+    if ($case -eq 'late' -and $script:ms -ge 9750) {
+        [IO.File]::WriteAllText($note,'--page=history --outside')
+        [IO.File]::SetLastWriteTimeUtc($note,[DateTime]::UtcNow.AddMinutes(1))
+        if ($script:ms -ge 10000) {return ,@()}
+    }
+    if ($case -eq 'old' -and $script:sent) {return ,@()}
+    return ,@([pscustomobject]@{ProcessId=7})
+}
+function Get-DashboardPage {'history'}
+function Close-DashboardWindow { $script:sent=1;return $true }
+function New-Object { throw 'signal unavailable' }
+function Start-Process($FilePath,$ArgumentList,$WorkingDirectory){$script:opened+=$ArgumentList}
+function Ok {}
+function Warn {throw 'unexpected warning'}
+Get-UpdateEventName $OwnedHome
+foreach ($case in 'old','late','unsaved','stuck') {
+    $script:DashboardsReopened=$false
+    $script:ms=$script:sent=0
+    $script:opened=''
+    $result=Close-OwnedDashboard
+    Open-ClosedDashboard
+    Open-ClosedDashboard
+    "$ms|$sent|$($result.Unsaved)|$($result.Stuck)|$opened!"
+}
+foreach ($word in '--page=settings --focus=save','--bounds=-5,-22,100,100 --reopened=2',
+    '--page=history  --outside','--page=bad','--uninstall','--reopened=0','--settings --maximized') {
+    $script:DashboardsReopened=$false
+    $script:DashboardsAskedAt=[datetime]'2020-01-01'
+    $script:DashboardsFallback=@()
+    $script:opened=''
+    [IO.File]::WriteAllText($note,$word)
+    Open-ClosedDashboard
+    "$word|$opened!"
+}
+"#);
+    let mut expected = script.lines();
+    assert_eq!(expected.next().unwrap(), name(tmp.0.to_str().unwrap()));
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let guard = mutex.enter(|_| Ok(())).unwrap();
+    let proof = guard
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    for case in ["old", "late", "unsaved", "stuck", "unknown"] {
+        let desk = Desk {
+            tmp: &tmp,
+            time: Time::default(),
+            case,
+            sent: Cell::default(),
+            active: Cell::default(),
+            launches: RefCell::default(),
+        };
+        let client = Client(&desk);
+        let site = Installation {
+            proof: &proof,
+            clock: &desk.time,
+            catalog: &desk,
+            search: Search {
+                installer: 1,
+                starter: None,
+                cache: None,
+            },
+        };
+        tmp.put(r"config\update-unsaved-7.txt", "stale");
+        tmp.put(r"config\reopen-after-update-7.txt", "--settings");
+        let mut closed = site
+            .close_dashboards(&folder, &client, Purpose::Update)
+            .unwrap();
+        assert!(!desk.active.get());
+        assert!(!tmp.path(r"config\update-unsaved-7.txt").exists());
+        closed.reopen(&client, true);
+        assert!(closed.reopen(&client, false).is_empty());
+        if case == "unknown" {
+            assert!(!desk.sent.get());
+            assert_eq!(closed.stuck, 1);
+            continue;
+        }
+        let actual = format!(
+            "{}|{}|{}|{}|{}!",
+            desk.time.0.get(),
+            u8::from(desk.sent.get()),
+            closed.unsaved,
+            closed.stuck,
+            desk.launches.take().join(";")
+        );
+        assert_eq!(actual, expected.next().unwrap(), "{case}");
+        if case == "unsaved" {
+            for item in expected.clone().skip(1) {
+                let (word, want) = item.split_once('|').unwrap();
+                let args =
+                    crate::windows::grammar::fresh("reopen-after-update-7.txt", word.as_bytes());
+                assert_eq!(format!("{}!", args.unwrap_or_default().join(" ")), want);
+            }
+        }
+    }
+}
+
+#[test]
+fn closing_events_reset_even_on_an_early_return() {
+    use car_platform::sync::{UpdateNotice, UpdateSignal};
+    let name = format!(
+        r"Local\car-deploy-signal-{}",
+        car_platform::ipc_pipe::uuid4()
+    );
+    let receiver = UpdateNotice::listen(&name).unwrap();
+    assert!(!receiver.raised());
+    {
+        let _signal = UpdateSignal::raise(&name).unwrap();
+        assert!(receiver.raised());
+    }
+    assert!(!receiver.raised());
+}

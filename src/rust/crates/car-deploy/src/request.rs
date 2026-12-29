@@ -367,7 +367,7 @@ fn bind<'a>(args: &[&'a str], setup: bool) -> Result<Flags<'a>, Refusal<'a>> {
     if setup && f.answers == f.mode.is_some() {
         return Err(Refusal::Usage);
     }
-    if f.market.is_some_and(|m| m != "codex-auto-resume-windows") {
+    if f.market.is_some_and(|m| m != crate::plugin::MARKET) {
         return Err(Refusal::Marketplace);
     }
     if f.make && f.remove {

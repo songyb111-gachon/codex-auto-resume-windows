@@ -1,0 +1,287 @@
+//! The close signal belongs to one home. Only a silent window gets a
+//! normal close request. A window with unsaved changes is never forced.
+use super::grammar;
+use super::protocol::{PAGES, file, name};
+use super::*;
+use crate::output::{Line, Message as M};
+use car_platform::deployment::{Folder, Kind};
+use car_platform::spawn::{Spawn, SystemStarter};
+use car_platform::sync::UpdateSignal;
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+/// A snapshot by itself does not authorize a close. The adapter checks the
+/// path and creation time again on the live process.
+pub struct Window {
+    pub who: Identity,
+    image: String,
+}
+pub trait Desktop {
+    type Signal;
+    fn signal(&self, event: &str) -> Option<Self::Signal>;
+    fn timestamp(&self) -> u64;
+    fn close(&self, window: &Window, read_page: bool) -> Option<Option<usize>>;
+    fn open(&self, start: &Spawn) -> bool;
+}
+impl Desktop for System {
+    type Signal = UpdateSignal;
+    fn signal(&self, event: &str) -> Option<UpdateSignal> {
+        UpdateSignal::raise(event)
+    }
+    fn timestamp(&self) -> u64 {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(u64::MAX, |t| {
+                116444736000000000 + (t.as_nanos() / 100) as u64
+            })
+    }
+    fn close(&self, w: &Window, read: bool) -> Option<Option<usize>> {
+        car_platform::deployment::close_dashboard(w.who.pid, w.who.created, &w.image, read)
+    }
+    fn open(&self, start: &Spawn) -> bool {
+        SystemStarter
+            .start_inheriting_nothing(start, cfg!(test))
+            .is_ok()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Update,
+    Removal,
+}
+
+#[derive(Default)]
+pub struct Closed<'a> {
+    pub unsaved: usize,
+    pub stuck: usize,
+    pub messages: Vec<Line>,
+    again: Option<(&'a Folder, u64)>,
+    fallback: Vec<Option<usize>>,
+}
+
+fn leaf(folder: &Folder, pid: u32, unsaved: bool) -> bool {
+    matches!(
+        folder.inspect(&Path::new("config").join(file(unsaved, pid))),
+        Ok(Some(Kind::File(_)))
+    )
+}
+fn answered(folder: &Folder, pid: u32) -> bool {
+    leaf(folder, pid, false) || leaf(folder, pid, true)
+}
+
+/// Best effort, as in the script. Never follow a linked config or note.
+type Reader<'a> = dyn FnMut(&str, Vec<u8>, u64) + 'a;
+fn notes(folder: &Folder, unsaved: bool, mut read: Option<&mut Reader<'_>>) {
+    let dir = Path::new("config");
+    let stem = if unsaved {
+        "update-unsaved-"
+    } else {
+        "reopen-after-update"
+    };
+    let mut left = MAX_PROGRAMS;
+    let _ = folder.visit(Some(dir), |entry| {
+        let lower = entry.to_ascii_lowercase();
+        if lower.starts_with(stem) && lower.ends_with(".txt") {
+            let path = dir.join(entry);
+            if matches!(folder.inspect(&path), Ok(Some(Kind::File(_)))) {
+                let data = if read.is_some() {
+                    folder.record(&path, 32768).ok().flatten()
+                } else {
+                    None
+                };
+                let _ = folder.retire(&path);
+                if let (Some(f), Some((bytes, stamp))) = (read.as_mut(), data) {
+                    f(entry, bytes, stamp);
+                }
+            }
+        }
+        left -= 1;
+        Ok(left > 0)
+    });
+}
+
+impl Installation<'_> {
+    fn dashboards(&self) -> Answer<Vec<Row>> {
+        let scan = self.scan()?;
+        Ok(scan
+            .rows
+            .into_iter()
+            .filter(|r| {
+                r.dashboard() && r.owned && Some(r.pid) != scan.starter && r.pid != scan.installer
+            })
+            .collect())
+    }
+
+    fn wait_windows(&self, folder: &Folder, reply: bool) -> Answer<()> {
+        let ticks = if reply { 40 } else { 80 };
+        let deadline = self
+            .clock
+            .now()
+            .saturating_add(Duration::from_millis(250 * ticks));
+        for _ in 0..ticks {
+            if self.clock.now() >= deadline {
+                break;
+            }
+            let windows = self.dashboards()?;
+            if windows.iter().all(|r| {
+                if reply {
+                    answered(folder, r.pid)
+                } else {
+                    leaf(folder, r.pid, true)
+                }
+            }) {
+                break;
+            }
+            self.clock.pause(Duration::from_millis(250));
+        }
+        Ok(())
+    }
+
+    pub fn close_dashboards<'a>(
+        &'a self,
+        folder: &'a Folder,
+        desk: &impl Desktop,
+        why: Purpose,
+    ) -> Answer<Closed<'a>> {
+        self.proof.check(folder)?;
+        let update = why == Purpose::Update;
+        let mut report = Closed::default();
+        if update {
+            notes(folder, false, None);
+        }
+        if self.dashboards()?.is_empty() {
+            return Ok(report);
+        }
+        report.messages.push(
+            if update {
+                M::CloseForUpdate
+            } else {
+                M::CloseForRemoval
+            }
+            .line(),
+        );
+        if !self.dashboards()?.is_empty() {
+            notes(folder, true, None);
+            let stamp = desk.timestamp();
+            if update {
+                report.again = Some((folder, stamp));
+            }
+            let root = folder.path().to_str().ok_or(Unreadable::Invalid)?;
+            let first = name(root);
+            let second = name(&self.proof.root);
+            let a = desk.signal(&first);
+            let b = if first != second {
+                desk.signal(&second)
+            } else {
+                None
+            };
+            let mut fallback = Vec::new();
+            let waited = (|| -> Answer<()> {
+                self.wait_windows(folder, true)?;
+                for row in self.dashboards()? {
+                    if answered(folder, row.pid) {
+                        continue;
+                    }
+                    let Ok(who) = row.identity() else { continue };
+                    let read = update
+                        && row
+                            .displayed
+                            .eq_ignore_ascii_case(&format!(r"{root}\{DASHBOARD}"));
+                    let window = Window {
+                        who,
+                        image: row.displayed,
+                    };
+                    if let Some(page) = desk.close(&window, read) {
+                        fallback.push((who.pid, page));
+                    }
+                }
+                self.wait_windows(folder, false)
+            })();
+            drop((a, b));
+            // Keep the reopen obligation even if a later enumeration fails.
+            match waited.and_then(|_| self.dashboards()) {
+                Ok(still) => {
+                    let ids: BTreeSet<_> = still.iter().map(|w| w.pid).collect();
+                    report.unsaved = still.iter().filter(|r| leaf(folder, r.pid, true)).count();
+                    report.stuck = still.len() - report.unsaved;
+                    report.fallback = fallback
+                        .into_iter()
+                        .filter(|(pid, _)| !ids.contains(pid))
+                        .map(|(_, page)| page)
+                        .collect();
+                }
+                Err(_) => report.stuck = 1,
+            }
+            notes(folder, true, None);
+        }
+        if !update {
+            notes(folder, false, None);
+        } else {
+            if !report.fallback.is_empty() {
+                report.messages.push(M::LegacyClosed.line());
+            }
+            if report.unsaved != 0 {
+                report.messages.push(M::Unsaved.line());
+            }
+            if report.stuck != 0 {
+                report.messages.push(M::CloseFailed.line());
+            }
+        }
+        if report.unsaved + report.stuck == 0 {
+            report.messages.push(M::Closed.line());
+        }
+        Ok(report)
+    }
+}
+
+impl Closed<'_> {
+    /// Consume before the first start, on rollback as well as on success.
+    pub fn reopen(&mut self, desk: &impl Desktop, updated: bool) -> Vec<Line> {
+        let Some((folder, since)) = self.again.take() else {
+            return Vec::new();
+        };
+        let mut lines = Vec::new();
+        let mut open = |args: Vec<String>| {
+            if !matches!(
+                folder.inspect(Path::new(DASHBOARD)),
+                Ok(Some(Kind::File(_)))
+            ) {
+                return;
+            }
+            let path = folder.path().join(DASHBOARD);
+            let Some(exe) = path.to_str() else { return };
+            let start =
+                Spawn::new(std::iter::once(exe.to_owned()).chain(args)).with_cwd(folder.path());
+            let msg = if !desk.open(&start) {
+                M::OpenFailed
+            } else if updated {
+                M::ReopenedNew
+            } else {
+                M::Reopened
+            };
+            lines.push(msg.line());
+        };
+        notes(
+            folder,
+            false,
+            Some(&mut |name, bytes, stamp| {
+                if stamp >= since
+                    && let Some(args) = grammar::fresh(name, &bytes)
+                {
+                    open(args);
+                }
+            }),
+        );
+        for page in self.fallback.drain(..) {
+            open(
+                page.filter(|&i| i < PAGES.len())
+                    .map(|i| format!("--page={}", PAGES[i]))
+                    .into_iter()
+                    .collect(),
+            );
+        }
+        lines
+    }
+}

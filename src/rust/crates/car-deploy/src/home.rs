@@ -101,6 +101,13 @@ fn evidence(home: &dyn Home, names: &[&str]) -> Answer<bool> {
     Ok(false)
 }
 
+pub(crate) fn can_restart(home: &dyn Home) -> bool {
+    let present = |path: &str| file(home, path).unwrap_or(false);
+    present(r"app\bin\codex-auto-resume.exe")
+        || (present(&car_platform::startup::BUNDLED_PYTHON.join("\\"))
+            && present(r"app\scripts\plugin_setup.py"))
+}
+
 pub fn installed(home: &dyn Home) -> Answer<bool> {
     evidence(home, EVIDENCE)
 }

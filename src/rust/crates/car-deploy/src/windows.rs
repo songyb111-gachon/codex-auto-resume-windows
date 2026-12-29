@@ -8,6 +8,19 @@ use car_platform::startup::bundled_runtime_name;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod holders;
+pub(crate) mod protocol {
+    include!(concat!(env!("OUT_DIR"), "/dashboard.rs"));
+}
+mod watcher;
+pub use watcher::*;
+mod launcher;
+pub use launcher::*;
+mod dashboard;
+pub(crate) mod grammar;
+pub use dashboard::*;
+pub use holders::*;
+
 const HOST: &str = "CodexAutoResume.exe";
 const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
 const LAUNCHER: &str = "codex-auto-resume-mcp.exe";
@@ -22,6 +35,7 @@ impl Catalog for System {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Search<'a> {
     pub installer: u32,
     pub starter: Option<u32>,
@@ -33,6 +47,7 @@ struct Row {
     pid: u32,
     created: Option<u64>,
     name: String,
+    displayed: String,
     image: Option<String>,
     owned: bool,
     host: bool,
@@ -102,6 +117,7 @@ pub fn observe<'a>(
             pid: program.pid,
             created: program.created.filter(|&v| v != 0),
             name,
+            displayed: String::new(),
             image: None,
             owned: false,
             host: false,
@@ -110,8 +126,10 @@ pub fn observe<'a>(
             spared: false,
         };
         children.entry(program.parent).or_default().push(index);
-        if let Some(path) = program.image.filter(|s| !s.is_empty()) {
-            let path = Path::new(&path);
+        if let Some(path) = program.image.filter(|s| !s.trim().is_empty()) {
+            row.displayed = path;
+            let path = &row.displayed;
+            let path = Path::new(path);
             // PID reuse between Toolhelp and the limited-query open.
             if !path
                 .file_name()

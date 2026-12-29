@@ -2,6 +2,8 @@ use super::*;
 use crate::event::{Identity, Role};
 use crate::windows::{Catalog, Search, observe};
 use car_platform::deployment::Program;
+#[path = "holders.rs"]
+mod holders;
 
 struct List(Vec<Program>);
 impl Catalog for List {

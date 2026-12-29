@@ -26,7 +26,7 @@ pub const AUMID: &str = "CodexAutoResume.Watcher";
 pub const AUMID_KEY: &str = "Software\\Classes\\AppUserModelId\\CodexAutoResume.Watcher";
 pub const AUMID_DISPLAY_NAME: &str = "Codex Auto Resume";
 /// The installed launchers a legacy registry command may name (`scripts/plugin_setup.bundled_python`).
-const BUNDLED_PYTHON: [&str; 2] = ["runtime", "python.exe"];
+pub const BUNDLED_PYTHON: [&str; 2] = ["runtime", "python.exe"];
 pub const BUNDLED_PYTHONW: [&str; 2] = ["runtime", "pythonw.exe"];
 /// `-X disable-remote-debug`: what the reference puts right after an interpreter (PEP 768), hyphens and all.
 pub const NO_REMOTE_DEBUG: [&str; 2] = ["-X", "disable-remote-debug"];

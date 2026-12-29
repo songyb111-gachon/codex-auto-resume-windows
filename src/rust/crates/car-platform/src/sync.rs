@@ -202,6 +202,21 @@ impl UpdateNotice {
     }
 }
 
+/// Only the installer holds this side. Always reset before releasing it.
+pub struct UpdateSignal(UpdateNotice);
+impl UpdateSignal {
+    pub fn raise(name: &str) -> Option<Self> {
+        let notice = UpdateNotice::listen(name)?;
+        win::set_event(notice.0.raw()).ok()?;
+        Some(Self(notice))
+    }
+}
+impl Drop for UpdateSignal {
+    fn drop(&mut self) {
+        let _ = win::reset_event(self.0.0.raw());
+    }
+}
+
 /// Manual-reset named event so `stop` can wake the watcher without killing it.
 pub struct StopEvent {
     pub name: String,

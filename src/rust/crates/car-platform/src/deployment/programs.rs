@@ -99,3 +99,26 @@ impl super::Folder {
         }
     }
 }
+
+/// Release only the launcher selected by the installer's owned-root scan.
+/// Path and creation time are checked on the same handle used to end it.
+pub fn release_launcher(pid: u32, created: u64, image: &str) -> bool {
+    use windows::Win32::System::Threading::PROCESS_TERMINATE;
+    if realworld::stand_in_processes().is_some()
+        || created == 0
+        || !std::path::Path::new(image)
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case("codex-auto-resume-mcp.exe"))
+    {
+        return false;
+    }
+    let Some(h) = win::open_process(
+        (PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE).0,
+        pid,
+    ) else {
+        return false;
+    };
+    win::process_created(h.raw()) == Some(created)
+        && kernel::image_of(h.raw(), 32768).is_some_and(|live| live.eq_ignore_ascii_case(image))
+        && win::terminate(h.raw(), 1).is_ok()
+}

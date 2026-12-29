@@ -67,6 +67,7 @@ impl std::error::Error for SpawnError {}
 /// A process to start: the whole of the request, and nothing started yet.
 #[derive(Debug, Clone)]
 pub struct Spawn {
+    capture: Option<std::sync::Arc<[std::fs::File; 2]>>,
     batch_line: Option<String>,
     argv: Vec<String>,
     env: Option<Vec<(OsString, OsString)>>,
@@ -79,6 +80,8 @@ pub struct Spawn {
     every_handle: bool,
 }
 
+mod capture;
+pub use capture::Captured;
 mod install;
 pub mod place;
 
@@ -86,6 +89,7 @@ impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
     pub fn new<S: Into<String>>(argv: impl IntoIterator<Item = S>) -> Self {
         Spawn {
+            capture: None,
             batch_line: None,
             argv: argv.into_iter().map(Into::into).collect(),
             env: None,
@@ -1294,9 +1298,6 @@ impl SystemStarter {
     pub fn start_listed_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
         use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::System::Console::{
-            STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
-        };
         use windows::Win32::System::Threading::CREATE_UNICODE_ENVIRONMENT;
         if spawn.argv.is_empty() {
             return Err(SpawnError::Os(std::io::Error::new(
@@ -1325,38 +1326,7 @@ impl SystemStarter {
             .map(working_folder)
             .transpose()
             .map_err(SpawnError::Os)?;
-        // The three streams: the child's end of each (kept here until the start, then closed) and ours of a pipe.
-        let streams_asked = [spawn.stdin, spawn.stdout, spawn.stderr];
-        let nul = if streams_asked.contains(&Stream::Null) {
-            Some(open_nul().map_err(SpawnError::Os)?)
-        } else {
-            None
-        };
-        let mut theirs: Vec<Option<OwnedHandle>> = Vec::with_capacity(3);
-        let mut ours: [Option<OwnedHandle>; 3] = [None, None, None];
-        for (slot, (stream, which)) in streams_asked
-            .into_iter()
-            .zip([STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE])
-            .enumerate()
-        {
-            let input = slot == 0;
-            let made = match stream {
-                // `nul` is open wherever a stream asks for it.
-                Stream::Null => nul
-                    .as_ref()
-                    .map(|nul| inheritable_copy(HANDLE(nul.as_raw_handle())))
-                    .transpose(),
-                Stream::Inherit => stream_inherited(which, input).map(Some),
-                Stream::Own => stream_own(which),
-                Stream::Piped => stream_pipe(!input).map(|(mine, child)| {
-                    ours[slot] = Some(mine);
-                    Some(child)
-                }),
-            };
-            theirs.push(made.map_err(SpawnError::Os)?);
-        }
-        // `Popen` closes its own NUL once the copies are made (the copies are the child's).
-        drop(nul);
+        let capture::Ends { theirs, ours } = capture::prepare(spawn)?;
         let streams: [HANDLE; 3] = std::array::from_fn(|slot| {
             theirs[slot]
                 .as_ref()

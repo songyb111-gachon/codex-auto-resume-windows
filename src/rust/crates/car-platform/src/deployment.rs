@@ -9,9 +9,12 @@ use windows::Win32::Storage::FileSystem::{
     FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
+pub mod codex;
+mod dashboard;
 mod programs;
+pub use dashboard::close_dashboard;
 mod settings;
-pub use programs::{FileUse, MAX_PROGRAMS, Program, programs};
+pub use programs::{FileUse, MAX_PROGRAMS, Program, programs, release_launcher};
 
 const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
 const SHARE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0;
