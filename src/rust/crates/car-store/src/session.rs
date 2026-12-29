@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use car_machine::domain::record::Record;
 use car_machine::domain::session::SessionSettings;
 use car_machine::json::Value;
-use car_machine::lax::{Decode, Number};
+use car_machine::lax::{Decode, FaultKind, Number};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::columns::{notice_select, record_select};
@@ -182,8 +182,8 @@ impl Store {
             Err(error) => {
                 store.close();
                 match error {
-                    Error::Store(..) | Error::Python(..) => Err(error),
                     Error::Sqlite(_) => Err(Error::store("Cannot open valid auto-resume state")),
+                    other => Err(other),
                 }
             }
         }
@@ -476,7 +476,7 @@ impl Store {
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
         {
-            return Err(Error::Python("ValueError", "not a PRAGMA name".into()));
+            return Err(Error::typed(FaultKind::InvalidValue, "not a PRAGMA name"));
         }
         Ok(crate::value::scalar(
             self.open_connection()?,

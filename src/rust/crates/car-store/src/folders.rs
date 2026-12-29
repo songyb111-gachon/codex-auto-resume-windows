@@ -9,6 +9,7 @@ pub(crate) mod owners;
 mod single;
 pub(crate) use single::Unwritten;
 
+use car_machine::lax::FaultKind;
 use std::path::PathBuf;
 
 use car_machine::domain::states::RecordState;
@@ -19,7 +20,6 @@ use crate::Store;
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
 use crate::machine::{ids, vocab::WAITING};
-use crate::records::Register;
 use crate::validate::now as check_now;
 use crate::value::{Row, execute, first, get, marks, string, text, text_of, truthy, words};
 
@@ -226,10 +226,10 @@ impl Store {
         connection: &Connection,
         now: f64,
         row: &Row,
-        options: &Register,
+        default_folder: &str,
     ) -> Result<bool> {
         let (thread, turn) = (get(row, "thread_id"), get(row, "turn_id"));
-        let home = &options.home_key;
+        let home = get(row, "home_key");
         let drift = first(
             connection,
             "SELECT interruption_id FROM interruptions WHERE thread_id=? AND turn_id=? AND home_key=? AND interruption_id<>? LIMIT 1",
@@ -244,7 +244,7 @@ impl Store {
             let other = self.row(connection, text(&drift[0]).unwrap_or_default())?;
             let folder = text(home)
                 .filter(|key| !key.is_empty())
-                .unwrap_or(&options.folder);
+                .unwrap_or(default_folder);
             if let Some(previous) = &other
                 && ["started_at", "completed_at", "ordinal"]
                     .iter()
@@ -278,7 +278,7 @@ impl Store {
                         connection,
                         "UPDATE interruptions SET state=?, last_error=NULL,
                         outcome_at=NULL, cancel_requested=0 WHERE interruption_id=?",
-                        &[string(&options.state), drift[0].clone()],
+                        &[get(row, "state").clone(), drift[0].clone()],
                     )?;
                 }
                 return Ok(true);
@@ -297,7 +297,7 @@ impl Store {
         )?;
         for other in &others {
             let same = if *home == string("") {
-                decided(other) && text_of(other, "home_key") == Some(options.folder.as_str())
+                decided(other) && text_of(other, "home_key") == Some(default_folder)
             } else {
                 // A past watcher may have made this row while a different
                 // default was in force. Dates cannot prove or disprove that.
@@ -423,7 +423,7 @@ impl Store {
         let path = self.receipts()?;
         if !path
             .try_exists()
-            .map_err(|e| Error::Python("OSError", e.to_string()))?
+            .map_err(|e| Error::typed(FaultKind::Io, e.to_string()))?
         {
             return Ok(vec![]);
         }

@@ -2,29 +2,33 @@
 
 use car_machine::domain::newtypes::{HomeKey, InterruptionId};
 use car_machine::domain::record::{Record, RecordRef};
-use car_machine::domain::states::{RecordState, plain_move};
-use car_machine::json::Str;
-use car_machine::json::Value;
+use car_machine::domain::states::RecordState;
+use car_machine::json::{
+    Str,
+    Value::{self, Bool, Float, Null},
+};
 use rusqlite::Connection;
 
 use crate::columns::{MUTABLE, record_columns};
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event, finite_value};
+use crate::machine::ids;
 use crate::machine::policy::USAGE_LIMIT;
-use crate::machine::policy::gates::{Limits, birth_stop, inherited, was_resent};
-use crate::machine::vocab::{STATES, TERMINAL, WAITING};
-use crate::machine::{has, ids};
+use crate::machine::policy::gates::{Limits, birth_stop, inherited};
+use crate::machine::vocab::STATES;
 use crate::session::Store;
-use crate::validate::{is_usage, now as check_now, validated_record};
+use crate::validate::{self, is_usage, validated_record};
 use crate::value::{
-    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, truthy, words,
+    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, words,
 };
+
+mod changes;
+pub use changes::{RecordChanges, RecordEdit};
 
 /// `register`'s keywords, at their defaults.
 #[derive(Clone, Debug)]
-pub struct Register {
-    /// Compatibility field for callers still passing state words. Use `Register::new` for typed callers.
-    pub state: String,
+pub struct Register<S = String> {
+    pub state: S,
     pub next_retry_at: Option<f64>,
     pub owner_id: Option<String>,
     /// `failed_turn_progress`: None, or a bool; only `True` itself counts as progress.
@@ -47,16 +51,26 @@ impl Default for Register {
 
 impl Register {
     pub fn new(state: RecordState) -> Self {
+        Self::with_state(state.as_str().into())
+    }
+
+    pub fn typed(state: RecordState) -> Register<RecordState> {
+        Register::with_state(state)
+    }
+}
+
+impl<S> Register<S> {
+    fn with_state(state: S) -> Self {
         Register {
-            state: state.as_str().into(),
+            state,
             next_retry_at: None,
             owner_id: None,
-            failed_turn_progress: Value::Null,
-            legacy_carry: Value::Null,
+            failed_turn_progress: Null,
+            legacy_carry: Null,
             limits: None,
-            hold: Value::Null,
-            task_print: Value::Null,
-            context_tokens: Value::Null,
+            hold: Null,
+            task_print: Null,
+            context_tokens: Null,
             home_key: string(""),
             folder: String::new(),
         }
@@ -83,18 +97,6 @@ impl Default for Update {
     }
 }
 
-const REQUIRED: &[&str] = &[
-    "thread_id",
-    "turn_id",
-    "completed_at",
-    "started_at",
-    "ordinal",
-    "interruption_id",
-    "reset_at",
-    "limit_type",
-    "uncertain",
-];
-
 /// `failure_marks`' states (v0.6.20, standard J14).
 pub const FAILED_STATES: &[&str] = &[
     RecordState::Failed.as_str(),
@@ -112,84 +114,90 @@ impl Store {
     /// `register(record, now, ...)`: the record with its schedule and its chain, in one transaction. False,
     /// without raising, when this failure is known already (the same turn under another identity is journaled).
     pub fn register(&self, record: &Row, now: f64, options: &Register) -> Result<bool> {
-        check_now(now)?;
-        let keys_ok = REQUIRED.iter().all(|name| record.contains_key(*name))
-            && record.keys().all(|name| {
-                name.as_str()
-                    .is_some_and(|name| REQUIRED.contains(&name) || name == "category")
-            });
-        if !keys_ok {
-            return Err(Error::store("Invalid detection record"));
-        }
-        if !RecordState::parse(&options.state).is_some_and(RecordState::is_waiting) {
-            return Err(Error::store(
-                "A new interruption must start in a waiting state",
-            ));
-        }
+        self.register_with(record, now, options, |word| RecordState::parse(word))
+    }
+
+    pub fn register_record(
+        &self,
+        detection: RecordRef<'_>,
+        now: f64,
+        options: &Register<RecordState>,
+    ) -> Result<bool> {
+        self.register_with(detection.to_row(), now, options, |state| Some(*state))
+    }
+
+    fn register_with<S>(
+        &self,
+        record: &Row,
+        now: f64,
+        options: &Register<S>,
+        parse: impl FnOnce(&S) -> Option<RecordState>,
+    ) -> Result<bool> {
+        validate::detection(record, now)?;
+        let state = parse(&options.state)
+            .filter(|state| state.is_waiting())
+            .ok_or_else(|| Error::store("A new interruption must start in a waiting state"))?;
         let mut row = Row::new();
         set_lit(&mut row, "category", string(USAGE_LIMIT));
         for (name, value) in record {
             row.insert(name.clone(), value.clone());
         }
-        let key_value = get(&row, "interruption_id").clone();
-        let record_key = text(&key_value).unwrap_or_default().to_string();
-        let defaults: Vec<(&str, Value)> = vec![
-            ("detected_at", Value::Float(now)),
-            ("state", string(&options.state)),
+        let key_value = get(record, "interruption_id");
+        let record_key = text(key_value).unwrap_or_default();
+        let defaults = [
+            ("detected_at", Float(now)),
+            ("state", Value::lit(state.as_str())),
             ("retry_count", int(0)),
-            (
-                "next_retry_at",
-                Value::Float(options.next_retry_at.unwrap_or(now)),
-            ),
-            ("resumed_at", Value::Null),
-            ("last_error", Value::Null),
-            ("marker", string(&ids::short_marker(&record_key))),
-            ("queue_id", Value::Null),
-            ("submitted_at", Value::Null),
+            ("next_retry_at", Float(options.next_retry_at.unwrap_or(now))),
+            ("resumed_at", Null),
+            ("last_error", Null),
+            ("marker", string(&ids::short_marker(record_key))),
+            ("queue_id", Null),
+            ("submitted_at", Null),
             ("attempt_count", int(0)),
-            ("cancel_requested", Value::Bool(false)),
+            ("cancel_requested", Bool(false)),
             ("recovery_attempts", int(0)),
             ("no_progress_count", int(0)),
-            ("recovery_turn_id", Value::Null),
-            ("recovery_client_id", Value::Null),
-            ("recovery_turn_status", Value::Null),
-            ("user_joined", Value::Bool(false)),
-            ("after_user_work", Value::Bool(false)),
-            ("legacy", Value::Bool(false)),
-            ("withdraw_reason", Value::Null),
-            ("withdrawn_at", Value::Null),
-            ("withdraw_deleted", Value::Bool(false)),
+            ("recovery_turn_id", Null),
+            ("recovery_client_id", Null),
+            ("recovery_turn_status", Null),
+            ("user_joined", Bool(false)),
+            ("after_user_work", Bool(false)),
+            ("legacy", Bool(false)),
+            ("withdraw_reason", Null),
+            ("withdrawn_at", Null),
+            ("withdraw_deleted", Bool(false)),
             ("withdraw_failures", int(0)),
-            ("turn_started_at", Value::Null),
-            ("outcome_at", Value::Null),
-            ("first_queued_at", Value::Null),
-            ("last_claim_at", Value::Null),
-            ("parent_interruption_id", Value::Null),
+            ("turn_started_at", Null),
+            ("outcome_at", Null),
+            ("first_queued_at", Null),
+            ("last_claim_at", Null),
+            ("parent_interruption_id", Null),
             ("chain_origin_id", key_value.clone()),
-            ("chain_first_detected_at", Value::Float(now)),
+            ("chain_first_detected_at", Float(now)),
             ("chain_continuations", int(0)),
             ("budget_resets", int(0)),
             ("retry_now_count", int(0)),
-            ("usage_unavailable_seconds", Value::Float(0.0)),
-            ("usage_probe_at", Value::Null),
-            ("gate_eval", Value::Null),
-            ("gate_eval_at", Value::Null),
-            ("history_hidden_at", Value::Null),
-            ("not_before", Value::Null),
+            ("usage_unavailable_seconds", Float(0.0)),
+            ("usage_probe_at", Null),
+            ("gate_eval", Null),
+            ("gate_eval_at", Null),
+            ("history_hidden_at", Null),
+            ("not_before", Null),
             ("hold", options.hold.clone()),
             ("task_print", options.task_print.clone()),
             ("context_tokens", options.context_tokens.clone()),
-            ("objection_at", Value::Null),
-            ("objection_until", Value::Null),
+            ("objection_at", Null),
+            ("objection_until", Null),
             ("home_key", options.home_key.clone()),
         ];
         for (name, value) in defaults {
             set(&mut row, name, value);
         }
-        validated_record(row.clone())?;
+        validate::check_record(&row)?;
         let marked = options.home_key == string("") && ids::is_digest_text(&options.folder);
         let register = |connection: &Connection| {
-            if let Some(existing) = self.row(connection, &record_key)? {
+            if let Some(existing) = self.row(connection, record_key)? {
                 if [
                     "thread_id",
                     "turn_id",
@@ -212,9 +220,9 @@ impl Store {
             )?
             .is_some()
             {
-                set_lit(&mut row, "marker", string(&ids::marker(&record_key)));
+                set_lit(&mut row, "marker", string(&ids::marker(record_key)));
             }
-            if self.known_otherwise(connection, now, &row, options)? {
+            if self.known_otherwise(connection, now, &row, &options.folder)? {
                 return Ok(false);
             }
             Self::registration_hold(connection, &mut row)?;
@@ -239,11 +247,11 @@ impl Store {
                 set_lit(&mut row, "state", string(state));
                 reason = Some(why);
                 if why == "parent_cancelled" {
-                    set_lit(&mut row, "cancel_requested", Value::Bool(true));
+                    set_lit(&mut row, "cancel_requested", Bool(true));
                 }
             }
             set_lit(&mut row, "last_error", crate::value::optional(reason));
-            let row = validated_record(row.clone())?;
+            let row = validated_record(row)?;
             let columns = record_columns();
             let values: Vec<Value> = columns.iter().map(|name| get(&row, name).clone()).collect();
             execute(
@@ -270,12 +278,12 @@ impl Store {
             if marked {
                 // Where that cannot be written the record is kept all the same.
                 let made = get(&row, "detected_at");
-                let _ = self.note_record_home(&record_key, made, &options.folder);
+                let _ = self.note_record_home(record_key, made, &options.folder);
             }
             Ok(true)
         };
         let folder = marked.then_some(options.folder.as_str());
-        self.register_in_folder(folder, &record_key, now, register)
+        self.register_in_folder(folder, record_key, now, register)
     }
 
     /// `chain_parent(thread_id, turn_id, owner_id)`: the record `register` would continue, nothing written.
@@ -343,7 +351,7 @@ impl Store {
         {
             return Ok(Some(owner));
         }
-        if matches!(get(&owner, "recovery_turn_id"), Value::Null) {
+        if matches!(get(&owner, "recovery_turn_id"), Null) {
             match execute(
                 connection,
                 "UPDATE interruptions SET recovery_turn_id=? WHERE interruption_id=? AND recovery_turn_id IS NULL",
@@ -448,6 +456,15 @@ impl Store {
         self.filtered_at(states, home_key, None, wanted)
     }
 
+    pub fn select_records(
+        &self,
+        states: &[RecordState],
+        home_key: Option<&HomeKey>,
+        wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
+    ) -> Result<Vec<Record>> {
+        self.filter_records(states, home_key, wanted)
+    }
+
     fn filtered_at(
         &self,
         states: &[RecordState],
@@ -496,7 +513,7 @@ impl Store {
         };
         // still_followed: never age out a queue receipt or a missing timestamp.
         let live = if let Some((now, window)) = follow {
-            parameters.extend([now, now, window].map(Value::Float));
+            parameters.extend([now, now, window].map(Float));
             " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
              ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
         } else {
@@ -550,6 +567,19 @@ impl Store {
     /// `update(interruption_id, at=None, actor="engine", event=None, flags=0, **changes)`: a change within
     /// the transition table.
     pub fn update(&self, interruption_id: &str, changes: &Row, options: &Update) -> Result<()> {
+        self.apply_changes(Some(interruption_id), changes, options)
+    }
+
+    pub fn update_record(
+        &self,
+        id: &InterruptionId,
+        changes: &RecordChanges,
+        options: &Update,
+    ) -> Result<()> {
+        self.apply_changes(id.as_text().as_str(), changes.as_columns(), options)
+    }
+
+    fn apply_changes(&self, id: Option<&str>, changes: &Row, options: &Update) -> Result<()> {
         if changes.is_empty()
             || !changes
                 .keys()
@@ -557,59 +587,21 @@ impl Store {
         {
             return Err(Error::store("Invalid record update"));
         }
+        let interruption_id = id.ok_or_else(|| Error::store("Invalid interruption_id"))?;
         let entered = self.transaction(|connection| {
-            let Some(old) = self.row(connection, interruption_id)? else {
+            let Some(old) = self.record_row(connection, interruption_id)? else {
                 return Err(Error::store("Unknown interruption"));
             };
-            let mut merged = old.clone();
+            let mut merged = old.to_row().clone();
             for (name, value) in changes {
                 merged.insert(name.clone(), value.clone());
             }
-            let row = validated_record(merged)?;
-            let old_state = text_of(&old, "state").expect("validated");
-            let new_state = text_of(&row, "state").expect("validated");
-            if old_state != new_state
-                && !RecordState::parse(old_state)
-                    .zip(RecordState::parse(new_state))
-                    .is_some_and(|(from, to)| plain_move(from, to))
-            {
-                if has(TERMINAL, old_state) {
-                    return Err(Error::store("Cannot reactivate terminal interruption"));
-                }
-                return Err(Error::store(format!(
-                    "Illegal state transition {old_state} -> {new_state}"
-                )));
-            }
-            let was_sent = !matches!(get(&old, "submitted_at"), Value::Null);
-            if was_sent && matches!(get(&row, "submitted_at"), Value::Null) {
-                if !(old_state == RecordState::Submitting.as_str()
-                    && matches!(
-                        RecordState::parse(new_state),
-                        Some(RecordState::WaitingRetry | RecordState::Failed)
-                    )
-                    && matches!(get(&old, "queue_id"), Value::Null))
-                {
-                    return Err(Error::store("Cannot clear possible submission"));
-                }
-            } else if old_state == RecordState::Submitting.as_str()
-                && new_state == RecordState::WaitingRetry.as_str()
-            {
-                return Err(Error::store(
-                    "A claimed record returns to waiting only with its send disproved",
-                ));
-            }
-            let old_turn = get(&old, "recovery_turn_id");
-            if !matches!(old_turn, Value::Null) && !py_eq(get(&row, "recovery_turn_id"), old_turn) {
-                return Err(Error::store("A recovery turn is written once"));
-            }
-            if truthy(get(&old, "cancel_requested")) && !truthy(get(&row, "cancel_requested")) {
-                return Err(Error::store("A cancellation cannot be withdrawn"));
-            }
-            if has(WAITING, new_state) && was_resent(&old) {
-                return Err(Error::store("A resent continuation never waits again"));
-            }
+            let merged = Record::from_row(validated_record(merged)?);
+            validate::transition(old.as_ref(), merged.as_ref())?;
+            let old = old.to_row();
+            let old_state = text_of(old, "state").expect("validated");
             let mut names: Vec<&str> = changes.keys().filter_map(|name| name.as_str()).collect();
-            let row = self.finish_unsent(&old, row, &mut names, options.at)?;
+            let row = self.finish_unsent(old, merged.into_row(), &mut names, options.at)?;
             let new_state = text_of(&row, "state").expect("validated");
             let assignments = names
                 .iter()
@@ -642,7 +634,7 @@ impl Store {
             if let Some(code) = &options.event {
                 entry(code)?;
             } else if old_state != new_state
-                || !py_eq(get(&old, "last_error"), get(&row, "last_error"))
+                || !py_eq(get(old, "last_error"), get(&row, "last_error"))
             {
                 entry("state")?;
             }
