@@ -335,6 +335,7 @@ def main(argv=None) -> int:
     import importlib
 
     from rustdiff import core, refpython, reference
+    reference.ref26.reference_path()
     if args.reference_python:
         refpython.select(args.reference_python)
     # Every family is imported, a part's too, so each sees the import-time setup a whole run has; a part loads the tests

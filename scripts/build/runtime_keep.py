@@ -74,8 +74,9 @@ def _shipped_files() -> list:
     """The Python files a release carries, by the build's own lists, and the smoke test the release runs under them."""
     sys.path.insert(0, str(BUILD))
     import make_release
+    import ref26
     scripts = make_release.LISTED_TREES["scripts"]
-    return ([ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")) + sorted((ROOT / "src" / "advanced" / "src").rglob("*.py"))
+    return ([ROOT / "src" / "auto_resume.py"] + sorted(ref26.published().rglob("*.py"))
             + [ROOT / "scripts" / name for name in scripts if name.endswith(".py")] + [BUILD / "smoke_archive.py"])
 
 
@@ -147,7 +148,8 @@ def derive(archive: Path, version: str, digest: str, out: Path) -> int:
         for name in make_release.LISTED_TREES["scripts"]:
             if name.endswith(".py"):
                 (shipped / "scripts" / name).write_bytes((ROOT / "scripts" / name).read_bytes())
-        trees = [str(ROOT / "src"), str(ROOT / "src" / "advanced" / "src"), str(shipped / "scripts")]
+        import ref26
+        trees = [*map(str, ref26.roots(advanced=True)), str(shipped / "scripts")]
         for _round in range(_ROUNDS):
             _trim(full, runtime / library_zip, wanted)
             removed = _modules_of(members - wanted) + [name[:-len(".pyd")] for name in dropped if name.endswith(".pyd")]

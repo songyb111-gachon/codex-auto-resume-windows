@@ -334,10 +334,9 @@ class CommandLineTests(Scratch):
         original = reference.command
         reference.command = lambda script, *arguments, paths, which=None: asked.append((script, arguments)) or ["py", script]
         self.addCleanup(setattr, reference, "command", original)
-        import released
-        package = released.package
-        released.package = lambda tag: Path("C:/tag-src")
-        self.addCleanup(setattr, released, "package", package)
+        package = reference.raw
+        reference.raw = lambda tag: Path("C:/tag-src")
+        self.addCleanup(setattr, reference, "raw", package)
         commands, source = baseline_cli.python_commands(self.base, "v0.6.26")
         self.assertEqual(set(commands), {"bridge", "mcp", "boot"})
         self.assertEqual(len(asked), 3, "each of the three starts is built by reference.command (refguard's boot)")

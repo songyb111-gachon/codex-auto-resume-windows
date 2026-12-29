@@ -125,7 +125,7 @@ def tree(edition: str) -> Path:
     registry offers python_choice only there: registry.on_an_installation). The runtime is an empty file: it is looked
     at, never started."""
     if edition not in _TREES:
-        core = released.package(REFERENCE)
+        core = proofs.reference.raw(REFERENCE)
         folder = Path(tempfile.mkdtemp(prefix="car-updown-ref-"))
         atexit.register(shutil.rmtree, folder, True)
         shutil.copytree(core / "codex_auto_resume", folder / "app" / "src" / "codex_auto_resume")

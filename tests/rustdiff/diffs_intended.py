@@ -226,7 +226,7 @@ class Nu13Parts(unittest.TestCase):
         # catalogs - each this checkout's, under the tag's keys in the tag's order.
         import released
         from rustdiff import nu13, reference
-        own, spoken = released.package(reference.TAG).parent, reference.package().parent
+        own, spoken = reference.raw().parent, reference.package().parent
         self.assertNotEqual(own, spoken)
         listed = [sorted(path.relative_to(root).as_posix() for path in root.rglob("*")
                          if path.is_file() and "__pycache__" not in path.parts) for root in (own, spoken)]

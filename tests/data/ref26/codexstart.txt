@@ -1,0 +1,10 @@
+_WMI_CREATE = r"""
+$cmd = $env:CODEX_AUTO_RESUME_ARG_WMI_COMMAND
+$pidfile = $env:CODEX_AUTO_RESUME_ARG_WMI_PIDFILE
+$startup = New-CimInstance -Namespace root/cimv2 -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+$r = Invoke-CimMethod -Namespace root/cimv2 -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; ProcessStartupInformation = $startup }
+if ($null -eq $r) { exit 4 }
+if ($r.ReturnValue -ne 0) { exit (100 + [int]$r.ReturnValue) }
+[System.IO.File]::WriteAllText($pidfile, [string]$r.ProcessId)
+exit 0
+"""

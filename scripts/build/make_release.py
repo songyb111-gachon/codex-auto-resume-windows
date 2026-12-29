@@ -66,8 +66,7 @@ PYTHON_ZIP = "python-%s-embed-amd64.zip" % PYTHON_VERSION
 PYTHON_URL = "https://www.python.org/ftp/python/%s/%s" % (PYTHON_VERSION, PYTHON_ZIP)
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
 
-# Everything the installed product needs, and nothing else. Listed explicitly rather
-# than filtered, so a stray file in the working tree cannot reach a release.
+# The explicit payload list keeps stray files out of a release.
 APP_TREES = ("src/codex_auto_resume", "src/auto_resume.py", "scripts", "skills", ".codex-plugin", ".agents", "assets")
 # Of those trees, the two that hold things for the repository as well as for the product: what ships from them is
 # named here, file by file, and a new picture or a new script stays out until someone names the program that reads it
@@ -433,14 +432,14 @@ def collect_advanced(stage: Path) -> int:
 def check_app_files(stage: Path, edition: str = "standard") -> None:
     """Every required data file is in the payload, and the registry baseline validates."""
     app = stage / "payload" / "app"
-    required = REQUIRED_APP_FILES + (REQUIRED_ADVANCED_FILES if edition == "advanced" else ())
-    for name in required:
+    for name in REQUIRED_APP_FILES + (REQUIRED_ADVANCED_FILES if edition == "advanced" else ()):
         if not (app / name).is_file():
             raise SystemExit("missing %s in the payload" % name)
-    source = str(ROOT / "src")
-    if source not in sys.path:
-        sys.path.insert(0, source)
-    from codex_auto_resume import compat
+    if (here := str(Path(__file__).resolve().parent)) not in sys.path:
+        sys.path.insert(0, here)
+    import ref26
+    with ref26.tool_imports():
+        from codex_auto_resume import compat
     try:
         compat.parse_document((app / REQUIRED_APP_FILES[0]).read_bytes())
     except compat.DocumentError as exc:

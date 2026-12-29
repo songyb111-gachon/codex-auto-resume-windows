@@ -61,8 +61,8 @@ def make_world(engine: str, core_dir: Path, reference: str | None, work: Path | 
     tools.mkdir()
     source = None
     if engine == "python":
-        import released
-        source = released.package(common.reference_tag(reference))
+        from rustdiff.reference import raw
+        source = raw(common.reference_tag(reference))
     elif not (Path(core_dir) / "car_core.dll").is_file():
         shutil.rmtree(base, ignore_errors=True)
         raise SystemExit("no car_core.dll in %s: build it with `cargo build --release --locked` in src/rust/ (or name --core-dir)"

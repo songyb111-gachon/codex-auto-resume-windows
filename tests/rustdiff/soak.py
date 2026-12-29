@@ -723,10 +723,9 @@ class World:
         self.program = base / "program"
         self.driver = base / "driver"
         self.outbox = self.driver / "outbox"
-        # The product's own Python: this tree's src (the v0.6.26 tag's), or a tag's, taken out of git (--reference).
-        self.src = Path(src) if src else ROOT / "src"
-        # --reference's tag when src is its package (tests/released.py): taken again before each helper, so a package swept
-        # from the temporary folder mid-run is taken out of git again instead of failing every later signal.
+        from rustdiff.reference import raw
+        self.src = Path(src) if src else raw("v0.6.26")
+        # Look up a named tag again before each helper in case its temporary tree was swept.
         self.src_tag = None
         self.started = []                 # (name, Popen) of every process this world started: ended by pid at the end
         self.probe = None                 # --probe: the file CAR_SOAK_PROBE names for the watcher
@@ -839,14 +838,14 @@ class World:
         return [str(interpreter("bundled")), "-X", "utf8", "-c", runner, "--home", str(self.home), "--quiet", "run"]
 
     def python_module(self, module: str) -> str:
-        return ("import runpy, sys\nsys.path[:0] = [%r]\nsys.argv[:] = ['codex_auto_resume'] + sys.argv[1:]\n"
+        return ("import runpy, sys\nsys.dont_write_bytecode = True\nsys.path[:0] = [%r]\nsys.argv[:] = ['codex_auto_resume'] + sys.argv[1:]\n"
                 "runpy.run_module(%r, run_name='__main__', alter_sys=True)" % (str(self.src), module))
 
     def bridge_command(self) -> list:
         """The long-lived bridge of this engine's own edition, as its Dashboard starts it (--edition advanced arms by it)."""
         if self.engine == "python":
             from refpython import interpreter
-            return [str(interpreter("bundled")), "-X", "utf8", "-c", self.python_module("codex_auto_resume.controlcli"),
+            return [str(interpreter("bundled")), "-B", "-X", "utf8", "-c", self.python_module("codex_auto_resume.controlcli"),
                     "--home", str(self.home), "serve"]
         return [str(self.home / "app" / "bin" / "codex-auto-resume.exe"), "bridge", "--home", str(self.home), "serve"]
 
@@ -878,12 +877,9 @@ class World:
         names are made from the profile's folder, and the product is the one that made them)."""
         from refpython import interpreter
         if self.src_tag is not None:
-            # Windows' Storage Sense, on a nearly full disk, deleted the files of a package in %TEMP% that nothing had read
-            # for hours (2026-12-16 ~02:10: every later wake of both standard pairs failed); released.package checks the
-            # folder whole and takes the tag out of git again when it is not.
-            import released
-            self.src = released.package(self.src_tag)
-        return subprocess.run([str(interpreter("bundled")), "-X", "utf8", "-c",
+            from rustdiff.reference import raw
+            self.src = raw(self.src_tag)
+        return subprocess.run([str(interpreter("bundled")), "-B", "-X", "utf8", "-c",
                                "import sys; sys.path.insert(0, sys.argv[1])\n" + code, str(self.src), *map(str, arguments)],
                               env=self.environment(), capture_output=True, timeout=60, creationflags=NO_WINDOW)
 
@@ -1139,8 +1135,8 @@ class Soak:
             if options.engine == "python":
                 src = soak_advanced.reference_tree(options.reference, base / "reference")
         elif options.reference:
-            import released
-            src = released.package(options.reference)
+            from rustdiff.reference import raw
+            src = raw(options.reference)
         self.world = World(base, options.engine, core_dir, src, self.edition, getattr(options, "tray_light", False))
         if src is not None and self.edition != "advanced":
             self.world.src_tag = options.reference

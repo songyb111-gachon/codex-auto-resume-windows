@@ -41,9 +41,11 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts" / "build"))
+import ref26
 
-from codex_auto_resume import l10n  # noqa: E402
+with ref26.tool_imports():
+    from codex_auto_resume import l10n  # noqa: E402
 
 CATALOGS = ROOT / "src" / "codex_auto_resume" / "locales"
 BASIS = ROOT / "scripts" / "build" / "l10n"

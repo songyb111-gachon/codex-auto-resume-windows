@@ -24,7 +24,6 @@ Nothing here shows a window, touches the real install, its registry values or it
 from __future__ import annotations
 
 import calendar
-import io
 import json
 import os
 from pathlib import Path
@@ -33,7 +32,6 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import unittest
@@ -49,6 +47,7 @@ if _TESTS not in sys.path:
 
 import install_double  # noqa: E402
 import released  # noqa: E402
+from rustdiff import reference  # noqa: E402
 import rust_release  # noqa: E402
 
 REFERENCE = "v0.6.26"
@@ -174,7 +173,7 @@ class Scratch:
         tag = uuid.uuid4().hex[:12]
         self.names = "Local\\car-double-" + tag
         self.lock = "Local\\car-double-" + tag + "-Install"
-        self.reference = released.package(REFERENCE)
+        self.reference = reference.raw(REFERENCE)
 
     def env(self, **extra) -> dict:
         environment = {name: value for name, value in os.environ.items()
@@ -346,7 +345,6 @@ def add_state(scratch: Scratch, edition: str) -> None:
 # as compatdata.adopt leaves it in core's state folder (config/compat-advanced.json) - is theirs, and its sequence is the
 # floor a later download must pass.
 ADOPTED = "config/compat-advanced.json"
-_ADVANCED_PACKAGE: list = []
 
 
 def adopted_document() -> bytes:
@@ -355,16 +353,7 @@ def adopted_document() -> bytes:
 
 
 def advanced_package() -> Path:
-    """v0.6.26's codex_auto_resume_advanced, taken out of git once (released.package takes core's only)."""
-    if not _ADVANCED_PACKAGE:
-        archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", REFERENCE,
-                                  "advanced/src/codex_auto_resume_advanced"], capture_output=True, check=True,
-                                 creationflags=NO_WINDOW).stdout
-        folder = Path(tempfile.mkdtemp(prefix="car-rust-install-advanced-"))
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-            tar.extractall(folder, filter="data")
-        _ADVANCED_PACKAGE.append(folder / "advanced" / "src")
-    return _ADVANCED_PACKAGE[0]
+    return reference.raw(REFERENCE).parent / "advanced/src"
 
 
 ADOPTED_FLOOR = r"""
@@ -396,7 +385,7 @@ def adopted_floor(home: Path) -> dict:
     same, an older and a newer sequence is adopted (only the newer passes the floor)."""
     document = json.loads(adopted_document())
     now = calendar.timegm(time.strptime(document["published_at"], "%Y-%m-%dT%H:%M:%SZ")) + 86400
-    paths = [released.package(REFERENCE), advanced_package()]
+    paths = [reference.raw(REFERENCE), advanced_package()]
     with tempfile.TemporaryDirectory(prefix="car-rust-install-floor-") as scratch:
         environment = released.refguard.environment(dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)), **{
             name: scratch for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME",
@@ -411,8 +400,12 @@ def adopted_floor(home: Path) -> dict:
 
 def belongs(value: str, home: Path) -> bool:
     """v0.6.26's own startup.belongs_to, in a process of its own."""
-    return released.run(REFERENCE, "import json, sys\nfrom pathlib import Path\nfrom codex_auto_resume import startup\n"
-                        "print(json.dumps(startup.belongs_to(sys.argv[1], Path(sys.argv[2]))))", value, str(home))
+    done = reference.run("import json, sys\nfrom pathlib import Path\nfrom codex_auto_resume import startup\n"
+                        "print(json.dumps(startup.belongs_to(sys.argv[1], Path(sys.argv[2]))))", value, str(home),
+                        tag=REFERENCE, own_words=True, which="system")
+    if done.returncode:
+        raise AssertionError(done.stderr[-3000:])
+    return json.loads(done.stdout)
 
 
 SKIP = missing_build() if sys.platform == "win32" else "the installers are Windows PowerShell"

@@ -92,8 +92,10 @@ def starter(home: Path, module: str) -> Path:
     """A script in the scratch folder that runs the target's module from src/: a script and not `run -m`, because the embeddable
     Python, the one a maintainer has beside the bundled one, ignores PYTHONPATH."""
     script = home / OUR_SCRIPT
-    script.write_text('import runpy, sys\nsys.path.insert(0, %r)\nrunpy.run_module(%r, run_name="__main__", alter_sys=True)\n'
-                      % (str(ROOT / "src"), module), encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    script.write_text('import runpy, sys\nsys.dont_write_bytecode = True\nsys.path.insert(0, %r)\nrunpy.run_module(%r, run_name="__main__", alter_sys=True)\n'
+                      % (str(ref26.published() / "src"), module), encoding="utf-8")
     return script
 
 

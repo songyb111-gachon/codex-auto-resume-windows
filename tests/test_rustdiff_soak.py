@@ -651,8 +651,7 @@ class CheckTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, code, b"", err)
 
             package = mock.Mock(return_value=base / "again")
-            # Stand-ins put where the helper's own imports find them, whatever sys.path a test part left.
-            stand_ins = {"released": mock.Mock(package=package),
+            stand_ins = {"rustdiff.reference": mock.Mock(raw=package),
                          "refpython": mock.Mock(interpreter=mock.Mock(return_value=Path("python.exe")))}
             with mock.patch.dict(sys.modules, stand_ins), mock.patch.object(soak.subprocess, "run", side_effect=run):
                 results = [world.signal_wake() for _ in range(4)]

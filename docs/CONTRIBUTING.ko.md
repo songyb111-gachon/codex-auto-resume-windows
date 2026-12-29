@@ -10,7 +10,7 @@
 - Windows 10/11. 제품이 Windows 전용이고, 테스트 모음 대부분도 그렇습니다.
 - 테스트 모음, 빌드 스크립트, `src/`의 Python 소스를 위한 Python 3.13 이상, 표준 라이브러리만 씁니다. v0.6.27부터
   제품 자체는 Rust 코어이고 압축 파일에는 Python이 들어 있지 않으므로, 릴리스를 설치하는 사람에게는 Python이 필요하지
-  않습니다. `src/`는 Rust 코어가 맞춰야 하는 기준으로 트리에 남아 있고, 테스트 모음은 모두 Python으로 쓰여 있습니다.
+  않습니다. Rust와 동작을 비교하려면 로컬 저장소에 Git 태그 `v0.6.26`이 있어야 합니다.
   Python 쪽에는 서드파티 의존성이 없습니다. 이 약속이 무엇을 뜻하는지는 `scripts/python_support.json` 한 파일이 정합니다. CI는
   테스트 모음을 Rust 코어에서 돌리고, 테스트 모음을 돌리는 작업은 모두 Python 3.14.10(`bundled_runtime`, 그 인터프리터를
   함께 담던 릴리스에서 남은 이름)을 씁니다. 이 버전은 일부러 바꾸기 전까지 고정입니다. 도구 작업 하나가 가장 새 계열(3.15)의
@@ -47,7 +47,7 @@ python -m unittest discover -s tests
 
 먼저 `PYTHONPATH=src`를 설정하거나, `src`를 import할 수 있는 체크아웃에서 실행하세요.
 
-이것은 `src/`의 Python 기준 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
+이 명령은 `src/`의 Python 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
 Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`src/rust/`와 `src/advanced/rust/`에서 `. tools/rustflags.sh release &&
 cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane standard --part 1/7 -v`가 `CODEX_AR_CORE=rust`로
 한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
@@ -780,8 +780,7 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 v0.6.27부터 제품은 Rust 코어, 곧 `src/rust/`와 `src/advanced/rust/`의 크레이트입니다. 그 그래프는 cargo가 강제하고
 `src/rust/tools/check_groundwork.py`가 계획과 양방향으로 맞춥니다
 ([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
-이 절이 설명하는 Python 패키지는 Rust 코어가 동작 하나하나를 대신하는 기준으로 `src/`에 남아 있고, 아래 규칙은 지금도
-그것을 묶어 둡니다.
+아래 규칙은 기존 테스트가 여전히 읽는 작업 폴더의 Python 소스에 적용됩니다.
 
 Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 향합니다. 아래나 옆으로는 향해도 위로는
 절대 향하지 않습니다.

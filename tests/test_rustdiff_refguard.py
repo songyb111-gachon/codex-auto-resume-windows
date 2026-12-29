@@ -351,7 +351,7 @@ class TheSource(unittest.TestCase):
         offenders = []
         for path in sorted(list(RUSTDIFF.rglob("*.py")) + [ROOT / "tests" / "released.py"]):
             text = path.read_text(encoding="utf-8")
-            if not re.search(r"released\.package\(|advref\.package\(|advref\.trees\(|\btrees\(", text):
+            if not re.search(r"released\.package\(|reference\.raw\(|from rustdiff.reference import raw|ref26\.published\(|advref\.package\(|advref\.trees\(|\btrees\(", text):
                 continue
             # docstrings and scripts in triple quotes blanked line for line, so the numbers stay the file's
             code = re.sub(r'(?s)("""|\'\'\').*?\1', lambda found: "\n" * found.group(0).count("\n"), text)

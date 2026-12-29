@@ -51,9 +51,8 @@ def rust_commands(exe: Path, home: Path) -> dict:
 
 def python_commands(home: Path, tag: str) -> tuple:
     """(the argv of each measurement of v0.6.26's Python, the environment): the bundled runtime behind refguard."""
-    import released
     from rustdiff import reference
-    source = released.package(tag)
+    source = reference.raw(tag)
     commands = {"bridge": reference.command(reference.BRIDGE, "--home", str(home), "status", paths=[source]),
                 "mcp": reference.command(MCP_SCRIPT, "--home", str(home), paths=[source]),
                 "boot": reference.command(BOOT_SCRIPT, paths=[source])}

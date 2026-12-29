@@ -65,9 +65,9 @@ def main(argv=None) -> int:
     print("rediff against %s: diffs %s" % (tag, "equal" if diffs == 0 else "DIFFER"))
     sys.stdout.flush()
     sys.path[:0] = [str(ROOT / "tests")]
-    import released
+    from rustdiff.reference import raw
     from rustdiff import refpython
-    source = released.package(tag)
+    source = raw(tag)
     environment = dict(os.environ, CODEX_AR_CORE="rust", CAR_NO_REAL_ENGINE="1",
                        CODEX_AUTO_RESUME_CODEX_EXE=str(ROOT / "no-codex" / "codex.exe"),
                        PYTHONPATH=os.pathsep.join([str(source), str(ROOT / "tests")]))

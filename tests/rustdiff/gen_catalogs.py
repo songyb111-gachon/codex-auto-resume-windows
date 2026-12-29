@@ -133,9 +133,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != Path(__file__).resolve().parent]
     sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
-    import released
     from rustdiff import reference
-    source = released.package(reference.TAG) / "codex_auto_resume" / "locales"
+    source = reference.raw() / "codex_auto_resume" / "locales"
     status = 0
     for each in sorted(source.glob("*.json")):
         ours = LOCALES / each.name
