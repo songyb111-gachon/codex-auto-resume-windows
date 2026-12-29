@@ -266,7 +266,18 @@ impl Drop for Items<'_> {
         assert!(!matches!(fault, Break::Drop | Break::Item), "drop");
     }
 }
+#[path = "r6_seam_panics/scheduler.rs"]
+mod scheduler;
+
 impl car_scheduler::Store for Batch {
+    scheduler::faults! {
+        fn session_settings() -> car_scheduler::SessionSettings;
+        fn try_thread_enabled(&str) -> bool;
+        fn try_correlate(&str, &str, f64, &Correlate) -> bool;
+        fn try_release_withdrawn(&str, f64, &Withdrawn) -> bool;
+        fn update_record(&InterruptionId, &car_scheduler::RecordChanges, Option<f64>, Option<&str>, i64) -> ();
+        fn select_records(&[RecordState], Option<&HomeKey>, &mut dyn FnMut(car_machine::domain::record::RecordRef<'_>) -> bool) -> Vec<Record>;
+    }
     unused! {
         fn update(&self, interruption_id: &str, changes: &Row, at: Option<f64>, event: Option<&str>, flags: i64) -> Py<()>;
         fn correlate(&self, interruption_id: &str, recovery_turn_id: &str, now: f64, options: &Correlate) -> Py<bool>;
@@ -361,6 +372,13 @@ impl Store for Batch {
 }
 
 impl car_scheduler::Source for Batch {
+    scheduler::faults! {
+        fn try_marker_rows(&str, &str) -> Vec<car_scheduler::MarkerRow>;
+        fn try_queued_rows(&str, &str) -> Vec<car_scheduler::QueueRow>;
+        fn try_queue_row(&str, &str, &str) -> car_scheduler::QueueRow;
+        fn try_later_turns(&str, &Value, &str) -> Vec<car_scheduler::TurnRow>;
+        fn try_foreign_queued(&str, &str) -> i64;
+    }
     unused! {
         fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
         fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;

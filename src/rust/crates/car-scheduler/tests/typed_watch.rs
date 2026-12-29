@@ -7,6 +7,9 @@ use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_scheduler::{Correlate, Row, Store, Withdrawn};
 
+#[path = "typed_watch/answers.rs"]
+mod answers;
+
 #[derive(Default)]
 struct LegacyStore {
     rows: Vec<Row>,

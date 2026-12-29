@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use car_machine::caught::catch;
 use car_machine::domain::{
     newtypes::{HomeKey, InterruptionId},
-    record::Record,
+    record::{Record, RecordRef},
     states::RecordState,
 };
 use car_machine::json::{Map, Str, Value};
@@ -17,6 +17,7 @@ use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
+use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, TurnRow};
 
 use crate::seam::{
     Backend, Claim, Claimed, Correlate, LaunchGuard, OnceWords, Projections, RecordFacts, Register,
@@ -39,28 +40,33 @@ macro_rules! held_each {
     };
 }
 
+// Call the typed provider itself. Only an unwind substitutes a new fault.
+macro_rules! typed_each {
+    ($(fn $name:ident($($arg:ident: $ty:ty),* $(,)?) -> $out:ty;)+) => {
+        $(fn $name(&self, $($arg: $ty),*) -> Result<$out, Fault> {
+            catch(|| self.0.$name($($arg),*))
+                .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+        })+
+    };
+}
+
 impl car_scheduler::Store for Caught<dyn Store> {
-    fn record(&self, id: &InterruptionId) -> Result<Option<Record>, Fault> {
-        catch(|| self.0.record(id)).unwrap_or_else(|_| Err(Fault::from_class("Exception")))
-    }
-
-    fn records_with(
-        &self,
-        states: &[RecordState],
-        home: Option<&HomeKey>,
-    ) -> Result<Vec<Record>, Fault> {
-        catch(|| self.0.records_with(states, home))
-            .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
-    }
-
-    fn followed_records(
-        &self,
-        states: &[RecordState],
-        home: Option<&HomeKey>,
-        time: &dyn Fn() -> (f64, f64),
-    ) -> Result<Vec<Record>, Fault> {
-        catch(|| self.0.followed_records(states, home, time))
-            .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+    typed_each! {
+        fn record(id: &InterruptionId) -> Option<Record>;
+        fn records_with(states: &[RecordState], home: Option<&HomeKey>) -> Vec<Record>;
+        fn followed_records(
+            states: &[RecordState], home: Option<&HomeKey>, time: &dyn Fn() -> (f64, f64),
+        ) -> Vec<Record>;
+        fn select_records(
+            states: &[RecordState], home: Option<&HomeKey>, wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
+        ) -> Vec<Record>;
+        fn update_record(
+            id: &InterruptionId, changes: &RecordChanges, at: Option<f64>, event: Option<&str>, flags: i64,
+        ) -> ();
+        fn session_settings() -> SessionSettings;
+        fn try_thread_enabled(thread: &str) -> bool;
+        fn try_correlate(id: &str, turn: &str, now: f64, options: &Correlate) -> bool;
+        fn try_release_withdrawn(id: &str, now: f64, proofs: &Withdrawn) -> bool;
     }
 
     held_each! {
@@ -174,16 +180,24 @@ impl Store for Caught<dyn Store> {
     }
 }
 
+// Both views take exactly the same arguments. Each calls its own provider once.
+macro_rules! source_reads {
+    ($(fn $old:ident, $typed:ident($($arg:ident: $ty:ty),*) -> $rows:ty, $answer:ty;)+) => {
+        held_each! { $(fn $old($($arg: $ty),*) -> $rows;)+ }
+        typed_each! { $(fn $typed($($arg: $ty),*) -> $answer;)+ }
+    };
+}
+
 impl car_scheduler::Source for Caught<dyn Source> {
     fn queue_fingerprints(&self) -> bool {
         catch(|| self.0.queue_fingerprints()).unwrap_or(true)
     }
-    held_each! {
-        fn marker_rows(thread_id: &str, marker: &str) -> Vec<Map>;
-        fn queued_rows(thread_id: &str, marker: &str) -> Vec<Map>;
-        fn queue_row(thread_id: &str, queue_id: &str, marker: &str) -> Map;
-        fn later_turns(thread_id: &str, after_ordinal: &Value, marker: &str) -> Vec<Map>;
-        fn foreign_queued(thread_id: &str, marker: &str) -> i64;
+    source_reads! {
+        fn marker_rows, try_marker_rows(thread: &str, marker: &str) -> Vec<Map>, Vec<MarkerRow>;
+        fn queued_rows, try_queued_rows(thread: &str, marker: &str) -> Vec<Map>, Vec<QueueRow>;
+        fn queue_row, try_queue_row(thread: &str, id: &str, marker: &str) -> Map, QueueRow;
+        fn later_turns, try_later_turns(thread: &str, after: &Value, marker: &str) -> Vec<Map>, Vec<TurnRow>;
+        fn foreign_queued, try_foreign_queued(thread: &str, marker: &str) -> i64, i64;
     }
 }
 

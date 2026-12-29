@@ -10,17 +10,17 @@
 //! the reference's are ([`watch`]). The store and the reader are reached through the two small traits below, the part
 //! of car-engine's seams this crate reads (cargo's graph gives car-scheduler only car-machine and car-policy).
 //!
-//! Errors are Python's: an `Err` is the class of the exception the reference would raise, and is caught exactly
-//! where the reference catches one.
+//! Typed readers keep the fault and the complete ordered answer. Older providers supply the class alone.
 
 #![forbid(unsafe_code)]
 
 pub mod watch;
 
 use car_machine::domain::newtypes::{HomeKey, InterruptionId};
-use car_machine::domain::record::Record;
+use car_machine::domain::record::{Field, NumberRef, Record, RecordRef};
 use car_machine::domain::states::RecordState;
-use car_machine::json::{Map, Value};
+use car_machine::json::Map;
+use car_machine::json::Value::{self, Bool, Float, Int, Null};
 use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 
@@ -33,8 +33,111 @@ pub fn caught<T>(body: impl FnOnce() -> Py<T>) -> Py<T> {
     car_machine::caught::caught(body, |_| "Exception")
 }
 
-/// A record or a row: a `dict` of Python values.
+/// An ordered row at the compatibility boundary.
 pub type Row = Map;
+
+// These answers share storage, but a queue item is neither a marker nor a turn.
+// Reading the envelope must not require any particular columns.
+macro_rules! ordered_answers {
+    ($($name:ident),+) => {$(
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct $name(Record);
+
+        impl $name {
+            pub fn from_row(row: Row) -> Self {
+                Self(Record::from_row(row))
+            }
+
+            pub fn as_ref(&self) -> RecordRef<'_> {
+                self.0.as_ref()
+            }
+
+            pub fn as_value(&self) -> &Value {
+                self.0.as_value()
+            }
+
+            pub fn into_row(self) -> Row {
+                self.0.into_row()
+            }
+        }
+    )+};
+}
+
+ordered_answers!(MarkerRow, QueueRow, TurnRow, SessionSettings);
+
+/// A scripted session can supply more or fewer switches than a checked store.
+impl SessionSettings {
+    pub fn as_row(&self) -> &Row {
+        self.0.to_row()
+    }
+
+    fn read<'a, T>(
+        &'a self,
+        name: &str,
+        decode: impl FnOnce(&'a Value) -> Option<T>,
+    ) -> Field<'a, T> {
+        match self.0.field(name) {
+            Null if !self.as_row().contains_key(name) => Field::Missing,
+            Null => Field::Null,
+            value => decode(value).map_or(Field::Odd(value), Field::Present),
+        }
+    }
+
+    fn switch(&self, name: &str) -> Field<'_, bool> {
+        self.read(name, |v| match v {
+            Bool(b) => Some(*b),
+            _ => None,
+        })
+    }
+
+    pub fn enabled(&self) -> Field<'_, bool> {
+        self.switch("enabled")
+    }
+
+    pub fn observe_only(&self) -> Field<'_, bool> {
+        self.switch("observe_only")
+    }
+
+    pub fn armed_at(&self) -> Field<'_, NumberRef<'_>> {
+        self.read("armed_at", |v| match v {
+            Int(i) => Some(NumberRef::Int(i)),
+            Float(n) => Some(NumberRef::Float(*n)),
+            _ => None,
+        })
+    }
+
+    pub fn poll_seconds(&self) -> Field<'_, i64> {
+        self.read("poll_seconds", |v| match v {
+            Int(i) => i.as_i64(),
+            _ => None,
+        })
+    }
+}
+
+/// Ordered persisted columns. Validation belongs to the writer, including
+/// the order of its refusals for unknown columns and malformed values.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RecordChanges(Row);
+
+impl RecordChanges {
+    pub fn from_columns(columns: Row) -> Self {
+        Self(columns)
+    }
+
+    pub fn as_columns(&self) -> &Row {
+        &self.0
+    }
+
+    pub fn into_columns(self) -> Row {
+        self.0
+    }
+}
+
+fn text_id(id: &InterruptionId) -> Result<&str, Fault> {
+    id.as_text()
+        .as_str()
+        .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))
+}
 
 /// `store.correlate(...)`'s keywords.
 #[derive(Clone, Debug)]
@@ -58,10 +161,10 @@ impl Default for Correlate {
 impl Correlate {
     pub fn new(state: RecordState) -> Self {
         Correlate {
-            client_id: Value::Null,
-            status: Value::Null,
+            client_id: Null,
+            status: Null,
             state: state.as_str().into(),
-            reason: Value::Null,
+            reason: Null,
             after_user_work: false,
             user_joined: false,
             extra_event: None,
@@ -86,11 +189,7 @@ pub trait Store {
     fn get(&self, interruption_id: &str) -> Py<Option<Row>>;
     /// Typed entry point with a compatibility default for every existing store implementation.
     fn record(&self, interruption_id: &InterruptionId) -> Result<Option<Record>, Fault> {
-        let id = interruption_id
-            .as_text()
-            .as_str()
-            .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))?;
-        self.get(id)
+        self.get(text_id(interruption_id)?)
             .map(|row| row.map(Record::from_row))
             .map_err(Fault::from_class)
     }
@@ -138,6 +237,57 @@ pub trait Store {
             .map(|rows| rows.into_iter().map(Record::from_row).collect())
             .map_err(Fault::from_class)
     }
+    fn update_record(
+        &self,
+        id: &InterruptionId,
+        changes: &RecordChanges,
+        at: Option<f64>,
+        event: Option<&str>,
+        flags: i64,
+    ) -> Result<(), Fault> {
+        self.update(text_id(id)?, changes.as_columns(), at, event, flags)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_thread_enabled(&self, thread: &str) -> Result<bool, Fault> {
+        self.thread_enabled(thread).map_err(Fault::from_class)
+    }
+
+    fn session_settings(&self) -> Result<SessionSettings, Fault> {
+        self.settings()
+            .map(SessionSettings::from_row)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_correlate(
+        &self,
+        id: &str,
+        turn: &str,
+        now: f64,
+        options: &Correlate,
+    ) -> Result<bool, Fault> {
+        self.correlate(id, turn, now, options)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_release_withdrawn(&self, id: &str, now: f64, proofs: &Withdrawn) -> Result<bool, Fault> {
+        self.release_withdrawn(id, now, proofs)
+            .map_err(Fault::from_class)
+    }
+
+    /// Scripted providers already return owned answers. A database reader
+    /// overrides this to apply the predicate while the snapshot is open.
+    fn select_records(
+        &self,
+        states: &[RecordState],
+        home: Option<&HomeKey>,
+        wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
+    ) -> Result<Vec<Record>, Fault> {
+        let mut records = self.records_with(states, home)?;
+        records.retain(|record| wanted(record.as_ref()));
+        Ok(records)
+    }
+
     /// Live projection and queue work only. A durable store can discard
     /// expired unknowns before decoding their rows.
     fn followed_records(
@@ -149,16 +299,18 @@ pub trait Store {
         let mut rows = self.records_with(states, home)?;
         let mut at = None;
         rows.retain(|record| {
-            if record.state().typed() != Some(&RecordState::SubmissionUnknown)
-                || !matches!(record.field("queue_id"), Value::Null)
+            if !matches!(
+                record.as_ref().state(),
+                Field::Present(RecordState::SubmissionUnknown)
+            ) || !matches!(record.field("queue_id"), Null)
             {
                 return true;
             }
             let (now, window) = *at.get_or_insert_with(time);
             car_machine::domain::states::still_followed(
-                &Value::Object(record.to_row().clone()),
-                &Value::Float(now),
-                &Value::Float(window),
+                record.as_value(),
+                &Float(now),
+                &Float(window),
             )
             .unwrap_or(true)
         });
@@ -178,6 +330,40 @@ pub trait Source {
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map>;
     fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>>;
     fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64>;
+
+    fn try_marker_rows(&self, thread: &str, marker: &str) -> Result<Vec<MarkerRow>, Fault> {
+        self.marker_rows(thread, marker)
+            .map(|rows| rows.into_iter().map(MarkerRow::from_row).collect())
+            .map_err(Fault::from_class)
+    }
+
+    fn try_queued_rows(&self, thread: &str, marker: &str) -> Result<Vec<QueueRow>, Fault> {
+        self.queued_rows(thread, marker)
+            .map(|rows| rows.into_iter().map(QueueRow::from_row).collect())
+            .map_err(Fault::from_class)
+    }
+
+    fn try_queue_row(&self, thread: &str, id: &str, marker: &str) -> Result<QueueRow, Fault> {
+        self.queue_row(thread, id, marker)
+            .map(QueueRow::from_row)
+            .map_err(Fault::from_class)
+    }
+
+    fn try_later_turns(
+        &self,
+        thread: &str,
+        after: &Value,
+        marker: &str,
+    ) -> Result<Vec<TurnRow>, Fault> {
+        self.later_turns(thread, after, marker)
+            .map(|rows| rows.into_iter().map(TurnRow::from_row).collect())
+            .map_err(Fault::from_class)
+    }
+
+    fn try_foreign_queued(&self, thread: &str, marker: &str) -> Result<i64, Fault> {
+        self.foreign_queued(thread, marker)
+            .map_err(Fault::from_class)
+    }
 }
 
 /// The engine as the watch sees it: its collaborators, its options, and the helpers of its other mixins.
@@ -234,7 +420,7 @@ pub trait Host {
         }
     }
     fn log_reconciliation(&mut self, thread: &str, code: &str) -> bool {
-        self.log(Some(thread), code, Value::Null);
+        self.log(Some(thread), code, Null);
         true
     }
 

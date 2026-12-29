@@ -71,6 +71,7 @@ impl Source for World {
         ]))
     }
     fn later_turns(&self, _: &str, _: &Value, _: &str) -> Py<Vec<Map>> {
+        self.questions.note("later_turns");
         if self.unreadable.get() {
             return Err("OSError");
         }
@@ -83,6 +84,7 @@ impl Source for World {
         })
     }
     fn foreign_queued(&self, _: &str, _: &str) -> Py<i64> {
+        self.questions.note("foreign_queued");
         Ok(0)
     }
 }

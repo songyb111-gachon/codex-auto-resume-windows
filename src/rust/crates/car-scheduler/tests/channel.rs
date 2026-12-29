@@ -35,31 +35,9 @@ fn merge(row: &mut Row, changes: &Row) {
     }
 }
 
-/// The stub plug: wants P23 (or not), and answers NOT_CONFIRMED once `now - submitted_at >= WINDOW` - the design's E3
-/// window in its simplest form; what it was handed is kept.
-struct Stub {
-    wants: bool,
-    asked: Arc<Mutex<Vec<Value>>>,
-}
-
-impl Plug for Stub {
-    fn wants(&self, point: Point) -> Result<bool, HookFailed> {
-        Ok(self.wants && point == Point::Verify)
-    }
-    fn verify(&self, record: &Value) -> Hook<Alternative> {
-        self.asked.lock().unwrap().push(record.clone());
-        let Value::Object(row) = record else {
-            return Err(HookFailed);
-        };
-        let now = number(get(row, "now")).ok_or(HookFailed)?;
-        let at = number(get(row, "submitted_at")).ok_or(HookFailed)?;
-        Ok(if now - at >= WINDOW || now < at {
-            Answer::Is(Alternative::NotConfirmed)
-        } else {
-            Answer::Defer
-        })
-    }
-}
+#[path = "channel/questions.rs"]
+mod questions;
+use questions::stub;
 
 #[path = "channel/interleaved.rs"]
 mod interleaved;
@@ -68,6 +46,7 @@ mod receipts;
 
 #[derive(Default)]
 struct World {
+    questions: questions::Script,
     unreadable: Cell<bool>,
     later: RefCell<Vec<Map>>,
     rows: RefCell<HashMap<String, Row>>,
@@ -105,9 +84,11 @@ impl Store for World {
         Ok(())
     }
     fn thread_enabled(&self, _: &str) -> Py<bool> {
+        self.questions.note("thread_enabled");
         Ok(true)
     }
     fn settings(&self) -> Py<Row> {
+        self.questions.note("settings");
         Ok(row_of(&[
             ("enabled", Value::Bool(self.enabled.get())),
             ("observe_only", Value::Bool(false)),
@@ -348,21 +329,27 @@ impl Host for Core {
         text_of(turn, "kind") == Some("foreign")
     }
     fn valid_interruption(&mut self, _: &Row) -> Py<bool> {
+        self.world.questions.note("valid_interruption");
         Ok(true)
     }
     fn loaded(&mut self, _: &str) -> Py<Value> {
+        self.world.questions.note("loaded");
         Ok(Value::from("loaded"))
     }
     fn for_open(&self, row: &Row) -> Py<bool> {
-        Ok(get(row, "for_open") == &Value::Bool(true))
+        self.world.questions.note("for_open");
+        self.world.questions.route(row)
     }
     fn to_session(&self, row: &Row) -> bool {
+        self.world.questions.note("to_session");
         get(row, "to_session") == &Value::Bool(true)
     }
     fn open_reason(&mut self, _: &Row, _: &Value, _: f64) -> Py<Option<String>> {
+        self.world.questions.note("open_reason");
         Ok(None)
     }
     fn session_reason(&self, _: &Row, _: &Value, _: f64) -> Option<String> {
+        self.world.questions.note("session_reason");
         None
     }
     fn projection_fresh(&mut self, _: &str) -> Option<bool> {
@@ -375,6 +362,7 @@ impl Host for Core {
         self.world.fresh.get()
     }
     fn observing(&self, _: &Row) -> bool {
+        self.world.questions.note("observing");
         false
     }
     fn waiting_state(&self, _: &Row) -> Py<String> {
@@ -387,15 +375,6 @@ impl Host for Core {
         self.channel_asked.fetch_add(1, Ordering::Relaxed);
         Ok(channel_reason_of(&self.plug, row, now))
     }
-}
-
-fn stub(wants: bool) -> (Guarded, Arc<Mutex<Vec<Value>>>) {
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let plug = Stub {
-        wants,
-        asked: Arc::clone(&asked),
-    };
-    (Guarded::new(Box::new(plug)), asked)
 }
 
 fn taken_back(core: &Core) {
