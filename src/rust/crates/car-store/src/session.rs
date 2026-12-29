@@ -9,8 +9,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::policy::SessionSwitch;
-pub use crate::policy::SettingsFacts;
 use car_machine::domain::record::Record;
 use car_machine::domain::session::SessionSettings;
 use car_machine::json::Value;
@@ -20,6 +18,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::columns::{notice_select, record_select};
 use crate::errors::{Error, Kind, Result};
 use crate::migrations::migrate;
+use crate::policy::SessionSwitch;
 use crate::schema::{
     SCHEMA_VERSION, TABLES_V4, marked, readable_from, table_set, tables, validate_schema,
     write_mark,
@@ -579,6 +578,15 @@ pub(crate) fn begin<T>(
 /// `observe_only`, and nothing there is only observed.
 pub(crate) fn read_settings(connection: &Connection) -> Result<Row> {
     Ok(read_settings_facts(connection)?.into_row())
+}
+
+/// The four independently validated operational settings. `armed_at` keeps its original numeric kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SettingsFacts {
+    pub enabled: bool,
+    pub armed_at: Value,
+    pub poll_seconds: i64,
+    pub observe_only: bool,
 }
 
 pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {

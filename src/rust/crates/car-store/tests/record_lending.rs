@@ -3,10 +3,10 @@ mod wal;
 use wal::{Local, wal};
 
 use car_machine::domain::{
-    newtypes::HomeKey,
+    newtypes::{HomeKey, InterruptionId},
     record::{ListedRef, PendingRef, Record, RecordRef},
+    states::RecordState,
 };
-use car_machine::domain::{newtypes::InterruptionId, states::RecordState};
 use car_machine::json::{self, Options, Str, Value};
 use car_store::{Row, Store, records::Register};
 use std::sync::Arc;
@@ -328,6 +328,45 @@ fn hidden_terminal_and_odd_rows_keep_their_filters() {
         )
         .unwrap();
     assert!(rows.is_empty());
+}
+
+#[test]
+fn followed_records_keep_receipts_and_include_the_deadline() {
+    let (_home, store, writer) = wal("deadline");
+    register(&store);
+    writer
+        .execute_batch(
+            "UPDATE interruptions SET state='submission_unknown',submitted_at=100;
+         UPDATE interruptions SET submitted_at=99 WHERE ordinal IN (2,3);
+         UPDATE interruptions SET queue_id='0a1b2c3d-0001-7000-8000-000000000001' WHERE ordinal=3;",
+        )
+        .unwrap();
+    let states = [
+        RecordState::SubmissionUnknown,
+        RecordState::SubmissionUnknown,
+    ];
+    assert_eq!(
+        full(store.records_with(&states, None).unwrap()),
+        expected(&store, &[1, 2, 3], &[])
+    );
+    let followed = store
+        .records_at(&states, None, Some((110.0, 10.0)))
+        .unwrap();
+    assert_eq!(full(followed), expected(&store, &[1, 3], &[]));
+    let bad_home = HomeKey::new(Str::from_code_points([0xd800]).unwrap());
+    assert!(
+        store
+            .filter_records(&[], Some(&bad_home), |_| panic!())
+            .unwrap()
+            .is_empty()
+    );
+    let err = store
+        .filter_records(&states, Some(&bad_home), |_| panic!())
+        .unwrap_err();
+    assert_eq!(
+        (err.class(), err.message()),
+        ("StoreError", "Invalid home_key".to_owned())
+    );
 }
 
 #[test]

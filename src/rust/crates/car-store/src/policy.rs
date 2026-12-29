@@ -11,7 +11,7 @@ use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
 use crate::machine::vocab::{EXHAUSTED, HOLDS, TERMINAL, WAITING};
 use crate::machine::{has, hold_for_tier, ids};
-use crate::session::{Store, read_session};
+use crate::session::{SettingsFacts, Store, read_session, read_settings};
 use crate::validate::{flag, now as check_now, uuid_text, validated_tier};
 use crate::value::{Row, execute, first, get, int, marks, string, text_of, tuples, words};
 
@@ -56,10 +56,12 @@ impl SessionSwitch {
         }
     }
 
+    /// Permission gates require a boolean, even if another cell compares equal to one.
     pub fn literal_true(self, row: &Row) -> bool {
         matches!(get(row, self.name()), Value::Bool(true))
     }
 
+    /// Store readers that accept nonempty values also distinguish empty BLOBs.
     pub fn coerced(self, row: &Row) -> bool {
         row.get(self.name()).is_some_and(crate::value::truthy)
     }
@@ -71,15 +73,6 @@ impl SessionSwitch {
             cell => flag(cell.unwrap_or(&car_machine::json::NULL), name),
         }
     }
-}
-
-/// Compatibility view for callers that still use the original numeric cell.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SettingsFacts {
-    pub enabled: bool,
-    pub armed_at: Value,
-    pub poll_seconds: i64,
-    pub observe_only: bool,
 }
 
 impl From<SessionSettings> for SettingsFacts {
@@ -118,8 +111,7 @@ impl Store {
 
     /// `settings()`: {enabled, armed_at, poll_seconds, observe_only}.
     pub fn settings(&self) -> Result<Row> {
-        self.session_settings()
-            .map(|s| SettingsFacts::from(s).into_row())
+        self.read(read_settings)
     }
 
     pub fn session_settings(&self) -> Result<SessionSettings> {

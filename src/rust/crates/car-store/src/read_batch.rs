@@ -1,15 +1,15 @@
 //! Short, owned read snapshots. No read transaction or callback escapes the methods here; callers must
 //! acquire new facts at later decision boundaries.
 
-use crate::machine::vocab::{STATES, TERMINAL};
-use crate::value::Row;
 use car_machine::domain::newtypes::{InterruptionId, ThreadId};
 use car_machine::domain::record::{ListedRef, PendingRef, Record, RecordRef};
 
 use crate::errors::{Error, Result};
+use crate::machine::vocab::{STATES, TERMINAL};
 use crate::policy::thread_enabled;
 use crate::session::{SettingsFacts, Store, read_settings_facts};
 use crate::validate::uuid_text;
+use crate::value::Row;
 
 #[derive(Debug)]
 pub struct ReadFacts {
@@ -51,6 +51,7 @@ impl PendingRow {
     pub fn as_ref(&self) -> PendingRef<'_> {
         PendingRef::from_row(&self.0)
     }
+
     pub fn into_row(self) -> Row {
         self.0
     }
@@ -79,39 +80,41 @@ impl ListedRow {
     pub fn as_ref(&self) -> ListedRef<'_> {
         ListedRef::from_row(&self.0)
     }
+
     pub fn into_row(self) -> Row {
         self.0
     }
 }
 
 impl Store {
+    /// Every nonterminal record, oldest first.
     pub fn pending(&self) -> Result<Vec<Row>> {
-        self.pending_as(Record::into_row)
-    }
-
-    pub fn pending_records(&self) -> Result<Vec<Record>> {
         self.pending_as(std::convert::identity)
     }
 
+    pub fn pending_records(&self) -> Result<Vec<Record>> {
+        self.pending_as(Record::from_row)
+    }
+
     pub fn pending_codes(&self) -> Result<Vec<PendingRow>> {
-        self.pending_as(|record| PendingRow::project(record.into_row()))
+        self.pending_as(PendingRow::project)
     }
 
     pub fn pending_listed(&self) -> Result<Vec<ListedRow>> {
-        self.pending_as(|record| ListedRow::project(record.into_row()))
+        self.pending_as(ListedRow::project)
     }
 
     pub fn pending_of(&self, columns: &[&str]) -> Result<Vec<Row>> {
-        self.pending_as(|record| only(record.into_row(), columns))
+        self.pending_as(|row| only(row, columns))
     }
 
-    fn pending_as<T>(&self, keep: impl Fn(Record) -> T) -> Result<Vec<T>> {
+    fn pending_as<T>(&self, keep: impl Fn(Row) -> T) -> Result<Vec<T>> {
         let open: Vec<&str> = STATES
             .iter()
             .copied()
             .filter(|state| !TERMINAL.contains(state))
             .collect();
-        self.selected_as(&open, None, None, |record| Some(keep(record)))
+        self.selected_as(&open, None, None, |row| Some(keep(row)))
     }
 
     pub fn history_records(&self, include_hidden: bool, limit: i64) -> Result<Vec<Record>> {

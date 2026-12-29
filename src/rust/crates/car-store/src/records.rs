@@ -366,8 +366,7 @@ impl Store {
 
     /// `get(interruption_id)`.
     pub fn get(&self, interruption_id: &str) -> Result<Option<Row>> {
-        self.record_named(interruption_id)
-            .map(|row| row.map(Record::into_row))
+        self.read(|connection| self.row(connection, interruption_id))
     }
 
     pub fn record(&self, interruption_id: &InterruptionId) -> Result<Option<Record>> {
@@ -375,30 +374,26 @@ impl Store {
             .as_text()
             .as_str()
             .ok_or_else(|| Error::store("Invalid interruption_id"))?;
-        self.record_named(id)
-    }
-
-    fn record_named(&self, id: &str) -> Result<Option<Record>> {
         self.read(|connection| self.record_row(connection, id))
     }
 
     /// `all_records()`, oldest first.
     pub fn all_records(&self) -> Result<Vec<Row>> {
-        self.all_as(Record::into_row)
-    }
-
-    pub fn all_record_rows(&self) -> Result<Vec<Record>> {
         self.all_as(std::convert::identity)
     }
 
-    fn all_as<T>(&self, keep: impl Fn(Record) -> T) -> Result<Vec<T>> {
+    pub fn all_record_rows(&self) -> Result<Vec<Record>> {
+        self.all_as(Record::from_row)
+    }
+
+    fn all_as<T>(&self, keep: impl Fn(Row) -> T) -> Result<Vec<T>> {
         self.read(|connection| {
             self.sorted_as(
                 connection,
                 "",
                 " ORDER BY detected_at, interruption_id",
                 &[],
-                |row| Some(keep(Record::from_row(row))),
+                |row| Some(keep(row)),
             )
         })
     }
@@ -422,9 +417,7 @@ impl Store {
             .copied()
             .filter(|state| states.contains(state))
             .collect();
-        self.selected_as(&known, home_key, None, |record| {
-            wanted(record.to_row()).then(|| record.into_row())
-        })
+        self.selected_as(&known, home_key, None, |row| wanted(&row).then_some(row))
     }
 
     /// The same oldest-first query with typed states and home. The legacy row signature remains available.
@@ -477,7 +470,8 @@ impl Store {
                     .ok_or_else(|| Error::store("Invalid home_key"))
             })
             .transpose()?;
-        self.selected_as(&wanted, home, follow, |record| {
+        self.selected_as(&wanted, home, follow, |row| {
+            let record = Record::from_row(row);
             keep(record.as_ref()).then_some(record)
         })
     }
@@ -487,7 +481,7 @@ impl Store {
         wanted: &[&str],
         home_key: Option<&str>,
         follow: Option<(f64, f64)>,
-        mut keep: impl FnMut(Record) -> Option<T>,
+        keep: impl FnMut(Row) -> Option<T>,
     ) -> Result<Vec<T>> {
         if wanted.is_empty() {
             return Ok(Vec::new());
@@ -514,7 +508,7 @@ impl Store {
                 &format!(" AND state IN ({}){home}{live}", marks(wanted.len())),
                 " ORDER BY detected_at, interruption_id",
                 &parameters,
-                |row| keep(Record::from_row(row)),
+                keep,
             )
         })
     }

@@ -1,9 +1,10 @@
-use car_machine::json::{self, Options, Str, Value};
-use car_store::Row;
 #[path = "store/wal.rs"]
 mod wal;
-use car_store::{policy::SessionSwitch, session::SettingsFacts};
+
+use car_machine::json::{self, Options, Str, Value};
+use car_store::{Row, policy::SessionSwitch, session::SettingsFacts};
 use wal::wal;
+
 fn wire(row: Row) -> String {
     json::to_string(&Value::Object(row), &Options::wire()).unwrap()
 }
@@ -21,6 +22,11 @@ fn switches_recheck_the_current_session_and_preserve_the_arming_time() {
     assert!(store.set_observe_only(true).unwrap());
     assert!(!store.set_observe_only(true).unwrap());
     assert_eq!(store.start_if_enabled(|| 1).unwrap(), Some(1));
+    let session = store.session_settings().unwrap();
+    assert_eq!(
+        wire(SettingsFacts::from(session).into_row()),
+        wire(store.settings().unwrap())
+    );
     assert_eq!(
         wire(store.settings().unwrap()),
         r#"{"enabled": true, "armed_at": 101.25, "poll_seconds": 30, "observe_only": true}"#
