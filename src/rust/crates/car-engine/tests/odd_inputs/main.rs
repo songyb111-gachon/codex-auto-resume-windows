@@ -4,12 +4,17 @@
 //! The answers in the text files were written by the engine before its records were typed. A case starts with what it says
 //! of a sound record. Then each column names the values with that same answer (`=`) and those with another, by number:
 //! where it differs, `<was> is`, with `<it>` for the odd value itself.
+mod candidates;
 mod changes;
+mod claims;
 mod clock;
 mod detection;
+mod errands;
 mod following;
+mod hooks;
 mod records;
 mod sending;
+mod view;
 mod world;
 
 use car_engine::Row;

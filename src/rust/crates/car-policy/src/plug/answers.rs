@@ -1,11 +1,11 @@
 //! Answers accepted at each point. Rejection is a decline, never a hook failure.
 use car_machine::domain::newtypes::ThreadId;
 use car_machine::domain::record::{Record, RecordRef};
-use car_machine::json::Value::{self, Array, Null, Object, Str as Text};
+use car_machine::json::Value::{self, Array, Int, Null, Object, Str as Text};
 use car_machine::json::{Map, Str};
 use car_machine::lax::Fault;
 
-use super::{Alternative, Answer, Route, SessionKind, Widening, hands};
+use super::{Alternative, Answer, Route, SessionKind, Widening, hands, questions::field};
 
 macro_rules! decision {
     ($name:ident { $($word:ident),* }) => {
@@ -154,15 +154,22 @@ impl WorkerCount {
             .then_some(Self(value as u8))
     }
     pub fn checked(value: &Value) -> Option<Self> {
-        Self::new(hands::workers(Some(value)))
+        let Int(n) = value else { return None };
+        Self::new(n.as_i64()?)
     }
     pub fn get(self) -> i64 {
-        i64::from(self.0)
+        self.into()
     }
 }
+impl From<WorkerCount> for i64 {
+    fn from(count: WorkerCount) -> Self {
+        count.0.into()
+    }
+}
+
 impl From<WorkerCount> for Value {
     fn from(count: WorkerCount) -> Self {
-        Self::Int(count.get().into())
+        i64::from(count).into()
     }
 }
 
@@ -218,19 +225,54 @@ pub struct PowerAnswer {
 }
 impl PowerAnswer {
     pub fn checked(value: &Value) -> Option<Self> {
-        Self::from_checked(hands::power_of(value)?)
+        Self::candidate(value)?.finish()
     }
-    pub(super) fn from_checked(value: Value) -> Option<Self> {
-        let mut row = value.into_object().ok()?;
-        let tasks = PowerTasks::parse(row.shift_remove("tasks")?.into_text().ok()?.as_str()?)?;
-        let threads = row
-            .shift_remove("threads")?
-            .into_array()
-            .ok()?
-            .into_iter()
-            .map(|id| id.into_text().ok().map(ThreadId::new))
+
+    /// Decode only the bounded pair. Even a typed provider can hand back
+    /// an invalid id, so the guard checks the ids and their order once.
+    pub fn candidate(value: &Value) -> Option<Self> {
+        let Object(row) = value else { return None };
+        if row.len() != 2 {
+            return None;
+        }
+        let tasks = field(value, "tasks", |v| match v {
+            Text(word) => PowerTasks::parse(word.as_str()?),
+            _ => None,
+        })
+        .present()?;
+        let ids = field(value, "threads", |v| match v {
+            Array(items) => Some(items.as_slice()),
+            _ => None,
+        })
+        .present()?;
+        if ids.len() > hands::POWER_THREADS {
+            return None;
+        }
+        let threads = ids
+            .iter()
+            .map(|id| match id {
+                Text(text) => Some(ThreadId::new(text.clone())),
+                _ => None,
+            })
             .collect::<Option<_>>()?;
         Some(Self { tasks, threads })
+    }
+
+    pub(super) fn finish(mut self) -> Option<Self> {
+        if self.threads.len() > hands::POWER_THREADS {
+            return None;
+        }
+        let mut kept = Vec::with_capacity(self.threads.len());
+        for thread in self.threads {
+            if !car_machine::domain::ids::is_uuid(&thread.to_value()) {
+                return None;
+            }
+            if !kept.contains(&thread) {
+                kept.push(thread);
+            }
+        }
+        self.threads = kept;
+        Some(self)
     }
     pub fn into_value(self) -> Value {
         let threads = self
@@ -253,14 +295,10 @@ impl PowerAnswer {
 pub struct PlugRecord(Record);
 impl PlugRecord {
     pub fn checked(value: &Value) -> Result<Option<Self>, Fault> {
-        Ok(hands::record(value)
-            .map_err(Fault::from_class)?
-            .map(Self::from_checked))
-    }
-    fn from_checked(value: Value) -> Self {
-        Self(Record::from_row(
-            value.into_object().expect("validated record"),
-        ))
+        let Some(record) = RecordRef::from_value(value) else {
+            return Ok(None);
+        };
+        Ok(hands::record(record)?.map(Self))
     }
     pub fn as_ref(&self) -> RecordRef<'_> {
         self.0.as_ref()
@@ -281,12 +319,14 @@ impl RecordCandidates {
     pub fn new(rows: Vec<Value>) -> Self {
         Self(rows)
     }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
     pub fn into_values(self) -> Vec<Value> {
         self.0
     }
     pub fn finish(self) -> Result<Vec<PlugRecord>, Fault> {
-        let checked = hands::records_of(Some(&self.0)).map_err(Fault::from_class)?;
-        Ok(checked.into_iter().map(PlugRecord::from_checked).collect())
+        hands::checked_records(&self.0)
     }
 }
 

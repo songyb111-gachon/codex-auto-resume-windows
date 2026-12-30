@@ -6,10 +6,11 @@
 //! The standard edition's plug names no route, so none of this runs for it.
 
 use car_machine::domain::ids;
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, gate};
-use car_policy::plug::{Alternative, Answer, Point, UnloadedAnswer};
+use car_policy::plug::{Alternative, Answer, DeliveryDecision, Point, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
 use crate::options::{LimitsMap, limits_of};
@@ -30,7 +31,7 @@ pub type Words = (String, bool, Option<Value>, String);
 fn route_of(answer: UnloadedAnswer) -> Option<Route> {
     match answer {
         UnloadedAnswer::Defer => None,
-        UnloadedAnswer::Queued(word) => Some(Route::Queued(word)),
+        UnloadedAnswer::Queued(word) => Some(Route::Queued(word.into())),
         UnloadedAnswer::Route { route, words } => Some(Route::Plugged { route, words }),
     }
 }
@@ -108,7 +109,10 @@ impl Engine {
                 ("app", Value::Bool(true)),
             ],
         );
-        let route = route_of(self.plug.unloaded(&Value::Object(told)))?;
+        let route = route_of(
+            self.plug
+                .unloaded_question(Record::from_row(told).as_ref().into()),
+        )?;
         if route.is(Alternative::ToSession) {
             return None;
         }
@@ -132,7 +136,10 @@ impl Engine {
             row,
             vec![("holder", Value::from(NOBODY)), ("app", Value::Bool(false))],
         );
-        let Some(route) = route_of(self.plug.unloaded(&Value::Object(told))) else {
+        let Some(route) = route_of(
+            self.plug
+                .unloaded_question(Record::from_row(told).as_ref().into()),
+        ) else {
             return Ok(None);
         };
         if route.queued() {
@@ -302,10 +309,11 @@ impl Engine {
         let derived = ids::continuation_client_id(key);
         let silent = !yields
             && !self.plug.is_null()
-            && self.plug.delivery(&Value::Object(with(
-                row,
-                vec![("route", Value::Bool(true))],
-            ))) == Answer::Is(Alternative::Silent);
+            && self.plug.delivery_question(
+                Record::from_row(with(row, vec![("route", Value::Bool(true))]))
+                    .as_ref()
+                    .into(),
+            ) == Answer::Is(DeliveryDecision::Silent);
         let held = record.recovery_client_id().as_str() == Some(derived.as_str());
         let at = self.now();
         if silent && !held {
