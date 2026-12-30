@@ -281,17 +281,6 @@ impl Run<'_> {
         let tree = self.home.child_folder(name)?;
         self.home.check_entry(name, expected)?;
         let members = tree.members()?;
-        if name.to_str().is_some_and(|s| s.starts_with(".accounts-")) {
-            let approved = self
-                .record
-                .progress
-                .evidence
-                .as_ref()
-                .ok_or(io::ErrorKind::InvalidData)?;
-            if approved.accounts != membership(expected, &members) {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-        }
         retire_members(self.home, tree, members, name, expected)
     }
 
@@ -404,18 +393,47 @@ pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
 
 // An insertion, replacement or write invalidates the whole approval. A
 // later arrival outside this enumeration cannot be retired by this walk.
+// The members are listed one by one: a deletion that lost power half way has
+// left some of them, and those are still approved.
 fn membership(root: &Evidence, members: &[(std::path::PathBuf, Evidence)]) -> String {
-    use car_machine::hash::{hex, sha256};
-    let mut keys: Vec<_> = members
-        .iter()
-        .map(|item| sha256(format!("{item:?}").as_bytes()))
-        .collect();
+    let mut keys: Vec<_> = members.iter().map(mark).collect();
     keys.sort_unstable();
-    let mut bytes = format!("{root:?}").into_bytes();
-    for key in keys {
-        bytes.extend(key);
+    format!("{}:{}", mark(root), keys.join(","))
+}
+fn mark(item: &impl std::fmt::Debug) -> String {
+    use car_machine::hash::{hex, sha256};
+    hex(&sha256(format!("{item:?}").as_bytes()))
+}
+
+/// Delete what was approved of a staged folder, and the folder once it is empty.
+/// Answers whether something that was never approved stays.
+pub(super) fn retire_approved(home: &Folder, name: &Path, approved: &str) -> io::Result<bool> {
+    let invalid = || io::Error::from(io::ErrorKind::InvalidData);
+    let (root, keys) = approved.split_once(':').ok_or_else(invalid)?;
+    let expected = home.evidence(name)?;
+    if !expected.directory() || mark(&expected) != root {
+        return Err(invalid());
     }
-    hex(&sha256(&bytes))
+    let keys: std::collections::BTreeSet<_> = keys.split(',').collect();
+    let tree = home.child_folder(name)?;
+    home.check_entry(name, &expected)?;
+    let mut later: Vec<std::path::PathBuf> = Vec::new();
+    for item in tree.members()?.into_iter().rev() {
+        let (path, proof) = &item;
+        if !keys.contains(mark(&item).as_str()) || later.iter().any(|p| p.starts_with(path)) {
+            later.push(path.clone());
+            continue;
+        }
+        tree.retire_member(path, proof)?;
+        #[cfg(test)]
+        crate::points::at("retired member", &path.to_string_lossy())
+            .map_err(|_| io::Error::from(io::ErrorKind::Interrupted))?;
+    }
+    drop(tree);
+    if later.is_empty() {
+        home.retire_member(name, &expected)?;
+    }
+    Ok(!later.is_empty())
 }
 
 pub(super) fn approval(home: &Folder, name: &str) -> Result<String> {

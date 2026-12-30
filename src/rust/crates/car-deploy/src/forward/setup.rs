@@ -265,6 +265,16 @@ impl Run<'_> {
         Ok(())
     }
 
+    fn set_back(&self, staged: &Path) -> Result<std::path::PathBuf> {
+        let mut name = std::path::PathBuf::from("accounts");
+        if self.home.inspect(&name)?.is_some() {
+            name = Folder::retained_name("accounts")?.into();
+        }
+        let proof = self.home.evidence(staged)?;
+        self.home.move_sibling(staged, &name, &proof)?;
+        Ok(name)
+    }
+
     fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
         use super::replace::approval;
         let approved = self
@@ -296,21 +306,20 @@ impl Run<'_> {
         if started && !matches!(self.home.inspect(current), Ok(None)) {
             kept(out, current);
         }
+        // Once the approval is recorded only our own unfinished deletion or a file
+        // put beside it can have changed the folder. Its removal is still due.
         let checked = if started { staged } else { current };
-        if let Ok(now) = approval(self.home, checked.to_str().ok_or(Fault::Damaged)?)
+        if !done
+            && let Ok(now) = approval(self.home, checked.to_str().ok_or(Fault::Damaged)?)
             && now != id
-            && !(done && now == "-")
         {
             // A name under .accounts- is deleted by the next setup. What was never
             // approved goes back under a name that nothing deletes.
-            let mut stays = current.to_owned();
-            if started {
-                if self.home.inspect(current)?.is_some() {
-                    stays = Folder::retained_name("accounts")?.into();
-                }
-                let proof = self.home.evidence(staged)?;
-                self.home.move_sibling(staged, &stays, &proof)?;
-            }
+            let stays = if started {
+                self.set_back(staged)?
+            } else {
+                current.to_owned()
+            };
             kept(out, &stays);
             return Ok(());
         }
@@ -344,15 +353,19 @@ impl Run<'_> {
             if self.home.inspect(staged)?.is_none() {
                 return Ok(());
             }
-            let proof = self.home.evidence(staged)?;
-            let gone = if done {
-                super::replace::retire_named(self.home, staged)
-            } else {
-                self.retire_tree(staged, &proof)
-            };
-            if gone.is_ok() {
-                say(out, M::AccountsDeleted);
-                return Ok(());
+            match super::replace::retire_approved(self.home, staged, &id) {
+                Ok(false) => {
+                    say(out, M::AccountsDeleted);
+                    return Ok(());
+                }
+                // Saved after the approval. A later setup deletes whatever still
+                // stands under the staged name, so it goes back to its own.
+                Ok(true) => {
+                    let stays = self.set_back(staged)?;
+                    kept(out, &stays);
+                    return Ok(());
+                }
+                Err(_) => {}
             }
         }
         let path = self.home.path().join(path);

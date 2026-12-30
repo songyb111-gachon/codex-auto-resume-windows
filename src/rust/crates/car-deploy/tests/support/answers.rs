@@ -287,8 +287,9 @@ fn later_members_are_kept_before_and_after_staging() {
             ..Default::default()
         };
         case.run_install(&s, ARGS, false).unwrap();
-        // It stays, where accounts are kept.
+        // It stays where accounts are kept, and what was approved is gone.
         assert_eq!(fs::read(s.path(r"home\accounts\extra")).unwrap(), b"later");
+        assert_eq!(s.path(r"home\accounts\scratch").exists(), !staged);
         assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
         assert!(case.lines.iter().any(|l| l.contains("accounts")));
     }

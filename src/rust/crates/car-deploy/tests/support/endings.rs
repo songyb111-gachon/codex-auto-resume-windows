@@ -406,6 +406,35 @@ fn a_cut_while_the_new_version_is_kept_never_returns_to_the_old_one() {
 }
 
 #[test]
+fn a_deletion_of_accounts_that_lost_power_goes_on_with_the_rest() {
+    let (s, mut case) = older(false);
+    s.put(r"home\accounts\second", b"test");
+    s.put(r"home\accounts\deep\third", b"test");
+    let guard = crate::points::observe(|action, name| {
+        if action == "retired member" && ["scratch", "second", r"deep\third"].contains(&name) {
+            panic!("power");
+        }
+        Ok(())
+    });
+    let cut = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        case.run_install(&s, ARGS, false).map(|_| ())
+    }));
+    drop(guard);
+    assert!(cut.is_err());
+    let staged = s.path(&format!(r"home\.accounts-{:032x}", 31));
+    assert!(staged.exists() && !s.path(r"home\accounts").exists());
+    let mut case = again();
+    case.run_install(&s, ARGS, false).unwrap();
+    assert_eq!(said(&case, M::AccountsDeleted), 1, "{:?}", case.lines);
+    let left: Vec<_> = fs::read_dir(s.path("home"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains("accounts"))
+        .collect();
+    assert_eq!(left, Vec::<String>::new());
+}
+
+#[test]
 fn saved_accounts_that_could_not_be_deleted_are_deleted_by_the_next_setup() {
     let (s, mut case) = older(false);
     let token = s.path(r"home\accounts\scratch");
