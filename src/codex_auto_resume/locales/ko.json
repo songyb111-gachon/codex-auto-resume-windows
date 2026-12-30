@@ -1069,6 +1069,7 @@
   "pending.col_status": "상태",
   "pending.due": "지금 확인",
   "pending.empty": "대기 중인 작업이 없습니다",
+  "pending.retry_message": "전송 직전 확인을 마치지 못했습니다. {time}에 다시 시도합니다.",
   "pending.tokens": "토큰 {n}개 사용",
   "pending.unavailable": "지금은 읽을 수 없습니다",
   "pick.advanced_since": "고급판은 {version}부터 있습니다.",

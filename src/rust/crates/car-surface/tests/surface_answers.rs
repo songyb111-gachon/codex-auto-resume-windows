@@ -294,3 +294,33 @@ fn popup() {
         ]
     );
 }
+
+#[test]
+fn due_message_counts_without_a_recovery_action() {
+    let ctx = Ctx {
+        current: "en",
+        clock: &Fixed,
+    };
+    let strings: Map = l10n::catalog("en")
+        .iter()
+        .map(|(k, v)| (k.as_str().into(), Value::from(v.as_str())))
+        .collect();
+    let status = parse(r#"{"enabled":true,"watcher_running":true,"advanced":{"due_prompts":2}}"#);
+    let vm = view_model(
+        &ctx,
+        Some(&[]),
+        &status,
+        &strings,
+        &Value::from(100),
+        Value::Null,
+        Value::Null,
+    )
+    .unwrap();
+    assert_eq!(vm["empty"], Value::Null);
+    assert_eq!(vm["state"], Value::from("waiting"));
+    assert_eq!(vm["tasks"], Value::Array(vec![]));
+    let Value::Array(counts) = &vm["counts"] else {
+        panic!()
+    };
+    assert_eq!(counts[0], parse(r#"["Waiting","2"]"#));
+}

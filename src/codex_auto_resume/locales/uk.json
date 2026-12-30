@@ -1069,6 +1069,7 @@
   "pending.col_status": "Стан",
   "pending.due": "зараз",
   "pending.empty": "Нічого не очікує",
+  "pending.retry_message": "Останню перевірку перед надсиланням не завершено. Повтор о {time}.",
   "pending.tokens": "Використано токенів: {n}",
   "pending.unavailable": "Зараз це неможливо прочитати",
   "pick.advanced_since": "Розширена редакція починається з версії {version}.",

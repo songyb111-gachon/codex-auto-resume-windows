@@ -176,6 +176,13 @@ pub fn activity(status: &Value, rows: Option<&[Value]>, now: &Value) -> Py<&'sta
         .0)
 }
 
+fn due_messages(status: &Value) -> i64 {
+    match status {
+        Value::Object(map) => crate::wire::StatusSnapshot::due_messages(map),
+        _ => 0,
+    }
+}
+
 fn activity_for(status: &Value, known: &[impl Borrow<Value>], now: &Value) -> Py<Activity> {
     let watcher = get_or(status, "watcher")?;
     if !running(status, known)? {
@@ -220,7 +227,7 @@ fn activity_for(status: &Value, known: &[impl Borrow<Value>], now: &Value) -> Py
     if due {
         return Ok(Activity::Checking);
     }
-    if !known.is_empty() {
+    if !known.is_empty() || due_messages(status) > 0 {
         return Ok(Activity::Waiting);
     }
     let pending = py::or(get_or(status, "pending")?, &zero);
@@ -614,6 +621,7 @@ pub fn view_model(
     error: Value,
 ) -> Py<Map> {
     let known = rows.is_some();
+    let messages = due_messages(status);
     // `sorted(rows or [], key=urgency)`: every key first, then the comparisons.
     let mut keyed = Vec::new();
     for row in rows.unwrap_or(&[]) {
@@ -625,14 +633,13 @@ pub fn view_model(
     .into_iter()
     .map(|(_, row)| row)
     .collect();
-    let mut waiting = Vec::new();
-    for row in &ordered {
-        if is_waiting(row)? {
-            waiting.push(row);
-        }
-    }
+    let mut waiting = 0;
     let mut due = Vec::new();
-    for row in &waiting {
+    for row in &ordered {
+        if !is_waiting(row)? {
+            continue;
+        }
+        waiting += 1;
         let at = pyval::get(row, "eligible_at")?;
         if !matches!(at, Value::Null) {
             due.push(at);
@@ -660,7 +667,7 @@ pub fn view_model(
         Value::Array(vec![
             Value::from(say(strings, "popup.count_waiting", &[])),
             Value::from(if known {
-                waiting.len().to_string()
+                (waiting as i64).saturating_add(messages).to_string()
             } else {
                 dash.to_owned()
             }),
@@ -668,7 +675,7 @@ pub fn view_model(
         Value::Array(vec![
             Value::from(say(strings, "popup.count_recovering", &[])),
             Value::from(if known {
-                (ordered.len() - waiting.len()).to_string()
+                (ordered.len() - waiting).to_string()
             } else {
                 dash.to_owned()
             }),
@@ -694,22 +701,15 @@ pub fn view_model(
             .unwrap_or((1970, 1, 1, 0, 0))
     };
     let usage_note = usage_line(&reading, &say_line, now, &local, &keep)?;
-    let mut vm = Map::new();
-    put(
-        &mut vm,
-        "title",
-        Value::from(say(strings, "tray.title", &[])),
-    );
+    let mut vm = Default::default();
+    put(&mut vm, "title", say(strings, "tray.title", &[]).into());
     put(&mut vm, "state", Value::from(state));
-    put(
-        &mut vm,
-        "light",
-        Value::from(if running(status, &ordered)? {
-            state
-        } else {
-            "idle"
-        }),
-    );
+    let light = if running(status, &ordered)? {
+        state
+    } else {
+        "idle"
+    };
+    put(&mut vm, "light", light.into());
     put(&mut vm, "state_text", Value::from(say(strings, label, &[])));
     put(&mut vm, "counts", counts);
     put(
@@ -729,7 +729,7 @@ pub fn view_model(
     put(
         &mut vm,
         "empty",
-        if known && ordered.is_empty() {
+        if known && ordered.is_empty() && messages == 0 {
             Value::from(say(strings, "popup.nothing", &[]))
         } else {
             Value::Null

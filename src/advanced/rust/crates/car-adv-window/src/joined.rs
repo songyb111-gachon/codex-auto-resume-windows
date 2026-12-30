@@ -6,11 +6,35 @@ use car_window::display::{Words, items, number, text, yes};
 pub fn numeric(m: &Map, k: &str) -> bool {
     matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
 }
-pub fn waiting(m: &Map) -> bool {
-    matches!(get(m, "state"), "waiting" | "ready" | "held")
+enum History {
+    Completed,
+    Retry(String),
+    Steer,
 }
 pub fn active(m: &Map) -> bool {
     matches!(get(m, "state"), "counting" | "ready" | "held")
+}
+pub fn waiting(m: &Map) -> bool {
+    matches!(get(m, "state"), "waiting" | "ready" | "held")
+}
+fn retry(m: &Map, w: &Words<'_>) -> Option<(String, String)> {
+    let at = number(m, "retry_at");
+    if !at.is_finite()
+        || at <= 0.
+        || !matches!(get(m, "state"), "ready" | "waiting")
+        || yes(m, "being_sent")
+        || yes(m, "in_codex")
+        || get(m, "reason") == "withdraw_refused"
+    {
+        return None;
+    }
+    let time = w.clock_time(at);
+    (!time.is_empty()).then(|| {
+        (
+            w.embed(&time),
+            w.field("pending.retry_message", "time", time),
+        )
+    })
 }
 impl Catalog {
     pub fn window(&self, n: i32) -> String {
@@ -219,10 +243,17 @@ impl State {
                 "scheduled.mode.wait"
             },
         );
-        let stands = c.w(&format!("queue.state.{state}"));
-        let when = c.prompt_when(m, w);
-        let mut said = format!("{stands} · {when} · {mode}");
-        if waiting(m) && get(m, "reason_key") == "homes.state.other_home" {
+        let elsewhere = waiting(m) && get(m, "reason_key") == "homes.state.other_home";
+        let (stands, when, mut said) =
+            if let Some((time, note)) = retry(m, w).filter(|_| !elsewhere) {
+                (w.s("code.scheduled"), time, note)
+            } else {
+                let stands = c.w(&format!("queue.state.{state}"));
+                let when = c.prompt_when(m, w);
+                let said = format!("{stands} · {when} · {mode}");
+                (stands, when, said)
+            };
+        if elsewhere {
             said += " · ";
             said += &w.s("homes.state.other_home");
         }
@@ -253,7 +284,9 @@ impl State {
         }
         row
     }
-    fn timed(&self, m: &Map, w: &Words<'_>, steer: bool) -> (f64, Map) {
+    fn timed(&self, m: &Map, w: &Words<'_>, entry: History) -> (f64, Map) {
+        let steer = matches!(entry, History::Steer);
+        let completed = matches!(entry, History::Completed);
         let c = &self.c;
         let at = number(m, if steer { "created_at" } else { "due_at" });
         let end = number(m, "finished_at");
@@ -271,6 +304,15 @@ impl State {
                 c.w(&format!("steer.state.{state}")),
                 c.w("pending.kind.steer"),
                 c.steer_note(m, state),
+            )
+        } else if let History::Retry(note) = entry {
+            (
+                "message_retry",
+                format!("retry {}", int(m, "prompt_id")),
+                "scheduled",
+                w.s("code.scheduled"),
+                c.w("pending.kind.message"),
+                note,
             )
         } else {
             let outcome = c.w(if get(m, "reason") == "handed_over" {
@@ -297,7 +339,7 @@ impl State {
                 stands,
                 label,
                 c.embed(w.when(at)),
-                if end > 0. || !steer {
+                if end > 0. || completed {
                     c.embed(w.when(end))
                 } else {
                     String::new()
@@ -314,7 +356,7 @@ impl State {
                 Value::Null
             },
         );
-        (if steer { at } else { end }, row)
+        (if completed { end } else { at }, row)
     }
     pub fn rebuild(&mut self, d: &car_window::data::Data) {
         let w = Words {
@@ -326,16 +368,19 @@ impl State {
             .filter(|m| active(m))
             .map(|m| self.rule(m, &w))
             .collect();
-        pending.extend(
-            maps(&self.prompts, "prompts")
-                .filter(|m| waiting(m))
-                .map(|m| self.prompt(m, &w)),
-        );
-        let mut history: Vec<_> = maps(&self.prompts, "prompts")
-            .filter(|m| yes(m, "completed"))
-            .map(|m| self.timed(m, &w, false))
-            .chain(maps(&self.prompts, "steers").map(|m| self.timed(m, &w, true)))
-            .collect();
+        let mut history = Vec::new();
+        for m in maps(&self.prompts, "prompts") {
+            if waiting(m) {
+                pending.push(self.prompt(m, &w));
+            }
+            if yes(m, "completed") {
+                history.push(self.timed(m, &w, History::Completed));
+            } else if let Some((_, note)) = retry(m, &w) {
+                // This try belongs in History but its schedule is still live.
+                history.push(self.timed(m, &w, History::Retry(note)));
+            }
+        }
+        history.extend(maps(&self.prompts, "steers").map(|m| self.timed(m, &w, History::Steer)));
         history.sort_by(|a, b| b.0.total_cmp(&a.0));
         self.history = history.into_iter().map(|(_, m)| m).collect();
         self.pending = pending;

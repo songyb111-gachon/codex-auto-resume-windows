@@ -432,3 +432,23 @@ fn a_changed_executable_refunds_once_and_keeps_the_retry_delay() {
     assert!(holds(s, NOW + 61.));
     assert!(!holds(s, NOW + 62.));
 }
+
+#[test]
+fn due_message_return_time_only_while_waiting() {
+    let home = scheduled("shown");
+    let s = &home.0;
+    let next = || {
+        s.prompts(&Value::Null, &Value::Null).unwrap()[0]
+            .get("retry_at")
+            .cloned()
+    };
+    assert_eq!(next(), None);
+    assert_eq!(phase(s, "claim", NOW), Answer::Defer);
+    assert_eq!(next(), None);
+    release(s, NOW + 1.);
+    assert_eq!(next(), Some(Value::Float(NOW + 61.)));
+    assert_eq!(phase(s, "claim", NOW + 61.), Answer::Defer);
+    assert_eq!(next(), None);
+    release(s, NOW + 62.);
+    assert_eq!(next(), Some(Value::Float(NOW + 182.)));
+}

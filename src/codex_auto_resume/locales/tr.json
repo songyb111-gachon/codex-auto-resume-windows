@@ -1069,6 +1069,7 @@
   "pending.col_status": "Durum",
   "pending.due": "şimdi",
   "pending.empty": "Bekleyen bir şey yok",
+  "pending.retry_message": "Gönderim öncesi son kontrol tamamlanamadı. {time} saatinde yeniden denenecek.",
   "pending.tokens": "{n} token kullanıldı",
   "pending.unavailable": "Bu şu anda okunamıyor",
   "pick.advanced_since": "Gelişmiş sürüm {version} ile başlar.",

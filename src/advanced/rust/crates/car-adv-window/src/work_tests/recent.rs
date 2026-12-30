@@ -301,3 +301,36 @@ fn scheduled_draft_on_feature_page_holds_install() {
     assert!(f.dirty());
     assert_eq!(f.draft_tab().unwrap().1, f.c.w("nav"));
 }
+
+#[test]
+fn due_message_explains_both_rows_and_accepts_an_older_answer() {
+    let mut state = ready();
+    let d = Data::default();
+    state.resets.clear();
+    let words = car_window::display::Words {
+        locale: "en",
+        data: &d,
+    };
+    let time = words.clock_time(1900000000.);
+    for newer in [false, true] {
+        let mut row = map(r#"{"prompt_id":1,"state":"ready","trigger":"after_turn"}"#);
+        if newer {
+            row.insert("retry_at".into(), Value::Float(1900000000.));
+        }
+        state.prompts = fields([("prompts", Value::Array(vec![row.into()]))]);
+        state.rebuild(&d);
+        let said = get(&state.pending[0], "row_said");
+        if !newer {
+            assert!(said.contains("After this turn"));
+            continue;
+        }
+        assert!(said.contains("check") && said.contains(&time), "{said}");
+        assert_eq!(state.history.len(), 1);
+        assert_eq!(get(&state.history[0], "row_said"), said);
+        for row in [&state.pending[0], &state.history[0]] {
+            let cells = car_window::display::items(row, "row_cells");
+            assert_eq!(cells[1], Value::from("retry scheduled"));
+        }
+        assert!(state.completed().next().is_none());
+    }
+}

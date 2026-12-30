@@ -1069,6 +1069,7 @@
   "pending.col_status": "Estado",
   "pending.due": "ahora",
   "pending.empty": "No hay nada en espera",
+  "pending.retry_message": "No se completó la última comprobación antes del envío. Reintento a las {time}.",
   "pending.tokens": "{n} tokens usados",
   "pending.unavailable": "No se puede leer en este momento",
   "pick.advanced_since": "La edición Avanzada empieza con {version}.",

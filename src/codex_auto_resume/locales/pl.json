@@ -1069,6 +1069,7 @@
   "pending.col_status": "Stan",
   "pending.due": "teraz",
   "pending.empty": "Nic nie czeka",
+  "pending.retry_message": "Nie ukończono ostatniej kontroli przed wysłaniem. Kolejna próba o {time}.",
   "pending.tokens": "Zużyte tokeny: {n}",
   "pending.unavailable": "Nie można tego teraz odczytać",
   "pick.advanced_since": "Edycja zaawansowana zaczyna się od wersji {version}.",

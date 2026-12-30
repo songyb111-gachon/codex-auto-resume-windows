@@ -237,6 +237,7 @@ impl Hero {
         let known = matches!(running, Lax::Typed(Some(true)))
             && !rows.iter().any(|r| overlay(r, "engine_unavailable"));
         let enabled = matches!(status.enabled(), Lax::Typed(true));
+        let messages = StatusSnapshot::due_messages(status.as_map());
         let count = match status.pending() {
             Lax::Typed(n) => n,
             _ => 0,
@@ -257,7 +258,10 @@ impl Hero {
         } else if !enabled {
             (State::Paused, "status.recovery_paused")
         } else {
-            (activity(status, rows, count, now), "status.recovery_on")
+            (
+                activity(status, rows, count.saturating_add(messages), now),
+                "status.recovery_on",
+            )
         };
         let wait = if recovery == "activity.attention" {
             status.watcher().and_then(|w| {
@@ -273,6 +277,10 @@ impl Hero {
             None
         };
         let pending = match count {
+            n if messages > 0 => text("overview.waiting_count").replace(
+                "{n}",
+                &l10n::embedded(&n.saturating_add(messages).into(), locale),
+            ),
             0 => text("status.pending_none"),
             1 => text("status.pending_one"),
             n => {
@@ -318,6 +326,7 @@ mod tests {
         d.busy.change(true, busy);
         Hero::read("en", &d, 100.)
     }
+    mod due;
     #[test]
     fn all_wait_is_attention_with_a_reason_even_without_pending_rows() {
         let h = show(

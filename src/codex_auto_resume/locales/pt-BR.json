@@ -1069,6 +1069,7 @@
   "pending.col_status": "Status",
   "pending.due": "agora",
   "pending.empty": "Nada aguardando",
+  "pending.retry_message": "A última verificação antes do envio não foi concluída. Nova tentativa às {time}.",
   "pending.tokens": "{n} tokens usados",
   "pending.unavailable": "Não é possível ler isto agora",
   "pick.advanced_since": "A edição Avançada começa com a {version}.",

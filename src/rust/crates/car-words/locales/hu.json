@@ -1069,6 +1069,7 @@
   "pending.col_status": "Állapot",
   "pending.due": "most esedékes",
   "pending.empty": "Nincs várakozó elem",
+  "pending.retry_message": "A küldés előtti utolsó ellenőrzés félbeszakadt. Újabb próbálkozás ekkor: {time}.",
   "pending.tokens": "Felhasznált tokenek: {n}",
   "pending.unavailable": "Ez most nem olvasható",
   "pick.advanced_since": "A bővített kiadás ezzel a verzióval kezdődik: {version}.",

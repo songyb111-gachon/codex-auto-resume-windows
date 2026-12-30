@@ -5,6 +5,13 @@ use car_machine::lax::{Lax, Number};
 owned_view!(StatusSnapshot);
 
 impl StatusSnapshot {
+    /// Due messages have no recovery commands. Only the waiting totals include them.
+    pub fn due_messages(status: &Map) -> i64 {
+        match nested(status, "advanced").map(|extra| field::<i64>(extra, "due_prompts")) {
+            Some(Lax::Typed(n)) if n > 0 => n,
+            _ => 0,
+        }
+    }
     pub fn version(&self) -> Option<&Str> {
         text(&self.map, "version")
     }
