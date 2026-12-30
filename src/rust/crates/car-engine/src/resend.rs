@@ -16,6 +16,7 @@ use car_policy::classify::gates::{
 };
 use car_policy::plug::{Alternative, Answer};
 
+use crate::delivery::Outcome;
 use crate::dispatch::vector_value;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
@@ -264,8 +265,8 @@ impl Engine {
 
     /// `_after_resend(reserved, outcome)`: what came of a resend's send that was not accepted: an uncertain submission
     /// again, never a wait.
-    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: &Value) -> Py<()> {
-        let reason = if py::text(outcome) == Some("not_started") {
+    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Py<()> {
+        let reason = if outcome == Outcome::NotStarted {
             "queue_process_not_started"
         } else {
             "queue_result_unknown_do_not_resend"

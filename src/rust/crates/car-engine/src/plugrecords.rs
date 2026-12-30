@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use car_machine::domain::record::{ColumnsRef, Field, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::Fault;
 use car_machine::pyval::{self, Py};
@@ -11,13 +12,18 @@ use car_policy::classify::gates::{HELD, OBSERVE_ONLY, QUIET_HOURS};
 use car_policy::classify::power;
 use car_policy::plug::{RecordMove, RecordPurpose, Sender};
 
-use crate::py::{get, text_of, with};
+use crate::delivery::{Outcome, Receipt};
+use crate::lags::available;
+use crate::py::{WRONG_KIND, field, get, with};
 use crate::read_limit::conversation;
+use crate::rec::columns;
 use crate::recordchannel::Carrier;
 use crate::{Engine, Rec};
 use handover::RecordGuard;
 
+mod handed;
 mod handover;
+pub(crate) use handed::{Handed, NO_COLUMN};
 pub(crate) use handover::{guarded_send, refused_launch};
 
 /// How many records a would-send line, a refusal or a wrap-up is remembered for, in a process, before all are
@@ -61,34 +67,6 @@ fn ended(movement: RecordMove) -> bool {
     )
 }
 
-/// `record[name]`: KeyError where it has none.
-pub(crate) fn field<'a>(record: &'a Map, name: &str) -> Py<&'a Value> {
-    record.get(name).ok_or("KeyError")
-}
-
-/// `record[name]` read as text (the plug's records are validated: ids, markers and words are text).
-pub(crate) fn text_field<'a>(record: &'a Map, name: &str) -> Py<&'a str> {
-    pyval::text(field(record, name)?).ok_or("TypeError")
-}
-
-/// `max(first, second)`: the first unless the second is greater, each kept as it was.
-pub(crate) fn later_of(first: &Value, second: &Value) -> Py<Value> {
-    let number = |value: &Value| pyval::Num::of(value).ok_or("TypeError");
-    let (one, other) = (number(first)?, number(second)?);
-    Ok(
-        if pyval::compare(other, one) == Some(std::cmp::Ordering::Greater) {
-            second.clone()
-        } else {
-            first.clone()
-        },
-    )
-}
-
-/// `record["purpose"] == purpose`.
-fn purpose_is(record: &Map, purpose: RecordPurpose) -> Py<bool> {
-    Ok(pyval::text(field(record, "purpose")?) == Some(purpose.as_str()))
-}
-
 impl Engine {
     /// `plug_records(view)`: P2 - every record the plug hands over, each tried, sent or watched once; one that raises
     /// costs only itself.
@@ -107,7 +85,7 @@ impl Engine {
             let thread = conversation(&record).map(str::to_owned);
             let carried = match record.into_object() {
                 Ok(record) => self.plug_record(record),
-                _ => Err(Fault::from_class("TypeError")),
+                _ => Err(Fault::from_class(WRONG_KIND)),
             };
             if carried.is_err() {
                 self.log(thread.as_deref(), "plug_record_check_failed", Value::Null);
@@ -116,12 +94,16 @@ impl Engine {
     }
 
     fn plug_record(&mut self, record: Map) -> Result<(), Fault> {
-        if pyval::text(field(&record, "state")?) == Some(IN_FLIGHT_RECORD) {
+        let state = columns(&record).state_text();
+        if !state.supplied() {
+            return Err(Fault::from_class(NO_COLUMN));
+        }
+        if state.as_str() == Some(IN_FLIGHT_RECORD) {
             let record = self.record_queued(record)?;
             let record = self
                 .record_carried(Rec::from_row(record), Carrier::InFlight)?
                 .into_row();
-            let id = text_field(&record, "record_id")?.to_owned();
+            let id = Handed::of(&record).known_id()?.to_owned();
             self.flying()
                 .insert(Str::from(id.as_str()), Value::Object(record.clone()));
             self.watch_record(&record, false)
@@ -136,15 +118,17 @@ impl Engine {
     /// Every refusal of `validate_prompt`/`validate_continuation` is a PromptError (its code is what car-policy
     /// answers), and a record with no words or purpose a KeyError: each is no, as the reference catches them.
     fn worded(record: &Map) -> bool {
-        let Ok(words) = field(record, "words") else {
+        let Some(words) = record.get("words") else {
             return false;
         };
-        let continued = purpose_is(record, RecordPurpose::Continuation).unwrap_or(false)
-            || purpose_is(record, RecordPurpose::WrapUp).unwrap_or(false);
-        if field(record, "purpose").is_err() {
+        let handed = Handed::of(record);
+        let (Ok(continued), Ok(wraps_up)) = (
+            handed.has_purpose(RecordPurpose::Continuation),
+            handed.has_purpose(RecordPurpose::WrapUp),
+        ) else {
             return false;
-        }
-        if continued {
+        };
+        if continued || wraps_up {
             continuation::validate_continuation(words).is_ok()
         } else {
             continuation::validate_prompt(words).is_ok()
@@ -157,8 +141,9 @@ impl Engine {
         record: &Map,
         latest: Option<&Map>,
     ) -> Result<Option<(RecordMove, &'static str, &'static str)>, Fault> {
-        let thread = text_field(record, "thread_id")?;
-        let Some(latest) = latest else {
+        let handed = Handed::of(record);
+        let thread = handed.known_thread()?;
+        let Some(latest) = latest.map(columns) else {
             return Ok(Some((
                 RecordMove::Waiting,
                 "identity",
@@ -166,31 +151,30 @@ impl Engine {
             )));
         };
         // A list position cannot disprove an identity kept only as an ordinal.
-        if matches!(get(latest, "ordinal"), Value::Null)
+        if latest.ordinal().absent()
             && self.source.history_fallback()
-            && !purpose_is(record, RecordPurpose::Message)?
+            && !handed.has_purpose(RecordPurpose::Message)?
         {
             return Err(Fault::from_class("SourceError"));
         }
         let superseded = Some((RecordMove::Superseded, "identity", "latest_turn_changed"));
-        if purpose_is(record, RecordPurpose::WrapUp)? {
-            if !crate::py::eq(get(latest, "ordinal"), field(record, "ordinal")?)
-                || !crate::py::eq(get(latest, "status"), &Value::from("inProgress"))
+        if handed.has_purpose(RecordPurpose::WrapUp)? {
+            if !latest.ordinal().same(handed.known_ordinal()?)
+                || latest.turn_status().as_str() != Some("inProgress")
             {
                 return Ok(superseded);
             }
             return Ok(None);
         }
-        if !purpose_is(record, RecordPurpose::Continuation)? {
+        if !handed.has_purpose(RecordPurpose::Continuation)? {
             return Ok(None);
         }
-        let ordinal = field(record, "ordinal")?;
-        if !crate::py::eq(get(latest, "ordinal"), ordinal)
-            || !pyval::text(get(latest, "status")).is_some_and(|status| FINAL.contains(&status))
+        if !latest.ordinal().same(handed.known_ordinal()?)
+            || !has_ended(latest)
             // A plug record carries an ordinal alone. The latest turn cannot supply its missing id.
             || !self
                 .source
-                .later_turns(thread, ordinal, None, text_field(record, "marker")?)?
+                .later_turns(thread, get(record, "ordinal"), None, handed.known_marker()?)?
                 .is_empty()
         {
             return Ok(superseded);
@@ -217,7 +201,7 @@ impl Engine {
 
     fn tell_move(&mut self, record: &Rec, movement: RecordMove) -> Result<(), Fault> {
         if ended(movement) {
-            let id = text_field(record.row(), "record_id")?;
+            let id = Handed::of(record.row()).known_id()?;
             self.flying().shift_remove(id);
             self.words_sent.remove(id);
             self.back_refused.remove(id);
@@ -248,12 +232,12 @@ impl Engine {
         turns
             .into_iter()
             .filter(|turn| {
-                let ours = match text_of(turn, "turn_id") {
-                    Some(turn_id) if !matches!(get(turn, "turn_id"), Value::Null) => self
+                let ours = match columns(turn).turn_id().as_str() {
+                    Some(turn_id) => self
                         .source
                         .turn_markers(thread, turn_id, &markers)
                         .is_ok_and(|found| !found.is_empty()),
-                    _ => false,
+                    None => false,
                 };
                 !ours
             })
@@ -275,12 +259,15 @@ impl Engine {
         let records: Vec<Value> = self.flying().values().cloned().collect();
         for record in records {
             let thread = match &record {
-                Value::Object(record) => text_of(record, "thread_id").map(str::to_owned),
+                Value::Object(record) => {
+                    let thread = columns(record).thread_id().as_str();
+                    thread.map(str::to_owned)
+                }
                 _ => None,
             };
             let watched = match &record {
                 Value::Object(record) => self.watch_record(record, false),
-                _ => Err(Fault::from_class("TypeError")),
+                _ => Err(Fault::from_class(WRONG_KIND)),
             };
             if watched.is_err() {
                 self.log(thread.as_deref(), "plug_record_check_failed", Value::Null);
@@ -289,7 +276,7 @@ impl Engine {
     }
 
     fn record_waits(&mut self, record: &Map, gate: &str, reason: &str) -> Result<(), Fault> {
-        let thread = text_field(record, "thread_id")?.to_owned();
+        let thread = Handed::of(record).known_thread()?.to_owned();
         self.handed_waits
             .insert(Str::from(thread.as_str()), Value::from(reason));
         self.record_told(record, RecordMove::Waiting, Some((gate, reason)))
@@ -297,16 +284,16 @@ impl Engine {
 
     /// `_try_record(record)`: the gates for one waiting record, and the one dispatch where every one passes.
     fn try_record(&mut self, record: Map) -> Result<(), Fault> {
-        let thread = text_field(&record, "thread_id")?.to_owned();
+        let thread = Handed::of(&record).known_thread()?.to_owned();
         let now = self.now();
-        let settings = self.store.settings()?;
-        if !pyval::truthy(get(&settings, "enabled")) || self.managed.disable_auto_resume {
+        let settings = self.store.session_settings()?;
+        if !settings.enabled().coerced() || self.managed.disable_auto_resume {
             return self.record_waits(&record, "consent", "paused");
         }
         if !self.store.thread_enabled(&thread)? {
             return self.record_waits(&record, "consent", "thread_disabled");
         }
-        if self.observing(&settings) {
+        if self.observing_now(&settings) {
             self.record_would_send(&record)?;
             return self.record_waits(&record, "consent", OBSERVE_ONLY);
         }
@@ -329,7 +316,7 @@ impl Engine {
         if !(self.home_lock)()? {
             return self.record_waits(&record, "single_owner", "home_lock_unavailable");
         }
-        let id = text_field(&record, "record_id")?.to_owned();
+        let id = Handed::of(&record).known_id()?.to_owned();
         if self.store.others_in_flight(&thread, &id)? != 0 {
             return self.record_waits(&record, "submission_safe", "other_recovery_in_flight");
         }
@@ -366,12 +353,11 @@ impl Engine {
         if self.offline() {
             return self.record_waits(&record, "usage", power::OFFLINE);
         }
-        let available = available_of(&self.usage()?)?;
-        if !matches!(available, Value::Bool(true)) {
-            let reason = if matches!(available, Value::Bool(false)) {
-                "usage_unavailable"
-            } else {
-                "usage_unknown"
+        let available = available(field(&self.usage()?, "available")?);
+        if available != Some(true) {
+            let reason = match available {
+                Some(_) => "usage_unavailable",
+                None => "usage_unknown",
             };
             return self.record_waits(&record, "usage", reason);
         }
@@ -380,7 +366,7 @@ impl Engine {
 
     /// `_record_would_send(record)`: observe only - the line that says one would have been sent now, once a process.
     fn record_would_send(&mut self, record: &Map) -> Result<(), Fault> {
-        let id = text_field(record, "record_id")?.to_owned();
+        let id = Handed::of(record).known_id()?.to_owned();
         if self.records_noted.contains(&id) {
             return Ok(());
         }
@@ -388,7 +374,7 @@ impl Engine {
             self.records_noted.clear();
         }
         self.records_noted.insert(id);
-        let thread = text_field(record, "thread_id")?.to_owned();
+        let thread = Handed::of(record).known_thread()?.to_owned();
         self.log(Some(&thread), "plug_record_would_send", Value::Null);
         Ok(())
     }
@@ -481,7 +467,7 @@ impl Engine {
             "submission_safe",
             "released_before_send",
         )));
-        let thread = text_field(record, "thread_id")?.to_owned();
+        let thread = Handed::of(record).known_thread()?.to_owned();
         if let Some((movement, gate, reason)) = problem {
             self.record_told(record, movement, Some((gate, reason)))?;
             self.log(Some(&thread), "plug_record_released", Value::Null);
@@ -508,14 +494,14 @@ impl Engine {
         record: &Map,
         app: &Value,
     ) -> Result<Option<(RecordMove, &'static str, &'static str)>, Fault> {
-        let thread = text_field(record, "thread_id")?.to_owned();
+        let thread = Handed::of(record).known_thread()?.to_owned();
         self.source.discard_snapshot(&thread);
         self.source.begin_last_look();
         let now = self.now();
-        let settings = self.store.settings()?;
-        if !pyval::truthy(get(&settings, "enabled"))
+        let settings = self.store.session_settings()?;
+        if !settings.enabled().coerced()
             || self.managed.disable_auto_resume
-            || self.observing(&settings)
+            || self.observing_now(&settings)
             || !self.store.thread_enabled(&thread)?
             || self.quiet_until(now)?.is_some()
         {
@@ -534,7 +520,7 @@ impl Engine {
                 "loaded_recheck_failed",
             )));
         }
-        if !matches!(available_of(&self.usage()?)?, Value::Bool(true)) {
+        if available(field(&self.usage()?, "available")?) != Some(true) {
             return Ok(Some((
                 RecordMove::Released,
                 "usage",
@@ -562,8 +548,8 @@ impl Engine {
                 "user_input_queued",
             )));
         }
-        let presence = self.source.marker_presence(&thread, &proof)?;
-        if pyval::truthy(get(&presence, "history")) || pyval::truthy(get(&presence, "queue")) {
+        let presence = self.source.try_marker_presence(&thread, &proof)?;
+        if !presence.clear_for_launch() {
             return Ok(Some((
                 RecordMove::Sent,
                 "submission_safe",
@@ -583,20 +569,17 @@ impl Engine {
     /// `_record_sent(record, response)`: a launch the guard refused hands it back (RELEASED), a process that never
     /// started waits again (NOT_STARTED), anything else is sent (SENT), never sent again.
     fn record_sent(&mut self, mut record: Rec, response: &Map, thread: &str) -> Result<(), Fault> {
-        let movement = if pyval::text(get(response, "outcome")) == Some("not_started") {
-            if matches!(
-                pyval::text(get(response, "error_code")),
-                Some("queue_consent_refused" | "engine_incompatible")
-            ) {
-                RecordMove::Released
-            } else {
-                RecordMove::NotStarted
-            }
-        } else {
-            RecordMove::Sent
+        let receipt = Receipt::of(response);
+        let movement = match receipt.outcome() {
+            Outcome::NotStarted => match receipt.code() {
+                Some("queue_consent_refused" | "engine_incompatible") => RecordMove::Released,
+                _ => RecordMove::NotStarted,
+            },
+            // Without the word that nothing left, it may have: it is watched, and never sent again.
+            Outcome::Accepted | Outcome::Unknown => RecordMove::Sent,
         };
-        let queue_id = match (movement, get(response, "queue_id")) {
-            (RecordMove::Sent, Value::Str(queue)) => Value::Str(queue.clone()),
+        let queue_id = match receipt.queue_id().present() {
+            Some(queue) if movement == RecordMove::Sent => Value::Str(queue.clone()),
             _ => Value::Null,
         };
         record.set("queue_id", queue_id);
@@ -609,7 +592,7 @@ impl Engine {
             record.set("words", Value::Null);
             record.set("sent_at", Value::Float(at));
             record.set("withdraw", Value::Bool(false));
-            let id = Str::from(text_field(record.row(), "record_id")?);
+            let id = Str::from(Handed::of(record.row()).known_id()?);
             self.flying().insert(id, Value::Object(record.into_row()));
         }
         let line = match movement {
@@ -624,26 +607,33 @@ impl Engine {
     /// `_watch_record(record)`: a record of the plug's in flight - delivered, handed over, taken back, kept while Codex
     /// holds it, or unproven a day after it was sent or last seen in Codex's queue.
     pub(crate) fn watch_record(&mut self, record: &Map, replacing: bool) -> Result<(), Fault> {
-        let thread = text_field(record, "thread_id")?.to_owned();
+        let thread = Handed::of(record).known_thread()?.to_owned();
         let proof = Engine::record_proof(record)?;
-        let queue_id = field(record, "queue_id")?.clone();
-        let queued = match &queue_id {
-            Value::Null => None,
-            other => {
-                let queue = pyval::text(other).ok_or("TypeError")?;
-                Some(self.source.queue_row(&thread, queue, &proof)?)
-            }
+        let queue_id = Handed::of(record).known_queue()?;
+        let queued = queue_id
+            .map(|queue| self.source.queue_row(&thread, queue, &proof))
+            .transpose()?;
+        // An answer with no column at all is no item. One that leaves out whether it is there is no answer.
+        let answered = |found: Field<'_, bool>| match found {
+            Field::Missing => Err(NO_COLUMN),
+            found => Ok(found.coerced()),
         };
-        let exists = match &queued {
-            Some(found) if !found.is_empty() => pyval::truthy(field(found, "exists")?),
-            _ => false,
+        let item = queued.as_ref().filter(|found| !found.is_empty());
+        let item = item.map(columns);
+        let exists = match item {
+            Some(item) => answered(item.exists())?,
+            None => false,
         };
-        if exists && !pyval::truthy(field(queued.as_ref().ok_or("KeyError")?, "has_marker")?) {
+        if let Some(item) = item
+            && exists
+            && !answered(item.has_marker())?
+        {
             // Somebody edited it in Codex's queue: it is theirs now.
             return self.record_told(record, RecordMove::HandedOver, None);
         }
         // One whose queue id is not known - lost at a restart, or never told by the send - is asked for as well.
-        let unreceipted = matches!(queue_id, Value::Null)
+        let unreceipted = queue_id
+            .is_none()
             .then(|| self.source.queued_rows(&thread, &proof))
             .transpose()?;
         let held = exists || unreceipted.as_ref().is_some_and(|items| !items.is_empty());
@@ -653,8 +643,11 @@ impl Engine {
         }
         // Neither a matching turn nor a history outage can veto the stop above.
         if !self.source.marker_rows(&thread, &proof)?.is_empty() {
-            if record.get("purpose").and_then(pyval::text) == Some(RecordPurpose::WrapUp.as_str()) {
-                let marker = text_field(record, "marker")?.to_owned();
+            if Handed::of(record)
+                .has_purpose(RecordPurpose::WrapUp)
+                .is_ok_and(|wraps_up| wraps_up)
+            {
+                let marker = Handed::of(record).known_marker()?.to_owned();
                 let kept = self.wrap_up_markers().entry(thread.clone()).or_default();
                 keep_newest(kept, marker);
             }
@@ -666,21 +659,23 @@ impl Engine {
         if held {
             // Codex holds it with its marker: watched, never sent again, and never unproven while it is there.
             let at = self.now();
-            let id = text_field(record, "record_id")?.to_owned();
+            let id = Handed::of(record).known_id()?.to_owned();
             let kept = with(record, vec![("seen_at", Value::Float(at))]);
             self.flying()
                 .insert(Str::from(id.as_str()), Value::Object(kept));
             return Ok(());
         }
-        let sent = field(record, "sent_at")?.clone();
-        if !matches!(sent, Value::Null) {
-            let seen = match record.get("seen_at") {
-                Some(seen) if pyval::truthy(seen) => seen.clone(),
-                _ => sent.clone(),
-            };
-            let since = pyval::Num::of(&later_of(&sent, &seen)?)
-                .ok_or("TypeError")?
-                .as_f64();
+        let sent = columns(record).timestamp(Timestamp::Sent);
+        if !sent.supplied() {
+            return Err(Fault::from_class(NO_COLUMN));
+        }
+        if !sent.absent() {
+            let seen = columns(record).timestamp(Timestamp::Seen);
+            let seen = if seen.is_set() { seen } else { sent };
+            let (sent, seen) = (sent.arithmetic(), seen.arithmetic());
+            let (sent, seen) = (sent.ok_or(WRONG_KIND)?, seen.ok_or(WRONG_KIND)?);
+            // The later of the two. A time that cannot be compared leaves the send's own.
+            let since = if seen > sent { seen } else { sent };
             if self.now() - since >= self.options.unknown_reconcile_window_seconds {
                 return self.record_told(record, RecordMove::Unproven, None);
             }
@@ -689,10 +684,8 @@ impl Engine {
     }
 }
 
-/// `usage.get("available")`: AttributeError where usage is not a mapping.
-fn available_of(usage: &Value) -> Result<Value, Fault> {
-    match usage {
-        Value::Object(usage) => Ok(get(usage, "available").clone()),
-        _ => Err(Fault::from_class("AttributeError")),
-    }
+/// Whether the turn ended in a way that is known.
+fn has_ended(turn: ColumnsRef<'_>) -> bool {
+    let status = turn.turn_status().as_str();
+    status.is_some_and(|status| FINAL.contains(&status))
 }

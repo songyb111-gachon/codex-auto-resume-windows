@@ -4,25 +4,26 @@
 use super::*;
 
 fn original(row: &Row) -> Option<String> {
-    let gates = text_of(row, "gate_eval")?;
+    let gates = columns(row).gate_eval().as_str()?;
     let fields = car_machine::json::from_str(gates)
         .ok()?
         .into_object()
         .ok()?;
-    text_of(&fields, "words_hash").map(str::to_owned)
+    columns(&fields).words_hash().as_str().map(str::to_owned)
 }
 
-fn others(item: &Map, sent: &str) -> bool {
-    text_of(item, "words_hash").is_some_and(|now| now != sent)
+fn others(item: ColumnsRef<'_>, sent: &str) -> bool {
+    item.words_hash().as_str().is_some_and(|now| now != sent)
 }
 
 /// A reduced receipt may identify an item, but never supplies a deletion
 /// target. Keep its id for correlation even after a failed or repaired open.
-pub(super) fn deletion_id(item: &Map) -> &Value {
-    if truthy(get(item, "read_only")) {
-        &car_machine::json::NULL
+/// Codex's queue ids are text: any other value could not name a row to delete.
+pub(super) fn deletion_id(item: ColumnsRef<'_>) -> Option<&str> {
+    if item.read_only().coerced() {
+        None
     } else {
-        get(item, "id")
+        item.item_id().as_str()
     }
 }
 
@@ -31,11 +32,10 @@ pub(super) fn delete<H: Host>(
     host: &mut H,
     row: &Row,
     thread: &str,
-    queue_id: &Value,
+    queue_id: Option<&str>,
     strict: bool,
 ) -> bool {
-    let Some(queue_id) = text(queue_id) else {
-        // Codex's queue ids are text; any other value could not name a row to delete.
+    let Some(queue_id) = queue_id else {
         return false;
     };
     if (strict || host.watch_source().queue_fingerprints())
@@ -57,10 +57,10 @@ fn unchanged<H: Host>(host: &H, row: &Row, thread: &str, id: &str, strict: bool)
         .queued_rows(thread, &proof)
         .map_or(!strict, |items| {
             // An explicit stop still wins when a digest cannot be read. An installation can wait.
-            items.iter().any(|item| {
-                text(deletion_id(item)) == Some(id)
+            items.iter().map(columns).any(|item| {
+                deletion_id(item) == Some(id)
                     && if strict {
-                        text_of(item, "words_hash") == Some(&sent)
+                        item.words_hash().as_str() == Some(&sent)
                     } else {
                         !others(item, &sent)
                     }
@@ -72,7 +72,7 @@ pub(super) fn edited<H: Host>(host: &mut H, row: &Row, items: &[Map]) -> Result<
     let Some(sent) = original(row) else {
         return Ok(false);
     };
-    if items.is_empty() || !items.iter().all(|item| others(item, &sent)) {
+    if items.is_empty() || !items.iter().all(|item| others(columns(item), &sent)) {
         return Ok(false);
     }
     host.transition(
@@ -100,15 +100,13 @@ pub fn handover<H: Host>(host: &mut H, row: &Row) -> Py<bool> {
     let (thread, proof) = (thread_of(row), host.proof(row));
     let items = host.watch_source().queued_rows(&thread, &proof)?;
     if items.is_empty() {
-        if state_of(row) == Some(RecordState::WithdrawnUnconfirmed)
-            && truthy(get(row, "withdraw_deleted"))
-        {
+        if taken_back(row) {
             return Ok(true);
         }
-        if let Some(id) = text_of(row, "queue_id") {
+        if let Some(id) = columns(row).queue_id().as_str() {
             let known = host.watch_source().queue_row(&thread, id, &proof)?;
-            if truthy(get(&known, "exists")) {
-                if truthy(get(&known, "has_marker")) {
+            if columns(&known).exists().coerced() {
+                if columns(&known).has_marker().coerced() {
                     return Ok(false);
                 }
                 host.transition(
@@ -135,7 +133,7 @@ pub fn handover<H: Host>(host: &mut H, row: &Row) -> Py<bool> {
         return Ok(true);
     }
     let [item] = &items[..] else { return Ok(false) };
-    if text_of(item, "words_hash") != Some(&sent) {
+    if columns(item).words_hash().as_str() != Some(&sent) {
         return Ok(false);
     }
     // A second deletion must never start a fresh release window.
@@ -157,14 +155,19 @@ pub fn handover<H: Host>(host: &mut H, row: &Row) -> Py<bool> {
     stops::withdraw_checked(
         host,
         row,
-        std::slice::from_ref(deletion_id(item)),
+        &[deletion_id(columns(item))],
         &reason,
         true,
         None,
     )
     .map_err(|fault| fault.class())?;
-    Ok(host.watch_store().get(&key_of(row))?.is_some_and(|after| {
-        state_of(&after) == Some(RecordState::WithdrawnUnconfirmed)
-            && truthy(get(&after, "withdraw_deleted"))
-    }) && host.watch_source().queued_rows(&thread, &proof)?.is_empty())
+    let after = host.watch_store().get(&key_of(row))?;
+    Ok(after.is_some_and(|after| taken_back(&after))
+        && host.watch_source().queued_rows(&thread, &proof)?.is_empty())
+}
+
+/// Withdrawn, and Codex said the item was deleted.
+fn taken_back(row: &Row) -> bool {
+    state_of(row) == Some(RecordState::WithdrawnUnconfirmed)
+        && columns(row).withdraw_deleted().coerced()
 }
