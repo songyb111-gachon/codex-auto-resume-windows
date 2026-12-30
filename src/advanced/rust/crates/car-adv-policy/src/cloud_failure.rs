@@ -1,9 +1,12 @@
 //! Evidence about the latest turn. Only a verified structural status can
-//! rule a turn out. There is no measured positive signature yet.
+//! rule a turn out. There is no measured positive signature yet. What
+//! `cloud_time` finds is another answer: it goes by the time, not by a reason.
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Decision {
     OrdinaryLimit,
+    /// The last activity fell in the time usage was used up. No reason was read.
+    LimitByTime,
     DifferentFailure,
     PersonStopped,
     Active,
@@ -16,6 +19,7 @@ impl Decision {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OrdinaryLimit => "ordinary_limit",
+            Self::LimitByTime => "limit_by_time",
             Self::DifferentFailure => "different_failure",
             Self::PersonStopped => "person_stopped",
             Self::Active => "active",

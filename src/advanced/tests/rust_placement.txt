@@ -18,6 +18,8 @@ engine capabilities::sendnow control::kit state::freshness
 engine capabilities::stophook codex::inuse control::hookplugin state::seam::hooks state::session
 policy cloud vocabulary
 policy cloud_failure
+policy cloud_time vocabulary
+policy cloud_time::tests
 codex codex
 codex codex::account state::seam state::seam::accounts vocabulary
 codex codex::authfile profiles state::seam state::seam::accounts state::session win::replace
@@ -285,8 +287,8 @@ store state::builds
 store state::calls
 store state::chat vocabulary
 store state::choices vocabulary
-store state::cloud cloud cloud_failure contracts
-store state::cloud_schema
+store state::cloud cloud cloud_failure cloud_time contracts
+store state::cloud_schema cloud_time
 store state::continuations vocabulary
 store state::continuations::pending vocabulary
 store state::errors

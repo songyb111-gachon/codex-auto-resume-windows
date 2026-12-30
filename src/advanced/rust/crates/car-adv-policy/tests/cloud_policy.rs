@@ -44,3 +44,45 @@ fn switch_is_complete_in_every_language() {
         }
     }
 }
+
+#[test]
+fn the_switch_says_what_it_cannot_know_and_what_codex_refuses() {
+    let catalogs = Catalogs::new(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../src/codex_auto_resume_advanced/locales"
+        ),
+        Box::new(|| "en".into()),
+    );
+    let field = |locale: &str, name: &str| {
+        let words = catalogs.own(locale).unwrap().unwrap();
+        words[&*format!("statement.{}.{name}", cloud::ID)].to_string()
+    };
+    for (name, said) in [
+        ("does", "doesn't ask you first"),
+        ("does", "goes by the time alone"),
+        ("does", "already finished gets the message too"),
+        ("departs", "six settings"),
+        ("departs", "without them"),
+        ("risks", "on two PCs, both may send"),
+        ("risks", "stopped yourself, may get the message"),
+        ("risks", "isn't sent again"),
+        ("stop", "can't be taken back"),
+    ] {
+        assert!(field("en", name).contains(said), "{name}: {said}");
+    }
+    assert_eq!(cloud::NOT_CARRIED.len(), 6);
+    for locale in car_words::l10n::LOCALES {
+        // What it does, how it tells, how it looks. What it says of the settings. What may happen, and twice.
+        for (name, parts) in [("does", 3), ("departs", 2), ("risks", 2), ("stop", 1)] {
+            let text = field(locale, name);
+            assert_eq!(text.split("\n\n").count(), parts, "{locale} {name}");
+            assert!(text.contains("Codex"), "{locale} {name}");
+            // Neither a setting's own spelling nor a version is for a person to read.
+            for raw in ["otel", "analytics.", "chatgpt.com", "0.6."] {
+                assert!(!text.contains(raw), "{locale} {name} {raw}");
+            }
+        }
+        assert!(field(locale, "departs").contains("ChatGPT"), "{locale}");
+    }
+}

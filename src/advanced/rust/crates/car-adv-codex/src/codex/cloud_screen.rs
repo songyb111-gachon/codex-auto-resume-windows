@@ -266,30 +266,92 @@ impl Screen {
 /// Whether a line of [`Screen::lines`] may have been cut at the right edge. A wide character that no longer
 /// fits leaves the last column blank, so the last two columns count.
 pub(super) fn reaches_edge(line: &str) -> bool {
-    line.chars().map(width).sum::<usize>() + 1 >= WIDTH
+    // Codex's own cloud in front of every title is known to take one.
+    let own = usize::from(line.contains('☁'));
+    line.chars().map(widest).sum::<usize>() + 1 - own >= WIDTH
+}
+
+// The most columns a character can have taken. A sign that a selector turns into an emoji takes two, and the lines no
+// longer hold the selector. A line refused by one column too many is read another time, a cut one read as whole is not.
+fn widest(c: char) -> usize {
+    match c as u32 {
+        0xa9
+        | 0xae
+        | 0x203c
+        | 0x2049
+        | 0x2122
+        | 0x2139
+        | 0x2190..=0x24ff
+        | 0x2580..=0x2bff
+        | 0x16fe0..=0x1b2ff
+        | 0x1d300..=0x1d37f
+        | 0x1f000..=0x1fbff => 2,
+        _ => width(c),
+    }
 }
 
 // Combining marks and selectors occupy no separate cell. Wide continuations
 // are explicit so a partial erase cannot leave half a row marker.
 fn width(c: char) -> usize {
     match c as u32 {
+        // The keycap (0x20e3) is the second column of its digit.
         0x300..=0x36f
         | 0x1ab0..=0x1aff
         | 0x1dc0..=0x1dff
         | 0x200d
-        | 0x20d0..=0x20ff
+        | 0x20d0..=0x20e2
+        | 0x20e4..=0x20ff
         | 0xfe00..=0xfe0f
         | 0xfe20..=0xfe2f
         | 0xe0100..=0xe01ef => 0,
         0x1100..=0x115f
+        | 0x231a..=0x231b
         | 0x2329..=0x232a
+        | 0x23e9..=0x23ec
+        | 0x23f0
+        | 0x23f3
+        | 0x25fd..=0x25fe
+        | 0x2614..=0x2615
+        | 0x2648..=0x2653
+        | 0x267f
+        | 0x2693
+        | 0x26a1
+        | 0x26aa..=0x26ab
+        | 0x26bd..=0x26be
+        | 0x26c4..=0x26c5
+        | 0x26ce
+        | 0x26d4
+        | 0x26ea
+        | 0x26f2..=0x26f3
+        | 0x26f5
+        | 0x26fa
+        | 0x26fd
+        | 0x2705
+        | 0x270a..=0x270b
+        | 0x2728
+        | 0x274c
+        | 0x274e
+        | 0x2753..=0x2755
+        | 0x2757
+        | 0x2795..=0x2797
+        | 0x27b0
+        | 0x27bf
+        | 0x2b1b..=0x2b1c
+        | 0x2b50
+        | 0x2b55
         | 0x2e80..=0xa4cf
+        | 0xa960..=0xa97f
         | 0xac00..=0xd7a3
         | 0xf900..=0xfaff
         | 0xfe10..=0xfe19
         | 0xfe30..=0xfe6f
         | 0xff01..=0xff60
         | 0xffe0..=0xffe6
+        | 0x1f004
+        | 0x1f0cf
+        | 0x1f18e
+        | 0x1f191..=0x1f19a
+        | 0x1f200..=0x1f265
         | 0x1f300..=0x1faff
         | 0x20000..=0x3fffd => 2,
         _ => 1,
@@ -343,5 +405,49 @@ mod tests {
         );
         screen.feed(b"\x1b[?1049l").unwrap();
         assert!(screen.lines().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_line_full_of_emoji_reaches_the_edge() {
+        // What the terminal gives two columns by itself, and what is drawn after it.
+        for sign in [
+            "\u{2705}",
+            "\u{26a1}",
+            "\u{2728}",
+            "\u{274c}",
+            "\u{1f680}",
+            "\u{1f195}",
+        ] {
+            let mut screen = Screen::default();
+            screen.feed(sign.repeat(84).as_bytes()).unwrap();
+            assert_eq!((screen.x, screen.y), (168, 0), "{sign}");
+            screen.feed(b"x\x1b[1;167H\x1b[K!").unwrap();
+            assert_eq!(screen.lines().unwrap(), [sign.repeat(83) + "!"]);
+        }
+        // With or without a selector, and one column short of the last two.
+        for sign in [
+            "\u{2705}",
+            "\u{26a1}",
+            "\u{2728}",
+            "\u{26a0}",
+            "\u{26a0}\u{fe0f}",
+            "\u{2601}\u{fe0f}",
+            "\u{a9}\u{fe0f}",
+            "1\u{fe0f}\u{20e3}",
+        ] {
+            for (count, reaches) in [(84, false), (85, true)] {
+                let mut screen = Screen::default();
+                screen.feed(sign.repeat(count).as_bytes()).unwrap();
+                assert_eq!(
+                    reaches_edge(&screen.lines().unwrap()[0]),
+                    reaches,
+                    "{sign} {count}"
+                );
+            }
+        }
+        // Letters of one column stay one: a long title in them is not taken for a cut one.
+        for (letters, reaches) in [("é", false), ("д", false), ("ก", false), ("한", true)] {
+            assert_eq!(reaches_edge(&letters.repeat(120)), reaches, "{letters}");
+        }
     }
 }

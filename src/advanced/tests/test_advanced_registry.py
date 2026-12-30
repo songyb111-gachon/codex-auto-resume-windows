@@ -967,6 +967,11 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
 # set the first test below compares, not the page's words (a warning is not one of them).
 BETA_WARNING_KEYS = {"warning.measurement_failed.expired"}
 
+# The Cloud continuation's name and its five fields. The capability is the Rust edition's own and waits there
+# (car-adv-policy's cloud.rs), so this registry has no definition of it (tests/tag_amendments.json, "beta-features").
+CLOUD_NAME = statement.name_key("cloud_continue")
+CLOUD_KEYS = {CLOUD_NAME} | {statement.key("cloud_continue", field) for field in statement.FIELDS}
+
 
 class ShippedCatalogTests(unittest.TestCase):
     """The words this edition ships now: held to core's catalog rules by core's reader."""
@@ -989,7 +994,7 @@ class ShippedCatalogTests(unittest.TestCase):
                          | set(statement.PAGE_KEYS) | BETA_PAGE_KEYS
                          | set(statement.CONTINUATION_KEYS)
                          | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
-                         | shipped_statements)
+                         | shipped_statements | CLOUD_KEYS)
         self.assertEqual(len(statement.WARNING_KEYS), 2 + len(ArmingWarning))
         for locale, table in tables.items():
             with self.subTest(locale):
@@ -1006,7 +1011,7 @@ class ShippedCatalogTests(unittest.TestCase):
         english = statement.CATALOGS.words("en")
         wanted = (set(statement.PAGE_KEYS) | BETA_PAGE_KEYS | {"state.off", "state.shadow", "state.armed"}
                   | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
-                  | set(statement.CONTINUATION_KEYS))
+                  | set(statement.CONTINUATION_KEYS) | {CLOUD_NAME})
         self.assertEqual(set(english), wanted)
         for locale in l10n.LOCALES:
             with self.subTest(locale):

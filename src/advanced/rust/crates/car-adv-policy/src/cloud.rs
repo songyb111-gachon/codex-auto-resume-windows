@@ -29,8 +29,8 @@ pub fn definition() -> CapabilityDef {
         points: vec![Point::Tick],
         revision: REVISION,
         departs_from: owned(&[
-            "A2", "A4", "A10", "A11", "A15", "A18", "A9", "A17", "B3", "B4", "B7", "B8", "B10",
-            "B13", "C4", "C9", "C10", "F6", "F8", "H4", "H6",
+            "A2", "A4", "A10", "A11", "A13", "A14", "A15", "A18", "A9", "A17", "B3", "B4", "B7",
+            "B8", "B10", "B13", "C4", "C9", "C10", "F6", "F8", "H4", "H6",
         ]),
         compat: Some(ID.into()),
         ceilings: Some(Ceilings {
