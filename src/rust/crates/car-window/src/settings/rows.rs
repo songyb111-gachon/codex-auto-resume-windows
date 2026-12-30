@@ -344,7 +344,7 @@ impl Rows {
         } else if text(f, "type") == Some("integer") {
             let row = editor_row(v, p, &title, 0.);
             let mut spin = Number::new(title, number(&m.values, n) as i64, bounds(f))
-                .validate_on_save(car_machine::pytext::decimal_value);
+                .validate_on_save(car_machine::chars::decimal_value);
             if let Some(value) = m.values.get(n) {
                 spin.editor().load(&match value {
                     Value::Int(n) => n.to_string(),

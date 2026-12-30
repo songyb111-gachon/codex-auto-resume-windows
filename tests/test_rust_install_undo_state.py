@@ -1,4 +1,4 @@
-"""A failed migration's put-back gives the Python version a state it reads (seat migundo; GROUNDWORK portfixb b3 :138).
+"""A failed migration's put-back gives the Python version a state it reads.
 
 The Rust setup opens the state, which raises an older schema to 5 (car-bin cli.rs cmd_install, `open_state`), and the
 advanced core opens the advanced settings on form 9; where that setup then fails, Undo-Migration puts the Python version

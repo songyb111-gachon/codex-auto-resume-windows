@@ -1,67 +1,80 @@
-//! A stored record for one look. Policy reads its fields, plug questions
+//! A stored record for one look. Policy reads its columns, plug questions
 //! borrow the same object, and a launch can take ownership without a copy.
-use crate::{Row, py};
-use car_machine::domain::{record::Record, states::RecordState};
+use crate::Row;
+use car_machine::domain::{
+    record::{ColumnsRef, Record},
+    states::RecordState,
+};
 use car_machine::json::Value;
-use std::sync::LazyLock;
 
-pub(crate) struct Rec(Value);
+/// The machine's record, with the reads the sending side still asks by these names.
+pub(crate) struct Rec(Record);
+
+impl std::ops::Deref for Rec {
+    type Target = Record;
+    fn deref(&self) -> &Record {
+        &self.0
+    }
+}
+
+/// The columns of a row the engine is handed without its record.
+pub(crate) fn columns(row: &Row) -> ColumnsRef<'_> {
+    ColumnsRef::of(row)
+}
 
 pub(crate) fn state_of(row: &Row) -> Option<RecordState> {
-    py::text_of(row, "state").and_then(RecordState::parse)
+    columns(row).state().present()
 }
 
 impl Rec {
     pub(crate) fn of(record: Record) -> Self {
-        Self::from_row(record.into_row())
+        Self(record)
     }
 
     pub(crate) fn state(&self) -> Option<RecordState> {
         state_of(self.row())
     }
 
+    /// The stored word, also one that names no known state.
     pub(crate) fn state_text(&self) -> &str {
-        py::text_of(self.row(), "state").unwrap_or_default()
+        self.as_ref().state_text().or_empty()
     }
 
     pub(crate) fn from_row(row: Row) -> Self {
-        Self(Value::Object(row))
+        Self(Record::from_row(row))
     }
 
     pub(crate) fn row(&self) -> &Row {
-        static EMPTY: LazyLock<Row> = LazyLock::new(Row::new);
-        match &self.0 {
-            Value::Object(row) => row,
-            _ => &EMPTY,
-        }
+        self.0.to_row()
     }
 
     pub(crate) fn set(&mut self, name: &str, value: Value) {
-        if let Value::Object(row) = &mut self.0 {
-            row.insert(name.into(), value);
-        }
+        let mut row = std::mem::replace(&mut self.0, Record::from_row(Row::new())).into_row();
+        row.insert(name.into(), value);
+        self.0 = Record::from_row(row);
     }
 
     pub(crate) fn into_row(self) -> Row {
-        self.0.into_object().unwrap_or_default()
+        self.0.into_row()
     }
 
     pub(crate) fn whole(&self) -> &Value {
-        &self.0
+        self.0.as_value()
     }
 
     pub(crate) fn key(&self) -> &str {
-        py::text_of(self.row(), "interruption_id").unwrap_or_default()
+        self.as_ref().id().or_empty()
     }
 
     pub(crate) fn thread(&self) -> &str {
-        py::text_of(self.row(), "thread_id").unwrap_or_default()
+        self.as_ref().thread_id().or_empty()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::py;
 
     #[test]
     fn set_replaces_in_place_and_appends_only_new_keys() {

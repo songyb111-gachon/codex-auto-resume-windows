@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use car_machine::chars::strip;
 use car_machine::json::Value;
-use car_machine::pytext::strip;
 use car_words::l10n::{self, Catalog, CatalogError};
 
 use crate::jsonx::{int, object, text, texts};

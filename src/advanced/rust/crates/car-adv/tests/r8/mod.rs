@@ -1,6 +1,7 @@
 //! Private calls, waits and claim bookkeeping under the same turn as the public plug.
 //! These tests live outside the shipped tree and compile as children of runtime.
 mod arming_r8_tests;
+mod hook_faults;
 mod r8_claim;
 mod r8_codes;
 mod r8_latency;

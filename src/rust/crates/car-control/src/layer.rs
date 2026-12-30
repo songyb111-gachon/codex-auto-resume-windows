@@ -137,8 +137,8 @@ impl Control {
             .ensure_state()
             .map_err(|error| ControlError::plain(error.message()))?;
         let path = self.settings_path();
-        if !car_machine::pyfile::ordinary(&path, false)
-            || !car_machine::pyfile::ordinary(&path.with_extension("json.lock"), false)
+        if !car_machine::files::ordinary(&path, false)
+            || !car_machine::files::ordinary(&path.with_extension("json.lock"), false)
         {
             return busy();
         }
@@ -552,7 +552,7 @@ impl Control {
         let blank = match text {
             Value::Null => true,
             Value::Str(each) => match each.as_str() {
-                Some(plain) => car_machine::pytext::strip(plain).is_empty(),
+                Some(plain) => car_machine::chars::strip(plain).is_empty(),
                 None => false,
             },
             _ => false,

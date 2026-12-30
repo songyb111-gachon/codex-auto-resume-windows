@@ -7,7 +7,7 @@ one: CreateFileW opens it, GetFinalPathNameByHandleW answers ERROR_INVALID_HANDL
 [WinError 6]. A person's Codex home is the reachable door (the Settings' `codex_homes`, the Dashboard's Add): `homes.key`
 of such a path raises OSError in the tag, where the port gave a key. car-platform's `paths::resolve_text` is now what every
 product `Os::resolve` answers with (car-control's host, car-codex's system, car-harness's stand-in), the class mapped as
-CPython maps a winerror (`pyfile::os_error_class`). The paths are this PC's devices only by name: every Windows has
+CPython maps a winerror (`files::FileFault`). The paths are this PC's devices only by name: every Windows has
 `\\Device\\Null`, and a device that is not there answers the same 6.
 """
 from __future__ import annotations

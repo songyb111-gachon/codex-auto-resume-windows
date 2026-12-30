@@ -22,13 +22,20 @@ use std::path::Path;
 
 use car_codex::system::System;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
 use super::account::{self, Opener, Runner};
-use super::authfile::{self, Fault, Scratch};
+use super::authfile::{self, Fault, Kind, Scratch};
 use super::restart as restarts;
 use crate::profiles::{self, Profiles, bytes_value, value_bytes};
 use crate::state::seam::Tokens;
+
+mod copy;
+#[cfg(test)]
+mod tests;
+
+pub use copy::Copy;
 
 pub const CAPABILITY: &str = "account_auto_switch";
 pub const ACCOUNT_READ: &str = "account/read";
@@ -138,7 +145,7 @@ pub fn locked<T>(
             Ok(())
         })
         .map_err(Fault::from)?;
-    answer.unwrap_or_else(|| Err(Fault::new("Locked", "the saved accounts are held")))
+    answer.unwrap_or_else(|| Err(Fault::of(Kind::Locked, "the saved accounts are held")))
 }
 
 fn clock(store: &Profiles) -> f64 {
@@ -196,7 +203,12 @@ fn younger(parent: &Value, child: &Value) -> bool {
 }
 
 fn unhashable() -> Fault {
-    Fault::new("TypeError", "unhashable type")
+    Fault::of(FaultKind::WrongKind, "unhashable type")
+}
+
+fn no_attribute(name: &str) -> Fault {
+    let said = format!("object has no attribute '{name}'");
+    Fault::of(FaultKind::MissingAttribute, &said)
 }
 
 fn hashed(value: &Value) -> Result<(), Fault> {
@@ -371,8 +383,8 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
             continue;
         }
         let used =
-            car_machine::pytext::to_float(get(window, "used_percent").unwrap_or(&Value::Null))
-                .map_err(|class| Fault::new(class, "float()"))?;
+            car_machine::scalar::number_of(get(window, "used_percent").unwrap_or(&Value::Null))
+                .map_err(|why| Fault::new(why.class(), "float()"))?;
         let reset = match get(window, "reset_at") {
             Some(reset @ Value::Int(_)) => reset.clone(),
             _ => Value::Null,
@@ -399,7 +411,7 @@ pub fn usage_of(reply: &Value) -> Result<Map, Fault> {
     let item = |window: &Value, key: &str| -> Result<Value, Fault> {
         get(window, key)
             .cloned()
-            .ok_or_else(|| Fault::new("KeyError", key))
+            .ok_or_else(|| Fault::of(FaultKind::MissingField, key))
     };
     let mut used = Vec::new();
     let mut full = Vec::new();
@@ -522,10 +534,7 @@ pub fn save_current(
     }
     let found = read_real();
     let Value::Object(_) = &found else {
-        return Err(Fault::new(
-            "AttributeError",
-            "object has no attribute 'get'",
-        ));
+        return Err(no_attribute("get"));
     };
     if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
         return Ok(None);
@@ -577,7 +586,7 @@ pub fn read_profile(
     match locked(store, profiles::KEEP_SECONDS, || {
         read_one(world, store, profile_id, found.clone(), session_for, now)
     }) {
-        Err(fault) if fault.class == "Locked" => Ok(found),
+        Err(fault) if fault.is(Kind::Locked) => Ok(found),
         other => other,
     }
 }
@@ -695,7 +704,9 @@ fn note_read(
         let until = field(found, "full_until");
         let until = match &until {
             Value::Float(x) if x.is_finite() => Value::from(x.trunc() as i64),
-            Value::Float(_) => return Err(Fault::new("ValueError", "cannot convert float")),
+            Value::Float(_) => {
+                return Err(Fault::of(FaultKind::InvalidValue, "cannot convert float"));
+            }
             Value::Bool(on) => Value::from(i64::from(*on)),
             other => other.clone(),
         };
@@ -757,44 +768,12 @@ pub fn read_answer_reading(
     Ok(found)
 }
 
-/// What a put-in is known by: the bytes a switch put there, the intent's digest of them, or anything else an intent
-/// file held (which no file in place ever is).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Copy {
-    Bytes(Vec<u8>),
-    Digest(Value),
-    Other(Value),
-}
-
-impl Copy {
-    /// A profile's `auth` (bytes, carried as a list of numbers).
-    fn auth(value: &Value) -> Copy {
-        Copy::Bytes(value_bytes(value).unwrap_or_default())
-    }
-
-    /// The intent's `put_in`: None where it has none.
-    fn kept(value: &Value) -> Option<Copy> {
-        match value {
-            Value::Null => None,
-            Value::Str(_) => Some(Copy::Digest(value.clone())),
-            other => Some(Copy::Other(other.clone())),
-        }
-    }
-
-    fn value(&self) -> Value {
-        match self {
-            Copy::Bytes(data) => bytes_value(data),
-            Copy::Digest(found) | Copy::Other(found) => found.clone(),
-        }
-    }
-}
-
 /// `_is_in_place(codex_home, data)`: whether the sign-in file at `codex_home` is, byte for byte, the copy (or a file of
 /// that digest).
 pub fn is_in_place(codex_home: &Path, data: &Copy) -> Result<bool, Fault> {
     let found = match authfile::read(codex_home) {
         Ok(found) => found,
-        Err(fault) if fault.class == "AuthFileError" => return Ok(false),
+        Err(fault) if fault.is(Kind::SignIn) => return Ok(false),
         Err(fault) => return Err(fault),
     };
     Ok(match data {
@@ -847,22 +826,20 @@ pub fn put_back(
 /// `_previous(store, intent)`: the copy a put-back puts in - the intent's own, else the previous profile's.
 pub fn previous_of(store: &Profiles, intent: &Value) -> Result<Vec<u8>, Fault> {
     if let Some(Value::Str(kept)) = get(intent, "previous") {
+        let unopened = || Fault::of(Kind::Profile, "the intent's copy cannot be opened");
         let opened = kept
             .as_str()
             .and_then(profiles::base64_decode)
-            .ok_or_else(|| Fault::new("ProfileError", "the intent's copy cannot be opened"))?;
+            .ok_or_else(unopened)?;
         return match authfile::check(&opened) {
             Ok(data) => Ok(data),
-            Err(fault) if fault.is_os() => Err(Fault::new(
-                "ProfileError",
-                "the intent's copy cannot be opened",
-            )),
+            Err(fault) if fault.is_os() => Err(unopened()),
             Err(fault) => Err(fault),
         };
     }
     let from = get(intent, "from")
         .cloned()
-        .ok_or_else(|| Fault::new("KeyError", "from"))?;
+        .ok_or_else(|| Fault::of(FaultKind::MissingField, "from"))?;
     Ok(auth_of(&store.get(&from)?))
 }
 
@@ -912,7 +889,7 @@ pub fn switch_reading(
     match locked(store, 0.0, || {
         switch_held(world, store, codex_home, target_id, restart, read_real, now)
     }) {
-        Err(fault) if fault.class == "Locked" => Ok(LOCKED),
+        Err(fault) if fault.is(Kind::Locked) => Ok(LOCKED),
         other => other,
     }
 }
@@ -940,10 +917,7 @@ fn switch_held(
     let stamp = stamp_of(store, now);
     let before = read_real()?;
     if !matches!(before, Value::Object(_)) {
-        return Err(Fault::new(
-            "AttributeError",
-            "object has no attribute 'get'",
-        ));
+        return Err(no_attribute("get"));
     }
     if !is_true(get(&before, "present")) || !truthy(get(&before, "email")) {
         return Ok(NOT_USABLE); // an account that cannot be told apart is never swapped out
@@ -1038,10 +1012,7 @@ fn switch_held(
                         .map_or(Value::Null, Value::Str)
                 }
                 _ => {
-                    return Err(Fault::new(
-                        "AttributeError",
-                        "object has no attribute 'lower'",
-                    ));
+                    return Err(no_attribute("lower"));
                 }
             },
             _ => text(""),
@@ -1131,7 +1102,7 @@ pub fn recover(
     match locked(store, 0.0, || {
         recover_held(world, store, codex_home, read_real, restart)
     }) {
-        Err(fault) if fault.class == "Locked" => Ok(Some(LOCKED)),
+        Err(fault) if fault.is(Kind::Locked) => Ok(Some(LOCKED)),
         other => other,
     }
 }
@@ -1300,7 +1271,9 @@ pub fn unwind(world: &World, store: &Profiles, codex_home: Option<&Path>) -> Res
         Ok(Some(found)) => found,
         Ok(None) => return Ok(true),
         Err(fault)
-            if fault.is_profile() || ["KeyError", "TypeError"].contains(&fault.class.as_str()) =>
+            if fault.is_profile()
+                || fault.is(FaultKind::MissingField)
+                || fault.is(FaultKind::WrongKind) =>
         {
             return Ok(true); // nothing kept to put back: deleting loses nothing more
         }

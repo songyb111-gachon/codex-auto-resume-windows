@@ -23,8 +23,9 @@ impl Create {
         let (key, value) = match (self.runner)(command, TIMEOUT) {
             Ok(Answer::Started(pid)) => ("pid", Value::from(pid)),
             Ok(Answer::Refused(number)) => ("code", Value::from(100 + i64::from(number))),
-            // A provider failure leaves the invocation without a result.
-            Ok(Answer::NoReply | Answer::Failed) => ("code", Value::from(4)),
+            Ok(Answer::NoReply) => ("code", Value::from(4)),
+            Ok(Answer::Busy) => ("code", "WmiBusy".into()),
+            Ok(Answer::Failed) => ("code", "PowerShellError".into()),
             Ok(Answer::Timeout) => ("uncertain", Value::from("timeout")),
             Ok(Answer::Invalid) => ("code", Value::from("no_pid")),
             Err(code) => ("code", code),
@@ -47,7 +48,8 @@ mod tests {
             (Ok(Answer::Refused(21)), r#"{"code":121}"#),
             (Ok(Answer::NoReply), r#"{"code":4}"#),
             (Ok(Answer::Timeout), r#"{"uncertain":"timeout"}"#),
-            (Ok(Answer::Failed), r#"{"code":4}"#),
+            (Ok(Answer::Busy), r#"{"code":"WmiBusy"}"#),
+            (Ok(Answer::Failed), r#"{"code":"PowerShellError"}"#),
             (Ok(Answer::Started(0)), r#"{"pid":0}"#),
             (Ok(Answer::Refused(0)), r#"{"code":100}"#),
             (Ok(Answer::Invalid), r#"{"code":"no_pid"}"#),

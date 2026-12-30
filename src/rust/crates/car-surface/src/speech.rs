@@ -34,7 +34,7 @@ impl<'a> Speech<'a> {
 
     /// `notify._run(value)`: `l10n.embedded(value, current())`.
     pub fn run(&self, value: &Value) -> String {
-        l10n::embedded(&Value::from(str_of(value)), self.locale)
+        l10n::embedded_text(&str_of(value), self.locale)
     }
 
     /// `notify._local_time(when)`: `time.strftime("%H:%M", time.localtime(when))`, kept one run.

@@ -222,7 +222,9 @@ pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -
     }
     if Path::new(home).join(JOURNAL).exists()
         || machine.installing() != Some(false)
-        || !paths.owns_home()?
+        || !paths
+            .owns_home()
+            .map_err(car_machine::lax::FaultKind::class)?
     {
         return Ok((0, 0));
     }

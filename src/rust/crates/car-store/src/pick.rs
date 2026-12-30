@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use crate::Store;
 use crate::value::text_of;
+use car_machine::files;
 use car_machine::json::{self, Map, Value};
-use car_machine::pyfile;
 
 const RECORD: &str = ".codex-auto-resume-pick.json";
 
@@ -21,7 +21,6 @@ pub fn readable(path: &Path, form: u8) -> bool {
         return false;
     };
     if db.execute_batch("PRAGMA trusted_schema=OFF").is_err()
-        || crate::value::integer(&db, "PRAGMA user_version", &[]).ok() != Some(i64::from(form))
         || db
             .query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))
             .as_deref()
@@ -29,17 +28,7 @@ pub fn readable(path: &Path, form: u8) -> bool {
     {
         return false;
     }
-    match form {
-        2 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V2)),
-        3 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V3)),
-        4 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V4)),
-        5 => validate_schema(&db, false).is_ok(),
-        6 => {
-            matches!(crate::folders::owners::ours(&db), Ok(true))
-                && validate_schema(&db, true).is_ok()
-        }
-        _ => false,
-    }
+    validate_form(&db, i64::from(form)).is_ok()
 }
 
 pub fn pending(state: &Path) -> bool {
@@ -180,11 +169,6 @@ pub(crate) fn restore(store: &Store) -> io::Result<()> {
         return Err(refused());
     }
     let mut original = OpenOptions::new().read(true).share_mode(1).open(&source)?;
-    let db =
-        rusqlite::Connection::open_with_flags(&source, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|_| refused())?;
-    db.execute_batch("PRAGMA trusted_schema=OFF")
-        .map_err(|_| refused())?;
     let folders = source
         .file_name()
         .is_some_and(|name| name.to_string_lossy().starts_with("state.v6-"));
@@ -197,24 +181,17 @@ pub(crate) fn restore(store: &Store) -> io::Result<()> {
         || record
             .get("form")
             .is_some_and(|form| form != &Value::from(version))
-        || crate::value::integer(&db, "PRAGMA user_version", &[]).ok() != Some(version)
-        || (folders && !matches!(crate::folders::owners::ours(&db), Ok(true)))
-        || crate::schema::validate_schema(&db, folders).is_err()
-        || db
-            .query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))
-            .as_deref()
-            != Ok("ok")
+        || !readable(&source, version as u8)
     {
         return Err(refused());
     }
-    drop(db);
     let writing = store.state_dir.join("state.sqlite.restoring");
     // A second power cut may have left the partial copy. Never truncate through a link.
     if store.links.is_name_surrogate(&writing) {
         return Err(refused());
     }
     if writing.try_exists()? {
-        pyfile::unlink(&writing)?;
+        files::unlink(&writing)?;
     }
     let mut temp = File::create_new(&writing)?;
     let result = (|| {
@@ -224,7 +201,7 @@ pub(crate) fn restore(store: &Store) -> io::Result<()> {
         fs::rename(&writing, &store.path)
     })();
     if result.is_err() {
-        let _ = pyfile::unlink(writing);
+        let _ = files::unlink(writing);
     }
     result
 }

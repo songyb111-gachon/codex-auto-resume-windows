@@ -368,7 +368,7 @@ fn handle(
         let length = if length.is_empty() {
             Some(0)
         } else {
-            car_machine::pytext::parse_int(length, 10).and_then(|parsed| {
+            car_machine::scalar::parse_int(length, 10).and_then(|parsed| {
                 let magnitude = i64::try_from(parsed.magnitude?).ok()?;
                 Some(if parsed.negative {
                     -magnitude
@@ -427,7 +427,7 @@ fn cancel(service: &Service, path: &str, body: &[u8]) -> Result<Answer, Failed> 
         match &crate::courier::feed::loads_bytes(body) {
             Ok(Some(Value::Object(found))) => found.get("snapshot").cloned().unwrap_or(Value::Null),
             Ok(_) => return Ok(refuse(400, "body", Vec::new())),
-            Err(()) => return Err(Failed::Raised("RecursionError".into())),
+            Err(kind) => return Err(Failed::Raised(kind.class().into())),
         }
     };
     let number = cancel_number(path.split('?').next().unwrap_or("")).unwrap_or("");

@@ -190,7 +190,7 @@ KILLS = {
     'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
     # seat cpcodex (--faults 2026-12-06 over 18 of its 23 files, --methods its 80 switches: codex.py, classify.py, compat.py
     # FAULTS): 52 killed, every one these files call; the 28 others were called by none of them, so none is counted
-    # held (named in docs/rust/GROUNDWORK.md, seat cpcodex).
+    # held.
     'codex.call.activity': ['test_source.LocalSourceTests.test_a_count_that_cannot_be_read_is_none', 'test_source.LocalSourceTests.test_a_crashed_turn_left_in_progress_holds_it_whatever_its_age'],
     'codex.call.cloud_tasks': ['test_checkup.VerdictTests.test_nothing_failed_and_cloud_tasks_say_so'],
     'codex.call.foreign_queued': ['test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],

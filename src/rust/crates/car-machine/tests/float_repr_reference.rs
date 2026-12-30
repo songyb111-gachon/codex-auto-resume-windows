@@ -1,6 +1,6 @@
 //! The float repr against Python's own `repr`, over every power of two, the subnormals, every decimal exponent's
 //! boundary and a million random values (`support/float_corpus.rs` says what and why). Both of car-machine's
-//! writers of it are held: the JSON writer (`json.dumps` of a float is `float.__repr__`) and `pytext::float_repr`,
+//! writers of it are held: the JSON writer (`json.dumps` of a float is `float.__repr__`) and `scalar::float_text`,
 //! which car-store's schedule files and the words' keys use.
 //!
 //! ```text
@@ -11,7 +11,7 @@
 mod float_corpus;
 
 use car_machine::json::{Options, Value, to_string};
-use car_machine::pytext::float_repr;
+use car_machine::scalar::float_text;
 
 #[test]
 fn the_json_writer_writes_every_float_as_python_does() {
@@ -29,5 +29,5 @@ fn the_json_writer_writes_every_float_as_python_does() {
 
 #[test]
 fn pytext_float_repr_writes_every_float_as_python_does() {
-    float_corpus::hold("pytext::float_repr", float_repr);
+    float_corpus::hold("scalar::float_text", float_text);
 }

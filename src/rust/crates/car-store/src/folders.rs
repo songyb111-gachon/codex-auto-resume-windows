@@ -50,7 +50,7 @@ impl Store {
         if links.is_name_surrogate(&path) {
             return Err(Error::store("State paths must not be symbolic links"));
         }
-        let said = match car_machine::pyfile::read(&path) {
+        let said = match car_machine::files::read(&path) {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(_) => return Err(Error::store("Cannot read which home was the default")),
@@ -163,8 +163,8 @@ impl Store {
             .collect();
         let failed = |_| Error::store("Cannot keep which home is the default");
         let temp = path.with_extension(format!("{}.tmp", std::process::id()));
-        car_machine::pyfile::write(&temp, said).map_err(failed)?;
-        car_machine::pyfile::replace(&temp, &path).map_err(|error| {
+        car_machine::files::write(&temp, said).map_err(failed)?;
+        car_machine::files::replace(&temp, &path).map_err(|error| {
             let _ = std::fs::remove_file(&temp);
             failed(error)
         })

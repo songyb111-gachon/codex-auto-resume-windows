@@ -5,16 +5,17 @@
 //! hand over code points for that reason (car-machine's `decimal_value`, `is_space`), not with an ASCII regex.
 //!
 //! One port for both readers (Integration 8 folded S7.3c's copy in): the Dashboard's report (`reading::read_all`) and
-//! the other edition's in-app report, which re-exports this module (docs/rust/GROUNDWORK.md, Integration 8). That reader
+//! the other edition's in-app report, which re-exports this module. That reader
 //! asks what the Dashboard's never does - a spend ledger's `paid` times (`another_route`, `by_route`), `ledger_reach`,
 //! `place`'s count of records on another version and a record's progress counts (`body`); the Dashboard's report passes
 //! an empty ledger and every `progress` None, as `ownreport.write` does.
 
+use car_machine::chars::{decimal_value, is_space, strip};
 use car_machine::compat::loads;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::{decimal_value, is_space, py_str, strip};
 use car_machine::pyval;
+use car_machine::scalar::scalar_text;
 use car_machine::vocab_gen::compat_model::SEND_GATE;
 use car_machine::vocab_gen::domain_reason_vocabulary::ReasonCode;
 use car_machine::vocab_gen::domain_states::OUTCOMES as MACHINE_OUTCOMES;
@@ -392,7 +393,7 @@ fn exercised(name: &str, row: &Row) -> Option<bool> {
         "usage_reset_hint" => usage.then(|| {
             let kind = col(row, "limit_type");
             let text = if pyval::truthy(kind) {
-                py_str(kind)
+                scalar_text(kind)
             } else {
                 String::new()
             };

@@ -16,8 +16,8 @@ use car_machine::json::{Map, Value};
 
 use super::Runtime;
 use crate::measure::{
-    self, BackendView, Cli, Hand, Look, Raised, Request, Res, RestartHand, Seams, SessionFactory,
-    Timing, World,
+    self, BackendView, Cli, Hand, Look, ProbeFault, Request, Res, RestartHand, Seams,
+    SessionFactory, Timing, World,
 };
 use crate::vocabulary::{Measurement, Verdict};
 
@@ -253,6 +253,6 @@ impl Runtime {
 }
 
 /// What a raised measurement is to a surface: the class (`EvidenceUnavailable`, `EvidenceError`, ...).
-pub fn raised_class(raised: &Raised) -> String {
+pub fn raised_class(raised: &ProbeFault) -> String {
     raised.class()
 }

@@ -18,5 +18,4 @@
 # script must be LF to run under bash, and a test that reads a golden file with include_str! must see the same bytes
 # on every runner. This does not change the release archive, which does not pack rust/.
 src/rust/** text eol=lf
-docs/rust/** text eol=lf
 src/advanced/rust/** text eol=lf

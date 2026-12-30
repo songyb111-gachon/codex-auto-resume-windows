@@ -351,7 +351,7 @@ impl Records for Folder {
 
 // Only these protocol names own a temporary sibling at entry. Once
 // the store is open, only the writer can retire its own temporary.
-const PUBLICATIONS: &[&str] = &[
+pub(crate) const PUBLICATIONS: &[&str] = &[
     phase::PHASE,
     crate::home::OWNER,
     r"config\.owned-by-codex-auto-resume",

@@ -139,6 +139,22 @@ impl Console {
         };
         self.input.write_all(&[byte])
     }
+
+    /// The search field takes one canonical id. No other text has a way into the terminal.
+    pub fn search(&mut self, id: &str) -> io::Result<()> {
+        if id.len() != 36
+            || !id
+                .bytes()
+                .all(|b| b == b'-' || b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        self.keys = self
+            .keys
+            .checked_sub(id.len())
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        self.input.write_all(id.as_bytes())
+    }
 }
 
 impl Drop for Console {
@@ -291,6 +307,14 @@ mod tests {
             |s| SystemStarter.start_listed(s),
         )
         .unwrap();
+        for other in [
+            "",
+            "exit",
+            "11111111-2222-8333-A444-555555555555",
+            "11111111-2222-8333-a444-55555555555\r",
+        ] {
+            assert!(console.search(other).is_err());
+        }
         let mut bytes = Vec::new();
         for _ in 0..100 {
             let mut buffer = [0; 4096];

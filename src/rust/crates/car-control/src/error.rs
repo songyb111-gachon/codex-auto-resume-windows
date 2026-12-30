@@ -274,7 +274,7 @@ impl Asked {
 /// text it is written as, and a missing or empty one as the empty text.
 pub fn interruption_id(value: &Value) -> Res<String> {
     let text = if car_machine::pyval::truthy(value) {
-        car_machine::pytext::py_str(value)
+        car_machine::scalar::scalar_text(value)
     } else {
         String::new()
     };
@@ -295,7 +295,7 @@ pub fn thread_id(value: &Value) -> Res<String> {
             "thread id must be lowercase canonical UUID text",
             "invalid_thread_id",
         ),
-        None => Ok(car_machine::pytext::py_str(value)),
+        None => Ok(car_machine::scalar::scalar_text(value)),
     }
 }
 

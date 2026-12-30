@@ -114,3 +114,30 @@ fn no_change_of_writer_and_no_extension_of_a_slow_look() {
     assert!(!ok);
     assert!(times.len() < 3);
 }
+
+#[test]
+fn two_equal_answers_count_only_when_the_second_came_in_time() {
+    for (cost, right, asked) in [(14000, true, 2), (16000, false, 2), (31000, false, 1)] {
+        let (ok, times) = look(&[ONLY], cost);
+        assert_eq!(ok, right, "{cost} ms a question");
+        assert_eq!(times.len(), asked, "{cost} ms a question");
+    }
+}
+
+#[test]
+fn a_late_answer_that_nobody_holds_the_lock_is_no_answer() {
+    for (cost, known) in [(29000, true), (31000, false)] {
+        let mut system = Stand::new(
+            vec![
+                row(10, 1, &main_path("26.1215.5372.0"), 100, true),
+                row(20, 10, ENGINE, 130, false),
+            ],
+            &[],
+        );
+        system.cost_ms = cost;
+        let app = system.process_identity(&10.into()).unwrap();
+        let answer = pairing::conversation_writer(&system, &system.rows, &app, "thread.lock");
+        assert_eq!(answer.is_ok(), known, "{cost} ms: {answer:?}");
+        assert_eq!(system.lock_times.into_inner().unwrap().len(), 1);
+    }
+}

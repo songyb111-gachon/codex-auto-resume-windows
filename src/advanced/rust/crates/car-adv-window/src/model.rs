@@ -158,7 +158,7 @@ impl Catalog {
             .replace(&format!("{{{token}}}"), &self.embed(value))
     }
     pub fn embed(&self, v: impl ToString) -> String {
-        car_words::l10n::embedded(&Value::from(v.to_string()), &self.locale)
+        car_words::l10n::embedded_text(&v.to_string(), &self.locale)
     }
     pub fn name(&self, id: &str) -> String {
         text(&self.words, &format!("name.{id}"))

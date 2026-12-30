@@ -19,7 +19,7 @@ pub fn label_text(locale: &str, kind: &str, word: &str, count: i64, pointer: boo
     } else {
         "selfcheck.unknown_label"
     };
-    let run = |text: &str| crate::l10n::embedded(&car_machine::json::Value::from(text), locale);
+    let run = |text: &str| crate::l10n::embedded_text(text, locale);
     crate::l10n::text(
         key,
         locale,

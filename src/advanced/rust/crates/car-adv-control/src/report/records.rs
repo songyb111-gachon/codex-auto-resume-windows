@@ -157,19 +157,28 @@ pub fn ledger_within(
             db.query_row("SELECT count(*), min(at) FROM spend", [], |row| {
                 Ok((row.get(0)?, reading::column(row.get_ref(1)?, "at")?))
             })?;
-        let sequences: i64 = db.query_row(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'",
-            [],
-            |row| row.get(0),
-        )?;
+        let table = |name: &str| {
+            db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")?
+                .exists([name])
+        };
         // How many units SQLite ever gave the table; null when it keeps no count.
-        let given = if sequences != 0 {
+        let given = if table("sqlite_sequence")? {
             let top: Option<i64> = db.query_row(
                 "SELECT max(seq) FROM sqlite_sequence WHERE name = 'spend'",
                 [],
                 |row| row.get(0),
             )?;
-            Value::from(top.unwrap_or(0))
+            // A unit given back was never pruned: the ledger tells its claim as fully as before it was paid.
+            let returned: i64 = if table("options")? {
+                db.query_row(
+                    "SELECT coalesce(sum(value), 0) FROM options WHERE capability = ?",
+                    [crate::state::spend::RETURNED],
+                    |row| row.get(0),
+                )?
+            } else {
+                0
+            };
+            Value::from(top.unwrap_or(0) - returned)
         } else {
             Value::Null
         };

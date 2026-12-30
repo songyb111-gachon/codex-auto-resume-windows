@@ -18,7 +18,7 @@ use crate::layer::Control;
 fn blank(value: &Value) -> bool {
     match value {
         Value::Str(text) => match text.as_str() {
-            Some(plain) => car_machine::pytext::strip(plain).is_empty(),
+            Some(plain) => car_machine::chars::strip(plain).is_empty(),
             None => false,
         },
         _ => false,

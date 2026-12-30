@@ -134,18 +134,20 @@ impl Backend for AskBackend {
             vec![Value::from(thread_id), Value::Str(prompt.clone())],
         )?;
         let mut sent: Py<Value> = Ok(Value::Null);
-        launch_guard.enter(&mut |permitted| {
-            sent = ask(
-                "backend.send",
-                vec![
-                    Value::from(thread_id),
-                    Value::Str(prompt.clone()),
-                    Value::Bool(permitted),
-                    Value::Bool(true),
-                ],
-            );
-            Value::Null
-        })?;
+        launch_guard
+            .try_enter(&mut |permitted| {
+                sent = ask(
+                    "backend.send",
+                    vec![
+                        Value::from(thread_id),
+                        Value::Str(prompt.clone()),
+                        Value::Bool(permitted),
+                        Value::Bool(true),
+                    ],
+                );
+                Value::Null
+            })
+            .map_err(|e| e.class())?;
         sent
     }
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {

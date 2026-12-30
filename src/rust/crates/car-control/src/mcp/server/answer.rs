@@ -34,7 +34,7 @@ impl Status {
             if status.enabled { "enabled" } else { "paused" },
             status.watcher("unknown"),
             status.pending,
-            pytext::py_str(version)
+            scalar::scalar_text(version)
         ))
     }
 

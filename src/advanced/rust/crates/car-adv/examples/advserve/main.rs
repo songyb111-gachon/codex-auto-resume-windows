@@ -210,7 +210,7 @@ impl From<car_adv_store::state::Error> for Fault {
 
 impl From<car_adv::runtime::Raise> for Fault {
     fn from(raise: car_adv::runtime::Raise) -> Fault {
-        Fault::class(raise.0)
+        Fault::class(raise.class())
     }
 }
 

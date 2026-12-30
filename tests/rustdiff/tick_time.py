@@ -187,7 +187,7 @@ def instrument(parse_spans=False, experimental_cache=False):
         group("car-machine/src/json/write.rs", "json", "to_string", "crate::tick_probe")
         if parse_spans:
             group("car-policy/src/classify/pyjson.rs", "json", "loads")
-        replace("car-machine/src/pyfile.rs", "    options().read(true).open(path)", '    let _tick_span = crate::tick_probe::span("file.open");\n    crate::tick_probe::path(path.as_ref());\n    options().read(true).open(path)')
+        replace("car-machine/src/files.rs", "    options().read(true).open(path)", '    let _tick_span = crate::tick_probe::span("file.open");\n    crate::tick_probe::path(path.as_ref());\n    options().read(true).open(path)')
         group("car-watcher/src/watchloop.rs", "watcher", "tick_body heartbeat keep_awake after_work memory status")
         spans("car-watcher/src/homes.rs", {"look": '"watcher.other_homes"'})  # v0.6.29: the homes look for themselves
         group("car-watcher/src/watchloop/selfcheck.rs", "watcher", "self_check")

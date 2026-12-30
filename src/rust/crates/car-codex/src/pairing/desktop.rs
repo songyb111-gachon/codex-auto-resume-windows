@@ -196,6 +196,11 @@ pub fn conversation_writer(
         None => super::lock_read::Look::new(system, rows, &locks)?,
     };
     let path = checked_writer(&live, &look)?;
+    // No holder at all reads as a conversation nobody has open. After the ceiling neither
+    // that nor a writer describes this moment: unknown, never free.
+    if look.late() {
+        return Err(Error::Adapter("resource_inventory_unstable"));
+    }
     let users = if path.is_some() {
         look.candidate().cloned().into_iter().collect()
     } else {

@@ -5,9 +5,10 @@ use std::sync::Weak;
 use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, Point, View};
 
-use super::{Py, Runtime, Shared, Swept, tended};
+use super::{HookResult, Runtime, Shared, Swept, tended};
 use crate::capabilities::{Raised, Said};
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, TRIPWIRES};
+use car_adv_machine::raised::RuntimeResult;
 
 /// `_Errands`: the errands of every capability on at P8 (or P22), joined; core runs this once, last in the tick, and
 /// each errand runs in the registry's order. One that raises (or panics, D15) trips its own capability alone; one that
@@ -39,16 +40,15 @@ impl Errand for Errands {
             let Some(shared) = self.runtime.upgrade() else {
                 continue;
             };
-            shared.enter(|runtime| {
+            let settled = shared.enter(|runtime| -> RuntimeResult<()> {
                 let Some(definition) = runtime.registry.get(capability) else {
-                    return;
+                    return Ok(());
                 };
                 let asked = match asked {
                     Ok(Ok(asked)) => asked,
                     _ => {
                         let raised = raised.unwrap_or_else(|| Raised::new("Exception"));
-                        runtime.tripped(definition, None, &raised);
-                        return;
+                        return runtime.try_tripped(definition, None, &raised);
                     }
                 };
                 let reason = match &asked {
@@ -59,10 +59,13 @@ impl Errand for Errands {
                     _ => None,
                 };
                 if let Some(reason) = reason.filter(|reason| TRIPWIRES.contains(reason)) {
-                    let _ = runtime.arming().trip(&definition.id, reason);
-                    runtime.states(true, &[]);
+                    let _ = runtime.arming().try_trip(&definition.id, reason)?;
+                    runtime.try_states(true, &[])?;
                 }
+                Ok(())
             });
+            // The errands after it wait for the next tick, as after any failure of the runtime's own.
+            settled.map_err(|_| HookFailed)?;
         }
         Ok(Value::Null)
     }
@@ -72,7 +75,7 @@ impl Runtime {
     /// `tick(view)`: P8 - every trip and reset there is to find, what every capability stands at read afresh, then the
     /// capabilities that answer once a tick, joined into the one errand core runs last (`_Errands`); a watched one's
     /// is only journalled, never run. What a run kind turned off or watched still owes is tended (`TENDED`).
-    pub fn tick(&self, view: &dyn View) -> Py<Option<Errands>> {
+    pub fn tick(&self, view: &dyn View) -> HookResult<Option<Errands>> {
         self.acted.borrow_mut().clear();
         self.pooled.borrow_mut().clear();
         self.texted.borrow_mut().clear();
@@ -80,8 +83,8 @@ impl Runtime {
             return Ok(None);
         }
         self.auto_check();
-        self.arming().sweep(&Swept(view));
-        let states = self.states(true, &[]);
+        self.arming().try_sweep(&Swept(view))?;
+        let states = self.try_states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Tick) {
             let state = states.state_of(&definition.id);
@@ -108,7 +111,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.tick(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.try_tripped(definition, None, &raised)?;
                     continue;
                 }
             };
@@ -137,7 +140,7 @@ impl Runtime {
         Ok(self.joined(errands))
     }
 
-    fn joined(&self, errands: Vec<(String, Box<dyn Errand>)>) -> Option<Errands> {
+    pub(super) fn joined(&self, errands: Vec<(String, Box<dyn Errand>)>) -> Option<Errands> {
         if errands.is_empty() {
             return None;
         }
@@ -157,11 +160,11 @@ impl Runtime {
 
     /// `resident(view)`: P22 - asked only while recovery is paused: the errands of the capabilities that declare they
     /// send nothing, joined as P8's are; a watched one's journalled, never run.
-    pub fn resident(&self, view: &dyn View) -> Py<Option<Errands>> {
+    pub fn resident(&self, view: &dyn View) -> HookResult<Option<Errands>> {
         if self.registry.is_empty() {
             return Ok(None);
         }
-        let states = self.states(true, &[]);
+        let states = self.try_states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Resident) {
             let state = states.state_of(&definition.id);
@@ -171,7 +174,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.resident(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.try_tripped(definition, None, &raised)?;
                     continue;
                 }
             };

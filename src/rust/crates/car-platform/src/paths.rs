@@ -32,9 +32,9 @@ pub fn wide_os(text: &OsStr) -> Vec<u16> {
 }
 
 /// A NUL-terminated UTF-16 copy of a file's name for a call that opens, moves or looks at it: a name too long for such a
-/// call in its extended form (car-machine's `pyfile::extended`), any other as it is written.
+/// call in its extended form (car-machine's `files::extended`), any other as it is written.
 pub fn wide_file(path: &Path) -> Vec<u16> {
-    wide_os(car_machine::pyfile::extended(path).as_os_str())
+    wide_os(car_machine::files::extended(path).as_os_str())
 }
 
 /// The text of a UTF-16 buffer up to its first NUL.
@@ -309,9 +309,7 @@ pub fn resolve_wide(text: &[u16]) -> Result<Vec<u16>, &'static str> {
     match String::from_utf16(text) {
         Ok(plain) => try_realpath(&plain)
             .map(|found| found.encode_utf16().collect())
-            .map_err(|code| {
-                car_machine::pyfile::os_error_class(&std::io::Error::from_raw_os_error(code))
-            }),
+            .map_err(|code| car_machine::files::FileFault::of_code(code).class()),
         Err(_) => Ok(text.to_vec()),
     }
 }

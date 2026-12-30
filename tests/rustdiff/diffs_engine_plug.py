@@ -14,7 +14,7 @@ What it holds: P3 (every gate the engine names, HOLD), P4 (the plug's words), P5
 P6 and P14 (every move told), P7 (SCHEDULE: EARLY, SEND_NOW, RESEND, HOLD), P15 (asked), P16 (QUEUE_FOR_OPEN, TO_SESSION),
 P17 (ADMIT, CAPACITY, AS_*) with P3's known_failure, P18 and P19 (the kinds a plug names), and a hook that raises or panics
 (D15). What it cannot hold - P2's records, P5's channel, P8's and P22's errands, P9-P13, P16's route, P11's ledger, P20 and P21
-(the watcher's, not the engine's) - needs the advanced plug (S7.2) and is listed in rust/GROUNDWORK.md.
+(the watcher's, not the engine's) - needs the advanced plug.
 """
 from __future__ import annotations
 

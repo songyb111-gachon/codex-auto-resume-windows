@@ -5,11 +5,14 @@
 use car_machine::json::Value;
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::py;
+use super::returns::paced_wait;
 use super::schema::{BUCKETS, RESET_CAPABILITIES, WORDS_MOST};
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, py_eq, string};
+use super::unlaunched::{Kind, end_withdrawn, left, withdraw};
 use crate::vocabulary::{RecordState, Refusal, RuleReason, RuleState, SpendOutcome};
 
 pub const CREDIT: &str = "reset_credit";
@@ -61,29 +64,6 @@ pub const PACED: (&str, &str) = ("submission_safe", "held");
 
 fn pending_words() -> Vec<Value> {
     sql::words(PENDING)
-}
-
-/// `paced_wait(connection, record_id, gate, reason, now)`: a waiting record the pace held has its `created_at`
-/// moved to now.
-pub fn paced_wait(
-    connection: &Connection,
-    record_id: &Value,
-    gate: &Value,
-    reason: &Value,
-    now: f64,
-) -> Result<()> {
-    if py_eq(gate, &string(PACED.0)) && py_eq(reason, &string(PACED.1)) {
-        sql::exec(
-            connection,
-            "UPDATE records SET created_at=? WHERE record_id=? AND state=? AND finished_at IS NULL",
-            &[
-                float(now),
-                record_id.clone(),
-                string(RecordState::Waiting.as_str()),
-            ],
-        )?;
-    }
-    Ok(())
 }
 
 /// `_family(bucket, minutes)`: a window's bucket and length, or `StateError("invalid window")`.
@@ -624,6 +604,13 @@ impl AdvancedState {
                     &[string(RecordState::Cancelled.as_str()), float(now), row[1].clone()],
                 )?;
             }
+            withdraw(
+                connection,
+                Kind::Reset,
+                "c.thread_id=?",
+                std::slice::from_ref(thread_id),
+                RuleReason::ConversationOff.as_str(),
+            )?;
             Ok(rows.len() as i64)
         })
     }
@@ -689,10 +676,13 @@ impl AdvancedState {
                     }
                 }
                 "released" | "not_started" => {
-                    if sql::get(&row, "words") == &car_machine::json::NULL
-                        || !super::returns::release(connection, record_id, now, movement == "released")?
-                    {
+                    if sql::get(&row, "words") == &car_machine::json::NULL {
                         return Ok(None);
+                    }
+                    match self.hand_back(connection, record_id, now, movement == "released")? {
+                        Back::No => return Ok(None),
+                        Back::Ended => return Ok(Some(moved(sql::get(&row, "capability").clone(), false))),
+                        Back::Waiting => {}
                     }
                     let why = if movement == "not_started" {
                         string(RuleReason::NotStarted.as_str())
@@ -706,6 +696,7 @@ impl AdvancedState {
                     )?;
                 }
                 "sent" => {
+                    left(connection, Kind::Reset, record_id)?;
                     sql::exec(
                         connection,
                         "UPDATE reset_rules SET words=NULL, sent_at=coalesce(launching_at, ?), \
@@ -757,37 +748,6 @@ impl AdvancedState {
                 _ => return Ok(None),
             }
             Ok(Some(moved(sql::get(&row, "capability").clone(), movement == "unproven")))
-        })
-    }
-
-    /// `release_unlaunched(at=None)`: every message claimed UNLAUNCHED_AFTER ago whose launch never began, handed
-    /// back; how many.
-    pub fn release_unlaunched(&self, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let keys = sql::tuples(
-                connection,
-                "SELECT c.record_id FROM reset_rules r JOIN records c ON c.record_id = r.record_id WHERE r.capability=? \
-                 AND r.state=? AND r.launching_at IS NULL AND r.sent_at IS NULL AND r.words IS NOT NULL AND c.state=? \
-                 AND c.claimed_at IS NOT NULL AND c.claimed_at <= ?",
-                &[
-                    string(MESSAGE),
-                    string(RuleState::Ready.as_str()),
-                    string(RecordState::InFlight.as_str()),
-                    float(now - UNLAUNCHED_AFTER),
-                ],
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
-                )?;
-            }
-            Ok(keys.len() as i64)
         })
     }
 
@@ -862,6 +822,7 @@ impl AdvancedState {
             )?;
             let Some(row) = row else { return Ok(false) };
             if sql::truthy(started) {
+                left(connection, Kind::Reset, sql::get(&row, "record_id"))?;
                 sql::exec(
                     connection,
                     "UPDATE reset_rules SET words=NULL, sent_at=coalesce(sent_at, launching_at, ?) WHERE rule_id=?",
@@ -882,6 +843,7 @@ impl AdvancedState {
                     "UPDATE reset_rules SET launching_at=NULL WHERE rule_id=?",
                     std::slice::from_ref(&original),
                 )?;
+                end_withdrawn(connection, sql::get(&row, "record_id"), now)?;
             }
             Ok(true)
         })
@@ -1088,6 +1050,13 @@ pub fn end_pending(connection: &Connection, capabilities: &[Value], now: f64) ->
             )?;
         }
     }
+    withdraw(
+        connection,
+        Kind::Reset,
+        &format!("m.capability IN ({})", sql::marks(ended.len())),
+        &ended,
+        RuleReason::TurnedOff.as_str(),
+    )?;
     if ended
         .iter()
         .any(|capability| py::is_word(capability, &[CREDIT]))

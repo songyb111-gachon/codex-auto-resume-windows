@@ -14,8 +14,8 @@ use car_machine::pyval::{self, Num};
 use super::held::{client_recorded, count_of, replaced, seconds};
 use super::stage4::{follow, unsubscribed, word};
 use super::{
-    Context, Found, Raised, Res, as_text, await_turn, blocked, get, is_dict, is_str_eq, key,
-    object, observed, started_turn_id, text,
+    Context, FaultKind, Found, ProbeFault, Res, as_text, await_turn, blocked, get, is_dict,
+    is_str_eq, key, object, observed, started_turn_id, text,
 };
 use crate::codex::lineage::Lineage;
 use crate::codex::sessions::Origins;
@@ -74,7 +74,7 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
                 pyval::truthy(&three[1]),
                 pyval::truthy(&three[2]),
             )),
-            _ => Err(Raised::Other("ValueError".into())),
+            _ => Err(ProbeFault::of(FaultKind::InvalidValue)),
         };
     }
     let Some(home) = ctx.home_text() else {
@@ -313,7 +313,7 @@ fn holder(ctx: &mut Context<'_>, home: &str) -> &'static str {
             .as_ref()
             .and_then(|backend| backend.app_identity.clone())
         else {
-            return Err(Raised::Other("AttributeError".into()));
+            return Err(ProbeFault::of(FaultKind::MissingAttribute));
         };
         let app = identity()?;
         if let Some(server) = get(&app, "server").filter(|server| is_dict(server)) {
@@ -823,7 +823,7 @@ fn scan_turn(
     stop: u64,
     turn_id: &Value,
 ) -> Res<Retries> {
-    let os = |_| Raised::Other("OSError".into());
+    let os = ProbeFault::io::<std::io::Error>;
     stream.seek(SeekFrom::Start(start)).map_err(os)?;
     let mut at = start;
     let mut line = Vec::new();
@@ -888,11 +888,9 @@ fn scan_turn(
 
 /// `_turn_retries(path, turn_id, end)`.
 fn turn_retries(path: &str, turn_id: &Value, end: &Value) -> Res<Retries> {
-    let file = car_machine::pyfile::open(path).map_err(|_| Raised::Other("OSError".into()))?;
+    let file = car_machine::pyfile::open(path).map_err(ProbeFault::io)?;
     let mut stream = BufReader::new(file);
-    let size = stream
-        .seek(SeekFrom::End(0))
-        .map_err(|_| Raised::Other("OSError".into()))?;
+    let size = stream.seek(SeekFrom::End(0)).map_err(ProbeFault::io)?;
     let stop = match end {
         Value::Int(found) => match found.as_i64() {
             Some(end) if end > 0 && (end as u64) <= size => end as u64,
@@ -926,11 +924,6 @@ const GAVE_FIELDS: [&str; 15] = [
     "turn_starts_unseen",
 ];
 
-/// `except (TurnsUnavailable, OSError, ValueError)`.
-fn caught_find(raised: &Raised) -> bool {
-    matches!(raised, Raised::Other(class) if matches!(class.as_str(), "TurnsUnavailable" | "OSError" | "ValueError" | "UnicodeDecodeError" | "FileNotFoundError" | "PermissionError"))
-}
-
 pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
     let Some(home) = ctx.home_text() else {
         return blocked(
@@ -953,14 +946,14 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
     ) {
         Ok(connection) => connection,
         Err(turns::Failure::Unavailable(_)) => return unread(),
-        Err(turns::Failure::Raised(class)) => return Err(Raised::Other(class.into())),
+        Err(raised) => return Err(raised.into()),
     };
     let now = ctx.world.time();
     if now.is_nan() {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     }
     if now.is_infinite() {
-        return Err(Raised::Other("OverflowError".into()));
+        return Err(ProbeFault::of(FaultKind::NumberOverflow));
     }
     let since = (now.trunc() as i64).saturating_sub(MGAVE_DAYS * 86_400);
     // A history without the byte-bound column: `NULL AS` it, as core's reader does (NU12a).
@@ -1007,7 +1000,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
             car_codex::sql::Cell::Text(raw) => match car_machine::compat::loads(raw) {
                 Ok(found) => Some(found),
                 Err(car_machine::compat::LoadsError::Recursion) => {
-                    return Err(Raised::Other("RecursionError".into()));
+                    return Err(ProbeFault::of(FaultKind::NestingLimit));
                 }
                 Err(_) => None,
             },
@@ -1032,7 +1025,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         })();
         let (path, how) = match located {
             Ok(found) => found,
-            Err(raised) if caught_find(&raised) => (None, "unread"),
+            Err(raised) if raised.is_failed_look() => (None, "unread"),
             Err(raised) => return Err(raised),
         };
         let Some(path) = path else {
@@ -1053,7 +1046,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         }
         let read = match turn_retries(&path, &turn, &end) {
             Ok(read) => read,
-            Err(Raised::Other(class)) if class == "OSError" || class == "ValueError" => {
+            Err(raised) if raised.is(&[FaultKind::Io, FaultKind::InvalidValue]) => {
                 bump("rollouts_unread", 1);
                 continue;
             }

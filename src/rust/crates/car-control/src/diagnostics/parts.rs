@@ -198,7 +198,7 @@ fn only_error(why: impl Into<Value>) -> Value {
 /// A refusal's sentence, redacted before it is cut. Another failure has no words here.
 fn told(failure: &Failure, redact: &Redactor) -> String {
     let said = match failure {
-        Failure::Control(error) => py_str(&Value::Str(error.message.clone())),
+        Failure::Control(error) => scalar_text(&Value::Str(error.message.clone())),
         Failure::Other(_) => String::new(),
     };
     redact.report_text(&said).chars().take(200).collect()

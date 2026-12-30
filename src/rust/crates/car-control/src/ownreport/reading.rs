@@ -4,7 +4,7 @@
 //! code and nothing else.
 //!
 //! One port for both readers (Integration 8 folded S7.3c's copy in). The functions the other edition's in-app report
-//! (which re-exports this module; docs/rust/GROUNDWORK.md, Integration 8) imports take the home's `Paths` and what a `Control` would give -
+//! (which re-exports this module) imports take the home's `Paths` and what a `Control` would give -
 //! the local clock, the watcher's report ([`WatcherView`], `compatio.reader_view`) and the reader of a file - as
 //! arguments; [`read_all`] and [`watcher_view`] (the Dashboard's every-version report) take the `Control` and hand
 //! them its Host's.
@@ -106,7 +106,7 @@ pub fn present(paths: &Paths, path: &Path, unreadable: &'static str) -> Result<b
 /// `readonly(path)`: a SQLite file opened so that nothing can be written to it.
 pub fn readonly(path: &Path) -> rusqlite::Result<Connection> {
     let connection = Connection::open_with_flags(
-        car_machine::pyfile::extended(path),
+        car_machine::files::extended(path),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(Duration::from_secs(TIMEOUT))?;
@@ -361,7 +361,7 @@ fn read_engine<'a>(
             .is_some_and(|status| pyval::is(status, "ok"))
         && let Some(Value::Object(engine)) = view.get("engine")
         && let Some(version) = engine.get("version").and_then(pyval::text)
-        && !car_machine::pytext::strip(version).is_empty()
+        && !car_machine::chars::strip(version).is_empty()
     {
         let current = evidence::full(version);
         if evidence::version_matches(&current) {

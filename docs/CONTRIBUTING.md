@@ -32,9 +32,8 @@ properties intact.
   which reaches the standard crates by path and is never named by `src/rust/`. Each pins Rust 1.100.0
   in `rust-toolchain.toml` (`rustup toolchain install` in the folder installs it) and locks its
   dependencies in `Cargo.lock`; every checked build sources `tools/rustflags.sh` first and runs
-  cargo with `--locked`. [`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)
-  describes the workspaces, the crate graph and their checks; cargo-deny 0.22.0
-  (`cargo deny --locked check`) holds the licences, bans, sources and advisories.
+  cargo with `--locked`. [The Rust crates](#the-rust-crates) below says how the crates depend on
+  each other; cargo-deny 0.22.0 (`cargo deny --locked check`) holds the licences, bans, sources and advisories.
 - The ChatGPT/Codex desktop app, if you want to run anything beyond the unit tests.
 - Nothing more for the windows a release carries. From v0.6.29-beta.4 they are crates: `car-window` (the
   Dashboard with Settings), `car-adv-window` in `src/advanced/rust/` (the advanced edition's Dashboard), `car-tray` (the watcher
@@ -69,7 +68,7 @@ programs, runs the edition audit, every published bootstrap and the installer's 
 program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
 seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
-core only the release lane's files no Rust job runs (`docs/rust/RELEASE-TESTS.md`), on both trees, and one
+core only the release lane's files no Rust job runs ([Which job runs which tests](#which-job-runs-which-tests)), on both trees, and one
 tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
 secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
 
@@ -94,6 +93,37 @@ What a green run does and does not establish is set out capability by capability
 no suite can make - a real install, a real interruption, a real send - are the procedure in
 [`docs/LIVE_ACCEPTANCE.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/LIVE_ACCEPTANCE.md).
 
+### Which job runs which tests
+
+| Job | What it runs |
+| --- | --- |
+| `rust` | formatting, clippy, the crates' own tests and cargo-deny in both workspaces, and the crate graph check |
+| `rebuild`, `package` | the byte-for-byte rebuild; both archives and setup programs, and the installer's proofs |
+| `rust-core` | every file of `tests/` on the Rust core, once as the standard edition and once as the advanced one |
+| `rust-proxy` | the files of `src/advanced/tests/` that pass through the advanced proxy, each beside the Python reference |
+| `rest` in `test.yml`, `test` in `release.yml` | the files of `src/advanced/tests/` that no job above runs, on the Python core |
+| `tooling` in `test.yml` | the tools' own tests on the newest Python |
+| `rustdiff.yml` | the diff families, against v0.6.26 |
+
+The rest is computed, not listed: `tests/rustdiff/rust_lanes.py` takes every file of the old release lane and leaves out
+what a Rust job runs, so a new test file always lands somewhere. A file is in the rest because it lays out the Advanced
+page or checks the repository, its data or its pictures, or because its subject is the Python package itself. To see where
+each file goes, or to run the same things yourself after both release builds:
+
+```bash
+python -X utf8 tests/rustdiff/rust_lanes.py --inventory              # each file of the rest and why; how many the others run
+python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 1/7 -v
+python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/4       # the advanced proxy's files
+python -X utf8 tests/rustdiff/rust_lanes.py --release-rest --part 1/2
+```
+
+A new `tests/test_*.py` needs a figure in `tests/data/rust_durations.json`, which deals the parts:
+`rust_lanes.py --estimate-missing` writes one, for the same commit.
+
+A release runs all of this on the tagged commit, or takes over the result `main` already has for that exact commit; the
+tests that read the tag, the diff families and the checks of the finished archives run every time. Nothing is published
+until all of them have passed.
+
 ### In parts
 
 The suite is long - a lane took 78 to 103 minutes on GitHub's runners in September 2026 - so CI runs
@@ -112,7 +142,7 @@ python scripts/test_parts.py                                # the whole suite: `
 
 It sets `PYTHONPATH` and `CODEX_AR_EDITION` for the lane itself - `standard`, `advanced`, or
 `release` (the two suites the release ran before it built while the core was Python; the release now runs the
-Rust core's CI first, and on Python only this lane's files no Rust job runs, as `docs/rust/RELEASE-TESTS.md` lists) - gives
+Rust core's CI first, and on Python only this lane's files no Rust job runs) - gives
 each part of a parallel run its own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
 so the speed-up is what your processor has to spare. The window tests
 contend for one desktop. The window's layout audit, which lays out every page in every language at five
@@ -866,10 +896,29 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
-From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`, whose graph
-cargo enforces and `src/rust/tools/check_groundwork.py` holds to the plan in both directions
-([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
-The rules below cover the checkout sources that older tests still read.
+From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`. The Python
+package in `src/` is what older tests still read, and the rules under *The Python package* hold it.
+
+### The Rust crates
+
+A crate depends only on crates in the rows above its own:
+
+| Layer | Crates |
+| --- | --- |
+| Pure data and rules | `car-machine` (states, gates, JSON), `car-brand` (colours) |
+| One outside thing each | `car-words` (catalogs), `car-config` (paths), `car-platform` (every Windows call) |
+| Decisions | `car-policy` (settings, failures, the plug an edition fills); `car-legacy` (the names an older install starts) |
+| Stores, readers, surfaces | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy` (an installation's own files) |
+| Engine and control | `car-engine`, which reaches Codex and the store only through what it is given; `car-control`, which the windows, the bridge and the panel call |
+| Above them | `car-watcher`, `car-installer` |
+| Programs | `car-bin`, `car-host` (`car_core.dll`), `car-window`, `car-tray` |
+
+`car-harness` is for the tests alone, and no crate depends on it. The `car-adv-*` crates have layers of their own over
+the standard ones, and nothing in `src/rust/` names them. Every edge is written down: `src/rust/tools/check_groundwork.py`
+compares `cargo metadata` with its table both ways, and `tests/test_rust_structure.py` holds the same table, the order
+of the layers and the rules about who may send. A crate that needs a new edge changes both in the same commit and says why.
+
+### The Python package
 
 The Python package is built in layers, and its imports point one way: down or sideways,
 never up.
@@ -999,7 +1048,7 @@ The sources stood in other folders up to v0.6.29-beta.2, and a tag keeps them wh
 | `build/install/` | `src/setup/python/` |
 | `build/rust_install/` | `src/setup/rust/` |
 
-The records `rust/*.md` are in `docs/rust/`. Commits that only rename did it, so `git log --follow <file>` and `git blame`
+Commits that only rename did it, so `git log --follow <file>` and `git blame`
 read through the move. `scripts/build/older_layout.py` is what the tools and tests use to find a file in an older tag.
 
 Three files keep the address installed copies fetch them from on `main`, and never move:

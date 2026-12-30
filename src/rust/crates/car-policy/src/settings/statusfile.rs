@@ -9,15 +9,15 @@ use std::path::Path;
 
 use car_machine::domain::usage::{StoredWindows, UsageError, UsageReading};
 use car_machine::domain::{public, states};
+use car_machine::files::FileFault;
 use car_machine::json::Value::{Array, Float, Null, Object};
 use car_machine::json::{self, Map, Options, Str, Value};
 use car_machine::lax::Fault;
-use car_machine::pytext;
 use car_machine::pyval::{self, Num, Py};
+use car_machine::scalar;
 use car_machine::vocab_gen::domain_usage::KEYS as WINDOW_KEYS;
 
 use super::os::Os;
-use super::os_error_class;
 use super::unicode_gen::ALNUM;
 use super::vocab_gen::statusfile as words;
 
@@ -144,8 +144,14 @@ pub fn content(
     };
     let mut out = Map::new();
     out.insert(Str::lit("format"), Value::from(FORMAT));
-    out.insert(Str::lit("written_at"), Value::Float(pytext::to_float(now)?));
-    out.insert(Str::lit("version"), Value::from(pytext::py_str(version)));
+    out.insert(
+        Str::lit("written_at"),
+        Value::Float(scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)?),
+    );
+    out.insert(
+        Str::lit("version"),
+        Value::from(scalar::scalar_text(version)),
+    );
     out.insert(
         Str::lit("watcher"),
         Value::from(if pyval::truthy(running) {
@@ -266,7 +272,7 @@ pub fn ours(os: &dyn Os, target: &Path) -> Py<bool> {
     if !found.is_file() || found.len() > MAX_BYTES {
         return Ok(false);
     }
-    let Ok(bytes) = car_machine::pyfile::read(target) else {
+    let Ok(bytes) = car_machine::files::read(target) else {
         return Ok(false);
     };
     let Ok(text) = std::str::from_utf8(&bytes) else {
@@ -297,7 +303,7 @@ pub fn write(os: &dyn Os, target: &Path, value: &Value) -> Py<()> {
     let data = text.replace('\n', "\r\n").into_bytes();
     let folder = target.parent().unwrap_or(Path::new("."));
     let (temporary, mut file) =
-        temporary_beside(folder, "status.").map_err(|error| os_error_class(&error))?;
+        temporary_beside(folder, "status.").map_err(|error| FileFault::of(&error).class())?;
     let written = file
         .write_all(&data)
         .and_then(|_| file.flush())
@@ -305,7 +311,7 @@ pub fn write(os: &dyn Os, target: &Path, value: &Value) -> Py<()> {
     drop(file);
     if let Err(error) = written.and_then(|_| os.replace(&temporary, target)) {
         let _ = std::fs::remove_file(&temporary);
-        return Err(os_error_class(&error));
+        return Err(FileFault::of(&error).class());
     }
     Ok(())
 }

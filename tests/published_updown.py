@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
 import legacy_bootstraps as legacy  # noqa: E402
+import make_setup  # noqa: E402
 import rust_release as release  # noqa: E402
 
 ARCHIVES = "CAR_PUBLISHED_ARCHIVES"
@@ -23,15 +24,17 @@ GUARDS["CODEX_AUTO_RESUME_CODEX_EXE"] = "D:/car-no-codex/codex.exe"
 
 
 def plan():
-    """A final cannot pin itself until after publication. Require both pins for every earlier Rust final."""
+    """A final cannot pin itself until after publication. Require both pins for every earlier Rust final, and take the
+    tree's own version too once both are there: after its release the tree goes on under that number until the next."""
     manifest = json.loads((ROOT / "scripts/release.json").read_text(encoding="utf-8"))
     current = release.version()
+    pinned = all(current in edition["sha256"] for edition in (manifest, manifest["advanced"]))
 
     def wanted(number):
-        return (re.fullmatch(r"\d+\.\d+\.\d+", number) and
-                legacy.order("0.6.27") <= legacy.order(number) < legacy.order(current))
+        return (re.fullmatch(r"\d+\.\d+\.\d+", number) and legacy.order("0.6.27") <= legacy.order(number) and
+                (legacy.order(number) < legacy.order(current) or (pinned and number == current)))
 
-    versions = [tag[1:] for tag in legacy.published(ROOT, current) if wanted(tag[1:])]
+    versions = [tag[1:] for tag in legacy.published(ROOT, current) + ["v" + current] if wanted(tag[1:])]
     if not versions:
         raise AssertionError("no earlier Rust finals found (fetch the tags)")
     assets = []
@@ -48,7 +51,8 @@ def plan():
             name = release.archive_name(edition, version)
             if name != template["archive"].format(version=version):
                 raise AssertionError(f"release.json names another archive for {name}")
-            assets.append(dict(version=version, edition=edition, name=name, digest=digest))
+            assets.append(dict(version=version, edition=edition, name=name, digest=digest,
+                               setup=make_setup.setup_name(edition, version)))
     return assets
 
 
@@ -64,12 +68,15 @@ def verified(folder, assets):
     return pairs
 
 
-def recovery_states(version):
-    """Read the matching tag's vocabulary, across the move of rust/ into src/."""
-    tag = "v" + version
+def recovery_states(version=None):
+    """Read the matching tag's vocabulary, across the move of rust/ into src/. No version: this tree's."""
     suffix = "rust/crates/car-machine/src/vocab_gen.rs"
-    path, = legacy._git(ROOT, "ls-tree", "-r", "--name-only", tag, "--", suffix, "src/" + suffix).decode().splitlines()
-    vocab = legacy._git(ROOT, "show", tag + ":" + path).decode()
+    if version is None:
+        vocab = (ROOT / "src" / suffix).read_text(encoding="utf-8")
+    else:
+        tag = "v" + version
+        path, = legacy._git(ROOT, "ls-tree", "-r", "--name-only", tag, "--", suffix, "src/" + suffix).decode().splitlines()
+        vocab = legacy._git(ROOT, "show", tag + ":" + path).decode()
     domain = vocab.split("pub mod domain_states {")[1].split("\n}")[0]
 
     def names(field):

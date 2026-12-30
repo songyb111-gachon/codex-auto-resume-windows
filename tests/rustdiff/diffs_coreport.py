@@ -14,7 +14,7 @@ home, `compat --live` whole, as text and as JSON with its clock read out), the l
 codes where nothing unported decides them, `run --once`'s exit code and log with no engine, and the toast a notice's
 Cancel raises (the reference's `notify.show_content` is a recorder; the stub's toast is refused and counted).
 The pairing with the app, the Restart Manager, the history and the notification action are not ported in the stub's
-Outside (GROUNDWORK "Seat coreport"): `doctor`'s lines after the Codex home are left out.
+Outside: `doctor`'s lines after the Codex home are left out.
 """
 from __future__ import annotations
 

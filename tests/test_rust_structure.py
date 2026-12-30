@@ -10,7 +10,7 @@ Each rule's check is one function over a `Tree`. The real tests ask it of the ch
 asks it of the same checkout with one file changed in memory (`Tree(overrides=...)`) and wants the finding the change must
 cause, so a check that stops looking cannot stay green. Nothing is built, started or written.
 
-Not held here, and why (see docs/rust/GROUNDWORK.md, "Seat ruststruct"): what a function does with an argument it is handed
+Not held here, and why: what a function does with an argument it is handed
 (the scans read where a call sits, not where its value came from); anything in the C# programs; the Python
 `runtime\\python.exe` file the setup program copies (F13's second half: a person's installation, not a source).
 """

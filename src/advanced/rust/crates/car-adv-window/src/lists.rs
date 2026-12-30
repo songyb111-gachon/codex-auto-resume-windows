@@ -16,6 +16,8 @@ pub fn shared(v: &View<'_>) -> Option<Shared> {
 }
 #[derive(Default)]
 pub struct State {
+    pub serial: u64,
+    pub latest: Vec<(Key, u64)>,
     pub view: crate::frame::order::Bookmark,
     pub c: Catalog,
     pub status: Map,
@@ -183,7 +185,21 @@ impl State {
     pub fn standing(&self, id: &str) -> bool {
         self.c.rows().any(|m| get(m, "id") == id && standing(m))
     }
+    // At most one current attempt for each of the five schedule reads.
+    pub fn begin_read(&mut self, cmd: Key) -> u64 {
+        self.serial += 1;
+        self.latest.retain(|&(key, _)| key != cmd);
+        self.latest.push((cmd, self.serial));
+        self.serial
+    }
     pub fn adopt(&mut self, cmd: Key, r: &Map, d: &Data) {
+        // A save or a newer list also supersedes a read on the other tab.
+        let replaced = if cmd == "advanced-prompts-clear-done" {
+            "advanced-prompts"
+        } else {
+            cmd
+        };
+        self.latest.retain(|&(key, _)| key != replaced);
         let result = || {
             if yes(r, "done") {
                 r.clone()

@@ -6,13 +6,16 @@
 //! too: a claim the store refused, a record parked in quiet hours, and the objection window.
 
 use crate::RecordState;
+use car_machine::domain::record::{Field, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_policy::classify::gates::{
     HELD, POSTPONED, RESEND_RETURNED, Vector, WAIT, decode_gates, gate,
 };
+use car_policy::settings::keys;
 
-use crate::py::{self, get, opt, s, text, text_of, truthy, with};
+use crate::py::{self, WRONG_KIND, get, text, with};
+use crate::rec::{columns, state_of};
 use crate::{Engine, Rec, Row};
 
 /// States worth telling a person about, and which notification setting governs each.
@@ -97,24 +100,23 @@ impl Engine {
         if let Some(delay) = delay {
             values.insert(Str::from("next_retry_at"), Value::Float(self.now() + delay));
         }
-        let changed = text_of(row, "state") != Some(state);
+        let record = columns(row);
+        let changed = record.state_text().as_str() != Some(state);
         let target = RecordState::parse(state);
         if target.is_some_and(RecordState::is_terminal) && changed && !outcome_given {
             values.insert(Str::from("outcome_at"), Value::Float(self.now()));
         }
         // Look before update records this transition. A restart or a full in-memory set must
         // not announce a second result when a withdrawal comes back uncertain.
-        let key = s(row, "interruption_id");
+        let key = record.id().or_empty();
         let notice = target
             .and_then(notify_on)
-            .filter(|_| changed && !self.store.entered_before(&key, state).unwrap_or(false));
+            .filter(|_| changed && !self.store.entered_before(key, state).unwrap_or(false));
         let at = self.now();
-        self.store.update(&key, &values, Some(at), event, 0)?;
+        self.store.update(key, &values, Some(at), event, 0)?;
         self.moved(row, state);
-        let thread = opt(row, "thread_id");
-        let reason_changed = !pyval::eq(get(row, "last_error"), &py::word(reason));
-        if changed || reason_changed {
-            self.log(thread.as_deref(), state, py::word(reason));
+        if changed || !said(record.last_error(), reason) {
+            self.log(record.thread_id().as_str(), state, py::word(reason));
         }
         // Announced from the transition itself, so the notification and the recorded state never disagree.
         if let Some(event) = notice {
@@ -127,7 +129,7 @@ impl Engine {
         // P6: a record that was following its recovery turn has an outcome. NULL is never asked.
         if changed
             && !self.plug.is_null()
-            && crate::rec::state_of(row).is_some_and(RecordState::is_observing)
+            && state_of(row).is_some_and(RecordState::is_observing)
             && target.is_some_and(RecordState::is_outcome)
             && self.allowed(row)?
         {
@@ -175,7 +177,7 @@ impl Engine {
     }
 
     fn notify_transition(&self, row: &Row, state: &str) {
-        if !self.plug.is_null() && text_of(row, "state") != Some(state) {
+        if !self.plug.is_null() && columns(row).state_text().as_str() != Some(state) {
             self.plug.moved(&Value::Object(row.clone()), state);
         }
     }
@@ -188,7 +190,7 @@ impl Engine {
         reason: &str,
     ) -> Py<()> {
         let now = self.now();
-        let next = now + self.word_delay(&s(before, "interruption_id"));
+        let next = now + self.word_delay(columns(before).id().or_empty());
         let stamp = get(claim, "submitted_at");
         match self
             .store
@@ -199,7 +201,8 @@ impl Engine {
                     let key = Self::key_of(before);
                     if let Some(sent) = self.own_sends.get_mut(&key)
                         && sent.reserved.is_some()
-                        && sent.reserved == py::arithmetic(stamp)
+                        && sent.reserved
+                            == columns(claim).timestamp(Timestamp::Submitted).arithmetic()
                     {
                         if restored && sent.matches(before) {
                             sent.reserved = None;
@@ -217,7 +220,7 @@ impl Engine {
             }
             Err(e) => {
                 self.refunds.insert(
-                    s(before, "interruption_id"),
+                    Self::key_of(before),
                     Refund {
                         before: before.clone(),
                         claim: claim.clone(),
@@ -291,39 +294,44 @@ impl Engine {
             self.announced.clear();
         }
         self.announced.insert(&key);
-        let mut payload = py::row(vec![
-            ("thread_id", get(row, "thread_id").clone()),
-            ("interruption_id", get(row, "interruption_id").clone()),
-            ("category", get(row, "category").clone()),
-            ("reset_at", get(row, "reset_at").clone()),
-        ]);
+        // A person's notice carries the columns as they are kept, null for one that is missing.
+        let mut payload = py::row(
+            ["thread_id", "interruption_id", "category", "reset_at"]
+                .map(|name| (name, get(row, name).clone()))
+                .into(),
+        );
         for (key, value) in detail {
             payload.insert(key, value);
         }
         if (self.notify_sink)(event, &payload).is_err() {
-            let thread = opt(row, "thread_id");
-            self.log(thread.as_deref(), "notification_failed", Value::from(event));
+            let thread = columns(row).thread_id().as_str();
+            self.log(thread, "notification_failed", Value::from(event));
         }
     }
 
     /// `_objection(row, vector, now)`: the objection-window tier (v0.6.11): before a record is first sent, its minutes
     /// for a person to stop it. True if the record waits instead of being sent now.
     pub(crate) fn objection(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
-        if !matches!(get(row, "objection_at"), Value::Null) {
+        let record = columns(row);
+        // Any value but null, zero and "" too, says that the window was opened once.
+        if !record.timestamp(Timestamp::Objection).absent() {
             return Ok(false);
         }
-        if text(&self.tier(&s(row, "thread_id"))?) != Some("objection_window") {
+        if text(&self.tier(record.thread_id().or_empty())?) != Some("objection_window") {
             return Ok(false);
         }
-        let minutes = py::num(get(self.policy_map(), "objection_minutes"))?;
+        let minutes = match self.setting(keys::objection_minutes()).required() {
+            Ok(minutes) => minutes as f64,
+            Err(odd) => py::num(odd)?,
+        };
         let until = now + 60.0 * minutes;
         if self
             .store
-            .open_objection_window(&s(row, "interruption_id"), until, now)?
+            .open_objection_window(record.id().or_empty(), until, now)?
         {
             vector.set("schedule", gate(WAIT, POSTPONED));
-            let (state, last) = (s(row, "state"), opt(row, "last_error"));
-            self.wait(row, &state, last.as_deref(), until - now, vector)?;
+            let (state, last) = (record.state_text().or_empty(), record.last_error());
+            self.wait(row, state, last.as_str(), until - now, vector)?;
             self.announce(
                 "objection",
                 row,
@@ -341,8 +349,8 @@ impl Engine {
         refusing: Option<&str>,
         reason: Option<&str>,
     ) -> Py<()> {
-        let key = s(row, "interruption_id");
-        let early = self.early_look.as_deref() == Some(key.as_str());
+        let record = columns(row);
+        let early = self.early_look.as_deref() == Some(record.id().or_empty());
         let refusing = refusing.unwrap_or_default();
         let reason_text = reason.unwrap_or_default();
         if refusing == "attempt_budget" && CAP_WAITS.contains(&reason_text) {
@@ -357,19 +365,16 @@ impl Engine {
             return Ok(()); // looked at early: the claim kept its vector, nothing else moves
         }
         let poll = self.options.state_poll_seconds;
-        let (state, last) = (s(row, "state"), opt(row, "last_error"));
+        let (state, last) = (record.state_text().or_empty(), record.last_error().as_str());
+        let reset = record.timestamp(Timestamp::Reset);
         if reason_text == "capacity_window" {
             // Past a capacity error's 24 hours (v0.6.14): no stop of its own.
-            self.transition(row, &state, last.as_deref(), Some(poll), None, Row::new())
+            self.transition(row, state, last, Some(poll), None, Row::new())
         } else if BUDGETS.contains(&refusing) {
             self.stop_for_budget(row, refusing, reason_text)
-        } else if refusing == "schedule"
-            && reason_text == "waiting_reset"
-            && truthy(get(row, "reset_at"))
-        {
-            let delay = 30.0_f64.max(
-                py::num(get(row, "reset_at"))? + self.options.reset_grace_seconds - self.now(),
-            );
+        } else if refusing == "schedule" && reason_text == "waiting_reset" && reset.is_set() {
+            let reset = reset.arithmetic().ok_or(WRONG_KIND)?;
+            let delay = 30.0_f64.max(reset + self.options.reset_grace_seconds - self.now());
             self.transition(
                 row,
                 "waiting_reset",
@@ -389,7 +394,7 @@ impl Engine {
             )
         } else if refusing == "submission_safe" && reason_text == HELD {
             // The plug's ledger held the claim (P11): one more poll, its state and reason kept.
-            self.transition(row, &state, last.as_deref(), Some(poll), None, Row::new())
+            self.transition(row, state, last, Some(poll), None, Row::new())
         } else {
             Ok(())
         }
@@ -401,7 +406,7 @@ impl Engine {
         if reason == "daily_submission_cap" {
             let recent = self
                 .store
-                .recent_claims(&s(row, "thread_id"), now - 86400.0)?;
+                .recent_claims(columns(row).thread_id().or_empty(), now - 86400.0)?;
             let Some(first) = recent.first() else {
                 return Ok(60.0);
             };
@@ -420,13 +425,13 @@ impl Engine {
     pub(crate) fn quiet(&mut self, row: &Row, vector: &mut Vector, delay: f64) -> Py<()> {
         if !self.parked(row, vector)? {
             let now = self.now();
+            let record = columns(row);
             self.store
-                .record_gates(&s(row, "interruption_id"), vector, now)?;
-            let (state, last) = (s(row, "state"), opt(row, "last_error"));
+                .record_gates(record.id().or_empty(), vector, now)?;
             self.transition(
                 row,
-                &state,
-                last.as_deref(),
+                record.state_text().or_empty(),
+                record.last_error().as_str(),
                 Some(delay),
                 None,
                 py::row(vec![("usage_probe_at", Value::Null)]),
@@ -438,11 +443,13 @@ impl Engine {
     /// `_would_send(row, vector, now)`: Observe only - every gate but consent passed; nothing is claimed or sent.
     pub(crate) fn would_send(&mut self, row: &Row, vector: &Vector, now: f64) -> Py<()> {
         let next = now + self.options.conservative_poll_seconds;
+        let record = columns(row);
         if self
             .store
-            .record_would_send(&s(row, "interruption_id"), vector, now, next)?
+            .record_would_send(record.id().or_empty(), vector, now, next)?
         {
-            self.log(Some(&s(row, "thread_id")), "would_send", Value::Null);
+            let thread = record.thread_id().or_empty();
+            self.log(Some(thread), "would_send", Value::Null);
         }
         Ok(())
     }
@@ -458,8 +465,10 @@ impl Engine {
         {
             return Ok(());
         }
-        let wait = py::num(get(row, "not_before"))? - now;
-        let last = text_of(row, "last_error");
+        // No time, null, text and lists are refused. A boolean counts as zero or one.
+        let not_before = rec.as_ref().timestamp(Timestamp::NotBefore);
+        let wait = not_before.arithmetic().ok_or(WRONG_KIND)? - now;
+        let last = rec.as_ref().last_error().as_str();
         self.wait(row, rec.state_text(), last, wait, vector)
     }
 
@@ -476,9 +485,10 @@ impl Engine {
             return Ok(());
         }
         let now = self.now();
+        let record = columns(row);
         self.store
-            .record_gates(&s(row, "interruption_id"), vector, now)?;
-        let extra = if truthy(get(row, "usage_probe_at"))
+            .record_gates(record.id().or_empty(), vector, now)?;
+        let extra = if record.timestamp(Timestamp::UsageProbe).is_set()
             && RecordState::parse(state) != Some(RecordState::WaitingForUsage)
         {
             py::row(vec![("usage_probe_at", Value::Null)])
@@ -490,8 +500,8 @@ impl Engine {
         let postponed = vector
             .get("schedule")
             .is_some_and(|gate| gate.1 == POSTPONED)
-            && py::or_zero(get(row, "not_before"))
-                > now.max(py::or_zero(get(row, "objection_until")));
+            && record.timestamp(Timestamp::NotBefore).or_zero()
+                > now.max(record.timestamp(Timestamp::ObjectionUntil).or_zero());
         self.transition(
             row,
             state,
@@ -500,6 +510,14 @@ impl Engine {
             None,
             extra,
         )
+    }
+}
+
+/// Whether a record's last reason is that one. Missing and null are no reason. A value that is no text is another one.
+fn said(last: Field<'_, &Str>, reason: Option<&str>) -> bool {
+    match reason {
+        Some(reason) => last.as_str() == Some(reason),
+        None => last.absent(),
     }
 }
 

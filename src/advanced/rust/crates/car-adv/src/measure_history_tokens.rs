@@ -12,7 +12,7 @@ pub(super) fn line_json(line: &[u8]) -> Res<Option<Value>> {
     match car_machine::compat::loads(decoded) {
         Ok(found) => Ok(Some(found)),
         Err(car_machine::compat::LoadsError::Recursion) => {
-            Err(Raised::Other("RecursionError".into()))
+            Err(ProbeFault::of(FaultKind::NestingLimit))
         }
         Err(_) => Ok(None),
     }
@@ -31,12 +31,12 @@ pub(super) type TokenRead = (i64, bool, bool, Option<Value>);
 
 /// `_token_events(path)`: (counts with totals, every one keyed, the totals never decreased, the last total).
 pub(super) fn token_events(path: &str) -> Res<TokenRead> {
-    let opened = car_machine::pyfile::open(path).map_err(|_| Raised::Other("OSError".into()))?;
+    let opened = car_machine::pyfile::open(path).map_err(ProbeFault::io)?;
     let mut data = Vec::new();
     opened
         .take(TOKEN_SCAN_BYTES)
         .read_to_end(&mut data)
-        .map_err(|_| Raised::Other("OSError".into()))?;
+        .map_err(ProbeFault::io)?;
     let (mut count, mut keyed, mut monotone, mut last): (i64, bool, bool, Option<Value>) =
         (0, true, true, None);
     for line in data.split(|byte| *byte == b'\n') {
@@ -87,7 +87,7 @@ pub(super) fn tokens_used(ctx: &Context<'_>, home: &str) -> Res<(bool, Option<Va
     ) {
         Ok(connection) => connection,
         Err(turns::Failure::Unavailable(_)) => return Ok((false, None)),
-        Err(turns::Failure::Raised(class)) => return Err(Raised::Other(class.into())),
+        Err(raised) => return Err(raised.into()),
     };
     let row = car_codex::sql::first(
         &connection,

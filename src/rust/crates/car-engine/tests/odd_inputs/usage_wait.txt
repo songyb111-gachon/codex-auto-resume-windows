@@ -1,0 +1,1270 @@
+
+== no reset is known
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+row.reset_at: = missing null false 0 -0.0 empty list map | #1 true | #2 7 | #3 -2 | #4 1.5 | #5 later | #6 nan | #7 inf huge | #8 word surrogate listed
+row.usage_probe_at: #9 missing null false 0 -0.0 later inf huge empty list map | #10 true 7 -2 1.5 | #11 nan | #12 word surrogate listed
+row.usage_unavailable_seconds: #12 missing null empty word surrogate list listed map | = false 0 -0.0 | #13 true | #14 7 | #15 -2 | #16 1.5 | #17 later | #11 nan | #18 inf huge
+row.category: #19 missing null | #20 false | #21 true | #22 0 | #23 -0.0 | #24 7 | #25 -2 | #26 1.5 | #27 later | #28 nan | #29 inf | #30 huge | #31 empty | #32 word | #33 surrogate | #34 list | #35 listed | #36 map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading: #37 missing | #38 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #39 map
+reading.available: #39 missing null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = false | #40 true
+reading.reset_at: = missing null false 0 -0.0 empty list map | #41 true 7 -2 1.5 | #42 later | #43 nan | #44 inf | #45 huge | #12 word surrogate listed
+reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #46 listed
+window.reset_at: = missing null false 0 -0.0 empty list map | #41 true 7 -2 1.5 | #47 later | #6 nan | #48 inf | #49 huge | #12 word surrogate listed
+window.used_percent: #12 missing null empty word surrogate list listed map | = false true 0 -0.0 7 -2 1.5 | #50 later nan inf huge
+window: = missing map | #46 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed
+
+#1
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": true, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+#2
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 7, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+#3
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": -2, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+#4
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1.5, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+#5
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@25 2
+UPDATE(KEY,{"state": <"waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": 1790000560.0
+LOG Some("thread") <waiting_for_usage "usage_unavailable"> waiting_reset "waiting_reset"
+
+#6
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_probe_at": null, "reset_at": "NaN"
+
+#7
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@25 2
+UPDATE(KEY,{"state": <"waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": "inf"
+LOG Some("thread") <waiting_for_usage "usage_unavailable"> waiting_reset "waiting_reset"
+
+#8
+@0 1
+<done> raised TypeError
+@4 23
+
+#9
+@25 1
+e_unavailable_seconds": <60.0> 0.0
+
+#10
+@25 1
+e_unavailable_seconds": <60.0> 1350.0
+
+#11
+@25 1
+e_unavailable_seconds": <60.0> <it>
+
+#12
+@0 1
+<done> raised TypeError
+@23 4
+
+#13
+@25 1
+e_unavailable_seconds": <60.0> 61.0
+
+#14
+@25 1
+e_unavailable_seconds": <60.0> 67.0
+
+#15
+@25 1
+e_unavailable_seconds": <60.0> 58.0
+
+#16
+@25 1
+e_unavailable_seconds": <60.0> 61.5
+
+#17
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_never_available", "usage_unavailable_seconds": 1790000560.0, "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_never_available"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "terminal_failure", "reason": "usage_never_available"})
+
+#18
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_never_available", "usage_unavailable_seconds": "inf", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_never_available"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "terminal_failure", "reason": "usage_never_available"})
+
+#19
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#20
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#21
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#22
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#23
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#24
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#25
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#26
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#27
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#28
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#29
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#30
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#31
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#32
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#33
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#34
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#35
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#36
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#37
+@0 1
+<done> raised SourceError
+@21 6
+
+#38
+@0 1
+<done> raised AttributeError
+@22 5
+
+#39
+@22 1
+newer_user_work/PASS/ok <usage/WAIT/usage_unavailable> usage/UNKNOWN/usage_unknown
+@25 2
+r_usage", "last_error": <"usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_unknown", "usage_probe_at": null
+ead") waiting_for_usage <"usage_unavailable"> "usage_unknown"
+
+#40
+@22 1
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+@24 0
+words(KEY)
+@25 2
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null})
+
+#41
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+#42
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "usage_probe_at": null, "reset_at": 1790000500.0, "next_retry_at": 1790000560.0
+
+#43
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "usage_probe_at": null, "reset_at": "NaN", "next_retry_at": 1790000060.0
+
+#44
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "usage_probe_at": null, "reset_at": "inf", "next_retry_at": "inf"
+
+#45
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0> "usage_probe_at": null, "reset_at": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "next_retry_at": "inf"
+
+#46
+@0 1
+<done> raised AttributeError
+@23 4
+
+#47
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_probe_at": null, "reset_at": 1790000500.0
+
+#48
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_probe_at": null, "reset_at": "inf"
+
+#49
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_probe_at": null, "reset_at": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+#50
+@25 1
+": "usage_unavailable", <"usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0> "usage_probe_at": null, "reset_at": 1790000300.0
+
+== a reset is behind
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable)
+    clock
+    entered_before(KEY,terminal_failure)
+    clock
+    UPDATE(KEY,{"state": "terminal_failure", "last_error": "usage_not_restored_after_reset", "usage_probe_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
+
+row.reset_at: #1 missing null false 0 -0.0 empty list map | #2 true 7 -2 1.5 | #3 later | #4 nan | #5 inf huge | #6 word surrogate listed
+row.usage_probe_at: #7 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.usage_unavailable_seconds: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.category: #8 missing null | #9 false | #10 true | #11 0 | #12 -0.0 | #13 7 | #14 -2 | #15 1.5 | #16 later | #17 nan | #18 inf | #19 huge | #20 empty | #21 word | #22 surrogate | #23 list | #24 listed | #25 map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #28 map
+reading.available: #28 missing null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = false | #29 true
+reading.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #30 later | #31 inf | #32 huge | #33 word surrogate listed
+reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list map | #34 listed
+window.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #35 later | #36 inf | #37 huge | #33 word surrogate listed
+window.used_percent: #33 missing null empty word surrogate list listed map | = false true 0 -0.0 7 -2 1.5 | #38 later nan inf huge
+window: = missing map | #34 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed
+
+#1
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#2
+@28 1
+age_limit", "reset_at": <1789700000.0> <it>
+
+#3
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#4
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": "NaN", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#5
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#6
+@0 1
+<done> raised TypeError
+@4 25
+
+#7
+@26 1
+_restored_after_reset", <"usage_probe_at": null, "outcome_at":> "outcome_at":
+
+#8
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> null, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#9
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> false, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#10
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> true, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#11
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> 0, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#12
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> -0.0, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#13
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> 7, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#14
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> -2, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#15
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> 1.5, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#16
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> 1790000500.0, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#17
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> "NaN", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#18
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> "inf", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#19
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#20
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> "", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#21
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> "odd", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#22
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> "\ud800", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#23
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> [], "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#24
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> [1], "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#25
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@26 3
+failure", "last_error": <"usage_not_restored_after_reset", "usage_probe_at": null> "not_recoverable"
+read") terminal_failure <"usage_not_restored_after_reset"> "not_recoverable"
+id": "KEY", "category": <"usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"> {}, "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "not_recoverable"
+
+#26
+@0 1
+<done> raised SourceError
+@21 8
+
+#27
+@0 1
+<done> raised AttributeError
+@22 7
+
+#28
+@22 1
+newer_user_work/PASS/ok <usage/WAIT/usage_unavailable> usage/UNKNOWN/usage_unknown
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unknown", "usage_probe_at": null, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unknown"
+
+#29
+@22 1
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+@24 1
+<entered_before(KEY,terminal_failure> words(KEY
+@26 3
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1789700000.0})
+
+#30
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000500.0, "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#31
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": "inf", "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#32
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#33
+@0 1
+<done> raised TypeError
+@23 6
+
+#34
+@0 1
+<done> raised AttributeError
+@23 6
+
+#35
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000500.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#36
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": "inf", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#37
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+#38
+@24 1
+@26 3
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000300.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+== a later reset is read
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0, "next_retry_at": 1790000760.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later | #2 nan | #3 inf huge | #4 word surrogate listed
+row.usage_probe_at: #5 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.usage_unavailable_seconds: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.category: #6 missing null | #7 false | #8 true | #9 0 | #10 -0.0 | #11 7 | #12 -2 | #13 1.5 | #14 later | #15 nan | #16 inf | #17 huge | #18 empty | #19 word | #20 surrogate | #21 list | #22 listed | #23 map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading: #24 missing | #25 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #26 map
+reading.available: #27 missing null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = false | #28 true
+reading.reset_at: #29 missing null false 0 -0.0 empty list map | #30 true 7 -2 1.5 nan | #31 later | #32 inf | #33 huge | #34 word surrogate listed
+reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+window.reset_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+window.used_percent: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+window: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@25 2
+UPDATE(KEY,{"state": <"waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0, "next_retry_at": 1790000760.0> "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": 1790000560.0
+LOG Some("thread") <waiting_for_usage "usage_unavailable"> waiting_reset "waiting_reset"
+
+#2
+@25 1
+_at": null, "reset_at": <1790000700.0> <it>
+
+#3
+@4 17
+usage_check_asked(KEY)
+@22 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable> schedule/WAIT/waiting_reset
+@25 2
+UPDATE(KEY,{"state": <"waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0, "next_retry_at": 1790000760.0> "waiting_reset", "last_error": "waiting_reset", "usage_probe_at": null, "next_retry_at": "inf"
+LOG Some("thread") <waiting_for_usage "usage_unavailable"> waiting_reset "waiting_reset"
+
+#4
+@0 1
+<done> raised TypeError
+@4 23
+
+#5
+@25 1
+": "usage_unavailable", <"usage_probe_at": null, "reset_at":> "reset_at":
+
+#6
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#20
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#21
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#22
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#23
+@12 7
+@20 3
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@24 0
+entered_before(KEY,terminal_failure)
+@25 2
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999950.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#24
+@0 1
+<done> raised SourceError
+@21 6
+
+#25
+@0 1
+<done> raised AttributeError
+@22 5
+
+#26
+@22 1
+newer_user_work/PASS/ok <usage/WAIT/usage_unavailable> usage/UNKNOWN/usage_unknown
+@25 2
+r_usage", "last_error": <"usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0, "next_retry_at": 1790000760.0> "usage_unknown", "usage_probe_at": null, "next_retry_at": 1790000900.0
+ead") waiting_for_usage <"usage_unavailable"> "usage_unknown"
+
+#27
+@22 1
+newer_user_work/PASS/ok <usage/WAIT/usage_unavailable> usage/UNKNOWN/usage_unknown
+@25 2
+r_usage", "last_error": <"usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0> "usage_unknown", "usage_probe_at": null
+ead") waiting_for_usage <"usage_unavailable"> "usage_unknown"
+
+#28
+@22 1
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+@24 0
+words(KEY)
+@25 2
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1789999950.0})
+
+#29
+@25 1
+"usage_probe_at": null, <"reset_at": 1790000700.0, "next_retry_at": 1790000760.0> "next_retry_at": 1790000900.0
+
+#30
+@25 1
+"usage_probe_at": null, <"reset_at": 1790000700.0, "next_retry_at": 1790000760.0> "next_retry_at": 1790000060.0
+
+#31
+@25 1
+_at": null, "reset_at": <1790000700.0, "next_retry_at": 1790000760.0> 1790000500.0, "next_retry_at": 1790000560.0
+
+#32
+@25 1
+_at": null, "reset_at": <1790000700.0, "next_retry_at": 1790000760.0> "inf", "next_retry_at": "inf"
+
+#33
+@25 1
+_at": null, "reset_at": <1790000700.0, "next_retry_at": 1790000760.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "next_retry_at": "inf"
+
+#34
+@0 1
+<done> raised TypeError
+@23 4
+
+== offline
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    connectivity()
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/offline)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "offline", "usage_probe_at": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_for_usage "offline"
+
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+network: #3 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = false
+
+#1
+@6 1
+others_in_flight(thread,<KEY> 
+@9 0
+gone(thread)
+@11 9
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@22 2
+UPDATE(<KEY,{"state": "waiting_for_usage", "last_error": "offline", "usage_probe_at": null, "next_retry_at": 1790000060.0> ,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0
+LOG Some("thread") <waiting_for_usage "offline"> superseded "latest_turn_changed"
+
+#2
+@6 1
+others_in_flight(thread,<KEY> odd
+@9 0
+gone(thread)
+@11 9
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@22 2
+UPDATE(<KEY,{"state": "waiting_for_usage", "last_error": "offline", "usage_probe_at": null, "next_retry_at": 1790000060.0> odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0
+LOG Some("thread") <waiting_for_usage "offline"> superseded "latest_turn_changed"
+
+#3
+@19 1
+@21 0
+usage()
+@22 2
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})

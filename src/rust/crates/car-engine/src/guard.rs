@@ -7,12 +7,23 @@
 //! goes on and its continuation's notice says the task changed. Neither guard sends anything or makes anything sooner.
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{HELD, Vector, WAIT, gate};
 use car_policy::classify::{guards, ladder};
 
-use crate::py::{self, get, row, s, text_of};
+use crate::py::{self, get, row};
+use crate::rec::columns;
+use crate::seam::TaskFacts;
 use crate::{Engine, Row};
+
+/// The digest a guard keeps: what the source found where it is one, else the word for a task that could not be read.
+fn kept_print(found: Option<&Value>) -> Value {
+    found
+        .filter(|found| guards::is_print(found))
+        .cloned()
+        .unwrap_or_else(|| Value::from(guards::UNREADABLE))
+}
 
 impl Engine {
     /// `draw()`: a number in [0, 1) for jitter - asked only when jitter is on.
@@ -23,10 +34,17 @@ impl Engine {
     /// `_next_attempt(thread_id, turn_id, owner)`: which attempt at its task an interruption is.
     fn next_attempt(&self, thread_id: &str, turn_id: &str, owner: Option<&str>) -> Py<Value> {
         for row in self.claimed(thread_id)? {
-            if text_of(&row, "recovery_turn_id") == Some(turn_id)
-                || owner.is_some_and(|owner| text_of(&row, "interruption_id") == Some(owner))
+            let claimed = columns(&row);
+            if claimed.recovery_turn_id().as_str() == Some(turn_id)
+                || owner.is_some_and(|owner| claimed.id().as_str() == Some(owner))
             {
-                return py::plus_one(get(&row, "recovery_attempts"));
+                return match claimed.recovery_attempts().required() {
+                    Ok(attempts) => attempts
+                        .checked_add(1)
+                        .map(Value::from)
+                        .ok_or(FaultKind::NumberOverflow.class()),
+                    Err(odd) => py::plus_one(odd),
+                };
             }
         }
         Ok(Value::from(1))
@@ -57,7 +75,7 @@ impl Engine {
         {
             delay = Value::Int(after.clone());
         }
-        if matches!(get(self.policy_map(), "retry_jitter"), Value::Bool(true)) {
+        if self.jitters() {
             let draw = self.draw();
             delay = ladder::jittered(&delay, &self.policy(), &Value::Float(draw))?;
         }
@@ -77,23 +95,17 @@ impl Engine {
                 ("context_tokens", Value::Null),
             ]);
         }
-        let facts = self
-            .source
-            .task_facts(thread_id, watch, count)
-            .unwrap_or_else(|_| row(vec![("print", Value::Null), ("tokens", Value::Null)]));
-        let found = get(&facts, "print");
-        let task_print = if !watch {
-            Value::Null
-        } else if guards::is_print(found) {
-            found.clone()
-        } else {
-            Value::from(guards::UNREADABLE)
-        };
-        let context_tokens = if count {
-            guards::tokens(get(&facts, "tokens")).map_or(Value::Null, Value::from)
+        // A read that failed is kept as unreadable, as one that names no digest is. Neither is a task unchanged.
+        let facts = self.source.try_task_facts(thread_id, watch, count).ok();
+        let task_print = if watch {
+            kept_print(facts.as_ref().map(TaskFacts::print))
         } else {
             Value::Null
         };
+        let context_tokens = facts
+            .filter(|_| count)
+            .and_then(|facts| guards::tokens(facts.tokens()))
+            .map_or(Value::Null, Value::from);
         row(vec![
             ("task_print", task_print),
             ("context_tokens", context_tokens),
@@ -102,8 +114,7 @@ impl Engine {
 
     /// `_told_of(row)`: what the notice of a continuation just sent adds - that its task changed, under Tell.
     pub(crate) fn told_of(&mut self, row: &Row) -> Map {
-        let key = s(row, "interruption_id");
-        if !self.told.remove(&key) {
+        if !self.told.remove(columns(row).id().or_empty()) {
             return Map::new();
         }
         py::row(vec![("task_changed", Value::Bool(true))])
@@ -112,39 +123,33 @@ impl Engine {
     /// `_guarded(row, vector, now)`: at the moment of sending, True if the task-changed guard held this record.
     pub(crate) fn guarded(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
         let values = self.policy();
-        if !guards::watches_task(&values) || matches!(get(row, "task_print"), Value::Null) {
+        let record = columns(row);
+        // Only a record that kept no digest is let by. Any other value, an empty text too, is compared.
+        if !guards::watches_task(&values) || record.task_print().absent() {
             return Ok(false);
         }
-        let thread = s(row, "thread_id");
-        let found = self
-            .source
-            .task_facts(&thread, true, false)
-            .map(|facts| get(&facts, "print").clone())
-            .unwrap_or(Value::Null);
-        if !guards::changed(get(row, "task_print"), &found) {
+        let thread = record.thread_id().or_empty();
+        let facts = self.source.try_task_facts(thread, true, false).ok();
+        let found = facts.as_ref().map(TaskFacts::print);
+        if !guards::changed(get(row, "task_print"), found.unwrap_or(&Value::Null)) {
             return Ok(false);
         }
-        let key = s(row, "interruption_id");
+        let key = record.id().or_empty();
         if guards::task_mode(&values) == "tell" {
-            if !self.told.contains(&key) {
+            if !self.told.contains(key) {
                 if self.told.len() > 1024 {
                     self.told.clear();
                 }
-                self.told.insert(key);
-                self.log(Some(&thread), "task_changed_told", Value::Null);
+                self.told.insert(key.to_owned());
+                self.log(Some(thread), "task_changed_told", Value::Null);
             }
             return Ok(false);
         }
-        let print = if guards::is_print(&found) {
-            found
-        } else {
-            Value::from(guards::UNREADABLE)
-        };
-        if self.store.hold_changed(&key, &print, now)? {
+        if self.store.hold_changed(key, &kept_print(found), now)? {
             vector.set("consent", gate(WAIT, HELD));
-            self.store.record_gates(&key, vector, now)?;
+            self.store.record_gates(key, vector, now)?;
             self.log(
-                Some(&thread),
+                Some(thread),
                 &format!("held_by_guard_{}", guards::TASK_HOLD),
                 Value::Null,
             );

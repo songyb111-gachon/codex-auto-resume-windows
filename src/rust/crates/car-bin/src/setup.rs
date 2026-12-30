@@ -62,8 +62,12 @@ fn say(machine: &Machine, io: &mut Io, key: &str) {
 pub const NO_HOME: &str = "RuntimeError: Could not determine home directory.";
 
 /// An exception the reference does not catch, as the dispatcher ends with it: `class: text`.
-fn recursion(class: &'static str) -> CliError {
-    CliError(format!("{class}: {}", car_machine::compat::RECURSION_TEXT))
+fn recursion(why: car_machine::lax::FaultKind) -> CliError {
+    CliError(format!(
+        "{}: {}",
+        why.class(),
+        car_machine::compat::RECURSION_TEXT
+    ))
 }
 
 /// Resolve the configured home or expand the profile. A missing profile must fail before any write.

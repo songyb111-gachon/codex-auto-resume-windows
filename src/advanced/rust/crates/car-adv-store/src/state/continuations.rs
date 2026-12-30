@@ -7,11 +7,13 @@ pub(super) use pending::option_changed;
 use pending::{allowed, finish};
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::py;
 use super::schema::CONTINUATION_CAPABILITIES;
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, string};
+use super::unlaunched::{Kind, left, withdraw};
 use crate::vocabulary::{
     ContinuationKind, ContinuationReason, KeepReason, KeepState, RecordState, Refusal,
 };
@@ -315,6 +317,7 @@ impl AdvancedState {
                 {
                     Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
                 }
+                left(connection, Kind::Continuation, record_id)?;
                 sql::exec(
                     connection,
                     "UPDATE continuations SET words=NULL WHERE record_id=?",
@@ -329,7 +332,7 @@ impl AdvancedState {
                 }
             } else if movement == "released" || movement == "not_started" {
                 if sql::get(&row, "words") == &car_machine::json::NULL
-                    || !super::returns::release(connection, record_id, now, movement == "released")?
+                    || self.hand_back(connection, record_id, now, movement == "released")? == Back::No
                 {
                     return Ok(None);
                 }
@@ -423,6 +426,16 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(0);
             };
+            withdraw(
+                connection,
+                Kind::Continuation,
+                &clauses
+                    .join(" AND ")
+                    .replacen("c.state=?", "1", 1)
+                    .replace("n.", "m."),
+                &values[1..],
+                reason,
+            )?;
             finish(connection, &clauses.join(" AND "), &values, reason, now)
         })
     }
@@ -439,15 +452,6 @@ impl AdvancedState {
                 )
             })
             .collect())
-    }
-
-    /// `release_unlaunched_continuations(after, at=None)`.
-    pub fn release_unlaunched_continuations(&self, after: &Value, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| match connection {
-            None => Ok(0),
-            Some(connection) => release_unlaunched(connection, now, after),
-        })
     }
 
     // ------------------------------------------------------------------ keep going
@@ -628,6 +632,13 @@ pub fn end_pending(
     if ended.is_empty() {
         return Ok(());
     }
+    withdraw(
+        connection,
+        Kind::Continuation,
+        &format!("m.capability IN ({})", sql::marks(ended.len())),
+        &ended,
+        ContinuationReason::TurnedOff.as_str(),
+    )?;
     let mut parameters = ended.clone();
     parameters.push(string(RecordState::Waiting.as_str()));
     let filter = format!(
@@ -658,29 +669,4 @@ pub fn end_pending(
         )?;
     }
     Ok(())
-}
-
-/// `release_unlaunched(connection, now, after)`: every continuation claimed `after` seconds ago or more whose launch
-/// never began, handed back; how many.
-pub fn release_unlaunched(connection: &Connection, now: f64, after: &Value) -> Result<i64> {
-    let after = py::minus_operand(after)?;
-    let keys = sql::tuples(
-        connection,
-        "SELECT c.record_id FROM continuations n JOIN records c ON c.record_id = n.record_id WHERE n.finished_at IS NULL \
-         AND n.launching_at IS NULL AND n.words IS NOT NULL AND c.state=? AND c.claimed_at IS NOT NULL \
-         AND c.claimed_at <= ?",
-        &[string(RecordState::InFlight.as_str()), float(now - after)],
-    )?;
-    for key in &keys {
-        sql::exec(
-            connection,
-            "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-            &[
-                string(RecordState::Waiting.as_str()),
-                key[0].clone(),
-                string(RecordState::InFlight.as_str()),
-            ],
-        )?;
-    }
-    Ok(keys.len() as i64)
 }

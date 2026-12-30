@@ -12,9 +12,10 @@
 
 use std::io::{Read, Write};
 
+use car_machine::chars;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
+use car_machine::scalar;
 use car_policy::plug::{Answer, Surface};
 use car_policy::settings::DASHBOARD_ONLY;
 
@@ -335,7 +336,7 @@ impl<'a> Server<'a> {
 
     /// One line: parsed, dispatched, every response written. False where the reference's loop dies.
     fn line_done(&mut self, raw: &str, output: &mut dyn Write) -> bool {
-        let line = pytext::strip(raw.trim_start_matches('\u{feff}'));
+        let line = chars::strip(raw.trim_start_matches('\u{feff}'));
         if line.is_empty() {
             return true;
         }
@@ -425,7 +426,7 @@ impl<'a> Server<'a> {
     fn version(&self) -> String {
         match self.control.get_status() {
             Ok(status) => match field(&status, "version") {
-                Some(value) if car_machine::pyval::truthy(value) => pytext::py_str(value),
+                Some(value) if car_machine::pyval::truthy(value) => scalar::scalar_text(value),
                 _ => "unknown".to_owned(),
             },
             Err(_) => "unknown".to_owned(),
@@ -503,7 +504,7 @@ impl<'a> Server<'a> {
         if let Answer::Is(answer) = self.control.plug().surface(Surface::Mcp, &facts) {
             let refused = field(&answer, "refused");
             if let Some(Value::Str(refused)) = refused
-                && !pytext::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()
+                && !chars::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()
             {
                 let points = refused.code_points().take(300);
                 return refuse(Str::from_code_points(points).unwrap_or_default());

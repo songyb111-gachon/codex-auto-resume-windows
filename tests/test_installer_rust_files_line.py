@@ -7,7 +7,7 @@ not needed any more: runtime\\ keeps only the two stand-ins earlier versions sta
 install motion (scripts/build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system
 Python needed)" over 333 files. The line is "[ok] The program files are in place" now; car-installer/src/progress.rs keeps the
 "[ok] Bundled Python" milestones (an earlier version's own installer, run through Install another version..., still
-prints them) and reads the new line at the same place and step. Seat pyword, rust/PYWORD-AUDIT.md.
+prints them) and reads the new line at the same place and step.
 
     PYTHONPATH="src;tests" python -m unittest test_installer_rust_files_line
 """
@@ -35,7 +35,7 @@ SCENES = ("install-scenes.json", "update-preview-scenes.json")
 PYTHON = re.compile(r"python|interpreter", re.I)
 # What a person reads from the Rust installer, by its own printers: Step, Ok, Warn, Fail and Write-Host with a literal.
 PRINTED = re.compile(r"(?:^|[{;])\s*(?:Step|Ok|Warn|Fail|Write-Host)\s+\(?'((?:[^']|'')*)'", re.M)
-# The printed lines that name Python and are true of the Rust build (class A of docs/rust/PYWORD-AUDIT.md): each is about a
+# The printed lines that name Python and are true of the Rust build: each is about a
 # Python version that was installed here before - a migration from it put back where the new setup did not complete -
 # or about the Pythons a person chose in the advanced edition of such a version, which this version removes.
 TRUE_OF_A_PYTHON_VERSION = {

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use car_config::logbook::BACKUP_COUNT;
 use car_machine::json::{Map, Str, Value};
-use car_machine::{pytext, pyval};
+use car_machine::{chars, pyval};
 use car_policy::settings::homes::casefold;
 
 use crate::error::{Res, refuse};
@@ -73,7 +73,7 @@ fn log_line(line: &str) -> Option<(&str, &str)> {
     }
     for ((_, found), expected) in chars.iter().zip(shape.chars()) {
         let fits = match expected {
-            'd' => pytext::is_digit(*found),
+            'd' => chars::is_digit(*found),
             other => *found == other,
         };
         if !fits {
@@ -135,7 +135,7 @@ impl Control {
         };
         let wanted: Option<Str> = text_query.as_ref().map(|text| {
             let stripped = match text.as_str() {
-                Some(plain) => Str::from(pytext::strip(plain)),
+                Some(plain) => Str::from(chars::strip(plain)),
                 None => text.clone(),
             };
             casefold(&stripped)

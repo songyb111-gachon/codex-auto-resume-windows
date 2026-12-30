@@ -7,7 +7,7 @@ the same inputs give the same bytes.
 
 The archives here are built from the tree with stand-in executables (small PE images of the right subsystem), so
 nothing needs the Rust toolchain or the C# compiler; the real archives are built and checked the same way by the
-scripts themselves (docs/rust/GROUNDWORK.md, S8.1). Nothing here reaches the network, an installation or the registry:
+scripts themselves. Nothing here reaches the network, an installation or the registry:
 every build step writes into a temporary folder, and the bootstraps run only their own function definitions.
 """
 from __future__ import annotations

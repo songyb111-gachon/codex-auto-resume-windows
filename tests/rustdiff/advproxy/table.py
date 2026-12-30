@@ -12,7 +12,7 @@ A row says one of:
 * DATA - words and constants only: nothing to decide.
 * WAITS (no keyword) - the reference's own module until its seat forwards it.
 
-How a later seat adds its module (docs/rust/GROUNDWORK.md "Seat S7.2a3", the how-to):
+How to add a module:
 1. Serve it: a call in advserve (`src/advanced/rust/crates/car-adv/examples/advserve/main.rs` `dispatch`) - a new session
    kind for a class (as `open` makes a runtime or a state), or an `op` of an existing probe for pure functions.
 2. Forward it: a class or function in a module of this package (yours: `advproxy/<seat>.py`) with the reference's

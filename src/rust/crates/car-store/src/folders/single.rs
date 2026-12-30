@@ -137,7 +137,7 @@ impl Store {
             return Ok(None);
         }
         let db = Connection::open_with_flags(
-            car_machine::pyfile::extended(&path),
+            car_machine::files::extended(&path),
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?;
         db.busy_timeout(std::time::Duration::ZERO)?;

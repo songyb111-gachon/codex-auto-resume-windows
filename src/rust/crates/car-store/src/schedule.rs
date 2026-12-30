@@ -83,7 +83,7 @@ fn float_repr(now: f64) -> String {
 
 /// A file's text read as ASCII, or None (an OSError or a UnicodeDecodeError).
 fn read_ascii(path: &std::path::Path) -> Option<String> {
-    let bytes = car_machine::pyfile::read(path).ok()?;
+    let bytes = car_machine::files::read(path).ok()?;
     bytes
         .is_ascii()
         .then(|| String::from_utf8(bytes).expect("ascii"))
@@ -92,9 +92,9 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
 fn usage_request_time(path: &std::path::Path) -> f64 {
     read_ascii(path)
         .and_then(|said| {
-            car_machine::pytext::split(&said)
+            car_machine::chars::split(&said)
                 .next()
-                .and_then(|word| car_machine::pytext::float_from_text(word).ok())
+                .and_then(|word| car_machine::scalar::number_from_text(word).ok())
         })
         .unwrap_or(0.0)
 }
@@ -339,7 +339,7 @@ impl Store {
                 format!("{} {source} {nonce}", float_repr(now)).as_bytes(),
             );
             drop(file);
-            let result = written.and_then(|()| car_machine::pyfile::replace(&temp, &path));
+            let result = written.and_then(|()| car_machine::files::replace(&temp, &path));
             if result.is_err() {
                 let _ = std::fs::remove_file(temp);
             }
@@ -549,7 +549,7 @@ impl Store {
     pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
         let _lock = requests::lock(&self.usage_request(interruption_id)?).ok()?;
         let source = self.usage_check_source(interruption_id)?;
-        match car_machine::pyfile::unlink(self.usage_request(interruption_id)?) {
+        match car_machine::files::unlink(self.usage_request(interruption_id)?) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => None,
             _ => Some(source),
         }
@@ -560,7 +560,7 @@ impl Store {
         let entry = self.usage_request(interruption_id)?;
         let words: Vec<String> = read_ascii(&entry)
             .map(|said| {
-                car_machine::pytext::split(&said)
+                car_machine::chars::split(&said)
                     .map(str::to_string)
                     .collect()
             })
@@ -586,7 +586,7 @@ impl Store {
                 }
                 _ => {}
             }
-            car_machine::pyfile::write(folder.join(EARLY_CHECK), float_repr(now))
+            car_machine::files::write(folder.join(EARLY_CHECK), float_repr(now))
         })();
         Ok(written.is_ok())
     }
@@ -601,7 +601,7 @@ impl Store {
             return false;
         }
         let Some(at) =
-            read_ascii(&entry).and_then(|said| car_machine::pytext::float_from_text(&said).ok())
+            read_ascii(&entry).and_then(|said| car_machine::scalar::number_from_text(&said).ok())
         else {
             return false;
         };
@@ -615,7 +615,7 @@ impl Store {
     /// `early_check_taken()`.
     pub fn early_check_taken(&self) {
         if let Ok(folder) = self.usage_checks() {
-            let _ = car_machine::pyfile::unlink(folder.join(EARLY_CHECK));
+            let _ = car_machine::files::unlink(folder.join(EARLY_CHECK));
         }
     }
 

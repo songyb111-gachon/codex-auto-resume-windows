@@ -436,7 +436,7 @@ impl Control {
         let when = match (preset, minutes) {
             (Value::Null, Value::Null) => Some(until.clone()),
             (Value::Null, Value::Int(count)) if pyval::greater(minutes, &Value::from(0))? => {
-                let count = car_machine::pytext::to_float(&Value::Int(count.clone()))?;
+                let count = car_machine::scalar::whole_as_float(count).map_err(Failure::of)?;
                 Some(Value::Float(now + 60.0 * count))
             }
             (Value::Str(_), _) => {

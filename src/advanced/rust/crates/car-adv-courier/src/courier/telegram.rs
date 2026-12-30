@@ -423,7 +423,7 @@ impl Poller {
         }) else {
             return false;
         };
-        let stripped = car_machine::pytext::strip(&text);
+        let stripped = car_machine::chars::strip(&text);
         if !stripped.starts_with('/') {
             return false;
         }
@@ -444,7 +444,7 @@ impl Poller {
             &Value::Object(body),
             &car_machine::json::Options::new().ensure_ascii(false),
         )
-        .map_err(|_| Failure::raised("UnicodeEncodeError"))?;
+        .map_err(|_| car_machine::lax::FaultKind::Encoding)?;
         http::post(
             &format!("{TELEGRAM_API}{token}/sendMessage"),
             body.as_bytes(),
@@ -596,10 +596,10 @@ impl Poller {
             _ => Err(Failed::Raised("TypeError".into())),
         };
         let (watcher, recovery) = (
-            car_machine::pytext::py_str(&get("watcher")?),
-            car_machine::pytext::py_str(&get("recovery")?),
+            car_machine::scalar::scalar_text(&get("watcher")?),
+            car_machine::scalar::scalar_text(&get("recovery")?),
         );
-        let pending = car_machine::pytext::py_str(&get("pending")?);
+        let pending = car_machine::scalar::scalar_text(&get("pending")?);
         let watcher = self.word(&format!("page.remote.word.{watcher}"), &watcher, &[]);
         let recovery = self.word(&format!("page.remote.word.{recovery}"), &recovery, &[]);
         Ok(self.word(
@@ -645,12 +645,12 @@ impl Poller {
             } else {
                 "-".to_owned()
             };
-            let state = car_machine::pytext::py_str(&field("state"));
+            let state = car_machine::scalar::scalar_text(&field("state"));
             lines.push(self.word(
                 "page.remote.answer.list_item",
                 "{task}: {state}, next check {at}",
                 &[
-                    ("task", car_machine::pytext::py_str(&field("task"))),
+                    ("task", car_machine::scalar::scalar_text(&field("task"))),
                     ("state", self.state_word(&state)),
                     ("at", when),
                 ],

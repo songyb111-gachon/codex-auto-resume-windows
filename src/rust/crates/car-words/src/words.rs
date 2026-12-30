@@ -6,9 +6,14 @@
 
 use std::cmp::Ordering;
 
+use car_machine::chars;
 use car_machine::json::{Int, Value};
-use car_machine::pytext::{self, py_str};
-use car_machine::pyval::{self, Num, Py};
+use car_machine::lax::FaultKind;
+use car_machine::pyval::{Num, compare, minus, truthy};
+use car_machine::scalar;
+
+/// An answer, or why the value it was asked for is none.
+pub type Read<T> = Result<T, FaultKind>;
 
 /// `say(key, **fields)`: one sentence of the catalog, formatted. Fields keep the order the sentence is filled in.
 pub type Say<'a> = &'a dyn Fn(&str, &[(&str, String)]) -> String;
@@ -20,15 +25,14 @@ pub const WEEK_MINUTES: i64 = 7 * 24 * 60;
 /// At or under this much left a window reads as a warning.
 pub const LOW_LEFT: i64 = 10;
 
-/// A non-negative Python int, `max(0, int(x))`, as its decimal digits (`"0"` for zero): Python's int has no
-/// bound, so `countdown(1e300)` writes every one of its 301 digits of hours.
+/// A whole number from zero up, of any size, as its decimal digits (`"0"` for zero): a duration of 1e300 seconds shows
+/// every one of its digits of hours.
 pub struct Whole(String);
 
 impl Whole {
-    /// `max(0, int(value))`: a bool or an int as it is, a float truncated toward zero (a NaN is a ValueError, an
-    /// infinity an OverflowError), a text as `int(text)` reads it (white space, a sign, underscores between digits
-    /// and any script's decimal digits; past 4,300 digits a ValueError); anything else a TypeError.
-    pub fn of(value: &Value) -> Py<Whole> {
+    /// The whole number in `value`, zero for a negative one: a switch as 0 or 1, a float truncated toward zero (NaN is
+    /// no number, an infinity past every one), a text as [`scalar::parse_int`] reads it; anything else is refused.
+    pub fn of(value: &Value) -> Read<Whole> {
         let (negative, digits) = match value {
             Value::Bool(on) => (false, u8::from(*on).to_string()),
             Value::Int(int) => {
@@ -40,19 +44,16 @@ impl Whole {
             }
             Value::Float(x) => return Self::from_float(*x),
             Value::Str(text) => {
-                let text = text.as_str().ok_or("ValueError")?;
-                pytext::parse_int(text, 10).ok_or("ValueError")?;
+                let text = text.as_str().ok_or(FaultKind::InvalidValue)?;
+                scalar::parse_int(text, 10).ok_or(FaultKind::InvalidValue)?;
                 let digits: String = text
                     .chars()
-                    .filter_map(|c| pytext::decimal_value(c).and_then(|d| char::from_digit(d, 10)))
+                    .filter_map(|c| chars::decimal_value(c).and_then(|d| char::from_digit(d, 10)))
                     .collect();
-                if digits.len() > 4300 {
-                    return Err("ValueError");
-                }
-                let negative = pytext::strip(text).starts_with('-');
+                let negative = chars::strip(text).starts_with('-');
                 (negative, digits)
             }
-            _ => return Err("TypeError"),
+            _ => return Err(FaultKind::WrongKind),
         };
         let digits = digits.trim_start_matches('0');
         Ok(Whole(if negative || digits.is_empty() {
@@ -62,14 +63,14 @@ impl Whole {
         }))
     }
 
-    fn from_float(x: f64) -> Py<Whole> {
+    fn from_float(x: f64) -> Read<Whole> {
         if x.is_nan() {
-            return Err("ValueError");
+            return Err(FaultKind::InvalidValue);
         }
         if x.is_infinite() {
-            return Err("OverflowError");
+            return Err(FaultKind::NumberOverflow);
         }
-        // The exact whole digits, with Python's truncation and non-negative clamp.
+        // The exact whole digits, truncated and never below zero.
         let digits = format!("{:.0}", x.trunc().abs());
         Ok(Whole(if x.is_sign_negative() {
             "0".to_owned()
@@ -103,7 +104,7 @@ impl Whole {
 }
 
 /// `countdown(seconds)`: a short, locale-neutral duration: `45s`, `12:04`, `3:05:00`.
-pub fn countdown(seconds: &Value) -> Py<String> {
+pub fn countdown(seconds: &Value) -> Read<String> {
     Ok(countdown_whole(Whole::of(seconds)?))
 }
 
@@ -178,33 +179,40 @@ pub fn window_name(minutes: &Value, say: Say) -> String {
 
 /// `share(window)`: the share used as a whole number, never rounded up to 100: 99.6% is not used up.
 ///
-/// `100 if used >= 100 else int(used // 1)`: a NaN is not >= 100 and `int(nan)` is a ValueError; `-inf // 1` is a
-/// NaN, so a ValueError too; an int is itself, of any size, and a float its exact floor.
-pub fn share(window: &Value) -> Py<Int> {
-    let used = pyval::get(window, "used_percent")?;
-    let used = if pyval::truthy(used) {
-        used.clone()
-    } else {
-        Value::from(0)
-    };
+/// Nothing said is 0, a whole number is itself, of any size, and a float its exact floor. NaN is no share, and neither is
+/// an infinity below zero.
+pub fn share(window: &Value) -> Read<Int> {
+    let used = field(window, "used_percent")?;
+    if !truthy(used) {
+        return Ok(Int::from(0));
+    }
+    let number = Num::of(used).ok_or(FaultKind::WrongKind)?;
     if matches!(
-        pyval::order(&used, &Value::from(100))?,
+        compare(number, Num::Whole(100)),
         Some(Ordering::Greater | Ordering::Equal)
     ) {
         return Ok(Int::from(100));
     }
-    match used {
-        Value::Bool(on) => Ok(Int::from(i64::from(on))),
-        Value::Float(x) if x.is_finite() => {
-            Int::parse(&format!("{:.0}", x.floor())).ok_or("ValueError")
-        }
-        Value::Float(_) => Err("ValueError"),
-        other => other.into_int().map_err(|_| "TypeError"),
+    if let Value::Int(whole) = used {
+        return Ok(whole.clone());
     }
+    let x = number.as_f64();
+    if !x.is_finite() {
+        return Err(FaultKind::InvalidValue);
+    }
+    Int::parse(&format!("{:.0}", x.floor())).ok_or(FaultKind::InvalidValue)
+}
+
+/// A window's or a reading's field, null where it is absent.
+fn field<'a>(record: &'a Value, key: &str) -> Read<&'a Value> {
+    let Value::Object(map) = record else {
+        return Err(FaultKind::MissingAttribute);
+    };
+    Ok(map.get(key).unwrap_or(&car_machine::json::NULL))
 }
 
 /// `left(window)`: the share LEFT as a whole number, 0 to 100: `max(0, min(100, 100 - share(window)))`.
-pub fn left(window: &Value) -> Py<i64> {
+pub fn left(window: &Value) -> Read<i64> {
     let used = share(window)?;
     Ok(match used.as_i64() {
         Some(used) => (100 - i128::from(used)).clamp(0, 100) as i64,
@@ -222,21 +230,21 @@ pub fn usage_windows(
     now: &Value,
     local: &dyn Fn(f64) -> Tm,
     keep: &dyn Fn(&str) -> String,
-) -> Py<String> {
+) -> Read<String> {
     let mut parts = Vec::new();
     let empty = Vec::new();
     let listed = match windows {
         Value::Array(items) => items,
         Value::Null => &empty,
-        _ => return Err("TypeError"),
+        _ => return Err(FaultKind::WrongKind),
     };
-    let today = Num::of(now).ok_or("TypeError")?.as_f64();
+    let today = Num::of(now).ok_or(FaultKind::WrongKind)?.as_f64();
     for window in listed {
-        let name = window_name(pyval::get(window, "window_minutes")?, say);
-        let reset = pyval::get(window, "reset_at")?;
+        let name = window_name(field(window, "window_minutes")?, say);
+        let reset = field(window, "reset_at")?;
         let percent = left(window)?.to_string();
-        if pyval::truthy(reset) {
-            let at = Num::of(reset).ok_or("TypeError")?.as_f64();
+        if truthy(reset) {
+            let at = Num::of(reset).ok_or(FaultKind::WrongKind)?.as_f64();
             let time = keep(&clock_time(local(at), local(today)));
             parts.push(say(
                 "usage.window_resets",
@@ -259,23 +267,19 @@ pub fn usage_line(
     now: &Value,
     local: &dyn Fn(f64) -> Tm,
     keep: &dyn Fn(&str) -> String,
-) -> Py<Option<String>> {
-    let Value::Object(map) = reading else {
+) -> Read<Option<String>> {
+    let (Ok(windows), Ok(read_at)) = (field(reading, "windows"), field(reading, "read_at")) else {
         return Ok(None);
     };
-    let windows = map.get("windows").unwrap_or(&car_machine::json::NULL);
-    let read_at = map.get("read_at").unwrap_or(&car_machine::json::NULL);
-    if !pyval::truthy(windows) || !pyval::truthy(read_at) {
+    if !truthy(windows) || !truthy(read_at) {
         return Ok(None);
     }
-    let ago = age(Whole::from_float(pyval::minus(now, read_at)?)?, say);
+    let ago = age(
+        Whole::from_float(minus(now, read_at).map_err(|_| FaultKind::WrongKind)?)?,
+        say,
+    );
     let lines = usage_windows(windows, say, now, local, keep)?;
     Ok(Some(say("usage.line", &[("age", ago), ("windows", lines)])))
-}
-
-/// `str(value)` for the one place a window's number is shown: kept here so the harness and the callers agree.
-pub fn shown(value: &Value) -> String {
-    py_str(value)
 }
 
 #[cfg(test)]

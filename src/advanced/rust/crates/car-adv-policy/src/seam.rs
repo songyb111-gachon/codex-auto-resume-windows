@@ -78,17 +78,8 @@ impl StateFault {
         }
     }
 
-    /// The old runtime port can still unwind. Only recover its own payload.
-    pub(crate) fn attempt<T>(
-        call: impl FnOnce() -> StateResult<T>,
-    ) -> RuntimeResult<Result<T, Refusal>> {
-        let result = match car_machine::caught::catch(call) {
-            Ok(result) => result,
-            Err(payload) => match payload.downcast::<Escaped>() {
-                Ok(error) => return Err(Fault::of(error.class, error.message).into()),
-                Err(other) => std::panic::resume_unwind(other),
-            },
-        };
+    /// A refusal of the state is an answer the caller weighs. Any other failure goes on with its diagnostic.
+    pub(crate) fn attempt<T>(result: StateResult<T>) -> RuntimeResult<Result<T, Refusal>> {
         match result {
             Ok(value) => Ok(Ok(value)),
             Err(Self::Refused(why)) => Ok(Err(why)),
@@ -101,7 +92,13 @@ impl StateFault {
         }
     }
 
-    pub(crate) fn finish<T>(answer: RuntimeResult<T>) -> T {
+    /// Nothing where the state refuses, whichever of its refusals it gives.
+    pub(crate) fn read<T>(result: StateResult<T>) -> RuntimeResult<Option<T>> {
+        Ok(Self::attempt(result)?.ok())
+    }
+
+    /// For a caller that takes an answer alone.
+    pub fn finish<T>(answer: RuntimeResult<T>) -> T {
         match answer {
             Ok(value) => value,
             Err(error) => Self::from(error).raise(),
@@ -118,34 +115,9 @@ impl StateFault {
             message: message.to_string(),
         })
     }
-
-    /// Keep the StateError family available for the caller's normal refusal handling.
-    pub fn or_raise<T>(result: StateResult<T>) -> StateResult<T> {
-        match result {
-            Err(other @ Self::Other { .. }) => other.raise(),
-            result => result,
-        }
-    }
 }
 
 pub type StateResult<T> = Result<T, StateFault>;
-
-/// Direct callers historically treated a failed read as unreadable. The
-/// fallible path keeps that answer only for the state family.
-#[derive(Clone, Copy)]
-pub(crate) enum ReadMode {
-    Original,
-    Fallible,
-}
-
-impl ReadMode {
-    pub(crate) fn read<T>(self, call: impl FnOnce() -> StateResult<T>) -> RuntimeResult<Option<T>> {
-        match self {
-            Self::Original => Ok(call().ok()),
-            Self::Fallible => Ok(StateFault::attempt(call)?.ok()),
-        }
-    }
-}
 
 /// What a view, a table or a record reads when it cannot be read (the tag's `except Exception`): nothing more is said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

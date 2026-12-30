@@ -4,10 +4,13 @@
 //! reads nothing through it. Each read is the store's own, made when it is used, on this engine's own home alone
 //! (`records_in` and `claimed_on_thread` with its home key), and `last_usage` is the engine's own last usage reading.
 
+use car_machine::domain::ids;
 use car_machine::domain::record::{Record, RecordRef};
 use car_machine::json::Value;
+use car_machine::lax::Fault;
 use car_policy::plug::{ReadFailed, View};
 
+use crate::py::get;
 use crate::seam::{RecordFacts, Row, Session, SessionSettings, Store};
 
 impl<R> RecordFacts<R> {
@@ -36,6 +39,29 @@ impl Detection {
     pub fn into_row(self) -> Row {
         self.0.into_row()
     }
+    /// The same failure under the id its home gives it. The column keeps its place.
+    pub(crate) fn known_as(self, id: &str) -> Self {
+        let mut row = self.into_row();
+        row.insert("interruption_id".into(), id.into());
+        Self::from_row(row)
+    }
+    /// The same failure as `home` knows it. A home without a name keeps the id it came with. The id is made of the four
+    /// columns as they are: a missing one counts as null, and a wrong kind is refused.
+    pub(crate) fn in_home(self, home: &str) -> Result<Self, ReadFailed> {
+        if home.is_empty() {
+            return Ok(self);
+        }
+        let row = self.as_ref().to_row();
+        let key = ids::interruption_id(
+            get(row, "thread_id"),
+            get(row, "turn_id"),
+            get(row, "completed_at"),
+            get(row, "ordinal"),
+            &Value::from(home),
+        )
+        .map_err(ReadFailed)?;
+        Ok(self.known_as(&key))
+    }
 }
 
 impl From<Session> for SessionSettings {
@@ -56,13 +82,14 @@ pub(crate) fn admission(
     store: &dyn Store,
     key: &str,
     thread: &str,
-) -> car_machine::pyval::Py<RecordFacts> {
+) -> Result<RecordFacts<Record>, Fault> {
     if let Some(Ok(facts)) = store.try_record_facts(key, thread) {
-        return Ok(facts.map(Record::into_row));
+        return Ok(facts);
     }
-    let thread_enabled = store.thread_enabled(thread)?;
+    let thread_enabled = store.thread_enabled(thread).map_err(Fault::from_class)?;
     let record = if thread_enabled {
-        store.get(key)?
+        let found = store.get(key).map_err(Fault::from_class)?;
+        found.map(Record::from_row)
     } else {
         None
     };
@@ -159,9 +186,12 @@ impl View for StoreView<'_> {
 
     fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
         let home = self.home_key;
-        Ok(self.store.try_claimed_on_thread(thread_id).map_err(|fault| ReadFailed(fault.class()))?
+        Ok(self
+            .store
+            .try_claimed_on_thread(thread_id)
+            .map_err(|fault| ReadFailed(fault.class()))?
             .into_iter()
-            .filter(|row| matches!(row.field("home_key"), Value::Str(key) if key.as_str() == Some(home)))
+            .filter(|row| row.as_ref().home_key().as_str() == Some(home))
             .map(|row| Value::Object(row.into_row()))
             .collect())
     }

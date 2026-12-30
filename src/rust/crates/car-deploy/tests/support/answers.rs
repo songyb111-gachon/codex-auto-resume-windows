@@ -224,3 +224,249 @@ fn regained_obligation_survives_pending_retirement_before_untagging() {
         records::State::OwedStart
     );
 }
+
+#[test]
+fn both_verified_boundaries_keep_the_first_answer() {
+    for recover in [true, false] {
+        for point in [Checkpoint::Intent, Checkpoint::Completed] {
+            let s = seed(true);
+            cut(
+                &s,
+                &mut scenario(true),
+                &["-SkipStartup"],
+                Phase::Verified,
+                point,
+            );
+            let mut case = Case {
+                recover,
+                running: 1,
+                ..Default::default()
+            };
+            case.run_install(&s, &["-Silent"], false).unwrap();
+            assert_eq!(fs::read(s.path("disabled")).unwrap(), [1]);
+        }
+    }
+}
+
+#[test]
+fn later_members_are_kept_before_and_after_staging() {
+    for staged in [false, true] {
+        let s = seed(false);
+        let dir = if staged {
+            let path = mapped(&s, "home", PHASE);
+            let _guard = crate::points::observe(move |action, name| {
+                if action == "published"
+                    && name == PHASE
+                    && Coordinator::read(&fs::read(&path).unwrap())
+                        .unwrap()
+                        .progress
+                        .evidence
+                        .is_some_and(|e| e.staged)
+                {
+                    return Err(Unreadable::Denied);
+                }
+                Ok(())
+            });
+            scenario(false).run_install(&s, ARGS, false).unwrap_err();
+            format!(r"home\.accounts-{:032x}", 31)
+        } else {
+            cut(
+                &s,
+                &mut scenario(false),
+                ARGS,
+                Phase::SetupAccepted,
+                Checkpoint::Completed,
+            );
+            r"home\accounts".into()
+        };
+        let new = format!(r"{dir}\extra");
+        s.put(&new, b"later");
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Default::default()
+        };
+        case.run_install(&s, ARGS, false).unwrap();
+        assert_eq!(fs::read(s.path(&new)).unwrap(), b"later");
+        assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
+        assert!(case.lines.iter().any(|l| l.contains("accounts")));
+    }
+}
+
+fn another_owner(s: &Scratch) {
+    let path = mapped(s, "home", PHASE);
+    let mut record = Coordinator::read(&fs::read(&path).unwrap()).unwrap();
+    record.intent.user = "S-1-5-21-1-2-3-4".into();
+    fs::write(path, record.bytes().unwrap()).unwrap();
+}
+
+#[test]
+fn moved_verified_homes_start_with_fresh_questions() {
+    for recover in [true, false] {
+        let s = seed(true);
+        cut(
+            &s,
+            &mut scenario(true),
+            &["-SkipStartup"],
+            Phase::Verified,
+            Checkpoint::Completed,
+        );
+        another_owner(&s);
+        let mut case = Case {
+            recover,
+            running: 1,
+            ..Default::default()
+        };
+        case.run_install(&s, &[], false).unwrap();
+        assert_eq!(fs::read(s.path("disabled")).unwrap(), [0]);
+    }
+}
+
+#[test]
+fn a_moved_installation_needs_two_complete_trees() {
+    for mode in ["mixed", "complete", "renamed"] {
+        let s = seed(false);
+        cut(
+            &s,
+            &mut scenario(false),
+            ARGS,
+            Phase::SetupAccepted,
+            Checkpoint::Completed,
+        );
+        if mode == "renamed" {
+            let dir = s.path("home");
+            fs::rename(&dir, s.path("renamed")).unwrap();
+            // A journal with its previous absolute root, identities unchanged.
+            let path = s.path("renamed").join(JOURNAL);
+            let j = Journal::read(&fs::read(&path).unwrap(), dir.to_str().unwrap()).unwrap();
+            fs::write(&path, j.bytes(s.path("renamed").to_str().unwrap()).unwrap()).unwrap();
+            fs::rename(s.path("renamed"), dir).unwrap();
+        } else {
+            another_owner(&s);
+        }
+        if mode == "mixed" {
+            s.put(&format!(r"home\{}", REQUIRED[1]), "old runtime");
+        }
+        let before = collect(&s.path("home"));
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Default::default()
+        };
+        let result = case.run_install(&s, &[], false);
+        if mode == "mixed" {
+            assert!(result.is_err());
+            assert_eq!(collect(&s.path("home")), before);
+            assert!(
+                case.lines
+                    .iter()
+                    .any(|l| l.contains("moved") && l.contains("backup"))
+            );
+        } else {
+            assert!(result.is_ok(), "{mode} {result:?} {:?}", case.lines);
+            assert!(s.path(r"home\accounts\scratch").exists());
+            assert!(
+                collect(&s.path("home"))
+                    .iter()
+                    .any(|(p, _)| p.to_string_lossy().contains(&format!("{PHASE}.retained")))
+            );
+            assert_eq!(fs::read(s.path("disabled")).unwrap(), [0]);
+        }
+    }
+}
+#[test]
+fn changing_observations_are_not_request_choices() {
+    let first = Origin::Script {
+        expected: None,
+        updating: true,
+        confirmation: Some("first"),
+    };
+    let later = Origin::Script {
+        expected: Some(crate::request::ExpectedHome {
+            edition: None,
+            version: "",
+            manifest: None,
+            pending: Some("published"),
+        }),
+        updating: true,
+        confirmation: None,
+    };
+    let flags = crate::request::Request::switches(&first, &[]).unwrap();
+    assert_eq!(flags.binding(&first), flags.binding(&later));
+}
+
+#[test]
+fn retained_paths_are_named_and_left_untouched() {
+    let s = seed(false);
+    s.put(r"home\personal.retained-notes", b"unrelated");
+    let names = [
+        r"config\state.sqlite.restore-7.writing",
+        r"config\state.sqlite.displaced-0",
+        ".codex-auto-resume-installing.writing.retained.3",
+    ];
+    for name in names {
+        s.put(&format!(r"home\{name}"), b"untouched");
+    }
+    let mut case = scenario(false);
+    case.run_install(&s, ARGS, false).unwrap();
+    assert!(
+        !case
+            .lines
+            .iter()
+            .any(|l| l.contains("personal.retained-notes"))
+    );
+    for name in names {
+        assert!(case.lines.iter().any(|l| l.contains(name)), "{name}");
+        assert_eq!(fs::read(mapped(&s, "home", name)).unwrap(), b"untouched");
+    }
+}
+
+#[test]
+fn a_rename_remains_detectable_after_the_journal_was_put_aside() {
+    let source = seed(false);
+    cut(
+        &source,
+        &mut scenario(false),
+        ARGS,
+        Phase::SetupAccepted,
+        Checkpoint::Completed,
+    );
+    let dest = Scratch::new();
+    fs::rename(source.path("home"), dest.path("home")).unwrap();
+    fs::rename(source.path("payload"), dest.path("payload")).unwrap();
+    fs::rename(mapped(&dest, "home", JOURNAL), dest.path("saved")).unwrap();
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    let answer = case.run_install(&dest, &[], false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert!(dest.path(r"home\accounts\scratch").exists());
+}
+
+#[test]
+fn an_account_saved_after_an_empty_approval_is_reported() {
+    let s = seed(false);
+    fs::rename(s.path(r"home\accounts"), s.path("original")).unwrap();
+    cut(
+        &s,
+        &mut scenario(false),
+        ARGS,
+        Phase::SetupAccepted,
+        Checkpoint::Completed,
+    );
+    s.put(r"home\accounts\later", b"mine");
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap();
+    assert_eq!(fs::read(s.path(r"home\accounts\later")).unwrap(), b"mine");
+    assert!(
+        case.lines
+            .iter()
+            .any(|l| l.contains("accounts") && l.contains("kept"))
+    );
+}

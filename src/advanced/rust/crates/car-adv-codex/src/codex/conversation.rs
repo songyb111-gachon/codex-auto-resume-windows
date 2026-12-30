@@ -45,7 +45,7 @@ pub const STATUSES: [&str; 4] = ["completed", "failed", "interrupted", "inProgre
 /// them would leave a space where the bracket must be.
 fn without_marker(words: &[u32]) -> Vec<u32> {
     strip_marker(words, |point| {
-        char::from_u32(point).is_some_and(car_machine::pytext::is_space)
+        char::from_u32(point).is_some_and(car_machine::chars::is_space)
     })
 }
 

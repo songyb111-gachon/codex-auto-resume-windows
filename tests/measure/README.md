@@ -4,11 +4,11 @@ On a quiet Windows PC, use Python 3.13 or newer and unpack each trusted release
 into its own directory. For example, from the repository root in PowerShell:
 
 ```powershell
-python -B tests/measure/versions.py --out D:/bench/versions `
-  --release v0.6.26,standard,D:/bench/026-standard `
-  --release v0.6.29,standard,D:/bench/029-standard `
-  --release v0.6.30-beta,advanced,D:/bench/030-advanced `
-  --zip v0.6.26,standard,D:/bench/026-standard.zip
+python -B tests/measure/versions.py --out C:/bench/versions `
+  --release v0.6.26,standard,C:/bench/026-standard `
+  --release v0.6.29,standard,C:/bench/029-standard `
+  --release v0.6.30-beta,advanced,C:/bench/030-advanced `
+  --zip v0.6.26,standard,C:/bench/026-standard.zip
 ```
 
 Repeat the artifact options per release and edition. Use `--setup` for the

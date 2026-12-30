@@ -155,7 +155,7 @@ fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
 pub fn snapshot(rows: &[Value]) -> String {
     let joined: Vec<String> = rows
         .iter()
-        .map(|row| car_machine::pytext::py_str(field(row, "interruption_id")))
+        .map(|row| car_machine::scalar::scalar_text(field(row, "interruption_id")))
         .collect();
     let digest = car_machine::hash::sha256(joined.join("\n").as_bytes());
     car_machine::hash::hex(&digest)[..16].to_owned()
@@ -222,7 +222,7 @@ const METRICS: [(&str, &str); 6] = [
 fn percent_d(value: &Value) -> Result<String, Failed> {
     match value {
         Value::Bool(flag) => Ok(i64::from(*flag).to_string()),
-        Value::Int(_) => Ok(car_machine::pytext::py_str(value)),
+        Value::Int(_) => Ok(car_machine::scalar::scalar_text(value)),
         Value::Float(x) if x.is_finite() => Ok(format!("{}", x.trunc() as i64)),
         _ => Err(Failed::Raised("TypeError".into())),
     }
@@ -275,7 +275,7 @@ pub fn metrics(document: &Value) -> Result<String, Failed> {
             for (code, count) in states.iter() {
                 lines.push(format!(
                     "{name}{{state=\"{}\"}} {}",
-                    car_machine::pytext::py_str(&Value::Str(code.clone())),
+                    car_machine::scalar::scalar_text(&Value::Str(code.clone())),
                     percent_d(count)?
                 ));
             }

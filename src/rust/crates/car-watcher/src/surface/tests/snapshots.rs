@@ -3,6 +3,14 @@ use car_machine::domain::record::Record;
 use car_machine::json::{self, Map, Options, Value};
 
 fn fixture(name: &str, check: impl FnOnce(&Watcher, &car_control::Control, &car_store::Store)) {
+    fixture_with(name, null, check);
+}
+
+fn fixture_with(
+    name: &str,
+    plug: Factory,
+    check: impl FnOnce(&Watcher, &car_control::Control, &car_store::Store),
+) {
     let base = std::env::temp_dir().join(format!("car-look-{name}-{}", std::process::id()));
     let home = base.to_string_lossy().into_owned();
     let paths = crate::app::paths(Some(&home), &home).unwrap();
@@ -15,7 +23,7 @@ fn fixture(name: &str, check: impl FnOnce(&Watcher, &car_control::Control, &car_
             state: Arc::new(Mutex::new(Some(paths.state_dir))),
             home: Some(home.clone()),
             project_root: home,
-            plug: Arc::new(SharedPlug::new(null)),
+            plug: Arc::new(SharedPlug::new(plug)),
             popup,
             acted,
             thread: Mutex::new(None),
@@ -198,6 +206,69 @@ fn rows(n: usize) -> Vec<Record> {
             Record::from_row(fields)
         })
         .collect()
+}
+
+/// An edition whose due messages the status names.
+fn due(_: &car_config::Paths) -> car_policy::plug::Guarded {
+    use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+    struct Due;
+    impl Plug for Due {
+        fn surface(&self, name: Surface, _: &Value) -> Hook<Value> {
+            if name != Surface::Status {
+                return Ok(Answer::Defer);
+            }
+            Ok(Answer::Is(json::from_str(r#"{"due_prompts":2}"#).unwrap()))
+        }
+    }
+    Guarded::new(Box::new(Due))
+}
+
+#[test]
+fn a_due_message_waits_on_the_icon_as_it_does_in_the_popup() {
+    use crate::surface::{ControlPopup, held, tick_view};
+    for (plug, messages) in [(null as Factory, 0i64), (due, 2)] {
+        fixture_with("due", plug, |watcher, control, store| {
+            let mut look = control.look(store).unwrap();
+            for (states, waiting, running) in
+                [(&[][..], 0, 0), (&["waiting_retry", "submitted"][..], 1, 1)]
+            {
+                look.pending = states
+                    .iter()
+                    .map(|&s| Record::from_row(Map::from([("state".into(), s.into())])))
+                    .collect();
+                let counts = Map::from([
+                    ("waiting".into(), Value::from(waiting)),
+                    ("running".into(), Value::from(running)),
+                ]);
+                // A tick after a click counts again from the popup's own reading, which has no recovery here.
+                for (before, own) in [(0, waiting), (1, 0)] {
+                    tick_view(
+                        &watcher.popup,
+                        ControlPopup {
+                            control,
+                            source: None,
+                        },
+                        (store, &look),
+                        before,
+                        counts.clone(),
+                        1_700_000_000.,
+                        &watcher.events,
+                    );
+                    let event = watcher.events.next(Duration::ZERO).unwrap();
+                    let snapshot = car_machine::pyval::get(&event, "snapshot").unwrap();
+                    let said = car_machine::pyval::get(snapshot, "waiting").unwrap();
+                    assert_eq!(said, &Value::from(own + messages), "{before}");
+                }
+            }
+            // A click's own snapshot counts them once more, not on top of the last.
+            let mut shared = held(&watcher.popup);
+            for _ in 0..2 {
+                assert!(shared.refresh_snapshot(control));
+                let now = shared.snapshot.as_ref().unwrap();
+                assert_eq!(now["waiting"], Value::from(messages));
+            }
+        });
+    }
 }
 
 #[test]

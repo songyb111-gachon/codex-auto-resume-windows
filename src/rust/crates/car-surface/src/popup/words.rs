@@ -1,6 +1,7 @@
 //! Text shared by the popup, notification card and tray.
+use car_machine::chars;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
+use car_machine::scalar;
 use car_words::l10n;
 
 pub fn display_text(text: &Str) -> String {
@@ -28,7 +29,7 @@ pub fn quoted_value(value: &Value) -> String {
                 .collect();
             format!("{{{}}}", parts.join(", "))
         }
-        other => pytext::py_str(other),
+        other => scalar::scalar_text(other),
     }
 }
 
@@ -91,7 +92,7 @@ pub fn say(strings: &Map, key: &str, fields: &[(&str, String)]) -> String {
 pub fn one_line(text: &Value, limit: i64) -> String {
     let source = display_value(text);
     let mut flat = String::new();
-    for word in pytext::split(&source) {
+    for word in chars::split(&source) {
         if !flat.is_empty() {
             flat.push(' ');
         }
@@ -155,7 +156,7 @@ pub fn locale_of(strings: &Map, current: &str) -> &'static str {
 /// `kept(strings)`: what keeps a value one left-to-right run in a sentence of the language `strings` speak.
 pub fn kept(strings: &Map, current: &str) -> impl Fn(&str) -> String + use<> {
     let locale = locale_of(strings, current);
-    move |value: &str| l10n::embedded(&Value::from(value), locale)
+    move |value: &str| l10n::embedded_text(value, locale)
 }
 
 /// `vocabulary(language)`: the catalog a stored Interface language speaks, resolved as the watcher resolves it.

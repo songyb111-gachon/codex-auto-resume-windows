@@ -1,0 +1,1833 @@
+
+== a server failure
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+    LOG Some("thread") queued null
+    LOG Some("thread") continuation_submitted null
+    notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.thread_id: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #5 empty | #6 word
+row.state: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #8 list listed map
+row.category: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 | #15 -2 | #16 1.5 | #17 later | #18 nan | #19 inf | #20 huge | #21 empty | #22 word | #23 surrogate | #24 list | #25 listed | #26 map
+row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.hold: = missing null | #27 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #29 later inf huge | #8 word surrogate listed
+row.reset_at: = missing null | #30 false true 0 -0.0 7 -2 1.5 nan empty list map | #31 later | #32 inf huge | #8 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #33 later inf huge | #8 word surrogate listed
+row.objection_at: = missing null | #34 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.task_print: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.chain_origin_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.marker: #35 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #36 word
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.recovery_attempts: = missing null false true 0 -0.0 -2 1.5 empty list map | #37 7 later inf huge | #38 nan word surrogate listed
+session.enabled: #39 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #40 true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@6 1
+others_in_flight(thread,<KEY> 
+@9 0
+gone(thread)
+@11 14
+@27 25
+progress(thread,4,Some("turn"))
+@54 4
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#2
+@6 1
+others_in_flight(thread,<KEY> odd
+@9 0
+gone(thread)
+@11 14
+@27 25
+progress(thread,4,Some("turn"))
+@54 4
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#3
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+thread_tier(<thread> 
+@24 2
+thread_enabled(<thread> 
+latest(<thread> 
+@28 1
+loaded(<thread> 
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@45 2
+LOG Some(<"thread"> ""
+SEND(<thread> 
+@55 3
+LOG <Some("thread")> None
+LOG Some(<"thread"> ""
+(starting,{"thread_id": <"thread"> null
+
+#4
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+thread_tier(<thread> 
+@24 2
+thread_enabled(<thread> 
+latest(<thread> 
+@28 1
+loaded(<thread> 
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@45 2
+LOG Some(<"thread"> ""
+SEND(<thread> 
+@55 3
+LOG <Some("thread")> None
+LOG Some(<"thread"> ""
+(starting,{"thread_id": <"thread"> <it>
+
+#5
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+thread_tier(<thread> 
+@24 2
+thread_enabled(<thread> 
+latest(<thread> 
+@28 1
+loaded(<thread> 
+@36 2
+thread_enabled(<thread> 
+latest(<thread> 
+@39 1
+projection(<thread> 
+@41 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@45 2
+LOG Some(<"thread"> <it>
+SEND(<thread> 
+@55 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+(starting,{"thread_id": <"thread"> <it>
+
+#6
+@3 1
+thread_enabled(<thread> odd
+@6 2
+others_in_flight(<thread> odd
+latest(<thread> odd
+@9 1
+projection(<thread> odd
+@12 1
+loaded(<thread> odd
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> odd
+recent_claims(<thread> odd
+recent_claim_count(<thread> odd
+@21 1
+thread_tier(<thread> odd
+@24 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@28 1
+loaded(<thread> odd
+@36 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@39 1
+projection(<thread> odd
+@41 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@45 2
+LOG Some(<"thread"> <it>
+SEND(<thread> odd
+@55 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+(starting,{"thread_id": <"thread"> <it>
+
+#7
+@7 3
+@11 41
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@54 4
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#8
+@0 34
+raised TypeError
+@37 21
+
+#9
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#20
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#21
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#22
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#23
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#24
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#25
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#26
+@11 7
+@19 33
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+@53 0
+entered_before(KEY,terminal_failure)
+@54 4
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#27
+@4 54
+GATES(KEY,consent/WAIT/held)
+
+#28
+@4 54
+GATES(KEY,consent/BLOCK/cancel_requested)
+
+#29
+@4 54
+
+#30
+@57 1
+erver_5xx", "reset_at": <null> <it>
+
+#31
+@4 47
+usage_check_asked(KEY)
+@52 0
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@54 4
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#32
+@4 47
+usage_check_asked(KEY)
+@52 0
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@54 4
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#33
+@4 6
+@11 42
+GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
+@54 4
+UPDATE(KEY,{"state": "waiting_retry", "last_error": null},Some(1790000000.0),None)
+
+#34
+@21 1
+
+#35
+@15 1
+foreign_queued(thread,<[marker]> 
+@41 2
+foreign_queued(thread,<[marker]> 
+marker_presence(thread,<[marker]> 
+@46 1
+SEND(thread,<[marker]>
+
+#36
+@15 1
+foreign_queued(thread,<[marker]> odd
+@41 2
+foreign_queued(thread,<[marker]> odd
+marker_presence(thread,<[marker]> odd
+@46 1
+SEND(thread,<[marker]> odd
+
+#37
+@11 41
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/BLOCK/recovery_budget no_progress_budget/PASS/ok)
+@53 0
+entered_before(KEY,retry_budget_exhausted)
+@54 4
+UPDATE(KEY,{"state": "retry_budget_exhausted", "last_error": "recovery_budget", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") retry_budget_exhausted "recovery_budget"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "retry_budget_exhausted", "reason": "recovery_budget"})
+
+#38
+@30 0
+LOG Some("thread") continuation_text_fallback null
+
+#39
+@4 54
+GATES(KEY,consent/BLOCK/paused)
+
+#40
+@21 37
+WOULD_SEND(KEY,consent/BLOCK/observe_only schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,1790000900)
+
+== observe only
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    WOULD_SEND(KEY,consent/BLOCK/observe_only schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,1790000900)
+    LOG Some("thread") would_send null
+
+row.hold: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+
+#1
+@4 19
+GATES(KEY,consent/BLOCK/observe_only)
+
+#2
+@6 1
+others_in_flight(thread,<KEY> 
+@9 0
+gone(thread)
+@11 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@19 1
+@21 2
+<WOULD_SEND(KEY,consent/BLOCK/observe_only schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,1790000900> UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None
+LOG Some("thread") <would_send null> superseded "latest_turn_changed"
+
+#3
+@6 1
+others_in_flight(thread,<KEY> odd
+@9 0
+gone(thread)
+@11 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@19 1
+@21 2
+<WOULD_SEND(KEY,consent/BLOCK/observe_only schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,1790000900> UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None
+LOG Some("thread") <would_send null> superseded "latest_turn_changed"
+
+== the task changed, held
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    task_facts(thread,true,false)
+    HOLD_CHANGED(KEY,"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    GATES(KEY,consent/WAIT/held schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok)
+    LOG Some("thread") held_by_guard_workspace_changed null
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "hold": "workspace_changed", "state": "held"})
+
+row.task_print: #1 missing null | = false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+facts: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+facts.print: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty | #8 word
+
+#1
+@21 5
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#2
+@6 1
+others_in_flight(thread,<KEY> 
+@9 0
+gone(thread)
+@11 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@19 1
+@21 5
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#3
+@6 1
+others_in_flight(thread,<KEY> odd
+@9 0
+gone(thread)
+@11 7
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@19 1
+@21 5
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#4
+@22 1
+HOLD_CHANGED(KEY,<"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"> "c663c31991b5442f0ce0537b1e43ce59323d89d97de54fd206637dd938b60cc0"
+
+#5
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+task_facts(<thread> 
+@24 2
+LOG Some(<"thread"> ""
+erruption,{"thread_id": <"thread"> null
+
+#6
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+task_facts(<thread> 
+@24 2
+LOG Some(<"thread"> ""
+erruption,{"thread_id": <"thread"> <it>
+
+#7
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+task_facts(<thread> 
+@24 2
+LOG Some(<"thread"> <it>
+erruption,{"thread_id": <"thread"> <it>
+
+#8
+@3 1
+thread_enabled(<thread> odd
+@6 2
+others_in_flight(<thread> odd
+latest(<thread> odd
+@9 1
+projection(<thread> odd
+@12 1
+loaded(<thread> odd
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> odd
+recent_claims(<thread> odd
+recent_claim_count(<thread> odd
+@21 1
+task_facts(<thread> odd
+@24 2
+LOG Some(<"thread"> <it>
+erruption,{"thread_id": <"thread"> <it>
+
+== the task changed, told
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    task_facts(thread,true,false)
+    LOG Some("thread") task_changed_told null
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+    LOG Some("thread") queued null
+    LOG Some("thread") continuation_submitted null
+    notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "task_changed": true})
+
+row.task_print: #1 missing | #2 null | = false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+facts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+facts.print: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty | #8 word
+
+#1
+@21 2
+@59 1
+erver_5xx", "reset_at": <null, "task_changed": true> null
+
+#2
+@21 2
+@59 1
+erver_5xx", "reset_at": <null, "task_changed": true> <it>
+
+#3
+@6 1
+others_in_flight(thread,<KEY> 
+@9 0
+gone(thread)
+@11 16
+@29 25
+progress(thread,4,Some("turn"))
+@56 4
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#4
+@6 1
+others_in_flight(thread,<KEY> odd
+@9 0
+gone(thread)
+@11 16
+@29 25
+progress(thread,4,Some("turn"))
+@56 4
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#5
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 3
+task_facts(<thread> 
+LOG Some(<"thread"> ""
+thread_tier(<thread> 
+@26 2
+thread_enabled(<thread> 
+latest(<thread> 
+@30 1
+loaded(<thread> 
+@38 2
+thread_enabled(<thread> 
+latest(<thread> 
+@41 1
+projection(<thread> 
+@43 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@47 2
+LOG Some(<"thread"> ""
+SEND(<thread> 
+@57 3
+LOG <Some("thread")> None
+LOG Some(<"thread"> ""
+(starting,{"thread_id": <"thread"> null
+
+#6
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 3
+task_facts(<thread> 
+LOG Some(<"thread"> ""
+thread_tier(<thread> 
+@26 2
+thread_enabled(<thread> 
+latest(<thread> 
+@30 1
+loaded(<thread> 
+@38 2
+thread_enabled(<thread> 
+latest(<thread> 
+@41 1
+projection(<thread> 
+@43 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@47 2
+LOG Some(<"thread"> ""
+SEND(<thread> 
+@57 3
+LOG <Some("thread")> None
+LOG Some(<"thread"> ""
+(starting,{"thread_id": <"thread"> <it>
+
+#7
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 3
+task_facts(<thread> 
+LOG Some(<"thread"> <it>
+thread_tier(<thread> 
+@26 2
+thread_enabled(<thread> 
+latest(<thread> 
+@30 1
+loaded(<thread> 
+@38 2
+thread_enabled(<thread> 
+latest(<thread> 
+@41 1
+projection(<thread> 
+@43 2
+foreign_queued(<thread> 
+marker_presence(<thread> 
+@47 2
+LOG Some(<"thread"> <it>
+SEND(<thread> 
+@57 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+(starting,{"thread_id": <"thread"> <it>
+
+#8
+@3 1
+thread_enabled(<thread> odd
+@6 2
+others_in_flight(<thread> odd
+latest(<thread> odd
+@9 1
+projection(<thread> odd
+@12 1
+loaded(<thread> odd
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> odd
+recent_claims(<thread> odd
+recent_claim_count(<thread> odd
+@21 3
+task_facts(<thread> odd
+LOG Some(<"thread"> <it>
+thread_tier(<thread> odd
+@26 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@30 1
+loaded(<thread> odd
+@38 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@41 1
+projection(<thread> odd
+@43 2
+foreign_queued(<thread> odd
+marker_presence(<thread> odd
+@47 2
+LOG Some(<"thread"> <it>
+SEND(<thread> odd
+@57 3
+LOG Some(<"thread"> <it>
+LOG Some(<"thread"> <it>
+(starting,{"thread_id": <"thread"> <it>
+
+== an objection window
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    OBJECTION(KEY,1790000300)
+    clock
+    GATES(KEY,consent/PASS/ok schedule/WAIT/postponed engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "next_retry_at": 1790000300.0},Some(1790000000.0),None)
+    notify(objection,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "until": 1790000300.0})
+
+row.objection_at: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #2 later inf huge | #3 word surrogate listed
+row.objection_until: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #3 list listed map
+row.last_error: = missing null | #5 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
+tier: #7 missing | #8 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@21 2
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+@24 1
+<GATES(KEY,consent/PASS/ok schedule/WAIT/postponed engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok> words(KEY
+@26 0
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+@27 2
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#2
+@4 6
+@11 15
+GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
+@27 2
+UPDATE(KEY,{"state": "waiting_retry", "last_error": null},Some(1790000000.0),None)
+
+#3
+@0 1
+<done> raised TypeError
+@4 25
+
+#4
+@7 3
+@11 14
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@27 2
+g_retry", "last_error": <null, "next_retry_at": 1790000300.0> "other_recovery_in_flight", "next_retry_at": 1790000060.0
+<notify(objection,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "until": 1790000300.0})> LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#5
+@28 0
+LOG Some("thread") waiting_retry null
+
+#6
+@27 1
+g_retry", "last_error": <null> <it>
+
+#7
+@0 1
+<done> raised SourceError
+@22 7
+
+#8
+@22 1
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+@24 1
+<GATES(KEY,consent/PASS/ok schedule/WAIT/postponed engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok> words(KEY
+@26 0
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+@27 2
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+== postponed by a person
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    clock
+    GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "usage_probe_at": null},Some(1790000000.0),None)
+
+row.not_before: #1 missing null false true 0 -0.0 7 -2 1.5 nan empty list map | = later inf huge | #2 word surrogate listed
+row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty word
+row.state: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
+row.objection_until: = missing null false true 0 -0.0 7 -2 1.5 later nan empty word surrogate list listed map | #7 inf huge
+row.usage_probe_at: #8 missing false 0 -0.0 empty list map | #9 null | = true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@4 0
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+@5 1
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+@7 1
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#2
+@0 1
+<done> raised TypeError
+@4 4
+
+#3
+@8 0
+LOG Some("thread") waiting_retry null
+
+#4
+@7 1
+g_retry", "last_error": <null> <it>
+
+#5
+@7 1
+UPDATE(KEY,{"state": "", "last_error": null, "usage_probe_at": null},Some(1790000000.0),None)
+LOG Some("thread")  null
+
+#6
+@7 1
+UPDATE(KEY,{"state": <"waiting_retry"> <it>
+
+#7
+@7 1
+clock
+UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "usage_probe_at": null, "next_retry_at": 1790000600.0},Some(1790000000.0),None)
+
+#8
+@7 1
+g_retry", "last_error": <null, "usage_probe_at": null> null
+
+#9
+@7 1
+g_retry", "last_error": <null, "usage_probe_at": null> <it>
+
+== the claim refused at attempt_budget, daily_submission_cap
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    recent_claims(thread,1789913600)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": "daily_submission_cap", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_retry "daily_submission_cap"
+
+claims: #1 missing null empty word surrogate list listed map | = false true 0 -0.0 7 -2 1.5 | #2 later inf huge | #3 nan
+row.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #5 empty | #6 word
+
+#1
+@0 1
+<done> raised TypeError
+@18 21
+
+#2
+@18 15
+claimed(thread)
+@34 1
+<recent_claims(thread,1789913600> GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/WAIT/not_due no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok
+@37 2
+g_retry", "last_error": <"daily_submission_cap", "next_retry_at": 1790000060.0> "thread_submission_cooldown", "next_retry_at": 1790000900.0
+"thread") waiting_retry <"daily_submission_cap"> "thread_submission_cooldown"
+
+#3
+@37 1
+_cap", "next_retry_at": <1790000060.0> 1790000305.0
+
+#4
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+thread_tier(<thread> 
+@24 2
+thread_enabled(<thread> 
+latest(<thread> 
+@28 1
+loaded(<thread> 
+@34 1
+recent_claims(<thread> 
+@38 1
+LOG <Some("thread")> None
+
+#5
+@3 1
+thread_enabled(<thread> 
+@6 2
+others_in_flight(<thread> 
+latest(<thread> 
+@9 1
+projection(<thread> 
+@12 1
+loaded(<thread> 
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread> 
+@21 1
+thread_tier(<thread> 
+@24 2
+thread_enabled(<thread> 
+latest(<thread> 
+@28 1
+loaded(<thread> 
+@34 1
+recent_claims(<thread> 
+@38 1
+LOG Some(<"thread"> <it>
+
+#6
+@3 1
+thread_enabled(<thread> odd
+@6 2
+others_in_flight(<thread> odd
+latest(<thread> odd
+@9 1
+projection(<thread> odd
+@12 1
+loaded(<thread> odd
+@14 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> odd
+recent_claims(<thread> odd
+recent_claim_count(<thread> odd
+@21 1
+thread_tier(<thread> odd
+@24 2
+thread_enabled(<thread> odd
+latest(<thread> odd
+@28 1
+loaded(<thread> odd
+@34 1
+recent_claims(<thread> odd
+@38 1
+LOG Some(<"thread"> <it>
+
+== the claim refused at attempt_budget, thread_submission_cooldown
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": "thread_submission_cooldown", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_retry "thread_submission_cooldown"
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+
+#1
+@7 3
+@11 23
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@36 2
+g_retry", "last_error": <"thread_submission_cooldown", "next_retry_at": 1790000900.0> "other_recovery_in_flight", "next_retry_at": 1790000060.0
+"thread") waiting_retry <"thread_submission_cooldown"> "other_recovery_in_flight"
+
+#2
+@0 20
+raised TypeError
+@21 2
+@25 13
+
+== the claim refused at attempt_budget, capacity_window
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+row.last_error: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty word
+
+#1
+@7 3
+@11 22
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@35 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#2
+@0 20
+raised TypeError
+@21 2
+@25 11
+
+#3
+@36 0
+LOG Some("thread") waiting_retry null
+
+#4
+@35 1
+g_retry", "last_error": <null> <it>
+
+== the claim refused at no_progress_budget, no_progress
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    entered_before(KEY,no_progress_exhausted)
+    clock
+    UPDATE(KEY,{"state": "no_progress_exhausted", "last_error": "no_progress", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") no_progress_exhausted "no_progress"
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "no_progress_exhausted", "reason": "no_progress"})
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.budget_resets: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@7 3
+@11 22
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@34 1
+@36 3
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#2
+@0 20
+raised TypeError
+@21 2
+@25 14
+
+== the claim refused at schedule, waiting_reset
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+
+row.reset_at: = missing null false 0 -0.0 empty list map | #1 true 7 -2 1.5 nan | #2 later | #3 inf huge | #4 word surrogate listed
+
+#1
+@33 0
+clock
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000030.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#2
+@4 16
+usage_check_asked(KEY)
+@21 8
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@30 1
+@32 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#3
+@4 16
+usage_check_asked(KEY)
+@21 8
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@30 1
+@32 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#4
+@0 20
+raised TypeError
+@21 2
+@25 8
+
+== the claim refused at submission_safe, other_recovery_in_flight
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+    LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+
+#1
+@7 3
+@11 22
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+
+#2
+@0 20
+raised TypeError
+@21 2
+@25 12
+
+== the claim refused at submission_safe, held
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    usage()
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 list listed map
+row.last_error: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty word
+
+#1
+@7 3
+@11 22
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@35 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#2
+@0 20
+raised TypeError
+@21 2
+@25 11
+
+#3
+@36 0
+LOG Some("thread") waiting_retry null
+
+#4
+@35 1
+g_retry", "last_error": <null> <it>

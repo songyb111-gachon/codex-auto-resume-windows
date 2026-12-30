@@ -7,7 +7,7 @@
 //! does. A date that is no day of the calendar (`datetime_date(year, month, day)`, so year 0 too) is the ValueError.
 //! `calendar.timegm` adds the seconds as they are (60 and 61 included).
 
-use car_machine::pytext::decimal_value;
+use car_machine::chars::decimal_value;
 
 /// One part of a form.
 #[derive(Clone, Copy)]

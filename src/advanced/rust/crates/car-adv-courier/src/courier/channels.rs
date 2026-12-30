@@ -21,10 +21,11 @@ pub mod smtp;
 pub use pairing::{pair, readable};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::lax::FaultKind;
 use car_machine::localclock::LocalClock;
 
 use crate::courier::address::{self, Shape};
-use crate::courier::http::{self, Failure, Opener};
+use crate::courier::http::{self, Cause, Failure, Opener};
 use crate::courier::keep::{self, BAD_CODES, CAPABILITY, PAIR_SECONDS};
 use crate::courier::main::{EXIT_DONE, EXIT_NOT_PAIRED, EXIT_REFUSED, Runtime, exit_test};
 use crate::courier::outbox;
@@ -61,7 +62,7 @@ pub struct Seams<'a> {
 }
 
 fn undecodable(_: crate::statement::Undecodable) -> Failure {
-    Failure::raised("UnicodeDecodeError")
+    FaultKind::Decoding.into()
 }
 
 fn as_text(value: &Value) -> Option<String> {
@@ -103,10 +104,10 @@ pub fn lines(
         // time.localtime: NaN is a ValueError, an infinity an OverflowError, before the C runtime is asked.
         let seconds = number(at);
         if seconds.is_nan() {
-            return Err(Failure::raised("ValueError"));
+            return Err(FaultKind::InvalidValue.into());
         }
         if seconds.is_infinite() {
-            return Err(Failure::raised("OverflowError"));
+            return Err(FaultKind::NumberOverflow.into());
         }
         let tm = words.local.localtime(number(at)).map_err(Failure::raised)?;
         detail.push(format!("{:02}:{:02}", tm.hour, tm.min));
@@ -132,8 +133,8 @@ pub fn lines(
 fn py_int(value: &Value) -> Result<Value, Failure> {
     match value {
         Value::Int(_) => Ok(value.clone()),
-        Value::Float(x) if x.is_nan() => Err(Failure::raised("ValueError")),
-        Value::Float(x) if x.is_infinite() => Err(Failure::raised("OverflowError")),
+        Value::Float(x) if x.is_nan() => Err(FaultKind::InvalidValue.into()),
+        Value::Float(x) if x.is_infinite() => Err(FaultKind::NumberOverflow.into()),
         Value::Float(x) => {
             let whole = x.trunc();
             if whole.abs() < 9.0e18 {
@@ -141,10 +142,10 @@ fn py_int(value: &Value) -> Result<Value, Failure> {
             } else {
                 car_machine::json::Int::parse(&format!("{whole:.0}"))
                     .map(Value::Int)
-                    .ok_or_else(|| Failure::raised("OverflowError"))
+                    .ok_or_else(|| FaultKind::NumberOverflow.into())
             }
         }
-        _ => Err(Failure::raised("TypeError")),
+        _ => Err(FaultKind::WrongKind.into()),
     }
 }
 
@@ -181,11 +182,11 @@ pub fn webhook_body(
 fn dumps(value: &Value, options: &Options) -> Result<Vec<u8>, Failure> {
     to_string(value, options)
         .map(String::into_bytes)
-        .map_err(|_| Failure::raised("UnicodeEncodeError"))
+        .map_err(|_| FaultKind::Encoding.into())
 }
 
 fn saved_text(secrets: &Secrets<'_>, name: &str) -> Result<Option<String>, Failure> {
-    keep::read(secrets, name).map_err(|_| Failure::raised("SecretError"))
+    keep::read(secrets, name).map_err(|_| Cause::Secret.into())
 }
 
 /// The webhook's address and the token that belongs to it. The Dashboard may save another pair between the two reads
@@ -214,9 +215,9 @@ pub fn send(
 ) -> Result<&'static str, Failure> {
     let get = |key: &str| row.get(key).cloned().unwrap_or(Value::Null);
     let Some(event_value) = row.get("event") else {
-        return Err(Failure::raised("KeyError"));
+        return Err(FaultKind::MissingField.into());
     };
-    let event = car_machine::pytext::py_str(event_value);
+    let event = car_machine::scalar::scalar_text(event_value);
     let (category, task, at) = (get("category"), get("alias"), get("at"));
     let text = lines(&event, &category, &task, &at, &seams.words)?.join("\n");
     match channel {
@@ -262,7 +263,7 @@ pub fn send(
             address::checked_token(&Value::from(chat.as_str()), Shape::TelegramChat)?;
             let chat_id = car_machine::json::Int::parse(&chat)
                 .map(Value::Int)
-                .ok_or_else(|| Failure::raised("ValueError"))?;
+                .ok_or(FaultKind::InvalidValue)?;
             let mut body = Map::new();
             body.insert(Str::from("chat_id"), chat_id);
             body.insert(Str::from("text"), Value::from(text.as_str()));
@@ -278,15 +279,12 @@ pub fn send(
         }
         "email" => {
             let blob = saved_text(secrets, "smtp")?.ok_or(Failure::NotSaved)?;
-            let loaded = match crate::courier::feed::loads_bytes(blob.as_bytes()) {
-                Ok(Some(value)) => value,
-                Ok(None) => return Err(Failure::Refused("smtp")),
-                Err(()) => return Err(Failure::raised("RecursionError")),
-            };
+            let loaded = crate::courier::feed::loads_bytes(blob.as_bytes())?
+                .ok_or(Failure::Refused("smtp"))?;
             let settings = address::checked_smtp(&loaded).map_err(|_| Failure::Refused("smtp"))?;
             mail(&settings, &event, &text, (seams.smtp)().as_ref())
         }
-        _ => Err(Failure::raised("ValueError")),
+        _ => Err(FaultKind::InvalidValue.into()),
     }
 }
 
@@ -302,7 +300,7 @@ pub fn mail(
     let field = |key: &str| match settings {
         Value::Object(map) => map
             .get(key)
-            .map(car_machine::pytext::py_str)
+            .map(car_machine::scalar::scalar_text)
             .unwrap_or_default(),
         _ => String::new(),
     };
@@ -347,7 +345,7 @@ pub fn mail(
         )),
         Err(smtp::Error::Recipients) => Err(Failure::failed("4xx", None)),
         Err(smtp::Error::Tls) => Err(Failure::failed("tls", None)),
-        Err(smtp::Error::Value) => Err(Failure::raised("Error")),
+        Err(smtp::Error::Value) => Err(Cause::Mail.into()),
         Err(smtp::Error::Smtp | smtp::Error::Os) => Err(Failure::failed("timeout", None)),
     }
 }
@@ -372,7 +370,7 @@ pub fn test(runtime: &dyn Runtime, channel: &str, secrets: &Secrets<'_>, seams: 
     exit_test(word).unwrap_or(EXIT_REFUSED)
 }
 
-/// What `drain` and `pair` raise beyond their own answers: the state's error or an exception out of a send.
+/// What ends `drain` and `pair` beyond their own answers: the state's error, or a send's cause.
 #[derive(Debug)]
 pub enum Raised {
     State(crate::state::Error),
@@ -382,6 +380,12 @@ pub enum Raised {
 impl From<crate::state::Error> for Raised {
     fn from(error: crate::state::Error) -> Raised {
         Raised::State(error)
+    }
+}
+
+impl From<Failure> for Raised {
+    fn from(failure: Failure) -> Raised {
+        Raised::Send(failure)
     }
 }
 
@@ -423,7 +427,7 @@ pub fn drain_while(
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     let turned_on = || {
@@ -441,14 +445,14 @@ pub fn drain_while(
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     for channel in outbox::spent(state, now)? {
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     // turned off and on again counts as off: what waited then is dropped by the next pass (`outbox::stale`)
@@ -465,7 +469,7 @@ pub fn drain_while(
         if !on() || !go_on() || already + sent >= outbox::HOURLY {
             break;
         }
-        let channel = car_machine::pytext::py_str(sql::get(&row, "channel"));
+        let channel = car_machine::scalar::scalar_text(sql::get(&row, "channel"));
         let item = sql::get(&row, "item_id").clone();
         let options = state.options(&string(CAPABILITY))?;
         if !sql::py_eq(sql::get(&options, &channel), &int(ON)) {
@@ -512,10 +516,10 @@ pub fn drain_while(
                 continue;
             }
             Err(other) => {
-                if other == Failure::raised("SecretError") {
+                if other == Failure::from(Cause::Secret) {
                     outbox::untried(state, &item, sql::get(&row, "tries"))?;
                 }
-                return Err(Raised::Send(other));
+                return Err(other.into());
             }
         }
         outbox::tried(state, &item, tries, true, at)?;

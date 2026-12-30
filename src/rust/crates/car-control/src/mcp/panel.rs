@@ -126,7 +126,7 @@ fn padded_sizes(text: &str) -> Vec<(String, String)> {
         if name.len() > 4 && name.ends_with("-pad") && rest.starts_with(':') {
             let after = &rest[1..];
             let value_start = after
-                .find(|c: char| !car_machine::pytext::is_space(c))
+                .find(|c: char| !car_machine::chars::is_space(c))
                 .unwrap_or(after.len());
             let value_text = &after[value_start..];
             if let Some(semi) = value_text.find(';') {
@@ -250,7 +250,7 @@ fn key_class(c: char) -> bool {
 
 fn skip_space(text: &str, at: usize) -> usize {
     text[at..]
-        .find(|c: char| !car_machine::pytext::is_space(c))
+        .find(|c: char| !car_machine::chars::is_space(c))
         .map_or(text.len(), |end| at + end)
 }
 
@@ -430,12 +430,12 @@ pub fn font_stack(style: &str) -> String {
     };
     let after = &style[at + "--font:".len()..];
     let start = after
-        .find(|c: char| !car_machine::pytext::is_space(c))
+        .find(|c: char| !car_machine::chars::is_space(c))
         .unwrap_or(after.len());
     let value = &after[start..];
     let value = &value[..value.find(';').unwrap_or(value.len())];
     value
-        .split(car_machine::pytext::is_space)
+        .split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" ")

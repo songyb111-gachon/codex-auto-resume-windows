@@ -1,7 +1,7 @@
 //! Retiring waiting answers under the same lock as the choice that ends them.
 use super::{
-    AdvancedState, Connection, ContinuationReason, KEEP_GOING, RecordState, Result, Value,
-    capability_of, float, py, sql, string,
+    AdvancedState, Connection, ContinuationReason, KEEP_GOING, Kind, RecordState, Result, Value,
+    capability_of, float, py, sql, string, withdraw,
 };
 
 impl AdvancedState {
@@ -74,7 +74,13 @@ pub(super) fn cancel_pending(
         ContinuationReason::TurnedOff.as_str(),
         now,
     )?;
-    Ok(())
+    withdraw(
+        db,
+        Kind::Continuation,
+        "m.capability=? AND (? IS NULL OR m.thread_id=?) AND m.kind IN ('keep_going','after_reset')",
+        &[string(capability), thread.clone(), thread.clone()],
+        ContinuationReason::TurnedOff.as_str(),
+    )
 }
 
 pub(super) fn finish(

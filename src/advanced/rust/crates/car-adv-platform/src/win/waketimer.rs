@@ -8,6 +8,7 @@
 //! The Windows calls are car-platform's `wake` traits (D3): the product hands in `SystemTimer`/`SystemPower`, a test
 //! a stand-in that records the calls. No real timer is set and no power setting read in a test.
 
+use car_machine::lax::FaultKind;
 use car_platform::wake::{
     GUID_ALLOW_RTC_WAKE, GUID_SLEEP_SUBGROUP, Handle, PowerSettings, Raised, TimerKernel,
 };
@@ -54,10 +55,10 @@ pub fn filetime(epoch_seconds: f64) -> Option<i64> {
 pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
     let ticks = (epoch_seconds * 10_000_000.0).round_ties_even();
     if ticks.is_nan() {
-        return Err("ValueError");
+        return Err(FaultKind::InvalidValue.class());
     }
     if ticks.is_infinite() {
-        return Err("OverflowError");
+        return Err(FaultKind::NumberOverflow.class());
     }
     if ticks.abs() < 1e30 {
         // exact in an i128: below 2**100, and an integer-valued double
@@ -200,7 +201,10 @@ impl WakeTimer {
                 }
             }
         };
-        let due = filetime(epoch_seconds).ok_or(Raised)?;
+        // A time no timer can hold is a plain no. No call failed.
+        let Some(due) = filetime(epoch_seconds) else {
+            return Ok(false);
+        };
         self.kernel.set_waitable_timer(handle, due, 0, true)
     }
 

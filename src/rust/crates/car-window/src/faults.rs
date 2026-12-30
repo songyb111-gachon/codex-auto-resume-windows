@@ -149,7 +149,7 @@ fn append(home: &Path, text: &str) {
     if !home.join("logs").is_dir() {
         return;
     }
-    let Some(file) = car_machine::pyfile::log_path(home, "errors.log") else {
+    let Some(file) = car_machine::files::log_path(home, "errors.log") else {
         return;
     };
     let now = SystemTime::now()

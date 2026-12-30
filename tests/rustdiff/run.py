@@ -45,8 +45,8 @@ COLLECT = "CAR_INTENDED_COLLECT"
 # Each family's seconds, as the CI parts measured them (`--refresh-seconds`): what `--part` deals by.
 DURATIONS = ROOT / "tests" / "data" / "rustdiff_durations.json"
 TEST_DEF = re.compile(r"(?m)^\s+def (test\w*)\(")
-# Seconds per test where no family is measured yet: the alpha's whole run, 574 tests in 20,085 s (GROUNDWORK, seat alpha's
-# B.3) - an estimate, replaced by the parts' own figures at the first --refresh-seconds.
+# Seconds per test where no family is measured yet: the alpha's whole run, 574 tests in 20,085 s
+# - an estimate, replaced by the parts' own figures at the first --refresh-seconds.
 UNMEASURED_RATE = 35.0
 
 
@@ -139,7 +139,7 @@ def family_of(test_id: str) -> str:
 # The cases whose subject IS the act a real-world guard refuses, so that with the guard set the Rust side can only differ
 # from the reference (which reads no guard): a program of ours started (car-platform spawn.rs), gh started
 # (the network guard), the live process table read (the process guard). A whole run with every guard set had exactly these
-# red (GROUNDWORK, the alpha's run of 574 tests: SpawnDiff, OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions; green
+# red (the alpha's run of 574 tests: SpawnDiff, OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions; green
 # rerun without the guards), and MwLiveTests starts the measurement helper through WMI. On CI only (GITHUB_ACTIONS=true:
 # a runner that is thrown away after its job) each class runs after the rest with just its own guards taken out of the
 # environment, its class fixtures included, and every guard is back before the next; on a person's PC nothing is lifted

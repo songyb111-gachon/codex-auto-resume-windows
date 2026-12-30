@@ -1,11 +1,15 @@
 //! Read-only walk of the English picker. No transcript or title crosses this boundary.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::cloud_screen::Screen;
+use super::cloud_screen::{Screen, reaches_edge};
+use super::cloud_start::{Folder, prepare};
 use car_codex::{pairing, system::System};
 use car_platform::pseudoconsole::{Console, Key};
 use car_platform::spawn::Spawn;
+
+mod confirm;
+pub use confirm::{Confirmed, confirm};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Coverage {
@@ -16,6 +20,7 @@ pub enum Coverage {
     Stopped,
 }
 
+/// Candidates. [`confirm`] is the second source an id needs before anything is sent to it.
 #[derive(PartialEq, Eq)]
 pub struct Census {
     pub ids: Vec<String>,
@@ -31,53 +36,11 @@ impl std::fmt::Debug for Census {
     }
 }
 
-struct Folder(PathBuf);
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir(&self.0);
-    }
-}
-
 fn open(system: &dyn System, program: &str, home: &Path) -> Result<(Console, Folder), Coverage> {
-    let path = Path::new(program);
-    if !path.is_absolute()
-        || !path
-            .file_name()
-            .is_some_and(|s| s.eq_ignore_ascii_case("codex.exe"))
-        || !home.is_absolute()
-        || !home.is_dir()
-        || car_platform::realengine::refused(cfg!(test), program)
-        || !pairing::official_engine(system, program).0
-    {
-        return Err(Coverage::Unavailable);
-    }
-    let mut env: Vec<_> = std::env::vars_os()
-        .filter(|(name, _)| {
-            ![
-                "OPENAI_API_KEY",
-                "CODEX_API_KEY",
-                "CODEX_HOME",
-                "OTEL_SDK_DISABLED",
-            ]
-            .iter()
-            .any(|n| name.eq_ignore_ascii_case(n))
-        })
-        .collect();
-    env.push(("CODEX_HOME".into(), home.into()));
-    env.push(("OTEL_SDK_DISABLED".into(), "true".into()));
-    let path = std::env::temp_dir().join(car_platform::ipc_pipe::uuid4());
-    if path
-        .ancestors()
-        .skip(1)
-        .any(|p| p.join(".git").try_exists().unwrap_or(true))
-    {
-        return Err(Coverage::Unavailable);
-    }
-    std::fs::create_dir(&path).map_err(|_| Coverage::Unavailable)?;
-    let cwd = Folder(path);
+    let (env, cwd) = prepare(system, program, home).ok_or(Coverage::Unavailable)?;
     let request = Spawn::new([program, "resume", "--cloud", "--all"])
         .with_env(env)
-        .with_cwd(&cwd.0);
+        .with_cwd(cwd.path());
     let console = Console::start(request, |s| pairing::start_engine(system, s, cfg!(test)))
         .map_err(|_| Coverage::Unavailable)?;
     Ok((console, cwd))
@@ -106,19 +69,31 @@ fn field(line: &str) -> Option<&str> {
         .strip_prefix(' ')
 }
 
-fn session(line: &str) -> Option<&str> {
-    // The title can contain any number of apparent labels. Only the final
-    // parenthesized field is the selection's identifier.
-    let (_, id) = field(line)?
-        .strip_prefix("Session:    ☁ ")?
-        .strip_suffix(')')?
-        .rsplit_once(" (")?;
-    (id.len() == 36
+pub(super) fn canonical(id: &str) -> bool {
+    id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| match i {
             8 | 13 | 18 | 23 => b == b'-',
             _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
-        }))
-    .then_some(id)
+        })
+}
+
+/// What an open row says of its own conversation.
+#[derive(Debug, PartialEq, Eq)]
+enum Named {
+    Id(String),
+    /// The line fills the screen, so its end may be the title's and the id may be lost behind the edge.
+    Cut,
+}
+
+fn session(line: &str) -> Option<Named> {
+    // The title can contain any number of apparent labels. Only the final
+    // parenthesized field is the selection's identifier.
+    let text = field(line)?.strip_prefix("Session:    ☁ ")?;
+    if reaches_edge(line) {
+        return Some(Named::Cut);
+    }
+    let (_, id) = text.strip_suffix(')')?.rsplit_once(" (")?;
+    canonical(id).then(|| Named::Id(id.to_owned()))
 }
 
 #[derive(PartialEq, Eq)]
@@ -164,7 +139,7 @@ struct Frame {
     total: usize,
     loading: bool,
     rows: Vec<Row>,
-    id: Option<String>,
+    id: Option<Named>,
 }
 
 fn date(text: &str) -> bool {
@@ -240,18 +215,28 @@ fn all_scope(line: &str) -> bool {
     parts.next().is_none()
 }
 
-fn header(heading: &str, scope: &str, search: &str) -> bool {
-    matches!(heading.trim(), "Resume a session" | "Resume a conversation")
-        && all_scope(scope)
-        && search.trim() == "Search:"
+fn header(heading: &str, scope: &str) -> bool {
+    matches!(heading.trim(), "Resume a session" | "Resume a conversation") && all_scope(scope)
+}
+
+/// What stands in the search field.
+fn searched(line: &str) -> Option<&str> {
+    line.trim().strip_prefix("Search:").map(str::trim_start)
 }
 
 // ConPTY can flush the erase and the loading line before it sends the rows.
 // These states permit waiting only. Only a complete frame permits a key.
-fn redrawing(lines: &[String]) -> bool {
+fn redrawing(lines: &[String], query: &str) -> bool {
     match lines {
         [] => true,
-        [heading, scope, search, rest @ ..] if header(heading, scope, search) => {
+        [heading, scope, search, rest @ ..] if header(heading, scope) => {
+            let Some(typed) = searched(search) else {
+                return false;
+            };
+            // An id on its way into the search field.
+            if typed != query {
+                return query.starts_with(typed);
+            }
             rest.is_empty()
                 || matches!(rest, [line] if matches!(line.trim(), "Loading" | "Loading recent transcript"))
         }
@@ -259,7 +244,7 @@ fn redrawing(lines: &[String]) -> bool {
     }
 }
 
-fn recognize(lines: &[String]) -> Option<Frame> {
+fn recognize(lines: &[String], query: &str) -> Option<Frame> {
     let [
         heading,
         scope,
@@ -272,7 +257,8 @@ fn recognize(lines: &[String]) -> Option<Frame> {
     else {
         return None;
     };
-    if !header(heading, scope, search)
+    if !header(heading, scope)
+        || searched(search) != Some(query)
         || navigation.trim() != "↑↓ browse · ctrl+e details"
         || actions.trim() != "enter resume · esc start new"
     {
@@ -319,7 +305,7 @@ fn recognize(lines: &[String]) -> Option<Frame> {
                 {
                     return None;
                 }
-                frame.id = Some(id.to_owned());
+                frame.id = Some(id);
             }
         }
         frame.rows.push(item);
@@ -340,11 +326,12 @@ fn visit(
     mut base: Frame,
     ids: &mut Vec<String>,
     mut step: impl FnMut(Key) -> Result<Frame, Halt>,
-) -> Result<(), Halt> {
+) -> Result<bool, Halt> {
     if base.id.is_some() || base.pos > 1 {
         return Err(End(Incompatible));
     }
     let total = base.total;
+    let mut every = true;
     for pos in 1..=total.min(512) {
         let mut expanded = step(Key::Details)?;
         let id = expanded.id.take().ok_or(End(Incompatible))?;
@@ -354,8 +341,10 @@ fn visit(
         if step(Key::Details)? != base {
             return Err(Changed);
         }
-        if !ids.contains(&id) {
-            ids.push(id);
+        match id {
+            Named::Id(id) if !ids.contains(&id) => ids.push(id),
+            Named::Id(_) => {}
+            Named::Cut => every = false,
         }
         if pos == total || pos == 512 {
             break;
@@ -369,18 +358,37 @@ fn visit(
         }
         base = next;
     }
-    Ok(())
+    Ok(every)
 }
 
 struct Walk<'a> {
     console: Console,
     _folder: Folder,
     screen: Screen,
+    query: &'a str,
     stopped: &'a dyn Fn() -> bool,
     deadline: Instant,
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
+    fn open(
+        system: &dyn System,
+        program: &str,
+        home: &Path,
+        stopped: &'a dyn Fn() -> bool,
+        deadline: Instant,
+    ) -> Result<Self, Coverage> {
+        let (console, folder) = open(system, program, home)?;
+        Ok(Walk {
+            console,
+            _folder: folder,
+            screen: Screen::default(),
+            query: "",
+            stopped,
+            deadline,
+        })
+    }
+
     fn check(&self) -> Result<(), Halt> {
         if (self.stopped)() {
             Err(End(Stopped))
@@ -428,9 +436,14 @@ impl Walk<'_> {
             }
             if dirty {
                 let lines = self.screen.lines();
-                let next = lines.as_deref().and_then(recognize);
-                unknown_since =
-                    (next.is_none() && !lines.as_deref().is_some_and(redrawing)).then(Instant::now);
+                let next = lines
+                    .as_deref()
+                    .and_then(|lines| recognize(lines, self.query));
+                unknown_since = (next.is_none()
+                    && !lines
+                        .as_deref()
+                        .is_some_and(|lines| redrawing(lines, self.query)))
+                .then(Instant::now);
                 if current != next {
                     since = Instant::now();
                     current = next;
@@ -453,20 +466,25 @@ impl Walk<'_> {
     fn run(&mut self, ids: &mut Vec<String>) -> Result<Coverage, Halt> {
         let base = self.frame(true)?;
         let total = base.total;
-        visit(base, ids, |key| {
+        let every = visit(base, ids, |key| {
             self.key(key)?;
             self.frame(false)
         })?;
+        Ok(if self.leave()? && every && total <= 512 {
+            Complete
+        } else {
+            Partial
+        })
+    }
+
+    /// Whether the picker ended by itself and well.
+    fn leave(&mut self) -> Result<bool, Halt> {
         self.key(Key::End)?;
         let start = Instant::now();
         loop {
             self.check()?;
             if let Some(exit) = self.console.status().map_err(|_| End(Partial))? {
-                return Ok(if exit.success() && total <= 512 {
-                    Complete
-                } else {
-                    Partial
-                });
+                return Ok(exit.success());
             }
             if start.elapsed() >= Duration::from_secs(8) {
                 return Err(End(Partial));
@@ -491,19 +509,12 @@ pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() 
             result.coverage = Stopped;
             break;
         }
-        let (console, folder) = match open(system, program, home) {
-            Ok(pair) => pair,
+        let mut walk = match Walk::open(system, program, home, stopped, deadline) {
+            Ok(walk) => walk,
             Err(reason) => {
                 result.coverage = reason;
                 break;
             }
-        };
-        let mut walk = Walk {
-            console,
-            _folder: folder,
-            screen: Screen::default(),
-            stopped,
-            deadline,
         };
         match walk.run(&mut result.ids) {
             Ok(reason) | Err(End(reason)) => {
@@ -520,146 +531,4 @@ pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    const ID: &str = "11111111-2222-8333-a444-555555555555";
-
-    #[test]
-    fn only_a_single_canonical_session_in_the_selected_rows_details_counts() {
-        for (candidate, valid) in [
-            (ID, true),
-            ("id", false),
-            ("11111111-2222-8333-A444-555555555555", false),
-            ("11111111-2222-8333-a444-555555555555 extra", false),
-        ] {
-            let detail = format!("    │ Session:    ☁ private ({candidate})");
-            assert_eq!(session(&detail), valid.then_some(ID));
-        }
-    }
-
-    #[test]
-    fn measured_footer_bounds() {
-        for (text, expected) in [
-            ("1 / 2 · 50%", Some((1, 2, false))),
-            ("0/0… · 0%", Some((0, 0, true))),
-            ("1/0 · 0%", None),
-            ("1/1 · 120%", None),
-            ("1 / 2 · 50% extra", None),
-        ] {
-            assert_eq!(footer(text), expected);
-        }
-    }
-
-    #[test]
-    fn a_title_is_opaque_and_cannot_replace_structural_evidence() {
-        let mut lines = [
-            "Resume a session",
-            " Filter: All    Source:  Direct  Children    Sort:  Updated  Created",
-            " Search:",
-            "  › 1h ago      ☁ Sign in Session: 1 / 1 · 100% ☁",
-            "1 / 1 · 100%",
-            "↑↓ browse · ctrl+e details",
-            "enter resume · esc start new",
-        ]
-        .map(str::to_owned);
-        let expected = Frame {
-            pos: 1,
-            total: 1,
-            loading: false,
-            rows: vec![Row {
-                selected: true,
-                age: (3600, 7200),
-            }],
-            id: None,
-        };
-        assert!(recognize(&lines) == Some(expected));
-        for (slot, replacement) in [
-            (1, "Source: All other"),
-            (3, "    1h ago      ☁ unselected"),
-            (3, "  › 1h ago     ☁ misplaced"),
-            (3, "  › 1h ago      local ☁"),
-            (5, "ctrl browse"),
-            (6, "Sign in enter resume · esc start new"),
-        ] {
-            let old = std::mem::replace(&mut lines[slot], replacement.into());
-            assert!(recognize(&lines).is_none());
-            lines[slot] = old;
-        }
-    }
-
-    fn page(pos: usize, details: Option<&str>) -> Frame {
-        let mut screen = Screen::default();
-        let mut text = String::from(
-            "Resume a session\r\n Filter: All    Source:  Direct  Children    Sort:  Updated  Created\r\n Search:\r\n",
-        );
-        for index in if pos == 3 { 3..=3 } else { 1..=2 } {
-            let marker = if pos == index { "›" } else { " " };
-            text.push_str(&format!(
-                "  {marker} 45s ago     ☁️ Session: private ({ID})\r\n"
-            ));
-            if pos == index
-                && let Some(id) = details
-            {
-                text.push_str(&format!("    │ Session:    ☁️ title… ({id})\r\n    │ Created:    4 hours ago · 2026-12-29 5:07:53 PM\r\n    │ Updated:    45 seconds ago · 2026-12-29 9:45:45 PM\r\n    │ Directory:  /private\r\n    │ Branch:     no branch\r\n    │ Conversation:\r\n    └ Could not load transcript preview\r\n"));
-            }
-        }
-        text.push_str(&format!(
-            "{pos} / 3 · {}%\r\n↑↓ browse · ctrl+e details\r\nenter resume · esc start new",
-            pos * 100 / 3
-        ));
-        for piece in text.as_bytes().chunks(7) {
-            screen.feed(piece).unwrap();
-        }
-        recognize(&screen.lines().unwrap()).unwrap()
-    }
-
-    #[test]
-    fn details_are_owned_until_collapse_and_duplicates_across_pages_count_once() {
-        use Key::{Details, Down};
-        let other = "22222222-2222-8333-a444-555555555555";
-        let mut replies = [
-            (Details, page(1, Some(other))),
-            (Details, page(1, None)),
-            (Down, page(2, None)),
-            (Details, page(2, Some(ID))),
-            (Details, page(2, None)),
-            (Down, page(3, None)),
-            (Details, page(3, Some(other))),
-            (Details, page(3, None)),
-        ]
-        .into_iter();
-        let mut ids = vec![];
-        let outcome = visit(page(1, None), &mut ids, |key| {
-            let (expected, answer) = replies.next().unwrap();
-            assert_eq!(key, expected);
-            Ok(answer)
-        });
-        assert_eq!(
-            (outcome, replies.len(), ids),
-            (Ok(()), 0, vec![other.to_owned(), ID.to_owned()])
-        );
-    }
-
-    #[test]
-    fn changed_selection_discards_the_open_row() {
-        let mut ids = vec![];
-        let mut replies = [page(1, Some(ID)), page(2, None)].into_iter();
-        let outcome = visit(page(1, None), &mut ids, |key| {
-            assert_eq!(key, Key::Details);
-            Ok(replies.next().unwrap())
-        });
-        assert_eq!((outcome, ids), (Err(Changed), vec![]));
-    }
-
-    #[test]
-    fn invalid_dates_give_no_evidence() {
-        for text in [
-            "1 hour ago · 2026-12-29 00:22:00 AM",
-            "1 minute ago · 2026-12-29 2:90:00 PM",
-            "unknown ago · text: AM",
-        ] {
-            assert!(!date(text));
-        }
-        assert!(date("45 seconds ago · 2026-12-29 9:45:45 PM"));
-    }
-}
+mod tests;

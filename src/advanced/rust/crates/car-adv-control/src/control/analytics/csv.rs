@@ -149,7 +149,7 @@ fn str_of(value: &Value) -> Cow<'_, str> {
     match value {
         Value::Str(text) => text.as_str().unwrap_or_default().into(),
         Value::Int(number) => number.to_string().into(),
-        Value::Float(number) => car_machine::pytext::float_repr(*number).into(),
+        Value::Float(number) => car_machine::scalar::float_text(*number).into(),
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),
         _ => "".into(),

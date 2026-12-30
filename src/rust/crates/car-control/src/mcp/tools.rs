@@ -155,7 +155,7 @@ fn strs(value: Option<&Value>) -> Vec<String> {
             .iter()
             .map(|each| match each {
                 Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-                other => car_machine::pytext::py_str(other),
+                other => car_machine::scalar::scalar_text(other),
             })
             .collect(),
         _ => Vec::new(),
@@ -191,7 +191,7 @@ pub fn own_words(custom: &Map) -> String {
         _ => {
             let prefix = match custom.get("prefix") {
                 Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-                Some(other) => car_machine::pytext::py_str(other),
+                Some(other) => car_machine::scalar::scalar_text(other),
                 None => "None".to_owned(),
             };
             let thousands = strs(custom.get("units")).iter().any(|unit| unit == "k");
