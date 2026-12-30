@@ -243,16 +243,6 @@ fn choice_of<T: car_machine::lax::Decode>(values: &Value, key: keys::SettingKey<
         .encode()
 }
 
-/// `theme_preference(values)`: system, light or dark - never anything else.
-pub fn theme_preference(values: &Value) -> Value {
-    choice_of(values, keys::theme())
-}
-
-/// `design_preference(values)`: soft, classic or plain - never anything else.
-pub fn design_preference(values: &Value) -> Value {
-    choice_of(values, keys::design())
-}
-
 /// `tier_of(values, own)`: the conversation's own tier, or else the default in `values`.
 pub fn tier_of(values: &Value, own: &Value) -> Value {
     if pyval::in_tuple(own, words::TIERS) {

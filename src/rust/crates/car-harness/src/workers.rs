@@ -134,10 +134,8 @@ fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
         ("args", Value::Array(args)),
     ]))?;
     let answer = answer.recv().map_err(|_| "OSError")?;
-    if let Some(Value::Str(raised)) = answer.get("raise") {
-        return Err(crate::proxy::class_word(
-            raised.as_str().unwrap_or("Exception"),
-        ));
+    if let Some(class) = crate::facade::proxy::exception(&answer) {
+        return Err(class);
     }
     if answer.contains_key("panic") {
         panic!("the Python side asked this worker's call to panic: {name}");

@@ -26,6 +26,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::facade::proxy::{
+    boolean, integer, managed, map, maps, number, opt_map, static_word, texts, values,
+};
+use crate::facade::{Args, row};
 use car_engine::seam::{Claimed, Correlate, Withdrawn};
 use car_engine::{Backend, Claim, Engine, Given, LaunchGuard, OnceWords, Options, Register};
 use car_machine::json::{Map, Str, Value, to_string};
@@ -34,33 +38,12 @@ use car_policy::classify::clock::{LocalClock, Tm};
 use car_policy::classify::gates::{Limits, Vector};
 use car_policy::classify::value::{arithmetic, text, truthy};
 use car_policy::plug::Guarded;
-use car_policy::settings::managed::Managed;
 
 use crate::object;
 
 #[path = "proxyplug.rs"]
 mod plug;
 use crate::policy::PlatformOs;
-
-/// A Python exception class as a `'static` word.
-fn class(name: &str) -> &'static str {
-    match name {
-        "OSError" => "OSError",
-        "RuntimeError" => "RuntimeError",
-        "ValueError" => "ValueError",
-        "TypeError" => "TypeError",
-        "KeyError" => "KeyError",
-        "AttributeError" => "AttributeError",
-        "StoreError" => "StoreError",
-        "Exception" => "Exception",
-        other => Box::leak(other.to_owned().into_boxed_str()),
-    }
-}
-
-/// [`class`], for the P12 workers' answers (`workers.rs`).
-pub(crate) fn class_word(name: &str) -> &'static str {
-    class(name)
-}
 
 /// One line on stdout, for a P12 worker's ask (`workers.rs`): under stdout's lock, beside the tick thread's lines.
 pub(crate) fn write_worker_line(value: &Value) -> Py<()> {
@@ -133,8 +116,8 @@ pub fn ask_with(
             write_line(&answered(found))?;
             continue;
         }
-        if let Some(Value::Str(raised)) = answer.get("raise") {
-            return Err(class(raised.as_str().unwrap_or("Exception")));
+        if let Some(class) = crate::facade::proxy::exception(&answer) {
+            return Err(class);
         }
         // A seam that panics (engineproxy's `Panic`): what a panic in S3.3's transport, car-codex or car-policy would
         // be at this call, so a test can hold each boundary D15 asks for.
@@ -221,48 +204,6 @@ fn kwargs(pairs: Vec<(&str, Value)>) -> Value {
         map.insert(name.into(), value);
     }
     Value::Object(map)
-}
-
-fn boolean(found: Py<Value>) -> Py<bool> {
-    found.map(|value| truthy(&value))
-}
-
-fn integer(found: Py<Value>) -> Py<i64> {
-    let value = found?;
-    match &value {
-        Value::Bool(flag) => Ok(i64::from(*flag)),
-        _ => car_engine::py::int_of(&value),
-    }
-}
-
-fn map(found: Py<Value>) -> Py<Map> {
-    found?.into_object().map_err(|_| "TypeError")
-}
-
-fn opt_map(found: Py<Value>) -> Py<Option<Map>> {
-    match found?.into_object() {
-        Ok(map) => Ok(Some(map)),
-        Err(Value::Null) => Ok(None),
-        Err(_) => Err("TypeError"),
-    }
-}
-
-fn maps(found: Py<Value>) -> Py<Vec<Map>> {
-    values(found)?
-        .into_iter()
-        .map(|item| map(Ok(item)))
-        .collect()
-}
-
-fn values(found: Py<Value>) -> Py<Vec<Value>> {
-    found?.into_array().map_err(|_| "TypeError")
-}
-
-fn texts(found: Py<Value>) -> Py<Vec<String>> {
-    Ok(values(found)?
-        .iter()
-        .filter_map(|item| text(item).map(str::to_owned))
-        .collect())
 }
 
 // ------------------------------------------------------------------ the store
@@ -948,10 +889,6 @@ fn result(found: Py<Value>) -> Value {
     }
 }
 
-fn number(value: Option<&Value>) -> f64 {
-    value.and_then(arithmetic).unwrap_or(0.0)
-}
-
 /// The test's `presend_problem(claim)` (engineproxy `engine.presend_problem`, called as dispatch calls it: `forced=True`
 /// only where forced): None to send, (target, reason, delay) to give the claim back, or its raise. An answer that does
 /// not unpack into three is the reference's TypeError/ValueError at `target, why, delay = problem`.
@@ -977,34 +914,6 @@ fn asked_presend_problem(
         Value::Array(_) => Err("ValueError"),
         _ => Err("TypeError"),
     }
-}
-
-/// An administrator's policy keys, as `managed.Managed`'s fields name them.
-pub fn managed(value: &Value) -> Option<Managed> {
-    let Value::Object(fields) = value else {
-        return None;
-    };
-    let flag = |name: &str| fields.get(name).is_some_and(truthy);
-    Some(Managed {
-        disable_auto_resume: flag("disable_auto_resume"),
-        force_observe_only: flag("force_observe_only"),
-        disable_update_check: flag("disable_update_check"),
-        disable_status_file: flag("disable_status_file"),
-        max_recovery_attempts: fields
-            .get("max_recovery_attempts")
-            .and_then(|value| car_engine::py::int_of(value).ok()),
-        quiet_hours: match fields.get("quiet_hours") {
-            Some(Value::Array(items)) => items
-                .iter()
-                .filter_map(|item| match item {
-                    Value::Object(map) => Some(map.clone()),
-                    _ => None,
-                })
-                .collect(),
-            _ => Vec::new(),
-        },
-        disable_power_action: flag("disable_power_action"),
-    })
 }
 
 /// `engine.options` as the Python's dict holds it (the ladder and the categories as lists).
@@ -1255,25 +1164,12 @@ fn state(engine: &Engine) -> Value {
     ])
 }
 
-fn row(args: &[Value], index: usize) -> Map {
-    match args.get(index) {
-        Some(Value::Object(map)) => map.clone(),
-        _ => Map::new(),
-    }
-}
-
-fn word(args: &[Value], index: usize) -> String {
-    args.get(index)
-        .and_then(text)
-        .unwrap_or_default()
-        .to_owned()
-}
-
 fn unit(found: Py<()>) -> Value {
     result(found.map(|()| Value::Null))
 }
 
 fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
+    let a = Args(args);
     match method {
         "tick" => unit(engine.tick()),
         "watch" => unit(engine.watch()),
@@ -1281,12 +1177,11 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "observe_all" => unit(engine.observe_all()),
         "observe_projections" => unit(engine.observe_projections()),
         "collect" => unit(engine.collect()),
-        "attempt" => unit(engine.attempt(&row(args, 0))),
-        "observe" => unit(engine.observe(&row(args, 0))),
+        "attempt" => unit(engine.attempt(&row(a.get(0)))),
+        "observe" => unit(engine.observe(&row(a.get(0)))),
         "apply_policy" => {
-            let values = args.first().cloned().unwrap_or(Value::Null);
-            let held = args.get(1).and_then(managed);
-            engine.apply_policy(&values, held);
+            let held = a.optional(1).and_then(managed);
+            engine.apply_policy(a.get(0), held);
             result(Ok(Value::Null))
         }
         "after_sleep" => {
@@ -1294,27 +1189,21 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             let now = engine.now();
             result(
                 engine
-                    .after_sleep(number(args.first()), number(args.get(1)), now)
+                    .after_sleep(number(a.optional(0)), number(a.optional(1)), now)
                     .map(Value::from),
             )
         }
         "activity" => {
-            let threads: Vec<String> = match args.first() {
-                Some(Value::Array(items)) => items
-                    .iter()
-                    .filter_map(|item| text(item).map(str::to_owned))
-                    .collect(),
-                _ => Vec::new(),
-            };
+            let threads = a.strings(0);
             result(Ok(Value::Object(engine.activity(&threads))))
         }
         // Seat corefix: `usage()` (engine/freshness.py), which test_rescan_usage reads through the engine itself.
         "usage" => result(engine.usage()),
         // Seat corefix: `waiting_state(row)` (engine/detect.py) and `compaction(row, turn)` (engine/compaction.py),
         // which test_single_rules and test_compaction_core ask of the engine itself.
-        "waiting_state" => result(engine.waiting_state(&row(args, 0)).map(Value::from)),
+        "waiting_state" => result(engine.waiting_state(&row(a.get(0))).map(Value::from)),
         "compaction" => result(Ok(Value::Bool(
-            engine.compaction(&row(args, 0), &row(args, 1)),
+            engine.compaction(&row(a.get(0)), &row(a.get(1))),
         ))),
         "last_usage" => result(Ok(engine
             .last_usage()
@@ -1325,18 +1214,16 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         // which test_plug_points and test_plug_points_2 ask of the engine itself, and `_usage_cache = (at, reading)`.
         "owner" => result(
             engine
-                .owner(&word(args, 0), &word(args, 1))
+                .owner(a.word(0), a.word(1))
                 .map(|found| opt_s(found.as_deref())),
         ),
         "sighted" => {
-            engine.sighted(&word(args, 0));
+            engine.sighted(a.word(0));
             result(Ok(Value::Null))
         }
         "set_usage_cache" => {
-            let cached = match args.first() {
-                Some(Value::Array(pair)) if pair.len() == 2 => {
-                    Some((number(pair.first()), pair[1].clone()))
-                }
+            let cached = match a.list(0) {
+                Some(pair) if pair.len() == 2 => Some((number(pair.first()), pair[1].clone())),
                 _ => None,
             };
             engine.set_usage_cache(cached);
@@ -1345,74 +1232,61 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
         "chain_categories" => result(
             engine
-                .chain_categories(&row(args, 0))
+                .chain_categories(&row(a.get(0)))
                 .map(|found| found.map_or(Value::Null, |kinds| strings(&kinds))),
         ),
         "limits" => result(Ok(Value::Object(engine.limits()))),
         "capacity_limits" => result(Ok(Value::Object(engine.capacity_limits()))),
-        "recovers" => result(Ok(Value::Bool(engine.recovers(&word(args, 0))))),
+        "recovers" => result(Ok(Value::Bool(engine.recovers(a.word(0))))),
         "presend_problem" => {
-            let claim = match args.first() {
-                Some(Value::Object(map)) => Some(map.clone()),
-                _ => None,
-            };
-            let forced = args.get(1).is_some_and(truthy);
-            result(engine.presend_problem(claim.as_ref(), forced).map(|found| {
+            let claim = a.object(0);
+            let forced = a.optional(1).is_some_and(truthy);
+            result(engine.presend_problem(claim, forced).map(|found| {
                 found.map_or(Value::Null, |(target, why, delay)| {
                     Value::Array(vec![s(&target), s(&why), whole(delay)])
                 })
             }))
         }
-        "detection_since" => result(engine.detection_since(&row(args, 0)).map(Value::Float)),
-        "not_taken_up" => result(engine.not_taken_up(&row(args, 0)).map(|found| {
+        "detection_since" => result(engine.detection_since(&row(a.get(0))).map(Value::Float)),
+        "not_taken_up" => result(engine.not_taken_up(&row(a.get(0))).map(|found| {
             found.map_or(Value::Null, |(reason, kind)| {
                 Value::Array(vec![s(&reason), kind])
             })
         })),
-        "valid_interruption" => result(engine.valid_interruption(&row(args, 0)).map(Value::Bool)),
-        "proof" => result(Ok(s(&engine.proof(&row(args, 0))))),
+        "valid_interruption" => result(engine.valid_interruption(&row(a.get(0))).map(Value::Bool)),
+        "proof" => result(Ok(s(&engine.proof(&row(a.get(0)))))),
         "persons_turns" => {
-            let turns: Vec<Map> = match args.get(1) {
-                Some(Value::Array(items)) => items
-                    .iter()
-                    .filter_map(|item| match item {
-                        Value::Object(map) => Some(map.clone()),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            let found = engine.persons_turns(&word(args, 0), turns);
+            let turns = a.rows(1);
+            let found = engine.persons_turns(a.word(0), turns);
             result(Ok(Value::Array(
                 found.into_iter().map(Value::Object).collect(),
             )))
         }
         "foreign" => result(Ok(Value::Bool(
-            engine.foreign(&row(args, 0), &row(args, 1)),
+            engine.foreign(&row(a.get(0)), &row(a.get(1))),
         ))),
         "fresh_throughout" => result(Ok(Value::Bool(
-            engine.fresh_throughout(&word(args, 0), number(args.get(1))),
+            engine.fresh_throughout(a.word(0), number(a.optional(1))),
         ))),
-        "tier" => result(engine.tier(&word(args, 0))),
-        "allowed" => result(engine.allowed(&row(args, 0)).map(Value::Bool)),
-        "observing" => result(Ok(Value::Bool(engine.observing(&row(args, 0))))),
-        "quiet_until" => result(engine.quiet_until(number(args.first())).map(opt_f)),
+        "tier" => result(engine.tier(a.word(0))),
+        "allowed" => result(engine.allowed(&row(a.get(0))).map(Value::Bool)),
+        "observing" => result(Ok(Value::Bool(engine.observing(&row(a.get(0)))))),
+        "quiet_until" => result(engine.quiet_until(number(a.optional(0))).map(opt_f)),
         // seat proxy5h: what holds P8's errand beyond the store's guard (engineproxy `errand_held`)
         "errand_held" => result(engine.errand_held().map(Value::Bool)),
         "delay_for" => result(Ok(engine.delay_for(
-            args.first()
+            a.optional(0)
                 .and_then(|value| car_engine::py::int_of(value).ok())
                 .unwrap_or(0),
         ))),
-        "first_delay" => result(Ok(engine.first_delay(&word(args, 0)))),
+        "first_delay" => result(Ok(engine.first_delay(a.word(0)))),
         "caps" => {
-            let relaxed = args.first().and_then(text).map(str::to_owned);
-            let (a, b) = engine.caps(relaxed.as_deref());
+            let (a, b) = engine.caps(a.optional(0).and_then(text));
             result(Ok(Value::Array(vec![whole(a), whole(b)])))
         }
         "record_problem" => result(
             engine
-                .record_problem_own(&row(args, 0), args.get(1).unwrap_or(&Value::Null))
+                .record_problem_own(&row(a.get(0)), a.get(1))
                 .map(record_problem_value),
         ),
         "clear_usage_cache" => {
@@ -1535,8 +1409,8 @@ fn asked_record_problem(
             let movement = text(&parts[0])
                 .and_then(car_policy::plug::RecordMove::parse)
                 .ok_or("TypeError")?;
-            let gate = class(text(&parts[1]).ok_or("TypeError")?);
-            let reason = class(text(&parts[2]).ok_or("TypeError")?);
+            let gate = static_word(text(&parts[1]).ok_or("TypeError")?);
+            let reason = static_word(text(&parts[2]).ok_or("TypeError")?);
             Ok(Some((movement, gate, reason)))
         }
         _ => Err("TypeError"),

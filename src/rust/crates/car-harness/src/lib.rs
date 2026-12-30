@@ -22,6 +22,7 @@ pub mod coreproxy_words;
 pub mod covhost;
 pub mod defaults;
 pub mod engine;
+mod facade;
 pub mod judge;
 pub mod leaves;
 pub mod links;

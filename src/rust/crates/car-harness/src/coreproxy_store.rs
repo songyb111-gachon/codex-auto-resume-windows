@@ -40,6 +40,7 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
 use car_store::{LegacyStore, Options, Store};
 
+use crate::facade::store::Call;
 use crate::store::raised;
 
 /// The mutation switch's variable.
@@ -126,7 +127,7 @@ fn open(request: &Map) -> Value {
 /// `claim_ledger` is asked back ([`LedgerAsk`]); a plug with the base hook's (DEFER) sends none, and its claim's ledger
 /// defers as car-store's does with no ledger.
 fn claim(store: &Store, method: &str, request: &Map) -> Value {
-    let call = crate::store::Call::of(request);
+    let call = Call::of(request);
     let found = (|| -> Result<Value, car_store::Error> {
         let key = call.text(0, "interruption_id")?;
         let now = call.number(1, "now")?;
@@ -166,52 +167,13 @@ fn call(request: &Map) -> Value {
     }
 }
 
-/// An argument by position, else by keyword.
-fn argument(request: &Map, index: usize, name: &str) -> Value {
-    let positional = match request.get("args") {
-        Some(Value::Array(args)) => args.get(index).cloned(),
-        _ => None,
-    };
-    positional
-        .or_else(|| match request.get("kwargs") {
-            Some(Value::Object(kwargs)) => kwargs.get(name).cloned(),
-            _ => None,
-        })
-        .unwrap_or(Value::Null)
-}
-
-fn number(value: &Value, name: &str) -> Result<f64, car_store::Error> {
-    match value {
-        Value::Int(_) | Value::Float(_) => {
-            car_store::value::number(value).ok_or_else(|| type_error(name))
-        }
-        _ => Err(type_error(name)),
-    }
-}
-
-fn type_error(name: &str) -> car_store::Error {
-    car_store::Error::typed(FaultKind::WrongKind, format!("{name} must be a number"))
-}
-
-fn record_of(value: Value) -> Result<Map, car_store::Error> {
-    match value.into_object() {
-        Ok(record) => Ok(record),
-        _ => Err(car_store::Error::typed(
-            FaultKind::WrongKind,
-            "record must be a dict",
-        )),
-    }
-}
-
 /// `reserve_record(record, now, *, ledger=None, quiet_until=None)` (P2's own records, plugclaims.rs).
 fn reserve_record(store: &Store, request: &Map) -> Value {
     let found = (|| -> Result<Value, car_store::Error> {
-        let record = record_of(argument(request, 0, "record"))?;
-        let now = number(&argument(request, 1, "now"), "now")?;
-        let quiet_until = match argument(request, usize::MAX, "quiet_until") {
-            Value::Null => None,
-            other => Some(number(&other, "quiet_until")?),
-        };
+        let call = Call::of(request);
+        let record = call.row(0, "record")?;
+        let now = call.guard_number(1, "now")?;
+        let quiet_until = call.optional_number(usize::MAX, "quiet_until")?;
         let ledger = ledger_of(request);
         Ok(crate::store::claimed(store.reserve_record(
             &record,
@@ -282,7 +244,7 @@ fn legacy_call(request: &Map) -> Value {
         .unwrap_or_default();
     let found = LEGACY.with(|legacy| {
         legacy.borrow().get(&session_of(request)).map(|store| {
-            crate::store::operate_legacy(store, method, &crate::store::Call::of(request))
+            crate::store::operate_legacy(store, method, &Call::of(request))
                 .unwrap_or_else(|error| raised(&error))
         })
     });
@@ -544,12 +506,14 @@ pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
             resume_unwind(Box::new(Rollback));
         }
     };
+    let call = Call::of(request);
     let outcome = catch_unwind(AssertUnwindSafe(|| match kind {
         "submission" => {
-            let key = car_store::value::text(&argument(request, 0, "interruption_id"))
-                .unwrap_or_default()
-                .to_owned();
-            store.submission_guard(&key, body)
+            let key = call
+                .get(0, "interruption_id")
+                .and_then(car_store::value::text)
+                .unwrap_or_default();
+            store.submission_guard(key, body)
         }
         "errand" => {
             if flag(request, "held", false) {
@@ -564,8 +528,8 @@ pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
             }
         }
         "record" => {
-            let record = record_of(argument(request, 0, "record"));
-            let now = number(&argument(request, 2, "now"), "now");
+            let record = call.row(0, "record");
+            let now = call.guard_number(2, "now");
             match (record, now) {
                 (Ok(record), Ok(now)) => {
                     store.record_guard(&record, &ledger_of(request), now, body)
