@@ -30,7 +30,7 @@ from rustdiff import core, reference
 ROOT = core.ROOT
 GOLDEN = ROOT / "tests" / "golden" / "bridge"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# What each diff saw, for run.py to print and README.md to record.
+# What each diff saw, for run.py to print.
 RECORD: list[str] = []
 
 

@@ -43,7 +43,7 @@
     "LICENSE": "The authoritative licence text. A translation would be a second licence.",
     "skills/codex-auto-resume/SKILL.md": "Instructions Codex reads to operate the plugin, not prose a person reads. Translating it would make the two branches behave differently, which is exactly what generating ko from main exists to prevent.",
     ".github/GENERATED-BRANCH.md": "Written by the generator, for maintainers, and only exists on ko.",
-    "tests/rustdiff/README.md": "The Rust port's differential harness: its commands and recorded runs, read by the developers who port the core beside the test code it describes; nothing a user reads, and never on main before the port is.",
+    "tests/rustdiff/README.md": "The manual of the differential harness, read by developers beside the test code it describes; nothing a user reads.",
     "tests/measure/README.md": "How the developers time two installed versions side by side, read beside the script it describes; nothing a user reads."
   },
   "_reviewed_comment": [
