@@ -10,7 +10,7 @@ use crate::Calls;
 /// Every call in order, the one at `fails` not answered.
 struct Script {
     fails: Option<&'static str>,
-    calls: Arc<Mutex<Vec<&'static str>>>,
+    calls: Calls,
 }
 
 impl Script {
