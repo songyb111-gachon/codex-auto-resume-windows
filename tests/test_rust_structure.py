@@ -721,7 +721,7 @@ POWERSHELL_BUILDER = "car-platform pwsh.rs argv"
 POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
 POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
 POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
-PWSH_RUN_CALLS = {"car-adv capabilities/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
+PWSH_RUN_CALLS: set[str] = set()  # none since v0.6.31: what they started is started through WMI itself
 
 
 def f6_findings(tree: Tree) -> list[str]:

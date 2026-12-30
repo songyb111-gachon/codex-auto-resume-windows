@@ -305,13 +305,13 @@ impl AfterWork {
                 Ok(())
             }
             decision::WAIT => self.wait(armed.as_ref(), found.word, false, &look),
-            decision::END => {
+            verdict => {
                 let armed = armed.ok_or_else(|| py("TypeError"))?;
-                self.end(&armed, found.word.unwrap_or_default(), now, &look)
-            }
-            _ => {
-                let armed = armed.ok_or_else(|| py("TypeError"))?;
-                self.go(&armed, &rows, now, tasks.flatten(), &mut look)
+                if verdict == decision::END {
+                    self.end(&armed, found.word.unwrap_or_default(), now, &look)
+                } else {
+                    self.go(&armed, &rows, now, tasks.flatten(), &mut look)
+                }
             }
         }
     }
