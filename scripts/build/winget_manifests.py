@@ -6,7 +6,20 @@
 For each edition this writes the community repository's multi-file manifest - version, installer, the
 en-US default locale and a ko-KR locale - under <out>/manifests/s/<publisher>/<package>/<version>/, the
 folder layout the repository asks for. Nothing is downloaded and nothing is sent anywhere; submitting the
-files is a public pull request the maintainer makes (docs/WINGET.md).
+files is a public pull request the maintainer makes.
+
+To run it, after a final release whose archives are pinned in scripts/release.json:
+
+1. Download the two `*-Setup-vX.Y.Z.exe.sha256` files into an empty folder (the programs are not needed):
+   `gh release download vX.Y.Z --pattern "*Setup*.sha256" --dir <folder>`, then run the first line above with
+   `--from-dir <folder>`. It writes under build/dist/winget/ unless --out names another place.
+2. Check each package's folder with `winget validate --manifest <folder>`. To try an installation from it
+   (`winget settings --enable LocalManifestFiles`, then `winget install --manifest <folder>`), use Windows Sandbox or
+   a virtual machine: it runs the real Setup program.
+3. In a fork of microsoft/winget-pkgs, copy the package's manifests/s/... folder in and open one pull request per
+   package and version (`wingetcreate submit <folder>` does the same). The Setup programs are unsigned
+   (docs/VERIFY.md, "Code signing"), so an antivirus or reputation check there may need an answer: point to the
+   build provenance attestation.
 
 What goes in comes from scripts/release.json and .codex-plugin/plugin.json: the download address, the
 file names and the names people see. The installer a package points at is the edition's one-file Setup

@@ -5482,7 +5482,8 @@ capability off), and *Install another version...* says so before it installs one
   closes an open Dashboard first and removes nothing while anything still holds the program's files, saying what;
   a failed uninstall stays listed, a finished one takes its entry with it, and installing an older version leaves no
   entry naming a version that is not installed.
-  The winget manifests of both editions are made from a release's pinned archives ([WINGET.md](WINGET.md)).
+  The winget manifests of both editions are made from a release's pinned archives
+  ([WINGET.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/v0.6.30/docs/WINGET.md)).
 - **An update shows itself** (new since beta.4) - from this version's own *Check for updates* on, and the setup
   program run by hand; the
   update to v0.6.16 from an earlier version runs as that version always did. Before it installs, a notes page says
