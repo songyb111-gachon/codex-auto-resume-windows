@@ -91,7 +91,9 @@ pub enum Failure<'a> {
     InvalidLocation,
     MissingCore(Stage),
     MissingWatcher(Location<'a>, Name<'a>, Stage),
-    Unresolved { removal: bool },
+    Unresolved {
+        removal: bool,
+    },
     /// The folder, and what in it an installation would have taken.
     Unclaimed(Location<'a>, &'a [String]),
     Second(Location<'a>),
@@ -107,7 +109,9 @@ pub enum Failure<'a> {
     Market,
     StateHeld,
     StateChanged(Location<'a>),
-    ProgramsHeld { runtime_kept: bool },
+    ProgramsHeld {
+        runtime_kept: bool,
+    },
     Entry,
     Leftover(Location<'a>),
     CopyFirst,
@@ -117,7 +121,10 @@ pub enum Failure<'a> {
     SetupReplaced,
     Setup,
     Restart,
-    LostCore { restoring: bool, upgrade: bool },
+    LostCore {
+        restoring: bool,
+        upgrade: bool,
+    },
     Rollback(Rollback),
     Problems,
     Conversion,

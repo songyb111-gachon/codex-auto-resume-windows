@@ -83,7 +83,10 @@ fn what_stays_is_named_and_a_link_is_never_followed() {
     names(&left, &mut |m| said.push(m.line().text));
     assert_eq!(left.len(), 2, "{left:?}");
     for path in [&link, &tmp.path(busy)] {
-        assert!(said.contains(&format!("       {}", path.display())), "{said:?}");
+        assert!(
+            said.contains(&format!("       {}", path.display())),
+            "{said:?}"
+        );
     }
     assert!(said.last().unwrap().contains("a link is not followed"));
     assert_eq!(fs::read(target.path("advanced.sqlite")).unwrap(), b"theirs");

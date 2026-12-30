@@ -243,10 +243,7 @@ pub fn not_ours(home: &dyn Home) -> Answer<Vec<String>> {
 /// The name saved accounts wait under from their approval until they are deleted.
 pub(crate) fn staged_accounts(name: &str) -> bool {
     name.strip_prefix(".accounts-").is_some_and(|id| {
-        id.len() == 32
-            && id
-                .bytes()
-                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     })
 }
 

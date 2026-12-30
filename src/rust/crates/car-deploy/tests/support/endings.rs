@@ -322,7 +322,11 @@ fn a_file_lost_after_setup_is_mended_by_the_next_run() {
             assert!(!path.exists(), "{name} {action}");
             let mut case = again();
             let answer = case.run_install(&s, ARGS, false);
-            assert!(answer.is_ok(), "{name} {action} {answer:?} {:?}", case.lines);
+            assert!(
+                answer.is_ok(),
+                "{name} {action} {answer:?} {:?}",
+                case.lines
+            );
             // What the cut run had not started is started now.
             assert_eq!(case.running == 0, !finished, "{name} {action}");
             consistent(&s, false, false);
@@ -338,9 +342,15 @@ fn kept_new(s: &Scratch, case: &Case) {
         assert!(!mapped(s, "home", name).exists(), "{name}");
     }
     assert_eq!(fs::read(mapped(s, "home", MANIFEST)).unwrap(), NEW);
-    assert_eq!(fs::read(mapped(s, "home", REQUIRED[0])).unwrap(), b"content");
+    assert_eq!(
+        fs::read(mapped(s, "home", REQUIRED[0])).unwrap(),
+        b"content"
+    );
     assert!(!s.path(r"home\app.old-20260101121314").exists());
-    assert!(!s.path(r"home\CodexAutoResumeSettings.exe.migrating").exists());
+    assert!(
+        !s.path(r"home\CodexAutoResumeSettings.exe.migrating")
+            .exists()
+    );
     assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
     assert!(s.path(r"home\accounts\scratch").exists());
     let mut case = again();

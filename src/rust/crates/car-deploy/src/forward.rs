@@ -280,7 +280,10 @@ fn retained_name(dir: &str, name: &str) -> bool {
     records::PUBLICATIONS
         .iter()
         .any(|n| relative == Path::new(n))
-        || matches!(original, "app" | "runtime" | "accounts" | "advanced.migrating")
+        || matches!(
+            original,
+            "app" | "runtime" | "accounts" | "advanced.migrating"
+        )
         || original.starts_with(".restoring-")
         || original == records::TAG.replace('\\', "-")
         || records::backup::Aside::parse(original).is_some()
