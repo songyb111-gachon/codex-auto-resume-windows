@@ -414,6 +414,11 @@ impl Router {
             return None;
         }
         match event {
+            Event::Focus(true) => {
+                if let Some(id) = self.focus {
+                    self.focus(s, clock, id, By::Keyboard);
+                }
+            }
             Event::Key(k) => return self.key(s, clock, k, current),
             Event::Caption(button, look) => {
                 let id = s.captions[COMMANDS.iter().position(|&b| b == button)?];
@@ -534,6 +539,24 @@ fn pending_tabs_through_the_shared_slot_after_rescan() {
         }
         for expected in [rescan, cancel, records] {
             assert_eq!(tab(&mut router, &mut shell, true), expected);
+        }
+    });
+}
+
+#[test]
+fn dashboard_regression_activation_restores_the_invoking_button() {
+    use crate::actions::tests::{data, matrix, mount, view};
+    matrix(false, |layout, _, _| {
+        let d = data("pending");
+        let mut shell = mount(layout, &d, &mut super::Book::default());
+        let button = shell.nodes.id("pending.rescan").unwrap();
+        view(&mut shell, &d, layout).enable(button, true);
+        let mut router = Router::default();
+        router.focus(&mut shell, layout.clock, button, By::Keyboard);
+        for on in [false, true] {
+            router.route(&mut shell, layout.clock, Event::Focus(on), "pending");
+            let touch = shell.tree.get::<Spoken<Button>>(button).unwrap().0.touch();
+            assert_eq!(touch.shows_ring(layout.clock), on);
         }
     });
 }

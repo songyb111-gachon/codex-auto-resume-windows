@@ -40,6 +40,8 @@ fn every_order() {
                         visible,
                         hidden,
                         child,
+                        dirty: false,
+                        close_requested: false,
                         ended,
                         bare: bits & 16 != 0,
                         deferred: bits & 32 != 0,

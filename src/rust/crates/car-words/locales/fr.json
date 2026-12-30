@@ -287,6 +287,7 @@
   "compat.title": "Compatibilité de Codex",
   "confirm.cancel": "Arrêter la récupération de « {name} » ? Une relance déjà en cours dans Codex n'est pas arrêtée.",
   "confirm.cancel_all": "Arrêter toutes les récupérations en attente ? Ce qui a déjà été transmis à Codex n'est retiré que s'il est encore en file d'attente.",
+  "confirm.close_message": "Fermer sans enregistrer les modifications apportées au message ?",
   "confirm.clear": "Masquer les récupérations terminées dans l'historique ? Rien n'est supprimé, et les récupérations susceptibles d'évoluer restent visibles.",
   "confirm.prerelease": "La version {version} est une préversion : publiée avant que sa version finale soit terminée, et moins testée qu'une version finale. L'installer ? Elle est comparée à sa somme de contrôle publiée avant toute exécution, elle reste dans l'édition que vous avez, et vos paramètres, votre pause, tout ce qui est en attente et le choix du démarrage à la connexion sont conservés.",
   "confirm.project_always": "Laisser le projet de « {name} » reprendre ? Ses tâches pourront alors être envoyées sans vous demander, dans la mesure où les paramètres le permettent. Rien n'est envoyé maintenant.",

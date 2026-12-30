@@ -311,6 +311,7 @@ impl State {
             locale: &self.c.locale,
             data: d,
         };
+        self.labels = self.schedule_choices();
         let mut pending: Vec<_> = maps(&self.resets, "rules")
             .filter(|m| active(m))
             .map(|m| self.rule(m, &w))
