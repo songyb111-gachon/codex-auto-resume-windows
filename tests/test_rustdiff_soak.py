@@ -1,4 +1,4 @@
-"""The 24-hour soak's runner (tests/rustdiff/soak.py, gate check 6; docs/rust/GROUNDWORK.md "Soak").
+"""The 24-hour soak's runner (tests/rustdiff/soak.py).
 
 * the pure parts: the scripted day and its compact form, the memory rule (flat, a leak, handles, threads, too few samples),
   the verdict (a crash, an unanswered event, a duplicate send, everything right);

@@ -106,7 +106,7 @@ pub trait Judge {
 }
 
 /// Random bytes from std alone: SipHash under std's OS-seeded keys over a counter and the clock. car-platform has
-/// no `BCryptGenRandom` yet (GROUNDWORK, S5.1b: the integration hands one in); the nonce and the bundle's alias key
+/// no `BCryptGenRandom` yet (the integration hands one in); the nonce and the bundle's alias key
 /// need only be unguessable to another process.
 pub fn std_random(count: usize) -> Vec<u8> {
     use std::collections::hash_map::RandomState;
@@ -887,7 +887,7 @@ impl Host for SystemHost {
 
     fn system(&self) -> Value {
         // `sys.getwindowsversion()` has no reader in car-platform yet, and the Rust core runs under no Python:
-        // both are None until the integration hands a version reader in (GROUNDWORK, S5.1b).
+        // both are None until the integration hands a version reader in.
         let machine = std::env::var("PROCESSOR_ARCHITEW6432")
             .ok()
             .filter(|each| !each.is_empty())

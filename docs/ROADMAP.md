@@ -18,7 +18,13 @@ cut-off recovery turn, are on by themselves.
 
 ---
 
+<details>
+<summary><b>Finished versions: v0.6.3 to v0.6.30</b></summary>
+
 ## v0.6.3 — Released ✅
+
+<details>
+<summary>What it brought</summary>
 
 v0.6.3 was the major feature and UX expansion release.
 
@@ -35,9 +41,12 @@ It added, among other things:
 
 The recovery safety model remained deliberately conservative.
 
----
+</details>
 
 ## v0.6.4 — Design consistency, neumorphic refinement, and responsiveness ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -73,9 +82,12 @@ Recovery decides exactly what it decided in v0.6.3.
 
 <img src="images/settings-window-ko.png" alt="The Dashboard's Settings page in Korean" width="680">
 
----
+</details>
 
 ## v0.6.5 — Codex Compatibility Registry, interface polish, and groundwork for the split ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -147,9 +159,12 @@ Interface work that came out of using v0.6.4:
   quietly take it out of a check's sight,
 - screenshot checks keyed on what the window is shown rather than on which files changed.
 
----
+</details>
 
 ## v0.6.6 — The ordinary breath, a taskbar button that moves where it is installed, and the last native controls ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -177,9 +192,12 @@ The panel in Codex gets a theme of its own, Theme in Codex, right under the Them
 which is the default and what every panel did before, Codex's theme, Light or Dark. The window,
 the popup and the notification card keep the Theme.
 
----
+</details>
 
 ## v0.6.7 — Compatibility in tiers, Failed here, and a notification card that breathes ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -217,9 +235,12 @@ The notification card's status light breathes on the same table as the window, t
 panel in Codex, where v0.6.6 drew it lit and still on purpose. Reduce motion and High Contrast keep
 it still.
 
----
+</details>
 
 ## v0.6.8 — A tray icon without its badge, and lights that never stop ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -236,9 +257,12 @@ sweeping along the ring twice as quickly as a recovery's and blinking as it goes
 you have seen it.
 Reduce motion and High Contrast still hold every light still.
 
----
+</details>
 
 ## v0.6.9 — The window's lag, and starting with Codex ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -285,9 +309,12 @@ The README had grown to a thousand lines. It becomes the short version - what th
 to install it, the one limitation to know, where everything else is - and the full text moves, as it
 was, to [the guide](GUIDE.md), in both languages.
 
----
+</details>
 
 ## v0.6.10 — Python modularization, then the design settled and a grade for what others report ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released.**
 
@@ -439,9 +466,12 @@ edition, so a person using that edition can record and submit a report without a
 standard edition sends nothing and gains nothing here: a report goes to GitHub only when its author
 opens the pull request.
 
----
+</details>
 
 ## v0.6.11 — Two editions, and the advanced edition's first capabilities ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released, after four pre-releases.**
 
@@ -572,9 +602,12 @@ Each has its own archive and pinned digest, and one build attestation names both
 updates within its edition only; moving between them is a deliberate reinstall, never an update.
 The Rust core carries both (v0.6.27).
 
----
+</details>
 
 ## v0.6.12 — Another version, a power action after a usage limit, and recovery beside the Codex app's cloud-environment server ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released, after two pre-releases, v0.6.12-alpha and v0.6.12-alpha.2, and no beta.**
 
@@ -634,9 +667,12 @@ for both editions, and the final added an urgent fix.
   Manager names as holding Codex's queue or state database open, and waits as before when that is
   unclear. It reads no command line and no process memory.
 
----
+</details>
 
 ## v0.6.13 — Codex's engine found again, wherever an update puts it ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released, after one pre-release, v0.6.13-beta.**
 
@@ -669,9 +705,12 @@ beta's fix, and two cases it left open, for both editions.
 - **Compatibility data 6 to 8**, which name codex-cli 0.159.0-alpha.12.1 and codex-cli 0.160.0,
   verified.
 
----
+</details>
 
 ## v0.6.14 — Eight more ways to recover, Keep it on, a compatibility report, actions at a usage reset you pick, a watch log and the panel beside the chat ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released as a final, with no pre-release.**
 
@@ -746,9 +785,12 @@ person types `send` - opens the pull request through gh, the GitHub CLI they ins
 the web's steps without it. The project's check takes a report the product wrote itself
 (`reporter.tool` `codex-auto-resume`, from v0.6.14).
 
----
+</details>
 
 ## v0.6.15 — Conversations ChatGPT hands over, and the ones Codex labels not at all, are recovered ✅
+
+<details>
+<summary>What it brought</summary>
 
 A fix alone, on v0.6.14 ([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27),
 2026-10-13). Detection took up only conversations Codex labels `user`: a conversation ChatGPT hands
@@ -757,7 +799,12 @@ a word and never recovered. The maintainer had it published as this final so tha
 offered it. What this roadmap planned as v0.6.15 is v0.6.16 from here, and every release after it
 moved one on; the published v0.6.15-beta is published again as v0.6.16-beta.
 
+</details>
+
 ## v0.6.16 — Most of the advanced edition ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Released, after four pre-releases: v0.6.16-beta (published first as v0.6.15-beta), the first, with stage 3c and
 watching several Codex homes; v0.6.16-beta.2, v0.6.15's fix on the beta line; v0.6.16-beta.3, words for this time
@@ -882,9 +929,12 @@ Also in the final, and what the maintainer asked for as the beta line went on:
 - **winget** manifests for both editions, pointing at each edition's setup program; submitting them is a
   public pull request the maintainer makes.
 
----
+</details>
 
 ## v0.6.17 — A final on v0.6.16: installs from inside another app, the update that keeps its uninstaller, and the capability pairs that kept each other from working ✅
+
+<details>
+<summary>What it brought</summary>
 
 A final on v0.6.16, with no pre-release of its own. It began on the maintainer's decision of 2026-10-19 as a quick hotfix, and
 the maintainer then put all ten findings of the capability-pair audit
@@ -926,9 +976,12 @@ In the advanced edition:
 Small fixes: the Dashboard opens in front after a fresh install; the motion-picture build reads the compiler's
 messages in any Windows language; and a timing test measures the icon's own work, not a busy runner.
 
----
+</details>
 
 ## v0.6.18 — A final on v0.6.17: a cut-off recovery turn that worked is recovered, a setup bar that fills by real counts, a streamed update download, and two small advanced capabilities ✅
+
+<details>
+<summary>What it brought</summary>
 
 A final on v0.6.17, with no pre-release of its own. On 2026-10-21 the maintainer took the simple parts of what this roadmap
 had planned for v0.6.18 and put them into a release of their own now, with the fixes made meanwhile. The rest of that
@@ -964,9 +1017,12 @@ In the advanced edition, each off until a person turns it on:
 For developers: `test_released_calls` records the four scenarios the maintainer amended, and the streamed download has a test
 seam of its own.
 
----
+</details>
 
 ## v0.6.19 — The advanced edition's last stage, as far as it was built ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Four pre-releases and a final that carries all of them. v0.6.19 carries the groundwork, the chat inside the Dashboard,
 the watcher's restart after an unexpected stop, the wake for a reset, a compatibility report from this PC, the usage
@@ -1064,9 +1120,12 @@ All four are built in v0.6.19-beta; where a click on a popup's body goes is chos
 measurements MC1 and MC2 behind the chat are on `codex-cli 0.162.0-alpha.17.2`, MC2 recorded as a fail, which the
 chat's statement carries as its warning.
 
----
+</details>
 
 ## v0.6.20 — The rest of the advanced edition's last stage ✅
+
+<details>
+<summary>What it brought</summary>
 
 **Four pre-releases and a final that carries all of them. v0.6.20 carries the status light checked for every state, Arabic and Hebrew
 with every surface mirrored, #54 and #55, the Timeline dialog's columns, Python 3.14.10, and, in the advanced edition, usage and token
@@ -1160,9 +1219,12 @@ Codex's own retry settings and the continuation inside the turn stay hidden; and
   features page draws them with its own code (*See an example...* on each capability), with a test that none is missing. The maintainer
   asked for them on 2026-10-24 for the v0.6.19 final; the work begun then goes on here.
 
----
+</details>
 
 ## v0.6.21 — Recoveries when the Codex app runs its engine from its own package ✅
+
+<details>
+<summary>What it brought</summary>
 
 A hotfix final for [#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58), in both editions, and nothing else. On a PC where the Codex app runs its engine
 from its own package instead of `%LOCALAPPDATA%\OpenAI\Codex\bin`, every recovery waited, saying the app was not running, with all
@@ -1171,9 +1233,12 @@ Windows checks on this PC with no network (see the changelog). On 2026-11-04 the
 had been planned as v0.6.21 one on, every later release with it: the loopback API and remote control are v0.6.22, the switch to Python 3.15
 and the final Python audit v0.6.23, the Rust core v0.6.24 and its audit v0.6.25.
 
----
+</details>
 
 ## v0.6.22 — The loopback API and remote control ✅
+
+<details>
+<summary>What it brought</summary>
 
 On 2026-11-04 the maintainer chose a hotfix final for [#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58) as v0.6.21, and this version, which had been planned as v0.6.21,
 became v0.6.22, every later release one on again. The next paragraph keeps the numbers of 2026-10-31 and 2026-11-02, as they were then.
@@ -1223,9 +1288,12 @@ account never used on this PC shows.
 - remote control over Telegram,
 - a read-only view of other PCs through a folder the person syncs.
 
----
+</details>
 
 ## v0.6.23 — The Python audit in two rounds, both editions, with the code ready for Python 3.15
+
+<details>
+<summary>What it brought</summary>
 
 v0.6.23 is two rounds of audits over the whole repository, both editions, before the Rust migration. It comes after v0.6.16,
 v0.6.18, v0.6.19, v0.6.20, v0.6.21 and v0.6.22 so that the last features written in Python - the rest of the advanced edition - are audited
@@ -1318,10 +1386,12 @@ round of audits in the next version, so the numbers after it moved on: the Rust 
 second round of audits, over the finished code of both editions, and that v0.6.24 is a third round that checks everything again; the numbers after it stand. On 2026-11-18 the maintainer made the third round a release of its own, v0.6.25, and moved the
 Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 the maintainer made v0.6.25 a hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67) and moved the third round on to v0.6.26 and the Rust core to v0.6.27: v0.6.26 is the last Python release, and the Rust core is v0.6.27.
 
-
----
+</details>
 
 ## v0.6.24 — The window's own look, the usage shown as what is left, and a setup window with something on every page
+
+<details>
+<summary>What it brought</summary>
 
 On 2026-11-11 the maintainer chose to release v0.6.23 once the tray's *Open the popup* and the popup's task menu were done, and to do the second round of audits in the next version; on 2026-11-12 they decided
 that v0.6.23 carries the whole second round and that v0.6.24 is a third round that checks everything again, over the finished code of both editions. On 2026-11-18 the maintainer moved that third round, the optical audit
@@ -1354,15 +1424,21 @@ The final of the line, in both editions: the at-a-glance surfaces say what is le
 
 On 2026-11-18 the maintainer moved two items from this release to the next one, v0.6.25 (it is v0.6.26 now: on 2026-11-21 the maintainer made v0.6.25 a hotfix): the third round of audits, the optical audit included, and the review of what moves from the advanced edition to the standard one.
 
----
+</details>
 
 ## v0.6.25 — Recoveries on Codex 26.1117 ✅
 
+<details>
+<summary>What it brought</summary>
+
 A hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67), in both editions, and nothing else. Codex desktop 26.1117 starts the app's `codex.exe app-server` under one of the app's own helper processes instead of directly under the app, so the watcher paired the app's other `codex.exe` and every recovery waited, saying the conversation was open in another Codex session; a `codex.exe` now counts as the app's when every process between it and the app is one of the app package's own (see the changelog). On 2026-11-21 the maintainer chose to release it as v0.6.25 and to move what had been planned as v0.6.25 one on, every later release with it: the third round of audits and the review of what moves from the advanced edition to the standard one are v0.6.26, the Rust core v0.6.27 and its audit v0.6.28.
 
----
+</details>
 
 ## v0.6.26 — The third round: every audit once more over the finished code ✅
+
+<details>
+<summary>What it brought</summary>
 
 On 2026-11-12 the maintainer made the third round of audits part of v0.6.24, a round that checks everything again over the finished code of both editions; on 2026-11-18 they released v0.6.24 as the line that gave both editions their window's own look and made the third round, with the review below, a release of its own, v0.6.25; on 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26. It is the last Python release: what it settles is the Python reference implementation the Rust core reproduces.
 
@@ -1386,9 +1462,12 @@ The first pre-release of v0.6.26, in both editions: the watcher judges its own l
 
 The second pre-release of v0.6.26, carrying what the fourth round of audits, its reviews and the fifth check found, so that the live check before the final runs on a published build. In both editions: a program of the Codex package started from outside the app, such as its Chrome extension host, is no longer taken for the app, nor its update program for an engine; "Codex changed; recovery cannot work here" is said only when it is true; closing *Install another version...* early gives the window back, each page of its list gets 60 seconds within the same budget, and a list built to stall lists nothing; the pictures are pinned to Windows' defaults; and seven languages read better. In the advanced edition a stopped conversation's reset message waits until every limit the forced stop holds has reset and then goes with the stop's own turn, a Resume before then gives it back to its usual route, and the PC is no longer woken every five minutes.
 
----
+</details>
 
 ## v0.6.27 — Rust: the core replaced as it is, then made Rust-native
+
+<details>
+<summary>What it brought</summary>
 
 v0.6.27 arrives in stages: **v0.6.27-alpha**, a pre-release, replaces the production Python
 core with Rust as it is, and the betas after it carry what is finished on that core. On 2026-12-11 the
@@ -1499,9 +1578,12 @@ against the Rust core, unedited, moves to the later version below that restructu
 The alpha prioritizes behavioral parity. That leaves some Python-shaped architecture inside the Rust
 implementation, which a later release is for.
 
----
+</details>
 
 ## v0.6.28 — Setup and updates without PowerShell, a clearer installer and a steadier Dashboard
+
+<details>
+<summary>What it brought</summary>
 
 v0.6.28 was planned as the Rust-native restructuring. Its first report and v0.6.27's last measurements came first, and on 2026-12-21 the
 maintainer made the release of what the two betas carry; the restructuring starts in [v0.6.29](#v0629--the-rust-core-restructuring-every-window-in-rust-and-the-final-bug-hunt).
@@ -1527,9 +1609,12 @@ an incomplete watcher is refused before anything changes, and the watcher pairs 
 
 The final v0.6.28 is what the two betas carry, for both editions, with nothing taken out.
 
----
+</details>
 
 ## v0.6.29 — The Rust core restructuring, every window in Rust, and the final bug hunt
+
+<details>
+<summary>What it brought</summary>
 
 The four betas and the final brought the Rust windows, the bug fixes and part of the core restructuring
 originally planned for v0.6.28. The sources moved under `src/` and the build tools under `scripts/build/`.
@@ -1597,9 +1682,12 @@ longer holds up the others.
 The final also finds the server with the conversation open after a Codex update. It checks for a stop just before
 sending and protects work that an older version cannot take over.
 
----
+</details>
 
 ## v0.6.30 — Ready for what Codex changes, and the restructuring
+
+<details>
+<summary>What it brought</summary>
 
 - The old C# window sources have moved out of the working tree. Comparisons that need them read the release tags.
 - The restructuring of the Rust core: ownership, types, error handling, concurrency, crate boundaries and access to
@@ -1613,11 +1701,15 @@ The first beta of v0.6.30. In both editions one notice names the reason when eve
 does not know is waited out. The advanced edition's list of features sorts by its headings. The C# sources are gone, and most of the
 restructuring is in.
 
-### v0.6.30 🚧 — The final after one beta
+### v0.6.30 ✅ — The final after one beta
 
 The final reads the conversations that already have a recovery waiting through Codex itself when its files change shape. It can recover
 conversations an agent made, if you turn that on, and it says why an update cannot start. The waiting recoveries and the log sort by
 their headings, and a scheduled message stays with the Codex home it was written for.
+
+</details>
+
+</details>
 
 ---
 
@@ -1656,6 +1748,9 @@ After v0.6.31, the project is expected to move primarily into maintenance:
 ---
 
 ## Summary
+
+<details>
+<summary>Finished versions in short</summary>
 
 ```text
 v0.6.3  ✅ Released
@@ -1959,11 +2054,13 @@ The first beta: a sorted list of advanced features, and one word when every reco
 
         ↓
 
-v0.6.30  🚧 In development
+v0.6.30  ✅ Released
 Recoveries go on through changes in Codex, and the app says what holds them back
+```
 
-        ↓
+</details>
 
+```text
 v0.6.31
 Rust code without the traces of Python, and the installer's work in Rust
 
@@ -1972,7 +2069,12 @@ Rust code without the traces of Python, and the installer's work in Rust
 Maintenance
 ```
 
-This document records the current direction; the four pre-releases of v0.6.19, v0.6.19-beta to v0.6.19-beta.4, are out and
+This document records the current direction.
+
+<details>
+<summary>How the finished versions came about</summary>
+
+The four pre-releases of v0.6.19, v0.6.19-beta to v0.6.19-beta.4, are out and
 the final v0.6.19, which carries all of them and what reached dev after them, is out; what it did not build is
 v0.6.20, and the four pre-releases of v0.6.20, v0.6.20-beta to v0.6.20-beta.4, are out and the final v0.6.20, which carries all of them and what
 reached dev after them, is out. The hotfix final v0.6.21 and the final v0.6.22, after v0.6.22-beta and -beta.2, are out; so are the final v0.6.23, after v0.6.23-beta and -beta.2, the final v0.6.24, after v0.6.24-beta and -beta.2, and the hotfix final v0.6.25, and v0.6.26-beta and -beta.2, the two pre-releases of v0.6.26, and the final v0.6.26, the last Python release; v0.6.27-alpha, the first release built from the Rust core alone, with no Python interpreter in either edition, is out too, and so are v0.6.27-beta through -beta.9 and the final v0.6.27, and v0.6.28-beta, -beta.2 and the final v0.6.28. v0.6.18 is out: a recovery that worked is recovered however its turn ended,
@@ -1993,3 +2095,5 @@ pre-release, v0.6.19-beta: the maintainer moved stage 5 out of v0.6.16 on 2026-1
 sooner, made v0.6.17 a final on v0.6.16 on 2026-10-19, and on 2026-10-21 put the simple parts of stage 5 into v0.6.18 and the rest into v0.6.19, and on 2026-10-26 released
 v0.6.19 with what was built and moved the rest to v0.6.20, every later release one on, and on 2026-10-31 moved the loopback API,
 remote control and the view of other PCs out of v0.6.20 into a v0.6.21 of their own, with the switch to Python 3.15, every later release one on again, and on 2026-11-04 made a hotfix final v0.6.21 of the fix for #58 and moved what had been planned as v0.6.21 on to v0.6.22, every later release one on once more. v0.6.23-beta and v0.6.23-beta.2 are out; on 2026-11-10 the maintainer moved the switch to Python 3.15 out of v0.6.23, to v0.6.24 if CPython 3.15.3 is out by then; on 2026-11-11 they moved the second round of audits out of v0.6.23 into a v0.6.24 and the Rust core on to v0.6.25, and on 2026-11-12 they decided that v0.6.23 carries the whole second round and that v0.6.24 is a third round of audits that checks everything again. On 2026-11-18 they made that third round a release of its own, v0.6.25, and moved the Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26 and the Rust core on to v0.6.27 and its audit to v0.6.28. On 2026-12-11 the maintainer split the v0.6.27 final in two: the final is the Rust core as the betas carry it, the Rust-native restructuring is v0.6.28 and the Rust bug hunt, which had been v0.6.28, is v0.6.29. On 2026-12-21 they made v0.6.28 of what its two betas carry, and on 2026-12-22 they made the restructuring v0.6.29 and put the Rust bug hunt and the windows drawn by Rust into the same release. The remaining work moves to v0.6.30.
+
+</details>

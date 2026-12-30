@@ -1002,7 +1002,7 @@ fn inheritable_copy(
 }
 
 /// This process's own standard handle (`GetStdHandle`), or None where it has none (NULL; `INVALID_HANDLE_VALUE` reads
-/// the same here - see GROUNDWORK "Seat spawnfix2").
+/// the same here).
 fn own_standard(
     which: windows::Win32::System::Console::STD_HANDLE,
 ) -> Option<windows::Win32::Foundation::HANDLE> {

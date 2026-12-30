@@ -1,9 +1,9 @@
 //! A settings window or Dashboard of an earlier version, still open across the update to the Rust core, keeps its
 //! bridges: car-legacy (`runtime\python.exe`) takes their exact lines - `[-X disable-remote-debug] -c <controlcli code>
 //! <home>\app\src <command> [- | <json>]`, and the Dashboard's long-lived `... serve` - and hands each to
-//! `codex-auto-resume.exe bridge` with the words from the command on (the maintainer's decision 8, 2026-12-10; GROUNDWORK
-//! "Seat oldup", the gap of the windows that stay). It recognizes them and runs nothing of them: a line with other code,
-//! another module, another function, another folder or another command is refused as any unknown line is.
+//! `codex-auto-resume.exe bridge` with the words from the command on. It recognizes them and runs
+//! nothing of them: a line with other code, another module, another function, another folder or another command is
+//! refused as any unknown line is.
 
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;

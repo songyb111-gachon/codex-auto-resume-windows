@@ -6,7 +6,7 @@
 //!
 //! The note's writers take turns on one byte locked past any end the file can have (`_note_turn`). That lock is a
 //! Windows call car-platform does not have yet: [`Host::note_turn`](crate::host::Host) answers "no turn", so a line
-//! is still appended and the file is cut only by a writer that has the turn (GROUNDWORK, S5.1b).
+//! is still appended and the file is cut only by a writer that has the turn.
 
 use car_config::Which;
 use std::io::{Read, Seek, SeekFrom, Write};

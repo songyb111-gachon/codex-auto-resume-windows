@@ -1,9 +1,9 @@
-"""No word a person reads from the Rust build names a Python it does not have, but the ones docs/rust/PYWORD-AUDIT.md lists.
+"""No word a person reads from the Rust build names a Python it does not have, but the ones listed below.
 
 Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서".
 The product uses the Rust core, the native watcher and settings windows and the
-setup, link and MCP launchers; runtime\\python.exe and pythonw.exe are car-legacy's stand-ins. Seat pyword's audit
-(docs/rust/PYWORD-AUDIT.md) classed every hit: (A) true as it stands, (B) unreachable in the Rust build, (C) reachable and
+setup, link and MCP launchers; runtime\\python.exe and pythonw.exe are car-legacy's stand-ins. Each hit was
+read and classed: (A) true as it stands, (B) unreachable in the Rust build, (C) reachable and
 untrue - fixed. This scan holds the fix: a hit that is in no allow-list below, each entry with its class and why, fails.
 
 * the catalogs: every value of the standard catalogs (src/codex_auto_resume/locales and their Rust copies in
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORD = re.compile(r"python|interpreter|bytecode|__pycache__|\bpip\b|\bPEP ?\d|\.pyw?\b|\.pyc\b", re.I)
 BACKSLASH = chr(92)
 
-# The catalog keys whose words name Python, each with its class and why (docs/rust/PYWORD-AUDIT.md).
+# The catalog keys whose words name Python, each with its class and why.
 STANDARD_KEYS = {
     "msg.python_missing": "B: said only by v0.6.26's scripts/plugin_setup.py on an old interpreter; the Rust setup "
                           "(car-bin setup.rs) has no such check",
@@ -44,8 +44,8 @@ STANDARD_KEYS = {
 REFERENCE_ONLY_KEYS = {
     "msg.not_installed_hint": "the tag's sentence, 'no Python', kept in src/ as the reference; the Rust copy drops it (nopy)",
 }
-# python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted). docs/rust/PYWORD-AUDIT.md
-# names what holds them back in the Rust build and what is the maintainer's.
+# python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted): the Rust
+# build shows none of them.
 PYTHON_CHOICE = re.compile(r"^(name\.python_choice|statement\.python_choice\.\w+|page\.python\.[\w.]+|"
                            r"page\.confirm\.python_(use|back)|page\.refused\.python_busy)$")
 

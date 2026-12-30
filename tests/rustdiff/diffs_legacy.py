@@ -92,7 +92,7 @@ def bridge_stdin(handed: list) -> bytes:
 
 
 def core_words(program: str, words: list, home: Path) -> list:
-    """The words car-legacy hands the core (its table, as GROUNDWORK S8.1 lists it)."""
+    """The words car-legacy hands the core (its table)."""
     if bridge_line(words):
         return ["bridge"] + words[words.index("-c") + 3:]
     if "-c" in words:

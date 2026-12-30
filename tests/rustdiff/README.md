@@ -20,8 +20,8 @@ and the bundled Python 3.14.10 (`refpython.py`, below). Older suite workers stil
 | tray plan oracle | `planproxy.py` | The reference tray in v0.6.26 is Python. The later C# drawing comparison uses the host and driver archived together in v0.6.29. Fetch both tags for this comparison. |
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
-| soak | `soak.py`, `soak_advanced.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`docs/rust/GROUNDWORK.md`, "Soak"). `--edition advanced` (`soak_advanced.py`): the same script on the advanced edition's watcher with the capabilities of its table turned on, beside v0.6.26's advanced edition; it ends at its start where the edition was not loaded ("Seat advsoak") |
-| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`, and the one-command run `baseline_all.py` (+ `baseline_sheet.py`: interleaved rounds of every tool, the PC's load beside each, the 24-hour soak's rows, the `panic = "abort"` saving, one sheet and one raw JSON); Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`docs/rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
+| soak | `soak.py`, `soak_advanced.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it. `--edition advanced` (`soak_advanced.py`): the same script on the advanced edition's watcher with the capabilities of its table turned on, beside v0.6.26's advanced edition; it ends at its start where the edition was not loaded |
+| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`, and the one-command run `baseline_all.py` (+ `baseline_sheet.py`: interleaved rounds of every tool, the PC's load beside each, the 24-hour soak's rows, the `panic = "abort"` saving, one sheet and one raw JSON); Rust side `car-harness bench` and `ratchet` | the numbers the two are compared by - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them; run them on a quiet PC |
 
 ## The entry point
 
@@ -48,7 +48,7 @@ such place.
 ```
 python -X utf8 tests/rustdiff/run.py --reference-python bundled   # the default
 python -X utf8 tests/rustdiff/run.py --reference-python system    # this interpreter (sys.executable), as before
-python -X utf8 tests/rustdiff/run.py --reference-python D:\py\python-3.15.2-embed-amd64.zip   # a python.exe, a folder, or an embeddable zip
+python -X utf8 tests/rustdiff/run.py --reference-python python-3.15.2-embed-amd64.zip   # a python.exe, a folder, or an embeddable zip
 CODEX_AR_REFERENCE_PYTHON=system python -X utf8 tests/rustdiff/rediff_codex.py --reference v0.6.26
 ```
 
@@ -84,7 +84,7 @@ claim race), `diffs_store.reference_process`, the engine's and the command line'
 `gen_cli.py`, `gen_vocab.py`, `gen_logbook.py`. The Unicode generators (`gen_tables`, `gen_codex`, `gen_policy`,
 `gen_advcodex`) run themselves under the bundled runtime through `productpy.py` - which now unpacks nothing of its own, it asks
 `refpython` for `bundled` - whatever `--reference-python` says: a table of Python's Unicode is the product's Python's, not the
-reference's choice. What differs between 3.13 and 3.14: `outputs/plans/v0627-rust/REFERENCE-314.md`; the nesting limits are
+reference's choice. What differs between 3.13 and 3.14: the nesting limits are
 `diffs_nesting_314.py`'s, the drive-like realpath tail `diffs_paths_314.py`'s (both differ BY DESIGN under `system`, and
 `rediff_follow314.py --reference v0.6.26` reruns them with the generators' `--check`).
 
@@ -121,8 +121,8 @@ same variable. Without the variable sitecustomize looks at `os.environ` once (al
 and `rust_core()` returns False: no module loaded, nothing patched.
 
 S4.2: `codex_auto_resume.engine`'s `Engine` becomes `engineproxy.py`'s - car-engine in a session of one `car-harness
-serve` per test process, its store, source and backend the test's own objects asked back over the pipe
-(docs/rust/GROUNDWORK.md, "The scenario proxy"). The `Store` and `LocalSource` stay Python's: their proxies are not needed,
+serve` per test process, its store, source and backend the test's own objects asked back over the pipe.
+The `Store` and `LocalSource` stay Python's: their proxies are not needed,
 because what the frozen modules hold is what the engine decides. Not here yet: a `serve` that streams
 a live pipe (the shim reads the whole input first, as a test's StringIO allows); `python -m
 codex_auto_resume.<entry>`, which runs as `__main__` and never passes the finder (no test does that today);
@@ -230,7 +230,7 @@ dependency of car-store, which the harness reaches it through; and `serde_json` 
 
 ## Platform diffs (S3.1, car-platform)
 
-Three modules named `*_diffs`, which `run.py` loads beside `diffs.py` (a seat adds its own; nothing of another seat's
+Three modules named `*_diffs`, which `run.py` loads beside `diffs.py` (each adds its own; nothing of another's
 is edited). They do not use `car-harness`: car-platform has its own probe, `src/rust/crates/car-platform/examples/probe.rs`
 (an example, never shipped; built on demand with `cargo build -p car-platform --example probe`, two jobs, or named by
 `CODEX_AR_PLATFORM_PROBE`). Alone: `python -X utf8 tests/rustdiff/platform_diffs.py` (or `-m unittest
@@ -247,7 +247,7 @@ The registry is never the machine's: the reference runs with `winreg` replaced b
 (`cargo test -p car-platform --test registry_hive`, `RegLoadAppKey`). Named objects are made under a scratch
 USERPROFILE, so their names are not the real watcher's. Power is never acted on (`act` refuses).
 
-Platform seat dependencies: `windows` 0.62 (and its `windows-*` support crates), `serde_json` for the manifest's display
+car-platform's dependencies: `windows` 0.62 (and its `windows-*` support crates), `serde_json` for the manifest's display
 name. No other crate; SHA-256 is Windows' own (`BCryptHash`).
 
 ## The classifier and its policy (S2.1, car-policy `src/classify/`)
@@ -433,7 +433,7 @@ of the stand-in diff, run by the tag's `Arming` over the tag's `AdvancedState` a
 home of its own (`<home>/py`, `<home>/rs`, begun empty), every step's answer, the edges' calls and the state left - as the
 state's own readers say it - equal (`CODEX_AR_ARMING_REAL` sets how many scenarios; 240 by default).
 
-## The second review's fixes (seat fix5, REVIEW-int5)
+## The second review's fixes
 
 **Floats the channel cannot carry.** A NaN or an infinity crosses as `{"$float": "nan" | "inf" | "-inf"}`, both ways:
 `diffs.TAGGING` (`tagged`) is in `leaves.PRELUDE`'s `finish`, `codexdiff.SCRIPT`'s answers, `diffs.encode` and the store
@@ -477,8 +477,7 @@ themselves; then `generated(seed)`'s random walks (CODEX_AR_ENGINE_WALKS, 60 by 
 conversations). The final's re-diff: `python -X utf8 tests/rustdiff/rediff_engine.py --reference v0.6.26`.
 
 Run 2026-11-25 (`run.py --build --reference v0.6.26-beta.2 -k EngineTraceDiff -v`, 926 s, OK): corpus 81 scenarios, 1,023
-steps equal (63 sends); random walks 60 scenarios, 5,153 steps equal (122 sends). Eight broken rules each failed a trace
-(docs/rust/GROUNDWORK.md, "The engine").
+steps equal (63 sends); random walks 60 scenarios, 5,153 steps equal (122 sends). Eight broken rules each failed a trace.
 
 ### 4. car-control's quiet bridge (S5.1a, `diffs_bridge.py`, `diffs_bridge_commands.py`, `bridgeworld.py`)
 
@@ -535,9 +534,9 @@ python scripts/test_parts.py --compare py.json rs.json
 
 (`PYTHONPATH="src;tests"`, the harness built first.) Run 2026-11-25: 456 test ids, all pass on both, 0 differ. Three
 broken engine rules (the day's cap, the settle, the queue launch retries) each turned two frozen tests red on the Rust
-lane (docs/rust/GROUNDWORK.md, "The scenario proxy").
+lane.
 
-## car-surface (seat S6.0)
+## car-surface
 
 `surface.py` is the family base (`Surface.family`, the call `surface.batch`) and `SURFACE` the stand-ins both sides use:
 PowerShell and explorer.exe recorders (nothing started), the presence answers and the card host's wakes from the case,
@@ -555,7 +554,7 @@ is the beta.2 stand-in these diffs read v0.6.26 (`surface_tag`); `CAR_SURFACE_DU
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_surface.py --reference v0.6.26`.
 
-## car-watcher (seat S6.1)
+## car-watcher
 
 `car-harness serve` answers three calls of `src/rust/crates/car-harness/src/watcher.rs` (and its `watcher/` modules): `watcher.loop`
 {home, script} (the watch loop over a scripted world), `watcher.launcher` {here, argv, env, script} (the launcher's logic over a
@@ -573,7 +572,7 @@ The reference is the v0.6.26 final (`--reference v0.6.26`).
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_watcher.py --reference v0.6.26`.
 
-## The final-port seat (FINAL-DELTA.md, the v0.6.26 final)
+## The final port (FINAL-DELTA.md, the v0.6.26 final)
 
 The rows of the v0.6.26 final whose crates existed, ported from the tag itself. The reference is the v0.6.26 final
 (`--reference v0.6.26`).
@@ -587,7 +586,7 @@ The rows of the v0.6.26 final whose crates existed, ported from the tag itself. 
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_finalport.py --reference v0.6.26`.
 
-## Diagnostics' check and Rescan through the real host (seat S6.2b4)
+## Diagnostics' check and Rescan through the real host
 
 `diffs_host_checks.py` runs `detection-check`, `rescan` and `diagnostics` through `bridge.run` with the world's
 `"real_checks": true`: car-harness wraps its world's host in car-watcher's `checkhost::WatcherHost`, as car-bin's
@@ -601,7 +600,7 @@ damaged history, a second home and refused entries, every presence and registry-
 and fresh homes, a person's later turn, a record of an unknown home). Equal: the replies, the files, the state and
 every Host call with its arguments.
 
-## The advanced edition's entry points (seat S7.3d, `diffs_advroles.py`)
+## The advanced edition's entry points (`diffs_advroles.py`)
 
 The built advanced core (car-adv-bin's `codex-auto-resume.exe`, which `run.py --build` now builds with `core.build_rest`;
 `CODEX_AR_ADV_CORE_EXE` names another) is run as the Stop hook's launcher and the courier's starter run it - `hook --home
@@ -612,7 +611,7 @@ the handler drops, `--check`); `RoleTableDiff` holds that the role words never f
 the standard words answer as the standard core's (`src/rust/target/release/codex-auto-resume.exe`). The re-diff:
 `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`.
 
-## Intended differences (seat audit0, from the first v0.6.27 beta)
+## Intended differences (from the first v0.6.27 beta)
 
 From the first beta a Rust answer may differ from v0.6.26 only as a NAMED intended difference resting on the maintainer's word
 (DECISIONS.md "Audit draft answers and the private release run"; gate check 1: "every remaining difference is an
@@ -642,7 +641,7 @@ add a case to a diff (route it through `held`), run it once without an entry to 
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.
 
-## No-upkeep NU7 and NU9 (seat nu-b, v0.6.27 beta.2)
+## No-upkeep NU7 and NU9 (v0.6.27 beta.2)
 
 `diffs_nub.py`: `OldDataDiff` runs ten homes (a download, an adopted and a bundled advanced document in the orders around
 the one difference) through `cd.table_for`, `cd.in_force`, `cd.read` and the files left, the tag against car-adv's
@@ -653,7 +652,7 @@ name; the differences are the entries `NU7-*` and `NU9-*` (DECISIONS.md "The no-
 else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff:
 `python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
 
-## The package signer and the store's claim ledger (seat nu-c, v0.6.27 beta)
+## The package signer and the store's claim ledger (v0.6.27 beta)
 
 * `diffs_codex_nu8.py` (NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): `official_engine` over 31
   worlds and the backend's E1 over three `car-fake-codex` copies outside the official folder, every world the case's own
@@ -667,21 +666,21 @@ else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff
   same with the tag's `Store`. The claim's answer, what the ledger was told, each statement's rows or exception class,
   the errand guard's permission and its `held` asked, and both state files and the ledger's own file are held EQUAL.
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
-Authoring aids (seat fixa): `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
+Authoring aids: `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
 leaves, settings, codex, app-server, config and store families report) be written to the file as one JSON line - family, test,
 case, both answers - instead of failing, so every case of an entry can be copied from one run; never set it on CI. A long
 case is named by `intended.case_name(label, case)` (its first 200 characters and a digest), and `intended.reordered(a, b)`
 says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
 The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
 with every family a fix touched and the Rust tests that hold each group.
-A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is an entry whose cases are
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`) is an entry whose cases are
 named `word <locale> <key>`, reference null, Rust the sentence; its own diff (diffs_auditleft `O4WordsDiff`) asks `strings`
 in all 22 languages and judges each through `held`, and every other stream of `BridgeBase.same` takes out exactly
 `, "<key>": <that sentence>` (`intended.without_added_words`) before comparing, so a sentence that drifts from its entry,
 or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
 edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
 exactly the entry's bytes.
-The panel's script (seat fixmcp, v0.6.29) is no longer v0.6.26's in every piece: `panelscript.py` `CHANGED` names the
+The panel's script (v0.6.29) is no longer v0.6.26's in every piece: `panelscript.py` `CHANGED` names the
 top-level functions and variables of car-control's `assets/panel.js` that moved and why, `check` holds every other piece to
 the reference's, and `diffs_mcp` reads the reference's pages with the shipped script in them (`approve`), so the rest of a
 page is still held byte for byte. `tests/test_rust_panel.py` runs the page's own tests on the shipped script. A stream of

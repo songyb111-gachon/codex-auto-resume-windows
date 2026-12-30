@@ -10,7 +10,7 @@ cancel and install, the edition, the popup renderer's colours. Then the Python l
 (test_rust_proxy_harness, test_launcher_provenance), and on the Rust core (tests/rustdiff/rust_lanes.py --files, both
 workspaces' release builds and the advanced example stub needed) the files the seat made pass, standard and advanced.
 test_cli's DiscoveryTests reads CODEX_AUTO_RESUME_CODEX_EXE, which every seat's run keeps at a missing path and the lanes
-leave unset: its two tests are the one allowed failure here (docs/rust/GROUNDWORK.md "Seat core5"). The GUI file the seat
+leave unset: its two tests are the one allowed failure here. The GUI file the seat
 made pass, test_surface_parity, runs through plans/proof/gui_lock.sh and is printed here, not run. Exit 0 only when all
 pass. Every lane guard is set, as every Rust seat's run.
 """

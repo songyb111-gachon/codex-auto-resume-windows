@@ -39,8 +39,7 @@ the archives carry them, so that every release run says what it grew to. No size
 
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
 --locked); otherwise the binaries are taken from each workspace's target/release. The same inputs give the same bytes:
-file order, timestamps and compression are fixed as in make_release, and the Rust binaries are reproducible
-(docs/rust/GROUNDWORK.md).
+file order, timestamps and compression are fixed as in make_release, and the Rust binaries are reproducible.
 """
 from __future__ import annotations
 
@@ -295,7 +294,7 @@ def check_launchers(edition: str, bins=None, legacy=None, launcher=None) -> None
     """Every program and DLL of `edition`'s release that is taken from the workspaces' own builds (nothing given in its
     place, as the release run gives nothing): the edition's own from its workspace, car-legacy, the link program and the
     MCP launcher from the standard one. In the advanced edition the hook launcher its workspace builds beside the core too
-    (not packed yet - GROUNDWORK S6.2a's note for S7.3d - so the day it is, no launcher of another tree or of an older
+    (not packed yet, so that the day it is, no launcher of another tree or of an older
     source can be). The window and the host are stage_edition's to check, the setup program make_setup.py's to build."""
     if legacy is None:
         for name in (*LEGACY_BINARIES, *LINK_BINARIES, *((make_release.MCP_EXE,) if launcher is None else ())):

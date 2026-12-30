@@ -1795,7 +1795,7 @@ mod tests {
     /// `subprocess.run(..., timeout=)`: a child past the limit is killed and answers None, one that ends in time answers
     /// its exit code and what it printed. (The reference then waits, without a limit, for a program the child started
     /// that holds the pipe: `run_engine` joins its readers as that does. Not shown here: a grandchild of cmd.exe or of
-    /// any std-spawned child never inherits std's pipe - measured, GROUNDWORK "Seat adv2fix" - so no program at hand
+    /// any std-spawned child never inherits std's pipe - measured - so no program at hand
     /// can hold it.) PING.EXE asks loopback only.
     #[test]
     fn a_child_past_the_limit_answers_none_and_one_in_time_its_output() {

@@ -10,7 +10,7 @@
 //!
 //! Ported here (the diffs hold each to the tag): `Context` and its hands, `probe`, `run`, `complete`,
 //! `_threads_valid`, `_versions`, `_iso`, `_completed_status`, `_await_turn`, `_await_taken`, `_goal_status` and the
-//! probes named in [`ported`]. The others answer [`Raised::Unported`] (GROUNDWORK, seat S7.4: what each waits for).
+//! probes named in [`ported`]. The others answer [`Raised::Unported`].
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -61,7 +61,7 @@ pub enum Raised {
     Evidence(Fault),
     /// Any other exception, by class: it leaves `run()`.
     Other(String),
-    /// A probe this seat has not ported (GROUNDWORK, seat S7.4).
+    /// A probe that has no Rust port.
     Unported(Measurement),
 }
 

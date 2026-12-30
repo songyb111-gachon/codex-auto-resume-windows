@@ -159,8 +159,7 @@ DUE_ANSWER_SECONDS = ANSWER_SECONDS - RESET_AHEAD - RESET_GRACE_SECONDS
 # every other recovery falls due after the app has opened again (`blocked_by_app` is empty): a record that falls due while
 # the app is closed waits STATE_POLL_SECONDS past the opening, then two ticks for its outcome, and the first compact script
 # (3 usage_limit, 30 settings, 44 transient, 100 app_cycle) put all three early recoveries into the app cycle's closed
-# window - answered 280-310 s after their events in both engines (the paired self-check of 2026-12-11, docs/rust/GROUNDWORK.md
-# "Soak fix (2026-12-11)").
+# window - answered 280-310 s after their events in both engines (the paired self-check of 2026-12-11).
 COMPACT = [(3, "app_cycle"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (50, "usage_limit"),
            (56, "settings"), (120, "transient")]
 # The self-check must end ANSWER time after its last event: a run shorter than this takes the compact script.
@@ -284,17 +283,16 @@ def first_recovery_answered(events: list):
     """When the run's first recovery was answered (seconds from t = 0; None if none was): the end of the watcher's
     warm-up. Both watchers pay a one-time cost on their first continuation and keep it: the Rust core reads its word
     catalogs then (car-words l10n.rs `with_catalog`, cached per language: +0.20 MiB held, a 1.3 MiB transient peak that
-    leaves the process heap's committed size ~1.4 MiB higher), and v0.6.26 rose ~1.5 MiB at its first send too (src/rust/
-    GROUNDWORK.md "Seat soakgrow"). A window that straddles that moment measures when the first send fell, not growth.
+    leaves the process heap's committed size ~1.4 MiB higher), and v0.6.26 rose ~1.5 MiB at its first send
+    too. A window that straddles that moment measures when the first send fell, not growth.
     `events`: a report's event views (`Event.view`)."""
     times = [float(event["answered_s"]) for event in events or ()
              if event.get("kind") in RECOVERIES and event.get("ok") and event.get("answered_s") is not None]
     return min(times) if times else None
 
 
-# The rule (docs/rust/GROUNDWORK.md "Seat soakmem"; the maintainer's answer of 2026-12-01): the Rust watcher's rise of median private
-# commit from the reference window to the last is at most the v0.6.26 watcher's rise on the same script plus
-# PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
+# The rule: the Rust watcher's rise of median private commit from the reference window to the last is
+# at most the v0.6.26 watcher's rise on the same script plus PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
 # HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
 # maintainer: the soak's world grows without end, and v0.6.26 rises the same way.)
 PARITY_SLACK_BYTES = 1 << 20
@@ -1756,8 +1754,8 @@ def start_reference(options, report_dir: Path, name: str) -> subprocess.Popen:
                "--report-dir", str(report_dir), "--report-name", name + "-reference"]
     # Always a tag's Python, v0.6.26 unless --reference names another: this tree's src is the v0.6.27 Python since the
     # beta's #75 (git diff v0.6.26 HEAD -- src is no longer empty), which asks Windows' package manager for the Codex
-    # app's folders and so pairs with this PC's own Codex app whenever one runs - two app mains, every recovery waiting
-    # (docs/rust/GROUNDWORK.md "Soak fix (2026-12-11)"). The Rust watcher lists none of this PC's Codex (CAR_NO_REAL_ENGINE).
+    # app's folders and so pairs with this PC's own Codex app whenever one runs - two app mains, every recovery waiting.
+    # The Rust watcher lists none of this PC's Codex (CAR_NO_REAL_ENGINE).
     command += ["--reference", options.reference or PARITY_REFERENCE]
     if options.work:
         command += ["--work", options.work]

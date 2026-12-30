@@ -31,8 +31,8 @@ use crate::value::{Row, checked, checked_by, execute, get, integer, rows, rows_k
 pub const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Per-connection page cache in KiB (64 pages at 4 KiB). Limiting SQLite's default 2 MiB
-/// costs a few milliseconds per whole-table read without changing the state file
-/// (docs/rust/GROUNDWORK.md, "memfix2b" and "sqlcache").
+/// costs a few milliseconds per whole-table read without changing the state file. Left alone, the cache
+/// grows with the state file and the watcher's memory climbs for hours.
 pub const CACHE_SIZE_KIB: i64 = 256;
 
 /// How many KiB of dirty pages a write transaction may hold before SQLite writes them out early (`PRAGMA cache_spill`,
