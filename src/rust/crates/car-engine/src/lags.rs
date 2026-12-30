@@ -8,7 +8,7 @@ use car_machine::json::{
     Value::{self, Bool},
 };
 use car_machine::lax::Fault;
-use car_machine::pyval::Py;
+use car_machine::pyval::{self, Py};
 use car_scheduler::TurnRow;
 
 use crate::py::{get, truthy};
@@ -183,6 +183,39 @@ impl ResetHint {
 impl FailureSnapshot {
     pub(crate) fn reset_at(&self) -> &Value {
         self.0.field("reset_at")
+    }
+}
+
+impl TurnObservation {
+    /// Missing, null, false, zero, "" and an empty collection all say the turn was not found.
+    pub(crate) fn found(&self) -> bool {
+        truthy(self.0.field("found"))
+    }
+
+    /// Whether a person wrote into the turn. A count that is missing, null or no number is refused, not taken for none.
+    pub(crate) fn joined(&self) -> Py<bool> {
+        pyval::greater(self.0.field("foreign_user_messages"), &Value::from(0))
+    }
+
+    /// Only a true says that the turn had worked before a person joined it.
+    pub(crate) fn worked_before(&self) -> bool {
+        matches!(self.0.field("progress_before_foreign"), Bool(true))
+    }
+
+    /// Read as `found` is.
+    pub(crate) fn progress(&self) -> bool {
+        truthy(self.0.field("progress"))
+    }
+
+    pub(crate) fn status(&self) -> &Value {
+        self.0.field("status")
+    }
+
+    /// A later turn that started, as the source says it: a null there is its answer, and only a source with no such
+    /// column is asked for one that ended.
+    pub(crate) fn followed(&self) -> bool {
+        let started = self.0.to_row().get("later_started");
+        truthy(started.unwrap_or(self.0.field("later_terminal")))
     }
 }
 

@@ -32,6 +32,12 @@ pub(crate) fn number(kept: Field<'_, NumberRef<'_>>) -> Py<f64> {
     kept.arithmetic().ok_or("TypeError")
 }
 
+/// A time that is kept, or `default` where none is: no column, null, false, zero, "" and an empty list keep none. Text
+/// and other values that say something and are no number are refused.
+pub(crate) fn number_or(kept: Field<'_, NumberRef<'_>>, default: f64) -> Py<f64> {
+    kept.or(default).ok_or("TypeError")
+}
+
 /// One more than a count, a kept fraction and all: no column, null, text and lists are refused.
 pub(crate) fn one_more(kept: Field<'_, i64>) -> Py<Value> {
     match kept.required() {
