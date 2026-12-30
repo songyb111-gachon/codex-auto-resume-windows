@@ -163,7 +163,7 @@ fn refusals() {
     check(
         "unreadable",
         preflight(Standard),
-        Outcome::Failed(Failure::Unclaimed(Location("<home>"))),
+        Outcome::Failed(Failure::Unclaimed(Location("<home>"), &[])),
     );
     for (route, word) in [("quiet", "Quiet"), ("force", "Force")] {
         check(route, vec![], Outcome::Refused(Refusal::Parameter(word)));
@@ -188,4 +188,83 @@ fn forced_archive_handoff() {
         Blank,
     ];
     compare("bootstrap -Force", expected, 0);
+}
+
+/// Every sentence that install.ps1 says today is in the catalogue as it says it. A sentence the script
+/// does not say is listed here with the program that does, so a changed line cannot leave an old one behind.
+#[test]
+fn the_catalogue_says_what_the_script_says_today() {
+    fn plain(source: &str) -> String {
+        // Literals joined over several lines are one sentence. The quotes around a joined value stay.
+        let text = source.replace("\r\n", "\n").replace("''", "'");
+        let mut pieces = text.split("' +");
+        let mut joined = pieces.next().unwrap().to_owned();
+        for piece in pieces {
+            match piece.trim_start().strip_prefix('\'') {
+                Some(rest) => joined.push_str(rest),
+                None => {
+                    joined.push_str("' +");
+                    joined.push_str(piece);
+                }
+            }
+        }
+        joined
+    }
+    let script = plain(include_str!("../../../../setup/rust/install.ps1"));
+    let bootstrap = plain(include_str!("../../../../../scripts/bootstrap.ps1"));
+    // Windows PowerShell's own refusals of a parameter.
+    let binder = "BindingId ExtraId AmbiguousId DuplicateId MissingId Binding Extra Ambiguous Duplicate MissingValue";
+    // The core's answer, the setup program's window and its log.
+    let others = "Second WindowClosed StillRunning Ended WindowFailed InstallerFailed WindowEnd";
+    // Outcomes the script has no word for.
+    let ours = "InstallArchiveAgain AccountsChanged MovedHome ContinueInstall";
+    // The script puts these together from names it holds. The recorded routes above and the plugin's own
+    // comparison run them.
+    let composed = "ToAdvanced ToStandard ManualPlugin";
+    let elsewhere: Vec<&str> = [binder, others, ours, composed]
+        .iter()
+        .flat_map(|names| names.split(' '))
+        .collect();
+    let catalogue = include_str!("../src/output.rs")
+        .split("\ncatalog! {\n")
+        .nth(1)
+        .unwrap()
+        .split("\n}\n")
+        .next()
+        .unwrap();
+    let mut seen = 0;
+    let mut stale = Vec::new();
+    for line in catalogue.lines() {
+        let Some((head, text)) = line.split_once(" => \"") else {
+            continue;
+        };
+        let name = head.trim().split('(').next().unwrap();
+        let text = text
+            .strip_suffix("\",")
+            .unwrap()
+            .replace("\\\"", "\"")
+            .replace("\\\\", "\\");
+        seen += 1;
+        if elsewhere.contains(&name) {
+            continue;
+        }
+        // The script adds the mark and the indent of a step, a warning and a failure itself.
+        let text = ["  [x]  ", "  [!]  ", "  [ok] ", "       ", "    ", "  "]
+            .iter()
+            .find_map(|mark| text.strip_prefix(mark))
+            .unwrap_or(&text);
+        let whole = text.split('{').enumerate().all(|(n, part)| {
+            let part = if n == 0 {
+                part
+            } else {
+                part.split_once('}').unwrap().1
+            };
+            script.contains(part) || bootstrap.contains(part)
+        });
+        if !whole {
+            stale.push(name);
+        }
+    }
+    assert!(seen > 250, "{seen}");
+    assert_eq!(stale, Vec::<&str>::new());
 }

@@ -252,8 +252,11 @@ impl Flags<'_> {
         self.uninstall || self.delete || self.purge
     }
 
-    pub(crate) fn carry_startup(&mut self, off: bool) {
-        self.skip |= off;
+    /// What was answered or worked out before the cut, on as well as off.
+    pub(crate) fn carry_startup(&mut self, saved: &crate::records::phase::Intent) -> bool {
+        self.skip |= saved.skip_startup;
+        // An answer stays one. Otherwise an earlier note would turn it off again.
+        saved.answered
     }
 
     // Presentation switches can change on retry. A saved off answer

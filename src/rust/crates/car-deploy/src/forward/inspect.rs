@@ -102,6 +102,41 @@ fn previous<'a>(
     Ok(None)
 }
 
+pub(super) fn unclaimed(home: &Folder, names: &[String], out: &mut dyn Output) -> Stop {
+    let path = home.path().to_string_lossy();
+    failed(out, F::Unclaimed(Location(&path), names))
+}
+
+/// A program folder that is a link leads out of the installation. Name it before
+/// anything is read below it, and change nothing.
+pub(super) fn linked(home: &Folder, out: &mut dyn Output) -> Result<()> {
+    let found = links(home)?;
+    if found.is_empty() {
+        return Ok(());
+    }
+    let stop = failed(out, F::Unresolved { removal: false });
+    for path in found {
+        say(out, M::Link(Location(&path.to_string_lossy())));
+        say(out, M::MoveBack(Location(&home.path().to_string_lossy())));
+    }
+    Err(stop)
+}
+
+pub(super) fn links(home: &Folder) -> Answer<Vec<std::path::PathBuf>> {
+    let mut found = Vec::new();
+    for tree in ["app", "runtime"] {
+        if Home::inspect(home, Path::new(tree))? == Some(Kind::Link) {
+            found.push(home.path().join(tree));
+        }
+    }
+    Ok(found)
+}
+
+/// The Python layout, whose interpreter is gone from every later one.
+pub(super) fn legacy(home: &Folder) -> Answer<bool> {
+    Ok(!file(home, CORE)? && file(home, r"app\src\codex_auto_resume\__init__.py")?)
+}
+
 impl Locked<'_> {
     pub fn forward(
         &self,
@@ -130,12 +165,13 @@ impl Locked<'_> {
             excluded,
             switches,
             origin,
-            answers,
+            mut answers,
             reply,
             transaction,
             stamp,
             written,
             uninstaller,
+            reopen,
         } = input;
         let mut flags =
             Request::switches(&origin, switches).map_err(|e| end(io.out, Outcome::Refused(e)))?;
@@ -165,9 +201,10 @@ impl Locked<'_> {
             .as_ref()
             .filter(|c| !moved && c.progress.phase == Phase::Verified)
         {
-            flags.carry_startup(saved.intent.skip_startup);
+            answers.sign_in_answered |= flags.carry_startup(&saved.intent);
         }
         say(io.out, M::Target(target.edition));
+        linked(home, io.out)?;
         let app = Home::inspect(home, Path::new("app"))?.is_some();
         let manifest = version(home).unwrap_or_default();
         let retry = match &origin {
@@ -232,16 +269,13 @@ impl Locked<'_> {
                 F::MissingWatcher(Location(path), leaf(path), stage),
             ));
         }
-        let unclaimed = |out: &mut dyn Output| {
-            failed(out, F::Unclaimed(Location(&home.path().to_string_lossy())))
-        };
         let proof = if let Some(token) = consumed {
             self.verify(home, Authority::Answer(token))
         } else {
             match io.worker.claim(home)? {
                 ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path)),
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
-                ClaimReply::Foreign => return Err(unclaimed(io.out)),
+                ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
                 ClaimReply::Refused(code) => {
                     return Err(failed(
                         io.out,
@@ -256,7 +290,7 @@ impl Locked<'_> {
                 }
             }
         }
-        .map_err(|_| unclaimed(io.out))?;
+        .map_err(|_| unclaimed(home, &home::not_ours(home).unwrap_or_default(), io.out))?;
         let first_here = !home::installed(home)?;
         match proof.protect_moved(home, profile) {
             Ok(true) => say(io.out, M::Private),
@@ -277,6 +311,7 @@ impl Locked<'_> {
         }
         reconcile(home, &Store::inspect_only(&proof, home)?, io.out)?;
         let store = Store::new(&proof, home)?;
+        replace::due_accounts(home, io.out);
         retained(home, io.out);
         let state = records::pending(home, &manifest).map_err(|_| {
             failed(
@@ -375,8 +410,7 @@ impl Locked<'_> {
             stamp,
             inventory: inv,
         })?;
-        let legacy =
-            upgrade && !file(home, CORE)? && file(home, r"app\src\codex_auto_resume\__init__.py")?;
+        let legacy = upgrade && legacy(home)?;
         let mut run = Run {
             originals: Default::default(),
             home,
@@ -392,6 +426,7 @@ impl Locked<'_> {
             first_here,
             written,
             uninstaller,
+            reopen,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));
@@ -432,6 +467,9 @@ fn reconcile(home: &Folder, store: &Store, out: &mut dyn Output) -> Result<()> {
             }
             _ => return Err(defer(out, recovery(p))),
         }
+    }
+    if store.journal()?.is_none() && home::payload(home)? {
+        replace::leftovers(home);
     }
     if store.journal()?.is_some() || store.migration()? != Default::default() {
         return Err(defer(out, Recovery::Reconcile));

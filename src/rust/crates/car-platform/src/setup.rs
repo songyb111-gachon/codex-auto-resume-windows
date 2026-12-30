@@ -181,10 +181,29 @@ pub(crate) fn dispose(file: &std::fs::File) -> std::io::Result<()> {
     use windows::Win32::{
         Foundation::HANDLE,
         Storage::FileSystem::{
-            FILE_DISPOSITION_INFO, FileDispositionInfo, SetFileInformationByHandle,
+            FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
+            FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FILE_DISPOSITION_INFO_EX_FLAGS,
+            FileDispositionInfo, FileDispositionInfoEx, SetFileInformationByHandle,
         },
     };
-    {
+    // A read-only file is deleted too, on this handle and without touching its
+    // attributes. A disk whose file system does not know that request gets the plain one.
+    let info = FILE_DISPOSITION_INFO_EX {
+        Flags: FILE_DISPOSITION_INFO_EX_FLAGS(
+            FILE_DISPOSITION_FLAG_DELETE.0 | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE.0,
+        ),
+    };
+    // SAFETY: file owns this exclusive handle and info is the exact
+    // FileDispositionInfoEx layout for the duration of the call.
+    let done = unsafe {
+        SetFileInformationByHandle(
+            HANDLE(file.as_raw_handle()),
+            FileDispositionInfoEx,
+            std::ptr::from_ref(&info).cast(),
+            size_of_val(&info) as u32,
+        )
+    };
+    if done.is_err() {
         let info = FILE_DISPOSITION_INFO { DeleteFile: true };
         // SAFETY: file owns this exclusive handle and info is the exact
         // FileDispositionInfo layout for the duration of the call.

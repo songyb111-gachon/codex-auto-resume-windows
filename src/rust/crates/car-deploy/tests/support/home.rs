@@ -14,6 +14,8 @@ mod inspection;
 mod order;
 #[path = "publication.rs"]
 mod publication;
+#[path = "removal.rs"]
+mod removal;
 #[path = "review.rs"]
 mod review;
 use super::*;

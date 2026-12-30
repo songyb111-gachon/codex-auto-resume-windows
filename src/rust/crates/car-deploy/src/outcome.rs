@@ -92,7 +92,8 @@ pub enum Failure<'a> {
     MissingCore(Stage),
     MissingWatcher(Location<'a>, Name<'a>, Stage),
     Unresolved { removal: bool },
-    Unclaimed(Location<'a>),
+    /// The folder, and what in it an installation would have taken.
+    Unclaimed(Location<'a>, &'a [String]),
     Second(Location<'a>),
     Unverified(Location<'a>),
     NoRuntime(Location<'a>),
@@ -169,7 +170,7 @@ impl<'a> Outcome<'a> {
                     | EngineStart(..)
                     | StopNotAsked
                     | StopFailed
-                    | Unclaimed(_)
+                    | Unclaimed(..)
                     | Second(_)
                     | Unverified(_)
                     | Blocked
@@ -268,13 +269,12 @@ impl<'a> Failure<'a> {
                 Unsigned,
                 SigningLink,
             ],
-            Self::Unclaimed(home) => vec![
-                Unclaimed,
-                Path(home),
-                WouldMove,
-                EmptyLocation,
-                BrokenInstall,
-            ],
+            Self::Unclaimed(home, names) => {
+                let mut lines = vec![Unclaimed, Path(home)];
+                lines.extend(names.iter().map(|name| Child(Name(name))));
+                lines.extend([WouldMove, EmptyLocation, BrokenInstall]);
+                lines
+            }
             Self::Second(home) => vec![Second, OtherHome(home)],
             Self::Unverified(home) => vec![
                 ForeignRemoval,

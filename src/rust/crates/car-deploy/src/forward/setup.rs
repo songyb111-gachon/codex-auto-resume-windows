@@ -105,12 +105,7 @@ impl Run<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
         if self.record.progress.phase == SetupAccepted {
-            self.record.progress.deletion_due = matches!(
-                self.intent().operation,
-                Operation::ToStandard {
-                    delete_accounts: true
-                }
-            );
+            self.record.progress.deletion_due = self.deletes_accounts();
             self.record.progress.owed_start = watcher.need_start(self.keep());
             self.begin(Committing, io.out)?;
         }
@@ -196,20 +191,7 @@ impl Run<'_> {
                     ]
                     .map(M::line),
                 );
-                let mut stop = failed(
-                    out,
-                    if self.restore() {
-                        F::Setup
-                    } else {
-                        F::SetupReplaced
-                    },
-                );
-                stop.recovery = Some(if self.restore() {
-                    Recovery::UndoMigration
-                } else {
-                    Recovery::Reconcile
-                });
-                return Err(stop);
+                return Err(self.not_set_up(F::SetupReplaced, out));
             }
         };
         #[cfg(test)]
@@ -225,20 +207,12 @@ impl Run<'_> {
             missing(out, path, false);
         }
         let Ok(result) = SetupResult::try_from(if lost.is_some() { 1 } else { code }) else {
-            let mut stop = failed(
-                out,
-                if lost.is_some() && !self.restore() {
-                    F::SetupFirst
-                } else {
-                    F::Setup
-                },
-            );
-            stop.recovery = Some(if self.restore() {
-                Recovery::UndoMigration
+            let failure = if lost.is_some() {
+                F::SetupFirst
             } else {
-                Recovery::Reconcile
-            });
-            return Err(stop);
+                F::Setup
+            };
+            return Err(self.not_set_up(failure, out));
         };
         if version(self.home).as_ref() != Some(&self.target.version)
             || edition(self.home)? != self.target.edition
@@ -249,6 +223,56 @@ impl Run<'_> {
         self.record.progress.result = Some(result);
         self.done(SetupAccepted, out)?;
         Ok(result)
+    }
+
+    /// Setup answered, or never started. Where the previous version comes back,
+    /// say that and nothing about an installation that stays.
+    fn not_set_up(&self, failure: F<'_>, out: &mut dyn Output) -> super::Stop {
+        if self.restore() {
+            say(
+                out,
+                if self.legacy {
+                    M::RestoreLegacy
+                } else {
+                    M::RestorePrevious
+                },
+            );
+            return super::Stop::new(Some(Recovery::UndoMigration), None);
+        }
+        let mut stop = failed(out, failure);
+        stop.recovery = Some(Recovery::Reconcile);
+        stop
+    }
+
+    pub(super) fn deletes_accounts(&self) -> bool {
+        matches!(
+            self.intent().operation,
+            Operation::ToStandard {
+                delete_accounts: true
+            }
+        )
+    }
+
+    /// The approved deletion of a transaction that ends without its commit.
+    pub(super) fn owed_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
+        let due = match self.record.progress.phase {
+            SetupAccepted => self.deletes_accounts(),
+            _ => self.record.progress.deletion_due,
+        };
+        if due {
+            self.remove_accounts(out)?;
+        }
+        Ok(())
+    }
+
+    fn set_back(&self, staged: &Path) -> Result<std::path::PathBuf> {
+        let mut name = std::path::PathBuf::from("accounts");
+        if self.home.inspect(&name)?.is_some() {
+            name = Folder::retained_name("accounts")?.into();
+        }
+        let proof = self.home.evidence(staged)?;
+        self.home.move_sibling(staged, &name, &proof)?;
+        Ok(name)
     }
 
     fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
@@ -282,12 +306,21 @@ impl Run<'_> {
         if started && !matches!(self.home.inspect(current), Ok(None)) {
             kept(out, current);
         }
+        // Once the approval is recorded only our own unfinished deletion or a file
+        // put beside it can have changed the folder. Its removal is still due.
         let checked = if started { staged } else { current };
-        if let Ok(now) = approval(self.home, checked.to_str().ok_or(Fault::Damaged)?)
+        if !done
+            && let Ok(now) = approval(self.home, checked.to_str().ok_or(Fault::Damaged)?)
             && now != id
-            && !(done && now == "-")
         {
-            kept(out, checked);
+            // A name under .accounts- is deleted by the next setup. What was never
+            // approved goes back under a name that nothing deletes.
+            let stays = if started {
+                self.set_back(staged)?
+            } else {
+                current.to_owned()
+            };
+            kept(out, &stays);
             return Ok(());
         }
         let mut remove = || -> Result<()> {
@@ -320,10 +353,19 @@ impl Run<'_> {
             if self.home.inspect(staged)?.is_none() {
                 return Ok(());
             }
-            let proof = self.home.evidence(staged)?;
-            if approval(self.home, &name)? == id && self.retire_tree(staged, &proof).is_ok() {
-                say(out, M::AccountsDeleted);
-                return Ok(());
+            match super::replace::retire_approved(self.home, staged, &id) {
+                Ok(false) => {
+                    say(out, M::AccountsDeleted);
+                    return Ok(());
+                }
+                // Saved after the approval. A later setup deletes whatever still
+                // stands under the staged name, so it goes back to its own.
+                Ok(true) => {
+                    let stays = self.set_back(staged)?;
+                    kept(out, &stays);
+                    return Ok(());
+                }
+                Err(_) => {}
             }
         }
         let path = self.home.path().join(path);
@@ -400,6 +442,9 @@ impl Run<'_> {
             missing(io.out, path, true);
         }
         lines(io.out, closed.reopen(io.environment, true));
+        if let Some(owed) = self.reopen.take() {
+            lines(io.out, owed.open(self.home, io.environment, true));
+        }
         if lost.is_some() {
             return Err(failed(io.out, F::Problems));
         }

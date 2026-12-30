@@ -204,19 +204,49 @@ fn empty(home: &dyn Home, path: &Path, depth: u8) -> Answer<bool> {
 
 /// The second check after the core has claimed a home, including on replay.
 pub fn free_to_replace(home: &dyn Home) -> Answer<bool> {
+    Ok(not_ours(home)?.is_empty())
+}
+
+/// What an installation here would have moved aside, by the names a person sees.
+/// One that cannot be read whole is not an empty one.
+pub fn not_ours(home: &dyn Home) -> Answer<Vec<String>> {
+    let mut names = Vec::new();
     all(home, None, |name| {
         let key = name.trim_end_matches(['.', ' ']).to_ascii_lowercase();
         let path = Path::new(name);
+        let folder = || -> Answer<bool> { Ok(home.inspect(path)? == Some(Kind::Directory)) };
         if key == "uninstall" {
-            return Ok(home.inspect(path)? == Some(Kind::Directory)
+            let mut foreign = Vec::new();
+            let read = folder()?
                 && all(home, Some(path), |leaf| {
-                    script(home, leaf, &path.join(leaf))
-                })?);
+                    if !script(home, leaf, &path.join(leaf)).unwrap_or(false) {
+                        foreign.push(format!("{name}\\{leaf}"));
+                    }
+                    Ok(true)
+                })
+                .is_ok();
+            if read {
+                names.append(&mut foreign);
+            } else {
+                names.push(name.to_owned());
+            }
+        } else if (matches!(key.as_str(), "app" | "runtime" | "runtimes") || key.contains(".old-"))
+            && !(folder()? && empty(home, path, 64).unwrap_or(false))
+        {
+            names.push(name.to_owned());
         }
-        if matches!(key.as_str(), "app" | "runtime" | "runtimes") || key.contains(".old-") {
-            return Ok(home.inspect(path)? == Some(Kind::Directory) && empty(home, path, 64)?);
-        }
-        Ok(true)
+        Ok(names.len() < 1024)
+    })?;
+    Ok(names)
+}
+
+/// The name saved accounts wait under from their approval until they are deleted.
+pub(crate) fn staged_accounts(name: &str) -> bool {
+    name.strip_prefix(".accounts-").is_some_and(|id| {
+        id.len() == 32
+            && id
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     })
 }
 
