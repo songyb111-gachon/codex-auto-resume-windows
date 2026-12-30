@@ -1,4 +1,4 @@
-//! What tests/test_history_timeline.py held of the advanced C# window (ledger LED4).
+//! What tests/test_history_timeline.py held of the advanced C# window.
 use crate::{
     lists::State,
     model::*,
@@ -11,7 +11,7 @@ use car_window::{data::Data, display::number};
 #[path = "../../../../../rust/crates/car-window/src/display/scan_gaps.rs"]
 mod scan;
 
-/// tests/test_rtl_values_kept.py (ledger LED4): no date goes bare into this window's cells or sentences.
+/// tests/test_rtl_values_kept.py: no date goes bare into this window's cells or sentences.
 #[test]
 fn no_date_goes_bare_into_an_advanced_cell_or_sentence() {
     let (read, bare) = scan::scan(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));

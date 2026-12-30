@@ -1,4 +1,4 @@
-//! `win/appclose.py` (seat S7.2b): ending the Codex app's main process, for the restart a person agreed to
+//! `win/appclose.py`: ending the Codex app's main process, for the restart a person agreed to
 //! (account_switch) or the automatic switch's (account_auto_switch). Two ways, the gentler first (`codex::restart`
 //! decides when):
 //!
@@ -8,7 +8,7 @@
 //!   about.
 //!
 //! Nothing else is ended, asked or read. Every function answers false rather than fail where Windows says no. The
-//! Windows calls are car-platform's (`car_platform::restart`, D3), asked through its [`Manager`] and [`Kernel`] traits in
+//! Windows calls are car-platform's (`car_platform::restart`), asked through its [`Manager`] and [`Kernel`] traits in
 //! the reference's order, so a diff hands both sides a stand-in that logs them; [`Windows`] is the real one.
 
 pub use car_platform::restart::{Kernel, Manager, Windows};

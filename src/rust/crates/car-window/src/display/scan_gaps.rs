@@ -1,4 +1,4 @@
-//! The source scan of tests/test_rtl_values_kept.py (ledger LED4) over a window's Rust sources.
+//! The source scan of tests/test_rtl_values_kept.py over a window's Rust sources.
 use std::path::{Path, PathBuf};
 
 /// A date or a time as the windows write one, and the helper that hands one on.

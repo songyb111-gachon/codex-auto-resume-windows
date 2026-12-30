@@ -1,4 +1,4 @@
-//! What tests/test_rtl_values_kept.py held of the C# windows (ledger LED4): a date or a time stays one run inside a
+//! What tests/test_rtl_values_kept.py held of the C# windows: a date or a time stays one run inside a
 //! right-to-left sentence. The source test reads this window's Rust sources, as the Python one read the C#.
 use super::{scan::*, *};
 use std::path::Path;

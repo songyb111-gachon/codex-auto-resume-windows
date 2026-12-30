@@ -1,4 +1,4 @@
-//! What tests/test_gui_layout.py held of the C# window's Overview (ledger LED4).
+//! What tests/test_gui_layout.py held of the C# window's Overview.
 use super::model::Model;
 use crate::{
     actions::tests::{matrix, mount, view},

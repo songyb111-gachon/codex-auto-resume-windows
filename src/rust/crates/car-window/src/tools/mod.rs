@@ -1,5 +1,4 @@
 //! Non-tab tools. The caller passes the chosen row by value, never a row index.
-//! See STEP-W2E.md for the Tool keys and payloads.
 use crate::{
     bridge::{Answer, Call},
     data::Data,
