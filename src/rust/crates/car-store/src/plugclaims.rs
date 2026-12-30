@@ -44,6 +44,24 @@ fn phased(record: &Map, phase: &str) -> Value {
     Value::Object(told)
 }
 
+/// The consent one record was claimed under: its id, when recovery was last turned on, and the last time a
+/// conversation was. A switch turned off and on again reads as on, and only these say that it moved.
+#[derive(Clone, PartialEq)]
+pub(crate) struct Under(String, Value, i64);
+
+fn under(connection: &rusqlite::Connection, record: &Map) -> Result<Under> {
+    let settings = read_settings(connection)?;
+    Ok(Under(
+        car_machine::pytext::py_str(field(record, "record_id")?),
+        crate::value::get(&settings, "armed_at").clone(),
+        connection.query_row(
+            "SELECT coalesce(max(event_id), 0) FROM events WHERE code='thread_enabled'",
+            [],
+            |row| row.get(0),
+        )?,
+    ))
+}
+
 impl Store {
     /// `with store.errand_guard(held=held) as permitted:` - `body` runs inside one write transaction with `permitted`:
     /// recovery on and not only observed, read under the lock, and nothing `held` says (asked only where the store
@@ -123,12 +141,14 @@ impl Store {
             )? {
                 return Ok(refused("submission_safe", HELD));
             }
+            self.claimed_under.replace(Some(under(connection, record)?));
             Ok((true, None, None))
         })
     }
 
     /// `with store.record_guard(record, ledger, now) as permitted:` - the launch guard of a record of the plug's own:
-    /// consent read under the write lock, and the ledger asked in the same transaction with `phase` "launch".
+    /// consent read under the write lock, the one it was claimed under and not a later one, and the ledger asked in
+    /// the same transaction with `phase` "launch".
     pub fn record_guard<T>(
         &self,
         record: &Map,
@@ -147,6 +167,14 @@ impl Store {
                     }
                     _ => true, // no row is found for an id that is not text
                 };
+            }
+            if permitted {
+                // The consent of the claim, or of the first check where this store did not make it, unmoved since.
+                let now = under(connection, record)?;
+                let mut kept = self.claimed_under.borrow_mut();
+                let seen = kept.take().filter(|seen| seen.0 == now.0);
+                permitted = seen.as_ref().is_none_or(|seen| *seen == now);
+                *kept = Some(seen.unwrap_or(now));
             }
             if permitted {
                 permitted = !ledger_holds(
@@ -248,5 +276,125 @@ mod fix72 {
         drop(own);
         drop(store);
         let _ = std::fs::remove_dir_all(&folder);
+    }
+}
+
+#[cfg(test)]
+mod consent {
+    //! A launch goes under the consent its claim was made with, not under one given again since.
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    use car_machine::json::{Map, Value};
+    use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+
+    use crate::session::{Links, Store};
+
+    const NOW: f64 = 1_800_000_000.0;
+    const THREAD: &str = "0a1b2c3d-0006-7000-8000-000000000042";
+
+    struct NoLinks;
+    impl Links for NoLinks {
+        fn is_symlink(&self, _: &Path) -> bool {
+            false
+        }
+    }
+
+    /// A ledger that allows everything.
+    struct Allows;
+    impl Plug for Allows {
+        fn claim_ledger(
+            &self,
+            _: &mut dyn Ledger,
+            _: &Value,
+            _: f64,
+            _: &[Point],
+        ) -> Hook<Alternative> {
+            Ok(Answer::Defer)
+        }
+    }
+
+    fn scratch(name: &str) -> (PathBuf, Store) {
+        let folder =
+            std::env::temp_dir().join(format!("car-consent-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let store = Store::open(&folder, Arc::new(NoLinks)).unwrap();
+        store.set_enabled(true, NOW - 100.).unwrap();
+        (folder, store)
+    }
+
+    fn row() -> Map {
+        Map::from_iter([
+            ("record_id".into(), "b".repeat(64).as_str().into()),
+            ("thread_id".into(), THREAD.into()),
+        ])
+    }
+
+    fn twice(folder: &Path, what: &str) {
+        let window = Store::open(folder, Arc::new(NoLinks)).unwrap();
+        for on in [false, true] {
+            match what {
+                "recovery" => window.set_enabled(on, NOW + 1.).unwrap(),
+                "conversation" => window
+                    .set_thread_enabled(THREAD, on, "gui", Some(NOW + 1.))
+                    .unwrap(),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn a_switch_turned_off_and_on_again_does_not_let_the_claim_go() {
+        for (what, goes) in [
+            ("nothing", true),
+            ("recovery", false),
+            ("conversation", false),
+        ] {
+            let (folder, store) = scratch(what);
+            let plug = Guarded::new(Box::new(Allows));
+            let row = row();
+            assert!(store.reserve_record(&row, NOW, &plug, None).unwrap().0);
+            twice(&folder, what);
+            let guard = || {
+                store
+                    .record_guard(&row, &plug, NOW + 2., |yes| yes)
+                    .unwrap()
+            };
+            assert_eq!(guard(), goes, "{what}");
+            // Claimed again, it goes under what holds now.
+            assert!(store.reserve_record(&row, NOW + 3., &plug, None).unwrap().0);
+            assert!(guard(), "{what}");
+            drop(store);
+            let _ = std::fs::remove_dir_all(&folder);
+        }
+    }
+
+    /// A channel asks once before it starts its session, and again before the words are handed over.
+    #[test]
+    fn a_switch_that_moved_while_a_channel_was_starting_stops_the_words() {
+        for (what, goes) in [
+            ("nothing", true),
+            ("recovery", false),
+            ("conversation", false),
+        ] {
+            // Claimed by this store, and launched by one that did not see the claim.
+            for claimed in [true, false] {
+                let (folder, store) = scratch(&format!("channel_{what}_{claimed}"));
+                let plug = Guarded::new(Box::new(Allows));
+                let mut row = row();
+                if claimed {
+                    assert!(store.reserve_record(&row, NOW, &plug, None).unwrap().0);
+                }
+                row.insert("opening".into(), true.into());
+                assert!(store.record_guard(&row, &plug, NOW, |yes| yes).unwrap());
+                twice(&folder, what);
+                row.shift_remove("opening");
+                let gone = store.record_guard(&row, &plug, NOW, |yes| yes).unwrap();
+                assert_eq!(gone, goes, "{what} {claimed}");
+                drop(store);
+                let _ = std::fs::remove_dir_all(&folder);
+            }
+        }
     }
 }
