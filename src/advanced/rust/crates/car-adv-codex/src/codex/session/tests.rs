@@ -193,28 +193,47 @@ fn an_engine_that_does_not_start_is_the_systems_failure() {
     assert!(session.process.is_none());
 }
 
-/// `initialize` answered with `reply` after the reader of the requests is gone, or while it stays.
-fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, bool) {
-    use std::io::BufRead;
+const READER: &str = "CAR_TEST_GREETED";
+
+/// The program that reads the requests, in its own process: its exit code says how many lines came.
+#[test]
+fn greeted_reader() {
+    let Ok(role) = std::env::var(READER) else {
+        return;
+    };
+    let wanted = if role == "leaves" { 1 } else { usize::MAX };
+    let lines = std::io::stdin().lines().take(wanted);
+    std::process::exit(20 + lines.map(Result::unwrap).count() as i32);
+}
+
+/// `initialize` answered with `reply` while its reader stays, or after it left: how it ended, and the lines read.
+fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
+    use car_platform::spawn::{Spawn, Stream, SystemStarter};
+    let program = std::env::current_exe().unwrap();
+    let mut env: Vec<_> = std::env::vars_os().collect();
+    env.push((READER.into(), if stays { "stays" } else { "leaves" }.into()));
+    let spawn = Spawn::new(vec![
+        program.to_str().unwrap().to_owned(),
+        "--exact".into(),
+        "codex::session::tests::greeted_reader".into(),
+    ])
+    .with_env(env)
+    .with_streams(Stream::Piped, Stream::Null, Stream::Null);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
     let mut session = nowhere();
-    let (requests, input) = std::io::pipe().unwrap();
-    let input = std::os::windows::io::OwnedHandle::from(input);
-    *session.input.lock().unwrap() = Some(ChildStdin::from(input));
+    *session.input.lock().unwrap() = child.stdin.take();
     let (send, receive) = sync_channel(1);
     session.responses = Some(receive);
     let answer = answer(&format!(r#"{{"id":1,"result":{reply}}}"#));
     let served = std::thread::spawn(move || {
-        let mut requests = std::io::BufReader::new(requests);
-        let mut line = String::new();
-        requests.read_line(&mut line).unwrap();
-        assert!(line.contains("initialize") && line.ends_with("\r\n"));
-        let mut requests = stays.then_some(requests);
-        send.send(answer).unwrap();
-        line.clear();
-        if let Some(requests) = &mut requests {
-            requests.read_line(&mut line).unwrap();
+        if stays {
+            send.send(answer).unwrap();
         }
-        line.contains("initialized")
+        let code = child.wait().unwrap().code().unwrap();
+        if !stays {
+            send.send(answer).unwrap();
+        }
+        code - 20
     });
     let done = session.hello();
     drop(session);
@@ -232,12 +251,12 @@ fn a_greeting_that_fails_says_why() {
         (r#"{"codexHome":7}"#, SessionError::Raised("TypeError")),
         (r#"{"codexHome":"gone"}"#, os.clone()),
     ] {
-        assert_eq!(greeted(reply, true), (Err(expected), false), "{reply}");
+        assert_eq!(greeted(reply, true), (Err(expected), 1), "{reply}");
     }
     let home = r#"{"codexHome":"C:\\HOME"}"#;
-    assert_eq!(greeted(home, true), (Ok(()), true));
+    assert_eq!(greeted(home, true), (Ok(()), 2));
     // the pipe broke after the greeting was answered
-    assert_eq!(greeted(home, false), (Err(os), false));
+    assert_eq!(greeted(home, false), (Err(os), 1));
 }
 
 #[test]
