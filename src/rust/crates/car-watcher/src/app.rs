@@ -436,7 +436,7 @@ fn car_watcher_stamp(_clock: &crate::clock::LogClock) -> String {
     }
 }
 
-use switches::{adapter, codex_exe_setting, observes_only};
+use switches::{Switches, adapter, codex_exe_setting};
 
 impl World for App {
     fn enter_mutex(&mut self) -> Result<bool, Adapter> {
@@ -567,7 +567,7 @@ impl World for App {
         if self.settings_good
             && store
                 .settings_facts()
-                .is_ok_and(|s| s.observe_only != observes_only(&self.settings))
+                .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
         {
             self.observe_only(store);
         }
@@ -611,7 +611,7 @@ impl World for App {
                 self.managed_pause(store);
                 if store
                     .settings_facts()
-                    .is_ok_and(|s| s.observe_only != observes_only(&self.settings))
+                    .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
                 {
                     self.observe_only(store);
                 }
@@ -759,7 +759,7 @@ impl World for App {
             .map(|numbers| numbers.look(now, crate::clock::wall()))
     }
     fn start_tray(&mut self) -> bool {
-        if switches::hides_icon(&self.settings) {
+        if Switches::of(&self.settings).hides_icon {
             return self.events.hosted;
         }
         let icon = if self.paths.path(Which::IconFile).is_file() {

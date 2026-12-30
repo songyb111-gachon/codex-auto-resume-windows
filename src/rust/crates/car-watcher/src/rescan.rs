@@ -73,13 +73,6 @@ fn need<'a>(map: &'a Map, key: &str) -> Res<&'a Value> {
         .ok_or_else(|| Fault::new(FaultKind::MissingField, key))
 }
 
-/// What a look at one turn answers.
-fn seen(answer: Value) -> Res<Map> {
-    answer
-        .into_object()
-        .map_err(|_| Fault::new(FaultKind::MissingAttribute, "get"))
-}
-
 /// `proofs(kin)`: (every proof a continuation of this product's may carry in the conversation, sorted; whether one
 /// went with no marker).
 pub fn proofs(kin: &[Map]) -> (Vec<String>, bool) {
@@ -114,6 +107,12 @@ pub fn persons(
     row: &Map,
     ours: &[String],
 ) -> Res<(Vec<Value>, bool)> {
+    // What a look at one turn answers.
+    let seen = |answer: Value| {
+        answer
+            .into_object()
+            .map_err(|_| Fault::new(FaultKind::MissingAttribute, "get"))
+    };
     let thread = need(row, "thread_id")?;
     let proof = engine.proof(row)?;
     let failed = need(row, "turn_id")?;

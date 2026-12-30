@@ -28,7 +28,7 @@ impl App {
             let saved = car_policy::settings::read(&*self.os, file)
                 .map_err(|_| Fault::new(FaultKind::Io, "settings unreadable"))?;
             let values = managed::clamp(&saved, &self.managed);
-            store.set_observe_only(observes_only(&values))?;
+            store.set_observe_only(Switches::of(&values).observes_only)?;
             Ok(())
         });
         if let Err(failed) = result {
@@ -56,13 +56,27 @@ impl App {
     }
 }
 
-/// A switch of the settings in force that is exactly on or off. Anything else there is neither, as is no cell at all.
-fn switch(key: keys::SettingKey<bool>, settings: &Map) -> Option<bool> {
-    key.lookup(settings).and_then(bool::decode)
+/// The switches of the settings in force that the App asks. A cell counts only where it is exactly on or off; anything
+/// else there is neither, as is no cell at all.
+pub(super) struct Switches {
+    pub(super) observes_only: bool,
+    /// The sound of a notice that needs the person.
+    pub(super) sounds: bool,
+    /// Only an icon turned off is not drawn: a cell that says nothing draws it.
+    pub(super) hides_icon: bool,
 }
 
-pub(super) fn observes_only(settings: &Map) -> bool {
-    switch(keys::observe_only(), settings) == Some(true)
+impl Switches {
+    pub(super) fn of(settings: &Map) -> Self {
+        let is = |key: keys::SettingKey<bool>, on: bool| {
+            key.lookup(settings).and_then(bool::decode) == Some(on)
+        };
+        Self {
+            observes_only: is(keys::observe_only(), true),
+            sounds: is(keys::needs_you_sound(), true),
+            hides_icon: is(keys::show_tray(), false),
+        }
+    }
 }
 
 /// The person's own quiet hours, cell by cell as they were stored.
@@ -72,16 +86,6 @@ pub(super) fn quiet_hours(stored: &Map) -> [Option<&car_machine::json::Value>; 3
         keys::quiet_hours_end().lookup(stored),
         keys::quiet_hours_days().lookup(stored),
     ]
-}
-
-/// The sound of a notice that needs the person.
-pub(super) fn sounds(settings: &Map) -> bool {
-    switch(keys::needs_you_sound(), settings) == Some(true)
-}
-
-/// Only an icon turned off is not drawn: a cell that says nothing draws it.
-pub(super) fn hides_icon(settings: &Map) -> bool {
-    switch(keys::show_tray(), settings) == Some(false)
 }
 
 /// `codex_exe or self.settings.get("codex_exe")`: the watcher has no argument; a setting that is text and not empty.
