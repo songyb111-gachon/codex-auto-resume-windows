@@ -9,6 +9,16 @@ pub(super) fn field<'a>(row: &'a Map, key: &str) -> &'a Value {
     row.get(key).unwrap_or(&NULL)
 }
 
+/// Whether Codex still permits the included usage, where it says so. It overrides only the spend cap, explicit account
+/// limits still apply.
+pub(super) fn permission(reply: &Map) -> Result<Option<bool>, ()> {
+    match field(reply, "ordinaryUsageAllowed") {
+        Bool(on) => Ok(Some(*on)),
+        Null => Ok(None),
+        _ => Err(()),
+    }
+}
+
 pub(super) fn buckets(reply: &Map) -> impl Iterator<Item = (Bucket, &Value)> {
     let (modern, legacy) = match field(reply, "rateLimitsByLimitId") {
         Object(rows) if !rows.is_empty() => (Some(rows), None),

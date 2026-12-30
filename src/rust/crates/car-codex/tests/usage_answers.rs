@@ -146,3 +146,36 @@ fn invalid_permission_stops_before_any_windows() {
         UNKNOWN,
     );
 }
+
+/// The windows reset credits, the usage meter and the reset watch read are the answer's own, except where only the
+/// permission is unreadable.
+#[test]
+fn the_exposed_windows_follow_a_readable_permission() {
+    let one = r#"[{"bucket":"legacy","window":"primary","used_percent":50,"window_minutes":300,"reset_at":null}]"#;
+    let unknown_word = r#""rateLimitReachedType":"new_cap""#;
+    let extra = r#""daily":{"usedPercent":"most"}"#;
+    let spent = r#""spendControlReached":true"#;
+    for (permission, rest, kept) in [
+        ("false", unknown_word.to_owned(), true),
+        ("false", extra.to_owned(), true),
+        ("true", unknown_word.to_owned(), false),
+        ("null", extra.to_owned(), false),
+        ("true", format!("{spent},{unknown_word}"), false),
+        ("null", format!("{spent},{unknown_word}"), true),
+        ("\"no\"", spent.to_owned(), true),
+    ] {
+        let reply = from_str(&format!(
+            r#"{{"ordinaryUsageAllowed":{permission},"rateLimits":{{"primary":{{"usedPercent":50,"windowDurationMins":300}},{rest}}}}}"#
+        ))
+        .unwrap();
+        let found = car_codex::usage::credit_windows(&reply)
+            .unwrap()
+            .map(Value::Array);
+        let expected = kept.then(|| from_str(one).unwrap());
+        assert_eq!(found, expected, "{permission} {rest}");
+        if permission != "\"no\"" {
+            let answer = parse_usage(&reply).unwrap();
+            assert_eq!(answer.get("windows"), expected.as_ref());
+        }
+    }
+}
