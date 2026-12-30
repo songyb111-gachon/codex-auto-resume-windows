@@ -1,0 +1,1783 @@
+
+== held by Codex
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    -- once more
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #3 true
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #3 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #4 missing | #5 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #4 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #7 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #8 false
+history: #9 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 7
+@9 6
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@10 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#3
+@5 2
+<thread_enabled(0a1b2c3d-0001-7000-8000-000000000001> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@12 2
+<thread_enabled(0a1b2c3d-0001-7000-8000-000000000001> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#4
+@4 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@11 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#5
+@4 2
+@11 2
+
+#6
+@4 4
+plug.moved(handed_over)
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@11 4
+plug.moved(handed_over)
+
+#7
+@6 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#8
+@6 1
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@13 1
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#9
+@7 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@14 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== held, its receipt lost
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    -- once more
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | #2 null | #3 0 | #4 -0.0 | #5 7 | #6 1.5 | #7 later
+record.withdraw: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #8 true
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #8 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #10 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #11 false
+history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 7
+@9 6
+
+#2
+@1 1
+
+#3
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+
+#4
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+
+#5
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+
+#6
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+
+#7
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+
+#8
+@5 2
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+@12 2
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#9
+@4 2
+@11 2
+
+#10
+@6 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#11
+@6 1
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb]> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+@13 1
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb]> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#12
+@7 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@14 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== held, its receipt and its marker lost
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/client,None)
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/client,None)
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,89dcbd0a-6e6c-5778-b683-6e25c177fb9c)
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | #2 null | #3 0 | #4 -0.0 | #5 7 | #6 1.5 | #7 later
+record.withdraw: #8 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #9 true
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #12 missing | #13 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 10
+@12 10
+
+#2
+@1 1
+@12 1
+
+#3
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+
+#4
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+
+#5
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+
+#6
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+
+#7
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+
+#8
+@5 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@9 2
+clock
+@12 1
+@16 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@20 2
+clock
+
+#9
+@16 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@20 2
+clock
+
+#10
+@5 3
+@9 2
+clock
+@12 1
+@16 3
+@20 2
+clock
+
+#11
+@4 4
+@9 2
+clock
+@12 1
+@15 4
+@20 2
+clock
+
+#12
+@8 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@12 1
+@18 1
+@20 2
+clock
+
+#13
+@8 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@18 1
+@20 2
+clock
+
+#14
+@9 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@15 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some(""))
+@20 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== taken back
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: #3 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 11
+@13 11
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 1
+@13 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@15 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@18 1
+
+#3
+@5 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@10 2
+clock
+@13 1
+@17 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@22 2
+clock
+
+#4
+@17 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@22 2
+clock
+
+#5
+@4 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@16 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@4 5
+@10 2
+clock
+@13 1
+@16 5
+@22 2
+clock
+
+#7
+@4 8
+plug.moved(handed_over)
+@16 8
+plug.moved(handed_over)
+
+#8
+@7 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@19 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@9 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@20 1
+@22 2
+clock
+
+#10
+@9 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@13 1
+@20 1
+@22 2
+clock
+
+#11
+@6 1
+@18 1
+
+#12
+@10 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@13 1
+@16 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some(""))
+@22 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== taken back, its receipt lost
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | #2 null | #3 0 | #4 -0.0 | #5 7 | #6 1.5 | #7 later
+record.withdraw: #8 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #9 true
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #12 missing | #13 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 10
+@12 10
+
+#2
+@1 1
+@12 1
+
+#3
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+
+#4
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+
+#5
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+
+#6
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+
+#7
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+@12 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+
+#8
+@5 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@9 2
+clock
+@12 1
+@16 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@20 2
+clock
+
+#9
+@16 3
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@20 2
+clock
+
+#10
+@5 3
+@9 2
+clock
+@12 1
+@16 3
+@20 2
+clock
+
+#11
+@4 4
+@9 2
+clock
+@12 1
+@15 4
+@20 2
+clock
+
+#12
+@8 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@12 1
+@18 1
+@20 2
+clock
+
+#13
+@8 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@18 1
+@20 2
+clock
+
+#14
+@9 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@15 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some(""))
+@20 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== taken back, its words known
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: #3 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 true
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 11
+@13 11
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 1
+@13 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@15 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@18 1
+
+#3
+@5 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@10 2
+clock
+@13 1
+@17 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@22 2
+clock
+
+#4
+@17 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@22 2
+clock
+
+#5
+@4 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@16 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@4 5
+@10 2
+clock
+@13 1
+@16 5
+@22 2
+clock
+
+#7
+@4 8
+plug.moved(handed_over)
+@16 8
+plug.moved(handed_over)
+
+#8
+@7 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@19 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@9 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 1
+@20 1
+@22 2
+clock
+
+#10
+@9 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@13 1
+@20 1
+@22 2
+clock
+
+#11
+@6 1
+@18 1
+
+#12
+@10 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@13 1
+@16 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some(""))
+@22 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== taken back, its history shut
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+    plug.moved(withdraw_refused)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+    -- once more
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some(""))
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
+    plug.moved(withdraw_refused)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: #3 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #4 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 12
+@14 12
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 1
+@10 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@15 2
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@19 1
+@23 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+
+#3
+@5 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@10 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 1
+@18 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@23 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#4
+@10 1
+-8222-222222222222,Some(<"22222222-2222-4222-8222-222222222222/user_cancelled"> "22222222-2222-4222-8222-222222222222/paused"
+@23 1
+-8222-222222222222,Some(<"22222222-2222-4222-8222-222222222222/user_cancelled"> "22222222-2222-4222-8222-222222222222/paused"
+
+#5
+@4 9
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 10
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@4 5
+@10 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 6
+@23 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#7
+@4 9
+plug.moved(handed_over)
+@14 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@16 10
+plug.moved(handed_over)
+
+#8
+@7 6
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 1
+@20 6
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@9 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 1
+@21 1
+@23 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#10
+@9 2
+@16 1
+@21 1
+@23 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#11
+@6 1
+@19 1
+
+== taken back in a pause
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: #1 missing null false true -0.0 -2 1.5 later nan inf empty word surrogate list listed map | = 0 7 huge
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #3 true
+session.enabled: = missing null false 0 -0.0 empty list map | #3 true 7 -2 1.5 later nan inf huge word surrogate listed
+known: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #4 missing | #5 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #4 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #8 missing | #9 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #11 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 10
+@12 10
+
+#2
+@1 2
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@5 1
+@12 2
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@16 1
+
+#3
+@4 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@9 2
+clock
+@12 1
+@15 4
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@20 2
+clock
+
+#4
+@3 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@12 1
+@14 8
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#5
+@3 5
+@9 2
+clock
+@12 1
+@14 5
+@20 2
+clock
+
+#6
+@3 8
+plug.moved(handed_over)
+@14 8
+plug.moved(handed_over)
+
+#7
+@6 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@12 1
+@17 5
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#8
+@8 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@12 1
+@18 1
+@20 2
+clock
+
+#9
+@8 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@18 1
+@20 2
+clock
+
+#10
+@5 1
+@16 1
+
+#11
+@9 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/paused"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+@12 1
+@14 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some(""))
+@20 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/paused"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== kept through a pause
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    -- once more
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: = missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #3 true
+record.pause_keeps: #4 missing false | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: #8 missing | = null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #9 false
+history: #10 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 7
+@9 6
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@10 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#3
+@5 2
+<thread_enabled(0a1b2c3d-0001-7000-8000-000000000001> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+
+#4
+@5 2
+<thread_enabled(0a1b2c3d-0001-7000-8000-000000000001> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@12 2
+<thread_enabled(0a1b2c3d-0001-7000-8000-000000000001> digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None
+<marker_rows(0a1b2c3d-0001-7000-8000-000000000001> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#5
+@4 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@11 4
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@4 2
+@11 2
+
+#7
+@4 4
+plug.moved(handed_over)
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@11 4
+plug.moved(handed_over)
+
+#8
+@6 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@13 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@6 1
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+@8 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+@9 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@13 1
+digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+@15 0
+DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+plug.moved(withdrawn)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+#10
+@7 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@14 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== a wrap-up that arrived
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(delivered)
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(delivered)
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: #1 missing null false true -0.0 -2 1.5 later nan inf empty word surrogate list listed map | = 0 7 huge
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #3 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #3 missing | = null false 0 -0.0 empty list map | #4 true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 4
+@6 4
+
+#2
+@1 2
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 2
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#3
+@3 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@6 1
+@8 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#4
+@3 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@8 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+
+#5
+@4 1
+<plug.moved(delivered)> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@6 1
+@9 1
+<plug.moved(delivered)> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#6
+@4 1
+<plug.moved(delivered)> clock
+@6 1
+@9 1
+<plug.moved(delivered)> clock
+
+== gone within the day
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    -- once more
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | #3 null | = 0 -0.0 7 1.5 later
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #4 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #4 missing | = null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #6 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 5
+@7 4
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@8 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#3
+@5 1
+@10 1
+
+#4
+@4 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@9 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#5
+@4 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@9 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+
+#6
+@5 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@10 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== gone for a day
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    -- once more
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | #3 null | = 0 -0.0 7 1.5 later
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #4 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #4 missing | = null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #6 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 5
+@7 4
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daabf6fc000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 0
+plug.moved(unproven)
+@7 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daabf6fc000000,None)
+@8 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@11 0
+plug.moved(unproven)
+
+#3
+@5 1
+@10 1
+
+#4
+@4 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@9 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#5
+@4 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@9 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+
+#6
+@5 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@10 1
+<clock> LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== gone, and deleted by the last watcher
+done
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+    -- once more
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf huge empty word surrogate list listed map | = null 0 -0.0 7 1.5 later
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #3 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #3 missing | = null false 0 -0.0 empty list map | #4 true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #6 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@1 6
+@8 6
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@8 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@10 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+
+#3
+@4 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@8 1
+@11 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#4
+@4 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some(""))
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@5 2
+clock
+@8 1
+@11 0
+settings()
+thread_enabled(0a1b2c3d-0001-7000-8000-000000000001)
+@12 2
+clock
+
+#5
+@5 2
+clock
+@8 1
+@12 2
+clock
+
+#6
+@5 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@8 1
+@12 2
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+== before an installation
+false
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+    plug.delivery
+    queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: #2 missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf empty word surrogate list listed map | = null 0 -0.0 7 1.5 later | #3 huge
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: #4 missing | #5 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.has_marker: #4 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+known.read_only: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #8 missing | #9 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #11 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 12
+true
+
+#2
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000
+@3 1
+<queue_row(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222> queued_rows(0a1b2c3d-0001-7000-8000-000000000001
+@6 1
+
+#3
+@1 11
+
+#4
+@4 8
+
+#5
+@4 5
+@10 2
+clock
+
+#6
+@4 8
+plug.moved(handed_over)
+
+#7
+@7 5
+
+#8
+@9 3
+
+#9
+@9 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+#10
+@6 6
+
+#11
+@10 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/paused"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+== before an installation, its receipt lost
+false
+    digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,None)
+    plug.delivery
+    queued_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    settings()
+    digest(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,None)
+    clock
+    DELETE_QUEUE(0a1b2c3d-0001-7000-8000-000000000001,22222222-2222-4222-8222-222222222222)
+    marker_rows(0a1b2c3d-0001-7000-8000-000000000001,[codex-auto-resume:bbbbbbbbbbbbbbbb])
+    plug.moved(withdrawn)
+    LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdrawn null
+
+record: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.record_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.marker: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.words: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = null
+record.purpose: = missing | #1 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.ordinal: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.queue_id: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.sent_at: #1 missing false true -2 nan inf empty word surrogate list listed map | #2 null | #3 0 | #4 -0.0 | #5 7 | #6 1.5 | #7 later | #8 huge
+record.withdraw: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+record.pause_keeps: = missing false true | #1 null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #12 missing | #13 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 11
+true
+
+#2
+@1 1
+
+#3
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/0
+
+#4
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/8000000000000000
+
+#5
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/401c000000000000
+
+#6
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/3ff8000000000000
+
+#7
+@1 1
+digest(<deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000> deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4f5d000000
+
+#8
+@1 10
+
+#9
+@5 6
+
+#10
+@6 5
+
+#11
+@4 4
+@9 2
+clock
+
+#12
+@8 3
+
+#13
+@8 3
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
+
+#14
+@9 2
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/paused"))
+plug.moved(withdraw_refused)
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
