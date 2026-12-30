@@ -165,7 +165,7 @@ impl Locked<'_> {
             excluded,
             switches,
             origin,
-            answers,
+            mut answers,
             reply,
             transaction,
             stamp,
@@ -201,7 +201,7 @@ impl Locked<'_> {
             .as_ref()
             .filter(|c| !moved && c.progress.phase == Phase::Verified)
         {
-            flags.carry_startup(saved.intent.skip_startup);
+            answers.sign_in_answered |= flags.carry_startup(&saved.intent);
         }
         say(io.out, M::Target(target.edition));
         linked(home, io.out)?;

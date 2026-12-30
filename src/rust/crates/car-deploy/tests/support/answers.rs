@@ -52,6 +52,30 @@ fn off_is_durable_before_pending() {
 }
 
 #[test]
+fn an_answer_given_before_a_cut_is_not_asked_of_a_silent_retry() {
+    for (note, on) in [("off", true), ("off", false), ("on", false), ("on", true)] {
+        for point in [Checkpoint::Intent, Checkpoint::Completed] {
+            let s = seed(true);
+            s.put(r"home\config\sign-in-left.txt", note);
+            let mut first = scenario(true);
+            first.answered = true;
+            let args: &[&str] = if on { &[] } else { &["-SkipStartup"] };
+            cut(&s, &mut first, args, Phase::Verified, point);
+            let mut case = Case {
+                recover: true,
+                running: 1,
+                ..Default::default()
+            };
+            let answer = case.run_install(&s, &["-Silent"], false);
+            assert!(answer.is_ok(), "{note} {on} {answer:?} {:?}", case.lines);
+            assert!(case.calls.iter().any(
+                |r| matches!(r, Role::Setup { skip_startup, .. } if *skip_startup != on)
+            ));
+        }
+    }
+}
+
+#[test]
 fn accepted_setup_needs_current_watchership() {
     for phase in [
         Phase::SetupAccepted,
