@@ -21,6 +21,13 @@ impl Drop for Raised<'_> {
 }
 impl Catalog for Desk<'_> {
     fn programs(&self) -> Answer<Vec<Program>> {
+        if self.case == "changed" && self.sent.get() {
+            return if self.active.get() {
+                Err(Unreadable::Changed)
+            } else {
+                Ok(vec![])
+            };
+        }
         let ms = self.time.0.get();
         let mut program = row(self.tmp, EXE, 7, 0);
         if self.active.get() && self.case == "unsaved" {
@@ -156,7 +163,7 @@ foreach ($word in '--page=settings --focus=save','--bounds=-5,-22,100,100 --reop
         tmp.put(r"config\update-unsaved-7.txt", "stale");
         tmp.put(r"config\reopen-after-update-7.txt", "--settings");
         let mut closed = site
-            .close_dashboards(&folder, &client, Purpose::Update)
+            .close_dashboards(&folder, &client, Purpose::Update, &mut Sink)
             .unwrap();
         assert!(!desk.active.get());
         assert!(!tmp.path(r"config\update-unsaved-7.txt").exists());
@@ -201,4 +208,51 @@ fn closing_events_reset_even_on_an_early_return() {
         assert!(receiver.raised());
     }
     assert!(!receiver.raised());
+}
+
+#[test]
+fn closed_window_survives_failed_scan() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    tmp.put(EXE, "");
+    let folder = tmp.folder();
+    let lock = tmp.lock();
+    let guard = lock.enter(|_| Ok(())).unwrap();
+    let proof = guard
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let desk = Desk {
+        tmp: &tmp,
+        time: Time::default(),
+        case: "changed",
+        sent: Cell::default(),
+        active: Cell::default(),
+        launches: RefCell::default(),
+    };
+    let client = Client(&desk);
+    let site = Installation {
+        proof: &proof,
+        catalog: &desk,
+        clock: &desk.time,
+        search: Search {
+            installer: 1,
+            starter: None,
+            cache: None,
+        },
+    };
+    let mut closed = site
+        .close_dashboards(&folder, &client, Purpose::Update, &mut Sink)
+        .unwrap();
+    closed.reopen(&client, false);
+    assert_eq!(
+        desk.launches.take(),
+        [format!("--page={}", crate::windows::protocol::PAGES[2])]
+    );
+}
+
+struct Sink;
+impl crate::event::Output for Sink {
+    fn emit(&mut self, _: crate::event::Event) -> Answer<()> {
+        Ok(())
+    }
 }

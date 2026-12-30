@@ -20,6 +20,13 @@ fn item(source: &str, signature: &str, end: &str) -> String {
 }
 
 fn main() {
+    // Use the exact case-sensitive marker already read by the installer.
+    let archive = source("car-installer/src/archive.rs");
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("archive_names.rs"),
+        item(&archive, "pub const ADVANCED_PACKAGE:", ";"),
+    )
+    .unwrap();
     let update = source("car-window/src/app/update.rs");
     let reopen = source("car-window/src/reopen.rs");
     let mut out = String::from("use car_platform::paths::sha256_hex;\n");

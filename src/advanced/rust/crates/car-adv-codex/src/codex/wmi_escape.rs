@@ -4,7 +4,7 @@
 //!
 //! The chain, as the reference runs it: a job object with KILL_ON_JOB_CLOSE and no breakaway; a helper started
 //! suspended (`CREATE_NO_WINDOW | CREATE_SUSPENDED`), assigned to the job and resumed; the helper asks WMI
-//! `Win32_Process.Create` (through `pwsh.run`, [`WMI_SCRIPT`], ShowWindow = 0, never CreateFlags) to start the heartbeat,
+//! `Win32_Process.Create` (ShowWindow = 0, never CreateFlags) to start the heartbeat,
 //! which lands outside the job and writes its job words; the job is closed; the heartbeat must still be alive. Only
 //! booleans are kept ([`Facts`]).
 //!
@@ -23,6 +23,7 @@ use car_machine::json::{Map, Value};
 use car_platform::cmdline::quote_argument;
 use car_platform::paths::pathlib_text;
 use car_platform::startup::NO_REMOTE_DEBUG;
+use car_platform::wmi::Answer;
 
 /// Started suspended so the helper is in the job before it fires WMI; it does not void CREATE_NO_WINDOW.
 pub const CREATE_SUSPENDED: u32 = 0x0000_0004;
@@ -81,14 +82,8 @@ pub fn tuned() -> Tuned {
 /// The temporary folder's prefix (`tempfile.mkdtemp(prefix=...)`).
 pub const WORKDIR_PREFIX: &str = "car-mw-";
 
-/// The WMI create, a constant `pwsh.run` script; the command line arrives as an environment variable.
-pub const WMI_SCRIPT: &str = "\n$cmd = $env:CODEX_AUTO_RESUME_ARG_HEARTBEAT_CMD\n$startup = New-CimInstance -Namespace root/cimv2 -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }\n$r = Invoke-CimMethod -Namespace root/cimv2 -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; ProcessStartupInformation = $startup }\nif ($null -eq $r -or $r.ReturnValue -ne 0) { exit 3 }\nexit 0\n";
-
 /// The reference route's bootstrap file: the import roots on the path, then the module's own role.
 pub const BOOTSTRAP: &str = "import os, sys\nsys.path[:0] = sys.argv[2].split(os.pathsep)\nfrom codex_auto_resume_advanced.codex import wmi_escape\nwmi_escape._role(sys.argv[1], sys.argv[2], sys.argv[3:])\n";
-
-/// The value `pwsh.run` is handed the command line under.
-pub const HEARTBEAT_VALUE: &str = "HEARTBEAT_CMD";
 
 /// The Rust edition's windowless measurement program, beside the core in `<home>\app\bin` (car-adv-bin's
 /// `codex-auto-resume-measure`): it plays the helper and the heartbeat where the reference started pythonw.
@@ -167,7 +162,7 @@ pub fn role_heartbeat_tokens(program: &str, workdir: &str) -> Vec<String> {
     ]
 }
 
-/// The Rust route's `HEARTBEAT_CMD`: every token of [`role_heartbeat_tokens`] quoted always, joined by a space.
+/// The heartbeat command: every token of [`role_heartbeat_tokens`] quoted always, joined by a space.
 pub fn role_heartbeat_command_line(program: &str, workdir: &str) -> String {
     role_heartbeat_tokens(program, workdir)
         .iter()
@@ -187,7 +182,7 @@ fn os_path_join(folder: &str, name: &str) -> String {
     format!("{folder}\\{name}")
 }
 
-/// What the helper hands `pwsh.run`: the heartbeat's command line (`HEARTBEAT_CMD`), every token quoted always.
+/// The reference heartbeat command, every token quoted always.
 pub fn heartbeat_command_line(
     launcher: &str,
     options: &[String],
@@ -393,10 +388,9 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     outcome
 }
 
-/// What `_helper_main` hands `pwsh.run`, then sleeps: the script, the values and the timeout.
+/// The reference command and both waits for the comparison harness.
 pub struct HelperPlan {
-    pub script: &'static str,
-    pub values: Vec<(String, String)>,
+    pub command: String,
     pub timeout: f64,
     pub then_sleep: f64,
 }
@@ -408,18 +402,12 @@ pub fn helper_plan(src_paths: &str, workdir: &str, launcher: &str, bootstrap: &s
         .map(|each| (*each).to_owned())
         .collect();
     HelperPlan {
-        script: WMI_SCRIPT,
-        values: vec![(
-            HEARTBEAT_VALUE.to_owned(),
-            heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
-        )],
+        command: heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
         timeout: tuned().wmi_timeout,
         then_sleep: tuned().helper_seconds,
     }
 }
 
-/// `_helper_main(src_paths, workdir, pythonw, bootstrap)` on the reference's route: its plan ([`helper_plan`]) run
-/// over `hands` - `pwsh.run`, then the wait; whatever `pwsh.run` raised ends it at once, without the wait.
 pub fn python_helper_main(
     hands: &mut dyn RoleHands,
     src_paths: &str,
@@ -428,13 +416,9 @@ pub fn python_helper_main(
     bootstrap: &str,
 ) {
     let plan = helper_plan(src_paths, workdir, launcher, bootstrap);
-    if hands
-        .pwsh_run(plan.script, &plan.values, plan.timeout)
-        .is_err()
-    {
-        return;
+    if returned(hands.create(&plan.command, plan.timeout)) {
+        hands.sleep(plan.then_sleep);
     }
-    hands.sleep(plan.then_sleep);
 }
 
 /// Which hand `_role(role, src_paths, rest)` calls on the reference's route, nothing run: `_helper_main(src_paths,
@@ -468,17 +452,9 @@ pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
 }
 
 // ------------------------------------------------------------------------------------------------ the started roles
-/// Everything the helper and the heartbeat ask of Windows and of the process (`_helper_main`'s `pwsh.run` and sleep,
-/// `_heartbeat_main`'s `kernel.process_context()`, `os.getpid()`, the record's write and `os.replace`). car-adv's
-/// `product::measuring::SystemRoleHands` is car-platform's; the tests' stand-ins record each call.
+/// The helper and heartbeat operations, supplied by the measurement program.
 pub trait RoleHands {
-    /// `pwsh.run(script, values, timeout=...)`: the exit code, or the class of what it raised.
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, Raised>;
+    fn create(&mut self, command: &str, timeout: f64) -> Answer;
     fn sleep(&mut self, seconds: f64);
     /// `kernel.process_context()`'s `in_job` and `kill_on_close`, each None where Windows would not say.
     fn process_context(&mut self) -> (Option<bool>, Option<bool>);
@@ -490,22 +466,20 @@ pub trait RoleHands {
     fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
 }
 
-/// `_helper_main` on the Rust route: inside the job, ask WMI (through `pwsh.run`, [`WMI_SCRIPT`], ShowWindow = 0) to
-/// start `program`'s heartbeat outside it, then wait [`HELPER_SECONDS`] so the job still holds a live member when the
-/// harness closes it. Whatever `pwsh.run` raised ends the helper at once, without the wait; any exit code it answered
-/// (3 where WMI refused) is waited after, as the reference does.
-pub fn helper_main(hands: &mut dyn RoleHands, workdir: &str, program: &str) {
-    let values = vec![(
-        HEARTBEAT_VALUE.to_owned(),
-        role_heartbeat_command_line(program, workdir),
-    )];
-    if hands
-        .pwsh_run(WMI_SCRIPT, &values, tuned().wmi_timeout)
-        .is_err()
-    {
-        return;
+// The helper waited after every returned exit code, including 3 on refusal
+// or a missing reply. Only an exception or timeout ended it immediately.
+fn returned(answer: Answer) -> bool {
+    match answer {
+        Answer::Started(_) | Answer::Refused(_) | Answer::NoReply | Answer::Invalid => true,
+        Answer::Timeout | Answer::Failed => false,
     }
-    hands.sleep(tuned().helper_seconds);
+}
+
+pub fn helper_main(hands: &mut dyn RoleHands, workdir: &str, program: &str) {
+    let command = role_heartbeat_command_line(program, workdir);
+    if returned(hands.create(&command, tuned().wmi_timeout)) {
+        hands.sleep(tuned().helper_seconds);
+    }
 }
 
 /// `_heartbeat_main(out_path)`: outside the job, write this process's own job words to `out_path + ".tmp"`, replace
@@ -562,7 +536,7 @@ mod role_tests {
     #[derive(Default)]
     struct Hands {
         calls: Vec<String>,
-        pwsh: Option<Result<i32, Raised>>,
+        answer: Option<Answer>,
         context: (Option<bool>, Option<bool>),
         written: Vec<(String, String)>,
         write_fails: bool,
@@ -570,15 +544,9 @@ mod role_tests {
     }
 
     impl RoleHands for Hands {
-        fn pwsh_run(
-            &mut self,
-            script: &str,
-            values: &[(String, String)],
-            timeout: f64,
-        ) -> Result<i32, Raised> {
-            self.calls.push(format!("pwsh {timeout} {values:?}"));
-            self.written.push(("script".into(), script.into()));
-            self.pwsh.clone().unwrap_or(Ok(0))
+        fn create(&mut self, command: &str, timeout: f64) -> Answer {
+            self.calls.push(format!("create {timeout} {command:?}"));
+            self.answer.unwrap_or(Answer::Started(5150))
         }
         fn sleep(&mut self, seconds: f64) {
             self.calls.push(format!("sleep {seconds}"));
@@ -669,37 +637,27 @@ mod role_tests {
     }
 
     #[test]
-    fn the_helper_asks_wmi_with_showwindow_zero_and_never_createflags() {
-        let program = "C:\\app\\bin\\codex-auto-resume-measure.exe";
-        let mut hands = Hands::default();
-        helper_main(&mut hands, "C:\\tmp\\work", program);
-        let script = &hands.written[0].1;
-        assert!(script.contains("ShowWindow"));
-        assert!(!script.contains("CreateFlags"));
-        let command = role_heartbeat_command_line(program, "C:\\tmp\\work");
-        assert_eq!(
-            command,
-            "\"C:\\app\\bin\\codex-auto-resume-measure.exe\" \"heartbeat\" \"C:\\tmp\\work\\heartbeat.json\""
-        );
-        assert!(command.contains("heartbeat.json"));
-        assert!(hands.calls[0].starts_with("pwsh 30 [(\"HEARTBEAT_CMD\", "));
-        assert_eq!(hands.calls[1], "sleep 12");
-    }
-
-    #[test]
-    fn a_helper_whose_powershell_raised_ends_at_once_and_one_that_answered_waits() {
+    fn only_exceptions_skip_the_helper_wait() {
+        let program = r"C:\app\bin\codex-auto-resume-measure.exe";
+        let command = r#""C:\app\bin\codex-auto-resume-measure.exe" "heartbeat" "C:\tmp\work\heartbeat.json""#;
         for (answer, waits) in [
-            (Err(Raised("PowerShellError")), false),
-            (Err(Raised("TimeoutExpired")), false),
-            (Ok(3), true),
-            (Ok(0), true),
+            (Answer::Started(5150), true),
+            (Answer::Refused(3), true),
+            (Answer::NoReply, true),
+            (Answer::Invalid, true),
+            (Answer::Failed, false),
+            (Answer::Timeout, false),
         ] {
             let mut hands = Hands {
-                pwsh: Some(answer),
+                answer: Some(answer),
                 ..Hands::default()
             };
-            assert_eq!(role(&mut hands, &words(&["helper", "w", "p"])), 0);
-            assert_eq!(hands.calls.len(), if waits { 2 } else { 1 });
+            let mut expected = vec![format!("create 30 {command:?}")];
+            if waits {
+                expected.push("sleep 12".into());
+            }
+            let code = role(&mut hands, &words(&["helper", r"C:\tmp\work", program]));
+            assert_eq!((code, hands.calls, hands.written), (0, expected, vec![]));
         }
     }
 

@@ -245,13 +245,17 @@ fn ordered_events() {
         {
             let mut shared = held(popup);
             let failed = Map::from([("unavailable".into(), true.into())]);
-            expected.push(event(failed.clone(), shared.field(now).map));
-            watcher.snapshot_now(control, &mut shared);
-            let mut last = failed;
-            crate::surface::icon_answers(control, &mut last);
             let mut field = shared.field(now).map;
+            expected.push(event(failed.clone(), field.clone()));
+            let mut last = failed;
+            last.insert("failure_unseen".into(), false.into());
+            last.insert("unconfirmed_unseen".into(), false.into());
+            last.insert("power_nonce".into(), Value::Null);
+            last.insert("power_countdown".into(), false.into());
+            last.insert("power_armed".into(), Value::Null);
             field.insert("revision".into(), 1.into());
             expected.push(event(last, field));
+            watcher.snapshot_now(control, &mut shared);
         }
         events.end(0);
         expected.push(wire(

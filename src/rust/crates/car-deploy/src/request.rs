@@ -231,7 +231,7 @@ pub enum Asked<'a> {
 }
 
 #[derive(Default)]
-struct Flags<'a> {
+pub(crate) struct Flags<'a> {
     skip: bool,
     uninstall: bool,
     purge: bool,
@@ -414,8 +414,24 @@ impl<'a> Request<'a> {
         now: &'h ObservedHome<'h>,
         answers: Answers,
     ) -> Result<Bound<'a, 'h>, Refusal<'a>> {
-        let setup = matches!(origin, Origin::Setup { .. });
-        let f = bind(args, setup)?;
+        let flags = Self::switches(&origin, args)?;
+        Self::gate(origin, flags, archive, now, answers)
+    }
+
+    pub(crate) fn switches(
+        origin: &Origin<'a>,
+        args: &[&'a str],
+    ) -> Result<Flags<'a>, Refusal<'a>> {
+        bind(args, matches!(origin, Origin::Setup { .. }))
+    }
+
+    pub(crate) fn gate<'h>(
+        origin: Origin<'a>,
+        f: Flags<'a>,
+        archive: Archive<'h>,
+        now: &'h ObservedHome<'h>,
+        answers: Answers,
+    ) -> Result<Bound<'a, 'h>, Refusal<'a>> {
         let to = archive.edition;
         if f.edition.is_some_and(|e| e != to) {
             return Err(Refusal::WrongArchive);
@@ -476,7 +492,22 @@ impl<'a> Request<'a> {
     }
 }
 
-impl<'a> Bound<'a, '_> {
+impl<'a, 'h> Bound<'a, 'h> {
+    pub(crate) fn explicit_skip(&self) -> bool {
+        self.flags.skip
+    }
+    pub(crate) fn forward_only(&self) -> bool {
+        !self.flags.uninstall && !self.flags.answers
+    }
+
+    /// Only after ownership is proven can interrupted state supersede the gate snapshot.
+    pub(crate) fn verified<'b>(self, now: &'b ObservedHome<'b>) -> Bound<'a, 'b>
+    where
+        'h: 'b,
+    {
+        Bound { now, ..self }
+    }
+
     /// For installation, consume the claim, check desktop and plugin support,
     /// verify the payload and prove ownership in the callback (PS 3066-3154).
     /// Only then can a change of edition refuse or authorize use of the payload.
@@ -561,6 +592,26 @@ impl<'a> Bound<'a, '_> {
 }
 
 impl<'a> Request<'a> {
+    pub(crate) fn resumed(
+        i: &crate::records::phase::Intent,
+        flags: Flags<'a>,
+        progress: bool,
+    ) -> Self {
+        Self {
+            operation: i.operation,
+            entry: Entry::Script,
+            desktop: i.desktop,
+            skip_startup: i.skip_startup,
+            plugin: flags.plugin.unwrap_or("codex-auto-resume"),
+            display: Display {
+                silent: flags.silent,
+                progress,
+            },
+            answers: None,
+            expected: None,
+            warn_accounts: false,
+        }
+    }
     pub fn operation(&self) -> Operation {
         self.operation
     }

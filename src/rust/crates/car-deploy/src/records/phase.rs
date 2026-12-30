@@ -67,9 +67,13 @@ impl Intent {
             return Err(Fault::Damaged);
         }
         for r in self.source.iter().chain(self.target.iter()) {
-            if r.version.is_empty() || r.version.len() > 256 || !legal(&r.version) {
+            if r.version.len() > 256 || !legal(&r.version) {
                 return Err(Fault::Damaged);
             }
+        }
+        // A missing old manifest still admits a full repair. A new payload needs a version.
+        if self.target.as_ref().is_some_and(|r| r.version.is_empty()) {
+            return Err(Fault::Damaged);
         }
         let inv = &self.inventory;
         if inv.asides.len() > 4096
@@ -114,6 +118,25 @@ pub struct Progress {
     pub removing: bool,
     pub migration: Migration,
     pub pick: Option<Pick>,
+    pub(crate) evidence: Option<Snapshot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Snapshot {
+    pub trees: [String; 2],
+    pub roots: [String; 3],
+    pub legacy: bool,
+    pub keep: bool,
+    pub finishing: bool,
+    pub rollback: Undo,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Undo {
+    Forward,
+    Reversing,
+    Registering,
+    Registered,
+    Unconfirmed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,6 +163,7 @@ impl Coordinator {
             removing: false,
             migration: Migration::default(),
             pick: None,
+            evidence: None,
         };
         Ok(Self { intent, progress })
     }
@@ -238,7 +262,18 @@ impl Store<'_> {
         } else if next.position()? != 0 {
             return Err(Fault::Damaged);
         }
-        self.require_journal(next)?;
+        // Commit retires v1 before deleting approved accounts. A second
+        // publication in this phase records what remains after that retirement.
+        let committing = |c: &Coordinator| {
+            c.progress.phase == Phase::Committing && c.progress.checkpoint == Checkpoint::Intent
+        };
+        if !(old.as_ref().is_some_and(committing)
+            && committing(next)
+            && !next.progress.cleanup_due
+            && self.journal()?.is_none())
+        {
+            self.require_journal(next)?;
+        }
         self.home.write(PHASE, &bytes, old.is_some())?;
         Ok(())
     }
@@ -273,6 +308,31 @@ impl Store<'_> {
 
     /// Retire the shared sweeper interlock only after setup acceptance or
     /// during confirmed program removal. Never sweep on a parse failure.
+    pub(crate) fn save_undo(&self, record: &Coordinator) -> Result<()> {
+        let mut old = self.coordinator()?.ok_or(Fault::Damaged)?;
+        let next = record
+            .progress
+            .evidence
+            .as_ref()
+            .ok_or(Fault::Damaged)?
+            .rollback;
+        let proof = old.progress.evidence.as_mut().ok_or(Fault::Damaged)?;
+        use Undo::*;
+        if !matches!(
+            (proof.rollback, next),
+            (Forward, Reversing)
+                | (Reversing, Registering)
+                | (Registering, Registered | Unconfirmed)
+        ) {
+            return Err(Fault::Damaged);
+        }
+        proof.rollback = next;
+        if &old != record {
+            return Err(Fault::Damaged);
+        }
+        self.home.write(PHASE, &record.bytes()?, true)?;
+        Ok(())
+    }
     pub fn retire_journal(&self) -> Result<()> {
         let phase = self.coordinator()?.ok_or(Fault::Damaged)?;
         if !matches!(

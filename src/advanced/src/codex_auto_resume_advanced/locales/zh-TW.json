@@ -1267,5 +1267,11 @@
   "page.option.full_email": "顯示完整的電子郵件地址",
   "page.option.full_email_note": "只在這台電腦的儀表板中顯示。報告和記錄中仍然隱去。",
   "page.confirm.keep_choice_off": "下方的「維持開啟」未勾選：它依賴的東西出問題時，它會自行關閉。勾選「維持開啟」後，它不會自行關閉：當它的作用變更、出現警告、它的某一部分失敗、無法證明它傳送的接續訊息已送達，或 Codex 更新時，它都會維持開啟，並由此頁面告訴您。",
-  "page.anchor_limits": "它不傳送訊息，但會為它開始的每個時段啟動一次 Codex，每天最多五次。"
+  "page.anchor_limits": "它不傳送訊息，但會為它開始的每個時段啟動一次 Codex，每天最多五次。",
+  "name.cloud_continue": "自動接續因用量限制而停止的雲端對話",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud 不接受本程式通常用來關閉分析與診斷資料匯出、防止記錄提示詞及固定服務位址的設定。Codex 本身的設定可能會生效。",
+  "statement.cloud_continue.does": "Codex Auto Resume 會檢查你的用量，並在背景讀取 Codex 雲端對話清單。用量恢復後，會向每個能確認因用量限制而停止的對話自動傳送一則接續訊息。傳送前不會再詢問。\n\n檢查時，Codex 可能會向本程式顯示對話標題和預覽。本程式不會儲存這些內容。雲端工作可能會消耗點數，並依對話現有的權限執行命令及變更檔案。",
+  "statement.cloud_continue.instead": "標準版不會讀取雲端對話清單，也不會接續雲端對話。",
+  "statement.cloud_continue.risks": "可能遺漏部分對話。在兩台電腦上啟用此功能，或剛好同時撰寫訊息，可能導致多送一則訊息。若無法確定是否送達，本程式不會重送該則接續訊息。",
+  "statement.cloud_continue.stop": "關閉後將停止後續的自動接續。雲端已接受的工作無法撤回。"
 }

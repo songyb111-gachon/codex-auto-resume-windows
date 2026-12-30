@@ -1,0 +1,226 @@
+//! Forward installation under the shared lock. Recovery owns any unfinished
+//! phase. Never infer permission to redo an action from a missing completion.
+use crate::event::{
+    Answer, Engine, EngineRole as Role, EngineSource as Source, Event, Identity, Output,
+    Unreadable, VerifiedHome,
+};
+use crate::home::{self, Authority, Home, REMOVING};
+use crate::outcome::{Failure as F, Outcome, SetupResult, Stage, Success, Watcher};
+use crate::output::{Detail, Line, Location, Message as M, Name, Revision};
+use crate::plan::{Checkpoint, Phase};
+use crate::plugin::{Check, Core, Discovery, Engines, Plugin, Support, transport::Transport};
+use crate::records::backup::{RootFile, SETTINGS};
+use crate::records::journal::{Journal, Stamp};
+use crate::records::phase::{Coordinator, Intent, Release};
+use crate::records::{self, Choice, Fault, Origin, Pending, Records, State, Store};
+use crate::request::{self, Answers, Archive, Asked, Desktop, Edition, Operation, Request};
+use crate::transaction::Locked;
+use crate::windows::{self, Closed, Handover, Installation, Reason};
+use car_platform::deployment::{Folder, Kind};
+use std::path::Path;
+
+include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
+
+mod recover;
+pub use recover::{Registration, Resolution};
+mod inspect;
+mod install;
+mod replace;
+mod setup;
+use inspect::*;
+
+pub struct Input<'a> {
+    pub origin: request::Origin<'a>,
+    pub switches: &'a [&'a str],
+    pub answers: Answers,
+    /// Raw, single-use response. Only Locked::answer can turn this into authority.
+    pub reply: Option<&'a str>,
+    pub home: &'a Folder,
+    pub payload: &'a Folder,
+    pub profile: &'a Path,
+    pub excluded: [Option<&'a Path>; 3],
+    /// Bytes from the verified archive, supplied only for the default location.
+    pub uninstaller: Option<&'a [u8]>,
+    pub transaction: u128,
+    pub stamp: Stamp,
+    pub written: &'a str,
+}
+
+pub enum ClaimReply {
+    Owned(String),
+    Second(String),
+    Foreign,
+    Refused(i32),
+    NoAnswer(i32),
+}
+
+/// The worker retains the setup process until its identity is durable and
+/// wait_setup observes exit. A lost answer never authorizes replacement.
+pub trait Worker: Engine {
+    /// Enable counts only on setup and doctor. All setup calls use English output.
+    fn counted_steps(&mut self, enabled: bool);
+    fn claim(&mut self, home: &Folder) -> Answer<ClaimReply>;
+    /// Negotiate all three qualified results (install.ps1 3807-3809) in
+    /// the child's environment alone.
+    fn start_setup(&mut self, proof: &VerifiedHome, setup: Role) -> Answer<Launch>;
+    fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32>;
+}
+
+/// A known start refusal cannot leave an unidentified child. Failure to
+/// observe its identity, in contrast, requires reconciliation.
+pub enum Launch {
+    Started(Identity),
+    Refused(i32),
+}
+
+pub trait Environment:
+    windows::Catalog + windows::Desktop + windows::Release + windows::Wait + Engines
+{
+}
+impl<T> Environment for T where
+    T: windows::Catalog + windows::Desktop + windows::Release + windows::Wait + Engines
+{
+}
+
+pub struct Services<'a, E, T> {
+    pub environment: &'a E,
+    pub search: windows::Search<'a>,
+    pub worker: &'a mut dyn Worker,
+    pub transport: &'a mut T,
+    pub out: &'a mut dyn Output,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recovery {
+    Reconcile,
+    RestorePick,
+    UndoCopy,
+    UndoMigration,
+    /// Keep both copies and the recorded move plan for another attempt.
+    Partial,
+    ResolveChild,
+    FinishCommit,
+}
+
+#[derive(Debug)]
+pub struct Stop {
+    pub code: i32,
+    pub recovery: Option<Recovery>,
+    pub fault: Option<Fault>,
+}
+type Result<T> = std::result::Result<T, Stop>;
+
+impl From<Fault> for Stop {
+    fn from(fault: Fault) -> Self {
+        Self {
+            code: 1,
+            recovery: None,
+            fault: Some(fault),
+        }
+    }
+}
+impl From<Unreadable> for Stop {
+    fn from(error: Unreadable) -> Self {
+        Fault::Unreadable(error).into()
+    }
+}
+
+fn lines(out: &mut dyn Output, values: impl IntoIterator<Item = Line>) {
+    for line in values {
+        let _ = out.emit(Event::Line(line));
+    }
+}
+fn say(out: &mut dyn Output, m: M<'_>) {
+    lines(out, [m.line()]);
+}
+fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
+    lines(out, outcome.last().into_iter().map(M::line));
+    Stop {
+        code: outcome.code(),
+        recovery: None,
+        fault: None,
+    }
+}
+fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
+    end(out, Outcome::Failed(failure))
+}
+fn defer(out: &mut dyn Output, recovery: Recovery) -> Stop {
+    say(out, M::PreserveJournal);
+    Stop {
+        code: 1,
+        recovery: Some(recovery),
+        fault: None,
+    }
+}
+
+struct Run<'a> {
+    home: &'a Folder,
+    archive: &'a Folder,
+    site: &'a Installation<'a>,
+    store: Store<'a>,
+    record: Coordinator,
+    request: Request<'a>,
+    target: Release,
+    choice: Choice,
+    origin: Origin,
+    legacy: bool,
+    first_here: bool,
+    written: &'a str,
+    originals: replace::Originals,
+    uninstaller: Option<&'a [u8]>,
+}
+
+impl Run<'_> {
+    fn mark(&mut self, phase: Phase, checkpoint: Checkpoint, out: &mut dyn Output) -> Result<()> {
+        self.record.progress.phase = phase;
+        self.record.progress.checkpoint = checkpoint;
+        self.store.checkpoint(&self.record)?;
+        let _ = out.emit(Event::Boundary(phase, checkpoint));
+        Ok(())
+    }
+    fn begin(&mut self, phase: Phase, out: &mut dyn Output) -> Result<()> {
+        self.mark(phase, Checkpoint::Intent, out)
+    }
+    fn done(&mut self, phase: Phase, out: &mut dyn Output) -> Result<()> {
+        self.mark(phase, Checkpoint::Completed, out)
+    }
+    fn intent(&self) -> &Intent {
+        &self.record.intent
+    }
+    fn upgrade(&self) -> bool {
+        self.intent().source.is_some()
+    }
+    fn restore(&self) -> bool {
+        let inv = &self.intent().inventory;
+        self.legacy || (self.upgrade() && (inv.app || inv.runtime))
+    }
+    fn from(&self) -> Option<Edition> {
+        self.intent()
+            .source
+            .as_ref()
+            .map(|r| r.edition)
+            .filter(|&e| e != self.target.edition)
+    }
+    fn entering(&self) -> bool {
+        self.target.edition == Edition::Advanced
+            && self.intent().inventory.settings
+            && (self.from().is_some() || self.origin == Origin::First)
+    }
+    fn keep(&self) -> bool {
+        self.upgrade() || self.choice == Choice::Keep
+    }
+    fn recovery(&self) -> Recovery {
+        recovery(&self.record.progress)
+    }
+}
+
+fn recovery(progress: &records::phase::Progress) -> Recovery {
+    use Phase::*;
+    match progress.phase {
+        TreesMoving | Copying | TreesCopied => Recovery::UndoCopy,
+        RootsReplacing => Recovery::UndoMigration,
+        SetupStarting | SetupAccepted if progress.result.is_none() => Recovery::ResolveChild,
+        SetupAccepted | Committing | Checking | Complete => Recovery::FinishCommit,
+        _ => Recovery::Reconcile,
+    }
+}

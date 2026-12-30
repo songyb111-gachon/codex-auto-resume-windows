@@ -13,6 +13,8 @@ pub mod codex;
 mod dashboard;
 mod programs;
 pub use dashboard::close_dashboard;
+mod replacement;
+pub use replacement::Evidence;
 mod settings;
 pub use programs::{FileUse, MAX_PROGRAMS, Program, programs, release_launcher};
 
@@ -102,27 +104,49 @@ fn check(path: &Path, absolute: bool) -> io::Result<()> {
 
 pub struct Folder {
     path: PathBuf,
-    pins: Vec<File>,
+    pins: Vec<std::sync::Arc<File>>,
 }
 
 impl Folder {
     pub fn open(path: &Path) -> io::Result<Self> {
         check(path, true)?;
-        let mut folder = Self {
+        Self {
             path: PathBuf::new(),
             pins: Vec::new(),
-        };
+        }
+        .extend(path)
+    }
+
+    // Reuse the open ancestor handles across publications. Recheck each
+    // pinned object for a changed kind before opening the next component.
+    fn below(&self, path: &Path) -> io::Result<Self> {
+        for pin in &self.pins {
+            if kind(pin)? != Kind::Directory {
+                return Err(ErrorKind::InvalidData.into());
+            }
+        }
+        Self {
+            path: self.path.clone(),
+            pins: self.pins.clone(),
+        }
+        .extend(path)
+    }
+
+    fn extend(mut self, path: &Path) -> io::Result<Self> {
         for part in path.components() {
-            folder.path.push(part.as_os_str());
+            self.path.push(part.as_os_str());
             if matches!(part, Component::Normal(_)) {
-                let file = attributes(&folder.path)?;
+                if self.pins.len() >= DEPTH {
+                    return Err(ErrorKind::InvalidInput.into());
+                }
+                let file = attributes(&self.path)?;
                 if kind(&file)? != Kind::Directory {
                     return Err(ErrorKind::InvalidData.into());
                 }
-                folder.pins.push(file);
+                self.pins.push(std::sync::Arc::new(file));
             }
         }
-        Ok(folder)
+        Ok(self)
     }
 
     pub fn path(&self) -> &Path {
@@ -131,8 +155,18 @@ impl Folder {
 
     fn parent(&self, child: &Path) -> io::Result<Self> {
         check(child, false)?;
-        let path = self.path.join(child);
-        Self::open(path.parent().ok_or(ErrorKind::InvalidInput)?)
+        self.below(child.parent().ok_or(ErrorKind::InvalidInput)?)
+    }
+
+    pub fn visible_file(&self, child: &Path) -> io::Result<bool> {
+        use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM};
+        let _guard = self.parent(child)?;
+        let file = self.ordinary(child)?;
+        Ok(
+            file.metadata()?.file_attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0
+                == 0
+                && crate::files::open_identity(&file).is_some(),
+        )
     }
 
     pub fn inspect(&self, child: &Path) -> io::Result<Option<Kind>> {
@@ -154,7 +188,7 @@ impl Folder {
         if let Some(path) = child {
             check(path, false)?;
         }
-        let folder = Self::open(&self.path.join(child.unwrap_or(Path::new(""))))?;
+        let folder = self.below(child.unwrap_or(Path::new("")))?;
         for entry in fs::read_dir(folder.path())? {
             let name = entry?.file_name();
             valid(&name)?;
@@ -194,7 +228,7 @@ impl Folder {
 
     pub fn child_folder(&self, child: &Path) -> io::Result<Self> {
         check(child, false)?;
-        Self::open(&self.path.join(child))
+        self.below(child)
     }
 
     pub fn directory_id(&self) -> io::Result<(String, u64)> {
@@ -268,8 +302,9 @@ impl Folder {
     }
 
     /// Only the owning adapter may discard a prior temporary. Never truncate it.
-    pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
-        let _guard = self.parent(child)?;
+    /// Keep the parent pinned from the exclusive create through publication.
+    pub fn temporary(&self, child: &Path) -> io::Result<Temporary> {
+        let parent = self.parent(child)?;
         let dest = self.path.join(child);
         let mut temp = dest.as_os_str().to_owned();
         temp.push(".writing");
@@ -277,26 +312,110 @@ impl Folder {
         if matches!(self.inspect(child)?, Some(Kind::Link | Kind::Directory)) {
             return Err(ErrorKind::InvalidData.into());
         }
-        let mut file = OpenOptions::new()
+        let file = OpenOptions::new()
             .write(true)
             .create_new(true)
             .share_mode(0)
             .open(&temp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        if replace {
-            crate::files::replace(&temp, &dest)?;
-        } else {
-            crate::files::rename(&temp, &dest)?;
+        let identity = crate::files::open_identity(&file).ok_or(ErrorKind::InvalidData)?;
+        Ok(Temporary {
+            file,
+            cleanup: Unpublished {
+                path: temp,
+                identity: Some(identity),
+            },
+            parent,
+            dest,
+        })
+    }
+
+    /// For an optional, time-bound note only. A partial note cannot pass
+    /// the reader's exact comparison. Never open an existing name for writing.
+    pub fn create_note(&self, child: &Path, bytes: &[u8]) -> io::Result<u64> {
+        if bytes.len() > 32 {
+            return Err(ErrorKind::InvalidInput.into());
         }
-        let written = self.ordinary(child)?;
+        let _guard = self.parent(child)?;
+        let mut note = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(self.path.join(child))?;
+        note.write_all(bytes)?;
+        note.sync_all()?;
+        drop(note);
+        match self.record(child, 32)? {
+            Some((actual, stamp)) if actual == bytes => Ok(stamp),
+            _ => Err(ErrorKind::InvalidData.into()),
+        }
+    }
+
+    pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
+        self.temporary(child)?.flush(bytes)?.publish(replace)
+    }
+}
+
+/// A temporary cannot replace the live record until the complete body was flushed.
+pub struct Temporary {
+    // Close our exclusive handle first. Keep the parent pinned through cleanup.
+    file: File,
+    cleanup: Unpublished,
+    parent: Folder,
+    dest: PathBuf,
+}
+struct Unpublished {
+    path: PathBuf,
+    identity: Option<(u32, u64)>,
+}
+impl Drop for Unpublished {
+    fn drop(&mut self) {
+        if self.identity.is_some() {
+            let _ = crate::setup::retire_matching(&self.path, None, self.identity);
+        }
+    }
+}
+pub struct Flushed<'a> {
+    staged: Temporary,
+    bytes: &'a [u8],
+}
+
+impl Temporary {
+    pub fn flush(mut self, bytes: &[u8]) -> io::Result<Flushed<'_>> {
+        self.file.write_all(bytes)?;
+        self.file.sync_all()?;
+        Ok(Flushed {
+            staged: self,
+            bytes,
+        })
+    }
+}
+impl Flushed<'_> {
+    pub fn publish(self, replace: bool) -> io::Result<u64> {
+        let Temporary {
+            parent,
+            dest,
+            mut cleanup,
+            file,
+        } = self.staged;
+        drop(file);
+        let temp = &cleanup.path;
+        if crate::files::regular_identity(temp) != cleanup.identity {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        if replace {
+            crate::files::replace(temp, &dest)?;
+        } else {
+            crate::files::rename(temp, &dest)?;
+        }
+        cleanup.identity = None;
+        let name = dest.file_name().ok_or(ErrorKind::InvalidData)?;
+        let written = parent.ordinary(Path::new(name))?;
         let stamp = written.metadata()?.last_write_time();
         let mut check = Vec::new();
         written
-            .take(bytes.len() as u64 + 1)
+            .take(self.bytes.len() as u64 + 1)
             .read_to_end(&mut check)?;
-        if check != bytes {
+        if check != self.bytes {
             return Err(ErrorKind::InvalidData.into());
         }
         Ok(stamp)

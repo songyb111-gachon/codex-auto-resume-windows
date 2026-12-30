@@ -20,7 +20,7 @@ const SCRIPT_LIMIT: u32 = 4 * 1024 * 1024;
 pub const PENDING: &str = ".codex-auto-resume-installing";
 pub const CHOICE: &str = ".codex-auto-resume-installing.choice";
 pub const TAG: &str = r"app\.codex-auto-resume-installing";
-const MANIFEST: &str = r"app\.codex-plugin\plugin.json";
+pub(crate) const MANIFEST: &str = r"app\.codex-plugin\plugin.json";
 const KEEP: &[u8] = b"An uninstall of Codex Auto Resume is under way here.\r\n";
 const PURGE: &[u8] = b"purge\r\n";
 
@@ -275,8 +275,17 @@ impl Records for Folder {
             .ok_or(Fault::Unreadable(Unreadable::Invalid))
     }
     fn ensure_uninstall(&self) -> Result<()> {
+        #[cfg(test)]
+        let target = Path::new(KEPT).parent().unwrap();
+        #[cfg(test)]
+        let created = matches!(self.inspect(target), Ok(None));
         self.ensure_directory(Path::new("uninstall"))
-            .map_err(|e| Fault::Unreadable(unreadable(e)))
+            .map_err(|e| Fault::Unreadable(unreadable(e)))?;
+        #[cfg(test)]
+        if created {
+            crate::points::at("folder", target.to_str().unwrap()).map_err(Fault::Unreadable)?;
+        }
+        Ok(())
     }
     fn backup_settings(&self) -> Result<()> {
         self.save_settings()
@@ -287,8 +296,15 @@ impl Records for Folder {
             .map_err(|e| Fault::Unreadable(unreadable(e)))
     }
     fn retire(&self, name: &str) -> Result<()> {
+        #[cfg(test)]
+        let present = matches!(self.inspect(Path::new(name)), Ok(Some(Kind::File(_))));
         self.retire(Path::new(name))
-            .map_err(|e| Fault::Unreadable(unreadable(e)))
+            .map_err(|e| Fault::Unreadable(unreadable(e)))?;
+        #[cfg(test)]
+        if present {
+            crate::points::at("retired", name).map_err(Fault::Unreadable)?;
+        }
+        Ok(())
     }
     fn read(&self, name: &str, limit: u32) -> Result<Option<(Vec<u8>, u64)>> {
         self.record(Path::new(name), limit)
@@ -298,14 +314,32 @@ impl Records for Folder {
             })
     }
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64> {
-        self.discard(name)?;
-        self.publish(Path::new(name), bytes, replace)
-            .map_err(|e| Fault::Unreadable(unreadable(e)))
+        if !PUBLICATIONS.contains(&name) {
+            return Err(Fault::Damaged);
+        }
+        let map = |e| Fault::Unreadable(unreadable(e));
+        let temp = match self.temporary(Path::new(name)) {
+            // Save-PendingInstall uses CreateNew for this optional note.
+            // A collision cannot authorize removal of the temporary.
+            Err(e) if name == CHOICE && e.kind() == std::io::ErrorKind::AlreadyExists => {
+                return self.create_note(Path::new(name), bytes).map_err(map);
+            }
+            result => result.map_err(map)?,
+        };
+        #[cfg(test)]
+        crate::points::at("created", name).map_err(Fault::Unreadable)?;
+        let staged = temp.flush(bytes).map_err(map)?;
+        #[cfg(test)]
+        crate::points::at("flushed", name).map_err(Fault::Unreadable)?;
+        let stamp = staged.publish(replace).map_err(map)?;
+        #[cfg(test)]
+        crate::points::at("published", name).map_err(Fault::Unreadable)?;
+        Ok(stamp)
     }
 }
 
-// Only these protocol names own a temporary sibling, both at entry and
-// when retrying a failed publication without releasing the installer lock.
+// Only these protocol names own a temporary sibling at entry. Once
+// the store is open, only the writer can retire its own temporary.
 const PUBLICATIONS: &[&str] = &[
     phase::PHASE,
     crate::home::OWNER,

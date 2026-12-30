@@ -516,43 +516,13 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
     }
 }
 
-/// What MW's helper and heartbeat ask of this PC (`wmi_escape::RoleHands`): car-platform's `pwsh::run` (the in-box
-/// PowerShell, `CREATE_NO_WINDOW`, the values beside the script) and `kernel::process_context`, `os.replace` as
-/// CPython makes it (car-platform `files::replace`), and this process's id. Only the measurement program's roles use
-/// it, inside the chain a person's MW run starts.
+/// Native calls made by the helper and heartbeat inside the measurement.
 pub struct SystemRoleHands;
 
 impl crate::codex::wmi_escape::RoleHands for SystemRoleHands {
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, crate::codex::wmi_escape::Raised> {
-        use car_platform::pwsh::RunError;
-        use car_platform::spawn::SpawnError;
-        let borrowed: Vec<(&str, Option<&str>)> = values
-            .iter()
-            .map(|(name, value)| (name.as_str(), Some(value.as_str())))
-            .collect();
-        let timeout = if timeout.is_finite() && timeout > 0.0 {
-            std::time::Duration::from_secs_f64(timeout)
-        } else {
-            std::time::Duration::ZERO
-        };
-        car_platform::pwsh::run(
-            &car_platform::spawn::SystemStarter,
-            script,
-            &borrowed,
-            timeout,
-        )
-        .map_err(|error| {
-            crate::codex::wmi_escape::Raised(match error {
-                RunError::PowerShell(_) => "PowerShellError",
-                RunError::Spawn(SpawnError::Timeout) => "TimeoutExpired",
-                RunError::Spawn(SpawnError::Os(_)) => "OSError",
-            })
-        })
+    fn create(&mut self, command: &str, timeout: f64) -> car_platform::wmi::Answer {
+        let timeout = std::time::Duration::try_from_secs_f64(timeout).unwrap_or_default();
+        car_platform::wmi::heartbeat(command, timeout)
     }
     fn sleep(&mut self, seconds: f64) {
         if seconds.is_finite() && seconds > 0.0 {

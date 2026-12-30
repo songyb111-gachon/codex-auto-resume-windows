@@ -69,7 +69,10 @@ impl Route {
 
 impl StartRoute for Route {
     fn start(&self, command: &[String]) -> Value {
-        self.run(&command.join(" "))
+        match command {
+            [line] => self.run(line),
+            _ => self.run(&command.join(" ")),
+        }
     }
 
     /// Core's `_tell` (car-control `codexstart::tell`, Integration 12): the word core made of this route.
@@ -79,32 +82,19 @@ impl StartRoute for Route {
 }
 
 impl StartWithCodex {
-    /// `StartWithCodex(paths)` with car-platform's PowerShell.
     pub fn new(paths: Paths) -> StartWithCodex {
-        StartWithCodex::with(
+        let home = paths.home.clone();
+        Self::with(
             paths,
-            Arc::new(|script, values, timeout| {
-                car_platform::pwsh::run(
-                    &car_platform::spawn::SystemStarter,
-                    script,
-                    values,
-                    timeout,
-                )
-            }),
-            Arc::new(|| car_platform::pwsh::executable().is_some()),
+            Arc::new(move |line, timeout| Ok(car_platform::wmi::watcher(&home, line, timeout))),
         )
     }
 
-    /// The code with a runner of a test's own (no test starts a real process or reaches WMI).
-    pub fn with(
-        paths: Paths,
-        runner: Runner,
-        available: Arc<dyn Fn() -> bool + Send + Sync>,
-    ) -> StartWithCodex {
+    pub fn with(paths: Paths, runner: Runner) -> StartWithCodex {
         StartWithCodex {
             paths,
             inner: Arc::new(Mutex::new(Inner::default())),
-            create: Create { runner, available },
+            create: Create { runner },
         }
     }
 

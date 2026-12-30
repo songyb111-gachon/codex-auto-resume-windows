@@ -4,6 +4,8 @@ mod checkpoint;
 mod codex;
 #[path = "discovery.rs"]
 mod discovery;
+#[path = "forward.rs"]
+mod forward;
 #[path = "historical.rs"]
 mod historical;
 #[path = "inspection.rs"]
@@ -64,6 +66,8 @@ impl Scratch {
             "Set-InstallTag",
             "Test-OwedStart",
             "Write-RemovalFile",
+            "Get-PayloadTree",
+            "Get-MissingWatcherFile",
             "Write-CopyJournal",
             "Test-FileFree",
             "Get-StateForm",

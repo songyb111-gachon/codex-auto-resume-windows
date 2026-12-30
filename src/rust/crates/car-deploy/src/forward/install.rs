@@ -1,0 +1,239 @@
+use super::*;
+use Phase::*;
+
+impl Run<'_> {
+    pub(super) fn install(
+        &mut self,
+        watch: windows::Watch<'_>,
+        committed: bool,
+        support: Support,
+        io: &mut Services<'_, impl Environment, impl Transport>,
+    ) -> Result<Success> {
+        self.begin(Verified, io.out)?;
+        self.site.proof.check(self.home)?;
+        if self.store.inventory()? != self.intent().inventory
+            || version(self.archive).as_ref() != Some(&self.target.version)
+            || edition(self.archive)? != self.target.edition
+        {
+            return Err(Unreadable::Changed.into());
+        }
+        self.record.progress.evidence = Some(self.snapshot()?);
+        self.done(Verified, io.out)?;
+        self.record.progress.owed_start = self.intent().running;
+        self.record.progress.removing = file(self.home, REMOVING)?;
+        self.begin(IntentRecorded, io.out)?;
+        let provisional = self.choice == Choice::New && !self.intent().skip_startup && !committed;
+        let pending = |choice| {
+            Pending::new(
+                self.origin,
+                self.intent().running,
+                self.intent().skip_startup,
+                self.intent().source.as_ref().map_or("", |r| &r.version),
+                choice,
+            )
+        };
+        self.store
+            .save(&pending((!provisional).then_some(self.choice)), self.choice)?;
+        if self.record.progress.removing {
+            Records::retire(self.home, REMOVING)?;
+        }
+        say(
+            io.out,
+            if self.upgrade() {
+                M::Updating
+            } else {
+                M::Installing
+            },
+        );
+        if provisional {
+            self.store.save(&pending(Some(self.choice)), self.choice)?;
+        }
+        self.record.progress.pending = true;
+        self.record.progress.tagged = self.intent().inventory.app;
+        self.record.progress.removing = false;
+        self.done(IntentRecorded, io.out)?;
+
+        self.sweep(true)?;
+        self.record.progress.stop_requested = watch.stop_needed();
+        self.begin(Quiescing, io.out)?;
+        let mut watcher = watch.stop(io.worker, io.out).map_err(|e| {
+            e.settle(
+                self.intent()
+                    .source
+                    .as_ref()
+                    .map_or("", |v| v.version.as_str()),
+                self.intent().skip_startup,
+                io.worker,
+                io.out,
+            )
+        })?;
+        #[cfg(test)]
+        crate::points::at("stop", "watcher")?;
+        let mut closed = Closed::default();
+        let result = (|| {
+            if self.upgrade() {
+                closed = self.site.close_dashboards(
+                    self.home,
+                    io.environment,
+                    windows::Purpose::Update,
+                    io.out,
+                )?;
+                lines(io.out, closed.messages.drain(..));
+                #[cfg(test)]
+                crate::points::at("closed", "dashboard")?;
+            }
+            self.done(Quiescing, io.out)?;
+            self.prepare(watcher.finishing(), io.worker, io.out)?;
+            self.replace(&mut watcher, io.out)?;
+            self.configure(support, &mut watcher, &mut closed, io)
+        })();
+        if result.is_err() && self.recovery() == Recovery::Reconcile {
+            let _ = watcher.on_failure(
+                || {
+                    self.intent()
+                        .source
+                        .as_ref()
+                        .map_or_else(String::new, |r| r.version.clone())
+                },
+                self.intent().skip_startup,
+                io.worker,
+                io.out,
+            );
+            lines(io.out, closed.reopen(io.environment, false));
+        }
+        result
+    }
+
+    fn prepare(
+        &mut self,
+        finishing: bool,
+        worker: &mut dyn Worker,
+        out: &mut dyn Output,
+    ) -> Result<()> {
+        self.begin(Prepared, out)?;
+        for path in ["app", "runtime"] {
+            if Home::inspect(self.archive, Path::new(path))? != Some(Kind::Directory) {
+                return Err(failed(out, F::InvalidPayload(Location(path))));
+            }
+        }
+        for path in home::REQUIRED {
+            if !file(self.archive, path)? {
+                return Err(failed(out, F::InvalidPayload(Location(path))));
+            }
+        }
+        if self.from() == Some(Edition::Advanced)
+            && (finishing || file(self.home, Path::new(SETTINGS).join("advanced.sqlite"))?)
+        {
+            if finishing {
+                return Err(failed(out, F::Conversion));
+            }
+            let outgoing = file(self.home, CORE)?
+                && self
+                    .home
+                    .read(r"app\scripts\bootstrap.ps1", 4 * 1024 * 1024)?
+                    .is_some_and(|(bytes, _)| {
+                        String::from_utf8_lossy(&bytes)
+                            .to_ascii_lowercase()
+                            .contains("'prepare-change'")
+                    });
+            let source = if outgoing {
+                Source::Installed(self.site.proof)
+            } else {
+                Source::Archive
+            };
+            self.record.progress.conversion_possible = true;
+            self.store.checkpoint(&self.record)?;
+            if worker.run(source, Role::PrepareChange, out) != Ok(0) {
+                return Err(failed(out, F::Conversion));
+            }
+        }
+        if self.entering() {
+            if self.legacy {
+                self.save_settings()?;
+            }
+            if worker.run(Source::Archive, Role::Enter(Edition::Standard), out) != Ok(0) {
+                let settings = self.home.path().join(SETTINGS);
+                return Err(failed(
+                    out,
+                    F::Disarm(Location(&settings.to_string_lossy())),
+                ));
+            }
+        }
+        self.done(Prepared, out)
+    }
+
+    pub(super) fn save_settings(&mut self) -> Result<()> {
+        self.store.save_settings(&self.intent().inventory)?;
+        self.record.progress.migration = self.store.migration()?;
+        self.remember_settings()?;
+        self.store.checkpoint(&self.record)?;
+        Ok(())
+    }
+
+    pub(super) fn backup(&mut self, file: RootFile) -> Result<()> {
+        self.confirm_root(file)?;
+        if self.restore() {
+            self.store.save_original(&self.intent().inventory, file)?;
+            self.record.progress.migration = self.store.migration()?;
+            self.store.checkpoint(&self.record)?;
+        }
+        Ok(())
+    }
+
+    fn replace(&mut self, watcher: &mut Handover<'_>, out: &mut dyn Output) -> Result<()> {
+        if let Some(proof) = &mut self.record.progress.evidence {
+            proof.finishing = watcher.finishing();
+        }
+        self.begin(MovePlanned, out)?;
+        let journal = self
+            .intent()
+            .inventory
+            .moves(self.intent().stamp, self.written)?;
+        say(out, M::CopyFiles);
+        self.originals(journal.as_ref())?;
+        if let Some(plan) = &journal {
+            self.store.publish_journal(plan)?;
+        }
+        self.done(MovePlanned, out)?;
+        self.confirm_snapshot()?;
+        self.record.progress.cleanup_due = true;
+        self.begin(TreesMoving, out)?;
+        // Once replacement starts, only recovery can prove a complete old tree.
+        watcher.relinquish();
+        if let Some(plan) = &journal {
+            self.move_trees(plan)?;
+        }
+        self.done(TreesMoving, out)?;
+        self.begin(Copying, out)?;
+        self.copy_trees(out)?;
+        self.record.progress.tagged = true;
+        self.done(Copying, out)?;
+        self.begin(TreesCopied, out)?;
+        if let Some(plan) = &journal {
+            let copied = Journal::new(plan.stamp(), plan.trees(), self.written, true)?;
+            self.store.publish_journal(&copied)?;
+        }
+        self.done(TreesCopied, out)?;
+        self.begin(RootsReplacing, out)?;
+        for file in [RootFile::Dashboard, RootFile::Icon] {
+            self.backup(file)?;
+            self.replace_root(file, out)?;
+        }
+        self.sweep(false)?;
+        if !file(self.home, CORE)? {
+            if self.restore() {
+                say(out, M::GoneFromCopy);
+                return Err(defer(out, Recovery::UndoMigration));
+            }
+            return Err(failed(
+                out,
+                F::LostCore {
+                    restoring: false,
+                    upgrade: self.upgrade(),
+                },
+            ));
+        }
+        say(out, M::InPlace);
+        Ok(())
+    }
+}

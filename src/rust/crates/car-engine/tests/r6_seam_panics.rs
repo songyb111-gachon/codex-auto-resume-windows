@@ -85,6 +85,8 @@ fn one_panic_at_each_boundary() {
         next_retry_at: None,
     };
 
+    store::check_scalars(&options);
+    store::check_guards(&claim);
     macro_rules! exceptions {
         ($port:ident: $($method:ident($($arg:expr),*);)*) => {$(
             assert!(matches!($port.$method($($arg),*), Err("Exception")), stringify!($method));
@@ -268,6 +270,8 @@ impl Drop for Items<'_> {
 }
 #[path = "r6_seam_panics/scheduler.rs"]
 mod scheduler;
+#[path = "r6_seam_panics/store.rs"]
+mod store;
 
 impl car_scheduler::Store for Batch {
     scheduler::faults! {
@@ -308,6 +312,24 @@ impl car_scheduler::Store for Batch {
 }
 
 impl Store for Batch {
+    fn try_submission_consent(
+        &self,
+        id: &str,
+        body: &mut dyn FnMut(car_engine::Consent) -> Value,
+    ) -> Result<Value, Fault> {
+        self.1.borrow_mut().push(id.into());
+        Ok(body(car_engine::Consent::Busy))
+    }
+
+    fn try_thread_tier(&self, thread: &str) -> Result<Value, Fault> {
+        self.1.borrow_mut().push(thread.into());
+        assert!(self.0 != Break::Store);
+        Err(Fault::database(
+            car_machine::lax::DatabaseCause::BusyOrLocked,
+            std::io::Error::other("busy"),
+        ))
+    }
+
     unused! {
         fn record_gates(&self, interruption_id: &str, gates: &Vector, now: f64) -> Py<()>;
         fn record_would_send(&self, interruption_id: &str, gates: &Vector, now: f64, next_retry_at: f64) -> Py<bool>;

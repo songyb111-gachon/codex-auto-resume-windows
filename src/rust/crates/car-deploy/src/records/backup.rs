@@ -28,7 +28,7 @@ impl RootFile {
     pub fn backup(self) -> String {
         format!("{}.migrating", self.name())
     }
-    fn limit(self) -> u32 {
+    pub(crate) fn limit(self) -> u32 {
         if self == Self::Uninstaller {
             SCRIPT_LIMIT
         } else {
@@ -107,6 +107,10 @@ impl Aside {
         };
         Self::new(item, Stamp::parse(stamp).ok()?, purpose).ok()
     }
+    pub(crate) fn stale(self, current: Stamp) -> Option<Item> {
+        (self.stamp != current).then_some(self.item)
+    }
+
     pub fn claimed(self, journal: &Journal) -> bool {
         self.stamp == journal.stamp()
             && self.purpose == Purpose::Original

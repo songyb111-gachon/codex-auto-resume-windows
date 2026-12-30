@@ -191,6 +191,11 @@ pub struct CapabilityDef {
 }
 
 impl CapabilityDef {
+    /// Cloud consumes its one claim even when delivery is uncertain.
+    pub fn permits_send_again(&self) -> bool {
+        self.id != crate::cloud::ID && !self.resends && self.kind != CapabilityKind::Action
+    }
+
     /// `definition.points` as the frozenset it is.
     pub fn point_set(&self) -> BTreeSet<Point> {
         self.points.iter().copied().collect()
@@ -640,6 +645,7 @@ pub fn shipped(installed: bool) -> Result<Registry, RegistryError> {
 pub fn product(installed: bool) -> Result<Registry, RegistryError> {
     let mut all = revised(definitions());
     all.extend(offered(&measured::table()));
+    all.push(crate::cloud::definition());
     all.extend(on_an_installation(installed));
     Registry::new(all)
 }

@@ -28,6 +28,8 @@ pub mod builds;
 pub mod calls;
 pub mod chat;
 pub mod choices;
+pub mod cloud;
+mod cloud_schema;
 pub mod continuations;
 pub mod errors;
 pub mod faults;

@@ -882,59 +882,65 @@ fn os_error(class: &str) -> Option<std::io::Error> {
     Some(std::io::Error::from(kind))
 }
 
-/// start_with_codex's world: `pwsh.executable()` and `pwsh.run(script, values, timeout=...)` asked of the test at the
-/// time of the ask, so the test's patch of core's `pwsh` is what car-adv's route meets. The test answers with its patch
-/// alone: an unpatched `pwsh` is no PowerShell there (advproxy worlds.py), so nothing here runs PowerShell or WMI.
+/// The old test double expects a file and a script. Keep that exchange
+/// entirely in this example. Only the test double may supply the reply.
 pub fn start_world(
     paths: &Paths,
     session: i64,
     capability: &str,
 ) -> car_adv::capabilities::codexstart::StartWithCodex {
-    use car_platform::pwsh::{PowerShellError, RunError};
-    use car_platform::spawn::SpawnError;
+    use car_adv::evidence::os_class;
+    use car_platform::wmi::Answer;
     let asker = Asker {
         session,
         capability: capability.to_owned(),
     };
-    let available = asker.clone();
     car_adv::capabilities::codexstart::StartWithCodex::with(
         paths.clone(),
-        Arc::new(move |script, values, timeout| {
-            let mut named = car_machine::json::Map::new();
-            for (name, value) in values {
-                named.insert(
-                    car_machine::json::Str::new(name),
-                    value.map_or(Value::Null, text),
-                );
+        Arc::new(move |command, timeout| {
+            if !matches!(
+                asker.ask("pwsh_available", Vec::new()),
+                Ok(Value::Bool(true))
+            ) {
+                return Err("no_powershell");
             }
-            match asker.ask(
+            let source = include_str!("../../../../../../../tests/data/ref26/codexstart.txt");
+            let script = source
+                .split_once("_WMI_CREATE = r\"\"\"")
+                .and_then(|(_, rest)| rest.split_once("\"\"\""))
+                .expect("reference script")
+                .0;
+            let token = car_platform::random::token_hex(8).map_err(|_| "OSError")?;
+            let file = std::env::temp_dir().join(format!("car-swc-{token}"));
+            std::fs::File::create_new(&file).map_err(|e| os_class(&e))?;
+            let mut named = car_machine::json::Map::new();
+            named.insert("WMI_COMMAND".into(), text(command));
+            named.insert("WMI_PIDFILE".into(), text(&file.to_string_lossy()));
+            let answer = asker.ask(
                 "pwsh_run",
                 vec![
                     text(script),
                     Value::Object(named),
                     Value::Float(timeout.as_secs_f64()),
                 ],
-            ) {
-                Ok(found) => match &found {
-                    Value::Int(whole) => Ok(whole.as_i64().unwrap_or(-1) as i32),
-                    _ => Err(RunError::PowerShell(PowerShellError(
-                        "pwsh.run answered no exit code",
-                    ))),
-                },
-                Err(raised) if raised.class == "TimeoutExpired" => {
-                    Err(RunError::Spawn(SpawnError::Timeout))
-                }
-                Err(raised) => match os_error(&raised.class) {
-                    Some(error) => Err(RunError::Spawn(SpawnError::Os(error))),
-                    None => Err(RunError::PowerShell(PowerShellError(leak(&raised.class)))),
-                },
+            );
+            let pid = std::fs::read_to_string(&file)
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok());
+            let _ = std::fs::remove_file(file);
+            match answer {
+                Ok(Value::Int(ref whole)) => Ok(match whole.as_i64() {
+                    Some(0) => pid.map_or(Answer::Invalid, Answer::Started),
+                    Some(4) => Answer::NoReply,
+                    Some(code) if code >= 100 => Answer::Refused((code - 100) as u32),
+                    _ => Answer::Failed,
+                }),
+                Err(error) if error.class == "TimeoutExpired" => Ok(Answer::Timeout),
+                Err(error) => Err(os_error(&error.class)
+                    .as_ref()
+                    .map_or("PowerShellError", os_class)),
+                _ => Ok(Answer::Failed),
             }
-        }),
-        Arc::new(move || {
-            available
-                .ask("pwsh_available", Vec::new())
-                .map(|found| car_machine::pyval::truthy(&found))
-                .unwrap_or(false)
         }),
     )
 }
