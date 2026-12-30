@@ -1,0 +1,821 @@
+
+== capacity
+done Ok("1789999970.0") Ok(Some(["server_5xx", "timeout"]))
+    get(origin)
+    get(origin)
+    settings()
+    corroborates()
+    latest_failures(1789978340,,true,true)
+    detect()
+    thread_enabled(thread)
+    get(child)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    chain_parent(thread,turn,None)
+    get(origin)
+    get(origin)
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "server_5xx", "uncertain": false, "category": "server_5xx"},Register { state: WaitingBackoff, next_retry_at: 1790000005.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(child)
+    LOG Some("thread") transient_failure_detected "server_5xx"
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+failure.shape: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+failure.admissible: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.category: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #3 empty word
+parent.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.chain_continuations: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.chain_origin_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+parent.parent_interruption_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty | #8 word
+parent.no_progress_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+origin.detected_at: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 | #15 -2 | #16 1.5 | #17 later | #18 nan | #19 inf | #20 huge | #21 empty | #22 word | #23 surrogate | #24 list | #25 listed | #26 map
+origin.category: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #28 word
+origin.interruption_id: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+origin.parent_interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.interruption_id: #30 missing | #31 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #32 word
+found.thread_id: #33 missing | #34 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #35 empty | #36 word
+found.turn_id: #37 missing | #38 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #39 word
+found.completed_at: #40 missing | #41 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.started_at: = missing null | #42 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #43 missing | #44 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #45 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #46 empty | #47 word
+found.retry_after: = missing null false true 0 -0.0 -2 1.5 later nan inf empty word surrogate list listed map | #48 7 | #49 huge
+
+#1
+@14 3
+
+#2
+@0 1
+1789999970.0") Ok(Some([<"server_5xx"> ""
+
+#3
+@0 1
+1789999970.0") Ok(Some([<"server_5xx"> <it>
+
+#4
+@1 1
+get(<origin> 
+@15 1
+get(<origin>
+
+#5
+@1 1
+get(<origin> odd
+@15 1
+get(<origin> odd
+
+#6
+@0 2
+done Ok("1789999970.0") Ok(None)
+@16 1
+
+#7
+@2 1
+get(<origin> 
+@16 1
+get(<origin>
+
+#8
+@2 1
+get(<origin> odd
+@16 1
+get(<origin> odd
+
+#9
+@0 1
+done Ok(<"1789999970.0"> "null"
+
+#10
+@0 1
+done Ok(<"1789999970.0"> "false"
+
+#11
+@0 1
+done Ok(<"1789999970.0"> "true"
+
+#12
+@0 1
+done Ok(<"1789999970.0"> "0"
+
+#13
+@0 1
+done Ok(<"1789999970.0"> "-0.0"
+
+#14
+@0 1
+done Ok(<"1789999970.0"> "7"
+
+#15
+@0 1
+done Ok(<"1789999970.0"> "-2"
+
+#16
+@0 1
+done Ok(<"1789999970.0"> "1.5"
+
+#17
+@0 1
+done Ok(<"1789999970.0"> "1790000500.0"
+
+#18
+@0 1
+done Ok(<"1789999970.0"> "\"NaN\""
+
+#19
+@0 1
+done Ok(<"1789999970.0"> "\"inf\""
+
+#20
+@0 1
+done Ok(<"1789999970.0"> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+#21
+@0 1
+done Ok(<"1789999970.0"> "\"\""
+
+#22
+@0 1
+done Ok(<"1789999970.0"> "\"odd\""
+
+#23
+@0 1
+done Ok(<"1789999970.0"> "\"\\ud800\""
+
+#24
+@0 1
+done Ok(<"1789999970.0"> "[]"
+
+#25
+@0 1
+done Ok(<"1789999970.0"> "[1]"
+
+#26
+@0 1
+done Ok(<"1789999970.0"> "{}"
+
+#27
+@0 1
+1789999970.0") Ok(Some([<"server_5xx", "timeout"> "", "server_5xx"
+
+#28
+@0 1
+1789999970.0") Ok(Some([<"server_5xx", "timeout"> "odd", "server_5xx"
+
+#29
+@0 1
+e Ok("1789999970.0") Ok(<Some(["server_5xx", "timeout"])> None
+
+#30
+@8 1
+get(<child> 
+@18 2
+: 4, "interruption_id": <"child"> null
+get(<child>
+
+#31
+@8 1
+get(<child> 
+@18 2
+: 4, "interruption_id": <"child"> <it>
+get(<child>
+
+#32
+@8 1
+get(<child> odd
+@18 2
+: 4, "interruption_id": <"child"> <it>
+get(<child> odd
+
+#33
+@7 1
+thread_enabled(<thread> 
+@10 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@17 2
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@20 1
+LOG Some(<"thread"> ""
+
+#34
+@7 1
+thread_enabled(<thread> 
+@10 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@17 2
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@20 1
+LOG Some(<"thread"> ""
+
+#35
+@7 1
+thread_enabled(<thread> 
+@10 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@17 2
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@20 1
+LOG Some(<"thread"> <it>
+
+#36
+@7 1
+thread_enabled(<thread> odd
+@10 5
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+chain_parent(<thread> odd
+@17 2
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@20 1
+LOG Some(<"thread"> <it>
+
+#37
+@11 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@14 1
+chain_parent(thread,<turn> 
+@18 1
+": "thread", "turn_id": <"turn"> null
+
+#38
+@11 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@14 1
+chain_parent(thread,<turn> 
+@18 1
+": "thread", "turn_id": <"turn"> <it>
+
+#39
+@11 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@14 1
+chain_parent(thread,<turn> odd
+@18 1
+": "thread", "turn_id": <"turn"> <it>
+
+#40
+@18 1
+"turn", "completed_at": <1789999960.0> null
+
+#41
+@18 1
+"turn", "completed_at": <1789999960.0> <it>
+
+#42
+@18 1
+999960.0, "started_at": <null> <it>
+
+#43
+@18 1
+d_at": null, "ordinal": <4> null
+
+#44
+@18 1
+d_at": null, "ordinal": <4> <it>
+
+#45
+@14 3
+@18 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "", "uncertain": false, "category": ""
+@20 1
+nsient_failure_detected <"server_5xx"> ""
+
+#46
+@14 3
+@18 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "", "uncertain": false, "category": ""
+@20 1
+nsient_failure_detected <"server_5xx"> <it>
+
+#47
+@14 3
+@18 1
+t": null, "limit_type": <"server_5xx", "uncertain": false, "category": "server_5xx"> "odd", "uncertain": false, "category": "odd"
+@20 1
+nsient_failure_detected <"server_5xx"> <it>
+
+#48
+@18 1
+Backoff, next_retry_at: <1790000005.0> 1790000007.0
+
+#49
+@18 1
+Backoff, next_retry_at: <1790000005.0> inf
+
+== admitted
+done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))
+    get(origin)
+    get(origin)
+    settings()
+    corroborates()
+    latest_failures(1789978340,,true,true)
+    detect()
+    thread_enabled(thread)
+    get(child)
+    failure_snapshot(thread,turn)
+    clock
+    admissible()
+    thread_enabled(thread)
+    get(child)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    chain_parent(thread,turn,None)
+    get(origin)
+    get(origin)
+    plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": 1, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+    thread_tier(thread)
+    REGISTER({"thread_id": "thread", "turn_id": "turn", "completed_at": 1789999960.0, "started_at": null, "ordinal": 4, "interruption_id": "child", "reset_at": null, "limit_type": "unknown", "uncertain": false, "category": "unknown"},Register { state: WaitingBackoff, next_retry_at: 1790000900.0, owner_id: None, failed_turn_progress: Bool(false), legacy_carry: Null, limits: Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None }, hold: Null, home_key: "", folder: "", task_print: Null, context_tokens: Null })
+    get(child)
+    LOG Some("thread") failure_taken_up "child"
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": null})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+failure.shape: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+failure.admissible: #2 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+parent.interruption_id: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.category: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #7 word
+parent.recovery_attempts: #8 missing null | #9 false 0 -0.0 | #10 true -2 1.5 | #11 7 later inf huge | #12 nan | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+parent.chain_continuations: #19 missing | #20 null false true -0.0 -2 1.5 nan empty word surrogate list listed map | = 0 | #11 7 later inf huge
+parent.detected_at: #21 missing | #22 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.chain_origin_id: #23 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #24 word
+parent.parent_interruption_id: #25 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #26 empty | #27 word
+parent.no_progress_count: = missing null false true 0 -0.0 -2 1.5 nan empty word surrogate list listed map | #11 7 later | #28 inf huge
+origin.detected_at: #29 missing null | #30 false | #31 true | #32 0 | #33 -0.0 | #34 7 | #35 -2 | #36 1.5 | #37 later | #38 nan | #39 inf | #40 huge | #41 empty | #42 word | #43 surrogate | #44 list | #45 listed | #46 map
+origin.category: #47 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #48 empty word
+origin.interruption_id: #49 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+origin.parent_interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.interruption_id: #50 missing | #51 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #52 empty | #53 word
+found.thread_id: #54 missing | #55 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #56 empty | #57 word
+found.turn_id: #58 missing | #59 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #60 word
+found.completed_at: #61 missing null empty word surrogate list listed map | #62 false true 0 -0.0 7 -2 1.5 | #63 later nan inf huge
+found.started_at: = missing null | #64 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #65 missing | #66 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #67 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.retry_after: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@7 4
+@19 9
+
+#2
+@11 17
+
+#3
+@22 1
+n": {"interruption_id": <"KEY"> null
+
+#4
+@22 1
+n": {"interruption_id": <"KEY"> <it>
+
+#5
+@0 1
+1789999970.0") Ok(Some([<"timeout", "unknown"> "", "timeout"
+@22 1
+id": "KEY", "category": <"unknown"> null
+
+#6
+@0 1
+1789999970.0") Ok(Some([<"timeout", "unknown"> "", "timeout"
+@22 1
+id": "KEY", "category": <"unknown"> <it>
+
+#7
+@0 1
+1789999970.0") Ok(Some([<"timeout", "unknown"> "odd", "timeout"
+@22 1
+id": "KEY", "category": <"unknown"> <it>
+
+#8
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": null, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#9
+@22 1
+", "recovery_attempts": <1> <it>
+@24 1
+Backoff, next_retry_at: <1790000900.0> 1790000600.0
+
+#10
+@22 1
+", "recovery_attempts": <1> <it>
+
+#11
+@20 8
+
+#12
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised OverflowError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "NaN", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#13
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#14
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "odd", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#15
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "\ud800", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#16
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": [], "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#17
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": [1], "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#18
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@22 8
+plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": {}, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+
+#19
+@22 1
+"chain_continuations": <0> null
+
+#20
+@22 1
+"chain_continuations": <0> <it>
+
+#21
+@22 1
+ons": 0, "detected_at": <1789999970.0> null
+
+#22
+@22 1
+ons": 0, "detected_at": <1789999970.0> <it>
+
+#23
+@1 1
+get(<origin> 
+@20 1
+get(<origin>
+
+#24
+@1 1
+get(<origin> odd
+@20 1
+get(<origin> odd
+
+#25
+@0 2
+done Ok("1789999970.0") Ok(None)
+@21 1
+
+#26
+@2 1
+get(<origin> 
+@21 1
+get(<origin>
+
+#27
+@2 1
+get(<origin> odd
+@21 1
+get(<origin> odd
+
+#28
+@0 30
+PANIC
+
+#29
+@0 1
+done Ok(<"1789999970.0"> "null"
+
+#30
+@0 1
+done Ok(<"1789999970.0"> "false"
+
+#31
+@0 1
+done Ok(<"1789999970.0"> "true"
+
+#32
+@0 1
+done Ok(<"1789999970.0"> "0"
+
+#33
+@0 1
+done Ok(<"1789999970.0"> "-0.0"
+
+#34
+@0 1
+done Ok(<"1789999970.0"> "7"
+
+#35
+@0 1
+done Ok(<"1789999970.0"> "-2"
+
+#36
+@0 1
+done Ok(<"1789999970.0"> "1.5"
+
+#37
+@0 1
+done Ok(<"1789999970.0"> "1790000500.0"
+
+#38
+@0 1
+done Ok(<"1789999970.0"> "\"NaN\""
+
+#39
+@0 1
+done Ok(<"1789999970.0"> "\"inf\""
+
+#40
+@0 1
+done Ok(<"1789999970.0"> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+#41
+@0 1
+done Ok(<"1789999970.0"> "\"\""
+
+#42
+@0 1
+done Ok(<"1789999970.0"> "\"odd\""
+
+#43
+@0 1
+done Ok(<"1789999970.0"> "\"\\ud800\""
+
+#44
+@0 1
+done Ok(<"1789999970.0"> "[]"
+
+#45
+@0 1
+done Ok(<"1789999970.0"> "[1]"
+
+#46
+@0 1
+done Ok(<"1789999970.0"> "{}"
+
+#47
+@0 1
+1789999970.0") Ok(Some([<"timeout"> ""
+
+#48
+@0 1
+1789999970.0") Ok(Some([<"timeout"> <it>
+
+#49
+@0 1
+e Ok("1789999970.0") Ok(<Some(["timeout", "unknown"])> None
+
+#50
+@13 1
+get(<child> 
+@22 1
+ion({"interruption_id": <"child"> null
+@24 3
+: 4, "interruption_id": <"child"> null
+get(<child> 
+read") failure_taken_up <"child"> ""
+
+#51
+@13 1
+get(<child> 
+@22 1
+ion({"interruption_id": <"child"> <it>
+@24 3
+: 4, "interruption_id": <"child"> <it>
+get(<child> 
+read") failure_taken_up <"child"> ""
+
+#52
+@13 1
+get(<child> 
+@22 1
+ion({"interruption_id": <"child"> <it>
+@24 3
+: 4, "interruption_id": <"child"> <it>
+get(<child> 
+read") failure_taken_up <"child"> <it>
+
+#53
+@13 1
+get(<child> odd
+@22 1
+ion({"interruption_id": <"child"> <it>
+@24 3
+: 4, "interruption_id": <"child"> <it>
+get(<child> odd
+read") failure_taken_up <"child"> <it>
+
+#54
+@12 1
+thread_enabled(<thread> 
+@15 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@22 3
+: "child", "thread_id": <"thread"> null
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> null
+@26 1
+LOG Some(<"thread"> ""
+
+#55
+@12 1
+thread_enabled(<thread> 
+@15 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@22 3
+: "child", "thread_id": <"thread"> <it>
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@26 1
+LOG Some(<"thread"> ""
+
+#56
+@12 1
+thread_enabled(<thread> 
+@15 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@22 3
+: "child", "thread_id": <"thread"> <it>
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
+@26 1
+LOG Some(<"thread"> <it>
+
+#57
+@12 1
+thread_enabled(<thread> odd
+@15 5
+claimed(<thread> odd
+turn_progress(<thread> odd
+chain_parent(<thread> odd
+claimed(<thread> odd
+chain_parent(<thread> odd
+@22 3
+: "child", "thread_id": <"thread"> <it>
+thread_tier(<thread> odd
+REGISTER({"thread_id": <"thread"> <it>
+@26 1
+LOG Some(<"thread"> <it>
+
+#58
+@16 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@19 1
+chain_parent(thread,<turn> 
+@22 1
+": "thread", "turn_id": <"turn"> null
+@24 1
+": "thread", "turn_id": <"turn"> null
+
+#59
+@16 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@19 1
+chain_parent(thread,<turn> 
+@22 1
+": "thread", "turn_id": <"turn"> <it>
+@24 1
+": "thread", "turn_id": <"turn"> <it>
+
+#60
+@16 2
+turn_progress(thread,<turn> odd
+chain_parent(thread,<turn> odd
+@19 1
+chain_parent(thread,<turn> odd
+@22 1
+": "thread", "turn_id": <"turn"> <it>
+@24 1
+": "thread", "turn_id": <"turn"> <it>
+
+#61
+@0 1
+<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
+@15 15
+
+#62
+@15 13
+
+#63
+@22 1
+: null, "completed_at": <1789999960.0> <it>
+@24 1
+"turn", "completed_at": <1789999960.0> <it>
+
+#64
+@22 1
+unknown", "started_at": <null> <it>
+@24 1
+999960.0, "started_at": <null> <it>
+
+#65
+@22 1
+789999960.0, "ordinal": <4> null
+@24 1
+d_at": null, "ordinal": <4> null
+
+#66
+@22 1
+789999960.0, "ordinal": <4> <it>
+@24 1
+d_at": null, "ordinal": <4> <it>
+
+#67
+@19 9
+
+== not taken up
+done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))
+    get(origin)
+    get(origin)
+    settings()
+    corroborates()
+    latest_failures(1789978340,,true,true)
+    detect()
+    thread_enabled(thread)
+    get(child)
+    failure_snapshot(thread,turn)
+    clock
+    admissible()
+    thread_enabled(thread)
+    get(child)
+    clock
+    claimed(thread)
+    turn_progress(thread,turn)
+    chain_parent(thread,turn,None)
+    claimed(thread)
+    chain_parent(thread,turn,None)
+    get(origin)
+    get(origin)
+    plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": 1, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+    passed_over(1789978340,1789373540)
+    LOG None failed_turns_seen "None"
+
+failure.shape: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+failure.admissible: #2 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@7 4
+@19 4
+
+#2
+@11 12

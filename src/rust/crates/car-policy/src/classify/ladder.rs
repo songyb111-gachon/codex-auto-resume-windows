@@ -2,8 +2,8 @@
 //! shown. Pure: nothing here reads a clock, a file or Codex.
 
 use car_machine::json::Value;
-use car_machine::pytext;
 use car_machine::pyval::Py;
+use car_machine::scalar;
 
 use super::value::{dict_or_empty, get, in_tuple, python_int, text};
 pub use super::vocab_gen::ladder::{
@@ -214,7 +214,9 @@ pub fn jittered(delay: &Value, values: &Value, draw: &Value) -> Py<Value> {
     };
     let base = match delay {
         Value::Bool(on) => f64::from(u8::from(*on)),
-        Value::Int(number) => pytext::to_float(&Value::Int(number.clone()))?,
+        Value::Int(number) => {
+            scalar::whole_as_float(number).map_err(car_machine::lax::FaultKind::class)?
+        }
         Value::Float(x) => *x,
         _ => return Err("TypeError"),
     };

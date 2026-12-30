@@ -643,7 +643,7 @@ fn every_measurement_has_a_row_or_is_the_persons_alone() {
         assert_eq!(
             empty,
             PERSON_ONLY.contains(measurement),
-            "{}: a row, or PERSON_ONLY with its reason in GROUNDWORK (never both, never neither)",
+            "{}: a row, or PERSON_ONLY with its reason beside it (never both, never neither)",
             measurement.as_str()
         );
     }

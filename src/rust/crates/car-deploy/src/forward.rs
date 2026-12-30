@@ -226,3 +226,53 @@ fn recovery(progress: &records::phase::Progress) -> Recovery {
         _ => Recovery::Reconcile,
     }
 }
+
+// List only installer-specific preserved material. No recursion or retained
+// list. A warning about an older attempt must not block this attempt.
+fn retained(home: &Folder, out: &mut dyn Output) {
+    for dir in ["", "config", "uninstall", "logs"] {
+        let child = (!dir.is_empty()).then_some(Path::new(dir));
+        let _ = home.visit(child, |name| {
+            if retained_name(dir, name) {
+                let path = home.path().join(dir).join(name);
+                say(out, M::Path(Location(&path.to_string_lossy())));
+                say(out, M::AsideSafe);
+            }
+            Ok(true)
+        });
+    }
+}
+
+fn retained_name(dir: &str, name: &str) -> bool {
+    let token = |text: &str| text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit());
+    let slot = |text: &str| token(text) || matches!(text.as_bytes(), [b'0'..=b'7']);
+    if dir == "config"
+        && (name
+            .strip_prefix("state.sqlite.restore-")
+            .and_then(|s| s.strip_suffix(".writing"))
+            .is_some_and(slot)
+            || name
+                .strip_prefix("state.sqlite.displaced-")
+                .is_some_and(slot))
+    {
+        return true;
+    }
+    let Some((base, tail)) = name.rsplit_once(".retained") else {
+        return false;
+    };
+    let dated = tail
+        .strip_prefix('-')
+        .is_some_and(|v| token(v) || (v.len() == 14 && v.bytes().all(|b| b.is_ascii_digit())));
+    if !dated && !tail.is_empty() && !tail.strip_prefix('.').is_some_and(slot) {
+        return false;
+    }
+    let original = base.strip_suffix(".writing").unwrap_or(base);
+    let relative = Path::new(dir).join(original);
+    records::PUBLICATIONS
+        .iter()
+        .any(|n| relative == Path::new(n))
+        || matches!(original, "app" | "runtime" | "advanced.migrating")
+        || original.starts_with(".restoring-")
+        || original == records::TAG.replace('\\', "-")
+        || records::backup::Aside::parse(original).is_some()
+}

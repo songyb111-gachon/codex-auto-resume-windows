@@ -64,7 +64,7 @@ impl Words<'_> {
         self.data.word(self.locale, key)
     }
     pub fn embed(&self, v: impl ToString) -> String {
-        l10n::embedded(&Value::from(v.to_string()), self.locale)
+        l10n::embedded_text(&v.to_string(), self.locale)
     }
     pub fn field(&self, key: &str, name: &str, v: impl ToString) -> String {
         self.s(key).replace(&format!("{{{name}}}"), &self.embed(v))

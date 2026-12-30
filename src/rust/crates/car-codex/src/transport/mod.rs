@@ -401,47 +401,6 @@ impl Backend {
         }
     }
 
-    /// `holder(thread_id)`: "none", "session", "ours" or "unknown".
-    pub fn holder(&mut self, thread_id: &str) -> Result<&'static str> {
-        let found = (|| -> Result<&'static str> {
-            canonical_uuid(thread_id)?;
-            self.compatible()?;
-            let Some(rows) = self.rows.clone() else {
-                return Ok("unknown");
-            };
-            if pairing::app_running(self.system.as_ref(), &rows)? {
-                return Ok("unknown");
-            }
-            let users = self.users(thread_id)?;
-            if users.is_empty() {
-                return Ok("none");
-            }
-            if users.len() == 1
-                && pairing::session_kind(
-                    self.system.as_ref(),
-                    Some(&rows),
-                    &users[0],
-                    &self.codex_exe,
-                )?
-            {
-                return Ok("session");
-            }
-            if users.len() == 1 && pairing::own_holder(&users[0])? {
-                return Ok("ours");
-            }
-            Ok("unknown")
-        })();
-        match found {
-            Ok(word) => Ok(word),
-            Err(
-                Error::Adapter(_)
-                | Error::Os
-                | Error::Python("ValueError" | "KeyError" | "TypeError"),
-            ) => Ok("unknown"),
-            Err(other) => Err(other),
-        }
-    }
-
     /// `usage()`: the usage the App Server reports, or the one answer that says it could not be read.
     pub fn usage(&mut self) -> Result<Map> {
         let read = (|| -> Result<Map> {

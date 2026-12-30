@@ -1,7 +1,7 @@
 """Decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting list): while the
 Codex app runs, discovery asks it which engine it runs.
 
-Beta.3's live acceptance (V9 note 5, docs/rust/GROUNDWORK.md "Seat engname") found the doctor and the live check naming the
+Beta.3's live acceptance found the doctor and the live check naming the
 command-line engine in bin while the app ran its own from its package, and the watcher taking the app's engine up only
 after it saw the app serve it, about 4.6 minutes in: discovery asked the app only where it had been seen serving from
 another engine, or where nothing in bin passed. Now the watcher's first discovery and a command's (doctor, status) -

@@ -15,6 +15,8 @@
 //!
 //! Not ported: `stream`, whose one caller (`courier/pythonorg.py`) is retired with the Python picker (D8).
 
+use car_machine::lax::{FaultContext, FaultKind};
+
 use crate::courier::address::{self, AddressRefused};
 
 pub const TIMEOUT: i64 = 10;
@@ -47,7 +49,7 @@ pub enum Fault {
     Tls,
     /// `URLError` of any other reason, `socket.timeout`, `OSError`, `http.client.HTTPException`.
     Timeout,
-    /// Any other exception, by its class (`ValueError` among them): it goes on up.
+    /// A stand-in's own failure, by its outside name: it goes on up. The system's opener has none.
     Raised(String),
 }
 
@@ -67,7 +69,48 @@ pub trait Opener: Send + Sync {
     fn open(&self, request: &Request, most: usize) -> Result<Answer, Fault>;
 }
 
-/// Why a request, a push or a pairing did not answer well, as the reference's exceptions say it.
+/// What stopped a request, a push or a pairing beyond the service's own answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cause {
+    /// Credential Manager did not answer.
+    Secret,
+    /// A value the mail session could not carry or read.
+    Mail,
+    /// A failure of the shared kinds, or a stand-in's own.
+    Fault(FaultContext<'static>),
+}
+
+impl Cause {
+    /// The name it has outside.
+    pub fn class(&self) -> &str {
+        match self {
+            Self::Secret => "SecretError",
+            Self::Mail => "Error",
+            Self::Fault(fault) => fault.class(),
+        }
+    }
+
+    /// Whether the value was at fault. What cannot be encoded, decoded or parsed is a bad value too.
+    fn is_value(&self) -> bool {
+        use FaultKind::{Decoding, Encoding, InvalidJson, InvalidValue};
+        matches!(
+            self,
+            Self::Fault(fault)
+                if matches!(fault.kind(), Some(InvalidValue | Encoding | Decoding | InvalidJson))
+        )
+    }
+}
+
+/// The comparison adapters read a cause as its outside name.
+impl std::ops::Deref for Cause {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        self.class()
+    }
+}
+
+/// Why a request, a push or a pairing did not answer well.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     /// `http.Failed(word, status)`.
@@ -79,45 +122,56 @@ pub enum Failure {
     NotSaved,
     /// `address.AddressRefused(word)` - a ValueError.
     Refused(&'static str),
-    /// Any other exception, by class; `value_error` where it is one (`except ValueError` takes it).
-    Raised { class: String, value_error: bool },
+    /// Anything else, by its cause.
+    Raised { class: Cause },
 }
+
+impl From<Cause> for Failure {
+    fn from(class: Cause) -> Self {
+        Self::Raised { class }
+    }
+}
+
+impl From<FaultKind> for Failure {
+    fn from(kind: FaultKind) -> Self {
+        Cause::Fault(FaultContext::new(kind, "")).into()
+    }
+}
+
+/// The class and the closed word alone: never an address, a secret or what a service said.
+impl std::fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.class())?;
+        match self.word() {
+            Some(word) => write!(formatter, ": {word}"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for Failure {}
 
 impl Failure {
     pub fn failed(word: &'static str, status: Option<i64>) -> Failure {
         Failure::Failed { word, status }
     }
 
-    pub fn value_error(class: &str) -> Failure {
-        Failure::Raised {
-            class: class.to_owned(),
-            value_error: true,
-        }
-    }
-
-    /// An exception of `class` the reference raises (`ValueError`, `UnicodeDecodeError` and `JSONDecodeError` are
-    /// ValueErrors).
+    /// A failure named from outside: by a stand-in or by the C runtime's clock.
     pub fn raised(class: &str) -> Failure {
-        let value_error = matches!(
-            class,
-            "ValueError" | "UnicodeDecodeError" | "UnicodeEncodeError" | "JSONDecodeError"
-        );
-        Failure::Raised {
-            class: class.to_owned(),
-            value_error,
-        }
+        [Cause::Secret, Cause::Mail]
+            .into_iter()
+            .find(|cause| cause.class() == class)
+            .unwrap_or_else(|| Cause::Fault(FaultContext::from_external(class.to_owned(), "")))
+            .into()
     }
 
     /// `isinstance(exc, ValueError)`.
     pub fn is_value_error(&self) -> bool {
-        matches!(
-            self,
-            Failure::Refused(_)
-                | Failure::Raised {
-                    value_error: true,
-                    ..
-                }
-        )
+        match self {
+            Failure::Refused(_) => true,
+            Failure::Raised { class } => class.is_value(),
+            Failure::Failed { .. } | Failure::NotSaved => false,
+        }
     }
 
     /// The exception's class name.
@@ -126,7 +180,7 @@ impl Failure {
             Failure::Failed { .. } => "Failed".to_owned(),
             Failure::NotSaved => "NotSaved".to_owned(),
             Failure::Refused(_) => "AddressRefused".to_owned(),
-            Failure::Raised { class, .. } => class.clone(),
+            Failure::Raised { class } => class.class().to_owned(),
         }
     }
 
@@ -240,7 +294,7 @@ fn opened(
         }
     }
     if body.is_some_and(|body| body.len() > MAX_BODY) {
-        return Err(Failure::value_error("ValueError"));
+        return Err(FaultKind::InvalidValue.into());
     }
     // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go (seat
     // advgil): a capability's push never holds another capability's hook behind the network.

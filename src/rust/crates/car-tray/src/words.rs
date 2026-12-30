@@ -3,8 +3,8 @@
 use crate::wire::{get, number, text};
 use car_machine::{
     json::{Str, Value},
-    pytext::py_str,
     pyval::truthy,
+    scalar::scalar_text,
 };
 use car_words::words::{LOW_LEFT, countdown, left, window_name};
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -60,7 +60,7 @@ pub fn light(snapshot: &Value, now: f64, attention: bool) -> &'static str {
 fn count(v: &Value) -> String {
     match v {
         Value::Float(n) if n.fract() == 0.0 => format!("{n:.0}"),
-        _ => py_str(v),
+        _ => scalar_text(v),
     }
 }
 pub fn parts(snapshot: &Value, catalog: &Value, now: f64, edition: &str) -> Parts {

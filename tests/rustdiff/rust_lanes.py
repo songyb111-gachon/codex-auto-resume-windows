@@ -47,7 +47,7 @@ Python core's lanes ran until then.
   lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
   (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
 * `--inventory [--markdown]` - every file of that lane and the Rust job that runs it, or why none does
-  (docs/rust/RELEASE-TESTS.md is its --markdown, written at a commit).
+  (--markdown: as a table to paste).
 * `--reach FILE` (with `--lane`, `--files` or `--proxy`; rust.yml names it by CODEX_AR_REACH in each step's environment) -
   Stage 0 of the Rust-centred tests (tests/rustdiff/reach.py): every worker runs under the reach recorder, and FILE gets
   what each test id of the run reached - the Rust core's calls, the product's Python functions - and its class (RUST, MIXED,
@@ -636,7 +636,7 @@ def main(argv=None) -> int:
                             "(with --rest and --out; durations.yml)")
     which.add_argument("--inventory", action="store_true",
                        help="every file of the release lane and the Rust job that runs it; run nothing")
-    parser.add_argument("--markdown", action="store_true", help="with --inventory: as docs/rust/RELEASE-TESTS.md's table")
+    parser.add_argument("--markdown", action="store_true", help="with --inventory: as a Markdown table")
     parser.add_argument("--rest", nargs="*", default=[], metavar="DIR",
                         help="with --python-share: the run's seconds-release-rest-* folders (the Python core)")
     parser.add_argument("--out", metavar="DIR", help="with --python-share: where its --seconds files go")

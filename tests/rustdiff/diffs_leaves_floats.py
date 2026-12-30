@@ -1,4 +1,4 @@
-"""The float's text, character for character: car-machine's JSON writer, `pytext::float_repr` and car-brand's
+"""The float's text, character for character: car-machine's JSON writer, `scalar::float_text` and car-brand's
 `pyfmt::repr` against the reference interpreter's `json.dumps` and `repr` (REVIEW-int5 S1).
 
 The other leaves diffs re-read every answer with `json.loads` and write it again before comparing, so a float that
@@ -56,5 +56,5 @@ finish(cases, ops)
 '''
         done = self.family(script, label="float-texts", chunk=20000)
         RECORD.append("float texts: %d floats (every power of two, the subnormals, every decimal exponent's boundary, "
-                      "random) written by the JSON writer, pytext::float_repr and pyfmt::repr as json.dumps and repr "
+                      "random) written by the JSON writer, scalar::float_text and pyfmt::repr as json.dumps and repr "
                       "write them, character for character" % (len(done["cases"]) // 2))

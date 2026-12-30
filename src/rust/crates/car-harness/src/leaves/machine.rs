@@ -1,11 +1,12 @@
 //! car-machine's calls: the domain's ids, states, usage, public codes, the registry's format, Python's text.
 
+use car_machine::chars;
 use car_machine::compat::model;
 use car_machine::domain::{ids, public, skips, states, usage};
 use car_machine::hash;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
 use car_machine::pyval::Py;
+use car_machine::scalar;
 use car_machine::vocab;
 
 use super::Args;
@@ -60,8 +61,8 @@ fn classes() -> String {
     for point in 0..0x110000u32 {
         out.push(match char::from_u32(point) {
             None => '-',
-            Some(c) if pytext::is_space(c) => 'S',
-            Some(c) => match pytext::decimal_value(c) {
+            Some(c) if chars::is_space(c) => 'S',
+            Some(c) => match chars::decimal_value(c) {
                 Some(value) => char::from_digit(value, 10).unwrap_or('-'),
                 None => '-',
             },
@@ -79,10 +80,10 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         ])),
         // Python's text
         "pytext.classes" => Ok(Value::from(classes())),
-        "pytext.strip" => a.text(0).map(|each| Value::from(pytext::strip(each))),
+        "pytext.strip" => a.text(0).map(|each| Value::from(chars::strip(each))),
         "pytext.int16" => a
             .text(0)
-            .and_then(|each| match pytext::parse_int(each, 16) {
+            .and_then(|each| match scalar::parse_int(each, 16) {
                 None => Err("ValueError"),
                 Some(parsed) => Ok(array(vec![
                     Value::Bool(parsed.negative && parsed.magnitude != Some(0)),
@@ -91,19 +92,21 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                         .map_or(Value::Null, |each| Value::from(each.to_string())),
                 ])),
             }),
-        "pytext.float_hex" => a.float(0).map(|each| Value::from(pytext::float_hex(each))),
+        "pytext.float_hex" => a.float(0).map(|each| Value::from(scalar::float_hex(each))),
         // A float given by its bits (16 hex digits), written as text: the JSON writer's (finite only) and
-        // `pytext::float_repr`, so the diff compares the writer's characters, not a number re-read from them.
+        // `scalar::float_text`, so the diff compares the writer's characters, not a number re-read from them.
         "pytext.float_texts" => a.bits(0).map(|x| {
             let json =
                 car_machine::json::to_string(&Value::Float(x), &car_machine::json::Options::new())
                     .map_or(Value::Null, Value::from);
-            array(vec![json, Value::from(pytext::float_repr(x))])
+            array(vec![json, Value::from(scalar::float_text(x))])
         }),
         "pytext.float_from_text" => a
             .text(0)
-            .and_then(pytext::float_from_text)
-            .map(|each| Value::from(pytext::float_hex(each))),
+            .and_then(|each| {
+                scalar::number_from_text(each).map_err(car_machine::lax::FaultKind::class)
+            })
+            .map(|each| Value::from(scalar::float_hex(each))),
         "hash.sha256" => a
             .bytes(0)
             .map(|each| Value::from(hash::hex(&hash::sha256(&each)))),

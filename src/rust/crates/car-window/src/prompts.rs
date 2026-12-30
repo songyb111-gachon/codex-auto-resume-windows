@@ -18,7 +18,7 @@ impl ResultOf {
         match self {
             Self::Unsaved(page) => word(locale, "installer.done.unsaved").replace(
                 "{page}",
-                &car_words::l10n::embedded(&car_machine::json::Value::from(page.as_str()), locale),
+                &car_words::l10n::embedded_text(page.as_str(), locale),
             ),
             _ => word(locale, "installer.done.not_started"),
         }
@@ -68,10 +68,8 @@ fn question(locale: &str, key: Key, body: String, affirm: Option<&str>, careful:
 }
 
 pub(crate) fn close_question(locale: &str, page: &str) -> Ask {
-    let body = word(locale, "dashboard.close.unsaved").replace(
-        "{page}",
-        &car_words::l10n::embedded(&car_machine::json::Value::from(page), locale),
-    );
+    let body = word(locale, "dashboard.close.unsaved")
+        .replace("{page}", &car_words::l10n::embedded_text(page, locale));
     buttons(
         locale,
         body,

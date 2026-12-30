@@ -7,6 +7,11 @@ const PAUSE: Duration = Duration::from_millis(100);
 // Bound extra work by the launch check's usage freshness window.
 const WINDOW: f64 = 30.0;
 
+/// Whether an answer about a lock came after the ceiling, counted from before its first question.
+pub(crate) fn answered_late(system: &dyn System, start: f64) -> bool {
+    !(0.0..WINDOW).contains(&(system.monotonic() - start))
+}
+
 pub(super) struct Look<'a> {
     pub system: &'a dyn System,
     pub rows: &'a [Value],
@@ -35,6 +40,12 @@ impl<'a> Look<'a> {
         })
     }
 
+    /// Every answer read here has one ceiling, from before the first question to the end of whatever was asked
+    /// about it. Windows' synchronous query cannot be interrupted, so a late answer is discarded instead.
+    pub fn late(&self) -> bool {
+        answered_late(self.system, self.start)
+    }
+
     pub fn candidate(&self) -> Option<&Value> {
         self.index.map(|i| &self.users[i])
     }
@@ -43,11 +54,15 @@ impl<'a> Look<'a> {
         let Some(user) = self.candidate() else {
             return Ok(false);
         };
+        // The first answer alone can use the time up. Do not wait for another.
+        if self.late() {
+            return Ok(false);
+        }
         let only = std::slice::from_ref(user);
         let needed = if self.users.len() == 1 {
             let second = self.system.resource_users(self.locks)?;
             if second == only {
-                return Ok(true);
+                return Ok(!self.late());
             }
             if second.len() < 2
                 || self.locks.len() != 1
@@ -59,8 +74,7 @@ impl<'a> Look<'a> {
         } else {
             2
         };
-        // Windows' synchronous query cannot be interrupted. Budget the
-        // remaining calls at the measured cost and discard late results.
+        // Budget the remaining calls at the measured cost.
         let elapsed = || self.system.monotonic() - self.start;
         let fits = |left: i32, pause: f64| {
             let used = elapsed();
@@ -75,7 +89,7 @@ impl<'a> Look<'a> {
                 return Ok(false);
             }
         }
-        Ok((0.0..WINDOW).contains(&elapsed()))
+        Ok(!self.late())
     }
 }
 

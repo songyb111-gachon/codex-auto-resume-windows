@@ -6,15 +6,15 @@
 //!
 //! The note's writers take turns on one byte locked past any end the file can have (`_note_turn`). That lock is a
 //! Windows call car-platform does not have yet: [`Host::note_turn`](crate::host::Host) answers "no turn", so a line
-//! is still appended and the file is cut only by a writer that has the turn (GROUNDWORK, S5.1b).
+//! is still appended and the file is cut only by a writer that has the turn.
 
 use car_config::Which;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use car_machine::json::{Map, Value};
-use car_machine::pytext::py_str;
 use car_machine::pyval;
+use car_machine::scalar::scalar_text;
 use car_policy::plug::{Answer, StartRoute};
 
 use crate::error::Failure;
@@ -30,12 +30,14 @@ pub const RUNTIME_RECORD: &str = "runtime.json";
 pub const CONFIRM_SECONDS: f64 = 8.0;
 pub const CONFIRM_POLL_SECONDS: f64 = 0.5;
 pub const HANDOVER_LOOKS: [f64; 2] = [4.0, 4.0];
+const PENDING: &str = "not started: an earlier WMI request is still pending";
 /// `OUTCOMES`: what a start for Codex came to, in the words a plug's route is told, by the decision's opening words.
 pub const OUTCOMES: &[(&str, &str)] = &[
     ("already running", "running"),
     ("started through WMI pid", "started"),
     ("started pid", "started"),
     ("start uncertain", "uncertain"),
+    (PENDING, "unasked"),
     ("not started: recovery is paused", "paused"),
     ("not started: the watcher could not be asked", "unasked"),
     ("not started: an installation is in progress", "installing"),
@@ -124,7 +126,7 @@ pub fn held_word(held: &Value) -> Option<String> {
 pub fn started_pid(decision: &str) -> Option<u32> {
     for opening in ["started through WMI pid ", "started pid "] {
         if let Some(rest) = decision.strip_prefix(opening) {
-            let digits = car_machine::pytext::strip(rest.split(',').next().unwrap_or_default());
+            let digits = car_machine::chars::strip(rest.split(',').next().unwrap_or_default());
             return (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
                 .then(|| digits.parse().ok())
                 .flatten();
@@ -171,9 +173,9 @@ impl Control {
         if self.host.is_symlink(parent)
             || !parent.is_dir()
             || self.host.is_symlink(path)
-            || !car_machine::pyfile::ordinary(parent, true)
-            || !car_machine::pyfile::ordinary(path, false)
-            || car_machine::pyfile::mark(parent).is_err()
+            || !car_machine::files::ordinary(parent, true)
+            || !car_machine::files::ordinary(path, false)
+            || car_machine::files::mark(parent).is_err()
         {
             return;
         }
@@ -471,13 +473,16 @@ impl Control {
         if let Some(uncertain) = outcome.get("uncertain") {
             return Ok(format!(
                 "start uncertain: WMI did not answer ({})",
-                py_str(uncertain)
+                scalar_text(uncertain)
             ));
         }
         let code = match outcome.get("code") {
             None | Some(Value::Null) => "no pid".to_owned(),
-            Some(code) => py_str(code),
+            Some(code) => scalar_text(code),
         };
+        if code == "WmiBusy" {
+            return Ok(PENDING.to_owned());
+        }
         let _ = OS_ERRORS;
         Ok(format!("not started: WMI refused ({code})"))
     }

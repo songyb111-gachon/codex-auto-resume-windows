@@ -103,7 +103,7 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
         let share = match share {
             Value::Bool(flag) => f64::from(u8::from(*flag)),
             // `float(text)`: the number a text says (its spaces stripped), else ValueError (seat proxy4a2: TypeError)
-            Value::Str(text) => car_machine::pytext::py_str(&Value::Str(text.clone()))
+            Value::Str(text) => car_machine::scalar::scalar_text(&Value::Str(text.clone()))
                 .trim()
                 .parse::<f64>()
                 .map_err(|_| "ValueError")?,

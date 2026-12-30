@@ -106,7 +106,7 @@ pub trait Judge {
 }
 
 /// Random bytes from std alone: SipHash under std's OS-seeded keys over a counter and the clock. car-platform has
-/// no `BCryptGenRandom` yet (GROUNDWORK, S5.1b: the integration hands one in); the nonce and the bundle's alias key
+/// no `BCryptGenRandom` yet (the integration hands one in); the nonce and the bundle's alias key
 /// need only be unguessable to another process.
 pub fn std_random(count: usize) -> Vec<u8> {
     use std::collections::hash_map::RandomState;
@@ -716,16 +716,16 @@ impl Host for SystemHost {
     }
 
     fn read_file(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-        car_machine::pyfile::read(path)
+        car_machine::files::read(path)
     }
 
     fn open_file(&self, path: &Path) -> std::io::Result<File> {
-        car_machine::pyfile::open(path)
+        car_machine::files::open(path)
     }
 
     fn create_file(&self, path: &Path) -> std::io::Result<File> {
-        // `mkstemp`'s `os.open(O_RDWR | O_CREAT | O_EXCL)`: shared as Python shares (car-machine's pyfile).
-        car_machine::pyfile::options()
+        // A new file only, held as every file of ours is (car-machine's `files`).
+        car_machine::files::options()
             .read(true)
             .write(true)
             .create_new(true)
@@ -887,7 +887,7 @@ impl Host for SystemHost {
 
     fn system(&self) -> Value {
         // `sys.getwindowsversion()` has no reader in car-platform yet, and the Rust core runs under no Python:
-        // both are None until the integration hands a version reader in (GROUNDWORK, S5.1b).
+        // both are None until the integration hands a version reader in.
         let machine = std::env::var("PROCESSOR_ARCHITEW6432")
             .ok()
             .filter(|each| !each.is_empty())

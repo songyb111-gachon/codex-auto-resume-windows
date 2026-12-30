@@ -5,8 +5,8 @@
 
 The maintainer decided (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01) that a tag test
 which patched or read a reference internal the Rust core cannot see is amended so its injection goes through a seam the
-Rust core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (docs/rust/GROUNDWORK.md "Seat
-amend"). This says which of the reference files the amended injections stand in for differ between v0.6.26 and the tag
+Rust core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json. This says which
+of the reference files the amended injections stand in for differ between v0.6.26 and the tag
 (`git diff --stat v0.6.26 TAG`), then runs test_tag_amendments and test_rust_stub_machine on the Python lane, every
 amended file on the Python lane (the reference), and every amended file on the Rust core (tests/rustdiff/rust_lanes.py
 --files, the rust workspace's release build needed), where the only failures allowed are LEFT: the rows of the same
@@ -69,11 +69,10 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/compat/probes.py", "src/codex_auto_resume/notifier.py",
              "src/codex_auto_resume/win/homelock.py", "src/codex_auto_resume/pwsh.py"] + \
             ["tests/%s.py" % name for name in AMENDED]
-# The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
-# or for the maintainer ("Back to the maintainer") in docs/rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
+# The rows of the amended files that still fail on the Rust core: each waits for a harness forward
+# or for the maintainer. Any other failure fails this run.
 LEFT = {
-    # Port gaps seat amend2 found (round 5; docs/rust/GROUNDWORK.md "Seat amend" -> "Round 5"), for the main session, never
-    # amended: car-bin's `cancel` does not tell the edition's plug the conversation is off (v0.6.26 records.py
+    # Gaps of the port, never amended: car-bin's `cancel` does not tell the edition's plug the conversation is off (v0.6.26 records.py
     # `_told_off`), and `uninstall --keep-state` notes "standard" whatever edition runs (v0.6.26 install.py
     # `edition.name().value`).
     "test_cli.CliTests.test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not",

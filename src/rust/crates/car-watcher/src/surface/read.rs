@@ -210,7 +210,7 @@ pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
         }
     }
     for (key, count) in [
-        ("waiting", waiting),
+        ("waiting", waiting + due_messages(model) as usize),
         ("running", rows.len() - waiting),
         ("held", held),
         ("unmatched", unmatched),
@@ -223,6 +223,11 @@ pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
         rows.iter()
             .filter_map(|row| car_machine::pyval::get(row, "state").ok()),
     );
+}
+
+/// The due messages the popup's own reading counts. The icon and its hover count them with it: no reading of their own.
+fn due_messages(model: &PopupModel) -> i64 {
+    model.status.as_ref().map_or(0, model::due_messages)
 }
 
 // The historical running count also includes submitting, queued and unconfirmed work.
@@ -275,6 +280,15 @@ pub(crate) fn tick_view(
             },
             now,
         );
+        let messages = due_messages(&shared.model);
+        if messages > 0 {
+            let recoveries = match snapshot.get("waiting") {
+                Some(Value::Int(n)) => n.as_i64().unwrap_or(0),
+                _ => 0,
+            };
+            let waiting = recoveries.saturating_add(messages);
+            snapshot.insert("waiting".into(), waiting.into());
+        }
     }
     let field = shared.draw(snapshot, now);
     // Sent before the popup is let go: a click after this one sends its own behind it, never before.

@@ -250,7 +250,7 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
         .map_err(|_| ())?;
     } else if has_push && let Ok(dropped) = outbox::expire(runtime.state(), world.clock()) {
         for channel in dropped {
-            let code = format!("dropped_{}", car_machine::pytext::py_str(&channel));
+            let code = format!("dropped_{}", car_machine::scalar::scalar_text(&channel));
             let _ = runtime.state().counted(
                 &crate::state::sql::string(PUSH),
                 &crate::state::sql::string(&code),

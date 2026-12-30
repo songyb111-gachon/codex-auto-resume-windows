@@ -6,7 +6,7 @@
 //!
 //! The faults: the reference's `StateError` is [`StateFault::State`], `StaleGeneration` is `Stale` and `Refused(word)` is
 //! `Refused`; a class the state does not wrap (a `TypeError` from an unhashable wire value, SQLite's own error outside a
-//! transaction) is returned as `StateFault::Other`. The consumer chooses where to raise it.
+//! transaction) is returned as `StateFault::Other`. `Arming` tells it from a refusal and hands it on.
 
 use std::collections::BTreeMap;
 

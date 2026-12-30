@@ -26,13 +26,13 @@ pub fn view(armed: bool, logs_dir: &Path, process_there: &dyn Fn(i64) -> bool) -
     };
     // Universal newlines change nothing `split()` sees.
     let parts: Vec<&str> = text
-        .split(car_machine::pytext::is_space)
+        .split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect();
     let [pid, said] = parts.as_slice() else {
         return Value::Object(found);
     };
-    let Some(parsed) = car_machine::pytext::parse_int(pid, 10) else {
+    let Some(parsed) = car_machine::scalar::parse_int(pid, 10) else {
         return Value::Object(found);
     };
     let pid = match parsed.magnitude.and_then(|m| i64::try_from(m).ok()) {

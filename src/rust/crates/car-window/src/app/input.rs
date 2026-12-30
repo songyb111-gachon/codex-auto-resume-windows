@@ -569,3 +569,28 @@ fn dashboard_regression_activation_restores_the_invoking_button() {
         }
     });
 }
+
+#[test]
+fn replaced_tree_refuses_removed_and_disabled_focus_targets() {
+    use crate::actions::tests::{data, matrix, mount, view};
+    matrix(false, |layout, _, _| {
+        let d = data("pending");
+        let old = mount(layout, &d, &mut super::Book::default());
+        let key = old
+            .nodes
+            .key(old.nodes.id("pending.rescan").unwrap())
+            .unwrap();
+        for removed in [true, false] {
+            let mut shell = mount(layout, &d, &mut super::Book::default());
+            let mut router = Router::default();
+            let button = shell.nodes.id(key).unwrap();
+            view(&mut shell, &d, layout).enable(button, removed);
+            if removed {
+                shell.nodes.stops.retain(|&id| id != button);
+            }
+            router.focus(&mut shell, layout.clock, button, By::Keyboard);
+            router.route(&mut shell, layout.clock, Event::Focus(true), "pending");
+            assert_ne!(router.focus, Some(button));
+        }
+    });
+}

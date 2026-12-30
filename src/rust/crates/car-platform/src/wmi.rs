@@ -19,6 +19,7 @@ pub enum Answer {
     Started(i64),
     Refused(i32),
     NoReply,
+    Busy,
     Timeout,
     Failed,
     Invalid,
@@ -100,10 +101,13 @@ fn bounded(
     }
 
     let begin = Instant::now();
-    if timeout.is_zero() || busy.swap(true, Ordering::Acquire) {
-        return Answer::Timeout;
+    if busy.swap(true, Ordering::Acquire) {
+        return Answer::Busy;
     }
     let slot = Slot(busy);
+    if timeout.is_zero() {
+        return Answer::Timeout;
+    }
     let (reply, receive) = std::sync::mpsc::sync_channel(1);
     // The worker owns the apartment and all interfaces through their final
     // release. Neither a blocked connection nor teardown can hold the caller.
@@ -289,6 +293,18 @@ mod tests {
     }
 
     #[test]
+    fn an_occupied_slot_never_reports_an_unanswered_request() {
+        static SLOT: AtomicBool = AtomicBool::new(true);
+        for _ in 0..4 {
+            let result = bounded(&SLOT, Duration::from_secs(30), |_| {
+                panic!("unexpected start")
+            });
+            assert_eq!(result, Answer::Busy);
+            assert!(SLOT.load(Ordering::Acquire));
+        }
+    }
+
+    #[test]
     fn a_blocked_connection_cannot_submit_or_collect_workers() {
         static SLOT: AtomicBool = AtomicBool::new(false);
         let (release, wait) = std::sync::mpsc::channel();
@@ -302,7 +318,7 @@ mod tests {
         assert_eq!(answer, Answer::Timeout);
         assert_eq!(
             bounded(&SLOT, Duration::from_secs(1), |_| panic!("second worker")),
-            Answer::Timeout
+            Answer::Busy
         );
         release.send(()).unwrap();
         assert_eq!(

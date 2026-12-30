@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use car_engine::Engine;
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Fault as ReadFault, Lax};
 use car_machine::pyval::Py;
 use car_policy::settings::managed::Managed;
 
@@ -210,6 +211,18 @@ impl car_engine::OnceWords for Words {
             .held()
             .unchanged(interruption_id, seen)?
             .map_or(Value::Null, Value::Bool))
+    }
+    fn try_unchanged(&self, id: &str, seen: Option<&Str>) -> Result<Option<Lax<bool>>, ReadFault> {
+        self.held()
+            .unchanged(id, seen)
+            .map(|answer| answer.map(Lax::Typed))
+            .map_err(ReadFault::from_class)
+    }
+    fn try_remove(&self, id: &str, seen: &Str) -> Result<Lax<bool>, ReadFault> {
+        self.held()
+            .spend(id, seen)
+            .map(Lax::Typed)
+            .map_err(ReadFault::from_class)
     }
     fn remove(&self, interruption_id: &str, words: &Value) -> Py<Value> {
         let Value::Str(seen) = words else {

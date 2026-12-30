@@ -41,8 +41,8 @@ fn plain(name: &str) -> Option<String> {
     let safe = name.encode_utf16().count() <= 64
         && name.chars().all(|c| {
             c.len_utf16() == 1
-                && (car_machine::pytext::is_alpha(c.encode_utf8(&mut [0; 4]))
-                    || car_machine::pytext::decimal_value(c).is_some()
+                && (car_machine::chars::is_alpha(c.encode_utf8(&mut [0; 4]))
+                    || car_machine::chars::decimal_value(c).is_some()
                     || matches!(c, '_' | '.' | ':' | '-'))
         });
     Some(if safe { name } else { "other" }.to_owned())

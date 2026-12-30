@@ -382,7 +382,7 @@ fn interrupted_first_creation_leaves_a_state_that_can_still_open() {
     let home = scratch("interrupt");
     std::fs::create_dir_all(&home).unwrap();
     // Simulate a journal the first creator cannot write.
-    let obstacle = car_machine::pyfile::sole(&home.join("state.sqlite-journal")).unwrap();
+    let obstacle = car_machine::files::sole(&home.join("state.sqlite-journal")).unwrap();
     drop(Store::open_with(&home, pinned(false)));
     drop(obstacle);
     let again = Store::open_with(&home, pinned(false)).expect("opens after the interruption");

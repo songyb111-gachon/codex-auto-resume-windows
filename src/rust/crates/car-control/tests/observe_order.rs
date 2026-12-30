@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+use car_machine::files;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyfile;
 use car_store::session::Links;
 use car_store::{Options, Store};
 
@@ -66,7 +66,7 @@ fn the_file_is_held_until_the_state_says_the_same() {
                     }
                     // The save is written and on its way to the state.
                     std::thread::sleep(Duration::from_millis(200));
-                    pyfile::sole(&lock).map_err(|error| error.raw_os_error())
+                    files::sole(&lock).map_err(|error| error.raw_os_error())
                 })
                 .unwrap()
         })
@@ -74,7 +74,7 @@ fn the_file_is_held_until_the_state_says_the_same() {
     begun.recv().unwrap();
     made.control.update_settings(&observe_only(false)).unwrap();
     let held = writer.join().unwrap();
-    assert_eq!(held.unwrap_err(), Some(pyfile::IN_USE), "let go too early");
+    assert_eq!(held.unwrap_err(), Some(files::IN_USE), "let go too early");
     let on = store(&state)
         .settings()
         .unwrap()

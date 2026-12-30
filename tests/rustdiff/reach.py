@@ -144,7 +144,7 @@ class Reach:
         self._py = None
         self._rust_bytes = None
         self._hashes = {}
-        # The reach's own fault switch, for its mutation checks (GROUNDWORK "reach"): CAR_REACH_MUTATE=no-python records
+        # The reach's own fault switch, for its mutation checks: CAR_REACH_MUTATE=no-python records
         # no product function, so a MIXED test must come out RUST and a PYTHON one CORE-INDEPENDENT.
         self.mutations = set(filter(None, os.environ.get("CAR_REACH_MUTATE", "").split(",")))
 

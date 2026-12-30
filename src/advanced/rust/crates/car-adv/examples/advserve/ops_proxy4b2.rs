@@ -127,7 +127,8 @@ use car_adv_machine::vocabulary::Measurement;
 pub fn asked(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Res<Value> {
     let mut all = vec![("session", asker.clone()), ("name", text(name))];
     all.extend(fields);
-    let answer = wire::ask("p4b2", all).map_err(|raised| measure::Raised::Other(raised.class))?;
+    let answer =
+        wire::ask("p4b2", all).map_err(|raised| measure::ProbeFault::Other(raised.class.into()))?;
     said(&answer)
 }
 
@@ -138,14 +139,16 @@ pub fn said(answer: &Value) -> Res<Value> {
     };
     let class = class.as_str().unwrap_or("Exception").to_owned();
     Err(match class.as_str() {
-        "SessionRefused" => measure::Raised::Refused,
-        "EvidenceUnavailable" => measure::Raised::Unavailable("the test's hand refused"),
-        _ if matches!(field(answer, "adapter"), Value::Bool(true)) => measure::Raised::Adapter {
-            class,
-            method: wire::word(field(answer, "method")).map(str::to_owned),
-            code: field(answer, "code").clone(),
-        },
-        _ => measure::Raised::Other(class),
+        "SessionRefused" => measure::ProbeFault::Refused,
+        "EvidenceUnavailable" => measure::ProbeFault::Unavailable("the test's hand refused"),
+        _ if matches!(field(answer, "adapter"), Value::Bool(true)) => {
+            measure::ProbeFault::Adapter {
+                class,
+                method: wire::word(field(answer, "method")).map(str::to_owned),
+                code: field(answer, "code").clone(),
+            }
+        }
+        _ => measure::ProbeFault::Other(class.into()),
     })
 }
 
@@ -431,11 +434,11 @@ pub fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault
     seams.resource_users = Some(Box::new(move |path: &Path| {
         let said = text(&path.to_string_lossy());
         if admit(&said, &std::env::temp_dir(), &real_homes()).is_err() {
-            return Err(measure::Raised::Other("RuntimeError".into()));
+            return Err(measure::ProbeFault::Other("RuntimeError".into()));
         }
         asked(&users, "resource_users", vec![("path", said)])?
             .into_array()
-            .map_err(|_| measure::Raised::Other("TypeError".into()))
+            .map_err(|_| measure::ProbeFault::Other("TypeError".into()))
     }));
     let kinds = asker.clone();
     seams.holder_kind = Some(Box::new(move |user: &Value, codex_exe: Option<&Value>| {
@@ -495,20 +498,20 @@ fn restart_hand(asker: Value) -> measure::RestartHand {
                 ],
                 &mut serve,
             )
-            .map_err(|raised| measure::Raised::Other(raised.class))?;
+            .map_err(|raised| measure::ProbeFault::Other(raised.class.into()))?;
             said(&answer)
         },
     )
 }
 
 /// What a raise out of car-adv's run says to the test: its class, and (an adapter's) its `method` and `code`.
-pub fn fault_of(raised: &measure::Raised) -> crate::Fault {
+pub fn fault_of(raised: &measure::ProbeFault) -> crate::Fault {
     let message = match raised {
-        measure::Raised::Unavailable(reason) => (*reason).to_owned(),
-        measure::Raised::Evidence(car_adv::evidence::Fault::Evidence(reason)) => {
+        measure::ProbeFault::Unavailable(reason) => (*reason).to_owned(),
+        measure::ProbeFault::Evidence(car_adv::evidence::Fault::Evidence(reason)) => {
             (*reason).to_owned()
         }
-        measure::Raised::Adapter { method, code, .. } => {
+        measure::ProbeFault::Adapter { method, code, .. } => {
             let mut map = car_machine::json::Map::new();
             map.insert(
                 car_machine::json::Str::new("method"),

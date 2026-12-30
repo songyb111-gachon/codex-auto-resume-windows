@@ -16,14 +16,17 @@ fn window(used: Value) -> Value {
 
 #[test]
 fn a_nan_share_is_a_value_error() {
-    assert_eq!(share(&window(Value::Float(f64::NAN))), Err("ValueError"));
+    assert_eq!(
+        share(&window(Value::Float(f64::NAN))),
+        Err(car_machine::lax::FaultKind::InvalidValue)
+    );
 }
 
 #[test]
 fn a_minus_infinite_share_is_a_value_error() {
     assert_eq!(
         share(&window(Value::Float(f64::NEG_INFINITY))),
-        Err("ValueError")
+        Err(car_machine::lax::FaultKind::InvalidValue)
     );
 }
 

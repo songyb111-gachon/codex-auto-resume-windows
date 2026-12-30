@@ -252,7 +252,7 @@ impl Run<'_> {
     }
 
     fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
-        use recover::files::fingerprint;
+        use super::replace::approval;
         let approved = self
             .record
             .progress
@@ -260,7 +260,17 @@ impl Run<'_> {
             .as_ref()
             .ok_or(Fault::Damaged)?;
         let id = approved.accounts.clone();
+        let kept = |out: &mut dyn Output, path: &Path| {
+            say(
+                out,
+                M::AccountsChanged(Location(&self.home.path().join(path).to_string_lossy())),
+            );
+        };
         if id == "-" {
+            let path = Path::new("accounts");
+            if !matches!(self.home.inspect(path), Ok(None)) {
+                kept(out, path);
+            }
             return Ok(());
         }
         let name = format!(".accounts-{:032x}", self.intent().transaction);
@@ -268,17 +278,29 @@ impl Run<'_> {
         let current = Path::new("accounts");
         let mut path = current;
         let done = approved.staged;
+        let started = done || matches!(self.home.inspect(staged), Ok(Some(_)));
+        if started && !matches!(self.home.inspect(current), Ok(None)) {
+            kept(out, current);
+        }
+        let checked = if started { staged } else { current };
+        if let Ok(now) = approval(self.home, checked.to_str().ok_or(Fault::Damaged)?)
+            && now != id
+            && !(done && now == "-")
+        {
+            kept(out, checked);
+            return Ok(());
+        }
         let mut remove = || -> Result<()> {
             if !done {
                 if self.home.inspect(staged)?.is_none() {
                     let proof = self.home.evidence(current)?;
-                    if fingerprint(self.home, "accounts")? != id {
+                    if approval(self.home, "accounts")? != id {
                         return Err(Fault::Damaged.into());
                     }
                     self.home.move_sibling(current, staged, &proof)?;
                 }
                 path = staged;
-                if fingerprint(self.home, &name)? != id {
+                if approval(self.home, &name)? != id {
                     return Err(Fault::Damaged.into());
                 }
                 self.record
@@ -299,7 +321,7 @@ impl Run<'_> {
                 return Ok(());
             }
             let proof = self.home.evidence(staged)?;
-            if fingerprint(self.home, &name)? == id && self.retire_tree(staged, &proof).is_ok() {
+            if approval(self.home, &name)? == id && self.retire_tree(staged, &proof).is_ok() {
                 say(out, M::AccountsDeleted);
                 return Ok(());
             }

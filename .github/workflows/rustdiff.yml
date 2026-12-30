@@ -17,7 +17,7 @@ name: rustdiff
 # checked flags), shared with the parts as an artifact; the families in parts dealt by their seconds (run.py --part, the deal
 # of scripts/test_parts.py over tests/data/rustdiff_durations.json); one job of its own for the live WMI holder (MwLiveTests,
 # the only case that needs CODEX_AR_LIVE_WMI). Each part keeps its report and seconds; a differing case fails its part with
-# an error annotation naming the family and the case. docs/rust/RELEASE-TESTS.md, "The rustdiff families", says more. Nothing
+# an error annotation naming the family and the case. Nothing
 # here publishes anything.
 on:
   schedule:

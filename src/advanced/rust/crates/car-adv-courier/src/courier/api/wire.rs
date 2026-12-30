@@ -5,7 +5,7 @@ use super::*;
 // ------------------------------------------------------------------------------------------ http.server's reading
 /// `str.split()` of a latin-1 text: on runs of Python white space.
 fn py_split(text: &str) -> Vec<&str> {
-    text.split(car_machine::pytext::is_space)
+    text.split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect()
 }

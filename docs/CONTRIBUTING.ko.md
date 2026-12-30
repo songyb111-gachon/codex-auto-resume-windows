@@ -26,8 +26,7 @@
   고급판은 표준 크레이트에 경로로 닿고 `src/rust/`는 고급판을 가리키지 않습니다. 작업 공간마다 `rust-toolchain.toml`에 Rust
   1.100.0을 고정하고(그 폴더에서 `rustup toolchain install`을 실행하면 설치됩니다) `Cargo.lock`으로 의존성을 잠급니다. 검사하는
   빌드는 모두 `tools/rustflags.sh`를 먼저 불러오고 cargo를 `--locked`로 실행합니다.
-  [`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)가
-  작업 공간과 크레이트 그래프와 그 검사를 설명하고, cargo-deny 0.22.0(`cargo deny --locked check`)이 라이선스, 금지 목록,
+  크레이트끼리의 의존 관계는 아래 [Rust 크레이트](#rust-크레이트)에 있고, cargo-deny 0.22.0(`cargo deny --locked check`)이 라이선스, 금지 목록,
   출처, 보안 권고를 확인합니다.
 - 유닛 테스트 이상을 실행하려면 ChatGPT/Codex 데스크톱 앱.
 - 릴리스에 들어가는 창에는 더 필요한 것이 없습니다. v0.6.29-beta.4부터 창은 크레이트입니다. `car-window`(대시보드와 설정),
@@ -60,7 +59,7 @@ CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `mai
 부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 판마다 그 프로그램을 임시 홈에서 설치, 상태, 제거까지 돌려 보는
 검사, 그리고 Rust 코어를 대상으로 판마다 일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일입니다. 트리가
 아직 main의 것이 아니면 표준 레인과 프록시를 main의 트리에서 한 번 더 돌립니다. 그 옆에서 test.yml은 Rust 작업이 돌리지 않는
-릴리스 레인의 파일만(`docs/rust/RELEASE-TESTS.md`) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
+릴리스 레인의 파일만([어느 작업이 어느 테스트를 돌리나](#어느-작업이-어느-테스트를-돌리나)) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
 돌립니다. fork에서 온 풀 리퀘스트도 이 모두를 읽기 전용 토큰으로, 비밀값 없이, 캐시를 쓰지 않고 돌립니다. `rust.yml`은
 Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
@@ -84,6 +83,36 @@ Windows에서 `CODEX_AR_LIVE=1`을 설정하지 않는 한 건너뜁니다.
 정리되어 있고, 어떤 테스트 모음도 대신할 수 없는 확인 — 실제 설치, 실제 중단, 실제 전송 — 은
 [docs/LIVE_ACCEPTANCE.ko.md](LIVE_ACCEPTANCE.ko.md)의 절차입니다.
 
+### 어느 작업이 어느 테스트를 돌리나
+
+| 작업 | 돌리는 것 |
+| --- | --- |
+| `rust` | 두 작업 공간의 서식, clippy, 크레이트 자체 테스트, cargo-deny와 크레이트 그래프 검사 |
+| `rebuild`, `package` | 바이트까지 같은지 보는 재빌드. 두 압축 파일과 설치 마법사, 설치 프로그램의 증명 |
+| `rust-core` | `tests/`의 모든 파일을 Rust 코어에서, 표준판으로 한 번 고급판으로 한 번 |
+| `rust-proxy` | `src/advanced/tests/` 중 고급판 프록시로 통과하는 파일을, 하나하나 Python 기준과 나란히 |
+| `test.yml`의 `rest`, `release.yml`의 `test` | `src/advanced/tests/` 중 위의 어느 작업도 돌리지 않는 파일을 Python 코어로 |
+| `test.yml`의 `tooling` | 도구 자체의 테스트를 가장 새 Python으로 |
+| `rustdiff.yml` | v0.6.26과 비교하는 diff 묶음 |
+
+나머지(`rest`)는 목록이 아니라 계산입니다. `tests/rustdiff/rust_lanes.py`가 예전 릴리스 레인의 모든 파일에서 Rust 작업이
+돌리는 것을 빼므로, 새 테스트 파일은 늘 어딘가에서 돕니다. 고급 페이지의 배치를 보거나, 저장소와 데이터와 그림을 확인하거나,
+Python 패키지 자체를 시험하는 파일이 여기에 남습니다. 파일마다 어디로 가는지 보거나, 두 작업 공간을 릴리스로 빌드한 뒤 같은
+것을 직접 돌리려면 이렇게 합니다.
+
+```bash
+python -X utf8 tests/rustdiff/rust_lanes.py --inventory              # 나머지 파일과 그 이유, 다른 작업이 돌리는 파일 수
+python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 1/7 -v
+python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/4       # 고급판 프록시의 파일
+python -X utf8 tests/rustdiff/rust_lanes.py --release-rest --part 1/2
+```
+
+새 `tests/test_*.py`에는 부분을 나누는 기준인 `tests/data/rust_durations.json`에 시간 값이 필요합니다.
+`rust_lanes.py --estimate-missing`이 그 값을 써 주니 같은 커밋에 넣으세요.
+
+릴리스는 이 모두를 태그된 커밋에서 돌리거나, `main`이 바로 그 커밋에서 이미 얻은 결과를 이어받습니다. 태그를 읽는 테스트와 diff
+묶음과 완성된 압축 파일의 검사는 매번 돕니다. 모두 통과하기 전에는 아무것도 공개되지 않습니다.
+
 ### 나눠서 돌리기
 
 테스트 모음은 깁니다. 2026년 9월 GitHub 러너에서 한 레인이 78~103분 걸렸습니다. 그래서 CI는 모든 레인을 여러
@@ -101,7 +130,7 @@ python scripts/test_parts.py                                # suite 전체: `uni
 
 레인에 맞는 `PYTHONPATH`와 `CODEX_AR_EDITION`은 스크립트가 직접 설정합니다. 레인은 `standard`,
 `advanced`, `release`(코어가 Python이던 동안 릴리스가 빌드 전에 돌리던 두 테스트 모음. 이제 릴리스는 Rust 코어의 CI를 먼저
-돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다. `docs/rust/RELEASE-TESTS.md`가 그 목록입니다)입니다.
+돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다)입니다.
 병렬 실행의 각 부분에는 자기만의 `TEMP`와 `TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
 정도는 프로세서에 남는 여유만큼입니다. 창 테스트들은 데스크톱 하나를 두고 다툽니다. 모든 쪽을 모든 언어로 다섯
 배율에서 배치해 보는 창의 배치 감사는 언어별로 네 모듈에 나뉩니다. `tests/test_gui_layout.py`가 첫 몫을,
@@ -777,10 +806,29 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 
 ## 코드의 계층
 
-v0.6.27부터 제품은 Rust 코어, 곧 `src/rust/`와 `src/advanced/rust/`의 크레이트입니다. 그 그래프는 cargo가 강제하고
-`src/rust/tools/check_groundwork.py`가 계획과 양방향으로 맞춥니다
-([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
-아래 규칙은 기존 테스트가 여전히 읽는 작업 폴더의 Python 소스에 적용됩니다.
+v0.6.27부터 제품은 Rust 코어, 곧 `src/rust/`와 `src/advanced/rust/`의 크레이트입니다. `src/`의 Python
+패키지는 예전 테스트가 여전히 읽는 것이며, *Python 패키지* 아래의 규칙이 그것에 적용됩니다.
+
+### Rust 크레이트
+
+크레이트는 자기보다 위에 적힌 줄의 크레이트에만 의존합니다.
+
+| 계층 | 크레이트 |
+| --- | --- |
+| 순수한 데이터와 규칙 | `car-machine`(상태, 게이트, JSON), `car-brand`(색) |
+| 바깥의 한 가지씩 | `car-words`(문구 목록), `car-config`(경로), `car-platform`(Windows를 부르는 모든 코드) |
+| 판단 | `car-policy`(설정, 실패 분류, 판이 채우는 플러그), `car-legacy`(예전 설치가 실행하는 이름) |
+| 저장소, 읽기, 표면 | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy`(설치본의 파일) |
+| 엔진과 제어 | 받은 것을 통해서만 Codex와 저장소에 닿는 `car-engine`, 창과 브리지와 패널이 부르는 `car-control` |
+| 그 위 | `car-watcher`, `car-installer` |
+| 프로그램 | `car-bin`, `car-host`(`car_core.dll`), `car-window`, `car-tray` |
+
+`car-harness`는 테스트에만 쓰고 어떤 크레이트도 의존하지 않습니다. `car-adv-*` 크레이트는 표준 크레이트 위에 자기 계층을 따로
+가지며, `src/rust/` 안의 무엇도 그 이름을 쓰지 않습니다. 의존 관계는 모두 적어 둡니다. `src/rust/tools/check_groundwork.py`가
+`cargo metadata`를 자기 표와 양방향으로 비교하고, `tests/test_rust_structure.py`가 같은 표와 계층의 순서와 누가 보낼 수 있는지의
+규칙을 지킵니다. 새 의존 관계가 필요한 크레이트는 같은 커밋에서 둘을 함께 고치고 이유를 적습니다.
+
+### Python 패키지
 
 Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 향합니다. 아래나 옆으로는 향해도 위로는
 절대 향하지 않습니다.
@@ -900,7 +948,7 @@ v0.6.29-beta.2까지는 소스가 다른 폴더에 있었고, 태그에는 그�
 | `build/install/` | `src/setup/python/` |
 | `build/rust_install/` | `src/setup/rust/` |
 
-기록 `rust/*.md`는 `docs/rust/`에 있습니다. 이름만 바꾼 커밋으로 옮겼으므로 `git log --follow <파일>`과 `git blame`은 옮기기
+이름만 바꾼 커밋으로 옮겼으므로 `git log --follow <파일>`과 `git blame`은 옮기기
 전까지 이어서 읽습니다. 도구와 테스트가 옛 태그에서 파일을 찾을 때는 `scripts/build/older_layout.py`를 씁니다.
 
 설치된 앱이 `main`의 그 주소에서 받아 가는 세 파일은 옮기지 않습니다. `advanced/compat/codex_compat_advanced.json`,

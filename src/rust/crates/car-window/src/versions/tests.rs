@@ -95,6 +95,19 @@ impl Fake {
         p
     }
 }
+/// The list as a real dialog with one version chosen in it, so that Install... can be pressed.
+pub(crate) fn chosen() -> crate::page::Ask {
+    crate::page::Ask::Dialog(Box::new(|setter, m, room, skin| {
+        let (mut h, fake) = (Harness::default(), Fake::default());
+        let mut p = fake.new_picker("en");
+        let mut d = p.build(setter, m, room, skin)?;
+        h.step(&mut p, &mut d, 0, None, None);
+        fake.end(0, CHANGE);
+        h.step(&mut p, &mut d, 10, None, None);
+        choose(&mut h, &mut p, &mut d, 0);
+        Ok(d)
+    }))
+}
 fn done(end: End, text: &str) -> Output {
     Output {
         end,

@@ -5,8 +5,9 @@ use car_config::logbook::{self, Clock, Logbook};
 use car_config::paths::{self, EnsureError, Paths};
 use car_config::{ConfigError, Os};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
+use car_machine::scalar::scalar_text;
 
 use super::Args;
 
@@ -39,7 +40,7 @@ fn environment(value: &Value) -> impl Fn(&str) -> Option<String> {
             .map(|(name, each)| {
                 (
                     String::from_utf8_lossy(name.as_bytes()).into_owned(),
-                    py_str(each),
+                    scalar_text(each),
                 )
             })
             .collect(),
@@ -158,7 +159,10 @@ fn report(paths: &Paths, extra: &Value) -> Py<Value> {
         ("fields", fields(paths)),
         ("owns_state", Value::Bool(paths.owns(&paths.state_dir))),
         ("owns_logs", Value::Bool(paths.owns(&paths.logs_dir))),
-        ("owns_home", Value::Bool(paths.owns_home()?)),
+        (
+            "owns_home",
+            Value::Bool(paths.owns_home().map_err(FaultKind::class)?),
+        ),
         ("state_files", strings(&paths.owned_state_files())),
         ("advanced_files", strings(&paths.owned_advanced_files())),
         ("account_files", strings(&paths.owned_account_files())),
@@ -195,7 +199,7 @@ impl Clock for Fixed {
 
 fn clock(now: &Value, offset: &Value) -> Fixed {
     Fixed {
-        now: car_machine::pytext::to_float(now).unwrap_or(0.0),
+        now: car_machine::scalar::number_of(now).unwrap_or(0.0),
         offset: match offset {
             Value::Int(int) => int.as_i64().map(|each| each as i32),
             _ => None,
@@ -212,7 +216,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             let ensured = match found.ensure() {
                 Ok(()) => Value::Null,
                 Err(EnsureError::Config(refused)) => config_error(refused),
-                Err(EnsureError::Os { class, .. }) => return Err(class),
+                Err(EnsureError::Os { fault, .. }) => return Err(fault.class()),
             };
             let claimed = found.claim_home();
             Ok(object(vec![
@@ -227,7 +231,9 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "paths.is_link" => a.text(0).map(|path| Value::Bool(paths::is_link(path))),
         "config.project_root" => (|| {
             let levels = usize::try_from(a.int(1)?).map_err(|_| "ValueError")?;
-            codex::project_root(a.text(0)?, levels, a.text(2)?).map(Value::from)
+            codex::project_root(a.text(0)?, levels, a.text(2)?)
+                .map(Value::from)
+                .map_err(FaultKind::class)
         })(),
         "config.read_version" => a
             .text(0)
@@ -271,11 +277,13 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         ))),
         "logbook.render" => {
             let fixed = clock(&Value::Null, a.get(4));
-            logbook::render(a.get(0), a.get(1), a.get(2), a.get(3), &fixed).map(Value::from)
+            logbook::render(a.get(0), a.get(1), a.get(2), a.get(3), &fixed)
+                .map(Value::from)
+                .map_err(FaultKind::class)
         }
-        "logbook.skipped" => {
-            logbook::skipped(a.get(0), a.get(1), a.get(2), a.get(3)).map(Value::from)
-        }
+        "logbook.skipped" => logbook::skipped(a.get(0), a.get(1), a.get(2), a.get(3))
+            .map(Value::from)
+            .map_err(FaultKind::class),
         "logbook.tail" => (|| {
             let count = match a.get(1) {
                 Value::Int(int) => int.as_i64().ok_or("OverflowError")?,
@@ -297,13 +305,13 @@ fn write_log(a: &Args) -> Py<Value> {
     let file = a.text(0)?;
     let marks = a.text(1)?;
     let codes: Vec<String> = match a.get(2) {
-        Value::Array(each) => each.iter().map(py_str).collect(),
+        Value::Array(each) => each.iter().map(scalar_text).collect(),
         _ => Vec::new(),
     };
     let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
     let mut log = Logbook::open(file, marks, &codes).with_rename(car_platform::files::rename);
-    let mut at = car_machine::pytext::to_float(a.get(4)).unwrap_or(0.0);
-    let step = car_machine::pytext::to_float(a.get(6)).unwrap_or(1.0);
+    let mut at = car_machine::scalar::number_of(a.get(4)).unwrap_or(0.0);
+    let step = car_machine::scalar::number_of(a.get(6)).unwrap_or(1.0);
     let Value::Array(events) = a.get(3) else {
         return Err("TypeError");
     };
@@ -320,9 +328,11 @@ fn write_log(a: &Args) -> Py<Value> {
         };
         match parts.first() {
             Some(Value::Str(tag)) if tag.as_str() == Some("info") => {
-                log.info(&py_str(&parts[1]), &fixed);
+                log.info(&scalar_text(&parts[1]), &fixed);
             }
-            _ => log.log(&parts[0], &parts[1], &parts[2], &fixed)?,
+            _ => log
+                .log(&parts[0], &parts[1], &parts[2], &fixed)
+                .map_err(FaultKind::class)?,
         }
         at += step;
     }
@@ -363,7 +373,7 @@ fn discover(a: &Args) -> Py<Value> {
             .map(|(key, each)| {
                 (
                     String::from_utf8_lossy(key.as_bytes()).into_owned(),
-                    py_str(each),
+                    scalar_text(each),
                 )
             })
             .collect(),
@@ -377,7 +387,7 @@ fn discover(a: &Args) -> Py<Value> {
         }
     };
     let listed: Option<Vec<String>> = match a.get(4) {
-        Value::Array(items) => Some(items.iter().map(py_str).collect()),
+        Value::Array(items) => Some(items.iter().map(scalar_text).collect()),
         _ => None,
     };
     let failing = matches!(a.get(4), Value::Str(_));

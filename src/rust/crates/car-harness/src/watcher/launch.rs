@@ -229,12 +229,17 @@ pub fn run(request: &Map) -> Value {
     };
     let argv: Vec<String> = list(request, "argv")
         .iter()
-        .map(car_machine::pytext::py_str)
+        .map(car_machine::scalar::scalar_text)
         .collect();
     let env: Vec<(String, String)> = match field(request, "env") {
         Value::Object(map) => map
             .iter()
-            .map(|(k, v)| (car_watcher::fail::lossy(k), car_machine::pytext::py_str(v)))
+            .map(|(k, v)| {
+                (
+                    car_watcher::fail::lossy(k),
+                    car_machine::scalar::scalar_text(v),
+                )
+            })
             .collect(),
         _ => Vec::new(),
     };

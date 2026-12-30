@@ -580,7 +580,7 @@ pub fn outgoing(state: &Path, links: &dyn Links, older: bool) -> Result<Outgoing
         Ok(true) => {}
     }
     let db = Connection::open_with_flags(
-        car_machine::pyfile::extended(&path),
+        car_machine::files::extended(&path),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )?;
     db.busy_timeout(std::time::Duration::ZERO)?;
@@ -653,7 +653,7 @@ impl crate::Store {
             connect(&path)?
         } else {
             Connection::open_with_flags(
-                car_machine::pyfile::extended(&path),
+                car_machine::files::extended(&path),
                 OpenFlags::SQLITE_OPEN_READ_ONLY,
             )?
         };

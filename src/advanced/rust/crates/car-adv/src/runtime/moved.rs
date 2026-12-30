@@ -6,8 +6,8 @@ use car_policy::plug::Point;
 
 use super::ask::{StrValue, own_record};
 use super::{
-    NOT_DELIVERED_ON_OPEN, Py, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught, field, key_of,
-    object,
+    HookResult, NOT_DELIVERED_ON_OPEN, Runtime, SUBMITTING, WITHDRAWN_UNCONFIRMED, caught, field,
+    key_of, object,
 };
 use crate::engine::foropen::CAPABILITY as QUEUE_FOR_OPEN;
 use crate::engine::sessions::CAPABILITY as OTHER_SESSIONS;
@@ -33,7 +33,7 @@ fn move_code(movement: &str) -> Option<&'static str> {
 
 impl Runtime {
     /// `moved(record, state)`: P14 - core has moved `record` to `state`.
-    pub fn moved(&self, record: &Value, state: &str) -> Py<()> {
+    pub fn moved(&self, record: &Value, state: &str) -> HookResult<()> {
         if self.registry.is_empty() {
             return Ok(());
         }
@@ -65,10 +65,10 @@ impl Runtime {
             self.words_sent(record);
         }
         if self.not_delivered_on_open(record, state)?
-            || self.not_dispatched_by_session(record, state)
-            || self.refused_by_codex()
+            || self.not_dispatched_by_session(record, state)?
+            || self.refused_by_codex()?
         {
-            self.states(true, &[]);
+            self.try_states(true, &[])?;
         }
         if (state == "turn_started"
             || state == WITHDRAWN_UNCONFIRMED
@@ -81,8 +81,8 @@ impl Runtime {
         {
             self.host_end(record, false);
         }
-        if self.arming().moved(record, state) {
-            self.states(true, &[]);
+        if self.arming().try_moved(record, state)? {
+            self.try_states(true, &[])?;
         }
         self.verify_moved(record, state);
         Ok(())
@@ -181,7 +181,7 @@ impl Runtime {
     }
 
     /// `_pooled_acted(record)` (v0.6.17): a claim that pooled `record` committed - the capability at P12 acted.
-    fn pooled_acted(&self, record: &Value) -> Py<()> {
+    fn pooled_acted(&self, record: &Value) -> HookResult<()> {
         let pooled = self
             .pooled
             .borrow_mut()
@@ -203,7 +203,7 @@ impl Runtime {
 
     /// `_not_delivered_on_open(record, state)`: core took back a continuation queued for opening because Codex did not
     /// run it when the conversation was opened - the capability whose override queued it turns off (or, kept on, notes).
-    fn not_delivered_on_open(&self, record: &Value, state: &str) -> Py<bool> {
+    fn not_delivered_on_open(&self, record: &Value, state: &str) -> HookResult<bool> {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
@@ -229,56 +229,58 @@ impl Runtime {
         }
         Ok(self
             .arming()
-            .trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)
+            .try_trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)?
             .unwrap_or(false))
     }
 
     /// `_not_dispatched_by_session(record, state)`: a continuation another Codex session held did not take it within
     /// the delivery window - other_sessions turns off (or, kept on, notes).
-    fn not_dispatched_by_session(&self, record: &Value, state: &str) -> bool {
+    fn not_dispatched_by_session(&self, record: &Value, state: &str) -> HookResult<bool> {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
             || self.taken_back_by_a_try(record)
         {
-            return false;
+            return Ok(false);
         }
         let gates = decode_gates(field(record, "gate_eval"));
         let Some(gate) = gates.get("thread_available") else {
-            return false;
+            return Ok(false);
         };
         if gate.0 != PASS || gate.1 != car_policy::classify::vocab_gen::domain_gates::SESSION {
-            return false;
+            return Ok(false);
         }
         if car_machine::pyval::truthy(field(record, "session_delete_unknown"))
             // A bound Agents submission gets its own receipt at settlement.
             || car_engine::tosession::session_owner(field(record, "gate_eval")).is_some()
             || self.host_end(record, true)
         {
-            return false;
+            return Ok(false);
         }
-        self.arming()
-            .trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)
-            .unwrap_or(false)
+        Ok(self
+            .arming()
+            .try_trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)?
+            .unwrap_or(false))
     }
 
     /// `_refused_by_codex()`: a route met Codex refusing a turn with no input - silent_continuation turns off, once.
-    fn refused_by_codex(&self) -> bool {
+    fn refused_by_codex(&self) -> HookResult<bool> {
         if !crate::codex::headless::EMPTY_REFUSED.load(std::sync::atomic::Ordering::SeqCst)
             || self.refused_tripped.get().is_some()
             || self.registry.get(SILENT).is_none()
         {
-            return false;
+            return Ok(false);
         }
         self.refused_tripped.set(Some(self.now()));
-        self.arming()
-            .trip(SILENT, OffReason::RefusedByCodex)
-            .unwrap_or(false)
+        Ok(self
+            .arming()
+            .try_trip(SILENT, OffReason::RefusedByCodex)?
+            .unwrap_or(false))
     }
 
     /// `_record_moved(record, move)`: P14 for a record of the edition's own - its rule and record as core says they
     /// are now, counted in its capability's words, and (unproven a day after it was sent) its capability turned off.
-    fn record_moved(&self, record: &Value, movement: &str) -> Py<()> {
+    fn record_moved(&self, record: &Value, movement: &str) -> HookResult<()> {
         let at = || Value::Float(self.now());
         let word = Value::Str(movement.into());
         let id = field(record, "record_id");
@@ -357,12 +359,15 @@ impl Runtime {
                     .counted(&capability, &Value::Str(code.into()), &at()),
             )?;
         }
-        self.follow_move(&moved, movement);
-        Ok(())
+        self.follow_move(&moved, movement)
     }
 
     /// What follows a move the state has written and counted: kept as evidence, and the capability's trip or its Keep on.
-    pub(super) fn follow_move(&self, moved: &crate::state::sql::Row, movement: &str) {
+    pub(super) fn follow_move(
+        &self,
+        moved: &crate::state::sql::Row,
+        movement: &str,
+    ) -> HookResult<()> {
         let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
         if capability.as_str_value() == Some(crate::engine::promptqueue::CAPABILITY) {
             self.after_turn_seen(moved, movement);
@@ -370,8 +375,11 @@ impl Runtime {
         if car_machine::pyval::truthy(moved.get("trip").unwrap_or(&Value::Null))
             && let Some(capability) = capability.as_str_value()
         {
-            let _ = self.arming().trip(capability, OffReason::SubmissionUnknown);
-            self.states(true, &[]);
+            let _ = self
+                .arming()
+                .try_trip(capability, OffReason::SubmissionUnknown)?;
+            self.try_states(true, &[])?;
         }
+        Ok(())
     }
 }

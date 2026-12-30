@@ -432,3 +432,15 @@ fn all_pages_before_discard() {
         }
     }
 }
+
+#[test]
+fn owner_close_reviews_a_schedule_and_shutdown_interrupts_the_question() {
+    for page in ["edition.pending", "edition.history"] {
+        let mut p = Pump::draft(page);
+        p.close();
+        assert_eq!(p.host.exit, Exit::Ready);
+        assert!(!p.book.closes());
+        p.host.exit = Exit::Asking(page);
+        assert!(p.host.exit(&Event::EndSession, &mut p.book, &p.data, false));
+    }
+}

@@ -69,7 +69,7 @@ fn read_codes(
                 _ => Map::new(),
             };
             let text = match message.get("text") {
-                Some(Value::Str(text)) => car_machine::pytext::strip(
+                Some(Value::Str(text)) => car_machine::chars::strip(
                     &as_text(&Value::Str(text.clone())).unwrap_or_default(),
                 )
                 .to_owned(),
@@ -87,7 +87,7 @@ fn read_codes(
             }
             if sql::py_eq(&Value::from(keep::digest(&text)), digest) {
                 // the name kept is the old chat's: it goes with it, and the new one's is written where it has one
-                let id = car_machine::pytext::py_str(&chat);
+                let id = car_machine::scalar::scalar_text(&chat);
                 let own = [(keep::CHAT_NAME, None)];
                 match keep::change(secrets, ("telegram_chat", &id), &own) {
                     Ok(before) => {
@@ -136,7 +136,7 @@ fn read_codes(
     });
     match done {
         Ok(read) => Ok(read),
-        Err(_) if refused => Err(Raised::Send(Failure::raised("SecretError"))),
+        Err(_) if refused => Err(Failure::from(Cause::Secret).into()),
         Err(error) => {
             if let Some(before) = chat_kept {
                 before.put_back(secrets);
@@ -149,7 +149,8 @@ fn read_codes(
 /// `_updates(reply)` / `telegram.readable`: the updates of a getUpdates reply, or None for one that cannot be read as
 /// one; `Err` is the RecursionError of a reply nested too deep.
 pub fn readable(reply: &[u8]) -> Result<Option<Vec<Map>>, ()> {
-    let Some(Value::Object(found)) = &crate::courier::feed::loads_bytes(reply)? else {
+    let Some(Value::Object(found)) = &crate::courier::feed::loads_bytes(reply).map_err(drop)?
+    else {
         return Ok(None);
     };
     if !matches!(found.get("ok"), Some(Value::Bool(true))) {
@@ -262,10 +263,10 @@ fn pair_one(
                 sleep(2.0);
                 continue;
             }
-            Err(other) => return Err(Raised::Send(other)),
+            Err(other) => return Err(other.into()),
         };
         let updates = readable(&reply)
-            .map_err(|()| Raised::Send(Failure::raised("RecursionError")))?
+            .map_err(|()| Failure::from(FaultKind::NestingLimit))?
             .unwrap_or_default();
         if !was_off && off() {
             return ended(offset, EXIT_REFUSED);

@@ -4,9 +4,9 @@
 //! its resolved, case-folded path. Pure but for `key` (`Path.resolve`) and `problem`, which look at the folder; the
 //! questions only Windows answers are the [`Os`] handed in, and a folder's identity is the caller's callback.
 
+use car_machine::chars;
 use car_machine::hash;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
 use car_machine::pyval::{self, Py};
 
 use super::os::{Os, from_wide, os_path, wide};
@@ -91,7 +91,7 @@ fn alias_ok(value: &Value) -> bool {
         return false;
     };
     let points: Vec<u32> = text.code_points().collect();
-    let space = |point: &u32| char::from_u32(*point).is_some_and(pytext::is_space);
+    let space = |point: &u32| char::from_u32(*point).is_some_and(chars::is_space);
     !points.first().is_some_and(space) && !points.last().is_some_and(space)
 }
 
@@ -284,7 +284,7 @@ pub fn unmeasured(version: &Value) -> bool {
         .collect();
     let digit_run = |from: usize| {
         let mut end = from;
-        while end < chars.len() && pytext::decimal_value(chars[end]).is_some() {
+        while end < chars.len() && chars::decimal_value(chars[end]).is_some() {
             end += 1;
         }
         end
@@ -307,7 +307,7 @@ pub fn unmeasured(version: &Value) -> bool {
             chars[from..to].iter().fold(0u64, |total, each| {
                 total
                     .saturating_mul(10)
-                    .saturating_add(u64::from(pytext::decimal_value(*each).unwrap_or(0)))
+                    .saturating_add(u64::from(chars::decimal_value(*each).unwrap_or(0)))
             })
         };
         let (major, minor) = (value(start, first), value(first + 1, second));

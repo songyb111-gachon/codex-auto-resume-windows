@@ -8,6 +8,7 @@
 use crate::wire::Activity;
 use car_machine::domain::public::note::{Field, StoredNote};
 use car_machine::json::{Map, NULL, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_public::IMPORTANCE_TIERS;
 use car_machine::vocab_gen::domain_states::WAITING;
@@ -176,7 +177,7 @@ pub fn activity(status: &Value, rows: Option<&[Value]>, now: &Value) -> Py<&'sta
         .0)
 }
 
-fn due_messages(status: &Value) -> i64 {
+pub fn due_messages(status: &Value) -> i64 {
     match status {
         Value::Object(map) => crate::wire::StatusSnapshot::due_messages(map),
         _ => 0,
@@ -317,11 +318,8 @@ pub fn task_item(
         if pyval::is(pyval::get(row, "reason")?, "offline") {
             key = "popup.offline";
         }
-        say(
-            strings,
-            key,
-            &[("time", keep(&countdown(&Value::Float(left))?))],
-        )
+        let time = countdown(&Value::Float(left)).map_err(FaultKind::class)?;
+        say(strings, key, &[("time", keep(&time))])
     };
     let overlays = py::text_set(overlays_of(row)?)?;
     let has = |name: &str| overlays.iter().any(|each| pyval::is(each, name));
@@ -352,7 +350,7 @@ pub fn task_item(
     let name = pyval::get(row, "name")?;
     let shown_name = match name {
         Value::Str(text)
-            if !car_machine::pytext::strip(&crate::popup::words::display_text(text)).is_empty() =>
+            if !car_machine::chars::strip(&crate::popup::words::display_text(text)).is_empty() =>
         {
             one_line(name, 120)
         }
@@ -661,7 +659,7 @@ pub fn view_model(
         dash.to_owned()
     } else {
         let left = pyval::minus(py::min_of(&due)?, now)?;
-        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 }))?
+        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 })).map_err(FaultKind::class)?
     };
     let counts = Value::Array(vec![
         Value::Array(vec![
@@ -700,7 +698,8 @@ pub fn view_model(
             .map(|tm| (tm.year, tm.mon, tm.mday, tm.hour, tm.min))
             .unwrap_or((1970, 1, 1, 0, 0))
     };
-    let usage_note = usage_line(&reading, &say_line, now, &local, &keep)?;
+    let usage_note =
+        usage_line(&reading, &say_line, now, &local, &keep).map_err(FaultKind::class)?;
     let mut vm = Default::default();
     put(&mut vm, "title", say(strings, "tray.title", &[]).into());
     put(&mut vm, "state", Value::from(state));

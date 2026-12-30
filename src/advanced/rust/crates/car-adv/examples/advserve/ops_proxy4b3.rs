@@ -41,10 +41,10 @@ pub fn patched(
         ],
     );
     Some(match asked {
-        Err(raised) => Err(measure::Raised::Other(raised.class)),
+        Err(raised) => Err(measure::ProbeFault::Other(raised.class.into())),
         Ok(answer) => match field(&answer, "raised") {
-            Value::Str(class) => Err(measure::Raised::Other(
-                class.as_str().unwrap_or("Exception").to_owned(),
+            Value::Str(class) => Err(measure::ProbeFault::Other(
+                class.as_str().unwrap_or("Exception").into(),
             )),
             _ => Ok(field(&answer, "value").clone()),
         },
@@ -86,7 +86,7 @@ impl measure::SessionFactory for NoLiveSession {
         _home: Option<&std::path::Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> measure::Res<Box<dyn measure::MeasureSession>> {
-        Err(measure::Raised::Unavailable(
+        Err(measure::ProbeFault::Unavailable(
             "the advanced proxy opens no live session",
         ))
     }
@@ -99,14 +99,14 @@ impl measure::SessionFactory for NoLiveSession {
 }
 
 fn refused_look() -> measure::Look {
-    Box::new(|| Err(measure::Raised::Other("RuntimeError".into())))
+    Box::new(|| Err(measure::ProbeFault::Other("RuntimeError".into())))
 }
 
 impl Live for AskedLive {
     /// `live_backend(paths)` never discovers this PC's Codex through the proxy: it raises AdapterError, as the
     /// reference's discovery under refguard does (S7.3d2: `Live::backend` answers `Res`, and the run lets it out).
     fn backend(&mut self, _paths: &car_config::Paths) -> measure::Res<measure::BackendView> {
-        Err(measure::Raised::Adapter {
+        Err(measure::ProbeFault::Adapter {
             class: "AdapterError".into(),
             method: None,
             code: Value::Null,
@@ -133,7 +133,7 @@ impl Live for AskedLive {
         _backend: Option<&measure::BackendView>,
         _paths: &car_config::Paths,
     ) -> measure::Cli {
-        Box::new(|_arguments: &[String]| Err(measure::Raised::Other("RuntimeError".into())))
+        Box::new(|_arguments: &[String]| Err(measure::ProbeFault::Other("RuntimeError".into())))
     }
     fn ipc(&mut self) -> measure::Look {
         refused_look()
@@ -204,7 +204,7 @@ impl Stand for AskedStand {
             return None;
         }
         let thread = request.thread.cloned().unwrap_or(Value::Null);
-        let bad_shape = |_| measure::Raised::Other("TypeError".into());
+        let bad_shape = |_| measure::ProbeFault::Other("TypeError".into());
         Some(
             asked(
                 &self.asker,

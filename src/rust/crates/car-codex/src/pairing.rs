@@ -17,7 +17,7 @@ use crate::system::{PolicyOs, System, object};
 
 mod desktop;
 pub(crate) mod held;
-mod lock_read;
+pub(crate) mod lock_read;
 mod manifest;
 pub(crate) mod outside;
 mod reported;

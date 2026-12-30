@@ -202,8 +202,8 @@ class Review9Proofs(unittest.TestCase):
     def test_b7_a_repair_of_an_installation_whose_core_is_gone_stops_the_running_host(self):
         """app\\bin\\codex-auto-resume.exe is gone (an antivirus quarantine of the unsigned binary - PLAN risk 8 - or a
         cut-off removal) while the host runs. Invoke-InstalledEngine (install.ps1:1195-1203) then asks
-        runtime\\python.exe - car-legacy - `-X disable-remote-debug plugin_setup.py stop`, a line car-legacy refuses
-        (GROUNDWORK S8.2), though the archive's own core (`$PayloadCore`) is at hand. The repair waits its minute, moves
+        runtime\\python.exe - car-legacy - `-X disable-remote-debug plugin_setup.py stop`, a line car-legacy refuses,
+        though the archive's own core (`$PayloadCore`) is at hand. The repair waits its minute, moves
         app\\ aside under the running host, and its setup finds the mutex held: the old host runs on from
         app.old-<stamp>, and the last word asks the person to wait for a watcher that will not stop by itself."""
         rust = proofs.rust_stage(self.scratch.folder, "standard", self.scratch.lock)

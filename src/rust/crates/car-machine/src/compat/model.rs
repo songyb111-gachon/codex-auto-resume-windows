@@ -5,8 +5,8 @@
 //! [`crate::vocab_gen::compat_model`] and [`crate::vocab_gen::domain_compat_vocabulary`]; the regular expressions
 //! of the Python are matched by hand, with the decimal digits of every script that `\d` takes in a `str` pattern.
 
+use crate::chars::{decimal_value, is_digit};
 use crate::json::{Map, Str, Value};
-use crate::pytext::{decimal_value, is_digit};
 use crate::vocab_gen::compat_model as words;
 
 pub use super::decode::{DocumentError, MAX_DOCUMENT_BYTES, decode};
@@ -134,7 +134,7 @@ fn fully(text: &str, prefix: &str) -> Option<[i64; 6]> {
 /// `parse_version(text)`: `codex-cli MAJOR.MINOR.PATCH[-alpha.N[.M]]` to an ordering key, or none.
 pub fn parse_version(text: &Value) -> Option<[i64; 6]> {
     let Value::Str(found) = text else { return None };
-    fully(crate::pytext::strip(found.as_str()?), "codex-cli ")
+    fully(crate::chars::strip(found.as_str()?), "codex-cli ")
 }
 
 /// `_bound(text)`: a range's bound.
@@ -151,7 +151,7 @@ fn bound(text: &Value) -> Result<[i64; 6], DocumentError> {
 /// `product_key(text)`: `MAJOR.MINOR.PATCH` of this product.
 pub fn product_key(text: &Value) -> Option<[i64; 3]> {
     let Value::Str(found) = text else { return None };
-    let chars: Vec<char> = crate::pytext::strip(found.as_str()?).chars().collect();
+    let chars: Vec<char> = crate::chars::strip(found.as_str()?).chars().collect();
     let mut cursor = Cursor {
         chars: &chars,
         at: 0,

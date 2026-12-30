@@ -387,7 +387,7 @@ fn parse_code(code: &[u8]) -> Option<i64> {
         return None;
     }
     let text = std::str::from_utf8(code).ok()?;
-    let parsed = car_machine::pytext::parse_int(text, 10)?;
+    let parsed = car_machine::scalar::parse_int(text, 10)?;
     let magnitude = i64::try_from(parsed.magnitude?).ok()?;
     Some(if parsed.negative {
         -magnitude
@@ -397,7 +397,7 @@ fn parse_code(code: &[u8]) -> Option<i64> {
 }
 
 fn py_strip(text: &str) -> &str {
-    car_machine::pytext::strip(text)
+    car_machine::chars::strip(text)
 }
 
 /// `_quote_periods`: every line that starts with a period has it doubled.

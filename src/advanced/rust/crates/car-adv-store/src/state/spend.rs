@@ -24,6 +24,9 @@ pub const HOUR: f64 = 3600.0;
 pub const CHANNELS: &[Point] = &[Point::Sender, Point::Unloaded];
 /// How far apart a unit's time and a claim's may be and still be the one claim.
 pub const SAME_CLAIM: f64 = 0.001;
+/// Where `options` keeps how many units were given back ('units'): deleted, but never pruned, so whoever reads how far
+/// back the ledger tells must not miss them. No capability has this name, so no choice of one reads it.
+pub const RETURNED: &str = "returned_claims";
 const CLAIM_GROUPS: (&str, &str) = (
     "SELECT count(*) FROM (SELECT 1 FROM ",
     ".spend WHERE at>?{left} GROUP BY interruption_id, at, CASE WHEN interruption_id IS NULL THEN spend_id END)",

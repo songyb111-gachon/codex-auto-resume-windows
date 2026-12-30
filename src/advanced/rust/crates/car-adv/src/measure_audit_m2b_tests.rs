@@ -60,7 +60,7 @@ impl SessionFactory for Factory {
         _home: Option<&Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> Res<Box<dyn MeasureSession>> {
-        self.0.take().ok_or(Raised::Unavailable("opened twice"))
+        self.0.take().ok_or(ProbeFault::Unavailable("opened twice"))
     }
     fn takes_home(&self) -> bool {
         false

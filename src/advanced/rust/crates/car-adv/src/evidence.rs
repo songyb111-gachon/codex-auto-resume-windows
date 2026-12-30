@@ -324,8 +324,8 @@ pub enum Want {
 }
 
 /// The measurements whose probe sees nothing a person's PASS could contradict: the step is the person's alone, and no
-/// observation of the record is the step failing (docs/rust/GROUNDWORK.md "Seat O3" says why for each). Every other
-/// measurement has a row in [`prerequisites`].
+/// observation of the record is the step failing: MP2 and MP3 open nothing, MIPC, MAWS and MCLOUD only look, M6 and M6B
+/// ask what the person sees in Codex. Every other measurement has a row in [`prerequisites`].
 pub const PERSON_ONLY: [Measurement; 7] = [
     Measurement::M6,
     Measurement::Mp2,

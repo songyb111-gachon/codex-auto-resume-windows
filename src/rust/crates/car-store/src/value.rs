@@ -104,8 +104,8 @@ pub fn or_zero(value: &Value) -> f64 {
     }
 }
 
-// A BLOB is car-machine's `pybytes` value (Integration 6: car-codex's `sql::Cell` carries one the same way).
-pub use car_machine::pybytes::{BLOB_KEY, blob, blob_bytes};
+// A BLOB is car-machine's `blob` value (car-codex's `sql::Cell` carries one the same way).
+pub use car_machine::blob::{BLOB_KEY, blob, blob_bytes};
 
 /// Python's truthiness (a BLOB's is `bool(bytes)`: whether it holds a byte).
 pub fn truthy(value: &Value) -> bool {

@@ -15,7 +15,7 @@ use crate::registry::{CORE_COOLDOWN_SECONDS, CORE_DAILY_CAP, CapabilityDef};
 use crate::state::ask::{DefinitionAsked, RegistryAsked};
 use crate::state::errors::{Error, Result};
 use crate::state::py;
-use crate::state::records::{not_among, own_paced};
+use crate::state::records::own_paced;
 use crate::state::schema::ATTACHED;
 use crate::state::seam::hooks;
 use crate::state::session::AdvancedState;
@@ -104,20 +104,7 @@ pub fn held_by_records(
     cap: i64,
 ) -> Result<bool> {
     let (hooks, hooked) = hooks::spent_on(connection, ATTACHED, thread_id, now)?;
-    let mut parameters = vec![
-        string(RecordState::InFlight.as_str()),
-        float(now),
-        float(now - DAY),
-    ];
-    parameters.extend(own.iter().map(|id| string(id)));
-    parameters.extend(own.iter().map(|id| string(id)));
-    parameters.push(thread_id.clone());
-    let row = sql::first(
-        connection,
-        &crate::state::returns::totals(&not_among(own)),
-        &parameters,
-    )?
-    .unwrap_or_default();
+    let row = crate::state::returns::totals(connection, own, now, thread_id)?;
     let in_flight = row.first().cloned().unwrap_or(Value::Null);
     if sql::truthy(&in_flight) {
         return Ok(true);
@@ -318,7 +305,7 @@ impl ClaimLedger<'_> {
             return Ok(Answer::Hold);
         }
         if py::is_word(&found.capability, &["prompt_queue"]) {
-            if !found.assigned(connection, fields, home)? {
+            if !found.assigned(connection, home)? {
                 return Ok(Answer::Hold);
             }
             let prompt = py::py_str(&found.row);
@@ -374,26 +361,25 @@ impl ClaimLedger<'_> {
             if ceiling_reached(&counts, &definition, &global_hourly, false)?.is_some() {
                 return Ok(Answer::Hold);
             }
-            let delay = crate::state::returns::next_delay(connection, py::thread(&found.thread)?)?;
+            let delay =
+                crate::state::returns::next_delay(connection, py::thread(&found.thread)?, now)?;
             if !self
                 .state
                 .claim_record(connection, &key, &float(now), definition.departs("A20"))?
             {
                 return Ok(Answer::Hold);
             }
-            // Only a paid claim carries the provisional deadline. Keep the
-            // previous debit in the waiting-since slot while in flight.
-            sql::exec(
-                connection,
-                &format!(
-                    "UPDATE {ATTACHED}.records SET
-                created_at=coalesce(?1,created_at),
-                claims=CASE WHEN claims=1 AND ?1 IS NOT NULL THEN 2 ELSE claims END,
-                finished_at=?2 WHERE record_id=?3 AND state='in_flight'"
-                ),
-                &[found.previous, float(now + delay), key.clone()],
-            )?;
-            self.state.record_spend(
+            // A debit written without a count was one all the same: its refund must find it.
+            if found.previous != Value::Null {
+                sql::exec(
+                    connection,
+                    &format!(
+                        "UPDATE {ATTACHED}.records SET claims=2 WHERE record_id=? AND claims=1"
+                    ),
+                    std::slice::from_ref(&key),
+                )?;
+            }
+            let unit = self.state.record_spend(
                 connection,
                 ATTACHED,
                 &found.capability,
@@ -401,11 +387,20 @@ impl ClaimLedger<'_> {
                 &Value::Null,
                 &float(now),
             )?;
+            self.state.attempt_paid(&key, unit, delay);
             return Ok(Answer::Defer);
         }
         if py::is_word(&phase, &["launch", "confirm"])
             && py_eq(&found.state, &string(RecordState::InFlight.as_str()))
         {
+            // Withdrawn, or another try's: nothing leaves, whatever the choices say again by now.
+            if found.withdrawn
+                || !self
+                    .state
+                    .attempt_stands(connection, &key, &found.capability)?
+            {
+                return Ok(Answer::Hold);
+            }
             if py::is_word(&found.capability, &["prompt_queue"])
                 && field("turn_idle") != Value::Bool(true)
                 && sql::exists(
@@ -539,6 +534,7 @@ fn for_open(
 /// What `_owned` finds of a record of this edition's own still to be launched.
 struct Owned {
     previous: Value,
+    withdrawn: bool,
     state: Value,
     capability: Value,
     thread: Value,
@@ -548,20 +544,13 @@ struct Owned {
 }
 
 impl Owned {
-    /// The offer, the one persisted assignment, and the active home must all agree.
-    fn assigned(
-        &self,
-        db: &Connection,
-        offer: &Row,
-        current: impl FnOnce() -> Option<String>,
-    ) -> Result<bool> {
+    /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
+    /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
+    fn assigned(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
         let Some(path) = current().filter(|path| !path.is_empty()) else {
             return Ok(false);
         };
         let expected = crate::state::prompt_save::note(&self.row, &path);
-        if sql::get(offer, "home_note") != &string(&expected) {
-            return Ok(false);
-        }
         let query = format!(
             "SELECT count(*)=1 AND min(choice)=?2 AND min(value)=?1
              FROM {ATTACHED}.options WHERE capability='prompt_queue'
@@ -583,7 +572,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
         sql::first(
             connection,
             &format!(
-                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b}, c.claimed_at \
+                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b}, c.claimed_at, c.withdraw \
                  FROM {ATTACHED}.records c JOIN {ATTACHED}.{table} {alias} ON {alias}.record_id = c.record_id \
                  WHERE c.record_id=?"
             ),
@@ -592,6 +581,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
     };
     let make = |found: Vec<Value>, launch: &'static str| Owned {
         previous: found[6].clone(),
+        withdrawn: sql::truthy(&found[7]),
         state: found[0].clone(),
         capability: found[1].clone(),
         thread: found[2].clone(),

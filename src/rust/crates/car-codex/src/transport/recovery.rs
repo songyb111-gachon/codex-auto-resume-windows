@@ -102,6 +102,51 @@ impl Backend {
         self.system.resource_users(&[self.lock_path(thread_id)])
     }
 
+    /// `holder(thread_id)`: "none", "session", "ours" or "unknown".
+    pub fn holder(&mut self, thread_id: &str) -> Result<&'static str> {
+        let found = (|| -> Result<&'static str> {
+            canonical_uuid(thread_id)?;
+            self.compatible()?;
+            let Some(rows) = self.rows.clone() else {
+                return Ok("unknown");
+            };
+            if pairing::app_running(self.system.as_ref(), &rows)? {
+                return Ok("unknown");
+            }
+            let asked = self.system.monotonic();
+            let users = self.users(thread_id)?;
+            if pairing::lock_read::answered_late(self.system.as_ref(), asked) {
+                return Ok("unknown");
+            }
+            if users.is_empty() {
+                return Ok("none");
+            }
+            if users.len() == 1
+                && pairing::session_kind(
+                    self.system.as_ref(),
+                    Some(&rows),
+                    &users[0],
+                    &self.codex_exe,
+                )?
+            {
+                return Ok("session");
+            }
+            if users.len() == 1 && pairing::own_holder(&users[0])? {
+                return Ok("ours");
+            }
+            Ok("unknown")
+        })();
+        match found {
+            Ok(word) => Ok(word),
+            Err(
+                Error::Adapter(_)
+                | Error::Os
+                | Error::Python("ValueError" | "KeyError" | "TypeError"),
+            ) => Ok("unknown"),
+            Err(other) => Err(other),
+        }
+    }
+
     /// `loaded(thread_id, app_identity)`: "loaded", "notLoaded", "elsewhere" or "unknown".
     pub fn loaded(&mut self, thread_id: &str, app_identity: &Value) -> Result<&'static str> {
         self.session_holder = None;
@@ -131,6 +176,8 @@ impl Backend {
         }
         let system = self.system.as_ref();
         let rows = pairing::inventory(system)?;
+        // One ceiling from here to whatever this answers: what was read before it no longer describes now.
+        let asked = system.monotonic();
         let (writer, users) =
             pairing::conversation_writer(system, &rows, app_identity, &self.lock_path(thread_id))?;
         if let Some(path) = writer {
@@ -160,11 +207,14 @@ impl Backend {
             return Ok("unknown");
         };
         if users.is_empty() {
-            return Ok(if !self.missing_locks(&folder, &app, thread_id) {
-                "notLoaded"
-            } else {
-                "unknown"
-            });
+            let missing = self.missing_locks(&folder, &app, thread_id);
+            return Ok(
+                if !missing && !pairing::lock_read::answered_late(self.system.as_ref(), asked) {
+                    "notLoaded"
+                } else {
+                    "unknown"
+                },
+            );
         }
         if users.len() == 1
             && self.server_holds == Some(true)
@@ -174,6 +224,7 @@ impl Backend {
                 &users[0],
                 &self.codex_exe,
             )?
+            && !pairing::lock_read::answered_late(self.system.as_ref(), asked)
         {
             self.session_holder = Some((
                 index(&users[0], "pid")?.clone(),

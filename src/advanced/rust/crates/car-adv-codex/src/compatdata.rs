@@ -27,10 +27,10 @@
 
 use std::path::{Path, PathBuf};
 
+use car_machine::chars::{decimal_value, strip};
 use car_machine::compat::decode;
 use car_machine::compat::model::parse_version;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext::{decimal_value, strip};
 
 use crate::measured::Table;
 use crate::pytime::timegm;
@@ -331,7 +331,7 @@ pub fn read(path: &Path, product: Option<Product>) -> Option<Document> {
     if size > MAX_BYTES as u64 {
         return None;
     }
-    let raw = car_machine::pyfile::read(path).ok()?;
+    let raw = car_machine::files::read(path).ok()?;
     validate(&raw, product).ok()
 }
 
@@ -391,7 +391,7 @@ pub fn adopt_beta(
         && !fresh(read(&state_dir.join(ADOPTED), product).as_ref(), now);
     if (fresh(found.as_ref(), now) || old)
         && newer
-        && car_machine::pyfile::replace(&download, state_dir.join(ADOPTED)).is_ok()
+        && car_machine::files::replace(&download, state_dir.join(ADOPTED)).is_ok()
     {
         return;
     }

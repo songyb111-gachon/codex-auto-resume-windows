@@ -7,8 +7,8 @@
 //!   which [`SystemOutside`] calls over `WinRegistry::current_user()` and PowerShell;
 //! * **the engine and the watcher** (`App.backend()`, the app's pairing, `compatio.engine_word`, the Restart Manager,
 //!   the history's readability, `App.run`, the notifier, opening the Dashboard): S3.3's (car-codex `codex/pairing`,
-//!   `compat/*`), P6's (car-watcher `runtime/app.py`) and car-surface's, not ported yet. [`SystemOutside`] refuses each
-//!   as the reference meets a failure of that call, and the integration hands the real ones in (GROUNDWORK, S5.2).
+//!   `compat/*`), P6's (car-watcher `runtime/app.py`) and car-surface's. A method's default refuses
+//!   as the reference meets a failure of that call; [`SystemOutside`] asks the real ones.
 //!
 //! Every method says which Python call it answers.
 
@@ -220,8 +220,8 @@ impl Drop for Held {
 
 /// The real machine: car-platform's registrations over `HKCU`; the engine found, checked and asked as the reference's
 /// command line does (car-watcher `cliengine`, seat coreport), the watcher run in this process, and the cancel's
-/// notice raised as Windows' toast. The pairing, the Restart Manager, the history, the Dashboard and the power stop are
-/// still the trait's defaults (GROUNDWORK "Seat coreport"); seat coreport2 hands each of them in, one by one.
+/// notice raised as Windows' toast. The pairing, the history, the Dashboard and the power stop are asked of this machine
+/// as well.
 pub struct SystemOutside;
 
 /// The lines the last `backend()` of this process logged, until the caller takes them.

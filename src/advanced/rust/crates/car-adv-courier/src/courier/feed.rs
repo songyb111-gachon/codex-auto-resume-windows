@@ -8,6 +8,7 @@
 #![allow(clippy::result_unit_err)]
 
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 
 use crate::courier::http::{self, Opener};
 use crate::courier::main::Runtime;
@@ -26,8 +27,8 @@ pub type Found = (FeedWord, FeedWord, i64);
 pub const UNKNOWN: Found = (FeedWord::Unknown, FeedWord::Unknown, 0);
 
 /// `json.loads(raw.decode("utf-8"))`: the value; `Ok(None)` where it raises a ValueError (a UnicodeDecodeError, a
-/// JSONDecodeError, a leading BOM); `Err(())` for the RecursionError of a document nested too deep, which goes on up.
-pub fn loads_bytes(raw: &[u8]) -> std::result::Result<Option<Value>, ()> {
+/// JSONDecodeError, a leading BOM); the nesting limit for a document nested too deep, which goes on up.
+pub fn loads_bytes(raw: &[u8]) -> std::result::Result<Option<Value>, FaultKind> {
     let Ok(text) = std::str::from_utf8(raw) else {
         return Ok(None);
     };
@@ -36,7 +37,7 @@ pub fn loads_bytes(raw: &[u8]) -> std::result::Result<Option<Value>, ()> {
     }
     match car_machine::compat::loads(text) {
         Ok(value) => Ok(Some(value)),
-        Err(car_machine::compat::LoadsError::Recursion) => Err(()),
+        Err(car_machine::compat::LoadsError::Recursion) => Err(FaultKind::NestingLimit),
         Err(_) => Ok(None),
     }
 }
@@ -72,7 +73,7 @@ pub fn parse(raw: &[u8]) -> std::result::Result<Found, ()> {
     if raw.len() >= MAX_REPLY {
         return Ok(UNKNOWN);
     }
-    let Some(Value::Object(found)) = &loads_bytes(raw)? else {
+    let Some(Value::Object(found)) = &loads_bytes(raw).map_err(drop)? else {
         return Ok(UNKNOWN);
     };
     let word = match found.get("status") {
@@ -163,12 +164,18 @@ pub fn read(state: &AdvancedState) -> Result<Option<Row>> {
     })
 }
 
-/// What `refresh` raised: the state's error, or the RecursionError of a page nested too deep.
+/// What ends `refresh`: the state's error, a page nested too deep, or a request that failed beyond its answer.
 #[derive(Debug)]
 pub enum Raised {
     State(crate::state::Error),
     Recursion,
     Http(http::Failure),
+}
+
+impl From<crate::state::Error> for Raised {
+    fn from(error: crate::state::Error) -> Self {
+        Self::State(error)
+    }
 }
 
 /// `refresh(runtime, opener=, now=)`: one read of the page, kept and counted; what was kept (None for no reply).
@@ -183,23 +190,19 @@ pub fn refresh(
     let reply = match http::get(SUMMARY_URL, http::TIMEOUT as f64, opener, http::MAX_REPLY) {
         Ok(reply) => reply,
         Err(http::Failure::Failed { .. }) => {
-            touch(state, now).map_err(Raised::State)?;
-            state
-                .counted(&capability, &string("refused"), &Value::Null)
-                .map_err(Raised::State)?;
+            touch(state, now)?;
+            state.counted(&capability, &string("refused"), &Value::Null)?;
             return Ok(None);
         }
         Err(other) => return Err(Raised::Http(other)),
     };
     let found = parse(&reply).map_err(|()| Raised::Recursion)?;
-    save(state, found, now).map_err(Raised::State)?;
+    save(state, found, now)?;
     let code = if found == UNKNOWN {
         "unknown"
     } else {
         "checked"
     };
-    state
-        .counted(&capability, &string(code), &Value::Null)
-        .map_err(Raised::State)?;
+    state.counted(&capability, &string(code), &Value::Null)?;
     Ok(Some(found))
 }

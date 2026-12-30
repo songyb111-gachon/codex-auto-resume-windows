@@ -5,18 +5,18 @@ use std::collections::BTreeSet;
 use car_policy::plug::Point;
 use car_policy::plug::hands::{kinds_of, widening_of};
 
-use super::{Py, Runtime};
+use super::{HookResult, Runtime};
 use crate::capabilities::Said;
 use crate::vocabulary::{ArmingState, JournalCode};
 
 impl Runtime {
     /// `eligibility()`: the Widening words every capability on at ELIGIBILITY names, together - or None (DEFER).
-    pub fn eligibility(&self) -> Py<Option<Vec<String>>> {
+    pub fn eligibility(&self) -> HookResult<Option<Vec<String>>> {
         self.words_at(Point::Eligibility, widening_of)
     }
 
     /// `sessions()`: the SessionKind words every capability on at SESSIONS names, together - or None (DEFER).
-    pub fn sessions(&self) -> Py<Option<Vec<String>>> {
+    pub fn sessions(&self) -> HookResult<Option<Vec<String>>> {
         self.words_at(Point::Sessions, kinds_of)
     }
 
@@ -24,12 +24,12 @@ impl Runtime {
         &self,
         point: Point,
         words_of: fn(Option<&[car_machine::json::Value]>) -> Vec<String>,
-    ) -> Py<Option<Vec<String>>> {
+    ) -> HookResult<Option<Vec<String>>> {
         let definitions = self.registry.at(point);
         if definitions.is_empty() {
             return Ok(None);
         }
-        let states = self.states(false, &[]);
+        let states = self.try_states(false, &[])?;
         let mut found: BTreeSet<String> = BTreeSet::new();
         for definition in definitions {
             let state = states.state_of(&definition.id);
@@ -45,7 +45,7 @@ impl Runtime {
             }) {
                 Ok(said) => said,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.try_tripped(definition, None, &raised)?;
                     continue;
                 }
             };

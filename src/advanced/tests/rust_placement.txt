@@ -3,6 +3,7 @@ policy arming_localproof
 policy arming_nu9_tests vocabulary
 policy arming_nur_tests vocabulary
 policy arming_owed
+policy arming_raising
 policy arming_words_tests
 control asked
 policy assessment vocabulary
@@ -21,8 +22,13 @@ codex codex
 codex codex::account state::seam state::seam::accounts vocabulary
 codex codex::authfile profiles state::seam state::seam::accounts state::session win::replace
 codex codex::authfile::toml
+codex codex::cloud_exec state::cloud
+codex codex::cloud_exec::tests
 codex codex::cloud_list
+codex codex::cloud_list::confirm
+codex codex::cloud_list::tests
 codex codex::cloud_screen
+codex codex::cloud_start cloud
 codex codex::cloud_usage cloud
 codex codex::conversation
 codex codex::credits vocabulary
@@ -43,6 +49,8 @@ codex codex::session::shutdown
 codex codex::session::tests
 codex codex::sessions
 codex codex::swap credentials profiles state::seam
+codex codex::swap::copy
+codex codex::swap::tests state::seam::accounts
 codex codex::threads
 codex codex::tokens pytime
 codex codex::turns state::session
@@ -197,6 +205,8 @@ store ledger cloud registry vocabulary
 tooling measure assessment capabilities codex::goals codex::headless codex::protocol codex::session codex::turns engine::goal engine::goaltry try_result vocabulary
 tooling measure_accounts autocheck codex::restart measured registry vocabulary
 tooling measure_audit_m2b_tests
+tooling measure_fault codex::session codex::turns raised vocabulary
+tooling measure_fault_tests
 tooling measure_held codex::turns vocabulary
 tooling measure_history codex::lineage codex::sessions codex::turns engine::emptyreply engine::subagent vocabulary
 tooling measure_history_tokens
@@ -245,20 +255,21 @@ control report::github codex::session vocabulary
 control report::github::tests
 control report::github::writes
 control report::reading vocabulary
-control report::records state state::journal state::schema
+control report::records state state::journal state::schema state::spend
 control report::seam policy registry vocabulary
 engine runtime arming codex::headless kept ledger measured policy raised registry seam state state::faults state::schema state::scoped state::seam statement vocabulary
 engine runtime::agent_host codex::home control::resets
 engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
 engine runtime::claim codex::home ledger state vocabulary
+engine runtime::fault raised state
 engine runtime::faults seam state::faults vocabulary
 engine runtime::lists vocabulary
 engine runtime::measurement measure vocabulary
 engine runtime::moved asked codex::headless control::resets proof state state::sql vocabulary
 engine runtime::records arming codex::home registry state state::prompts state::resets state::sql vocabulary
 engine runtime::start registry vocabulary
-engine runtime::tick vocabulary
+engine runtime::tick raised vocabulary
 engine runtime::values
 policy seam raised vocabulary
 policy standards
@@ -269,6 +280,7 @@ store state::analytics
 store state::arming arming cloud registry vocabulary
 store state::ask registry vocabulary
 store state::asked
+store state::attempts
 store state::builds
 store state::calls
 store state::chat vocabulary
@@ -282,6 +294,7 @@ store state::faults seam
 store state::fleet vocabulary
 store state::freshness vocabulary
 store state::journal vocabulary
+store state::launch_tests
 store state::marks vocabulary
 store state::meter
 store state::occasion vocabulary
@@ -296,7 +309,7 @@ store state::py contracts
 store state::records cloud registry vocabulary
 store state::resets vocabulary
 store state::returned_tests
-store state::returns
+store state::returns vocabulary
 store state::runs vocabulary
 store state::schema
 store state::schema_gen
@@ -309,6 +322,7 @@ store state::small vocabulary
 store state::spend
 store state::sql
 store state::standin
+store state::unlaunched
 policy statement jsonx vocabulary
 policy statement_gen
 control surfaces arming autocheck codex::account codex::authfile codex::home codex::restart codex::swap courier::feed credentials profiles state state::freshness state::py vocabulary watchlog

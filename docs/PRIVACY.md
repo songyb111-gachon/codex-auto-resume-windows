@@ -804,7 +804,10 @@ installation; Codex then removes its own copy.
 While the uninstall that Settings > Apps starts runs (v0.6.16), a copy of the Dashboard program is in a new folder
 of its own in your temporary folder, `CodexAutoResume-Uninstall-<random>`, so that the installation can be deleted
 while the window shows it. It holds the program and nothing of yours, and the folder is removed once the copy has
-ended.
+ended. Beside it, a small note is in your local app data folder, `CodexAutoResume-Uninstall-<random>.pending`. It holds the name
+of that folder and the numbers Windows gave the folder and the copy, and it goes with them. If the uninstall is cut
+off, by a power cut for example, the note and the copy can stay until the next uninstall, which reads the note and removes
+only what it names.
 
 Uninstalling keeps the state directory by default so a reinstall does not lose pending
 recoveries; `Uninstall.cmd -Purge` removes it. You can delete it yourself at any time.

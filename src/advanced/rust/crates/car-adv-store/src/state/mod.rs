@@ -24,6 +24,7 @@ pub mod analytics;
 pub mod arming;
 pub mod ask;
 pub mod asked;
+mod attempts;
 pub mod builds;
 pub mod calls;
 pub mod chat;
@@ -60,6 +61,7 @@ pub mod small;
 pub mod spend;
 pub mod sql;
 pub mod standin;
+mod unlaunched;
 
 pub use errors::{Error, Result};
 pub use journal::{EVENT_LIMIT, EVENT_MAX_AGE, WATCH_LIMIT};

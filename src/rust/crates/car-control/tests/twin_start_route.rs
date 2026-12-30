@@ -1,4 +1,4 @@
-//! Rust twin of tests/test_plug_points.py StartRouteTests (docs/rust/LEDGER-DIFFS-REVIEW.md E1-E6), which the core proxy
+//! Rust twin of tests/test_plug_points.py StartRouteTests, which the core proxy
 //! cannot carry: their Control holds a plug that answers in Python, and car-control asks only a Rust plug. Here
 //! car-control's own `start_for_codex` runs over a scratch installation (twin_common) with a plug of this file's that
 //! writes down every hook it is asked and names the route each case scripts; the host answers Windows' job, the install
@@ -199,6 +199,41 @@ fn a_named_route_is_carried_out_outside_the_job() {
         command.ends_with(" \"run\"") || command.ends_with(" run"),
         "{command}"
     );
+}
+
+#[test]
+fn an_occupied_route_and_an_unanswered_start_have_different_log_lines() {
+    for (key, value, expected, outcome) in [
+        (
+            "code",
+            Value::from("WmiBusy"),
+            "not started: an earlier WMI request is still pending",
+            "unasked",
+        ),
+        (
+            "uncertain",
+            Value::from("timeout"),
+            "start uncertain: WMI did not answer (timeout)",
+            "uncertain",
+        ),
+        (
+            "code",
+            Value::from("PowerShellError"),
+            "not started: WMI refused (PowerShellError)",
+            "refused",
+        ),
+    ] {
+        let case = case(
+            "route-outcome",
+            Some(Names::Route(object(&[(key, value)]))),
+            true,
+            job(),
+        );
+        assert_eq!(case.decision(), expected);
+        assert_eq!(car_control::codexstart::outcome_word(expected), outcome);
+        assert_eq!(case.launched(), 0);
+        assert_eq!(case.started.lock().unwrap().len(), 1);
+    }
 }
 
 #[test]

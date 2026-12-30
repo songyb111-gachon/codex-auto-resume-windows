@@ -1,4 +1,4 @@
-use car_machine::domain::record::{Field, NumberRef, RecordRef, Timestamp};
+use car_machine::domain::record::{ColumnsRef, Field, NumberRef, RecordRef, Timestamp};
 use car_machine::json::{self, Value};
 use car_machine::pyval;
 
@@ -51,7 +51,7 @@ fn flags_keep_the_input_and_coerce_only_for_the_decisions_that_do() {
     for (key, access) in [
         (
             "cancel_requested",
-            (|r| RecordRef::cancel_requested(r)) as for<'a> fn(RecordRef<'a>) -> Field<'a, bool>,
+            (|r| ColumnsRef::cancel_requested(*r)) as for<'a> fn(RecordRef<'a>) -> Field<'a, bool>,
         ),
         ("withdraw_deleted", |r| r.withdraw_deleted()),
         ("user_joined", |r| r.user_joined()),
@@ -106,7 +106,7 @@ fn borrowed_text_and_counts_keep_unexpected_cells() {
         for (key, access) in [
             (
                 "hold",
-                (|r| RecordRef::hold(r)) as for<'a> fn(RecordRef<'a>) -> Field<'a, &'a json::Str>,
+                (|r| ColumnsRef::hold(*r)) as for<'a> fn(RecordRef<'a>) -> Field<'a, &'a json::Str>,
             ),
             ("withdraw_reason", |r| r.withdraw_reason()),
             ("last_error", |r| r.last_error()),
@@ -143,7 +143,7 @@ fn borrowed_text_and_counts_keep_unexpected_cells() {
         for (key, access) in [
             (
                 "recovery_attempts",
-                (|r| RecordRef::recovery_attempts(r))
+                (|r| ColumnsRef::recovery_attempts(*r))
                     as for<'a> fn(RecordRef<'a>) -> Field<'a, i64>,
             ),
             ("retry_count", |r| r.retry_count()),
@@ -229,6 +229,43 @@ fn deadlines_keep_strict_numbers_separate_from_arithmetic() {
                 number.filter(|n| *n != 0.0).unwrap_or(0.0).to_bits()
             );
             assert!(std::ptr::eq(view.as_value(), &raw));
+        }
+    }
+}
+
+#[test]
+fn what_is_kept_and_what_is_the_same_follow_the_values_themselves() {
+    let nan = Some(Value::Float(f64::NAN));
+    for input in cases().chain([nan.clone()]) {
+        let kept = input.as_ref().unwrap_or(&json::NULL);
+        let raw = object("reset_at", input.clone());
+        let time = RecordRef::from_value(&raw)
+            .unwrap()
+            .timestamp(Timestamp::Reset);
+        assert_eq!(time.is_set(), pyval::truthy(kept), "{input:?}");
+        assert_eq!(time.absent(), *kept == Value::Null, "{input:?}");
+        let number = match pyval::truthy(kept) {
+            true => pyval::Num::of(kept).map(|n| n.as_f64()),
+            false => Some(7.5),
+        };
+        assert_eq!(time.or(7.5).map(f64::to_bits), number.map(f64::to_bits));
+
+        let raw = object("hold", input.clone());
+        let hold = RecordRef::from_value(&raw).unwrap().hold();
+        let text = match kept {
+            Value::Str(text) => text.as_str(),
+            _ => None,
+        };
+        assert_eq!(hold.as_str(), text, "{input:?}");
+        assert_eq!(hold.or_empty(), text.unwrap_or(""), "{input:?}");
+
+        let raw = object("interruption_id", input.clone());
+        let one = RecordRef::from_value(&raw).unwrap();
+        for other in cases().chain([nan.clone()]) {
+            let raw = object("chain_origin_id", other.clone());
+            let origin = RecordRef::from_value(&raw).unwrap().chain_origin_id();
+            let equal = pyval::eq(kept, other.as_ref().unwrap_or(&json::NULL));
+            assert_eq!(one.id().same(origin), equal, "{input:?} {other:?}");
         }
     }
 }

@@ -20,6 +20,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_platform::cmdline::quote_argument;
 use car_platform::paths::pathlib_text;
 use car_platform::startup::NO_REMOTE_DEBUG;
@@ -354,7 +355,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         };
         facts.started = true;
         let Value::Object(heartbeat) = &heartbeat else {
-            return Err(Raised("AttributeError"));
+            return Err(Raised(FaultKind::MissingAttribute.class()));
         };
         heartbeat_pid = int_pid(heartbeat.get("pid"));
         facts.in_job = Some(truthy(heartbeat.get("in_job")));
@@ -432,20 +433,16 @@ pub enum PythonRole {
 
 /// `_role`'s dispatch on the reference's route over `rest`'s length: IndexError where the hand's words are not all there.
 pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
-    match role {
-        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => {
-            if rest < 3 {
-                Err(Raised("IndexError"))
-            } else {
-                Ok(PythonRole::Helper)
-            }
+    let given = |wanted: usize, found: PythonRole| {
+        if rest < wanted {
+            return Err(Raised(FaultKind::OutOfBounds.class()));
         }
+        Ok(found)
+    };
+    match role {
+        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => given(3, PythonRole::Helper),
         Value::Str(word) if word.as_str() == Some(HEARTBEAT_ROLE) => {
-            if rest < 1 {
-                Err(Raised("IndexError"))
-            } else {
-                Ok(PythonRole::Heartbeat)
-            }
+            given(1, PythonRole::Heartbeat)
         }
         _ => Ok(PythonRole::Nothing),
     }
@@ -466,12 +463,11 @@ pub trait RoleHands {
     fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
 }
 
-// The helper waited after every returned exit code, including 3 on refusal
-// or a missing reply. Only an exception or timeout ended it immediately.
+// Wait after a returned exit code, including a refusal or missing reply.
 fn returned(answer: Answer) -> bool {
     match answer {
         Answer::Started(_) | Answer::Refused(_) | Answer::NoReply | Answer::Invalid => true,
-        Answer::Timeout | Answer::Failed => false,
+        Answer::Busy | Answer::Timeout | Answer::Failed => false,
     }
 }
 
@@ -645,6 +641,7 @@ mod role_tests {
             (Answer::Refused(3), true),
             (Answer::NoReply, true),
             (Answer::Invalid, true),
+            (Answer::Busy, false),
             (Answer::Failed, false),
             (Answer::Timeout, false),
         ] {

@@ -60,6 +60,7 @@ pub struct Bar {
     note: Option<(String, String)>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
+    attempt: u64,
     deadline: f64,
     retry: Vec<(Key, f64)>,
     clear: Option<(Map, bool)>,
@@ -127,11 +128,16 @@ impl Bar {
             let args = if cmd == "advanced-words" {
                 self.shared.borrow().c.locale_args(None)
             } else {
-                Map::new()
+                Default::default()
             };
             self.deadline = now + READ_TIMEOUT;
             self.reading = Some(cmd);
-            out.push(call(cmd, args, false))
+            self.attempt = self.shared.borrow_mut().begin_read(cmd);
+            let mut request = call(cmd, args, false);
+            if let Effect::Call(_, _, work) = &mut request {
+                *work = car_window::page::Work::Attempt(self.attempt);
+            }
+            out.push(request)
         }
     }
     fn refresh(&mut self, d: &Data, shown: bool, out: &mut Vec<Effect>) {
@@ -320,6 +326,11 @@ impl Bar {
         let mut s = shared.borrow_mut();
         if self.reading == Some(k) {
             self.reading = None;
+            if !s.latest.contains(&(k, self.attempt)) {
+                drop(s);
+                self.next(d.now, out);
+                return;
+            }
             if !done {
                 self.retry.push((k, d.now + READ_TIMEOUT));
                 self.queue(k);
@@ -526,10 +537,7 @@ impl Page for Bar {
         let note = self
             .chosen(&s)
             .filter(|m| {
-                matches!(get(m, "row_kind"), "steer" | "message_retry")
-                    || (get(m, "row_kind") == "message"
-                        && object(m, "row_source")
-                            .is_some_and(|source| crate::joined::numeric(source, "retry_at")))
+                matches!(get(m, "row_kind"), "steer" | "message_retry") || yes(m, "row_retry")
             })
             .map(|m| get(m, "row_said"))
             .or_else(|| self.note.as_ref().map(|p| p.1.as_str()));

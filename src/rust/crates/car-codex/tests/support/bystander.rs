@@ -16,7 +16,7 @@ pub fn check(home: &Path, path: &str, updated: &str) {
     let lock = folder.join(format!("{THREAD}.lock"));
     let lock = lock.to_string_lossy();
     let home = home.to_string_lossy();
-    let stand = |engine: &str, first: &[(i64, i64)]| {
+    let stand = |engine: &str, first: &[(i64, i64)], cost: u64| {
         let rows = vec![
             row(10, 1, &main_path("26.1201.0.0"), 100, true),
             row(20, 10, path, 120, true),
@@ -26,6 +26,7 @@ pub fn check(home: &Path, path: &str, updated: &str) {
             row(MONITOR.0, 1, r"C:\tools\monitor.exe", MONITOR.1, false),
         ];
         let mut stand = Stand::new(rows, &[20]);
+        stand.next_cost_ms = cost.into();
         stand.signed_engines = vec![path.into(), updated.into()];
         stand.set_lock(&lock, vec![WRITER]);
         stand
@@ -37,15 +38,18 @@ pub fn check(home: &Path, path: &str, updated: &str) {
     };
     let config = car_config::Os::here(false, Arc::new(NoLinks));
     // Another engine beside the writer, or an owner that began at another time, is no bystander.
-    for (first, told) in [
-        (&[WRITER][..], true),
-        (&[MONITOR, WRITER], true),
-        (&[WRITER, MONITOR], true),
-        (&[WRITER, (50, 80)], false),
-        (&[WRITER, (MONITOR.0, 91)], false),
-        (&[MONITOR], false),
+    // A first answer after the ceiling tells the roots apart for nobody, however quick the next ones are.
+    for (first, cost, told) in [
+        (&[WRITER][..], 0, true),
+        (&[MONITOR, WRITER], 0, true),
+        (&[WRITER, MONITOR], 0, true),
+        (&[WRITER, (50, 80)], 0, false),
+        (&[WRITER, (MONITOR.0, 91)], 0, false),
+        (&[MONITOR], 0, false),
+        (&[WRITER], 1_000, true),
+        (&[WRITER], 31_000, false),
     ] {
-        let system = stand(path, first);
+        let system = stand(path, first, cost);
         let mut backend = Backend::new(system.clone(), &home, path, false, "test");
         let (app, loaded) = backend.app_with_writer(Some(THREAD)).unwrap();
         let mut main = system.process_identity(&30.into()).unwrap();
@@ -53,21 +57,17 @@ pub fn check(home: &Path, path: &str, updated: &str) {
             map.insert("server".into(), Value::Null);
         }
         let main = if told { main } else { Value::Null };
-        assert_eq!((app, loaded), (main, told), "the app: {first:?}");
+        let app = (app, loaded) == (main, told);
 
-        let mut backend = Backend::new(stand(updated, first), &home, path, true, "test");
+        let mut backend = Backend::new(stand(updated, first, cost), &home, path, true, "test");
         backend.seek_writer(THREAD);
         let next = backend.home_writer(&config).map(|next| next.codex_exe);
-        assert_eq!(
-            next.map(|next| next.to_lowercase()),
-            told.then(|| updated.to_lowercase()),
-            "the home's writer: {first:?}"
-        );
+        let next = next.map(|next| next.to_lowercase()) == told.then(|| updated.to_lowercase());
 
         // A second conversation's lock, so that only the remembered one can name the engine.
         let other = folder.join("0a1b2c3d-0001-7000-8000-000000000002.lock");
         std::fs::write(&other, []).unwrap();
-        let system = stand(updated, first);
+        let system = stand(updated, first, cost);
         system.set_lock(&other.to_string_lossy(), vec![(20, 120)]);
         let hint = updated.to_lowercase();
         let found = car_codex::compat::probes::recorded_recovery(
@@ -79,10 +79,11 @@ pub fn check(home: &Path, path: &str, updated: &str) {
             &config,
         );
         std::fs::remove_file(other).unwrap();
+        let found = found.0.0.ok().map(|image| image.to_lowercase()) == told.then_some(hint);
         assert_eq!(
-            found.0.0.ok().map(|image| image.to_lowercase()),
-            told.then_some(hint),
-            "the remembered conversation: {first:?}"
+            (app, next, found),
+            (true, true, true),
+            "the app, the home's writer and the remembered conversation: {first:?} {cost} ms"
         );
     }
 }

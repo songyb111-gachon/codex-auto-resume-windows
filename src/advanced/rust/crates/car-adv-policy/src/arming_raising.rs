@@ -1,0 +1,65 @@
+//! The operations of [`Arming`] for the callers that still take an answer alone: the decision points, the surfaces and
+//! the comparison programs. A failure the state does not refuse with leaves here as a panic with its own diagnostic, as
+//! it always did for them. Each goes when its last caller reads the `try_` operation beside it.
+
+use super::*;
+
+macro_rules! raising {
+    ($($name:ident = $tried:ident($($argument:ident: $kind:ty),*) -> $answer:ty;)*) => {
+        impl Arming<'_> {
+            $(pub fn $name(&self, $($argument: $kind),*) -> $answer {
+                StateFault::finish(self.$tried($($argument),*))
+            })*
+        }
+    };
+}
+
+raising! {
+    current = try_current(view: Option<&Value>, policy: Option<&Policy>) -> States;
+    read = try_read(view: Option<&Value>, policy: Option<&Policy>, live: &[&str]) -> Read;
+    trip = try_trip(capability: &str, reason: OffReason) -> Result<bool, Unavailable>;
+    kept = try_kept(capability: &str) -> bool;
+    sweep = try_sweep(core_view: &dyn CoreView) -> ();
+    resender = try_resender(record: &Value, states: &States) -> Option<(String, ArmingState)>;
+    moved = try_moved(record: &Value, state: &str) -> bool;
+    arm = try_arm(request: &ArmRequest) -> Result<Value, Undecodable>;
+}
+
+/// The same for an operation whose answer goes over the wire as it is, and whose words all came over it.
+macro_rules! raising_wire {
+    ($($name:ident = $tried:ident($($word:ident),*);)*) => {
+        impl Arming<'_> {
+            $(#[allow(clippy::too_many_arguments)]
+            pub fn $name(&self, $($word: &Value),*) -> Value {
+                StateFault::finish(self.$tried($($word),*))
+            })*
+        }
+    };
+}
+
+raising_wire! {
+    disarm = try_disarm(capability, actor);
+    all_off = try_all_off(actor);
+    set_global_hourly = try_set_global_hourly(value, generation, actor);
+    set_option = try_set_option(capability, key, value, generation, actor);
+    wordings_view = try_wordings_view(capability);
+    set_wording = try_set_wording(capability, key, words, generation, actor);
+    add_rule = try_add_rule(tag, status_from, status_to, category, generation, actor);
+    remove_rule = try_remove_rule(rule, generation, actor);
+    rules_view = try_rules_view();
+    samples_view = try_samples_view();
+    listing = try_listing();
+}
+
+impl Arming<'_> {
+    pub fn set_keep_on(&self, request: &KeepRequest) -> Value {
+        StateFault::finish(self.try_set_keep_on(request))
+    }
+
+    pub fn edition_entered(&self) -> StateResult<i64> {
+        match self.try_edition_entered() {
+            Err(other @ StateFault::Other { .. }) => other.raise(),
+            answer => answer,
+        }
+    }
+}

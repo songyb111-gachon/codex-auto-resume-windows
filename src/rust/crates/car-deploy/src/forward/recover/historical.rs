@@ -4,6 +4,24 @@ use super::*;
 use records::journal::Recovery as Action;
 use std::time::Duration;
 
+// Record the old directory identity before moving it. A matching identity at
+// the destination proves that this particular move survived a power loss.
+fn receipt(j: &Journal, tree: Tree) -> String {
+    format!(".restoring-{}-{}", j.stamp().digits(), tree.name())
+}
+
+fn original_tree(home: &Folder, j: &Journal, tree: Tree) -> Result<String> {
+    let aside = j.aside(tree);
+    let name = if home.inspect(Path::new(&aside))?.is_some() {
+        aside
+    } else {
+        let saved = home.read(&receipt(j, tree), 128)?.ok_or(Fault::Damaged)?.0;
+        require(saved == fingerprint(home, tree.name())?.as_bytes())?;
+        tree.name().to_owned()
+    };
+    Ok(name)
+}
+
 // Historical Rust installers left no private coordinator. Require agreement
 // between the pending origin, journal and both complete original trees.
 fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pending>> {
@@ -21,12 +39,7 @@ fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pe
     let mut app = String::new();
     for tree in [Tree::App, Tree::Runtime] {
         require(j.trees().contains(&tree))?;
-        let old = j.aside(tree);
-        let base = if home.inspect(Path::new(&old))?.is_some() {
-            old
-        } else {
-            tree.name().into()
-        };
+        let base = original_tree(home, j, tree)?;
         for required in &home::REQUIRED[..4] {
             if let Ok(name) = Path::new(required).strip_prefix(tree.name()) {
                 require(file(home, Path::new(&base).join(name))?)?;
@@ -73,12 +86,15 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
             other => other,
         };
         match action {
-            Action::NoAside => require(home.inspect(target)? == Some(Kind::Directory))?,
+            Action::NoAside => {
+                original_tree(home, journal, tree)?;
+                require(home.inspect(target)? == Some(Kind::Directory))?;
+            }
             Action::PreserveBoth => keep = true,
             Action::ReplacePartial | Action::Restore => {
                 if action == Action::ReplacePartial {
                     // Quarantine rather than delete an interrupted, unverified tree.
-                    let name = format!("{}.retained-{}", tree.name(), journal.stamp().digits());
+                    let name = Folder::retained_name(tree.name())?;
                     require(home.inspect(Path::new(&name))?.is_none())?;
                     spare.push((target.into(), name.into(), home.evidence(target)?));
                 }
@@ -91,6 +107,29 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
         }
     }
     require(!keep || (restore.is_empty() && home::payload(home)?))?;
+    for &tree in journal.trees() {
+        let aside = journal.aside(tree);
+        if restore.iter().any(|(from, _, _)| Path::new(&aside) == from) {
+            let note = receipt(journal, tree);
+            let id = fingerprint(home, &aside)?;
+            if let Some((saved, _)) = home.read(&note, 128)? {
+                require(saved == id.as_bytes())?;
+            } else {
+                let stage = format!("{note}.writing");
+                let path = Path::new(&stage);
+                if home.inspect(path)?.is_some() {
+                    let dest = Folder::retained_name(&stage)?;
+                    home.move_sibling(path, Path::new(&dest), &home.evidence(path)?)?;
+                    say(
+                        out,
+                        M::Path(Location(&home.path().join(dest).to_string_lossy())),
+                    );
+                    say(out, M::AsideSafe);
+                }
+                home.publish(Path::new(&note), id.as_bytes(), false)?;
+            }
+        }
+    }
     let retained = spare.len();
     spare.extend(restore);
     exchange(home, &spare, out)?;
@@ -146,7 +185,7 @@ fn migration(
             .map(|_| home.evidence(path))
             .transpose()?;
         if retry && let Some(proof) = prior.as_ref() {
-            let dest = format!("{}.retained-{}", root.name(), stamp.digits());
+            let dest = Folder::retained_name(root.name())?;
             if home.inspect(Path::new(&dest))?.is_some() {
                 return Err(Fault::Damaged.into());
             }
@@ -259,10 +298,14 @@ pub(super) fn recover(
         .as_ref()
         .map(|j| retry_copy(home, j, store))
         .transpose()
-        .map_err(|_| defer(io.out, Recovery::UndoMigration))?
+        .map_err(|_| {
+            say(io.out, M::InstallArchiveAgain);
+            defer(io.out, Recovery::UndoMigration)
+        })?
         .flatten();
     let keep = if let Some(j) = &journal {
-        trees(home, j, original.is_some(), io.out)?
+        trees(home, j, original.is_some(), io.out)
+            .inspect_err(|_| say(io.out, M::InstallArchiveAgain))?
     } else {
         false
     };
@@ -314,6 +357,16 @@ pub(super) fn recover(
     require(store.complete(owed)?)?;
     store.retire_pick()?;
     Records::retire(home, JOURNAL)?;
+    if let Some(j) = journal {
+        for &tree in j.trees() {
+            let note = receipt(&j, tree);
+            if let Ok(Some((saved, _))) = home.read(&note, 128)
+                && fingerprint(home, tree.name()).is_ok_and(|id| id.as_bytes() == saved)
+            {
+                let _ = home.retire(Path::new(&note));
+            }
+        }
+    }
     say(io.out, M::FilesRestored);
     Ok(Some(Resolution::Restored(if code == 2 {
         Registration::Unconfirmed

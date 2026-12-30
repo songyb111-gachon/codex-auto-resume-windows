@@ -68,7 +68,7 @@ pub fn alias_valid(value: &Value) -> bool {
     };
     let count = text.chars().count();
     (1..=ALIAS_MOST).contains(&count)
-        && text == car_machine::pytext::strip(text)
+        && text == car_machine::chars::strip(text)
         && text.chars().all(|c| is_alnum(c) || c == ' ' || c == '-')
         && !reserved(&text.to_uppercase())
 }

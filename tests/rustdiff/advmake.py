@@ -6,8 +6,7 @@ The reference's `Runtime._code_of` lets the class `definition.make(paths)` raise
 <id>: a hook raised <class> (from <cause>)"). car-adv's runtime learns the class through `runtime::make_raised` (S7.3d2);
 advserve's makers hand it what the test's `make` raised, so the line names that class, never car-adv's TypeError of a
 code that is no code. (A `make` that answers None is not here: the reference keeps None as the code and its hook raises
-AttributeError, where car-adv says TypeError and asks the `make` again - a difference only a test's `make` reaches,
-named in GROUNDWORK "Integration 14" for a product seat.)
+AttributeError, where car-adv says TypeError and asks the `make` again - a difference only a test's `make` reaches.)
 
 The scenario is advsurface.py's shape: one script, run as the tag ships and with tests/rustdiff/shim.py installed under
 CODEX_AR_CORE=rust; every home is the run's scratch folder.

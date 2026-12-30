@@ -172,10 +172,13 @@ pub(crate) fn live_main(
 }
 
 /// Who holds this conversation's lock, for [`live_main`] to tell several roots apart by. A program that only looks
-/// for a moment does not hide the one engine.
+/// for a moment does not hide the one engine, and an answer after the ceiling tells nothing apart.
 pub(crate) fn lock_owner(system: &dyn System, rows: &[Value], lock: &str) -> Result<Vec<Value>> {
     let locks = [lock.to_owned()];
     let look = super::lock_read::Look::new(system, rows, &locks)?;
+    if look.late() {
+        return Err(Error::Adapter("resource_inventory_unstable"));
+    }
     Ok(look.candidate().cloned().into_iter().collect())
 }
 
@@ -204,6 +207,11 @@ pub fn conversation_writer(
         None => super::lock_read::Look::new(system, rows, &locks)?,
     };
     let path = checked_writer(&live, &look)?;
+    // No holder at all reads as a conversation nobody has open. After the ceiling neither
+    // that nor a writer describes this moment: unknown, never free.
+    if look.late() {
+        return Err(Error::Adapter("resource_inventory_unstable"));
+    }
     let users = if path.is_some() {
         look.candidate().cloned().into_iter().collect()
     } else {

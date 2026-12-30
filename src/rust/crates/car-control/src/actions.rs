@@ -422,8 +422,8 @@ impl Control {
         } else if !matches!(minutes, Value::Null) {
             match minutes {
                 Value::Int(count) if pyval::greater(minutes, &Value::from(0)).unwrap_or(false) => {
-                    let count = car_machine::pytext::to_float(&Value::Int(count.clone()))
-                        .map_err(|class| Failure::Other(class.to_owned()))?;
+                    let count = car_machine::scalar::whole_as_float(count)
+                        .map_err(|why| Failure::Other(why.class().to_owned()))?;
                     Some(Value::Float(now + 60.0 * count))
                 }
                 _ => None,

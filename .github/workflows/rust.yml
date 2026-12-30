@@ -6,7 +6,7 @@ name: rust
 # Rust, and test_rust_install's proofs skip there. main takes only commits dev proved. Nothing here publishes anything.
 # From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
 # gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
-# (docs/rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
+# (tests/rustdiff/rust_lanes.py --inventory: which test files each job runs, and the Python job the release keeps for the rest).
 # From v0.6.27-beta.3 test.yml calls it too (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred"):
 # dev, main and pull requests run it as the badge's run, so its own push trigger no longer names dev (a dev push would run
 # every Rust job twice); the Rust work branches keep it, for a seat's push before any test.yml run.
@@ -319,11 +319,13 @@ jobs:
         run: |
           $folder = $env:CAR_PUBLISHED_ARCHIVES
           foreach ($asset in (Get-Content -Raw -Encoding UTF8 "$folder/plan.json" | ConvertFrom-Json)) {
-            gh release download "v$($asset.version)" --repo songyb111-gachon/codex-auto-resume-windows --pattern $asset.name --dir $folder
+            gh release download "v$($asset.version)" --repo songyb111-gachon/codex-auto-resume-windows --pattern $asset.name --pattern $asset.setup --dir $folder
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Check every published archive against scripts/release.json
         run: python tests/published_updown.py --verify
+      # test_published_updown goes through the installers, test_published_programs starts each published program and this
+      # build's on what the other wrote, and asks each archive's setup program before each change of version.
       - name: Update, repair, go back and update again on scratch homes
         env:
           PYTHONPATH: "src;tests"
@@ -333,7 +335,7 @@ jobs:
           CAR_NO_REAL_PROCESSES: "1"
           CAR_NO_REAL_SECRETS: "1"
           CAR_NO_REAL_NETWORK: "1"
-        run: python -m unittest test_published_updown
+        run: python -m unittest test_published_updown test_published_programs
       # Here and not in rust-build, which every lane waits for: these are the programs the archives above were packed from.
       - name: Check the shipped DLLs for panic wires and soak probes
         shell: bash
