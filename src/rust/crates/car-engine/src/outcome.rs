@@ -176,28 +176,52 @@ impl Engine {
                 &proof,
             )
             .ok();
-        // No column, null, false, zero, "" and an empty list say no time yet. Text and what else is no number are refused.
         let started = record.timestamp(Timestamp::TurnStarted);
-        let started = started.or(now).ok_or(WRONG_KIND)?;
-        let deadline = started + self.options.unknown_reconcile_window_seconds;
-        let Some(seen) = seen.filter(TurnObservation::found) else {
-            // Unreadable is unknown, never "no progress". It is retried until the deadline.
+        // Replacing a lost start with today's clock on every look would move the deadline forever.
+        let anchor = [
+            Timestamp::TurnStarted,
+            Timestamp::Submitted,
+            Timestamp::Detected,
+        ]
+        .into_iter()
+        .find_map(|which| {
+            record
+                .timestamp(which)
+                .arithmetic()
+                .filter(|t| t.is_finite() && *t != 0.0)
+        })
+        .unwrap_or(0.0);
+        let deadline = anchor + self.options.unknown_reconcile_window_seconds;
+        let unreadable = |engine: &mut Self| {
             if now >= deadline {
-                self.transition(
+                engine.transition(
                     row,
                     "outcome_unverified",
                     Some("outcome_deadline"),
                     None,
                     None,
                     Row::new(),
-                )?;
+                )
+            } else {
+                Err(WRONG_KIND)
             }
-            return Ok(());
+        };
+        let Some(started) = started.or(now) else {
+            return unreadable(self);
+        };
+        let Some(seen) = seen.filter(TurnObservation::found) else {
+            return if now >= deadline {
+                unreadable(self)
+            } else {
+                Ok(())
+            };
         };
         // Kept as the source said it. A status that is no text is none of the words below.
         let status = seen.status();
         let status_word = text(status);
-        let foreign = seen.joined().ok_or(WRONG_KIND)?;
+        let Some(foreign) = seen.joined() else {
+            return unreadable(self);
+        };
         let with_status = |status: &Value| py::row(vec![("recovery_turn_status", status.clone())]);
         let state = state_of(row);
         if foreign && seen.worked_before() {
@@ -261,14 +285,7 @@ impl Engine {
                     )?;
                 }
             } else if now >= deadline {
-                self.transition(
-                    row,
-                    "outcome_unverified",
-                    Some("outcome_deadline"),
-                    None,
-                    None,
-                    Row::new(),
-                )?;
+                return unreadable(self);
             } else if record.recovery_turn_status().as_str() != Some("inProgress") {
                 self.store.update(
                     record.id().or_empty(),
@@ -282,7 +299,9 @@ impl Engine {
             self.transition(row, "turn_completed", None, None, None, with_status(status))?;
         } else {
             let completed = seen.as_ref().timestamp(Timestamp::Completed);
-            let completed = completed.or(started).ok_or(WRONG_KIND)?;
+            let Some(completed) = completed.or(started) else {
+                return unreadable(self);
+            };
             if now < completed + self.options.settle_seconds {
                 return Ok(());
             }

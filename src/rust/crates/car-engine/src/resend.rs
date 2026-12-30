@@ -307,7 +307,7 @@ impl Engine {
         };
         let home = Some(self.home_key.as_str());
         for row in self.store.records_where(&states, home, &mut wanted)? {
-            if !was_resent(&row) || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
+            if !was_resent(&row) || now - py::or_zero(get(&row, "last_claim_at")) > window {
                 continue;
             }
             let looked = (|| -> Py<()> {

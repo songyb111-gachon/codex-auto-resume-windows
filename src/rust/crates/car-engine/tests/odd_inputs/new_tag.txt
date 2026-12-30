@@ -42,9 +42,7 @@ reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge em
 @5 17
 
 #2
-@0 1
-<done> raised TypeError
-@7 17
+@7 15
 
 #3
 @16 1
@@ -296,9 +294,7 @@ reading.windows: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge 
 @5 21
 
 #2
-@0 1
-<done> raised TypeError
-@7 21
+@7 19
 
 #3
 @9 17

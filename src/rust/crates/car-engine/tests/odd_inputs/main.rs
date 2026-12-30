@@ -6,6 +6,7 @@
 //! where it differs, `<was> is`, with `<it>` for the odd value itself.
 mod changes;
 mod clock;
+mod damaged;
 mod detection;
 mod following;
 mod records;

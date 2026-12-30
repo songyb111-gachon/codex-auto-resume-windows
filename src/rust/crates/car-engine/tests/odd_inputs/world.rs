@@ -207,10 +207,10 @@ impl Os for Paths {
 impl car_scheduler::Store for Script {
     fn get(&self, key: &str) -> Py<Option<Row>> {
         said!(self, "get", key)?;
-        if let Some(Ok(Value::Object(other))) = self.answers.lock().unwrap().get("get other")
+        if let Some(other) = self.answers.lock().unwrap().get("get other")
             && key != KEY
         {
-            return Ok(Some(other.clone()));
+            return maybe(other.clone());
         }
         Ok(self.current.lock().unwrap().clone())
     }

@@ -671,11 +671,11 @@ UPDATE(<KEY> odd
     LOG None held_after_sleep 1
     notify(after_sleep,{"slept": 8900.0, "count": 1})
 
-row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty list map | #2 0 | #3 word surrogate listed
-row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
-row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
-row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #3 list listed map
+row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #1 later inf huge
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #1 later inf huge
+row.interruption_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #5 list listed map
 row.hold: = missing null | #1 false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
 row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word surrogate list listed map | #8 0 | #9 7 -2
@@ -691,17 +691,17 @@ held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word sur
 @3 3
 
 #3
-@0 1
-<1> raised TypeError
-@3 3
-
-#4
 @3 1
 HOLD_WAITING(<KEY>
 
-#5
+#4
 @3 1
 HOLD_WAITING(<KEY> odd
+
+#5
+@0 1
+<1> raised TypeError
+@3 3
 
 #6
 @0 1
@@ -734,11 +734,11 @@ lept": 8900.0, "count": <1> <it>
     LOG None held_after_sleep 1
     notify(after_sleep,{"slept": 8900.0, "count": 1})
 
-row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty list map | #2 0 | #3 word surrogate listed
-row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge | #3 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge | #3 word surrogate listed
-row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
-row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #3 list listed map
+row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty word surrogate list listed map | #1 later nan inf huge
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty word surrogate list listed map | #1 later nan inf huge
+row.interruption_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #5 list listed map
 row.hold: = missing null | #1 false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
 row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word surrogate list listed map | #8 0 | #9 7 -2
@@ -754,19 +754,19 @@ held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word sur
 @3 4
 
 #3
-@0 1
-<1> raised TypeError
-@3 4
-
-#4
 @3 2
 retried_at(<KEY> 
 HOLD_WAITING(<KEY>
 
-#5
+#4
 @3 2
 retried_at(<KEY> odd
 HOLD_WAITING(<KEY> odd
+
+#5
+@0 1
+<1> raised TypeError
+@3 4
 
 #6
 @0 1

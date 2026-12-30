@@ -370,18 +370,18 @@ parent.chain_continuations: #19 missing | #20 null false true -0.0 -2 1.5 nan em
 parent.detected_at: #21 missing | #22 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 parent.chain_origin_id: #23 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #24 word
 parent.parent_interruption_id: #25 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #26 empty | #27 word
-parent.no_progress_count: = missing null false true 0 -0.0 -2 1.5 nan empty word surrogate list listed map | #11 7 later | #28 inf huge
-origin.detected_at: #29 missing null | #30 false | #31 true | #32 0 | #33 -0.0 | #34 7 | #35 -2 | #36 1.5 | #37 later | #38 nan | #39 inf | #40 huge | #41 empty | #42 word | #43 surrogate | #44 list | #45 listed | #46 map
-origin.category: #47 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #48 empty word
-origin.interruption_id: #49 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+parent.no_progress_count: = missing null false true 0 -0.0 -2 1.5 nan empty word surrogate list listed map | #11 7 later inf huge
+origin.detected_at: #28 missing null | #29 false | #30 true | #31 0 | #32 -0.0 | #33 7 | #34 -2 | #35 1.5 | #36 later | #37 nan | #38 inf | #39 huge | #40 empty | #41 word | #42 surrogate | #43 list | #44 listed | #45 map
+origin.category: #46 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #47 empty word
+origin.interruption_id: #48 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 origin.parent_interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-found.interruption_id: #50 missing | #51 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #52 empty | #53 word
-found.thread_id: #54 missing | #55 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #56 empty | #57 word
-found.turn_id: #58 missing | #59 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #60 word
-found.completed_at: #61 missing null empty word surrogate list listed map | #62 false true 0 -0.0 7 -2 1.5 | #63 later nan inf huge
-found.started_at: = missing null | #64 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-found.ordinal: #65 missing | #66 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-found.category: #67 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.interruption_id: #49 missing | #50 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #51 empty | #52 word
+found.thread_id: #53 missing | #54 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #55 empty | #56 word
+found.turn_id: #57 missing | #58 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #59 word
+found.completed_at: #60 missing null false true 0 -0.0 7 -2 1.5 empty word surrogate list listed map | #61 later nan inf huge
+found.started_at: = missing null | #62 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #63 missing | #64 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #65 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 found.retry_after: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -524,100 +524,106 @@ get(<origin> odd
 get(<origin> odd
 
 #28
-@0 30
-PANIC
-
-#29
 @0 1
 done Ok(<"1789999970.0"> "null"
 
-#30
+#29
 @0 1
 done Ok(<"1789999970.0"> "false"
 
-#31
+#30
 @0 1
 done Ok(<"1789999970.0"> "true"
 
-#32
+#31
 @0 1
 done Ok(<"1789999970.0"> "0"
 
-#33
+#32
 @0 1
 done Ok(<"1789999970.0"> "-0.0"
 
-#34
+#33
 @0 1
 done Ok(<"1789999970.0"> "7"
 
-#35
+#34
 @0 1
 done Ok(<"1789999970.0"> "-2"
 
-#36
+#35
 @0 1
 done Ok(<"1789999970.0"> "1.5"
 
-#37
+#36
 @0 1
 done Ok(<"1789999970.0"> "1790000500.0"
 
-#38
+#37
 @0 1
 done Ok(<"1789999970.0"> "\"NaN\""
 
-#39
+#38
 @0 1
 done Ok(<"1789999970.0"> "\"inf\""
 
-#40
+#39
 @0 1
 done Ok(<"1789999970.0"> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
 
-#41
+#40
 @0 1
 done Ok(<"1789999970.0"> "\"\""
 
-#42
+#41
 @0 1
 done Ok(<"1789999970.0"> "\"odd\""
 
-#43
+#42
 @0 1
 done Ok(<"1789999970.0"> "\"\\ud800\""
 
-#44
+#43
 @0 1
 done Ok(<"1789999970.0"> "[]"
 
-#45
+#44
 @0 1
 done Ok(<"1789999970.0"> "[1]"
 
-#46
+#45
 @0 1
 done Ok(<"1789999970.0"> "{}"
 
-#47
+#46
 @0 1
 1789999970.0") Ok(Some([<"timeout"> ""
 
-#48
+#47
 @0 1
 1789999970.0") Ok(Some([<"timeout"> <it>
 
-#49
+#48
 @0 1
 e Ok("1789999970.0") Ok(<Some(["timeout", "unknown"])> None
 
-#50
+#49
 @13 1
 get(<child> 
 @22 1
 ion({"interruption_id": <"child"> null
 @24 3
 : 4, "interruption_id": <"child"> null
+get(<child> 
+read") failure_taken_up <"child"> ""
+
+#50
+@13 1
+get(<child> 
+@22 1
+ion({"interruption_id": <"child"> <it>
+@24 3
+: 4, "interruption_id": <"child"> <it>
 get(<child> 
 read") failure_taken_up <"child"> ""
 
@@ -629,29 +635,19 @@ ion({"interruption_id": <"child"> <it>
 @24 3
 : 4, "interruption_id": <"child"> <it>
 get(<child> 
-read") failure_taken_up <"child"> ""
+read") failure_taken_up <"child"> <it>
 
 #52
 @13 1
-get(<child> 
+get(<child> odd
 @22 1
 ion({"interruption_id": <"child"> <it>
 @24 3
 : 4, "interruption_id": <"child"> <it>
-get(<child> 
+get(<child> odd
 read") failure_taken_up <"child"> <it>
 
 #53
-@13 1
-get(<child> odd
-@22 1
-ion({"interruption_id": <"child"> <it>
-@24 3
-: 4, "interruption_id": <"child"> <it>
-get(<child> odd
-read") failure_taken_up <"child"> <it>
-
-#54
 @12 1
 thread_enabled(<thread> 
 @15 5
@@ -664,6 +660,22 @@ chain_parent(<thread>
 : "child", "thread_id": <"thread"> null
 thread_tier(<thread> 
 REGISTER({"thread_id": <"thread"> null
+@26 1
+LOG Some(<"thread"> ""
+
+#54
+@12 1
+thread_enabled(<thread> 
+@15 5
+claimed(<thread> 
+turn_progress(<thread> 
+chain_parent(<thread> 
+claimed(<thread> 
+chain_parent(<thread> 
+@22 3
+: "child", "thread_id": <"thread"> <it>
+thread_tier(<thread> 
+REGISTER({"thread_id": <"thread"> <it>
 @26 1
 LOG Some(<"thread"> ""
 
@@ -681,25 +693,9 @@ chain_parent(<thread>
 thread_tier(<thread> 
 REGISTER({"thread_id": <"thread"> <it>
 @26 1
-LOG Some(<"thread"> ""
-
-#56
-@12 1
-thread_enabled(<thread> 
-@15 5
-claimed(<thread> 
-turn_progress(<thread> 
-chain_parent(<thread> 
-claimed(<thread> 
-chain_parent(<thread> 
-@22 3
-: "child", "thread_id": <"thread"> <it>
-thread_tier(<thread> 
-REGISTER({"thread_id": <"thread"> <it>
-@26 1
 LOG Some(<"thread"> <it>
 
-#57
+#56
 @12 1
 thread_enabled(<thread> odd
 @15 5
@@ -715,6 +711,17 @@ REGISTER({"thread_id": <"thread"> <it>
 @26 1
 LOG Some(<"thread"> <it>
 
+#57
+@16 2
+turn_progress(thread,<turn> 
+chain_parent(thread,<turn> 
+@19 1
+chain_parent(thread,<turn> 
+@22 1
+": "thread", "turn_id": <"turn"> null
+@24 1
+": "thread", "turn_id": <"turn"> null
+
 #58
 @16 2
 turn_progress(thread,<turn> 
@@ -722,22 +729,11 @@ chain_parent(thread,<turn>
 @19 1
 chain_parent(thread,<turn> 
 @22 1
-": "thread", "turn_id": <"turn"> null
+": "thread", "turn_id": <"turn"> <it>
 @24 1
-": "thread", "turn_id": <"turn"> null
+": "thread", "turn_id": <"turn"> <it>
 
 #59
-@16 2
-turn_progress(thread,<turn> 
-chain_parent(thread,<turn> 
-@19 1
-chain_parent(thread,<turn> 
-@22 1
-": "thread", "turn_id": <"turn"> <it>
-@24 1
-": "thread", "turn_id": <"turn"> <it>
-
-#60
 @16 2
 turn_progress(thread,<turn> odd
 chain_parent(thread,<turn> odd
@@ -748,39 +744,34 @@ chain_parent(thread,<turn> odd
 @24 1
 ": "thread", "turn_id": <"turn"> <it>
 
-#61
-@0 1
-<done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
-@15 15
-
-#62
+#60
 @15 13
 
-#63
+#61
 @22 1
 : null, "completed_at": <1789999960.0> <it>
 @24 1
 "turn", "completed_at": <1789999960.0> <it>
 
-#64
+#62
 @22 1
 unknown", "started_at": <null> <it>
 @24 1
 999960.0, "started_at": <null> <it>
 
-#65
+#63
 @22 1
 789999960.0, "ordinal": <4> null
 @24 1
 d_at": null, "ordinal": <4> null
 
-#66
+#64
 @22 1
 789999960.0, "ordinal": <4> <it>
 @24 1
 d_at": null, "ordinal": <4> <it>
 
-#67
+#65
 @19 9
 
 == not taken up

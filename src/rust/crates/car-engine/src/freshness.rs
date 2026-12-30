@@ -149,11 +149,7 @@ impl Engine {
         }
         let found = gate_schedule(row, now, quiet_until, false, false);
         // A reset that is missing, null, zero, "" or no number is not ahead.
-        let ahead = record
-            .timestamp(Timestamp::Reset)
-            .arithmetic()
-            .unwrap_or(0.0)
-            > now;
+        let ahead = record.timestamp(Timestamp::Reset).or_zero() > now;
         if !(found.1 == "waiting_reset" || (found.1 == "not_due" && ahead)) {
             return Ok((found, None));
         }
@@ -266,18 +262,25 @@ impl Engine {
             let standing = self.store.usage_snapshot(now);
             for (name, token) in before {
                 let Some(key) = name.as_str() else { continue };
-                if unwritten.contains(key)
-                    || !standing
-                        .get(name)
-                        .is_some_and(|now| same_request(now, token))
-                {
+                let pending = standing
+                    .get(name)
+                    .is_some_and(|now| same_request(now, token));
+                if unwritten.contains(key) || !pending {
                     continue;
                 }
-                let Some(row) = self.store.get(key)? else {
-                    self.store
-                        .usage_left(key, token, now, None)
-                        .map_err(|err| err.class())?;
-                    continue;
+                // A damaged record keeps its click. A database failure still ends this sweep.
+                use car_machine::lax::FaultKind::{self, Store, WrongKind};
+                let row = match self.store.get(key) {
+                    Err(e) if matches!(FaultKind::from_class(e), Some(Store | WrongKind)) => {
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                    Ok(Some(row)) => row,
+                    Ok(None) => {
+                        let left = self.store.usage_left(key, token, now, None);
+                        left.map_err(|err| err.class())?;
+                        continue;
+                    }
                 };
                 if columns(&row).home_key().as_str() != Some(self.home_key.as_str()) {
                     continue;
@@ -286,9 +289,8 @@ impl Engine {
                 let why = self
                     .not_served(&row, now, quiet, None, &Value::Null)?
                     .unwrap_or_else(|| "held".into());
-                self.store
-                    .usage_left(key, token, now, Some(&why))
-                    .map_err(|err| err.class())?;
+                let left = self.store.usage_left(key, token, now, Some(&why));
+                left.map_err(|err| err.class())?;
             }
             Ok(())
         })();
@@ -629,22 +631,22 @@ impl Engine {
     /// `woke` is when it woke: what falls due from there on, the PC awake again, waits for nobody.
     pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Py<i64> {
         self.woken();
-        let Some(threshold) = power::sleep_threshold(&self.policy()) else {
-            return Ok(0);
-        };
-        if !past_sleep_limit(slept, threshold) {
+        if !power::sleep_threshold(&self.policy()).is_some_and(|t| past_sleep_limit(slept, t)) {
             return Ok(0);
         }
         let now = self.now();
         let mut due = Vec::new();
-        for record in self
-            .store
-            .records_with(UNSENT, None)
-            .map_err(|err| err.class())?
-        {
-            let rec = Rec::of(record);
+        let records = self.store.records_with(UNSENT, None);
+        for record in records.map_err(|err| err.class())? {
+            // Let fell_due see the same missing times as the retry check, on this copy only.
+            let mut row = record.into_row();
+            for name in ["reset_at", "not_before", "next_retry_at"] {
+                if py::arithmetic(get(&row, name)).is_none() {
+                    row.shift_remove(name);
+                }
+            }
+            let rec = Rec::from_row(row);
             let whole = rec.whole();
-            // A time that is missing or no number is 0: nothing was postponed, and there is no reset.
             let time = |which| rec.as_ref().timestamp(which).arithmetic().unwrap_or(0.0);
             let asleep = if power::fell_due(whole, &Value::Float(since), &Value::Float(woke))? {
                 true
@@ -666,11 +668,10 @@ impl Engine {
                 due.push(rec.key().to_owned());
             }
         }
-        let held = if due.is_empty() {
-            0
-        } else {
-            self.store.hold_waiting(&due, power::HOLD, now)?
-        };
+        if due.is_empty() {
+            return Ok(0);
+        }
+        let held = self.store.hold_waiting(&due, power::HOLD, now)?;
         if held != 0 {
             self.log(None, "held_after_sleep", Value::from(held));
             let payload = row(vec![

@@ -247,7 +247,7 @@ impl Engine {
         if progress.answered() {
             return Ok(Value::Null); // something happened; the chain starts over
         }
-        py::plus_one(get(last, "no_progress_count"))
+        py::next_count(get(last, "no_progress_count"))
     }
 
     pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Py<()> {
@@ -294,13 +294,15 @@ impl Engine {
             let shape = row.shift_remove("shape").unwrap_or(Value::Null);
             row.shift_remove("admissible");
             *turn = TurnRow::from_row(row); // tell_needs_you still reads the stripped rows
-            let failure = &*turn;
-            let detected = self.source.try_detect(failure);
-            let mut record = self.known_here(detected.map_err(|error| error.class())?)?;
+            let detected = self.source.try_detect(turn).map_err(|e| e.class())?;
+            // A failed read still stops detection. A key that cannot be made belongs to this turn alone.
+            let Ok(mut record) = self.known_here(detected) else {
+                continue;
+            };
             let mut hint = None;
             if record.is_none()
                 && let Some((found, corroborated)) =
-                    self.corroborated(failure.as_ref(), &shape, quiet)?
+                    self.corroborated(turn.as_ref(), &shape, quiet)?
             {
                 // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
                 // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
@@ -310,8 +312,8 @@ impl Engine {
             }
             let admissible = record.is_none() && admissible;
             if admissible {
-                let offered = self.source.try_admissible(failure);
-                record = self.known_here(offered.map_err(|error| error.class())?)?;
+                let offered = self.source.try_admissible(turn).map_err(|e| e.class())?;
+                record = self.known_here(offered).ok().flatten();
             }
             let Some(record) = record else { continue };
             // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
@@ -362,7 +364,7 @@ impl Engine {
         }
         let mut record = failure.to_row().clone();
         record.insert(Str::from("category"), Value::from(USAGE_LIMIT));
-        let Some(record) = self.known_here(Some(Detection::from_row(record)))? else {
+        let Ok(Some(record)) = self.known_here(Some(Detection::from_row(record))) else {
             return Ok(None);
         };
         let known = record.as_ref();
@@ -375,10 +377,9 @@ impl Engine {
         {
             return Ok(None);
         }
-        let completed = known
-            .timestamp(Timestamp::Completed)
-            .arithmetic()
-            .ok_or(WRONG_KIND)?;
+        let Some(completed) = known.timestamp(Timestamp::Completed).arithmetic() else {
+            return Ok(None);
+        };
         let snapshot = self
             .source
             .try_failure_snapshot(thread, known.turn_id().or_empty())
@@ -473,8 +474,9 @@ impl Engine {
         }
         let now = self.now();
         if admissible {
-            let completed = found.timestamp(Timestamp::Completed).arithmetic();
-            let completed = completed.ok_or(WRONG_KIND)?;
+            let Some(completed) = found.timestamp(Timestamp::Completed).arithmetic() else {
+                return Ok(());
+            };
             let asked = self.unadmitted.get(&key).copied().unwrap_or(-1e18);
             if completed < now - ladder::ADMISSION_MAX_AGE as f64
                 || now - asked < UNADMITTED_SECONDS
@@ -552,7 +554,9 @@ impl Engine {
         let poll = self.options.conservative_poll_seconds;
         let (state, when) = if usage {
             if reset.is_set() {
-                let reset_at = reset.arithmetic().ok_or(WRONG_KIND)?;
+                let Some(reset_at) = reset.arithmetic() else {
+                    return Ok(()); // A damaged hint cannot justify scheduling this turn.
+                };
                 (
                     RecordState::WaitingReset,
                     (now + 30.0).max(reset_at + self.options.reset_grace_seconds),

@@ -33,13 +33,17 @@ impl Engine {
         let kinds = needsyou::kinds(&self.policy());
         for failure in failures {
             let turn = failure.as_ref();
-            let done = turn.timestamp(Timestamp::Completed);
+            let Some(done) = turn
+                .timestamp(Timestamp::Completed)
+                .arithmetic()
+                .filter(|at| at.is_finite())
+            else {
+                continue;
+            };
             let category = turn.category_text().or_empty();
             let thread = turn.thread_id().or_empty();
-            // A failure with no time is passed by. One whose time is no number ends the look.
             if kinds.contains(&category)
-                && !done.absent()
-                && now - done.arithmetic().ok_or(WRONG_KIND)? <= needsyou::WINDOW_SECONDS as f64
+                && now - done <= needsyou::WINDOW_SECONDS as f64
                 && self.store.thread_enabled(thread)?
             {
                 let found = Detection::from_row(turn.to_row().clone());

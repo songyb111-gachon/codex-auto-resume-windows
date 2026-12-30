@@ -495,9 +495,7 @@ id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain":
 LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll "900"
 
 #34
-@0 1
-<done> raised TypeError
-@13 9
+@13 7
 
 #35
 @14 1
@@ -904,9 +902,8 @@ l(false), legacy_carry: <Int(1> Float(NaN
 l(false), legacy_carry: <Int(1> Float(inf
 
 #16
-@0 1
-<done> raised OverflowError
-@16 7
+@17 1
+lse), legacy_carry: Int(<1> 9223372036854775807
 
 #17
 @0 1

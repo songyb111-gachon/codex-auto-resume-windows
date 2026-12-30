@@ -85,6 +85,19 @@ pub fn plus_one(value: &Value) -> Py<Value> {
     }
 }
 
+/// Counts carried into a new detection stop at the largest stored integer.
+pub(crate) fn next_count(value: &Value) -> Py<Value> {
+    if let Value::Int(number) = value {
+        if let Some(count) = number.as_i64() {
+            return Ok(Value::from(count.saturating_add(1)));
+        }
+        if !number.to_string().starts_with('-') {
+            return Ok(Value::from(i64::MAX));
+        }
+    }
+    plus_one(value)
+}
+
 /// An integer a stored count is (`int(value)`).
 pub fn int_of(value: &Value) -> Py<i64> {
     match value {

@@ -287,10 +287,27 @@ pub fn inherited(
     // the count over. v0.6.28 and before kept the parent's, and so counted every one of the chain.
     let count = match failed_turn_progress {
         Value::Bool(true) => 0,
-        _ => arithmetic(get(parent, "no_progress_count")).unwrap_or(0.0) as i64 + 1,
+        _ => (arithmetic(get(parent, "no_progress_count")).unwrap_or(0.0) as i64).saturating_add(1),
     };
     found.push(("no_progress_count", int(count)));
     found
+}
+
+#[test]
+fn inherited_count_stops_at_the_largest_stored_integer() {
+    let count = |stored: Value, progress: bool| {
+        let mut parent = Row::new();
+        parent.insert("no_progress_count".into(), stored);
+        inherited(Some(&parent), &progress.into(), &Value::Null)
+            .into_iter()
+            .find(|(name, _)| *name == "no_progress_count")
+            .unwrap()
+            .1
+    };
+    assert_eq!(count(int(3), false), int(4));
+    assert_eq!(count("bad".into(), false), int(1));
+    assert_eq!(count(int(i64::MAX), true), int(0));
+    assert_eq!(count(int(i64::MAX), false), int(i64::MAX));
 }
 
 /// `birth_stop(parent, failed_turn_progress, limits, usage_category, now=..., legacy_carry=...)`.
