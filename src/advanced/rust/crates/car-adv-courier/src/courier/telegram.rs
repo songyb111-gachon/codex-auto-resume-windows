@@ -444,7 +444,7 @@ impl Poller {
             &Value::Object(body),
             &car_machine::json::Options::new().ensure_ascii(false),
         )
-        .map_err(|_| Failure::raised("UnicodeEncodeError"))?;
+        .map_err(|_| car_machine::lax::FaultKind::Encoding)?;
         http::post(
             &format!("{TELEGRAM_API}{token}/sendMessage"),
             body.as_bytes(),

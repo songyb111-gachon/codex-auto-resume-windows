@@ -427,7 +427,7 @@ fn cancel(service: &Service, path: &str, body: &[u8]) -> Result<Answer, Failed> 
         match &crate::courier::feed::loads_bytes(body) {
             Ok(Some(Value::Object(found))) => found.get("snapshot").cloned().unwrap_or(Value::Null),
             Ok(_) => return Ok(refuse(400, "body", Vec::new())),
-            Err(()) => return Err(Failed::Raised("RecursionError".into())),
+            Err(kind) => return Err(Failed::Raised(kind.class().into())),
         }
     };
     let number = cancel_number(path.split('?').next().unwrap_or("")).unwrap_or("");
