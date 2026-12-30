@@ -38,3 +38,24 @@ fn a_running_recovery_is_not_among_what_waits() {
         assert_eq!(h.light == State::Recovering, running, "{codes}");
     }
 }
+
+#[test]
+fn the_taskbar_says_waiting_for_a_due_message_alone() {
+    for (enabled, codes, messages, want) in [
+        (true, "{}", 0, State::Monitoring),
+        (true, "{}", 1, State::Waiting),
+        (true, r#"{"turn_running":1}"#, 1, State::Recovering),
+        (false, "{}", 1, State::Paused),
+    ] {
+        let mut d = Data::new();
+        let text = format!(
+            r#"{{"ok":true,"status":{{"watcher_running":true,"enabled":{enabled},"codes":{codes},"advanced":{{"due_prompts":{messages}}}}},"pending_error":"unavailable","history":[],"week":{{}}}}"#
+        );
+        d.complete(
+            Read::Dashboard,
+            Ok(Reply::read(json::from_str(&text).unwrap()).unwrap()),
+            0,
+        );
+        assert_eq!(taskbar(&d, 100.), want, "{codes} {messages}");
+    }
+}
