@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use car_machine::domain::{
     newtypes::HomeKey,
-    record::{Field, Record},
+    record::{Field, Record, Timestamp},
     states::RecordState,
 };
 use car_machine::json::{Map, Value};
@@ -12,7 +12,7 @@ use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_scheduler::Host;
 
-use crate::py::s;
+use crate::rec::columns;
 use crate::{Engine, Row};
 
 impl Host for Engine {
@@ -109,15 +109,15 @@ impl Host for Engine {
         // Never let a failed write turn a known non-launch into an unknown one.
         if !self.refunds.is_empty() {
             rows.retain(|row| {
-                !matches!(
-                    row.as_ref().state(),
-                    Field::Present(RecordState::Submitting)
-                ) || self
-                    .refunds
-                    .get(&Engine::key_of(row.to_row()))
-                    .is_none_or(|r| {
-                        crate::py::get(&r.claim, "submitted_at") != row.field("submitted_at")
-                    })
+                let row = row.as_ref();
+                let submitted = row.timestamp(Timestamp::Submitted);
+                let known = |refund: &crate::announce::Refund| {
+                    columns(&refund.claim)
+                        .timestamp(Timestamp::Submitted)
+                        .unchanged(submitted)
+                };
+                row.state() != Field::Present(RecordState::Submitting)
+                    || !self.refunds.get(row.id().or_empty()).is_some_and(known)
             });
         }
         Ok(rows)
@@ -255,6 +255,6 @@ impl Engine {
 
     /// The interruption id of a record, for the callers that name one.
     pub fn key_of(row: &Row) -> String {
-        s(row, "interruption_id")
+        columns(row).id().or_empty().to_owned()
     }
 }

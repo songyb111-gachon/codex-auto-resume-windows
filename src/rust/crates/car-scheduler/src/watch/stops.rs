@@ -8,8 +8,27 @@ pub(super) fn acquire(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
     lock.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-// A switch can change the stop reason while dispatch is free. The receipt
-// still belongs to this submission, never to a replacement or a later state.
+/// The receipt still belongs to this submission, never to a replacement or a later state.
+fn same_submission(before: ColumnsRef<'_>, after: ColumnsRef<'_>) -> bool {
+    let kept = |at| before.timestamp(at).unchanged(after.timestamp(at));
+    before.state_text().unchanged(after.state_text())
+        && before.queue_id().unchanged(after.queue_id())
+        && before.attempts().unchanged(after.attempts())
+        && kept(Timestamp::Submitted)
+        && kept(Timestamp::LastClaim)
+        && before.thread_id().unchanged(after.thread_id())
+        && before.home_key().unchanged(after.home_key())
+        && before.marker().unchanged(after.marker())
+        && before
+            .recovery_turn_id()
+            .unchanged(after.recovery_turn_id())
+        && kept(Timestamp::Withdrawn)
+        && before
+            .withdraw_deleted()
+            .unchanged(after.withdraw_deleted())
+}
+
+// A switch can change the stop reason while dispatch is free.
 fn deleting<H: Host, T>(
     host: &mut H,
     key: &str,
@@ -25,22 +44,7 @@ fn deleting<H: Host, T>(
     let Some(after) = host.watch_store().get(key)? else {
         return Ok(None);
     };
-    let same = [
-        "state",
-        "queue_id",
-        "attempt_count",
-        "submitted_at",
-        "last_claim_at",
-        "thread_id",
-        "home_key",
-        "marker",
-        "recovery_turn_id",
-        "withdrawn_at",
-        "withdraw_deleted",
-    ]
-    .iter()
-    .all(|field| get(&before, field) == get(&after, field));
-    Ok(same.then_some((answer, after)))
+    Ok(same_submission(columns(&before), columns(&after)).then_some((answer, after)))
 }
 
 // These stops are final even if the switch has since changed. Starting
@@ -50,31 +54,27 @@ pub(super) fn retained_stop(row: &Row) -> Option<&str> {
 }
 
 fn held(row: &Row) -> Option<&str> {
-    car_machine::domain::states::held_stop(state_of(row), text_of(row, "withdraw_reason"))
+    car_machine::domain::states::held_stop(state_of(row), columns(row).withdraw_reason().as_str())
 }
 
 pub(super) fn requested<H: Host>(host: &H, row: &Row) -> Result<Option<String>, Fault> {
     let thread = thread_of(row);
     let take = |reason: &str| Ok(Some(reason.to_owned()));
-    if truthy(get(row, "cancel_requested")) {
+    if columns(row).cancel_requested().coerced() {
         return take("cancel");
     }
-    if !host
-        .watch_store()
-        .thread_enabled(&thread)
-        .map_err(Fault::from_class)?
-    {
+    if !host.watch_store().try_thread_enabled(&thread)? {
         return take("thread_disabled");
     }
-    let settings = host.watch_store().settings().map_err(Fault::from_class)?;
+    let settings = host.watch_store().session_settings()?;
     let retained = held(row);
     // A late reappearance after an unconfirmed withdrawal cannot turn it
     // back into an ordinary queue entry, even if its original switch is off.
     if let Some(reason) = retained_stop(row) {
         return take(reason);
     }
-    let enabled = truthy(get(&settings, "enabled")) && retained != Some("paused");
-    if !enabled || retained == Some("observe_only") || host.observing(&settings) {
+    let enabled = settings.enabled().coerced() && retained != Some("paused");
+    if !enabled || retained == Some("observe_only") || host.observing(settings.as_row()) {
         let reason = if !enabled { "paused" } else { "observe_only" };
         // v0.6.14: or one resent.
         let uncertain = state_of(row) == Some(RecordState::SubmissionUnknown) || was_resent(row);
@@ -98,8 +98,9 @@ pub(super) fn remember<H: Host>(host: &H, row: &Row, queued: &[Map]) -> Result<(
     let Some(item) = queued.first() else {
         return Ok(());
     };
-    if !pyval::eq(get(row, "queue_id"), get(item, "id")) {
-        let changes = row_of(vec![("queue_id", get(item, "id").clone())]);
+    let id = columns(item).item_id();
+    if !columns(row).queue_id().same(id) {
+        let changes = row_of(vec![("queue_id", id.to_cell())]);
         host.watch_store()
             .update(&key_of(row), &changes, Some(host.clock()), None, 0)
             .map_err(Fault::from_class)?;
@@ -130,7 +131,7 @@ pub(super) fn without_history<H: Host>(
         // one-second watch alive throughout a history outage.
         if reason.is_none()
             && state_of(row) == Some(RecordState::SubmissionUnknown)
-            && !matches!(get(row, "queue_id"), Value::Null)
+            && !columns(row).queue_id().absent()
         {
             let changes = row_of(vec![("queue_id", Value::Null)]);
             host.watch_store()
@@ -164,13 +165,18 @@ pub(super) fn unconfirmed<H: Host>(
 pub(super) fn settling(row: &Row) -> bool {
     state_of(row) == Some(RecordState::WithdrawnUnconfirmed)
         || (state_of(row) == Some(RecordState::SubmissionUnknown)
-            && text_of(row, "last_error") == Some("withdraw_unconfirmed"))
+            && columns(row).last_error().as_str() == Some("withdraw_unconfirmed"))
 }
 
-fn retry_pending<H: Host>(host: &H, row: &Row, id: &Value) -> bool {
-    let left = or_zero(get(row, "next_retry_at")) - host.clock();
-    (state_of(row) == Some(RecordState::SubmissionUnknown) || truthy(get(row, "withdraw_failures")))
-        && pyval::eq(id, get(row, "queue_id"))
+/// Whether the last delete of this item failed and the next one is still paced.
+fn retry_pending<H: Host>(host: &H, row: &Row, item: &Map) -> bool {
+    let (uncertain, row) = (
+        state_of(row) == Some(RecordState::SubmissionUnknown),
+        columns(row),
+    );
+    let left = row.timestamp(Timestamp::NextRetry).or_zero() - host.clock();
+    (uncertain || row.withdraw_failures().is_set())
+        && columns(item).item_id().same(row.queue_id())
         && left > 0.0
         && left <= host.option("delete_retry_seconds")
 }
@@ -197,12 +203,11 @@ pub(super) fn returned_checked<H: Host>(
     let Some(first) = queued.first() else {
         return Ok(false);
     };
-    let id = get(first, "id");
     let pace = host.option("delete_retry_seconds");
-    if retry_pending(host, row, id) {
+    if retry_pending(host, row, first) {
         return Ok(false);
     }
-    let extra = row_of(vec![("queue_id", id.clone())]);
+    let extra = row_of(vec![("queue_id", columns(first).item_id().to_cell())]);
     host.transition(
         row,
         RecordState::SubmissionUnknown.as_str(),
@@ -248,7 +253,7 @@ pub(super) fn guard<H: Host>(
         if retained_stop(row).is_none() {
             return returned(host, row, queued, dispatch);
         }
-        if retry_pending(host, row, get(first, "id")) {
+        if retry_pending(host, row, first) {
             return Ok(());
         }
     }
@@ -272,16 +277,13 @@ pub(super) fn guard<H: Host>(
             return Ok(());
         };
         let mut changes = Row::new();
-        if matches!(get(row, "recovery_client_id"), Value::Null) && truthy(get(item, "client_id")) {
-            changes.insert(
-                Str::lit("recovery_client_id"),
-                get(item, "client_id").clone(),
-            );
+        let client = columns(item).client_id();
+        if columns(row).recovery_client_id().absent() && client.is_set() {
+            changes.insert(Str::lit("recovery_client_id"), client.to_cell());
         }
         if state_of(row) == Some(RecordState::Submitting) {
-            let first = get(row, "first_queued_at");
-            let first = if truthy(first) {
-                first.clone()
+            let first = if columns(row).timestamp(Timestamp::FirstQueued).is_set() {
+                get(row, "first_queued_at").clone()
             } else {
                 Value::Float(host.clock())
             };
@@ -304,10 +306,10 @@ pub(super) fn guard<H: Host>(
         }
         return Ok(());
     };
-    if truthy(get(row, "withdraw_failures"))
+    if columns(row).withdraw_failures().is_set()
         && queued
             .first()
-            .is_some_and(|item| retry_pending(host, row, get(item, "id")))
+            .is_some_and(|item| retry_pending(host, row, item))
     {
         return Ok(()); // the last delete failed; the next one is paced
     }
@@ -341,7 +343,7 @@ pub(super) fn withdraw_checked<H: Host>(
     };
     // A concurrent stop wins over a releasable reason, but can never
     // convert an uncertain or duplicate submission into a releasable one.
-    let reason = if truthy(get(&current, "cancel_requested")) {
+    let reason = if columns(&current).cancel_requested().coerced() {
         "cancel".to_owned()
     } else if RELEASABLE_WITHDRAWALS.contains(&reason.as_str()) {
         held(&current).map_or(reason, str::to_owned)
@@ -389,7 +391,7 @@ pub(super) fn withdraw_checked<H: Host>(
             stops::remember(host, row, items)?;
         }
         let now = host.clock();
-        let attempts = plus_one(get(row, "withdraw_failures"))?;
+        let attempts = plus_one(columns(row).withdraw_failures())?;
         let pace = host.option("delete_retry_seconds");
         let over = number(&attempts).is_some_and(|n| n >= host.option("max_withdraw_attempts"));
         if over
@@ -399,7 +401,7 @@ pub(super) fn withdraw_checked<H: Host>(
             // Still watched on every pass while the row exists; only the deletes are paced.
             let extra = row_of(vec![
                 ("withdraw_failures", attempts),
-                ("queue_id", get(&remaining[0], "id").clone()),
+                ("queue_id", columns(&remaining[0]).item_id().to_cell()),
             ]);
             host.transition(
                 row,

@@ -147,18 +147,16 @@ fn required<T: Copy>(value: &Value, parsed: Option<T>) -> Result<T, Fault> {
     view.require(wrong_kind).copied()
 }
 
-/// `int + 1` of a stored count.
-fn plus_one(value: &Value) -> Result<Value, Fault> {
-    match value {
-        Value::Int(number) => number
-            .as_i64()
-            .and_then(|n| n.checked_add(1))
-            .map(Value::from)
-            .ok_or_else(|| Fault::from_class("OverflowError")),
-        Value::Bool(on) => Ok(Value::from(i64::from(*on) + 1)),
-        Value::Float(number) => Ok(Value::Float(number + 1.0)),
-        _ => Err(wrong_kind(value)),
-    }
+/// The next number of a stored count. A boolean counts, a missing count does not.
+fn plus_one(count: Field<'_, i64>) -> Result<Value, Fault> {
+    let next = match count {
+        Field::Present(count) => count.checked_add(1).map(Value::from),
+        Field::Odd(Value::Int(_)) => None,
+        Field::Odd(Value::Bool(on)) => Some(Value::from(i64::from(*on) + 1)),
+        Field::Odd(Value::Float(number)) => Some(Value::Float(number + 1.0)),
+        _ => return Err(Fault::from_class(WRONG_KIND)),
+    };
+    next.ok_or_else(|| Fault::from_class(FaultKind::NumberOverflow.class()))
 }
 
 /// `watch_needed()`: whether anything may be sitting in Codex's queue right now.
