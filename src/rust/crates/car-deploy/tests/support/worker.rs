@@ -60,7 +60,23 @@ impl Engine for Case {
 }
 impl Worker for Case {
     fn readable(&self, path: &Path, form: u8) -> bool {
-        car_store::pick::readable(path, form)
+        // Independently exercise the ordinary opener and the actual migrations
+        // on a disposable copy. Never open the pinned candidate for writing.
+        let scratch = Scratch::new();
+        let copy = scratch.path("state.sqlite");
+        if fs::copy(path, &copy).is_err() {
+            return false;
+        }
+        let Ok(db) = car_store::session::connect(&copy) else {
+            return false;
+        };
+        if db.pragma_query_value(None, "user_version", |row| row.get::<_, u8>(0)) != Ok(form) {
+            return false;
+        }
+        drop(db);
+        let mut options = car_store::session::Options::new(std::sync::Arc::new(Plain));
+        options.migrate = true;
+        car_store::Store::open_with(&scratch.0, options).is_ok()
     }
     fn counted_steps(&mut self, enabled: bool) {
         self.counted = enabled;

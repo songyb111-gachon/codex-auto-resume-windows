@@ -248,10 +248,23 @@ pub(crate) struct Flags<'a> {
 }
 
 impl Flags<'_> {
+    pub(crate) fn destructive(&self) -> bool {
+        self.uninstall || self.delete || self.purge
+    }
+
+    pub(crate) fn carry_startup(&mut self, off: bool) {
+        self.skip |= off;
+    }
+
     // Presentation switches can change on retry. A saved off answer
     // survives omission of SkipStartup by a silent caller.
     pub(crate) fn binding(&self, origin: &Origin<'_>) -> String {
         use car_machine::hash::{hex, sha256};
+        let source = match origin {
+            Origin::Setup { .. } => "setup",
+            Origin::Script { updating: true, .. } => "update",
+            Origin::Script { .. } => "script",
+        };
         let plugin = self.plugin.unwrap_or("codex-auto-resume");
         let operation = (
             self.uninstall,
@@ -265,7 +278,7 @@ impl Flags<'_> {
             self.edition,
         );
         hex(&sha256(
-            format!("{origin:?} {operation:?} {plugin:?}").as_bytes(),
+            format!("{source} {operation:?} {plugin:?}").as_bytes(),
         ))
     }
     pub(crate) fn compatible(

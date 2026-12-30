@@ -257,7 +257,11 @@ impl Store {
             }
             let current = integer(connection, "PRAGMA user_version", &[])?;
             let newer = current > SCHEMA_VERSION;
-            validate_schema(connection, newer)?;
+            if newer {
+                validate_schema(connection, true)?;
+            } else {
+                crate::schema::validate_form(connection, current)?;
+            }
             let records = if newer {
                 record_select()
             } else {

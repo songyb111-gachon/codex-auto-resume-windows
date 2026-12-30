@@ -137,7 +137,7 @@ impl Locked<'_> {
             written,
             uninstaller,
         } = input;
-        let flags =
+        let mut flags =
             Request::switches(&origin, switches).map_err(|e| end(io.out, Outcome::Refused(e)))?;
         lines(io.out, [M::Blank, M::Title, M::Blank].map(M::line));
         let root = home::canonical(home.path())?;
@@ -153,7 +153,7 @@ impl Locked<'_> {
             version: version(payload).unwrap_or_default(),
         };
         let request = flags.binding(&origin);
-        recover::check_request(
+        let (prior, moved) = recover::check_request(
             home,
             payload,
             &origin,
@@ -161,6 +161,12 @@ impl Locked<'_> {
             answers.sign_in_answered,
             io.out,
         )?;
+        if let Some(saved) = prior
+            .as_ref()
+            .filter(|c| !moved && c.progress.phase == Phase::Verified)
+        {
+            flags.carry_startup(saved.intent.skip_startup);
+        }
         say(io.out, M::Target(target.edition));
         let app = Home::inspect(home, Path::new("app"))?.is_some();
         let manifest = version(home).unwrap_or_default();
@@ -254,6 +260,7 @@ impl Locked<'_> {
         let first_here = !home::installed(home)?;
         match proof.protect_moved(home, profile) {
             Ok(true) => say(io.out, M::Private),
+            Err(e) if moved => return Err(e.into()),
             Err(e) => lines(
                 io.out,
                 [
@@ -265,8 +272,12 @@ impl Locked<'_> {
             ),
             _ => {}
         }
+        if moved {
+            recover::moved::detach(home, prior.as_ref().ok_or(Fault::Damaged)?, &proof)?;
+        }
         reconcile(home, &Store::inspect_only(&proof, home)?, io.out)?;
         let store = Store::new(&proof, home)?;
+        retained(home, io.out);
         let state = records::pending(home, &manifest).map_err(|_| {
             failed(
                 io.out,
@@ -405,7 +416,8 @@ fn reconcile(home: &Folder, store: &Store, out: &mut dyn Output) -> Result<()> {
         let complete = p.checkpoint == Checkpoint::Completed;
         match p.phase {
             Verified if store.journal()?.is_none() && !p.pending && p.child.is_none() => {
-                Records::retire(home, records::phase::PHASE)?;
+                // The next verified intent replaces this one atomically.
+                // It must remain the owner of the sign-in answer until then.
             }
             Complete if complete && !p.tagged && store.journal()?.is_none() => {
                 let target = record.intent.target.as_ref().ok_or(Fault::Damaged)?;

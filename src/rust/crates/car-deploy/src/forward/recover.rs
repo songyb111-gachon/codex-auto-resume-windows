@@ -13,6 +13,7 @@ use car_platform::deployment::Evidence;
 
 pub(super) mod files;
 mod historical;
+pub(super) mod moved;
 mod reader;
 use files::*;
 
@@ -42,16 +43,28 @@ pub(super) fn check_request(
     flags: &request::Flags<'_>,
     answered: bool,
     out: &mut dyn Output,
-) -> Result<()> {
+) -> Result<(Option<Coordinator>, bool)> {
     let Some((bytes, _)) = home.read(PHASE, 2 * 1024 * 1024)? else {
-        return Ok(());
+        return Ok((None, false));
     };
     let saved = Coordinator::read(&bytes)?;
     let intent = &saved.intent;
     let target = intent.target.as_ref().ok_or(Fault::Damaged)?;
-    if home.directory_id().ok() != Some((intent.home.clone(), intent.created))
-        || car_platform::kernel::user_sid().as_ref() != Some(&intent.user)
-        || version(archive).as_ref() != Some(&target.version)
+    if moved::changed(home, &saved)? {
+        if flags.destructive() || !moved::complete(home, &saved).unwrap_or(false) {
+            say(
+                out,
+                M::MovedHome(crate::output::Version(&target.version), target.edition),
+            );
+            return Err(crate::forward::Stop {
+                code: 1,
+                recovery: Some(Recovery::Reconcile),
+                fault: None,
+            });
+        }
+        return Ok((Some(saved), true));
+    }
+    if version(archive).as_ref() != Some(&target.version)
         || edition(archive).ok() != Some(target.edition)
         || !flags.compatible(origin, intent, answered)
     {
@@ -65,7 +78,7 @@ pub(super) fn check_request(
             fault: None,
         });
     }
-    Ok(())
+    Ok((Some(saved), false))
 }
 
 impl Locked<'_> {
@@ -117,7 +130,7 @@ impl Locked<'_> {
                 && home::location(home.path(), Some(home), input.excluded)?
                 && home::payload(archive)?,
         )?;
-        check_request(
+        let (checked, moved) = check_request(
             home,
             archive,
             &input.origin,
@@ -125,6 +138,10 @@ impl Locked<'_> {
             input.answers.sign_in_answered,
             io.out,
         )?;
+        if moved {
+            // Re-enter the ordinary preflight. No old answers or side effects.
+            return Ok(None);
+        }
         let answer = input
             .reply
             .take()
@@ -146,13 +163,15 @@ impl Locked<'_> {
             }
         };
         proof.protect_moved(home, input.profile)?;
-        check_request(
-            home,
-            archive,
-            &input.origin,
-            &flags,
-            input.answers.sign_in_answered,
-            io.out,
+        require(
+            check_request(
+                home,
+                archive,
+                &input.origin,
+                &flags,
+                input.answers.sign_in_answered,
+                io.out,
+            )? == (checked, false),
         )?;
         let site = Installation {
             proof: &proof,
@@ -165,6 +184,7 @@ impl Locked<'_> {
             store.journal()?;
             store.pick()?;
             let store = Store::new(&proof, home)?;
+            retained(home, io.out);
             return historical::recover(&site, home, &store, input.stamp, io);
         };
         let target = record.intent.target.clone().ok_or(Fault::Damaged)?;
@@ -175,9 +195,9 @@ impl Locked<'_> {
         store.journal()?;
         store.pick()?;
         let store = Store::new(&proof, home)?;
+        retained(home, io.out);
         if record.progress.phase == Verified {
             require(store.journal()?.is_none())?;
-            Records::retire(home, PHASE)?;
             return Ok(None);
         }
         let saved = record.progress.evidence.as_ref().ok_or(Fault::Damaged)?;

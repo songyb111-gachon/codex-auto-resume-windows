@@ -288,6 +288,11 @@ impl Folder {
         }
     }
 
+    pub fn retained_name(base: &str) -> io::Result<String> {
+        let token = crate::random::token_hex(16).map_err(|_| ErrorKind::Other)?;
+        Ok(format!("{base}.retained-{token}"))
+    }
+
     /// An abandoned name proves no ownership. Keep the entire entry,
     /// including directories, without opening descendants. Never overwrite.
     pub fn preserve(&self, child: &Path) -> io::Result<()> {
@@ -299,19 +304,10 @@ impl Folder {
         } else {
             name.to_owned()
         };
-        for slot in 0..8 {
-            let mut dest = format!("{base}.retained");
-            if slot > 0 {
-                dest.push_str(&format!(".{slot}"));
-            }
-            if self.inspect(Path::new(&dest))?.is_some() {
-                continue;
-            }
-            self.check_entry(child, &original)?;
-            crate::files::rename(&self.path.join(child), &self.path.join(&dest))?;
-            return self.check_entry(Path::new(&dest), &original);
-        }
-        Err(ErrorKind::AlreadyExists.into())
+        let dest = Self::retained_name(&base)?;
+        self.check_entry(child, &original)?;
+        crate::files::rename(&self.path.join(child), &self.path.join(&dest))?;
+        self.check_entry(Path::new(&dest), &original)
     }
 
     /// Only the owning adapter may discard a prior temporary. Never truncate it.

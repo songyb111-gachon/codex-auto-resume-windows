@@ -342,12 +342,21 @@ fn reopening_preserves_unidentified_siblings() {
     tmp.put(&name, b"other program");
     tmp.put(r"config\advanced.migrating.writing\personal", b"private");
     let _ = Store::new(&proof, &folder).unwrap();
-    assert_eq!(
-        fs::read(tmp.path(&format!("{name}.retained"))).unwrap(),
-        b"other program"
-    );
-    assert_eq!(
-        fs::read(tmp.path(r"config\advanced.migrating.writing.retained\personal")).unwrap(),
-        b"private"
-    );
+    let retained = |dir: &Path, base: &str| {
+        let paths: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(&format!("{base}.retained-"))
+            })
+            .collect();
+        assert_eq!(paths.len(), 1);
+        paths[0].clone()
+    };
+    assert_eq!(fs::read(retained(&tmp.0, &name)).unwrap(), b"other program");
+    let tree = retained(&tmp.path("config"), "advanced.migrating.writing");
+    assert_eq!(fs::read(tree.join("personal")).unwrap(), b"private");
 }
