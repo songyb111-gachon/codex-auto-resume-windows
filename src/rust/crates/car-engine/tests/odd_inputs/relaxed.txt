@@ -1,0 +1,5165 @@
+
+== capacity again
+PANIC
+
+row.category: #1 missing null | #2 false | #3 true | #4 0 | #5 -0.0 | #6 7 | #7 -2 | #8 1.5 | #9 later | #10 nan | #11 inf | #12 huge | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+row.state: #19 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #20 list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #21 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #22 word
+row.chain_origin_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.reset_at: #23 missing null | #24 false | = true 7 -2 1.5 nan | #25 0 | #26 -0.0 | #27 later | #28 inf huge | #29 empty | #20 word surrogate listed | #30 list | #31 map
+origin.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#2
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#3
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#4
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#5
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#6
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(null)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#20
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+
+#21
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#22
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,odd)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#23
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
+
+#24
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": false})
+
+#25
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": 0})
+
+#26
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": -0.0})
+
+#27
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#28
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#29
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": ""})
+
+#30
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": []})
+
+#31
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+get(origin)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 96.0, max_chain_continuations: 96.0, max_recovery_attempts: 96.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("capacity") false (96.0, 60.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": {}})
+
+== a verified reset
+PANIC
+
+row.category: #1 missing null | #2 false | #3 true | #4 0 | #5 -0.0 | #6 7 | #7 -2 | #8 1.5 | #9 later | #10 nan | #11 inf | #12 huge | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+row.state: #19 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #20 list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #21 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #22 word
+row.chain_origin_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.reset_at: #23 missing null | #24 false | = true 7 -2 1.5 nan | #25 0 | #26 -0.0 | #27 later | #28 inf huge | #29 empty | #20 word surrogate listed | #30 list | #31 map
+origin.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#2
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#3
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#4
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#5
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#6
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(null)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#20
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+
+#21
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#22
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,odd)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#23
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null})
+
+#24
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": false})
+
+#25
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 0})
+
+#26
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": -0.0})
+
+#27
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#28
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#29
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": ""})
+
+#30
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": []})
+
+#31
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": {}})
+
+== an unknown failure admitted
+PANIC
+
+row.category: #1 missing null | #2 false | #3 true | #4 0 | #5 -0.0 | #6 7 | #7 -2 | #8 1.5 | #9 later | #10 nan | #11 inf | #12 huge | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+row.state: #19 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #20 list listed map
+row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #21 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #22 word
+row.chain_origin_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.detected_at: #23 missing null empty word surrogate list listed map | #24 false true 0 -0.0 7 -2 1.5 | = later nan inf huge
+row.reset_at: #25 missing null | #26 false | = true 7 -2 1.5 nan | #27 0 | #28 -0.0 | #29 later | #30 inf huge | #31 empty | #20 word surrogate listed | #32 list | #33 map
+origin.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#2
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#3
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#4
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#5
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#6
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(null)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#20
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+
+#21
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,)
+latest(thread)
+admissible()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+admissible()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#22
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,odd)
+latest(thread)
+admissible()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+admissible()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#23
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+
+#24
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+clock
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/admission_expired)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "admission_expired", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "admission_expired"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "admission_expired"})
+
+#25
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": null})
+
+#26
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": false})
+
+#27
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": 0})
+
+#28
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": -0.0})
+
+#29
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#30
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#31
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": ""})
+
+#32
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": []})
+
+#33
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+plug.schedule(1789999999.0)
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+admissible()
+projection(thread)
+clock
+get(origin)
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/plugged chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Gates} None Some("admitted") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+admissible()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": {}})
+
+== held at its failure
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    plug.schedule(1789999999.0)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    get(origin)
+    plug.gate(known_failure,1789999970.0)
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+
+row.category: #1 missing null | #2 false | #3 true | #4 0 | #5 -0.0 | #6 7 | #7 -2 | #8 1.5 | #9 later | #10 nan | #11 inf | #12 huge | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+row.state: #19 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #20 null | #21 list listed map
+row.last_error: = missing null | #22 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #23 empty word
+row.interruption_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
+row.chain_origin_id: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
+row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #28 later | #29 inf huge | #21 word surrogate listed
+origin.detected_at: #30 missing | #31 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#2
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#3
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#4
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#5
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#6
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@4 1
+plug.schedule(<1789999999.0> null
+@8 3
+@12 4
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@18 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#20
+@4 1
+plug.schedule(<1789999999.0> <it>
+@8 3
+@12 4
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@18 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#21
+@0 1
+<done> raised TypeError
+@4 15
+
+#22
+@19 0
+LOG Some("thread") waiting_retry null
+
+#23
+@18 1
+g_retry", "last_error": <null> <it>
+
+#24
+@7 1
+others_in_flight(thread,<KEY> 
+@10 0
+gone(thread)
+@12 4
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@18 1
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#25
+@7 1
+others_in_flight(thread,<KEY> odd
+@10 0
+gone(thread)
+@12 4
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@18 1
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#26
+@12 1
+get(<origin>
+
+#27
+@12 1
+get(<origin> odd
+
+#28
+@4 10
+usage_check_asked(KEY)
+@15 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
+@18 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#29
+@4 10
+usage_check_asked(KEY)
+@15 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
+@18 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#30
+@13 1
+plug.gate(known_failure,<1789999970.0> null
+
+#31
+@13 1
+plug.gate(known_failure,<1789999970.0> <it>
+
+== an unknown failure held
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    plug.schedule(1789999999.0)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    admissible()
+    projection(thread)
+    clock
+    get(origin)
+    plug.gate(known_failure,1789999970.0)
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held)
+    clock
+    clock
+    UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+
+row.category: #1 missing null | #2 false | #3 true | #4 0 | #5 -0.0 | #6 7 | #7 -2 | #8 1.5 | #9 later | #10 nan | #11 inf | #12 huge | #13 empty | #14 word | #15 surrogate | #16 list | #17 listed | #18 map
+row.state: #19 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #20 null | #21 list listed map
+row.last_error: = missing null | #22 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #23 empty word
+row.interruption_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
+row.chain_origin_id: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
+row.detected_at: #28 missing null empty word surrogate list listed map | #29 false true 0 -0.0 7 -2 1.5 | = later nan inf huge
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #30 later | #31 inf huge | #21 word surrogate listed
+origin.detected_at: #32 missing | #33 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#2
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#3
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#4
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#5
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#6
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#7
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#8
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#9
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@9 1
+<admissible(> detect(
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/not_recoverable
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@4 1
+plug.schedule(<1789999999.0> null
+@8 3
+@12 4
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@18 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#20
+@4 1
+plug.schedule(<1789999999.0> <it>
+@8 3
+@12 4
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@18 1
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+plug.moved(waiting_retry)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#21
+@0 1
+<done> raised TypeError
+@4 15
+
+#22
+@19 0
+LOG Some("thread") waiting_retry null
+
+#23
+@18 1
+g_retry", "last_error": <null> <it>
+
+#24
+@7 1
+others_in_flight(thread,<KEY> 
+@10 0
+gone(thread)
+@12 4
+latest(thread)
+admissible()
+progress(thread,4,Some("turn"))
+@18 1
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#25
+@7 1
+others_in_flight(thread,<KEY> odd
+@10 0
+gone(thread)
+@12 4
+latest(thread)
+admissible()
+progress(thread,4,Some("turn"))
+@18 1
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#26
+@12 1
+get(<origin>
+
+#27
+@12 1
+get(<origin> odd
+
+#28
+@0 1
+<done> raised TypeError
+@12 7
+
+#29
+@12 2
+@15 1
+ASS/ok identity/PASS/ok <known_failure/WAIT/held> known_failure/BLOCK/admission_expired
+@17 0
+entered_before(KEY,terminal_failure)
+@18 1
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "admission_expired", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(terminal_failure)
+LOG Some("thread") terminal_failure "admission_expired"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": 1789999900.0, "state": "terminal_failure", "reason": "admission_expired"})
+
+#30
+@4 10
+usage_check_asked(KEY)
+@15 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
+@18 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#31
+@4 10
+usage_check_asked(KEY)
+@15 1
+TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
+@18 1
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+plug.moved(waiting_reset)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#32
+@13 1
+plug.gate(known_failure,<1789999970.0> null
+
+#33
+@13 1
+plug.gate(known_failure,<1789999970.0> <it>
+
+== an unknown failure with no plug
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    admissible()
+    projection(thread)
+    clock
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+    clock
+    entered_before(KEY,terminal_failure)
+    clock
+    UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") terminal_failure "not_recoverable"
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "unknown", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+row.category: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #4 list listed map
+
+#1
+@8 1
+<admissible(> detect(
+@18 1
+id": "KEY", "category": <"unknown"> null
+
+#2
+@8 1
+<admissible(> detect(
+@18 1
+id": "KEY", "category": <"unknown"> <it>
+
+#3
+@7 3
+@11 2
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@14 1
+@16 3
+UPDATE(KEY,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_retry "other_recovery_in_flight"
+
+#4
+@0 1
+<done> raised TypeError
+@4 15
+
+== usage looked at early
+PANIC
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.reset_at: #4 missing null | #5 false | = true 7 -2 1.5 later nan inf | #6 0 | #7 -0.0 | #8 huge | #9 empty | #10 word surrogate listed | #11 list | #12 map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list map | #13 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #13 word surrogate listed
+row.hold: = missing null | #14 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+
+#2
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked()
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#3
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(odd)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,odd)
+latest(thread)
+detect()
+gone(thread)
+projection(thread)
+clock
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+clock
+clock
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#4
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null})
+
+#5
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": false})
+
+#6
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 0})
+
+#7
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": -0.0})
+
+#8
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+early_check_asked()
+plug.schedule(10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000})
+
+#9
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": ""})
+
+#10
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+
+#11
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": []})
+
+#12
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+early_check_asked()
+plug.schedule(1790000930.0)
+EARLY_TAKEN()
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None Some("early") false (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": {}})
+
+#13
+@0 1
+raised TypeError
+clock
+settings()
+thread_enabled(thread)
+usage_check_asked(KEY)
+early_check_asked()
+
+#14
+@0 1
+done
+clock
+settings()
+thread_enabled(thread)
+
+== a person's Send now
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    usage_check_asked(KEY)
+    early_check_asked()
+    plug.schedule(1790000930.0)
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.reset_at: #4 missing null | #5 false | #6 true 7 -2 1.5 nan | #7 0 | #8 -0.0 | = later | #9 inf huge | #10 empty | #11 word surrogate listed | #12 list | #13 map
+row.next_retry_at: #14 missing null false true 0 -0.0 7 -2 1.5 empty list map | #15 later | #9 nan inf huge | #16 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #16 word surrogate listed
+row.hold: = missing null | #17 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@5 2
+
+#2
+@4 1
+usage_check_asked(<KEY>
+
+#3
+@4 1
+usage_check_asked(<KEY> odd
+
+#4
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null})
+
+#5
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": false})
+
+#6
+@0 7
+PANIC
+
+#7
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 0})
+
+#8
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": -0.0})
+
+#9
+@6 1
+plug.schedule(<1790000930.0> <it>
+
+#10
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": ""})
+
+#11
+@0 1
+<done> raised TypeError
+@4 1
+@6 1
+
+#12
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": []})
+
+#13
+@4 1
+@7 0
+LOG Some("thread") checking_eligibility null
+engine_state
+home_lock
+others_in_flight(thread,KEY)
+latest(thread)
+detect()
+projection(thread)
+clock
+plug.gate(known_failure,1789999970.0)
+app_identity()
+loaded(thread,"app")
+session_holder()
+LOG Some("thread") loaded null
+foreign_queued(thread,[marker])
+recent_claims(thread,1789913600)
+recent_claim_count(thread)
+clock
+usage()
+clock
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+plug.delivery
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
+plug.moved(submitting)
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+plug.moved(queued)
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": {}})
+
+#14
+@6 1
+plug.schedule(1790000900.0)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000960.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#15
+@6 1
+plug.schedule(<1790000930.0> 1790000900.0
+
+#16
+@0 1
+<done> raised TypeError
+@6 1
+
+#17
+@4 3
+
+== held at its schedule
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    usage_check_asked(KEY)
+    early_check_asked()
+    plug.schedule(1790000930.0)
+
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.reset_at: #4 missing null false true 0 -0.0 7 -2 1.5 nan empty list map | = later | #5 inf huge | #6 word surrogate listed
+row.next_retry_at: #7 missing null false true 0 -0.0 7 -2 1.5 empty list map | #8 later | #5 nan inf huge | #9 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #9 word surrogate listed
+row.hold: = missing null | #10 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@5 2
+
+#2
+@4 1
+usage_check_asked(<KEY>
+
+#3
+@4 1
+usage_check_asked(<KEY> odd
+
+#4
+@4 1
+
+#5
+@6 1
+plug.schedule(<1790000930.0> <it>
+
+#6
+@0 1
+<done> raised TypeError
+@4 1
+@6 1
+
+#7
+@6 1
+plug.schedule(1790000900.0)
+clock
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+clock
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000960.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#8
+@6 1
+plug.schedule(<1790000930.0> 1790000900.0
+
+#9
+@0 1
+<done> raised TypeError
+@6 1
+
+#10
+@4 3
+
+== early, and none is left
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    early_check_asked()
+    plug.schedule(1790000930.0)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    plug.gate(known_failure,1789999970.0)
+    app_identity()
+    loaded(thread,"app")
+    plug.unloaded(holder="app_free" app=true)
+    session_holder()
+    clock
+    GATES(KEY,consent/PASS/ok schedule/PASS/plugged engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/WAIT/notLoaded)
+
+row.interruption_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@9 1
+others_in_flight(thread,<KEY> 
+@12 0
+gone(thread)
+@14 5
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@20 1
+clock
+UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"
+
+#2
+@9 1
+others_in_flight(thread,<KEY> odd
+@12 0
+gone(thread)
+@14 5
+latest(thread)
+detect()
+progress(thread,4,Some("turn"))
+@20 1
+clock
+UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+plug.moved(superseded)
+LOG Some("thread") superseded "latest_turn_changed"

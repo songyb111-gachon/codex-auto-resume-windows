@@ -1,0 +1,531 @@
+
+== a turn that completed
+done
+    records(2,Some(""))
+    clock
+    turn_observation(thread,recovery,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "recovered", "last_error": "progress_observed", "recovery_turn_status": "completed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") recovered "progress_observed"
+
+seen: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.status: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress: #2 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
+seen.foreign_user_messages: #3 missing null empty word surrogate list listed map | = false 0 -0.0 -2 nan | #4 true 7 1.5 later inf huge
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_started: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_terminal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.interruption_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_turn_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #11 word
+row.recovery_turn_status: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_started_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list map | #3 word surrogate listed
+booted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+booted.booted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 4
+
+#2
+@6 2
+UPDATE(KEY,{"state": <"recovered", "last_error": "progress_observed"> "completed_no_progress", "last_error": "no_progress_observed"
+LOG Some("thread") <recovered "progress_observed"> completed_no_progress "no_progress_observed"
+
+#3
+@4 4
+LOG Some("thread") outcome_check_unavailable null
+
+#4
+@6 2
+UPDATE(KEY,{"state": <"recovered", "last_error": "progress_observed"> "handed_over", "last_error": "user_joined", "user_joined": true
+LOG Some("thread") <recovered "progress_observed"> handed_over "user_joined"
+
+#5
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG <Some("thread")> None
+
+#6
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG Some(<"thread"> <it>
+
+#7
+@3 1
+turn_observation(<thread> odd
+@7 1
+LOG Some(<"thread"> <it>
+
+#8
+@6 1
+UPDATE(<KEY>
+
+#9
+@6 1
+UPDATE(<KEY> odd
+
+#10
+@3 1
+turn_observation(thread,<recovery>
+
+#11
+@3 1
+turn_observation(thread,<recovery> odd
+
+== a turn that failed
+done
+    records(2,Some(""))
+    clock
+    turn_observation(thread,recovery,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "recovered", "last_error": "progress_then_turn_failed", "recovery_turn_status": "failed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") recovered "progress_then_turn_failed"
+
+seen: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.status: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress: #2 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
+seen.foreign_user_messages: #3 missing null empty word surrogate list listed map | = false 0 -0.0 -2 nan | #4 true 7 1.5 later inf huge
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_started: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_terminal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.interruption_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #9 word
+row.recovery_turn_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #11 word
+row.recovery_turn_status: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_started_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list map | #3 word surrogate listed
+booted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+booted.booted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 4
+
+#2
+@6 2
+UPDATE(KEY,{"state": <"recovered", "last_error": "progress_then_turn_failed"> "recovery_turn_failed", "last_error": "turn_failed"
+LOG Some("thread") <recovered "progress_then_turn_failed"> recovery_turn_failed "turn_failed"
+
+#3
+@4 4
+LOG Some("thread") outcome_check_unavailable null
+
+#4
+@6 2
+UPDATE(KEY,{"state": <"recovered", "last_error": "progress_then_turn_failed"> "handed_over", "last_error": "user_joined", "user_joined": true
+LOG Some("thread") <recovered "progress_then_turn_failed"> handed_over "user_joined"
+
+#5
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG <Some("thread")> None
+
+#6
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG Some(<"thread"> <it>
+
+#7
+@3 1
+turn_observation(<thread> odd
+@7 1
+LOG Some(<"thread"> <it>
+
+#8
+@6 1
+UPDATE(<KEY>
+
+#9
+@6 1
+UPDATE(<KEY> odd
+
+#10
+@3 1
+turn_observation(thread,<recovery>
+
+#11
+@3 1
+turn_observation(thread,<recovery> odd
+
+== a turn just started
+done
+    records(2,Some(""))
+    clock
+    turn_observation(thread,recovery,[marker])
+    clock
+    UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "completed"},Some(1790000000.0),None)
+    LOG Some("thread") turn_completed null
+
+seen: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.status: #2 missing | #3 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.foreign_user_messages: #4 missing null empty word surrogate list listed map | = false 0 -0.0 -2 nan | #5 true 7 1.5 later inf huge
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_started: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_terminal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #8 empty | #9 word
+row.interruption_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #11 word
+row.recovery_turn_id: #12 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #13 word
+row.recovery_turn_status: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_started_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list map | #4 word surrogate listed
+booted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+booted.booted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 3
+
+#2
+@5 1
+"recovery_turn_status": <"completed"> null
+
+#3
+@5 1
+"recovery_turn_status": <"completed"> <it>
+
+#4
+@4 3
+LOG Some("thread") outcome_check_unavailable null
+
+#5
+@5 2
+clock
+UPDATE(KEY,{"state": "handed_over", "last_error": "user_joined", "user_joined": true, "recovery_turn_status": "completed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") handed_over "user_joined"
+
+#6
+@5 2
+clock
+UPDATE(KEY,{"state": "recovered", "last_error": "progress_observed", "recovery_turn_status": "completed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") recovered "progress_observed"
+
+#7
+@3 1
+turn_observation(<thread> 
+@6 1
+LOG <Some("thread")> None
+
+#8
+@3 1
+turn_observation(<thread> 
+@6 1
+LOG Some(<"thread"> <it>
+
+#9
+@3 1
+turn_observation(<thread> odd
+@6 1
+LOG Some(<"thread"> <it>
+
+#10
+@5 1
+UPDATE(<KEY>
+
+#11
+@5 1
+UPDATE(<KEY> odd
+
+#12
+@3 1
+turn_observation(thread,<recovery>
+
+#13
+@3 1
+turn_observation(thread,<recovery> odd
+
+== a turn that runs
+done
+    records(2,Some(""))
+    clock
+    turn_observation(thread,recovery,[marker])
+    watcher_status()
+    UPDATE(KEY,{"recovery_turn_status": "inProgress"},Some(1790000000.0),None)
+
+seen: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.status: #2 missing null | #3 false | #4 true | #5 0 | #6 -0.0 | #7 7 | #8 -2 | #9 1.5 | #10 later | #11 nan | #12 inf | #13 huge | #14 empty | #15 word | #16 surrogate | #17 list | #18 listed | #19 map
+seen.progress: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.foreign_user_messages: #20 missing null empty word surrogate list listed map | = false 0 -0.0 -2 nan | #21 true 7 1.5 later inf huge
+seen.progress_before_foreign: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_started: = missing null false 0 -0.0 empty list map | #22 true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.later_terminal: = missing null false 0 -0.0 empty list map | #22 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #23 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #24 word
+row.interruption_id: #25 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #26 word
+row.recovery_turn_id: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #28 word
+row.recovery_turn_status: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_started_at: #29 missing null false 0 -0.0 empty list map | #30 true -2 | #31 7 1.5 | = later nan inf | #32 huge | #20 word surrogate listed
+booted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+booted.booted_at: = missing null false true 0 -0.0 7 -2 1.5 nan inf empty word surrogate list listed map | #31 later | #32 huge
+
+#1
+@4 2
+
+#2
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": null},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#3
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": false},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#4
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": true},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#5
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": 0},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#6
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": -0.0},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#7
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": 7},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#8
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": -2},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#9
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": 1.5},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#10
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": 1790000500.0},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#11
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "NaN"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#12
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "inf"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#13
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#14
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": ""},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#15
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "odd"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#16
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "\ud800"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#17
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": []},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#18
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": [1]},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#19
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": {}},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#20
+@4 2
+LOG Some("thread") outcome_check_unavailable null
+
+#21
+@4 2
+clock
+clock
+UPDATE(KEY,{"state": "handed_over", "last_error": "user_joined", "user_joined": true, "recovery_turn_status": "inProgress", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") handed_over "user_joined"
+
+#22
+@4 2
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "inProgress"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#23
+@3 1
+turn_observation(<thread>
+
+#24
+@3 1
+turn_observation(<thread> odd
+
+#25
+@5 1
+UPDATE(<KEY>
+
+#26
+@5 1
+UPDATE(<KEY> odd
+
+#27
+@3 1
+turn_observation(thread,<recovery>
+
+#28
+@3 1
+turn_observation(thread,<recovery> odd
+
+#29
+@4 1
+
+#30
+@5 1
+clock
+clock
+UPDATE(KEY,{"state": "outcome_unverified", "last_error": "outcome_deadline", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") outcome_unverified "outcome_deadline"
+
+#31
+@5 1
+clock
+UPDATE(KEY,{"state": "turn_completed", "last_error": null, "recovery_turn_status": "inProgress"},Some(1790000000.0),None)
+LOG Some("thread") turn_completed null
+
+#32
+@5 1
+<UPDATE(KEY,{"recovery_turn_status": "inProgress"},Some(1790000000.0),None)> LOG Some("thread") outcome_check_unavailable null
+
+== a turn a person joined
+done
+    records(2,Some(""))
+    clock
+    turn_observation(thread,recovery,[marker])
+    clock
+    clock
+    UPDATE(KEY,{"state": "handed_over", "last_error": "user_joined", "user_joined": true, "recovery_turn_status": "inProgress", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") handed_over "user_joined"
+
+seen: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.found: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+seen.status: #2 missing | #3 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.progress: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.foreign_user_messages: #4 missing null empty word surrogate list listed map | #5 false 0 -0.0 -2 nan | = true 7 1.5 later inf huge
+seen.progress_before_foreign: = missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #6 true
+seen.later_started: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+seen.later_terminal: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #8 empty | #9 word
+row.interruption_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #11 word
+row.recovery_turn_id: #12 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #13 word
+row.recovery_turn_status: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_started_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty list map | #4 word surrogate listed
+booted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+booted.booted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 4
+
+#2
+@6 1
+"recovery_turn_status": <"inProgress"> null
+
+#3
+@6 1
+"recovery_turn_status": <"inProgress"> <it>
+
+#4
+@4 4
+LOG Some("thread") outcome_check_unavailable null
+
+#5
+@4 4
+watcher_status()
+UPDATE(KEY,{"recovery_turn_status": "inProgress"},Some(1790000000.0),None)
+
+#6
+@6 2
+UPDATE(KEY,{"state": <"handed_over", "last_error": "user_joined", "user_joined": true> "recovered", "last_error": "progress_then_user_joined"
+LOG Some("thread") <handed_over "user_joined"> recovered "progress_then_user_joined"
+
+#7
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG <Some("thread")> None
+
+#8
+@3 1
+turn_observation(<thread> 
+@7 1
+LOG Some(<"thread"> <it>
+
+#9
+@3 1
+turn_observation(<thread> odd
+@7 1
+LOG Some(<"thread"> <it>
+
+#10
+@6 1
+UPDATE(<KEY>
+
+#11
+@6 1
+UPDATE(<KEY> odd
+
+#12
+@3 1
+turn_observation(thread,<recovery>
+
+#13
+@3 1
+turn_observation(thread,<recovery> odd
