@@ -342,10 +342,10 @@ impl AdvancedState {
             )?;
             let mut rows = stmt.query(params![ID, REVISION])?;
             Ok(match rows.next()? {
-                Some(row) => Some(Armed {
-                    generation: row.get(0)?,
-                    since: row.get(1)?,
-                }),
+                Some(row) => {
+                    let (generation, since) = row.try_into()?;
+                    Some(Armed { generation, since })
+                }
                 None => None,
             })
         })
