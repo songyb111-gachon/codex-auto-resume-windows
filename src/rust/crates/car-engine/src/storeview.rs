@@ -6,6 +6,7 @@
 
 use car_machine::domain::record::{Record, RecordRef};
 use car_machine::json::Value;
+use car_machine::lax::Fault;
 use car_policy::plug::{ReadFailed, View};
 
 use crate::seam::{RecordFacts, Row, Session, SessionSettings, Store};
@@ -62,13 +63,14 @@ pub(crate) fn admission(
     store: &dyn Store,
     key: &str,
     thread: &str,
-) -> car_machine::pyval::Py<RecordFacts> {
+) -> Result<RecordFacts<Record>, Fault> {
     if let Some(Ok(facts)) = store.try_record_facts(key, thread) {
-        return Ok(facts.map(Record::into_row));
+        return Ok(facts);
     }
-    let thread_enabled = store.thread_enabled(thread)?;
+    let thread_enabled = store.try_thread_enabled(thread)?;
     let record = if thread_enabled {
-        store.get(key)?
+        let found = store.get(key).map_err(Fault::from_class)?;
+        found.map(Record::from_row)
     } else {
         None
     };

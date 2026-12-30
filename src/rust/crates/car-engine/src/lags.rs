@@ -145,11 +145,44 @@ impl Progress {
     fn reports(&self, field: &str) -> bool {
         truthy(self.0.field(field))
     }
+    /// Read as `later_turn` is.
     pub(crate) fn answered(&self) -> bool {
         self.reports("assistant_reply") || self.reports("later_completed")
     }
+    /// Missing, null, false, zero, "" and an empty collection all say that no turn came after.
     pub(crate) fn later_turn(&self) -> bool {
         self.reports("later_turn")
+    }
+}
+
+impl PassedOver {
+    /// Only entries that are rows. A list that is missing or no list has none.
+    pub(crate) fn passed(&self) -> impl Iterator<Item = RecordRef<'_>> {
+        let passed = match self.0.field("passed") {
+            Value::Array(passed) => passed.as_slice(),
+            _ => &[],
+        };
+        passed.iter().filter_map(RecordRef::from_value)
+    }
+
+    /// How many failed turns the read saw, as it said it: null where it did not.
+    pub(crate) fn seen(&self) -> &Value {
+        self.0.field("seen")
+    }
+}
+
+impl ResetHint {
+    pub(crate) fn reset_at(&self) -> &Value {
+        self.0.field("reset_at")
+    }
+    pub(crate) fn limit_type(&self) -> &Value {
+        self.0.field("limit_type")
+    }
+}
+
+impl FailureSnapshot {
+    pub(crate) fn reset_at(&self) -> &Value {
+        self.0.field("reset_at")
     }
 }
 
