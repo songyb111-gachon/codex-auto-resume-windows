@@ -121,7 +121,6 @@ pub fn handed(row: &Value) -> Option<Value> {
             &own,
             vec![
                 ("state", word("waiting")),
-                ("home_note", or_null(get(row, "home_note"))),
                 ("words", or_null(get(row, "words"))),
                 ("sent_at", Value::Null),
                 ("queue_id", Value::Null),

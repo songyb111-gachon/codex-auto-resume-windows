@@ -55,10 +55,6 @@ fn launch_is_durable_before_the_backend_can_accept() {
         ("record_id".into(), key()),
         ("thread_id".into(), string(THREAD)),
         ("turn_idle".into(), Value::Bool(true)),
-        (
-            "home_note".into(),
-            string(&super::super::prompt_save::note(&int(1), "local")),
-        ),
     ]);
     assert!(core.reserve_record(&row, NOW, &plug, None).unwrap().0);
     let reader = Connection::open(&s.path).unwrap();
@@ -130,10 +126,6 @@ fn ask(s: &AdvancedState, id: Value, phase: &str, at: f64) -> Answer {
         ("thread_id".into(), string(THREAD)),
         ("phase".into(), string(phase)),
         ("turn_idle".into(), Value::Bool(true)),
-        (
-            "home_note".into(),
-            string(&super::super::prompt_save::note(&int(1), "local")),
-        ),
     ]);
     let result = ClaimLedger { state: s }
         .record_in(&tx, &row, at, || Some("local".into()))
@@ -363,19 +355,18 @@ fn restart_never_refunds_an_in_flight_or_uncertain_send() {
 }
 
 #[test]
-fn every_phase_requires_the_offered_home_and_one_live_assignment() {
+fn every_phase_requires_the_one_live_assignment_and_the_home_it_names() {
     let home = scheduled("home_checks");
     let s = &home.0;
     let db = db(s);
     let ledger = ClaimLedger { state: s };
-    let note = |path| string(&super::super::prompt_save::note(&int(1), path));
-    let check = |phase, offered, current: Option<&str>| {
+    let note = |id: i64, path: &str| super::super::prompt_save::note(&int(id), path);
+    let check = |phase, current: Option<&str>| {
         let row = Map::from_iter([
             ("record_id".into(), key()),
             ("thread_id".into(), string(THREAD)),
             ("phase".into(), string(phase)),
             ("turn_idle".into(), Value::Bool(true)),
-            ("home_note".into(), offered),
         ]);
         let tx = db.unchecked_transaction().unwrap();
         let answer = ledger
@@ -386,23 +377,33 @@ fn every_phase_requires_the_offered_home_and_one_live_assignment() {
     };
     for phase in ["claim", "launch", "confirm"] {
         for path in [None, Some(""), Some("foreign")] {
-            assert_eq!(check(phase, note("local"), path), Answer::Hold);
+            assert_eq!(check(phase, path), Answer::Hold);
         }
-        for offer in [Value::Null, note("foreign")] {
-            assert_eq!(check(phase, offer, Some("local")), Answer::Hold);
+        let write = |statement: &str| db.execute_batch(statement).unwrap();
+        let (own, foreign) = (note(1, "local"), note(1, "foreign"));
+        let (missing, back) = (
+            "DELETE FROM advanced.options WHERE choice LIKE 'home:1:%'",
+            format!("INSERT INTO advanced.options VALUES('prompt_queue','{own}',1)"),
+        );
+        // Unreadable, missing, another's, or two of them: none of these is an assignment to this home.
+        for changed in [
+            "UPDATE advanced.options SET choice='home:1:changed' WHERE choice LIKE 'home:1:%'"
+                .into(),
+            "UPDATE advanced.options SET value=2 WHERE choice LIKE 'home:1:%'".into(),
+            missing.to_owned(),
+            format!("UPDATE advanced.options SET choice='{foreign}' WHERE choice LIKE 'home:1:%'"),
+            format!("INSERT INTO advanced.options VALUES('prompt_queue','{foreign}',1)"),
+        ] {
+            write(&changed);
+            assert_eq!(
+                check(phase, Some("local")),
+                Answer::Hold,
+                "{phase}: {changed}"
+            );
+            write(missing);
+            write(&back);
         }
-        db.execute(
-            "UPDATE advanced.options SET choice='home:1:changed' WHERE choice LIKE 'home:1:%'",
-            [],
-        )
-        .unwrap();
-        assert_eq!(check(phase, note("local"), Some("local")), Answer::Hold);
-        db.execute(
-            "UPDATE advanced.options SET choice=? WHERE choice='home:1:changed'",
-            [super::super::prompt_save::note(&int(1), "local")],
-        )
-        .unwrap();
-        assert_eq!(check(phase, note("local"), Some("local")), Answer::Defer);
+        assert_eq!(check(phase, Some("local")), Answer::Defer);
     }
     release(s, NOW + 1.);
     assert_eq!(old_totals(s), (0, None));

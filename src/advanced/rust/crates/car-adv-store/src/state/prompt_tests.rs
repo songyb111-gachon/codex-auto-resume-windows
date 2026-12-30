@@ -414,10 +414,6 @@ fn launch_checks(name: &str, chat: bool, wait: bool) {
             ("thread_id", string(THREAD)),
             ("client_id", string("client")),
             ("opening", Value::Bool(opening)),
-            (
-                "home_note",
-                string(&super::prompt_save::note(&int(1), "local")),
-            ),
             ("turn_idle", Value::Bool(idle)),
         ] {
             fields.insert(field.into(), value);

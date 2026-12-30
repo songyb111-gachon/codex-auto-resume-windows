@@ -69,6 +69,25 @@ fn scratch_on(
     std::fs::remove_dir_all(home).unwrap();
 }
 
+/// P2's answer as the watcher reads it: core drops a row it cannot read without a word, so a row it would drop fails here.
+fn core_takes(
+    runtime: &Runtime,
+    view: &dyn car_policy::plug::View,
+) -> Result<Vec<Value>, car_policy::plug::HookFailed> {
+    use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, View};
+    struct Handed(Vec<Value>);
+    impl Plug for Handed {
+        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+            Ok(Answer::Is(self.0.clone()))
+        }
+    }
+    let rows = runtime.records(view).map_err(|_| HookFailed)?;
+    let handed = rows.len();
+    let kept = Guarded::new(Box::new(Handed(rows))).records(view).unwrap();
+    assert_eq!(kept.len(), handed, "core drops a row it is handed");
+    Ok(kept)
+}
+
 fn fields<const N: usize>(pairs: [(&str, Value); N]) -> Map {
     pairs
         .into_iter()
@@ -378,14 +397,14 @@ fn a_scheduled_message_left_at_its_launch_can_be_cancelled_after_the_restart() {
             )
         };
         assert_eq!(field(&cancel(), "refusal"), text("being_sent"));
-        let Ok(found) = runtime.records(&Paused) else {
+        let Ok(found) = core_takes(runtime, &Paused) else {
             panic!("a look raised")
         };
         assert_eq!(field(&found[0], "record_id"), text(&key));
         let row = state.prompt(&Value::from(id)).unwrap().unwrap();
         assert_eq!(row["sent_at"], row["launching_at"]);
         done(&cancel());
-        let Ok(found) = runtime.records(&Paused) else {
+        let Ok(found) = core_takes(runtime, &Paused) else {
             panic!("a look raised")
         };
         assert_eq!(field(&found[0], "withdraw"), Value::Bool(true));
@@ -423,7 +442,7 @@ fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
                 &[("due_at".into(), Value::Float(runtime.now() - 86401.))],
             )
             .unwrap();
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
         assert_eq!(state.prompt(&id).unwrap().unwrap()["words"], text("old"));
         // A current editor leaving pictures unspecified must keep the original list.
         done(&ask(
@@ -436,7 +455,7 @@ fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
                 ("generation", generation(runtime)),
             ]),
         ));
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
         assert!(state.pictures_missing("1"));
         // Explicit confirmation that the picture should go makes the words sendable.
         done(&ask(
@@ -450,7 +469,7 @@ fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
                 ("generation", generation(runtime)),
             ]),
         ));
-        assert_eq!(runtime.records(&On).unwrap().len(), 1);
+        assert_eq!(core_takes(runtime, &On).unwrap().len(), 1);
     });
 }
 
