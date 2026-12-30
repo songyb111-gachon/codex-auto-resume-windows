@@ -12,6 +12,9 @@
 
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
+use car_machine::lax::{Decode, FaultKind};
+use car_machine::pytext::py_str;
+use car_machine::pyval::{self, truthy};
 
 use crate::fail::{Fault, Res};
 
@@ -61,8 +64,20 @@ pub trait RescanEngine {
 }
 
 fn get<'a>(map: &'a Map, key: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    map.get(key).unwrap_or(&NULL)
+    map.get(key).unwrap_or(&car_machine::json::NULL)
+}
+
+/// A cell that has to be there: null is one, none is not.
+fn need<'a>(map: &'a Map, key: &str) -> Res<&'a Value> {
+    map.get(key)
+        .ok_or_else(|| Fault::new(FaultKind::MissingField, key))
+}
+
+/// What a look at one turn answers.
+fn seen(answer: Value) -> Res<Map> {
+    answer
+        .into_object()
+        .map_err(|_| Fault::new(FaultKind::MissingAttribute, "get"))
 }
 
 /// `proofs(kin)`: (every proof a continuation of this product's may carry in the conversation, sorted; whether one
@@ -71,17 +86,15 @@ pub fn proofs(kin: &[Map]) -> (Vec<String>, bool) {
     let mut found: Vec<String> = Vec::new();
     let mut free = false;
     for row in kin {
-        let key = car_machine::pytext::py_str(get(row, "interruption_id"));
+        let key = py_str(get(row, "interruption_id"));
         found.extend(ids::record_markers(&key));
         let marker = get(row, "marker");
-        if car_machine::pyval::truthy(marker) {
-            found.push(car_machine::pytext::py_str(marker));
+        if truthy(marker) {
+            found.push(py_str(marker));
         }
-        let client = get(row, "recovery_client_id");
-        if let Value::Str(client) = client
-            && client.as_str() == Some(ids::continuation_client_id(&key).as_str())
-        {
-            found.push(crate::fail::lossy(client));
+        let own = ids::continuation_client_id(&key);
+        if pyval::is(get(row, "recovery_client_id"), &own) {
+            found.push(own);
             free = true;
         }
     }
@@ -101,56 +114,37 @@ pub fn persons(
     row: &Map,
     ours: &[String],
 ) -> Res<(Vec<Value>, bool)> {
-    let key = |name: &str| {
-        row.get(name)
-            .cloned()
-            .ok_or_else(|| Fault::named("KeyError", name))
-    };
-    let thread = key("thread_id")?;
+    let thread = need(row, "thread_id")?;
     let proof = engine.proof(row)?;
-    let failed = key("turn_id")?;
-    let seen = engine.turn_observation(&thread, &failed, &proof)?;
-    let Value::Object(seen) = &seen else {
-        return Err(Fault::named("AttributeError", "get"));
-    };
-    let ordinal = key("ordinal")?;
-    if !car_machine::pyval::truthy(get(seen, "found"))
-        || !car_machine::pyval::eq(get(seen, "ordinal"), &ordinal)
-    {
+    let failed = need(row, "turn_id")?;
+    let last = seen(engine.turn_observation(thread, failed, &proof)?)?;
+    let ordinal = need(row, "ordinal")?;
+    // The record's place and Codex's are two files' numbers: compared by value.
+    if !truthy(get(&last, "found")) || !pyval::eq(get(&last, "ordinal"), ordinal) {
         return Ok((Vec::new(), false));
     }
-    let later = engine.later_turns(&thread, &ordinal, car_machine::pyval::text(&failed), &proof)?;
+    let later = engine.later_turns(thread, ordinal, pyval::text(failed), &proof)?;
     let (mut found, mut unprojected) = (Vec::new(), false);
-    for turn in engine.persons_turns(&thread, &later)? {
+    for turn in engine.persons_turns(thread, &later)? {
         let Value::Object(fields) = &turn else {
-            return Err(Fault::named("TypeError", "turn"));
+            return Err(Fault::new(FaultKind::WrongKind, "turn"));
         };
-        let turn_id = fields
-            .get("turn_id")
-            .cloned()
-            .ok_or_else(|| Fault::named("KeyError", "turn_id"))?;
+        let turn_id = need(fields, "turn_id")?;
         if matches!(turn_id, Value::Null)
-            || !car_machine::pyval::is(get(fields, "reason"), LATER_TURN)
+            || !pyval::is(get(fields, "reason"), LATER_TURN)
             || !engine.foreign(row, &turn)?
         {
             continue;
         }
-        if engine.turn_markers(&thread, &turn_id, ours)? {
+        if engine.turn_markers(thread, turn_id, ours)? {
             continue;
         }
-        let observed = engine.turn_observation(&thread, &turn_id, &proof)?;
-        let Value::Object(observed) = &observed else {
-            return Err(Fault::named("AttributeError", "get"));
-        };
-        // `observed.get("branded_user_messages", 1)`.
-        let branded = observed
-            .get("branded_user_messages")
-            .cloned()
-            .unwrap_or(Value::from(1));
-        if car_machine::pyval::truthy(&branded) {
+        let observed = seen(engine.turn_observation(thread, turn_id, &proof)?)?;
+        // A look that does not say how many are ours may have seen one.
+        if observed.get("branded_user_messages").is_none_or(truthy) {
             continue;
         }
-        if !car_machine::pyval::truthy(get(observed, "foreign_user_messages")) {
+        if !truthy(get(&observed, "foreign_user_messages")) {
             unprojected = true;
             continue;
         }
@@ -181,10 +175,7 @@ fn judged(
     if deadline.is_some_and(|deadline| monotonic > deadline) {
         return Ok((UNRESOLVED, Some(OUT_OF_TIME.into())));
     }
-    let thread = row
-        .get("thread_id")
-        .cloned()
-        .ok_or_else(|| Fault::named("KeyError", "thread_id"))?;
+    let thread = need(row, "thread_id")?;
     let (ours, free) = proofs(kin);
     let (found, unprojected) = match crate::fail::guarded(|| persons(engine, row, &ours)) {
         Ok(found) => found,
@@ -197,7 +188,7 @@ fn judged(
         return Ok((UNRESOLVED, Some(UNPROJECTED.into())));
     }
     let now = engine.clock();
-    let current = crate::fail::guarded(|| engine.fresh_throughout(&thread, now)).unwrap_or(false);
+    let current = crate::fail::guarded(|| engine.fresh_throughout(thread, now)).unwrap_or(false);
     if current {
         return Ok(
             match crate::fail::guarded(|| engine.valid_interruption(row)) {
@@ -210,19 +201,17 @@ fn judged(
     if free {
         return Ok((UNRESOLVED, Some(MARKER_FREE.into())));
     }
-    let found = crate::fail::guarded(|| engine.rescan_evidence(&thread, get(row, "turn_id")))
+    let found = crate::fail::guarded(|| engine.rescan_evidence(thread, get(row, "turn_id")))
         .unwrap_or_else(|_| Value::from(car_codex::rollout::UNREADABLE));
-    if car_machine::pyval::is(&found, car_codex::rollout::LATER_MESSAGE) {
-        return Ok((RETIRED, Some(LATER_TURN.into())));
-    }
     if matches!(found, Value::Array(_) | Value::Object(_)) {
-        return Err(Fault::named("TypeError", "unhashable type"));
+        return Err(Fault::new(FaultKind::WrongKind, "unhashable type"));
     }
-    let word = car_machine::pyval::text(&found).unwrap_or_default();
-    let reason = match word {
-        w if w == car_codex::rollout::TOO_LARGE => TOO_LARGE,
-        w if w == car_codex::rollout::UNREADABLE => UNREADABLE,
-        w if w == car_codex::rollout::ROLLED_BACK => ROLLED_BACK,
+    use car_codex::rollout;
+    let reason = match pyval::text(&found) {
+        Some(rollout::LATER_MESSAGE) => return Ok((RETIRED, Some(LATER_TURN.into()))),
+        Some(rollout::TOO_LARGE) => TOO_LARGE,
+        Some(rollout::UNREADABLE) => UNREADABLE,
+        Some(rollout::ROLLED_BACK) => ROLLED_BACK,
         _ => STALE,
     };
     Ok((UNRESOLVED, Some(reason.into())))
@@ -235,6 +224,7 @@ use std::collections::HashMap;
 use car_codex::source::LocalSource;
 use car_control::Control;
 use car_control::host::Raised;
+use car_machine::json::Str;
 
 /// `sources_for(control)`: {home_key: reader} for each Codex home the watcher knows - the default ('') and each one
 /// Settings add, by the key its records carry (`homes.key`), the first reader of a key kept; in the dict's order.
@@ -302,12 +292,10 @@ pub fn judge_for(control: &Control, now: f64, seconds: f64) -> Result<Judged, Ra
 
 impl car_control::host::Judge for Judged {
     fn judge(&mut self, row: &Map, kin: &[Map]) -> Result<(Value, Value), Raised> {
-        let key = match row.get("home_key") {
-            Some(value) if car_machine::pyval::truthy(value) => match value {
-                Value::Str(text) => Some(crate::fail::lossy(text)),
-                _ => None,
-            },
-            _ => Some(String::new()),
+        // Nothing there is the default home; a key of another kind is no home's.
+        let key = match row.get("home_key").filter(|key| truthy(key)) {
+            Some(key) => Str::decode(key).map(|key| crate::fail::lossy(&key)),
+            None => Some(String::new()),
         };
         let Some((key, source)) = key.and_then(|key| {
             self.sources

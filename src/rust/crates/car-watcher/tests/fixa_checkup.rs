@@ -188,7 +188,7 @@ fn a_named_home_whose_reader_cannot_be_made_is_left_out_of_the_check() {
     let control = control(&folder);
     let found = car_watcher::checkup::sources_for(&control)
         .expect("the check-up goes on without the home it cannot read");
-    let labels: Vec<Value> = found.iter().map(|(label, _)| label.clone()).collect();
+    let labels: Vec<Value> = found.iter().map(|(label, _)| Value::from(*label)).collect();
     let _ = std::fs::remove_dir_all(&folder);
     // The default home first (label None), then the home that could be read - which is the second one Settings holds,
     // numbered by its place in the list (3), the one left out keeping its number unused.
