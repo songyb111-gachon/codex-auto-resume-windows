@@ -46,7 +46,9 @@ impl Engine for Case {
                 Ok(self.setup)
             }
             Role::Stop if self.recover || self.interactive => {
-                self.running = 1;
+                if self.problem != "held" {
+                    self.running = 1;
+                }
                 Ok(0)
             }
             Role::Setup { .. }

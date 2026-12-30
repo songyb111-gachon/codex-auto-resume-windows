@@ -263,16 +263,16 @@ fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Resu
     }
     Ok(())
 }
-fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+fn ended(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<bool> {
     // A historical engine's 2 conflates absence and an unreadable mutex.
     // Ask the verified archive for the three-way answer even during a split move.
-    if site.watcher_ended(|| worker.run(Source::Archive, Role::WatcherRunning, out).ok())? {
+    Ok(site.watcher_ended(|| worker.run(Source::Archive, Role::WatcherRunning, out).ok())?)
+}
+fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+    if ended(site, worker, out)? {
         return Ok(());
     }
-    lines(
-        out,
-        [M::NewWatcherHeld, M::StopRequested, M::KeepWhole].map(M::line),
-    );
+    say(out, M::PreviousRunning);
     Err(Unreadable::Changed.into())
 }
 
@@ -303,7 +303,16 @@ impl Run<'_> {
     ) -> Result<Option<Resolution>> {
         idle(self.site, self.home, self.record.progress.child)?;
         self.check_journal()?;
+        if self.saved()?.rollback == Undo::Kept {
+            return self.keep_new(io.out);
+        }
         if let Some(result) = self.record.progress.result {
+            if !self.whole()? {
+                // Accepted, and a file of it has gone since. Waiting cannot bring it
+                // back: settle this record and install over what is left.
+                self.owed_accounts(io.out)?;
+                return self.keep_new(io.out);
+            }
             return self
                 .finish_accepted(result, io)
                 .map(Resolution::Installed)
@@ -319,11 +328,21 @@ impl Run<'_> {
             if launched {
                 let _ = io.worker.run(Source::Archive, Role::Stop, io.out);
             }
-            if phase != IntentRecorded {
+            if launched && self.whole()? {
+                if !ended(self.site, io.worker, io.out)? {
+                    if self.upgrade() {
+                        lines(
+                            io.out,
+                            [M::NewWatcherHeld, M::StopRequested, M::KeepWhole].map(M::line),
+                        );
+                    }
+                    return self.keep_new(io.out);
+                }
+            } else if phase != IntentRecorded {
                 stopped(self.site, io.worker, io.out)?;
             }
-            if launched && self.upgrade() {
-                self.convert(io.worker, io.out)?;
+            if launched && self.upgrade() && !self.convert(io.worker, io.out)? {
+                return self.keep_new(io.out);
             }
             self.advance(Undo::Reversing)?;
         }
@@ -437,17 +456,62 @@ impl Run<'_> {
         })))
     }
 
+    /// The new version's own files, all of them, as the watcher and setup need them.
+    fn whole(&self) -> Result<bool> {
+        for name in home::REQUIRED.iter().chain(home::WATCHER.iter()) {
+            if !matches!(self.home.inspect(Path::new(name))?, Some(Kind::File(1..))) {
+                return Ok(false);
+            }
+        }
+        Ok(
+            version(self.home).as_ref() == Some(&self.target.version)
+                && edition(self.home).ok() == Some(self.target.edition),
+        )
+    }
+
+    /// Settle on the new version. Record that first: from then on no cut returns to
+    /// the previous one, whose trees may be half removed. The pending line stays, so
+    /// the next run repairs this version and starts its watcher again.
+    fn keep_new(&mut self, out: &mut dyn Output) -> Result<Option<Resolution>> {
+        if self.saved()?.rollback != Undo::Kept {
+            self.advance(Undo::Kept)?;
+        }
+        let accepted = self.record.progress.result.is_some();
+        let pending = if self.upgrade() || accepted {
+            Pending::new(
+                Origin::Existing(self.target.edition),
+                self.intent().running || (accepted && !self.keep()),
+                self.intent().skip_startup,
+                &self.target.version,
+                None,
+            )
+        } else {
+            Pending::new(
+                self.origin,
+                self.intent().running,
+                self.intent().skip_startup,
+                "",
+                Some(self.choice),
+            )
+        };
+        self.store.save(&pending, self.choice)?;
+        Records::retire(self.home, JOURNAL)?;
+        let whole = self.whole()?;
+        self.discard_originals(whole);
+        Records::retire(self.home, PHASE)?;
+        if accepted || !self.upgrade() {
+            return Ok(None);
+        }
+        end(out, Outcome::Failed(F::Rollback(Rollback::KeptNew)));
+        Ok(Some(Resolution::KeptNew))
+    }
+
     fn finish_accepted(
         &mut self,
         result: SetupResult,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
-        require(
-            self.saved()?.rollback == Undo::Forward
-                && home::payload(self.home)?
-                && version(self.home).as_ref() == Some(&self.target.version)
-                && edition(self.home)? == self.target.edition,
-        )?;
+        require(self.saved()?.rollback == Undo::Forward)?;
         self.prepare_cleanup()?;
         let cli = if self.record.progress.registration_due {
             Discovery::find(io.environment, Check::Now(Core::Archive))

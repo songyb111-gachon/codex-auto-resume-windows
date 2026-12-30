@@ -138,10 +138,10 @@ impl Conversion {
 }
 
 impl Run<'_> {
-    pub(super) fn convert(&self, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+    pub(super) fn convert(&self, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<bool> {
         let name = Path::new(STATE);
         match self.home.inspect(name)? {
-            None | Some(Kind::File(0)) => return Ok(()),
+            None | Some(Kind::File(0)) => return Ok(true),
             Some(Kind::File(_)) => {}
             _ => return Err(Fault::Damaged.into()),
         }
@@ -152,18 +152,17 @@ impl Run<'_> {
             Ok(records::state::Header::read(&bytes, size, false)?.form)
         };
         if form()? <= target {
-            return Ok(());
+            return Ok(true);
         }
-        require(
-            home::payload(self.home)?
-                && inspect::version(self.home).as_ref() == Some(&self.target.version),
-        )?;
+        // Where the installed core has gone the archive's own converts the state.
+        let whole = self.whole()?;
+        let source = if whole {
+            Source::Installed(self.site.proof)
+        } else {
+            Source::Archive
+        };
         let mut capture = Conversion::default();
-        let result = worker.run(
-            Source::Installed(self.site.proof),
-            Role::Convert { schema: target },
-            &mut capture,
-        );
+        let result = worker.run(source, Role::Convert { schema: target }, &mut capture);
         if result != Ok(0) || !capture.success() || form()? > target {
             let held = result == Ok(3) && capture.line.as_deref() == Some("watcher-running");
             say(
@@ -176,9 +175,13 @@ impl Run<'_> {
             );
             say(out, M::OldReaderRefuses);
             say(out, M::KeepNewState);
-            return Err(Unreadable::Changed.into());
+            return if whole {
+                Ok(false)
+            } else {
+                Err(Unreadable::Changed.into())
+            };
         }
         say(out, M::Converted(crate::output::Version(version)));
-        Ok(())
+        Ok(true)
     }
 }

@@ -115,7 +115,7 @@ impl Run<'_> {
         {
             require(matches!(
                 self.saved()?.rollback,
-                Undo::Registered | Undo::Unconfirmed
+                Undo::Registered | Undo::Unconfirmed | Undo::Kept
             ))?;
         }
         Ok(())
@@ -293,6 +293,21 @@ impl Run<'_> {
             }
         }
         Ok(())
+    }
+    /// Best effort. The trees go only where the new version is whole.
+    pub(super) fn discard_originals(&self, trees: bool) {
+        for (n, tree) in TREES.into_iter().enumerate() {
+            if let Ok(old) = self.aside(Item::Tree(tree), Purpose::Original)
+                && trees
+                && self.saved().is_ok_and(|s| {
+                    s.trees[n] != "-" && fingerprint(self.home, &old).is_ok_and(|id| id == s.trees[n])
+                })
+                && let Ok(proof) = self.home.evidence(Path::new(&old))
+            {
+                let _ = self.retire_tree(Path::new(&old), &proof);
+            }
+        }
+        let _ = self.clean_backups();
     }
     fn clean_backups(&self) -> Result<()> {
         for (i, file) in ROOTS.into_iter().enumerate() {

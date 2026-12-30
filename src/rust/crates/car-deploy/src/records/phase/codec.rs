@@ -325,6 +325,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
                 "Registering" => Undo::Registering,
                 "Registered" => Undo::Registered,
                 "Unconfirmed" => Undo::Unconfirmed,
+                "Kept" => Undo::Kept,
                 _ => return Err(Fault::Damaged),
             },
             legacy: f.value()?,

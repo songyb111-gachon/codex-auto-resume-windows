@@ -154,6 +154,8 @@ pub(crate) enum Undo {
     Registering,
     Registered,
     Unconfirmed,
+    /// The new version stays. Nothing returns to the previous one from here.
+    Kept,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -352,7 +354,7 @@ impl Store<'_> {
         use Undo::*;
         if !matches!(
             (proof.rollback, next),
-            (Forward, Reversing)
+            (Forward, Reversing | Kept)
                 | (Reversing, Registering)
                 | (Registering, Registered | Unconfirmed)
         ) {

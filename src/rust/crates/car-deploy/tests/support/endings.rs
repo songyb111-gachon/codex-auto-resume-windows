@@ -288,3 +288,119 @@ fn a_dashboard_closed_for_an_update_opens_again_once_on_every_way_out() {
         drop(guard);
     }
 }
+
+#[test]
+fn a_file_lost_after_setup_is_mended_by_the_next_run() {
+    for name in REQUIRED.iter().chain(&WATCHER) {
+        for (action, at) in [
+            ("published", records::PENDING),
+            ("deleted", "accounts"),
+            ("settled", "plugin"),
+            ("shortcut", ""),
+            ("doctor", ""),
+        ] {
+            let s = seed(false);
+            let path = mapped(&s, "home", name);
+            let lose = path.clone();
+            let record = mapped(&s, "home", PHASE);
+            let guard = crate::points::observe(move |seen, what| {
+                let accepted = || {
+                    let bytes = fs::read(&record).unwrap();
+                    Coordinator::read(&bytes).unwrap().progress.result.is_some()
+                };
+                if seen == action && what == at && accepted() {
+                    fs::remove_file(&lose).unwrap();
+                    return Err(Unreadable::Denied);
+                }
+                Ok(())
+            });
+            let answer = scenario(false).run_install(&s, ARGS, false);
+            drop(guard);
+            let finished = answer.is_ok();
+            // A core that has gone by then is a warning of the health check.
+            assert!(!finished || action == "doctor", "{name} {action}");
+            assert!(!path.exists(), "{name} {action}");
+            let mut case = again();
+            let answer = case.run_install(&s, ARGS, false);
+            assert!(answer.is_ok(), "{name} {action} {answer:?} {:?}", case.lines);
+            // What the cut run had not started is started now.
+            assert_eq!(case.running == 0, !finished, "{name} {action}");
+            consistent(&s, false, false);
+            assert!(!s.path(r"home\accounts\scratch").exists());
+        }
+    }
+}
+
+fn kept_new(s: &Scratch, case: &Case) {
+    assert_eq!(said(case, M::KeptNew), 1, "{:?}", case.lines);
+    assert_eq!(case.lines.last(), Some(&M::RepairAgain.line().text));
+    for name in [PHASE, JOURNAL] {
+        assert!(!mapped(s, "home", name).exists(), "{name}");
+    }
+    assert_eq!(fs::read(mapped(s, "home", MANIFEST)).unwrap(), NEW);
+    assert_eq!(fs::read(mapped(s, "home", REQUIRED[0])).unwrap(), b"content");
+    assert!(!s.path(r"home\app.old-20260101121314").exists());
+    assert!(!s.path(r"home\CodexAutoResumeSettings.exe.migrating").exists());
+    assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
+    assert!(s.path(r"home\accounts\scratch").exists());
+    let mut case = again();
+    let answer = case.run_install(s, &["-SkipStartup"], false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert_eq!(said(&case, M::Repaired), 1, "{:?}", case.lines);
+    assert_eq!(case.running, 0, "the watcher runs again");
+    assert_eq!(fs::read(s.path("registration")).unwrap(), NEW);
+}
+
+#[test]
+fn a_new_watcher_that_does_not_stop_keeps_the_new_version_whole() {
+    let s = interrupt(false, "exit");
+    let mut case = again();
+    case.problem = "held";
+    case.running = 0;
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert_eq!(said(&case, M::NewWatcherHeld), 1, "{:?}", case.lines);
+    assert!(case.kept);
+    kept_new(&s, &case);
+}
+
+#[test]
+fn a_state_that_cannot_be_converted_back_keeps_the_new_version_whole() {
+    let s = interrupt(false, "exit");
+    s.put(r"home\config\state.sqlite", older::state(6, 12));
+    let mut case = again();
+    case.problem = "duplicate";
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert_eq!(said(&case, M::OldReaderRefuses), 1, "{:?}", case.lines);
+    assert!(case.kept);
+    assert_eq!(
+        fs::read(s.path(r"home\config\state.sqlite")).unwrap(),
+        older::state(6, 12)
+    );
+    kept_new(&s, &case);
+}
+
+#[test]
+fn a_cut_while_the_new_version_is_kept_never_returns_to_the_old_one() {
+    let cut = |after: &'static str, what: &'static str| {
+        let s = interrupt(false, "exit");
+        let guard = crate::points::observe(move |action, name| {
+            if action == after && name.contains(what) {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        let mut case = again();
+        case.problem = "held";
+        case.running = 0;
+        assert!(case.run_install(&s, ARGS, false).is_err());
+        drop(guard);
+        assert!(!case.kept, "{after} {what}");
+        let mut case = again();
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(case.kept && !case.restored, "{after} {:?}", case.lines);
+        kept_new(&s, &case);
+    };
+    cut("undo checkpoint", "Kept");
+    cut("published", records::PENDING);
+    cut("retired", JOURNAL);
+}
