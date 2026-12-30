@@ -101,13 +101,18 @@ fn footer(text: &str) -> Option<(usize, usize, bool)> {
 }
 
 fn field(line: &str) -> Option<&str> {
-    line.trim_start()
-        .strip_prefix(['│', '└'])
-        .map(str::trim_start)
+    line.strip_prefix("    ")?
+        .strip_prefix(['│', '└'])?
+        .strip_prefix(' ')
 }
 
 fn session(line: &str) -> Option<&str> {
-    let id = field(line)?.strip_prefix("Session:")?.trim();
+    // The title can contain any number of apparent labels. Only the final
+    // parenthesized field is the selection's identifier.
+    let (_, id) = field(line)?
+        .strip_prefix("Session:    ☁ ")?
+        .strip_suffix(')')?
+        .rsplit_once(" (")?;
     (id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| match i {
             8 | 13 | 18 | 23 => b == b'-',
@@ -123,7 +128,7 @@ struct Row {
 }
 
 fn row(text: &str) -> Option<Row> {
-    let (prefix, _) = text.split_once("☁ ")?;
+    let (prefix, _) = text.strip_prefix("  ")?.split_once("☁ ")?;
     let selected = prefix.starts_with("› ");
     if !selected && !prefix.starts_with("  ") {
         return None;
@@ -171,7 +176,7 @@ fn date(text: &str) -> bool {
     };
     if number(amount).is_none()
         || !matches!(
-            unit.trim_end_matches('s'),
+            unit.strip_suffix('s').unwrap_or(unit),
             "second" | "minute" | "hour" | "day" | "week" | "month" | "year"
         )
     {
@@ -184,44 +189,62 @@ fn date(text: &str) -> bool {
     else {
         return false;
     };
-    let Some((h, m)) = clock.split_once(':') else {
+    let (Some((year, rest)), Some((hour, rest_time))) =
+        (day.split_once('-'), clock.split_once(':'))
+    else {
         return false;
     };
-    let mut parts = day.split_whitespace();
-    matches!(
-        parts.next(),
-        Some(
-            "Jan"
-                | "Feb"
-                | "Mar"
-                | "Apr"
-                | "May"
-                | "Jun"
-                | "Jul"
-                | "Aug"
-                | "Sep"
-                | "Oct"
-                | "Nov"
-                | "Dec"
-        )
-    ) && matches!(
-        parts
-            .next()
-            .and_then(|s| s.strip_suffix(','))
-            .and_then(number),
-        Some(1..=31)
-    ) && matches!(parts.next().and_then(number), Some(2000..=9999))
-        && parts.next().is_none()
-        && matches!(number(h), Some(1..=12))
-        && m.len() == 2
-        && matches!(number(m), Some(0..=59))
+    let (Some((month, day)), Some((minute, second))) =
+        (rest.split_once('-'), rest_time.split_once(':'))
+    else {
+        return false;
+    };
+    year.len() == 4
+        && matches!(number(year), Some(2000..=9999))
+        && month.len() == 2
+        && matches!(number(month), Some(1..=12))
+        && day.len() == 2
+        && matches!(number(day), Some(1..=31))
+        && matches!(number(hour), Some(1..=12))
+        && [minute, second]
+            .iter()
+            .all(|part| part.len() == 2 && matches!(number(part), Some(0..=59)))
+}
+
+// Only word lengths survived the measurement for the column labels
+// around the scope. Match their positions without retaining the text.
+fn all_scope(line: &str) -> bool {
+    let mut parts = line.split_whitespace();
+    for (slot, length) in [6, 6, 4].into_iter().enumerate() {
+        let Some(label) = parts.next().and_then(|s| s.strip_suffix(':')) else {
+            return false;
+        };
+        if label.len() != length || !label.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return false;
+        }
+        if slot == 0 {
+            if parts.next() != Some("All") {
+                return false;
+            }
+        } else {
+            for width in if length == 4 { [7, 7] } else { [6, 8] } {
+                if !parts
+                    .next()
+                    .is_some_and(|s| s.len() == width && s.bytes().all(|b| b.is_ascii_alphabetic()))
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    parts.next().is_none()
 }
 
 fn recognize(lines: &[String]) -> Option<Frame> {
     let [
         heading,
-        search,
         scope,
+        search,
         body @ ..,
         count,
         navigation,
@@ -232,7 +255,7 @@ fn recognize(lines: &[String]) -> Option<Frame> {
     };
     if !matches!(heading.trim(), "Resume a session" | "Resume a conversation")
         || search.trim() != "Search:"
-        || scope.trim() != "Source: All    Sort: Updated"
+        || !all_scope(scope)
         || navigation.trim() != "↑↓ browse · ctrl+e details"
         || actions.trim() != "enter resume · esc start new"
     {
@@ -259,7 +282,6 @@ fn recognize(lines: &[String]) -> Option<Frame> {
             }
             if lines.peek().is_some_and(|s| field(s).is_some()) {
                 let id = session(lines.next()?)?;
-                field(lines.next()?)?.strip_prefix("☁ ")?;
                 for label in ["Created:", "Updated:"] {
                     if !date(field(lines.next()?)?.strip_prefix(label)?.trim()) {
                         return None;
@@ -267,6 +289,9 @@ fn recognize(lines: &[String]) -> Option<Frame> {
                 }
                 field(lines.next()?)?.strip_prefix("Directory:")?;
                 field(lines.next()?)?.strip_prefix("Branch:")?;
+                if field(lines.next()?)? != "Conversation:" {
+                    return None;
+                }
                 if lines.peek().is_some_and(|line| field(line).is_some())
                     && !matches!(
                         field(lines.next()?)?,
@@ -293,6 +318,42 @@ enum Halt {
 }
 use Coverage::{Complete, Incompatible, Partial, Stopped, Unavailable};
 use Halt::{Changed, End};
+
+fn visit(
+    mut base: Frame,
+    ids: &mut Vec<String>,
+    mut step: impl FnMut(Key) -> Result<Frame, Halt>,
+) -> Result<(), Halt> {
+    if base.id.is_some() || base.pos > 1 {
+        return Err(End(Incompatible));
+    }
+    let total = base.total;
+    for pos in 1..=total.min(512) {
+        let mut expanded = step(Key::Details)?;
+        let id = expanded.id.take().ok_or(End(Incompatible))?;
+        if expanded != base {
+            return Err(Changed);
+        }
+        if step(Key::Details)? != base {
+            return Err(Changed);
+        }
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+        if pos == total || pos == 512 {
+            break;
+        }
+        let next = step(Key::Down)?;
+        if next == base {
+            return Err(End(Partial));
+        }
+        if next.pos != pos + 1 || next.total != total || next.id.is_some() {
+            return Err(Changed);
+        }
+        base = next;
+    }
+    Ok(())
+}
 
 struct Walk<'a> {
     console: Console,
@@ -371,38 +432,12 @@ impl Walk<'_> {
     }
 
     fn run(&mut self, ids: &mut Vec<String>) -> Result<Coverage, Halt> {
-        let mut base = self.frame(true)?;
-        if base.id.is_some() || base.pos > 1 {
-            return Err(End(Incompatible));
-        }
+        let base = self.frame(true)?;
         let total = base.total;
-        for pos in 1..=total.min(512) {
-            self.key(Key::Details)?;
-            let mut expanded = self.frame(false)?;
-            let id = expanded.id.take().ok_or(End(Incompatible))?;
-            if expanded != base {
-                return Err(Changed);
-            }
-            self.key(Key::Details)?;
-            if self.frame(false)? != base {
-                return Err(Changed);
-            }
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-            if pos == total || pos == 512 {
-                break;
-            }
-            self.key(Key::Down)?;
-            let next = self.frame(false)?;
-            if next == base {
-                return Err(End(Partial));
-            }
-            if next.pos != pos + 1 || next.total != total || next.id.is_some() {
-                return Err(Changed);
-            }
-            base = next;
-        }
+        visit(base, ids, |key| {
+            self.key(key)?;
+            self.frame(false)
+        })?;
         self.key(Key::End)?;
         let start = Instant::now();
         loop {
@@ -478,7 +513,7 @@ mod tests {
             ("11111111-2222-8333-A444-555555555555", false),
             ("11111111-2222-8333-a444-555555555555 extra", false),
         ] {
-            let detail = format!("│ Session: {candidate}");
+            let detail = format!("    │ Session:    ☁ private ({candidate})");
             assert_eq!(session(&detail), valid.then_some(ID));
         }
     }
@@ -500,9 +535,9 @@ mod tests {
     fn a_title_is_opaque_and_cannot_replace_structural_evidence() {
         let mut lines = [
             "Resume a session",
-            "Search:",
-            "Source: All    Sort: Updated",
-            "› 1h ago      ☁ Sign in Session: 1 / 1 · 100% ☁",
+            " Filter: All    Source:  Direct  Children    Sort:  Updated  Created",
+            " Search:",
+            "  › 1h ago      ☁ Sign in Session: 1 / 1 · 100% ☁",
             "1 / 1 · 100%",
             "↑↓ browse · ctrl+e details",
             "enter resume · esc start new",
@@ -520,10 +555,10 @@ mod tests {
         };
         assert!(recognize(&lines) == Some(expected));
         for (slot, replacement) in [
-            (2, "Source: All other"),
-            (3, "  1h ago      ☁ unselected"),
-            (3, "› 1h ago     ☁ misplaced"),
-            (3, "› 1h ago      local ☁"),
+            (1, "Source: All other"),
+            (3, "    1h ago      ☁ unselected"),
+            (3, "  › 1h ago     ☁ misplaced"),
+            (3, "  › 1h ago      local ☁"),
             (5, "ctrl browse"),
             (6, "Sign in enter resume · esc start new"),
         ] {
@@ -533,15 +568,79 @@ mod tests {
         }
     }
 
+    fn page(pos: usize, details: Option<&str>) -> Frame {
+        let mut screen = Screen::default();
+        let mut text = String::from(
+            "Resume a session\r\n Filter: All    Source:  Direct  Children    Sort:  Updated  Created\r\n Search:\r\n",
+        );
+        for index in if pos == 3 { 3..=3 } else { 1..=2 } {
+            let marker = if pos == index { "›" } else { " " };
+            text.push_str(&format!(
+                "  {marker} 45s ago     ☁️ Session: private ({ID})\r\n"
+            ));
+            if pos == index
+                && let Some(id) = details
+            {
+                text.push_str(&format!("    │ Session:    ☁️ title… ({id})\r\n    │ Created:    4 hours ago · 2026-12-29 5:07:53 PM\r\n    │ Updated:    45 seconds ago · 2026-12-29 9:45:45 PM\r\n    │ Directory:  /private\r\n    │ Branch:     no branch\r\n    │ Conversation:\r\n    └ Could not load transcript preview\r\n"));
+            }
+        }
+        text.push_str(&format!(
+            "{pos} / 3 · {}%\r\n↑↓ browse · ctrl+e details\r\nenter resume · esc start new",
+            pos * 100 / 3
+        ));
+        for piece in text.as_bytes().chunks(7) {
+            screen.feed(piece).unwrap();
+        }
+        recognize(&screen.lines().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn details_are_owned_until_collapse_and_duplicates_across_pages_count_once() {
+        use Key::{Details, Down};
+        let other = "22222222-2222-8333-a444-555555555555";
+        let mut replies = [
+            (Details, page(1, Some(other))),
+            (Details, page(1, None)),
+            (Down, page(2, None)),
+            (Details, page(2, Some(ID))),
+            (Details, page(2, None)),
+            (Down, page(3, None)),
+            (Details, page(3, Some(other))),
+            (Details, page(3, None)),
+        ]
+        .into_iter();
+        let mut ids = vec![];
+        let outcome = visit(page(1, None), &mut ids, |key| {
+            let (expected, answer) = replies.next().unwrap();
+            assert_eq!(key, expected);
+            Ok(answer)
+        });
+        assert_eq!(
+            (outcome, replies.len(), ids),
+            (Ok(()), 0, vec![other.to_owned(), ID.to_owned()])
+        );
+    }
+
+    #[test]
+    fn changed_selection_discards_the_open_row() {
+        let mut ids = vec![];
+        let mut replies = [page(1, Some(ID)), page(2, None)].into_iter();
+        let outcome = visit(page(1, None), &mut ids, |key| {
+            assert_eq!(key, Key::Details);
+            Ok(replies.next().unwrap())
+        });
+        assert_eq!((outcome, ids), (Err(Changed), vec![]));
+    }
+
     #[test]
     fn invalid_dates_give_no_evidence() {
         for text in [
-            "1 hour ago · Feb 9, 2026 00:22 AM",
-            "1 minute ago · Dec 30, 2026 02:90 PM",
+            "1 hour ago · 2026-12-29 00:22:00 AM",
+            "1 minute ago · 2026-12-29 2:90:00 PM",
             "unknown ago · text: AM",
         ] {
             assert!(!date(text));
         }
-        assert!(date("2 hours ago · Dec 30, 2026 01:20 AM"));
+        assert!(date("45 seconds ago · 2026-12-29 9:45:45 PM"));
     }
 }

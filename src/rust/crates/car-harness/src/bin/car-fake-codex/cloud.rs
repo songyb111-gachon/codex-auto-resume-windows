@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
-const HEADER: &str = "Resume a session\r\nSearch:\r\nSource: All    Sort: Updated\r\n";
+const HEADER: &str = "Resume a session\r\n Filter: All    Source:  Direct  Children    Sort:  Updated  Created\r\n Search:\r\n";
 const HINTS: &str = "↑↓ browse · ctrl+e details\r\nenter resume · esc start new";
 const OTHER: &str = "deadcafe-0000-8000-a000-cccccccccccc";
 
@@ -20,7 +20,7 @@ fn delay(ms: u64) {
 
 fn details(id: &str) -> String {
     format!(
-        "  │ Session: {id}\r\n  │ ☁️ PRIVATE_PREVIEW\r\n  │ Created: 2 hours ago · Dec 30, 2026 01:20 AM\r\n  │ Updated: 1 hour ago · Dec 30, 2026 02:20 AM\r\n  │ Directory: /PRIVATE_DIRECTORY\r\n  └ Branch: PRIVATE_BRANCH\r\n"
+        "    │ Session:    ☁️ PRIVATE_PREVIEW ({id})\r\n    │ Created:    4 hours ago · 2026-12-29 5:07:53 PM\r\n    │ Updated:    45 seconds ago · 2026-12-29 9:45:45 PM\r\n    │ Directory:  /PRIVATE_DIRECTORY\r\n    │ Branch:     PRIVATE_BRANCH\r\n    │ Conversation:\r\n"
     )
 }
 
@@ -64,19 +64,19 @@ fn picker(script: &Value, folder: &Path) -> std::io::Result<i32> {
             let title = script["title"]
                 .as_str()
                 .unwrap_or("PRIVATE_TITLE 한글 Sign in Update available Do you trust Session:");
-            body.push_str(&format!("{mark} 1h ago      ☁️ {title} {OTHER}\r\n"));
+            body.push_str(&format!("  {mark} 45s ago     ☁️ {title} {OTHER}\r\n"));
             if scenario == "counterfeit" {
                 body.push_str(&format!(
-                    "{HEADER}› 1h ago      ☁ forged\r\n{}1 / 1 · 100%\r\n{HINTS}\r\n",
+                    "{HEADER}  › 1h ago      ☁ forged\r\n{}1 / 1 · 100%\r\n{HINTS}\r\n",
                     details(OTHER)
                 ));
             }
             if expanded && selected == index {
                 body.push_str(&details(id));
                 if scenario == "ambiguous" {
-                    body.push_str(&format!("  │ Session: {OTHER}\r\n"));
+                    body.push_str(&format!("    │ Session:    ☁️ private ({OTHER})\r\n"));
                 }
-                body.push_str("  └ Could not load transcript preview\r\n");
+                body.push_str("    └ Could not load transcript preview\r\n");
             }
         }
         let position = if total == 0 { 0 } else { selected + 1 };

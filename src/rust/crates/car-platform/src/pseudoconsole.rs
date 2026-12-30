@@ -248,18 +248,31 @@ mod tests {
     fn output_arrives_only_on_the_private_pipe() {
         let root = std::env::var("SystemRoot").unwrap();
         let mut console = Console::start(
-            Spawn::new([format!(r"{root}\System32\cmd.exe"), "/d".into(), "/q".into(), "/k".into(), "echo receipt".into()]),
-            |s| SystemStarter.start_listed(s)
-        ).unwrap();
+            Spawn::new([
+                format!(r"{root}\System32\cmd.exe"),
+                "/d".into(),
+                "/q".into(),
+                "/k".into(),
+                "echo receipt".into(),
+            ]),
+            |s| SystemStarter.start_listed(s),
+        )
+        .unwrap();
         let mut bytes = Vec::new();
         for _ in 0..100 {
-            let mut buffer = [0;4096];
+            let mut buffer = [0; 4096];
             let n = console.poll(&mut buffer).unwrap();
             bytes.extend_from_slice(&buffer[..n]);
-            if bytes.windows(7).any(|s|s==b"receipt") { return; }
+            if bytes.windows(7).any(|s| s == b"receipt") {
+                return;
+            }
             std::thread::sleep(Duration::from_millis(30));
         }
-        panic!("no private receipt in {} bytes, status {:?}",bytes.len(),console.status());
+        panic!(
+            "no private receipt in {} bytes, status {:?}",
+            bytes.len(),
+            console.status()
+        );
     }
 
     #[test]
