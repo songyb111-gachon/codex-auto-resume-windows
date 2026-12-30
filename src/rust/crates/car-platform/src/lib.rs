@@ -85,3 +85,4 @@ pub mod wake;
 pub mod widepath;
 pub mod win;
 pub mod winhttp;
+pub mod wmi;

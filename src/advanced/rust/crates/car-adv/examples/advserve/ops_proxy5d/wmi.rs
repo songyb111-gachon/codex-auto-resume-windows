@@ -52,17 +52,9 @@ impl Drop for Tuning {
     }
 }
 
-/// A raise the test asked back said as a class car-adv keeps (`Raised` holds a `&'static str`).
-fn class_of(found: &Value) -> &'static str {
-    match word(found).unwrap_or_default() {
-        "TimeoutExpired" => "TimeoutExpired",
-        "OSError" => "OSError",
-        "FileNotFoundError" => "FileNotFoundError",
-        "PermissionError" => "PermissionError",
-        "RuntimeError" => "RuntimeError",
-        _ => "PowerShellError",
-    }
-}
+#[path = "../../advcodex/reference_wmi.rs"]
+mod reference;
+use car_platform::wmi::Answer;
 
 /// The test's hands: its `pwsh.run` and `kernel.process_context()` as patched, its `os.getpid()`; the record's write and
 /// replace car-adv's own (the product's `measuring::role_write_text`, `role_replace`) in the test's folder.
@@ -71,34 +63,23 @@ struct AskedHands {
 }
 
 impl RoleHands for AskedHands {
-    fn pwsh_run(
-        &mut self,
-        script: &str,
-        values: &[(String, String)],
-        timeout: f64,
-    ) -> Result<i32, Raised> {
-        let values = Value::Array(
-            values
-                .iter()
-                .map(|(name, value)| Value::Array(vec![text(name), text(value)]))
-                .collect(),
-        );
-        let found = ask(
+    fn create(&mut self, command: &str, timeout: f64) -> Answer {
+        let values = Value::Array(vec![Value::Array(vec![
+            text("HEARTBEAT_CMD"),
+            text(command),
+        ])]);
+        match ask(
             &self.asker,
             "pwsh_run",
             vec![
-                ("script", text(script)),
+                ("script", text(reference::WMI_SCRIPT)),
                 ("values", values),
                 ("timeout", Value::Float(timeout)),
             ],
-        )
-        .map_err(|_| Raised("PowerShellError"))?;
-        if let Value::Int(code) = &found {
-            return Ok(code.as_i64().unwrap_or(0) as i32);
-        }
-        match field(&found, "raised") {
-            Value::Null => Ok(0),
-            raised => Err(Raised(class_of(raised))),
+        ) {
+            Ok(Value::Int(ref code)) => reference::reply(code.as_i64().unwrap_or(0)),
+            Ok(found) if matches!(field(&found, "raised"), Value::Null) => Answer::Started(1),
+            _ => Answer::Failed,
         }
     }
     fn sleep(&mut self, seconds: f64) {
