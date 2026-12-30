@@ -610,5 +610,3 @@ impl Control {
         Ok(Value::Object(reply))
     }
 }
-
-pub(crate) use self::unread as other;
