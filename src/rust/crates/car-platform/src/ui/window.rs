@@ -543,13 +543,14 @@ impl Window {
         }
     }
 
-    /// The pointer's messages come here until its button comes up, wherever it goes.
+    /// The pointer's messages come here until its button comes up, wherever it goes. Let go of, only by the window that has
+    /// them: a dialog's press outlasts what the window under it does meanwhile.
     pub fn capture(&self, on: bool) {
         // SAFETY: a window of this thread's.
         unsafe {
             if on {
                 SetCapture(self.handle());
-            } else {
+            } else if self.captured() {
                 let _ = ReleaseCapture();
             }
         }

@@ -334,3 +334,42 @@ fn due_message_explains_both_rows_and_accepts_an_older_answer() {
         assert!(state.completed().next().is_none());
     }
 }
+
+/// The next try is told while it is ahead and nothing else holds the message. After that it waits as any other does.
+#[test]
+fn a_next_try_that_is_past_or_held_by_a_turn_is_not_promised() {
+    let mut d = Data::default();
+    d.now = 1000.;
+    let look = |at: f64, reason: &str, d: &Data| {
+        let mut state = ready();
+        state.resets.clear();
+        let mut row = map(r#"{"prompt_id":1,"state":"ready","trigger":"at_time","due_at":900}"#);
+        if at > 0. {
+            row.insert("retry_at".into(), Value::Float(at));
+        }
+        if !reason.is_empty() {
+            row.insert("reason".into(), reason.into());
+        }
+        state.prompts = fields([("prompts", Value::Array(vec![row.into()]))]);
+        state.rebuild(d);
+        let row = &state.pending[0];
+        (
+            get(row, "row_said").to_owned(),
+            row["row_cells"].clone(),
+            state.history.len(),
+        )
+    };
+    let plain = look(0., "", &d);
+    assert_eq!(plain.2, 0);
+    for reason in ["", "expired"] {
+        let ahead = look(1001., reason, &d);
+        assert!(ahead.0.contains("check") && ahead.2 == 1, "{ahead:?}");
+        assert_ne!(ahead.1, plain.1);
+        for at in [999., 1000.] {
+            assert_eq!(look(at, reason, &d), plain, "{reason} {at}");
+        }
+    }
+    for reason in ["turn_running", "other_home"] {
+        assert_eq!(look(1001., reason, &d), plain, "{reason}");
+    }
+}

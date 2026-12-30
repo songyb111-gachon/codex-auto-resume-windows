@@ -187,3 +187,68 @@ fn a_message_with_longer_words_holds_the_slot_open_for_a_recovery() {
     assert_eq!(gap(&looks[5]), 9, "a message fills it");
     assert!(gap(&looks[0]) > 100);
 }
+
+/// The note under Pending tells a message's next try, and only one that is still to come.
+#[test]
+fn the_note_tells_a_next_try_only_while_it_is_ahead() {
+    let setter = Typesetter::new(&Drawing::new().unwrap(), "en", Reading::LeftToRight);
+    let room = Room {
+        width: 960,
+        height: 484,
+        scale: 1.,
+        flow: Flow::of("en"),
+    };
+    let now = crate::figures::today().now;
+    let plug = Advanced::default();
+    let mut s = ready();
+    s.resets.clear();
+    let words = s.c.words.clone();
+    let rows = [
+        (1, now + 3600., ""),
+        (2, now - 5., ""),
+        (3, now + 3600., "turn_running"),
+    ]
+    .map(|(id, at, reason)| {
+        fields([
+            ("prompt_id", id.into()),
+            ("state", "ready".into()),
+            ("trigger", "at_time".into()),
+            ("due_at", (now - 60.).into()),
+            ("retry_at", at.into()),
+            ("reason", reason.into()),
+        ])
+        .into()
+    });
+    s.prompts = fields([("prompts", Value::Array(rows.into()))]);
+    plug.lists.shared.replace(s);
+    plug.adopt_catalog("en", &words);
+    let mut d = data(r#"{"ok":true,"status":{},"pending":[],"history":[],"week":{}}"#);
+    d.page = "pending".into();
+    plug.snapshot(d.snapshot.as_ref());
+    let mut tree = Tree::new(Style::default(), None);
+    let host = tree.root();
+    let mut nodes = Nodes::default();
+    let clock = Clock::new(Motion::Nothing);
+    let mut v = View {
+        tree: &mut tree,
+        host,
+        nodes: &mut nodes,
+        data: &d,
+        locale: "en",
+        theme: &Theme::new(Appearance::Light, Design::ALL[0], None),
+        clock: &clock,
+        room,
+        measure: measure(&setter, room),
+        plug: &plug,
+    };
+    let mut book = Book::default();
+    book.mount(STANDARD[1], &mut v);
+    for (row, told) in [("prompt 1", true), ("prompt 2", false), ("prompt 3", false)] {
+        let choose = Message::Virtual("records", Act::Choose, Part::Row(row.into()));
+        book.perform(choose, &mut v);
+        book.update(&mut v);
+        let note = v.nodes.id("pending.note").unwrap();
+        let note = v.tree.get::<car_ui::tree::Label>(note).unwrap().name();
+        assert_eq!(note.contains("check"), told, "{row} {note}");
+    }
+}

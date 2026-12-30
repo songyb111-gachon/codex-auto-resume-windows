@@ -17,14 +17,19 @@ pub fn active(m: &Map) -> bool {
 pub fn waiting(m: &Map) -> bool {
     matches!(get(m, "state"), "waiting" | "ready" | "held")
 }
+/// The next try of a message that came back, only while it is still ahead and nothing else has held the message since.
+/// The one decision for the Pending row, the History row and the note under either list.
 fn retry(m: &Map, w: &Words<'_>) -> Option<(String, String)> {
     let at = number(m, "retry_at");
     if !at.is_finite()
-        || at <= 0.
+        || at <= w.data.now.max(0.)
         || !matches!(get(m, "state"), "ready" | "waiting")
         || yes(m, "being_sent")
         || yes(m, "in_codex")
-        || get(m, "reason") == "withdraw_refused"
+        || matches!(
+            get(m, "reason"),
+            "withdraw_refused" | "turn_running" | "other_home"
+        )
     {
         return None;
     }
@@ -244,15 +249,16 @@ impl State {
             },
         );
         let elsewhere = waiting(m) && get(m, "reason_key") == "homes.state.other_home";
-        let (stands, when, mut said) =
-            if let Some((time, note)) = retry(m, w).filter(|_| !elsewhere) {
-                (w.s("code.scheduled"), time, note)
-            } else {
-                let stands = c.w(&format!("queue.state.{state}"));
-                let when = c.prompt_when(m, w);
-                let said = format!("{stands} · {when} · {mode}");
-                (stands, when, said)
-            };
+        let next = retry(m, w).filter(|_| !elsewhere);
+        let retried = next.is_some();
+        let (stands, when, mut said) = if let Some((time, note)) = next {
+            (w.s("code.scheduled"), time, note)
+        } else {
+            let stands = c.w(&format!("queue.state.{state}"));
+            let when = c.prompt_when(m, w);
+            let said = format!("{stands} · {when} · {mode}");
+            (stands, when, said)
+        };
         if elsewhere {
             said += " · ";
             said += &w.s("homes.state.other_home");
@@ -277,6 +283,9 @@ impl State {
             ],
             said,
         );
+        if retried {
+            row.insert("row_retry".into(), true.into());
+        }
         if get(m, "trigger") != "after_turn"
             && let Some(at) = m.get("due_at")
         {

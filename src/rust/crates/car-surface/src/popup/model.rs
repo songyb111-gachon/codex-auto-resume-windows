@@ -176,7 +176,7 @@ pub fn activity(status: &Value, rows: Option<&[Value]>, now: &Value) -> Py<&'sta
         .0)
 }
 
-fn due_messages(status: &Value) -> i64 {
+pub fn due_messages(status: &Value) -> i64 {
     match status {
         Value::Object(map) => crate::wire::StatusSnapshot::due_messages(map),
         _ => 0,
