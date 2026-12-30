@@ -183,55 +183,59 @@ pub fn conversation_writer(
     let locks = [lock.to_owned()];
     let mut owners = None;
     let live = live_main(system, rows, || {
-        let users = system.resource_users(&locks)?;
-        if let [only] = users.as_slice() {
-            owners = Some(vec![only.clone()]);
-        }
-        Ok(users)
+        let look = super::lock_read::Look::new(system, rows, &locks)?;
+        let user = look.candidate().cloned();
+        owners = Some(look);
+        Ok(user.into_iter().collect())
     })?;
     if !same_process(&live, app) {
         return Err(Error::Adapter("process_identity_changed"));
     }
-    let users = match owners {
-        Some(users) => users,
-        None => system.resource_users(&locks)?,
+    let look = match owners {
+        Some(look) => look,
+        None => super::lock_read::Look::new(system, rows, &locks)?,
     };
-    checked_writer(system, rows, &live, &locks, users)
+    let path = checked_writer(&live, &look)?;
+    let users = if path.is_some() {
+        look.candidate().cloned().into_iter().collect()
+    } else {
+        look.users
+    };
+    Ok((path, users))
 }
 
 pub(super) fn checked_writer(
-    system: &dyn System,
-    rows: &[Value],
     main: &Value,
-    locks: &[String],
-    users: Vec<Value>,
-) -> Result<(Option<String>, Vec<Value>)> {
-    if let [user] = users.as_slice() {
-        let pid = field(user, "pid");
-        if let Some(row) = rows.iter().find(|row| pyval::eq(field(row, "pid"), pid))
-            && engine_row(system, row)
-            && under_app(system, rows, row, index(main, "pid")?)?
-        {
-            if !same_process(main, &checked_identity(system, main)?) {
-                return Err(Error::Adapter("process_identity_changed"));
-            }
-            let before = checked_identity(system, row)?;
-            confirm_row(rows, &before)?;
-            let expected = super::object(vec![
-                ("pid", field(&before, "pid").clone()),
-                ("created", field(&before, "created").clone()),
-            ]);
-            if pyval::eq(&expected, user) && system.resource_users(locks)? == users {
-                let pair = checked_pair(system, main, row, Some(user))?;
-                if same_process(main, &pair) && same_process(&before, index(&pair, "server")?) {
-                    return Ok((path_text(row), users));
-                }
-            }
-        } else if let Some(path) = super::outside::writer(system, rows, main, user, locks) {
-            return Ok((Some(path), users));
+    look: &super::lock_read::Look<'_>,
+) -> Result<Option<String>> {
+    let (system, rows) = (look.system, look.rows);
+    let Some(user) = look.candidate() else {
+        return Ok(None);
+    };
+    let pid = field(user, "pid");
+    if let Some(row) = rows.iter().find(|row| pyval::eq(field(row, "pid"), pid))
+        && engine_row(system, row)
+        && under_app(system, rows, row, index(main, "pid")?)?
+    {
+        if !same_process(main, &checked_identity(system, main)?) {
+            return Err(Error::Adapter("process_identity_changed"));
         }
+        let before = checked_identity(system, row)?;
+        confirm_row(rows, &before)?;
+        let expected = super::object(vec![
+            ("pid", field(&before, "pid").clone()),
+            ("created", field(&before, "created").clone()),
+        ]);
+        if pyval::eq(&expected, user) && look.confirm()? {
+            let pair = checked_pair(system, main, row, Some(user))?;
+            if same_process(main, &pair) && same_process(&before, index(&pair, "server")?) {
+                return Ok(path_text(row));
+            }
+        }
+    } else {
+        return Ok(super::outside::writer(main, look));
     }
-    Ok((None, users))
+    Ok(None)
 }
 
 /// For discovery and rediscovery only. Narrow different builds to one only on positive proof.

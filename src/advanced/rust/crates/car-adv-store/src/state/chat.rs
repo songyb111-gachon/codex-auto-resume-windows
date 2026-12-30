@@ -200,21 +200,17 @@ impl AdvancedState {
 
     /// `chat_released(record_id)`: a claim given back before its send began.
     pub fn chat_released(&self, record_id: &Value) -> Result<bool> {
+        self.return_chat(record_id, true, &car_machine::json::NULL)
+    }
+    fn return_chat(&self, record_id: &Value, refund: bool, at: &Value) -> Result<bool> {
         py::key(record_id, "record id")?;
-        let now = self.now(&Value::Null)?;
+        let now = self.now(at)?;
         self.writing(|connection| {
-            let released = sql::exec(
+            let released = sql::exists(
                 connection,
-                "UPDATE records SET state=? WHERE record_id=? AND state=? AND EXISTS \
-                 (SELECT 1 FROM chat_messages WHERE record_id=? AND state=?)",
-                &[
-                    string(RecordState::Waiting.as_str()),
-                    record_id.clone(),
-                    string(RecordState::InFlight.as_str()),
-                    record_id.clone(),
-                    string(ChatState::Waiting.as_str()),
-                ],
-            )? == 1;
+                "SELECT 1 FROM chat_messages WHERE record_id=? AND state='waiting'",
+                std::slice::from_ref(record_id),
+            )? && super::returns::release(connection, record_id, now, refund)?;
             if released {
                 // Only an explicit pre-send release can undo a launch stamp. Unknown stays in flight.
                 sql::exec(
@@ -302,7 +298,7 @@ impl AdvancedState {
                 self.chat_queued(record_id, at, queue_id)?;
             }
             "released" | "not_started" => {
-                self.chat_released(record_id)?;
+                self.return_chat(record_id, movement == "released", at)?;
             }
             "withdrawn" => {
                 let end = if py::is_word(reason, &["paused"]) {
@@ -358,7 +354,7 @@ impl AdvancedState {
             for key in &keys {
                 sql::exec(
                     connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
+                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
                     &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
                 )?;
             }

@@ -1,5 +1,7 @@
 #[path = "picture_versions.rs"]
 mod picture_versions;
+#[path = "returned_tests.rs"]
+mod returned_tests;
 
 use super::AdvancedState;
 use super::prompts::When;

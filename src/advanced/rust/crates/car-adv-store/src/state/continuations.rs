@@ -328,11 +328,11 @@ impl AdvancedState {
                     )?;
                 }
             } else if movement == "released" || movement == "not_started" {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), record_id.clone(), string(RecordState::InFlight.as_str())],
-                )?;
+                if sql::get(&row, "words") == &car_machine::json::NULL
+                    || !super::returns::release(connection, record_id, now, movement == "released")?
+                {
+                    return Ok(None);
+                }
                 sql::exec(
                     connection,
                     "UPDATE continuations SET launching_at=NULL WHERE record_id=?",
@@ -674,7 +674,7 @@ pub fn release_unlaunched(connection: &Connection, now: f64, after: &Value) -> R
     for key in &keys {
         sql::exec(
             connection,
-            "UPDATE records SET state=? WHERE record_id=? AND state=?",
+            "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
             &[
                 string(RecordState::Waiting.as_str()),
                 key[0].clone(),

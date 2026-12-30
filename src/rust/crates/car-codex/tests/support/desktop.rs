@@ -27,6 +27,10 @@ pub struct Stand {
     pub rows: Vec<Value>,
     pub reads: std::sync::atomic::AtomicUsize,
     pub holders: Mutex<Vec<i64>>,
+    pub answers: Mutex<std::collections::VecDeque<Holders>>,
+    pub lock_times: Mutex<Vec<f64>>,
+    pub cost_ms: u64,
+    pub clock_ms: std::sync::atomic::AtomicU64,
     locks: Mutex<std::collections::BTreeMap<String, Holders>>,
     pub signed_engines: Vec<String>,
     pub packages: Option<Vec<car_codex::system::PackageRecord>>,
@@ -50,6 +54,10 @@ impl Stand {
             rows,
             reads: Default::default(),
             holders: Mutex::new(holders.to_vec()),
+            answers: Mutex::default(),
+            lock_times: Mutex::default(),
+            cost_ms: 0,
+            clock_ms: Default::default(),
             locks: Mutex::default(),
             signed_engines: Vec::new(),
             packages: None,
@@ -107,6 +115,12 @@ impl System for Stand {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut users = Vec::new();
         if paths.iter().any(|path| path.ends_with(".lock")) {
+            self.lock_times.lock().unwrap().push(self.monotonic());
+            self.clock_ms
+                .fetch_add(self.cost_ms, std::sync::atomic::Ordering::Relaxed);
+            if let Some(answer) = self.answers.lock().unwrap().pop_front() {
+                self.set_lock(&paths[0], answer);
+            }
             *self.changed.lock().unwrap() = self.switch.lock().unwrap().take();
             let locks = self.locks.lock().unwrap();
             for path in paths {
@@ -171,6 +185,9 @@ impl System for Stand {
         self.client_listener == Some((main, writer))
     }
     fn signer(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
+        if path == r"c:\tools\monitor.exe" {
+            return Err(Some("unsigned"));
+        }
         if self
             .signed_engines
             .iter()
@@ -183,8 +200,16 @@ impl System for Stand {
     fn own_pid(&self) -> i64 {
         4242
     }
+    fn pause_lock_read(&self, duration: std::time::Duration) {
+        self.clock_ms.fetch_add(
+            duration.as_millis() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
     fn monotonic(&self) -> f64 {
-        1000.0 + self.elapsed as f64
+        1000.0
+            + self.elapsed as f64
+            + self.clock_ms.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0
     }
     fn resolve(&self, text: &str) -> Option<String> {
         self.questions.lock().unwrap()[3] += 1;

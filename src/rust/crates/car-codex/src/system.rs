@@ -48,6 +48,9 @@ pub trait System: Send + Sync {
     fn own_pid(&self) -> i64;
     /// `time.monotonic()`.
     fn monotonic(&self) -> f64;
+    fn pause_lock_read(&self, duration: std::time::Duration) {
+        std::thread::sleep(duration);
+    }
     /// `str(Path(text).resolve())`, or None where it raises (OSError, ValueError, RuntimeError).
     fn resolve(&self, text: &str) -> Option<String>;
     /// `win/inventory.restart_manager_available()`.
