@@ -343,7 +343,8 @@ fn detection_retains_large_retry_delays_and_lends_the_uninterpreted_shape() {
 #[test]
 fn set_same_and_unchanged_follow_the_values_themselves() {
     let null = Value::Null;
-    let texts: [(&str, for<'a> fn(ColumnsRef<'a>) -> Field<'a, &'a json::Str>); 3] = [
+    type Read = for<'a> fn(ColumnsRef<'a>) -> Field<'a, &'a json::Str>;
+    let texts: [(&str, Read); 3] = [
         ("queue_id", |r| r.queue_id()),
         ("id", |r| r.item_id()),
         ("status", |r| r.turn_status()),

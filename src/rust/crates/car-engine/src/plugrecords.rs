@@ -643,7 +643,10 @@ impl Engine {
         }
         // Neither a matching turn nor a history outage can veto the stop above.
         if !self.source.marker_rows(&thread, &proof)?.is_empty() {
-            if Handed::of(record).has_purpose(RecordPurpose::WrapUp) == Ok(true) {
+            if Handed::of(record)
+                .has_purpose(RecordPurpose::WrapUp)
+                .is_ok_and(|wraps_up| wraps_up)
+            {
                 let marker = Handed::of(record).known_marker()?.to_owned();
                 let kept = self.wrap_up_markers().entry(thread.clone()).or_default();
                 keep_newest(kept, marker);

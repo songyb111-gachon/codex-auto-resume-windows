@@ -5,8 +5,7 @@ use crate::py::WRONG_KIND;
 use crate::rec::columns;
 use car_machine::domain::record::{ColumnsRef, Field};
 use car_machine::json::Str;
-use car_machine::lax::FaultKind;
-use car_machine::pyval::Py;
+use car_machine::lax::{Fault, FaultKind};
 use car_policy::plug::RecordPurpose;
 
 /// A column that is not there at all. Null in it is a value of the wrong kind.
@@ -22,16 +21,20 @@ impl<'a> std::ops::Deref for Handed<'a> {
     }
 }
 
-fn known<T>(found: Field<'_, T>) -> Py<Field<'_, T>> {
+fn known<T>(found: Field<'_, T>) -> Result<Field<'_, T>, Fault> {
     if found.supplied() {
         Ok(found)
     } else {
-        Err(NO_COLUMN)
+        Err(Fault::from_class(NO_COLUMN))
     }
 }
 
-fn text<'a>(found: Field<'a, &'a Str>) -> Py<&'a str> {
-    known(found)?.as_str().ok_or(WRONG_KIND)
+fn wrong_kind() -> Fault {
+    Fault::from_class(WRONG_KIND)
+}
+
+fn text<'a>(found: Field<'a, &'a Str>) -> Result<&'a str, Fault> {
+    known(found)?.as_str().ok_or_else(wrong_kind)
 }
 
 impl<'a> Handed<'a> {
@@ -39,38 +42,38 @@ impl<'a> Handed<'a> {
         Self(columns(record))
     }
 
-    pub(crate) fn known_id(self) -> Py<&'a str> {
+    pub(crate) fn known_id(self) -> Result<&'a str, Fault> {
         text(self.record_id())
     }
 
-    pub(crate) fn known_thread(self) -> Py<&'a str> {
-        known(self.thread_id())?.as_str().ok_or(WRONG_KIND)
+    pub(crate) fn known_thread(self) -> Result<&'a str, Fault> {
+        known(self.thread_id())?.as_str().ok_or_else(wrong_kind)
     }
 
-    pub(crate) fn known_marker(self) -> Py<&'a str> {
+    pub(crate) fn known_marker(self) -> Result<&'a str, Fault> {
         text(self.marker())
     }
 
-    pub(crate) fn known_words(self) -> Py<&'a str> {
+    pub(crate) fn known_words(self) -> Result<&'a str, Fault> {
         text(self.words())
     }
 
     /// Null, or a value of another kind, is told apart by whoever compares it.
-    pub(crate) fn known_ordinal(self) -> Py<Field<'a, i64>> {
+    pub(crate) fn known_ordinal(self) -> Result<Field<'a, i64>, Fault> {
         known(self.ordinal())
     }
 
     /// The item Codex holds it as, or none while Codex named none.
-    pub(crate) fn known_queue(self) -> Py<Option<&'a str>> {
+    pub(crate) fn known_queue(self) -> Result<Option<&'a str>, Fault> {
         let queue = known(self.queue_id())?;
         if queue.absent() {
             return Ok(None);
         }
-        queue.as_str().map(Some).ok_or(WRONG_KIND)
+        queue.as_str().map(Some).ok_or_else(wrong_kind)
     }
 
     /// Any value but a purpose's own word is no purpose.
-    pub(crate) fn has_purpose(self, purpose: RecordPurpose) -> Py<bool> {
+    pub(crate) fn has_purpose(self, purpose: RecordPurpose) -> Result<bool, Fault> {
         Ok(known(self.purpose())?.as_str() == Some(purpose.as_str()))
     }
 
@@ -80,7 +83,7 @@ impl<'a> Handed<'a> {
     }
 
     /// Whether a person asked for it back.
-    pub(crate) fn wanted_back(self) -> Py<bool> {
+    pub(crate) fn wanted_back(self) -> Result<bool, Fault> {
         Ok(known(self.withdraw())?.coerced())
     }
 }

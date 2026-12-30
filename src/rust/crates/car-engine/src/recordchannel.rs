@@ -42,7 +42,7 @@ fn read_only(item: &Map) -> bool {
 }
 
 /// The first unless the second is later, each kept as it was.
-fn later_of(first: Value, second: Value) -> pyval::Py<Value> {
+fn later_of(first: Value, second: Value) -> Result<Value, Fault> {
     let number = |value: &Value| pyval::Num::of(value).ok_or(WRONG_KIND);
     let later = pyval::compare(number(&second)?, number(&first)?);
     Ok(if later == Some(std::cmp::Ordering::Greater) {

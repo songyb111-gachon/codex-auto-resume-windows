@@ -189,7 +189,7 @@ pub fn is_power_nonce(value: &Value) -> bool {
 /// `read_interruption_id(text)`: the id in `text` as a person or a link hands one over, or `None`.
 pub fn read_interruption_id(input: &str) -> Option<String> {
     let candidate = chars::strip(input).to_lowercase();
-    is_interruption_id(&Value::from(candidate.as_str()), false).then_some(candidate)
+    is_digest_text(&candidate).then_some(candidate)
 }
 
 /// `marker(key)`: the prefix, the key, `]`.
@@ -199,7 +199,7 @@ pub fn marker(key: &str) -> String {
 
 /// `short_marker(key)`: the first 16 hex digits of an id, or the whole key where it is not one.
 pub fn short_marker(key: &str) -> String {
-    if is_interruption_id(&Value::from(key), false) {
+    if is_digest_text(key) {
         marker(&key[..SHORT_MARKER_DIGITS])
     } else {
         marker(key)
@@ -227,7 +227,7 @@ pub fn is_marker(value: &Value) -> bool {
     let Some(body) = rest.strip_suffix(']') else {
         return false;
     };
-    is_interruption_id(&Value::from(body), false)
+    is_digest_text(body)
         || (body.chars().count() == SHORT_MARKER_DIGITS && body.chars().all(lower_hex))
 }
 

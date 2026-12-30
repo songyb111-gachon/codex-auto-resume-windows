@@ -163,7 +163,7 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
         if queued
             || (state.present() == Some(RecordState::SubmissionUnknown)
                 && stops::recent(
-                    host.clock() - submitted_or(record.to_row(), 0.0)?,
+                    host.clock() - submitted_or(record.to_row(), 0.0).ok_or(WRONG_KIND)?,
                     host.option("conservative_poll_seconds"),
                 )
                 && stops::requested(host, record.to_row())
@@ -370,7 +370,7 @@ fn watch_one<H: Host>(
         host.traceless(row, now);
         return Ok(());
     }
-    let age = now - submitted_or(row, now)?;
+    let age = now - submitted_or(row, now).ok_or(WRONG_KIND)?;
     let state = columns(row).state_text().or_empty();
     if age < host.option("delivery_timeout_seconds") {
         // Between leaving the queue and appearing in history. Waiting is safe.
@@ -396,9 +396,8 @@ fn watch_one<H: Host>(
 }
 
 /// When the record was sent: `now` where no time is kept.
-fn submitted_or(row: &Row, now: f64) -> Py<f64> {
-    let submitted = columns(row).timestamp(Timestamp::Submitted);
-    submitted.or(now).ok_or(WRONG_KIND)
+fn submitted_or(row: &Row, now: f64) -> Option<f64> {
+    columns(row).timestamp(Timestamp::Submitted).or(now)
 }
 
 /// Codex's turns after the one the record is about. The place in the history goes back to Codex as it came.
@@ -467,7 +466,9 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
         }
         if pyval::is(&loaded, "notLoaded") {
             return take("not_loaded");
-        } else if now - submitted_or(row, now)? >= host.option("delivery_timeout_seconds") {
+        } else if now - submitted_or(row, now).ok_or(WRONG_KIND)?
+            >= host.option("delivery_timeout_seconds")
+        {
             return Ok(if undetermined {
                 Err(Undetermined)
             } else {

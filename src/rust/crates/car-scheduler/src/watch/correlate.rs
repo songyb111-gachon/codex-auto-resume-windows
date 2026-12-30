@@ -93,7 +93,8 @@ fn uncertain<H: Host>(host: &mut H, row: &Row, reason: &str, delay: f64) -> Py<(
     // receipt nor a second copy may let a new send overtake this one.
     let now = host.clock();
     if let Some(id) = columns(row).queue_id().as_str()
-        && now - submitted_or(row, now)? > host.option("unknown_reconcile_window_seconds")
+        && now - submitted_or(row, now).ok_or(WRONG_KIND)?
+            > host.option("unknown_reconcile_window_seconds")
     {
         let proof = host.proof(row);
         let item = host.watch_source().queue_row(&thread_of(row), id, &proof)?;
@@ -133,7 +134,7 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
     }
     if found.first_unset().coerced() || found.turn_id().absent() {
         // Codex has not yet recorded who started that turn. Wait - bounded.
-        let submitted = submitted_or(row, now)?;
+        let submitted = submitted_or(row, now).ok_or(WRONG_KIND)?;
         if now - submitted > host.option("unknown_reconcile_window_seconds") {
             ambiguous(host)?;
         }
