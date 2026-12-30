@@ -164,7 +164,7 @@ pub fn raw_terminal() -> windows::core::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spawn::{CREATE_NO_WINDOW, SystemStarter, last_created_flags};
+    use crate::spawn::{CREATE_NO_WINDOW, SystemStarter};
 
     fn command() -> Spawn {
         let root = std::env::var("SystemRoot").unwrap();
@@ -176,57 +176,90 @@ mod tests {
         ])
     }
 
+    fn assert_hidden(pids: &[u32]) {
+        use windows::Win32::Foundation::{HWND, LPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            EnumWindows, GetWindowThreadProcessId, IsWindowVisible,
+        };
+        use windows::core::BOOL;
+
+        unsafe extern "system" fn check(window: HWND, data: LPARAM) -> BOOL {
+            // SAFETY: EnumWindows calls synchronously with the borrowed slice below.
+            unsafe {
+                let pids = &*(data.0 as *const &[u32]);
+                let mut owner = 0;
+                GetWindowThreadProcessId(window, Some(&mut owner));
+                BOOL::from(!pids.contains(&owner) || !IsWindowVisible(window).as_bool())
+            }
+        }
+
+        // SAFETY: the slice reference remains alive until enumeration returns.
+        unsafe { EnumWindows(Some(check), LPARAM((&raw const pids) as isize)) }
+            .expect("visible window in the terminal tree or enumeration failed");
+    }
+
     #[test]
-    fn no_visible_window_in_the_terminal_tree_and_drop_ends_the_child() {
-        use windows::Win32::UI::WindowsAndMessaging::*;
+    fn no_visible_window_in_the_terminal_tree_and_drop_ends_both_shells() {
         let root = std::env::var("SystemRoot").unwrap();
+        let shell = format!(r"{root}\System32\cmd.exe");
+        let before = crate::kernel::toolhelp();
+        let mut tree = Vec::new();
         let mut console = Console::start(
-            Spawn::new([
-                format!(r"{root}\System32\cmd.exe"),
-                "/d".into(),
-                "/q".into(),
-            ]),
-            |s| SystemStarter.start_listed(s),
+            Spawn::new([shell.as_str(), "/d", "/q", "/c", &shell, "/d", "/q"]),
+            |s| {
+                // The headless host is started by CreatePseudoConsole, outside the child's job.
+                for (pid, parent, name) in crate::kernel::toolhelp() {
+                    if parent == std::process::id()
+                        && name.eq_ignore_ascii_case("conhost.exe")
+                        && !before.iter().any(|row| row.0 == pid)
+                    {
+                        tree.push(pid);
+                    }
+                }
+                assert!(!tree.is_empty(), "no new console host");
+                assert_hidden(&tree);
+                SystemStarter.start_listed(s)
+            },
         )
         .unwrap();
         let pid = console.child.id();
-        for _ in 0..4 {
-            assert!(
-                console
-                    .child
-                    .wait_timeout(Duration::from_millis(100))
-                    .unwrap()
-                    .is_none()
-            );
+        tree.push(pid);
+        let mut nested = None;
+        let mut samples = 0;
+        for _ in 0..100 {
+            assert!(console.status().unwrap().is_none());
             let table = crate::kernel::toolhelp();
-            let mut tree = vec![std::process::id()];
+            // Keep every descendant even if its parent exits between samples.
             let mut index = 0;
             while index < tree.len() {
-                for &(child, parent, _) in &table {
-                    if parent == tree[index] && !tree.contains(&child) {
-                        tree.push(child);
+                for (child, parent, name) in &table {
+                    if *parent == tree[index] && !tree.contains(child) {
+                        tree.push(*child);
+                    }
+                    if *parent == pid && name.eq_ignore_ascii_case("cmd.exe") {
+                        nested = Some(*child);
                     }
                 }
                 index += 1;
             }
-            assert!(tree.contains(&pid));
-            // SAFETY: inspect top-level windows only. Each PID output lives through the call.
-            unsafe {
-                let mut next = GetTopWindow(None);
-                let mut seen = std::collections::HashSet::new();
-                while let Ok(window) = next {
-                    if !seen.insert(window.0) {
-                        break;
-                    }
-                    let mut owner = 0;
-                    GetWindowThreadProcessId(window, Some(&mut owner));
-                    assert!(!tree.contains(&owner) || !IsWindowVisible(window).as_bool());
-                    next = GetWindow(window, GW_HWNDNEXT);
+            assert_hidden(&tree);
+            if nested.is_some_and(|child| table.iter().any(|row| row.0 == child)) {
+                samples += 1;
+                if samples == 10 {
+                    break;
                 }
             }
+            std::thread::sleep(Duration::from_millis(30));
         }
+        assert_eq!(samples, 10, "nested shell did not stay alive");
         drop(console);
-        assert!(!crate::kernel::toolhelp().iter().any(|row| row.0 == pid));
+        assert_hidden(&tree);
+        let nested = nested.unwrap();
+        assert!(
+            !crate::kernel::toolhelp()
+                .iter()
+                .any(|row| row.0 == pid || row.0 == nested)
+        );
     }
 
     #[test]
@@ -277,9 +310,11 @@ mod tests {
 
     #[test]
     fn private_child_runs_only_after_adoption() {
-        let mut console = Console::start(command(), |s| SystemStarter.start_listed(s)).unwrap();
-        let flags = CREATE_NO_WINDOW | job::CREATE_SUSPENDED;
-        assert_eq!(last_created_flags() & flags, flags);
+        let mut console = Console::start(command(), |s| {
+            assert_eq!(s.flags(), CREATE_NO_WINDOW | job::CREATE_SUSPENDED);
+            SystemStarter.start_listed(s)
+        })
+        .unwrap();
         assert_eq!(
             console
                 .child

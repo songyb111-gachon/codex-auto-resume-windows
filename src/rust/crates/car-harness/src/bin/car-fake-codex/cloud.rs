@@ -39,6 +39,10 @@ fn picker(script: &Value, folder: &Path) -> std::io::Result<i32> {
     let mut selected = 0;
     let mut expanded = false;
     let mut search = String::new();
+    if scenario == "delayed" {
+        draw("\x1b[2J\x1b[H\x1b[?25l");
+        delay(1200);
+    }
     draw(&format!(
         "\x1b[2J\x1b[H{HEADER}Loading\r\n0 / 0… · 0%\r\n{HINTS}"
     ));
@@ -100,11 +104,11 @@ fn picker(script: &Value, folder: &Path) -> std::io::Result<i32> {
             _ => {
                 if expanded && scenario == "delayed" {
                     draw("\x1b[4;1H\x1b[JLoading recent transcript");
-                    delay(140);
+                    delay(if selected == 0 { 1200 } else { 140 });
                 }
                 draw("\x1b[4;1H\x1b[J");
                 if scenario == "redraw" {
-                    delay(25);
+                    delay(if selected == 0 && !expanded { 1200 } else { 25 });
                 }
                 draw(&body);
             }

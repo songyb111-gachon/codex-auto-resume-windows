@@ -1,13 +1,9 @@
 //! The one place the Rust core starts a process (PLAN 6.7).
 //!
-//! Every console program our code starts gets `CREATE_NO_WINDOW` (brief rule 12), so no window of any kind
-//! can show: a child started from a GUI-subsystem host or a watcher with no console must not open one. A
-//! `Spawn` is the whole request - argument list, environment, standard streams, creation flags - and
-//! `SystemStarter` is the only code with a `CreateProcessW` (and the core has no `Command::new`: std's `Command`
-//! hands a child every inheritable handle, where v0.6.26's `Popen(close_fds=True)` hands only its streams - seat
-//! spawnfix); `tests` (and `tests/rustdiff/platform_live_diffs.py`) read the source for any other. The flags are
-//! always ORed with `CREATE_NO_WINDOW`: a caller can add one (`CREATE_BREAKAWAY_FROM_JOB`, `DETACHED_PROCESS`) but
-//! never take it away.
+//! Every start keeps `CREATE_NO_WINDOW` except one carrying `PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE`,
+//! whose headless host provides the console and loses the child if that flag is set.
+//! `Spawn` describes the request and `SystemStarter` owns the only `CreateProcessW` call.
+//! The listed starter confines inheritance to the requested stream handles.
 //!
 //! The command line a child sees is the whole list as `list2cmdline` writes it (`crate::cmdline`), as Python's
 //! `subprocess` writes it - or, for a start that replaces a C# launcher's, the program always quoted as .NET's
@@ -161,7 +157,7 @@ impl Spawn {
         self.env.as_deref()
     }
 
-    /// The creation flags the process is started with: always including `CREATE_NO_WINDOW`.
+    /// Every request includes `CREATE_NO_WINDOW`, removed only when attaching a live pseudo console.
     pub fn flags(&self) -> u32 {
         self.extra_flags | CREATE_NO_WINDOW
     }
@@ -346,6 +342,7 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &streams,
+            #[cfg(any(test, feature = "pseudoconsole"))]
             console: None,
             every_handle: false,
         });
@@ -1147,7 +1144,8 @@ struct Creation<'a> {
     folder: Option<&'a [u16]>,
     streams: [windows::Win32::Foundation::HANDLE; 3],
     listed: &'a [windows::Win32::Foundation::HANDLE],
-    console: Option<windows::Win32::System::Console::HPCON>,
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    console: Option<&'a crate::pseudoconsole::Host>,
     /// `bInheritHandles` TRUE with no list: every inheritable handle (.NET's `Process.Start`).
     every_handle: bool,
 }
@@ -1169,9 +1167,14 @@ fn create_listed(
         folder,
         streams,
         listed,
+        #[cfg(any(test, feature = "pseudoconsole"))]
         console,
         every_handle,
     } = creation;
+    #[cfg(any(test, feature = "pseudoconsole"))]
+    let console = console.map(crate::pseudoconsole::Host::handle);
+    #[cfg(not(any(test, feature = "pseudoconsole")))]
+    let console: Option<windows::Win32::System::Console::HPCON> = None;
     let mut startup = STARTUPINFOEXW {
         StartupInfo: place::startup(),
         ..Default::default()
@@ -1187,11 +1190,14 @@ fn create_listed(
     let mut buffer: Vec<usize> = Vec::new();
     let mut list = LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut());
     let attribute = match console {
-        Some(host) => (
-            windows::Win32::System::Threading::PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-            host.0 as *const core::ffi::c_void,
-            std::mem::size_of_val(&host),
-        ),
+        Some(host) => {
+            flags &= !CREATE_NO_WINDOW;
+            (
+                windows::Win32::System::Threading::PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+                host.0 as *const core::ffi::c_void,
+                std::mem::size_of_val(&host),
+            )
+        }
         None => (
             PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
             listed.as_ptr().cast(),
@@ -1263,7 +1269,7 @@ impl SystemStarter {
     /// Start `spawn` and hand back its [`Child`]: `subprocess.Popen(argv, ..., close_fds=True)` with its streams
     /// (NUL, this process's own, or a pipe the caller reads or writes): `CreateProcessW` with no application name and
     /// [`Spawn::command_line`] (Windows finds the program, as for `Popen` - see `launch_line`), the request's
-    /// environment block, working folder and flags (always with `CREATE_NO_WINDOW` and `CREATE_UNICODE_ENVIRONMENT`),
+    /// environment block, working folder and flags (see [`Spawn::flags`]) with `CREATE_UNICODE_ENVIRONMENT`,
     /// and `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming the child's stream handles and nothing else, so no other
     /// inheritable handle of this process reaches it (with no stream handed at all, nothing is inherited). NUL is
     /// opened once for every stream that asks for it; a stream of this process's own that it does not have is a pipe
@@ -1303,10 +1309,10 @@ impl SystemStarter {
             .transpose()
             .map_err(SpawnError::Os)?;
         #[cfg(any(test, feature = "pseudoconsole"))]
-        let console = spawn.console.as_ref().map(|host| host.handle());
+        let terminal = spawn.console.is_some();
         #[cfg(not(any(test, feature = "pseudoconsole")))]
-        let console = None;
-        let capture::Ends { theirs, ours } = if console.is_some() {
+        let terminal = false;
+        let capture::Ends { theirs, ours } = if terminal {
             capture::Ends {
                 theirs: vec![None, None, None],
                 ours: [None, None, None],
@@ -1336,8 +1342,9 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &listed,
-            console,
-            every_handle: console.is_none() && spawn.every_handle,
+            #[cfg(any(test, feature = "pseudoconsole"))]
+            console: spawn.console.as_deref(),
+            every_handle: !terminal && spawn.every_handle,
         });
         // The child's ends are its own now (or nobody's): closed here, so ours sees the end when the child closes its.
         drop(theirs);

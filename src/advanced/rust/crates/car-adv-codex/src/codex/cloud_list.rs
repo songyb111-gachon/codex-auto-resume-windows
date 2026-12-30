@@ -240,6 +240,25 @@ fn all_scope(line: &str) -> bool {
     parts.next().is_none()
 }
 
+fn header(heading: &str, scope: &str, search: &str) -> bool {
+    matches!(heading.trim(), "Resume a session" | "Resume a conversation")
+        && all_scope(scope)
+        && search.trim() == "Search:"
+}
+
+// ConPTY can flush the erase and the loading line before it sends the rows.
+// These states permit waiting only. Only a complete frame permits a key.
+fn redrawing(lines: &[String]) -> bool {
+    match lines {
+        [] => true,
+        [heading, scope, search, rest @ ..] if header(heading, scope, search) => {
+            rest.is_empty()
+                || matches!(rest, [line] if matches!(line.trim(), "Loading" | "Loading recent transcript"))
+        }
+        _ => false,
+    }
+}
+
 fn recognize(lines: &[String]) -> Option<Frame> {
     let [
         heading,
@@ -253,9 +272,7 @@ fn recognize(lines: &[String]) -> Option<Frame> {
     else {
         return None;
     };
-    if !matches!(heading.trim(), "Resume a session" | "Resume a conversation")
-        || search.trim() != "Search:"
-        || !all_scope(scope)
+    if !header(heading, scope, search)
         || navigation.trim() != "↑↓ browse · ctrl+e details"
         || actions.trim() != "enter resume · esc start new"
     {
@@ -384,7 +401,7 @@ impl Walk<'_> {
         let mut current = None;
         let mut since = Instant::now();
         let mut dirty = false;
-        let mut last = since;
+        let mut unknown_since = None;
         let start = since;
         let quiet = if initial {
             Duration::from_secs(4)
@@ -406,12 +423,14 @@ impl Walk<'_> {
                 self.screen
                     .feed(&buffer[..n])
                     .map_err(|_| End(Incompatible))?;
-                last = Instant::now();
                 dirty = true;
                 continue;
             }
             if dirty {
-                let next = self.screen.lines().and_then(|lines| recognize(&lines));
+                let lines = self.screen.lines();
+                let next = lines.as_deref().and_then(recognize);
+                unknown_since =
+                    (next.is_none() && !lines.as_deref().is_some_and(redrawing)).then(Instant::now);
                 if current != next {
                     since = Instant::now();
                     current = next;
@@ -421,7 +440,7 @@ impl Walk<'_> {
             if current.as_ref().is_some_and(|f: &Frame| !f.loading) && since.elapsed() >= quiet {
                 return current.ok_or(End(Incompatible));
             }
-            if current.is_none() && last > start && last.elapsed() >= Duration::from_millis(700) {
+            if unknown_since.is_some_and(|t| t.elapsed() >= Duration::from_millis(700)) {
                 return Err(End(Incompatible));
             }
             if !initial && start.elapsed() >= Duration::from_secs(8) {
