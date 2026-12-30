@@ -235,6 +235,9 @@ impl AdvancedState {
         };
         let now = self.now(at)?;
         self.writing(|connection| {
+            if self.of_another(connection, record_id, py::text(movement).unwrap_or_default())? {
+                return Ok(false);
+            }
             let ended = sql::exec(
                 connection,
                 "UPDATE chat_messages SET state=?, reason=?, words=NULL, finished_at=? WHERE record_id=? AND state IN \
@@ -302,7 +305,9 @@ impl AdvancedState {
                 self.chat_ended(record_id, &string(end), at)?;
             }
             other if ends(other).is_some() => {
-                self.chat_ended(record_id, &string(other), at)?;
+                if !self.chat_ended(record_id, &string(other), at)? {
+                    return Ok(None);
+                }
             }
             "waiting" | "withdraw_refused" => {}
             _ => return Ok(None),
