@@ -74,14 +74,14 @@ fn a_look_at_the_app_is_counted_said_and_kept_as_it_was() {
         let stand = Stand::new(rows.clone(), &[]);
         for fact in facts {
             let found = snapshot(&stand, Some(rows), Some(ENGINE), seen(fact).as_ref());
-            lines.push(format!("{name} {fact} {}", show(&found)));
+            lines.push(format!("{name} {fact} {}", show(&found.to_value())));
         }
     }
     let (_, single) = &layouts[2];
     let stand = Stand::new(single.clone(), &[]);
     lines.push(format!(
         "no rows {}",
-        show(&snapshot(&stand, None, None, None))
+        show(&snapshot(&stand, None, None, None).to_value())
     ));
     for (at, who) in [(0, "main"), (1, "engine")] {
         for key in ["pid", "parent", "path", "created", "family"] {
@@ -91,16 +91,14 @@ fn a_look_at_the_app_is_counted_said_and_kept_as_it_was() {
                 rows[at] = Value::Object(with(&base, key, &value));
                 lines.push(format!(
                     "{who} {key}={name} {}",
-                    show(&snapshot(&stand, Some(&rows), Some(ENGINE), None))
+                    show(&snapshot(&stand, Some(&rows), Some(ENGINE), None).to_value())
                 ));
             }
         }
     }
 
     // What a run kept is read back closed: only versions, counts and flags.
-    let folder =
-        std::env::temp_dir().join(format!("car-odd-answers-layout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
+    let folder = desktop::home();
     let file = folder.join("config").join("codex-layout.json");
     let path = file.to_string_lossy().into_owned();
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -203,22 +201,14 @@ fn a_look_at_the_app_is_counted_said_and_kept_as_it_was() {
                     Value::Null
                 };
                 let stamp = Value::from(i64::try_from(step / 4).unwrap());
-                let answered = watch
-                    .look(held.as_ref(), &stamp, &engine)
-                    .unwrap()
-                    .is_some();
+                let answered = watch.look(held.as_ref(), &stamp, &engine).is_some();
                 let log = std::mem::take(&mut *said.lock().unwrap());
                 lines.push(format!(
                     "run {run} look {step} {answered} {log:?} {}",
                     std::fs::read_to_string(&file).unwrap_or_default()
                 ));
             }
-            assert!(
-                watch
-                    .look(None, &Value::Null, &Value::Null)
-                    .unwrap()
-                    .is_none()
-            );
+            assert!(watch.look(None, &Value::Null, &Value::Null).is_none());
         }
     }
     let _ = std::fs::remove_dir_all(&folder);

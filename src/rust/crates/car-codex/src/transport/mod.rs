@@ -134,7 +134,7 @@ pub struct Backend {
     pub server_holds: Option<bool>,
     pub named_engine: bool,
     pub app_look_why: Option<&'static str>,
-    pub layout: Option<Arc<Value>>,
+    pub layout: Option<Arc<layout::Snapshot>>,
     /// What the helper last met on this backend (`protocol_results`).
     pub protocol_results: Results,
     /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
