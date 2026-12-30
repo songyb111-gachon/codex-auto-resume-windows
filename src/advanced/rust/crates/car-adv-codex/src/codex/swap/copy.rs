@@ -1,6 +1,6 @@
 //! The sign-in a switch put in, as its intent knows it.
 
-use super::{Value, bytes_value, value_bytes};
+use super::*;
 
 /// What a put-in is known by: the bytes a switch put there, the intent's digest of them, or anything else an intent
 /// file held (which no file in place ever is).

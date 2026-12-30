@@ -207,6 +207,7 @@ fn greeted_reader() {
 }
 
 /// `initialize` answered with `reply` while its reader stays, or after it left: how it ended, and the lines read.
+#[cfg(test)]
 fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
     use car_platform::spawn::{Spawn, Stream, SystemStarter};
     let program = std::env::current_exe().unwrap();
