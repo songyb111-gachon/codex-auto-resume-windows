@@ -23,48 +23,43 @@ raising! {
     resender = try_resender(record: &Value, states: &States) -> Option<(String, ArmingState)>;
     moved = try_moved(record: &Value, state: &str) -> bool;
     arm = try_arm(request: &ArmRequest) -> Result<Value, Undecodable>;
-    disarm = try_disarm(capability: &Value, actor: &Value) -> Value;
-    all_off = try_all_off(actor: &Value) -> Value;
-    set_keep_on = try_set_keep_on(request: &KeepRequest) -> Value;
-    set_global_hourly = try_set_global_hourly(value: &Value, generation: &Value, actor: &Value) -> Value;
-    set_option = try_set_option(
-        capability: &Value, key: &Value, value: &Value, generation: &Value, actor: &Value
-    ) -> Value;
-    wordings_view = try_wordings_view(capability: &Value) -> Value;
-    set_wording = try_set_wording(
-        capability: &Value, key: &Value, words: &Value, generation: &Value, actor: &Value
-    ) -> Value;
-    remove_rule = try_remove_rule(rule: &Value, generation: &Value, actor: &Value) -> Value;
-    rules_view = try_rules_view() -> Value;
-    samples_view = try_samples_view() -> Value;
-    listing = try_listing() -> Value;
+}
+
+/// The same for an operation whose answer goes over the wire as it is, and whose words all came over it.
+macro_rules! raising_wire {
+    ($($name:ident = $tried:ident($($word:ident),*);)*) => {
+        impl Arming<'_> {
+            $(#[allow(clippy::too_many_arguments)]
+            pub fn $name(&self, $($word: &Value),*) -> Value {
+                StateFault::finish(self.$tried($($word),*))
+            })*
+        }
+    };
+}
+
+raising_wire! {
+    disarm = try_disarm(capability, actor);
+    all_off = try_all_off(actor);
+    set_global_hourly = try_set_global_hourly(value, generation, actor);
+    set_option = try_set_option(capability, key, value, generation, actor);
+    wordings_view = try_wordings_view(capability);
+    set_wording = try_set_wording(capability, key, words, generation, actor);
+    add_rule = try_add_rule(tag, status_from, status_to, category, generation, actor);
+    remove_rule = try_remove_rule(rule, generation, actor);
+    rules_view = try_rules_view();
+    samples_view = try_samples_view();
+    listing = try_listing();
 }
 
 impl Arming<'_> {
+    pub fn set_keep_on(&self, request: &KeepRequest) -> Value {
+        StateFault::finish(self.try_set_keep_on(request))
+    }
+
     pub fn edition_entered(&self) -> StateResult<i64> {
         match self.try_edition_entered() {
             Err(other @ StateFault::Other { .. }) => other.raise(),
             answer => answer,
         }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_rule(
-        &self,
-        tag: &Value,
-        status_from: &Value,
-        status_to: &Value,
-        category: &Value,
-        generation: &Value,
-        actor: &Value,
-    ) -> Value {
-        StateFault::finish(self.try_add_rule(
-            tag,
-            status_from,
-            status_to,
-            category,
-            generation,
-            actor,
-        ))
     }
 }

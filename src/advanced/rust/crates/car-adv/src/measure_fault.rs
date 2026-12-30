@@ -1,7 +1,6 @@
 //! What a probe or a seam of a measurement fails with, and what each of its callers makes of it.
 
 use car_adv_machine::raised::CapabilityFault;
-use car_machine::json::{Str, Value};
 use car_machine::lax::{FaultContext, FaultKind};
 
 use crate::codex::session::SessionError;
@@ -16,7 +15,7 @@ pub enum ProbeFault {
     Adapter {
         class: String,
         method: Option<String>,
-        code: Value,
+        code: car_machine::json::Value,
     },
     /// `EvidenceUnavailable(reason)`.
     Unavailable(&'static str),
@@ -122,12 +121,12 @@ impl From<SessionError> for ProbeFault {
             SessionError::Adapter(code) => ProbeFault::Adapter {
                 class: "AdapterError".into(),
                 method: None,
-                code: Value::Str(Str::new(code)),
+                code: super::text(code),
             },
             SessionError::ByCodex { method, code } => ProbeFault::Adapter {
                 class: "RefusedByCodex".into(),
                 method: Some(method),
-                code: code.map_or(Value::Null, Value::from),
+                code: code.map_or(car_machine::json::Value::Null, Into::into),
             },
             SessionError::Raised(class) => ProbeFault::Other(class.into()),
         }
