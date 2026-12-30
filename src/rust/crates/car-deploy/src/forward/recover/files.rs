@@ -5,7 +5,7 @@ pub(super) const ROOTS: [RootFile; 3] =
     [RootFile::Dashboard, RootFile::Icon, RootFile::Uninstaller];
 const TREES: [Tree; 2] = [Tree::App, Tree::Runtime];
 
-fn fingerprint(folder: &Folder, name: &str) -> Result<String> {
+pub(in crate::forward) fn fingerprint(folder: &Folder, name: &str) -> Result<String> {
     let path = Path::new(name);
     if folder.inspect(path)?.is_none() {
         return Ok("-".into());
@@ -57,7 +57,21 @@ pub(super) fn exchange(home: &Folder, steps: &[Move], out: &mut dyn Output) -> R
 
 impl Run<'_> {
     pub(in crate::forward) fn snapshot(&self) -> Result<Snapshot> {
+        let accounts = if matches!(
+            self.intent().operation,
+            Operation::ToStandard {
+                delete_accounts: true
+            }
+        ) {
+            fingerprint(self.home, "accounts").unwrap_or_else(|_| "?".into())
+        } else {
+            "-".into()
+        };
         Ok(Snapshot {
+            accounts,
+            staged: false,
+            fresh: self.choice == Choice::New,
+            returning: self.origin == Origin::Returning,
             trees: [
                 fingerprint(self.home, "app")?,
                 fingerprint(self.home, "runtime")?,

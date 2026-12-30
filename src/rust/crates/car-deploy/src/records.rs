@@ -235,11 +235,22 @@ impl Records for Folder {
         if !PUBLICATIONS.contains(&name) {
             return Err(Fault::Damaged);
         }
+        if name == pick::PICK_SCRIPT
+            && Home::inspect(self, Path::new(pick::PICK))
+                .map_err(Fault::Unreadable)?
+                .is_none()
+            && Home::inspect(self, Path::new(name))
+                .map_err(Fault::Unreadable)?
+                .is_some()
+        {
+            self.preserve(Path::new(name))
+                .map_err(|e| Fault::Unreadable(unreadable(e)))?;
+        }
         let temp = format!("{name}.writing");
         match Home::inspect(self, Path::new(&temp)).map_err(Fault::Unreadable)? {
             None => Ok(()),
             Some(Kind::File(_)) => self
-                .discard_temporary(Path::new(name))
+                .preserve(Path::new(&temp))
                 .map_err(|e| Fault::Unreadable(unreadable(e))),
             _ => Err(Fault::Damaged),
         }
@@ -415,12 +426,17 @@ pub struct Store<'a> {
     home: &'a dyn Records,
 }
 impl<'a> Store<'a> {
-    pub fn new(proof: &'a VerifiedHome<'_>, home: &'a dyn Records) -> Result<Self> {
+    pub(crate) fn inspect_only(proof: &'a VerifiedHome<'_>, home: &'a dyn Records) -> Result<Self> {
         proof.check(home).map_err(Fault::Unreadable)?;
-        let store = Self { home };
+        Ok(Self { home })
+    }
+    pub fn new(proof: &'a VerifiedHome<'_>, home: &'a dyn Records) -> Result<Self> {
+        let store = Self::inspect_only(proof, home)?;
         // Leave a newer coordinator's files for that coordinator.
         store.coordinator()?;
-        store.discard_unpublished()?;
+        if store.journal().is_ok() && store.pick().is_ok() {
+            store.discard_unpublished()?;
+        }
         Ok(store)
     }
 
@@ -436,20 +452,6 @@ impl<'a> Store<'a> {
             } else {
                 discard?;
             }
-        }
-        // A cut between the script copy and the pick publication (or
-        // between their retirements) leaves an unreferenced script.
-        if self
-            .home
-            .inspect(Path::new(pick::PICK))
-            .map_err(Fault::Unreadable)?
-            .is_none()
-            && matches!(
-                self.home.inspect(Path::new(pick::PICK_SCRIPT)),
-                Ok(Some(Kind::File(_)))
-            )
-        {
-            self.home.retire(pick::PICK_SCRIPT)?;
         }
         let _ = self.home.discard_settings();
         Ok(())

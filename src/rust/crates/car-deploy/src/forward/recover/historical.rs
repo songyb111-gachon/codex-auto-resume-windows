@@ -4,22 +4,81 @@ use super::*;
 use records::journal::Recovery as Action;
 use std::time::Duration;
 
-fn trees(home: &Folder, journal: &Journal, out: &mut dyn Output) -> Result<bool> {
+// Historical Rust installers left no private coordinator. Require agreement
+// between the pending origin, journal and both complete original trees.
+fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pending>> {
+    let migration = store.migration()?;
+    if migration == Default::default() || migration.settings {
+        return Ok(None);
+    }
+    let Some((bytes, _)) = home.read(records::PENDING, 4096)? else {
+        return Ok(None);
+    };
+    let pending = Pending::read(&bytes)?;
+    let Origin::Existing(origin) = pending.origin else {
+        return Err(Fault::Damaged.into());
+    };
+    let mut app = String::new();
+    for tree in [Tree::App, Tree::Runtime] {
+        require(j.trees().contains(&tree))?;
+        let old = j.aside(tree);
+        let base = if home.inspect(Path::new(&old))?.is_some() {
+            old
+        } else {
+            tree.name().into()
+        };
+        for required in &home::REQUIRED[..4] {
+            if let Ok(name) = Path::new(required).strip_prefix(tree.name()) {
+                require(file(home, Path::new(&base).join(name))?)?;
+            }
+        }
+        if tree == Tree::App {
+            app = base;
+        }
+    }
+    require(
+        !pending.version().is_empty()
+            && manifest_version(home, &records::MANIFEST.replacen("app", &app, 1)).as_deref()
+                == Some(pending.version()),
+    )?;
+    let advanced = Path::new(&app)
+        .join("src")
+        .join(ADVANCED_PACKAGE)
+        .join("__init__.py");
+    require((origin == Edition::Advanced) == file(home, advanced)?)?;
+    Ok(Some(pending))
+}
+
+fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) -> Result<bool> {
+    for tree in [Tree::App, Tree::Runtime] {
+        if !journal.trees().contains(&tree) {
+            // No evidence that an added destination belongs to the old installation.
+            say(out, M::RestoreFailed);
+            say(
+                out,
+                M::Path(Location(&home.path().join(tree.name()).to_string_lossy())),
+            );
+            say(out, M::AsideSafe);
+            return Err(Fault::Damaged.into());
+        }
+    }
     let mut spare = Vec::new();
     let mut restore = Vec::new();
     let mut keep = false;
     for &tree in journal.trees() {
         let target = Path::new(tree.name());
         let aside = journal.aside(tree);
-        let action = journal.recovery(home, tree)?;
+        let action = match journal.recovery(home, tree)? {
+            Action::PreserveBoth if retry => Action::ReplacePartial,
+            other => other,
+        };
         match action {
             Action::NoAside => require(home.inspect(target)? == Some(Kind::Directory))?,
             Action::PreserveBoth => keep = true,
             Action::ReplacePartial | Action::Restore => {
                 if action == Action::ReplacePartial {
                     // Quarantine rather than delete an interrupted, unverified tree.
-                    let name =
-                        Aside::new(Item::Tree(tree), journal.stamp(), Purpose::Displaced)?.name();
+                    let name = format!("{}.retained-{}", tree.name(), journal.stamp().digits());
                     require(home.inspect(Path::new(&name))?.is_none())?;
                     spare.push((target.into(), name.into(), home.evidence(target)?));
                 }
@@ -32,8 +91,16 @@ fn trees(home: &Folder, journal: &Journal, out: &mut dyn Output) -> Result<bool>
         }
     }
     require(!keep || (restore.is_empty() && home::payload(home)?))?;
+    let retained = spare.len();
     spare.extend(restore);
     exchange(home, &spare, out)?;
+    for (_, path, _) in &spare[..retained] {
+        say(
+            out,
+            M::Path(Location(&home.path().join(path).to_string_lossy())),
+        );
+        say(out, M::AsideSafe);
+    }
     Ok(keep)
 }
 
@@ -41,6 +108,7 @@ fn migration(
     home: &Folder,
     store: &Store<'_>,
     legacy: bool,
+    retry: bool,
     stamp: Stamp,
     out: &mut dyn Output,
 ) -> Result<()> {
@@ -50,7 +118,7 @@ fn migration(
     }
     // No historical digest exists. Only the old layout actually consumes
     // these backups. Preserve ambiguous material beside any other layout.
-    if !legacy {
+    if !legacy && !retry {
         return Err(defer(out, Recovery::UndoMigration));
     }
     if inventory.settings {
@@ -77,7 +145,26 @@ fn migration(
             .inspect(path)?
             .map(|_| home.evidence(path))
             .transpose()?;
-        home.restore_backup(source, path, &home.evidence(source)?, prior.as_ref())?;
+        if retry && let Some(proof) = prior.as_ref() {
+            let dest = format!("{}.retained-{}", root.name(), stamp.digits());
+            if home.inspect(Path::new(&dest))?.is_some() {
+                return Err(Fault::Damaged.into());
+            }
+            exchange(
+                home,
+                &[
+                    (path.into(), dest.clone().into(), proof.clone()),
+                    (source.into(), path.into(), home.evidence(source)?),
+                ],
+                out,
+            )?;
+            say(
+                out,
+                M::Path(Location(&home.path().join(dest).to_string_lossy())),
+            );
+        } else {
+            home.restore_backup(source, path, &home.evidence(source)?, prior.as_ref())?;
+        }
         say(
             out,
             M::PutBack(Location(&home.path().join(path).to_string_lossy())),
@@ -90,6 +177,7 @@ fn pick(
     home: &Folder,
     store: &Store<'_>,
     site: &Installation<'_>,
+    worker: &dyn Worker,
     version: &str,
     out: &mut dyn Output,
 ) -> Result<()> {
@@ -115,15 +203,33 @@ fn pick(
         }
         Restore::Eligible => {}
     }
+    let form = backup.name().as_bytes()[7]
+        .checked_sub(b'0')
+        .ok_or(Fault::Damaged)?;
+    let legacy = state.with_extension("sqlite.writing");
+    if home.inspect(&legacy)?.is_some() {
+        say(
+            out,
+            M::Path(Location(&home.path().join(legacy).to_string_lossy())),
+        );
+        say(out, M::AsideSafe);
+    }
     let original = home.evidence(state)?;
     let copy = home.evidence(&path)?;
     for attempt in 0..5 {
-        let restored = home.restore_history(&path, state, &copy, &original, || {
-            matches!(
-                store.review_pick(version),
-                Ok(Some((ref current, Restore::Eligible))) if current == &backup
-            )
-        });
+        let restored = home.restore_history(
+            &path,
+            state,
+            &copy,
+            &original,
+            |path| worker.readable(path, form),
+            || {
+                matches!(
+                    store.review_pick(version),
+                    Ok(Some((ref current, Restore::Eligible))) if current == &backup
+                )
+            },
+        );
         match restored {
             Ok(()) => {
                 say(out, M::HistoryRestored);
@@ -149,15 +255,21 @@ pub(super) fn recover(
     let picked = store.pick()?;
     idle(site, home, None)?;
     stopped(site, io.worker, io.out)?;
+    let original = journal
+        .as_ref()
+        .map(|j| retry_copy(home, j, store))
+        .transpose()
+        .map_err(|_| defer(io.out, Recovery::UndoMigration))?
+        .flatten();
     let keep = if let Some(j) = &journal {
-        trees(home, j, io.out)?
+        trees(home, j, original.is_some(), io.out)?
     } else {
         false
     };
     let installed = version(home).ok_or(Fault::Damaged)?;
     let legacy = !file(home, CORE)? && file(home, home::REQUIRED[3])?;
     require(home::can_restart(home))?;
-    migration(home, store, legacy, stamp, io.out)?;
+    migration(home, store, legacy, original.is_some(), stamp, io.out)?;
     if !legacy {
         require(home::payload(home)?)?;
     }
@@ -167,10 +279,16 @@ pub(super) fn recover(
         State::OwedStart => (true, store.previous_sign_in() == Some(false)),
         State::Clear => (false, store.previous_sign_in() == Some(false)),
     };
+    let skip = if let Some(p) = original {
+        running |= p.running;
+        p.skip
+    } else {
+        skip
+    };
     if let Some(record) = picked {
         require(record.installed() == installed)?;
         running |= record.was_running(&installed);
-        pick(home, store, site, &installed, io.out)?;
+        pick(home, store, site, io.worker, &installed, io.out)?;
     }
     if keep {
         // No record of setup acceptance. Leave the old asides intact,

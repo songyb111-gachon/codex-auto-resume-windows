@@ -1,0 +1,135 @@
+use super::*;
+fn engine_line(out: &mut dyn Output, text: &str) -> Answer<()> {
+    out.emit(Event::Line(M::Engine(Detail(text)).line()))
+}
+impl Engine for Case {
+    fn run(&mut self, _: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
+        self.calls.push(role);
+        match role {
+            Role::Doctor => {
+                if self.doctor != 0 {
+                    engine_line(out, "health check     : problem - before")?;
+                    engine_line(out, "health check     : problem - final")?;
+                } else {
+                    engine_line(out, "health check     : ok")?;
+                }
+                crate::points::at("doctor", "")?;
+                Ok(self.doctor)
+            }
+            Role::WatcherRunning => Ok(self.running),
+            Role::Convert { schema } => {
+                crate::points::at("convert", &schema.to_string())?;
+                if self.problem == "database" {
+                    let config = self.root.join(r"home\config");
+                    car_store::downgrade::downgrade_after(
+                        &config,
+                        i64::from(schema),
+                        10.0,
+                        &Plain,
+                        true,
+                        || true,
+                    )
+                    .unwrap();
+                }
+                engine_line(out, "downgrade: converted 1 2 3 4 0")?;
+                if self.problem == "duplicate" {
+                    engine_line(out, "downgrade: nothing")?;
+                }
+                Ok(0)
+            }
+            Role::Setup {
+                skip_startup,
+                stopped,
+                ..
+            } if self.recover => {
+                self.register(skip_startup, stopped);
+                Ok(self.setup)
+            }
+            Role::Stop if self.recover || self.interactive => {
+                self.running = 1;
+                Ok(0)
+            }
+            Role::Setup { .. }
+            | Role::Stop
+            | Role::Enter(_)
+            | Role::PrepareChange
+            | Role::Shortcut { .. } => Ok(0),
+            _ => panic!("{role:?}"),
+        }
+    }
+}
+impl Worker for Case {
+    fn readable(&self, path: &Path, form: u8) -> bool {
+        car_store::pick::readable(path, form)
+    }
+    fn counted_steps(&mut self, enabled: bool) {
+        self.counted = enabled;
+    }
+    fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
+        if let Some(claim) = self.claim.take() {
+            return Ok(claim);
+        }
+        if !home.path().join(OWNER).exists() {
+            // This fake core alone owns the marker in the disposable home.
+            // A killed child may have left its first publication unfinished.
+            home.discard(OWNER).unwrap();
+            home.write(OWNER, records::owner::MARK, false).unwrap();
+        }
+        Ok(ClaimReply::Owned(home.path().display().to_string()))
+    }
+    fn start_setup(&mut self, _: &VerifiedHome, role: Role) -> Answer<Launch> {
+        if let Some(code) = self.refused {
+            return Ok(Launch::Refused(code));
+        }
+        self.calls.push(role);
+        crate::points::at("launch", "setup")?;
+        Ok(Launch::Started(Identity {
+            pid: 17,
+            created: 123,
+        }))
+    }
+    fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32> {
+        assert_eq!(
+            child,
+            Identity {
+                pid: 17,
+                created: 123
+            }
+        );
+        if let Some(Role::Setup {
+            skip_startup,
+            stopped,
+            ..
+        }) = self.calls.last().copied()
+        {
+            self.register(skip_startup, stopped);
+        }
+        for action in ["state", "registration", "watcher"] {
+            crate::points::at(action, "setup")?;
+        }
+        engine_line(out, "watcher: running")?;
+        engine_line(out, "state: <home>")?;
+        crate::points::at("setup", "")?;
+        Ok(self.setup)
+    }
+}
+
+pub(super) struct Plain;
+impl car_store::session::Links for Plain {
+    fn is_symlink(&self, path: &Path) -> bool {
+        path.is_symlink()
+    }
+}
+impl Case {
+    fn register(&mut self, skip: bool, stopped: bool) {
+        if matches!(self.setup, 0 | 2 | 4 | 5) {
+            let dir = self.root.join("home");
+            let manifest = fs::read(dir.join(MANIFEST)).unwrap_or_default();
+            fs::write(self.root.join("registration"), manifest).unwrap();
+            fs::write(self.root.join("disabled"), [u8::from(skip)]).unwrap();
+            if self.recover && self.setup == 0 && !stopped {
+                self.running = 0;
+            }
+        }
+    }
+}

@@ -12,6 +12,36 @@ use car_machine::pyfile;
 
 const RECORD: &str = ".codex-auto-resume-pick.json";
 
+/// Open a pinned candidate without writing, migrating or creating a database.
+pub fn readable(path: &Path, form: u8) -> bool {
+    use crate::schema::*;
+    let Ok(db) =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+    else {
+        return false;
+    };
+    if db.execute_batch("PRAGMA trusted_schema=OFF").is_err()
+        || crate::value::integer(&db, "PRAGMA user_version", &[]).ok() != Some(i64::from(form))
+        || db
+            .query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))
+            .as_deref()
+            != Ok("ok")
+    {
+        return false;
+    }
+    match form {
+        2 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V2)),
+        3 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V3)),
+        4 => tables(&db).is_ok_and(|t| t == table_set(TABLES_V4)),
+        5 => validate_schema(&db, false).is_ok(),
+        6 => {
+            matches!(crate::folders::owners::ours(&db), Ok(true))
+                && validate_schema(&db, true).is_ok()
+        }
+        _ => false,
+    }
+}
+
 pub fn pending(state: &Path) -> bool {
     state
         .parent()

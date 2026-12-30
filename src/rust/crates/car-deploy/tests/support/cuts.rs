@@ -26,6 +26,8 @@ fn seed(fresh: bool) -> Scratch {
     prepare(&s, if fresh { "first" } else { "update" });
     if !fresh {
         extras(&s);
+        s.put("registration", OLD);
+        s.put("disabled", [1]);
         for name in REQUIRED[2..4].iter().chain(WATCHER.iter()) {
             s.put(&format!(r"home\{name}"), "old");
         }
@@ -237,6 +239,8 @@ fn intact(s: &Scratch, fresh: bool) {
     }
 }
 
+#[path = "answers.rs"]
+mod answers;
 #[path = "older.rs"]
 mod older;
 #[path = "recover.rs"]
@@ -286,7 +290,9 @@ fn restart(s: &Scratch, fresh: bool) {
                 .collect::<Vec<_>>()
         };
         assert_eq!(stable(before), stable(collect(&s.path("home"))));
-        // A different archive cannot clear, complete or supersede a prior transaction.
+        // Exercise genuine recovery on the other archive before restoring it.
+        let unchanged = collect(&s.path("home"));
+        case.recover = true;
         s.put(&format!(r"payload\{MANIFEST}"), br#"{"version":"1.3.0"}"#);
         assert!(
             case.run_install(s, &[], false)
@@ -295,9 +301,22 @@ fn restart(s: &Scratch, fresh: bool) {
                 .is_some()
         );
         assert!(case.calls.is_empty());
+        assert_eq!(unchanged, collect(&s.path("home")));
+        assert!(
+            case.lines
+                .iter()
+                .any(|l| l.contains("1.2.0") && l.contains("standard"))
+        );
         assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
     } else {
         recover::consistent(s, fresh, false);
+        if settled && case.running != 0 {
+            assert!(case.calls.contains(&Role::WatcherRunning));
+            assert_eq!(
+                records::pending(&Folder::open(&s.path("home")).unwrap(), "1.2.0").unwrap(),
+                records::State::OwedStart
+            );
+        }
         if settled {
             assert!(
                 !case

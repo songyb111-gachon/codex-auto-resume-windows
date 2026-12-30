@@ -288,17 +288,30 @@ impl Folder {
         }
     }
 
-    /// Under the installer lock, reject aliases before retiring a known
-    /// temporary. Keep its parent pinned through both no-follow opens.
-    pub fn discard_temporary(&self, child: &Path) -> io::Result<()> {
-        let _guard = self.parent(child)?;
-        let mut path = self.path.join(child).into_os_string();
-        path.push(".writing");
-        let path = PathBuf::from(path);
-        if crate::files::regular_identity(&path).is_none() {
-            return Err(ErrorKind::InvalidData.into());
+    /// An abandoned name proves no ownership. Keep the entire entry,
+    /// including directories, without opening descendants. Never overwrite.
+    pub fn preserve(&self, child: &Path) -> io::Result<()> {
+        let _pin = self.parent(child)?;
+        let original = self.evidence(child)?;
+        let name = child.to_str().ok_or(ErrorKind::InvalidData)?;
+        let base = if name.starts_with("app\\") {
+            name.replace('\\', "-")
+        } else {
+            name.to_owned()
+        };
+        for slot in 0..8 {
+            let mut dest = format!("{base}.retained");
+            if slot > 0 {
+                dest.push_str(&format!(".{slot}"));
+            }
+            if self.inspect(Path::new(&dest))?.is_some() {
+                continue;
+            }
+            self.check_entry(child, &original)?;
+            crate::files::rename(&self.path.join(child), &self.path.join(&dest))?;
+            return self.check_entry(Path::new(&dest), &original);
         }
-        crate::setup::retire_ordinary(&path, None).map(|_| ())
+        Err(ErrorKind::AlreadyExists.into())
     }
 
     /// Only the owning adapter may discard a prior temporary. Never truncate it.
@@ -318,11 +331,13 @@ impl Folder {
             .share_mode(0)
             .open(&temp)?;
         let identity = crate::files::open_identity(&file).ok_or(ErrorKind::InvalidData)?;
+        let born = file.metadata()?.creation_time();
         Ok(Temporary {
             file,
             cleanup: Unpublished {
                 path: temp,
                 identity: Some(identity),
+                born,
             },
             parent,
             dest,
@@ -366,11 +381,16 @@ pub struct Temporary {
 struct Unpublished {
     path: PathBuf,
     identity: Option<(u32, u64)>,
+    born: u64,
 }
 impl Drop for Unpublished {
     fn drop(&mut self) {
         if self.identity.is_some() {
-            let _ = crate::setup::retire_matching(&self.path, None, self.identity);
+            let _ = crate::setup::retire_matching(
+                &self.path,
+                None,
+                self.identity.map(|id| (id, self.born)),
+            );
         }
     }
 }
@@ -399,7 +419,9 @@ impl Flushed<'_> {
         } = self.staged;
         drop(file);
         let temp = &cleanup.path;
-        if crate::files::regular_identity(temp) != cleanup.identity {
+        if crate::files::regular_identity(temp) != cleanup.identity
+            || attributes(temp)?.metadata()?.creation_time() != cleanup.born
+        {
             return Err(ErrorKind::InvalidData.into());
         }
         if replace {

@@ -21,6 +21,9 @@ pub struct Release {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Intent {
     pub transaction: u128,
+    pub user: String,
+    pub created: u64,
+    pub request: String,
     pub home: String,
     pub source: Option<Release>,
     pub target: Option<Release>,
@@ -55,6 +58,14 @@ impl Intent {
         };
         if !matches
             || self.transaction == 0
+            || self.created == 0
+            || !self.user.starts_with("S-1-")
+            || self.user.len() > 192
+            || !self.user[4..]
+                .bytes()
+                .all(|b| b == b'-' || b.is_ascii_digit())
+            || self.request.len() != 64
+            || !self.request.bytes().all(|b| b.is_ascii_hexdigit())
             || self.home.len() != 25
             || !self.home.bytes().enumerate().all(|(i, b)| {
                 if i == 8 {
@@ -123,6 +134,10 @@ pub struct Progress {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Snapshot {
+    pub accounts: String,
+    pub staged: bool,
+    pub fresh: bool,
+    pub returning: bool,
     pub trees: [String; 2],
     pub roots: [String; 3],
     pub legacy: bool,

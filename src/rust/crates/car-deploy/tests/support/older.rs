@@ -12,21 +12,53 @@ pub(super) fn state(form: u8, change: u8) -> [u8; 72] {
     bytes
 }
 
+fn history(s: &Scratch, mode: &str) -> (Vec<u8>, Vec<u8>) {
+    let config = s.path("source");
+    fs::create_dir(&config).unwrap();
+    let db_path = config.join("state.sqlite");
+    let db = car_store::session::connect(&db_path).unwrap();
+    car_store::schema::create_schema(&db).unwrap();
+    db.execute_batch("INSERT INTO threads(thread_id,enabled) VALUES ('retained',1)")
+        .unwrap();
+    drop(db);
+    let backup = fs::read(&db_path).unwrap();
+    car_store::downgrade::downgrade_state(&config, 4, &worker::Plain).unwrap();
+    let mut current = fs::read(&db_path).unwrap();
+    assert!(car_store::pick::readable(&db_path, 4));
+    let count = u32::from_be_bytes(current[24..28].try_into().unwrap());
+    let change = count.wrapping_sub(if mode == "changed" { 2 } else { 1 });
+    let pick = Pick::new("1.1.0", true, vec![], Some((5, change))).unwrap();
+    s.put(&format!(r"home\{PICK}"), pick.bytes().unwrap());
+    if mode == "newer" {
+        current[63] = 7;
+    }
+    s.put(DB, &current);
+    s.put(BACK, &backup);
+    (current, backup)
+}
+
 #[test]
 fn interrupted_pick_rechecks_counter_and_writers() {
-    for mode in ["original", "changed", "busy", "unknown", "newer", "foreign"] {
+    for mode in [
+        "original", "changed", "busy", "unknown", "newer", "foreign", "cut",
+    ] {
         let s = seed(false);
-        let pick = Pick::new("1.1.0", true, vec![], Some((5, 10))).unwrap();
-        s.put(&format!(r"home\{PICK}"), pick.bytes().unwrap());
-        s.put(BACK, state(5, 10));
-        let before = state(
-            if mode == "newer" { 7 } else { 4 },
-            if mode == "changed" { 12 } else { 11 },
-        );
-        s.put(DB, before);
+        let (before, backup) = if mode == "foreign" {
+            // Keep the original collision case with two header-only files.
+            let pick = Pick::new("1.1.0", true, vec![], Some((5, 10))).unwrap();
+            s.put(&format!(r"home\{PICK}"), pick.bytes().unwrap());
+            s.put(BACK, state(5, 10));
+            s.put(DB, state(4, 11));
+            (state(4, 11).to_vec(), state(5, 10).to_vec())
+        } else {
+            history(&s, mode)
+        };
         let temp = format!("{DB}.writing");
         if mode == "foreign" {
             s.put(&temp, b"foreign");
+        }
+        if mode == "cut" {
+            s.put(&temp, &backup[..100]);
         }
         if mode == "busy" {
             s.put(&format!("{DB}-wal"), "held");
@@ -43,19 +75,19 @@ fn interrupted_pick_rechecks_counter_and_writers() {
         }
         assert_eq!(
             case.restored,
-            matches!(mode, "original" | "changed"),
+            matches!(mode, "original" | "changed" | "cut"),
             "{mode} {answer:?}"
         );
         assert_eq!(
             fs::read(s.path(DB)).unwrap(),
-            if mode == "original" {
-                state(5, 10)
+            if matches!(mode, "original" | "cut") {
+                backup.clone()
             } else {
-                before
+                before.to_vec()
             }
         );
         assert_eq!(mapped(&s, "home", PICK).exists(), !case.restored);
-        assert_eq!(fs::read(s.path(BACK)).unwrap(), state(5, 10));
+        assert_eq!(fs::read(s.path(BACK)).unwrap(), backup);
     }
 }
 
@@ -83,9 +115,22 @@ fn interrupted_journal_restores_the_two_originals() {
         }
         if partial {
             s.put(&format!(r"home\{}", records::TAG), "");
+            s.put(r"home\app\personal", "unrelated");
         }
         let case = super::recover::recovered(&s, false);
         assert!(case.restored);
+        if partial {
+            let mut later = scenario(false);
+            later.problem = "later";
+            later.run_install(&s, ARGS, false).unwrap();
+            let saved = fs::read_dir(s.path("home"))
+                .unwrap()
+                .flatten()
+                .map(|e| e.path().join("personal"))
+                .find(|p| p.exists())
+                .unwrap();
+            assert_eq!(fs::read(saved).unwrap(), b"unrelated");
+        }
     }
 }
 
@@ -133,10 +178,19 @@ foreach ($v in '{}') {{
     for (version, target) in versions.into_iter().zip(forms) {
         let s = failed_setup(version, false);
         let path = s.path(DB);
+        fs::remove_file(&path).unwrap();
+        let config = path.parent().unwrap();
+        let mut store = car_store::Store::open(config, std::sync::Arc::new(worker::Plain)).unwrap();
+        store.prepare_folders().unwrap();
+        store.close();
+        let db = car_store::session::connect(&path).unwrap();
+        db.execute_batch("INSERT INTO threads(thread_id,enabled) VALUES ('retained',1)")
+            .unwrap();
+        drop(db);
+        assert!(car_store::pick::readable(&path, 6));
         let _guard = crate::points::observe(move |action, name| {
             if action == "convert" {
                 assert_eq!(name, target.to_string());
-                fs::write(&path, state(target, 13)).unwrap();
             }
             Ok(())
         });
@@ -145,9 +199,19 @@ foreach ($v in '{}') {{
             running: 1,
             ..Default::default()
         };
+        case.problem = "database";
         let result = case.run_install(&s, ARGS, false);
         assert!(case.restored, "{version} {result:?} {:?}", case.lines);
-        assert_eq!(fs::read(s.path(DB)).unwrap(), state(target, 13));
+        assert!(car_store::pick::readable(&path, target));
+        let db = car_store::session::connect(&path).unwrap();
+        let enabled: i64 = db
+            .query_row(
+                "SELECT enabled FROM threads WHERE thread_id='retained'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(enabled, 1);
     }
 }
 
@@ -211,4 +275,134 @@ fn a_pick_before_the_first_state_does_not_require_a_database() {
         assert_eq!(case.restored, state_before.is_none());
         assert_eq!(mapped(&s, "home", PICK).exists(), state_before.is_some());
     }
+}
+
+#[test]
+fn missing_tables_cannot_displace_history() {
+    let s = seed(false);
+    let (current, _) = history(&s, "original");
+    let db = car_store::session::connect(&s.path(BACK)).unwrap();
+    db.execute_batch("DROP TABLE threads").unwrap();
+    drop(db);
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, &[], false).unwrap_err();
+    assert_eq!(fs::read(s.path(DB)).unwrap(), current);
+    assert!(!case.restored);
+}
+
+#[test]
+fn a_short_backup_cannot_displace_history() {
+    let s = seed(false);
+    let (current, backup) = history(&s, "original");
+    s.put(BACK, &backup[..72]);
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, &[], false).unwrap_err();
+    assert_eq!(fs::read(s.path(DB)).unwrap(), current);
+    assert!(!case.restored);
+}
+
+#[test]
+fn an_added_runtime_never_joins_an_old_app() {
+    let s = seed(false);
+    let plan = Journal::new(
+        Stamp::parse("20260101121314").unwrap(),
+        &[Tree::App],
+        WHEN,
+        false,
+    )
+    .unwrap();
+    s.put(
+        &format!(r"home\{JOURNAL}"),
+        plan.bytes(s.path("home").to_str().unwrap()).unwrap(),
+    );
+    fs::rename(
+        s.path("home\\app"),
+        mapped(&s, "home", &plan.aside(Tree::App)),
+    )
+    .unwrap();
+    s.put(&format!(r"home\{}", records::TAG), "");
+    s.put(&format!(r"home\{}", REQUIRED[1]), "added");
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(
+        !case
+            .calls
+            .iter()
+            .any(|role| matches!(role, Role::Setup { .. }))
+    );
+    assert!(!case.restored);
+}
+
+#[test]
+fn a_complete_historical_copy_with_root_backups_can_retry() {
+    for matching in [false, true] {
+        let s = super::recover::interrupt(false, "exit");
+        fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+        if !matching {
+            s.put(
+                &format!(r"home\{}", records::PENDING),
+                "advanced running off 1.0.0",
+            );
+        }
+        let before = collect(&s.path("home"));
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Default::default()
+        };
+        let result = case.run_install(&s, ARGS, false);
+        if matching {
+            assert!(case.restored, "{result:?} {:?}", case.lines);
+            super::recover::consistent(&s, false, true);
+        } else {
+            assert!(result.is_err() && !case.restored);
+            assert_eq!(collect(&s.path("home")), before);
+            assert!(case.lines.contains(&M::PreserveJournal.line().text));
+        }
+    }
+}
+
+#[test]
+fn torn_legacy_stage_is_never_promoted_or_needed_for_recovery() {
+    let s = seed(false);
+    let (_, backup) = history(&s, "original");
+    let temp = format!("{DB}.writing");
+    s.put(&temp, b"unrelated or torn");
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    use std::os::windows::fs::OpenOptionsExt;
+    let writer = fs::OpenOptions::new()
+        .write(true)
+        .share_mode(0)
+        .open(s.path(&temp))
+        .unwrap();
+    let before = fs::read(s.path(DB)).unwrap();
+    case.run_install(&s, &[], false).unwrap_err();
+    assert!(!case.restored);
+    assert_eq!(fs::read(s.path(DB)).unwrap(), before);
+    drop(writer);
+    case.run_install(&s, &[], false).unwrap_err();
+    assert_eq!(fs::read(s.path(&temp)).unwrap(), b"unrelated or torn");
+    assert!(case.restored);
+    assert_eq!(fs::read(s.path(DB)).unwrap(), backup);
+    assert!(
+        case.lines
+            .iter()
+            .any(|line| line.contains("state.sqlite.writing"))
+    );
 }

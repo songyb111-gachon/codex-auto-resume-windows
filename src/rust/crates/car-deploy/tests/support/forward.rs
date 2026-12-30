@@ -138,6 +138,7 @@ impl Call for Cli {
 
 #[derive(Default)]
 struct Case {
+    root: PathBuf,
     recover: bool,
     restored: bool,
     claim: Option<ClaimReply>,
@@ -154,86 +155,8 @@ struct Case {
     refused: Option<i32>,
     counted: bool,
 }
-fn engine_line(out: &mut dyn Output, text: &str) -> Answer<()> {
-    out.emit(Event::Line(M::Engine(Detail(text)).line()))
-}
-impl Engine for Case {
-    fn run(&mut self, _: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
-        self.calls.push(role);
-        match role {
-            Role::Doctor => {
-                if self.doctor != 0 {
-                    engine_line(out, "health check     : problem - before")?;
-                    engine_line(out, "health check     : problem - final")?;
-                } else {
-                    engine_line(out, "health check     : ok")?;
-                }
-                crate::points::at("doctor", "")?;
-                Ok(self.doctor)
-            }
-            Role::WatcherRunning => Ok(self.running),
-            Role::Convert { schema } => {
-                crate::points::at("convert", &schema.to_string())?;
-                engine_line(out, "downgrade: converted 1 2 3 4 0")?;
-                if self.problem == "duplicate" {
-                    engine_line(out, "downgrade: nothing")?;
-                }
-                Ok(0)
-            }
-            Role::Setup { .. } if self.recover => Ok(self.setup),
-            Role::Setup { .. }
-            | Role::Stop
-            | Role::Enter(_)
-            | Role::PrepareChange
-            | Role::Shortcut { .. } => Ok(0),
-            _ => panic!("{role:?}"),
-        }
-    }
-}
-impl Worker for Case {
-    fn counted_steps(&mut self, enabled: bool) {
-        self.counted = enabled;
-    }
-    fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
-        if let Some(claim) = self.claim.take() {
-            return Ok(claim);
-        }
-        if !home.path().join(OWNER).exists() {
-            // This fake core alone owns the marker in the disposable home.
-            // A killed child may have left its first publication unfinished.
-            home.discard(OWNER).unwrap();
-            home.write(OWNER, records::owner::MARK, false).unwrap();
-        }
-        Ok(ClaimReply::Owned(home.path().display().to_string()))
-    }
-    fn start_setup(&mut self, _: &VerifiedHome, role: Role) -> Answer<Launch> {
-        if let Some(code) = self.refused {
-            return Ok(Launch::Refused(code));
-        }
-        self.calls.push(role);
-        crate::points::at("launch", "setup")?;
-        Ok(Launch::Started(Identity {
-            pid: 17,
-            created: 123,
-        }))
-    }
-    fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32> {
-        assert_eq!(
-            child,
-            Identity {
-                pid: 17,
-                created: 123
-            }
-        );
-        for action in ["state", "registration", "watcher"] {
-            crate::points::at(action, "setup")?;
-        }
-        engine_line(out, "watcher: running")?;
-        engine_line(out, "state: <home>")?;
-        crate::points::at("setup", "")?;
-        Ok(self.setup)
-    }
-}
+#[path = "worker.rs"]
+mod worker;
 #[derive(Default)]
 struct Transcript {
     collect_binding: bool,
@@ -302,6 +225,7 @@ impl Case {
         switches: &[&str],
         counts: bool,
     ) -> std::result::Result<crate::outcome::Success, Stop> {
+        self.root = s.0.clone();
         let home = Folder::open(&s.path("home")).unwrap();
         let payload = Folder::open(&s.path("payload")).unwrap();
         let lock = s.lock();
@@ -344,7 +268,12 @@ impl Case {
             excluded: [None; 3],
             uninstaller: Some(b"this installer"),
             transaction: 31,
-            stamp: Stamp::parse("20260101121314").unwrap(),
+            stamp: Stamp::parse(if self.problem == "later" {
+                "20260101121315"
+            } else {
+                "20260101121314"
+            })
+            .unwrap(),
             written: WHEN,
         };
         let recover = self.recover;

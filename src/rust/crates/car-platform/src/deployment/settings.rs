@@ -74,20 +74,7 @@ impl Folder {
         if self.inspect(stage)?.is_none() {
             return Ok(());
         }
-        let _guard = self.parent(stage)?;
-        let folder = Self::open(&self.path.join(stage))?;
-        for entry in folder.inventory()?.into_iter().rev() {
-            let child = &entry.relative;
-            if entry.kind == Kind::Directory {
-                let _pin = folder.parent(child)?;
-                fs::remove_dir(folder.path.join(child))?;
-            } else {
-                folder.retire(child)?;
-            }
-        }
-        let root = folder.path.clone();
-        drop(folder);
-        fs::remove_dir(root)
+        self.preserve(stage)
     }
 
     pub fn save_settings(&self) -> io::Result<()> {

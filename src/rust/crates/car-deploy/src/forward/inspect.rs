@@ -152,6 +152,15 @@ impl Locked<'_> {
             edition: edition(payload)?,
             version: version(payload).unwrap_or_default(),
         };
+        let request = flags.binding(&origin);
+        recover::check_request(
+            home,
+            payload,
+            &origin,
+            &flags,
+            answers.sign_in_answered,
+            io.out,
+        )?;
         say(io.out, M::Target(target.edition));
         let app = Home::inspect(home, Path::new("app"))?.is_some();
         let manifest = version(home).unwrap_or_default();
@@ -256,8 +265,8 @@ impl Locked<'_> {
             ),
             _ => {}
         }
+        reconcile(home, &Store::inspect_only(&proof, home)?, io.out)?;
         let store = Store::new(&proof, home)?;
-        reconcile(home, &store, io.out)?;
         let state = records::pending(home, &manifest).map_err(|_| {
             failed(
                 io.out,
@@ -339,6 +348,9 @@ impl Locked<'_> {
         let record = Coordinator::begin(Intent {
             transaction,
             home: home.identity()?,
+            user: car_platform::kernel::user_sid().ok_or(Unreadable::Denied)?,
+            created: home.directory_id()?.1,
+            request,
             source: upgrade.then(|| Release {
                 edition: from,
                 version: old.into(),

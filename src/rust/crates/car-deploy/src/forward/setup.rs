@@ -124,7 +124,7 @@ impl Run<'_> {
                 self.store.checkpoint(&self.record)?;
             }
             if self.record.progress.deletion_due {
-                self.remove_accounts(io.out);
+                self.remove_accounts(io.out)?;
                 #[cfg(test)]
                 crate::points::at("deleted", "accounts")?;
                 self.record.progress.deletion_due = false;
@@ -251,23 +251,60 @@ impl Run<'_> {
         Ok(result)
     }
 
-    fn remove_accounts(&self, out: &mut dyn Output) {
-        let accounts = Path::new("accounts");
-        match self.home.inspect(accounts) {
-            Ok(None | Some(Kind::Link)) => return,
-            Ok(Some(Kind::Directory))
-                if self
-                    .home
-                    .evidence(accounts)
-                    .and_then(|proof| self.retire_tree(accounts, &proof))
-                    .is_ok() =>
-            {
-                say(out, M::AccountsDeleted);
-                return;
-            }
-            _ => {}
+    fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
+        use recover::files::fingerprint;
+        let approved = self
+            .record
+            .progress
+            .evidence
+            .as_ref()
+            .ok_or(Fault::Damaged)?;
+        let id = approved.accounts.clone();
+        if id == "-" {
+            return Ok(());
         }
-        let path = self.home.path().join(accounts);
+        let name = format!(".accounts-{:032x}", self.intent().transaction);
+        let staged = Path::new(&name);
+        let current = Path::new("accounts");
+        let mut path = current;
+        let done = approved.staged;
+        let mut remove = || -> Result<()> {
+            if !done {
+                if self.home.inspect(staged)?.is_none() {
+                    let proof = self.home.evidence(current)?;
+                    if fingerprint(self.home, "accounts")? != id {
+                        return Err(Fault::Damaged.into());
+                    }
+                    self.home.move_sibling(current, staged, &proof)?;
+                }
+                path = staged;
+                if fingerprint(self.home, &name)? != id {
+                    return Err(Fault::Damaged.into());
+                }
+                self.record
+                    .progress
+                    .evidence
+                    .as_mut()
+                    .ok_or(Fault::Damaged)?
+                    .staged = true;
+            }
+            Ok(())
+        };
+        if remove().is_ok() {
+            #[cfg(test)]
+            crate::points::at("staged", "accounts")?;
+            self.store.checkpoint(&self.record)?;
+            path = staged;
+            if self.home.inspect(staged)?.is_none() {
+                return Ok(());
+            }
+            let proof = self.home.evidence(staged)?;
+            if fingerprint(self.home, &name)? == id && self.retire_tree(staged, &proof).is_ok() {
+                say(out, M::AccountsDeleted);
+                return Ok(());
+            }
+        }
+        let path = self.home.path().join(path);
         lines(
             out,
             [
@@ -276,6 +313,7 @@ impl Run<'_> {
             ]
             .map(M::line),
         );
+        Ok(())
     }
 
     fn shortcut(&self, worker: &mut dyn Worker, out: &mut dyn Output) {
@@ -367,7 +405,26 @@ impl Run<'_> {
         }
         let outcome = Outcome::Installed(success, problem.as_deref().map(Detail));
         lines(io.out, outcome.last().into_iter().map(M::line));
-        if !completed {
+        {
+            // A previous completion may have retired the line but not yet the tag.
+            if owed
+                && match records::pending(self.home, &self.target.version)? {
+                    State::OwedStart => false,
+                    State::Interrupted(p, _) => !p.owed(&self.target.version),
+                    State::Clear => true,
+                }
+            {
+                self.store.save(
+                    &Pending::new(
+                        Origin::Existing(self.target.edition),
+                        true,
+                        self.intent().skip_startup,
+                        &self.target.version,
+                        None,
+                    ),
+                    Choice::Set,
+                )?;
+            }
             if !self.store.complete(owed)? {
                 say(io.out, M::TagLeft);
             }

@@ -11,7 +11,7 @@ use Phase::*;
 use car_machine::hash::{hex, sha256};
 use car_platform::deployment::Evidence;
 
-mod files;
+pub(super) mod files;
 mod historical;
 mod reader;
 use files::*;
@@ -33,6 +33,39 @@ fn require(ok: bool) -> Result<()> {
     } else {
         Err(Unreadable::Changed.into())
     }
+}
+
+pub(super) fn check_request(
+    home: &Folder,
+    archive: &Folder,
+    origin: &request::Origin<'_>,
+    flags: &request::Flags<'_>,
+    answered: bool,
+    out: &mut dyn Output,
+) -> Result<()> {
+    let Some((bytes, _)) = home.read(PHASE, 2 * 1024 * 1024)? else {
+        return Ok(());
+    };
+    let saved = Coordinator::read(&bytes)?;
+    let intent = &saved.intent;
+    let target = intent.target.as_ref().ok_or(Fault::Damaged)?;
+    if home.directory_id().ok() != Some((intent.home.clone(), intent.created))
+        || car_platform::kernel::user_sid().as_ref() != Some(&intent.user)
+        || version(archive).as_ref() != Some(&target.version)
+        || edition(archive).ok() != Some(target.edition)
+        || !flags.compatible(origin, intent, answered)
+    {
+        say(
+            out,
+            M::ContinueInstall(crate::output::Version(&target.version), target.edition),
+        );
+        return Err(crate::forward::Stop {
+            code: 1,
+            recovery: Some(Recovery::Reconcile),
+            fault: None,
+        });
+    }
+    Ok(())
 }
 
 impl Locked<'_> {
@@ -84,6 +117,14 @@ impl Locked<'_> {
                 && home::location(home.path(), Some(home), input.excluded)?
                 && home::payload(archive)?,
         )?;
+        check_request(
+            home,
+            archive,
+            &input.origin,
+            &flags,
+            input.answers.sign_in_answered,
+            io.out,
+        )?;
         let answer = input
             .reply
             .take()
@@ -104,14 +145,26 @@ impl Locked<'_> {
                 }
             }
         };
+        proof.protect_moved(home, input.profile)?;
+        check_request(
+            home,
+            archive,
+            &input.origin,
+            &flags,
+            input.answers.sign_in_answered,
+            io.out,
+        )?;
         let site = Installation {
             proof: &proof,
             catalog: io.environment,
             search: io.search,
             clock: io.environment,
         };
-        let store = Store::new(&proof, home)?;
+        let store = Store::inspect_only(&proof, home)?;
         let Some(record) = store.coordinator()? else {
+            store.journal()?;
+            store.pick()?;
+            let store = Store::new(&proof, home)?;
             return historical::recover(&site, home, &store, input.stamp, io);
         };
         let target = record.intent.target.clone().ok_or(Fault::Damaged)?;
@@ -119,6 +172,9 @@ impl Locked<'_> {
             version(archive).as_ref() == Some(&target.version)
                 && edition(archive)? == target.edition,
         )?;
+        store.journal()?;
+        store.pick()?;
+        let store = Store::new(&proof, home)?;
         if record.progress.phase == Verified {
             require(store.journal()?.is_none())?;
             Records::retire(home, PHASE)?;
@@ -135,16 +191,21 @@ impl Locked<'_> {
             target,
             legacy: saved.legacy,
             first_here: record.intent.source.is_none(),
-            choice: if saved.keep {
+            choice: if saved.fresh {
+                Choice::New
+            } else if saved.keep {
                 Choice::Keep
             } else {
                 Choice::Set
             },
-            origin: record
-                .intent
-                .source
-                .as_ref()
-                .map_or(Origin::First, |r| Origin::Existing(r.edition)),
+            origin: record.intent.source.as_ref().map_or(
+                if saved.returning {
+                    Origin::Returning
+                } else {
+                    Origin::First
+                },
+                |r| Origin::Existing(r.edition),
+            ),
             record,
             written: input.written,
             originals: Default::default(),
@@ -264,7 +325,16 @@ impl Run<'_> {
                 Undo::Registered
             })?;
         }
-        let unconfirmed = self.saved()?.rollback == Undo::Unconfirmed;
+        let unconfirmed = self.upgrade()
+            && self.intent().running
+            && io.worker.run(
+                Source::Installed(self.site.proof),
+                Role::WatcherRunning,
+                io.out,
+            ) != Ok(0);
+        if unconfirmed && self.saved()?.rollback != Undo::Unconfirmed {
+            say(io.out, M::RestartUnconfirmed);
+        }
         self.tidy_undo()?;
         if self.upgrade() {
             if unconfirmed && self.intent().running {
@@ -281,6 +351,18 @@ impl Run<'_> {
                 )?;
             }
             require(self.store.complete(unconfirmed && self.intent().running)?)?;
+        } else {
+            // The pending record must take over before retiring the only copy of the answer.
+            self.store.save(
+                &Pending::new(
+                    self.origin,
+                    self.intent().running,
+                    self.intent().skip_startup,
+                    "",
+                    Some(self.choice),
+                ),
+                self.choice,
+            )?;
         }
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
@@ -325,6 +407,12 @@ impl Run<'_> {
             self.intent().running,
             self.saved()?.finishing,
         );
-        self.commit(result, cli.as_ref(), &watcher, &mut Closed::default(), io)
+        // A previous boot's setup code is no observation of this boot.
+        let current = if watcher.need_start(self.keep()) || result != SetupResult::LeftStopped {
+            SetupResult::Unconfirmed
+        } else {
+            result
+        };
+        self.commit(current, cli.as_ref(), &watcher, &mut Closed::default(), io)
     }
 }
