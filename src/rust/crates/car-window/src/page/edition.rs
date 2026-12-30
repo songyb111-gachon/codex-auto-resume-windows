@@ -288,8 +288,18 @@ impl Book {
     }
 
     pub(super) fn submit(&mut self, k: Key, key: Key, c: Call, work: Work, d: &mut Data) {
-        if self.pending.values().any(|p| p.page == k && p.tag == key) {
-            return;
+        if let Some((&id, pending)) = self
+            .pending
+            .iter()
+            .find(|(_, p)| p.page == k && p.tag == key)
+        {
+            match (pending.work, work) {
+                (Work::Attempt(old), Work::Attempt(new)) if new > old => {
+                    // Timed attempts have their own reply address, never a shared read.
+                    self.pending.remove(&id);
+                }
+                _ => return,
+            }
         }
         if work == Work::Action && d.busy.waiting() {
             self.deliver(k, Message::Reply(key, Err(crate::bridge::Error::Lost)), d);
@@ -334,7 +344,7 @@ impl Book {
                 },
             );
         }
-        if work != Work::Read {
+        if !matches!(work, Work::Read | Work::Attempt(_)) {
             d.busy.change(work == Work::Card, true)
         }
         self.next += 1;
@@ -381,7 +391,7 @@ impl Book {
             self.closing = false;
             self.close = false;
         }
-        if p.work != Work::Read {
+        if !matches!(p.work, Work::Read | Work::Attempt(_)) {
             d.busy.change(p.work == Work::Card, false)
         }
         if let Some(argument) = p.message
