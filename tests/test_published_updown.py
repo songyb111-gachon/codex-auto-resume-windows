@@ -318,7 +318,9 @@ class PublishedUpDown(unittest.TestCase):
         self.check_archives(Path(directory))
 
     def check_archives(self, directory):
-        pairs = pub.verified(directory, pub.plan())
+        # Nothing goes up or down between two builds of the tree's own number: test_published_programs asks that one.
+        assets = [asset for asset in pub.plan() if asset["version"] != pub.release.version()]
+        pairs = pub.verified(directory, assets)
         import test_rust_updown as up
         self.assertIsNone(up.SKIP, up.SKIP)
         up.released.package(up.REFERENCE)  # populate the shared, read-only reference before starting workers
