@@ -575,3 +575,8 @@ impl Control {
         Ok(Value::Object(result))
     }
 }
+
+/// The Codex home a record belongs to. The default home's records name none.
+pub(crate) fn home_text(record: &car_machine::domain::record::Record) -> &str {
+    pyval::text(record.field("home_key")).unwrap_or_default()
+}

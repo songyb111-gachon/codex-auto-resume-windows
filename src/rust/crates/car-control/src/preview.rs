@@ -14,7 +14,6 @@ use car_policy::settings;
 
 use crate::error::{Res, refuse, thread_id};
 use crate::layer::Control;
-use crate::status::other_class;
 
 fn blank(value: &Value) -> bool {
     match value {
@@ -127,7 +126,7 @@ impl Control {
                 .unwrap_or(Value::Null)
         };
         let moment = self.host.now();
-        let has_reset = reasons::has_reset_time(category).map_err(other_class)?;
+        let has_reset = reasons::has_reset_time(category)?;
         let mut sample = Map::new();
         sample.insert(Str::from("category"), category.clone());
         sample.insert(Str::from("recovery_attempts"), Value::from(0));
@@ -162,11 +161,11 @@ impl Control {
             environ: &environ,
             clock: &*clock,
         };
-        let mut text = Value::from(continuation::for_settings(category, &at).map_err(other_class)?);
+        let mut text = Value::from(continuation::for_settings(category, &at)?);
         if !matches!(once, Value::Null) && !blank(once) {
             match validate_custom(once) {
                 Ok(_) => {
-                    text = with_once_words(&text, once, category, &at).map_err(other_class)?;
+                    text = with_once_words(&text, once, category, &at)?;
                 }
                 Err(error) => {
                     if refusal.is_none() {
@@ -175,9 +174,9 @@ impl Control {
                 }
             }
         }
-        let locale = resolve_locale(&values, &environ).map_err(other_class)?;
-        let style = style_from(&values).map_err(other_class)?;
-        let source = source_for(category, &at).map_err(other_class)?;
+        let locale = resolve_locale(&values, &environ)?;
+        let style = style_from(&values)?;
+        let source = source_for(category, &at)?;
         let (message, code, detail) = match refusal {
             Some((message, code, detail)) => (
                 Value::from(message),

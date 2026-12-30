@@ -1,22 +1,22 @@
-//! `control/errors.py`: every way this layer refuses, and the two ways it reads an identity.
+//! Every way this layer refuses, and the two ways it reads an identity.
 //!
-//! A [`ControlError`] is the reference's `ControlError`: the English sentence a command line prints and a
-//! stable code a front end puts in its own language. Everything else that goes wrong in a call - a Python
-//! exception of any other class, as the reference lets one through - is [`Failure::Other`], which `dispatch`
-//! answers with the generic refusal and no detail (`controlcli.GENERIC_ERROR`).
+//! A [`ControlError`] is a refusal somebody can act on: the English sentence a command line prints and a stable code a
+//! front end puts in its own language. Everything else that goes wrong in a call is [`Failure::Other`], which the
+//! bridge answers with one general refusal and no detail.
 
 use car_machine::domain::ids;
 use car_machine::json::{Str, Value};
+use car_machine::lax::{Fault, FaultKind};
 
-/// The code for a refusal with nothing more specific to say (`FALLBACK_CODE`).
+/// The code for a refusal with nothing more specific to say.
 pub const FALLBACK_CODE: &str = "request_failed";
-/// The most a budget may be given back (`store.MAX_BUDGET_RESETS`).
+/// The most a budget may be given back.
 pub const MAX_BUDGET_RESETS: i64 = car_store::actions::MAX_BUDGET_RESETS;
 
-/// `ControlError(message, code=...)`.
+/// A refusal, and the code a front end knows it by.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ControlError {
-    /// `str(exc)`: a Python `str`, so a settings sentence that carries a setting's name keeps it whole.
+    /// The sentence. One that carries a setting's name keeps it whole, whatever characters it has.
     pub message: Str,
     pub code: String,
 }
@@ -31,7 +31,7 @@ impl ControlError {
         }
     }
 
-    /// `ControlError(message)`: the fallback code.
+    /// A refusal under the fallback code.
     pub fn plain(message: impl Into<Str>) -> ControlError {
         ControlError::new(message, FALLBACK_CODE)
     }
@@ -45,12 +45,42 @@ fn a_front_end_never_gets_an_unregistered_refusal_code() {
     }
 }
 
-/// What leaves a call of this layer: its own refusal, or another exception by class.
+/// What leaves a call of this layer: its own refusal, or another failure by its name.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Failure {
     Control(ControlError),
-    /// Any other Python exception (its class): the bridge answers it with the generic refusal.
+    /// Any other failure, under the name the rest of the product knows it by ([`FaultKind::class`]). Made from a
+    /// kind or a fault, never from a name written out; the name is text for the callers that carry it on.
     Other(String),
+}
+
+impl Failure {
+    /// The failure of `kind`, under the name the other parts of the product know it by.
+    pub fn of(kind: FaultKind) -> Failure {
+        Failure::Other(kind.class().to_owned())
+    }
+
+    /// Which of the shared kinds this is. A refusal of this layer, and a failure named by nobody here, is None.
+    pub fn kind(&self) -> Option<FaultKind> {
+        match self {
+            Failure::Control(_) => None,
+            Failure::Other(class) => FaultKind::from_class(class),
+        }
+    }
+}
+
+/// Only the failure's name leaves this layer; what it said stays where it happened.
+impl From<Fault> for Failure {
+    fn from(fault: Fault) -> Failure {
+        Failure::Other(fault.class().to_owned())
+    }
+}
+
+/// A calculation of another crate says only which failure it met.
+impl From<&'static str> for Failure {
+    fn from(class: &'static str) -> Failure {
+        Fault::from_class(class).into()
+    }
 }
 
 impl From<ControlError> for Failure {
@@ -61,7 +91,7 @@ impl From<ControlError> for Failure {
 
 pub type Res<T> = Result<T, Failure>;
 
-/// `raise ControlError(message, code=code)`.
+/// The refusal `message`, under `code`.
 pub fn refuse<T>(message: impl Into<Str>, code: &str) -> Res<T> {
     Err(Failure::Control(ControlError::new(message, code)))
 }
@@ -283,9 +313,183 @@ pub fn refusal(table: Refusals, detail: Option<&str>) -> (String, &'static str) 
     (message.replace("%d", &MAX_BUDGET_RESETS.to_string()), code)
 }
 
-/// `_identifier(value, name)`: interruption ids are opaque lowercase hex; nothing else addresses a record.
-/// `str(value or "")` is the value's text, so a missing or empty one is the empty text.
-pub fn identifier(value: &Value, name: &str) -> Res<String> {
+/// Why the store turned a person's request down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    UnknownRecord,
+    ThreadMismatch,
+    Finished,
+    CancelRequested,
+    Claimed,
+    InFlight,
+    Observing,
+    InvalidTime,
+    NotLater,
+    TooFar,
+    NotPostponed,
+    NotHeld,
+    NotExhausted,
+    PossiblySent,
+    ResetLimit,
+}
+
+impl Refused {
+    /// The reason in the store's answer. A word of no reason known here is None: the action's last resort.
+    pub fn read(detail: &Value) -> Option<Refused> {
+        let Value::Str(word) = detail else {
+            return None;
+        };
+        Some(match word.as_str()? {
+            "unknown_record" => Refused::UnknownRecord,
+            "thread_mismatch" => Refused::ThreadMismatch,
+            "finished" => Refused::Finished,
+            "cancel_requested" => Refused::CancelRequested,
+            "claimed" => Refused::Claimed,
+            "in_flight" => Refused::InFlight,
+            "observing" => Refused::Observing,
+            "invalid_time" => Refused::InvalidTime,
+            "not_later" => Refused::NotLater,
+            "too_far" => Refused::TooFar,
+            "not_postponed" => Refused::NotPostponed,
+            "not_held" => Refused::NotHeld,
+            "not_exhausted" => Refused::NotExhausted,
+            "possibly_sent" => Refused::PossiblySent,
+            "reset_limit" => Refused::ResetLimit,
+            _ => return None,
+        })
+    }
+
+    /// The sentence and the code a front end is told.
+    const fn told(self) -> (&'static str, &'static str) {
+        match self {
+            Refused::UnknownRecord => ("no such interruption", "no_such_interruption"),
+            Refused::ThreadMismatch => (
+                "that recovery belongs to a different conversation",
+                "thread_mismatch",
+            ),
+            Refused::Finished => ("that recovery has already finished", "already_finished"),
+            Refused::CancelRequested => ("that recovery was cancelled", "cancel_requested"),
+            Refused::Claimed => ("that recovery is being sent now", "being_sent"),
+            Refused::InFlight => ("that recovery is already in Codex", "in_flight"),
+            Refused::Observing => ("that recovery is already running in Codex", "observing"),
+            Refused::InvalidTime => (
+                "that is not a time to postpone a recovery to",
+                "invalid_time",
+            ),
+            Refused::NotLater => (
+                "a recovery can only be postponed to a later time",
+                "not_later",
+            ),
+            Refused::TooFar => ("a recovery can be postponed by a week at most", "too_far"),
+            Refused::NotPostponed => (
+                "that recovery has no postponement of yours to take away",
+                "not_postponed",
+            ),
+            Refused::NotHeld => ("that recovery is not waiting for you", "not_held"),
+            Refused::NotExhausted => ("that recovery has not been exhausted", "not_exhausted"),
+            Refused::PossiblySent => ("that recovery may already have been sent", "possibly_sent"),
+            Refused::ResetLimit => (
+                "its budget was already reset %d times; continue this task in Codex yourself",
+                "reset_limit",
+            ),
+        }
+    }
+}
+
+impl From<Refused> for Failure {
+    fn from(why: Refused) -> Failure {
+        let (sentence, code) = why.told();
+        Failure::Control(ControlError::new(
+            sentence.replace("%d", &MAX_BUDGET_RESETS.to_string()),
+            code,
+        ))
+    }
+}
+
+/// What a person asked the store to do with one recovery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    Restore,
+    Retry,
+    Postpone,
+    Unpostpone,
+    Release,
+}
+
+impl Asked {
+    /// The reasons this action has words for.
+    const fn reasons(self) -> &'static [Refused] {
+        use Refused::*;
+        match self {
+            Asked::Restore => &[
+                NotExhausted,
+                Finished,
+                CancelRequested,
+                PossiblySent,
+                ResetLimit,
+                UnknownRecord,
+            ],
+            Asked::Retry => &[
+                Finished,
+                CancelRequested,
+                Claimed,
+                InFlight,
+                Observing,
+                UnknownRecord,
+            ],
+            Asked::Postpone => &[
+                UnknownRecord,
+                ThreadMismatch,
+                Finished,
+                CancelRequested,
+                Claimed,
+                InFlight,
+                Observing,
+                InvalidTime,
+                NotLater,
+                TooFar,
+            ],
+            Asked::Unpostpone => &[
+                UnknownRecord,
+                ThreadMismatch,
+                Finished,
+                CancelRequested,
+                Claimed,
+                InFlight,
+                Observing,
+                NotPostponed,
+            ],
+            Asked::Release => &[
+                UnknownRecord,
+                ThreadMismatch,
+                Finished,
+                CancelRequested,
+                NotHeld,
+            ],
+        }
+    }
+
+    /// The refusal for `why`, or this action's last resort where it has no words for it.
+    pub fn refused(self, why: Option<Refused>) -> Failure {
+        if let Some(why) = why.filter(|why| self.reasons().contains(why)) {
+            return why.into();
+        }
+        let (sentence, code) = match self {
+            Asked::Restore | Asked::Release => {
+                ("that recovery cannot be continued", "cannot_continue")
+            }
+            Asked::Retry => ("that recovery cannot be checked now", "cannot_check_now"),
+            Asked::Postpone | Asked::Unpostpone => {
+                ("the request could not be completed", FALLBACK_CODE)
+            }
+        };
+        Failure::Control(ControlError::new(sentence, code))
+    }
+}
+
+/// Interruption ids are opaque lowercase hex; nothing else addresses a record. A value that is no text is read as the
+/// text it is written as, and a missing or empty one as the empty text.
+pub fn interruption_id(value: &Value) -> Res<String> {
     let text = if car_machine::pyval::truthy(value) {
         car_machine::pytext::py_str(value)
     } else {
@@ -293,16 +497,11 @@ pub fn identifier(value: &Value, name: &str) -> Res<String> {
     };
     match ids::read_interruption_id(&text) {
         Some(key) => Ok(key),
-        None => refuse(format!("invalid {name}"), "invalid_id"),
+        None => refuse("invalid interruption id", "invalid_id"),
     }
 }
 
-/// `_identifier(value)` with its default name.
-pub fn interruption_id(value: &Value) -> Res<String> {
-    identifier(value, "interruption id")
-}
-
-/// `_thread_id(value)`: any value, read as its text, that is a thread id; a UUID written another way is refused
+/// Any value, read as its text, that is a thread id; a UUID written another way is refused
 /// with a sentence saying so.
 pub fn thread_id(value: &Value) -> Res<String> {
     match ids::uuid_problem(value, true) {
@@ -317,8 +516,8 @@ pub fn thread_id(value: &Value) -> Res<String> {
     }
 }
 
-/// `str(OSError)` as Python writes a Windows error: `[WinError 2] The system cannot find the file specified`, the
-/// message's trailing full stop and line break taken away.
+/// A Windows error as every log and answer of this product writes it: `[WinError 2] The system cannot find the file
+/// specified`, the message's trailing full stop and line break taken away.
 pub fn os_error_text(error: &std::io::Error) -> String {
     match error.raw_os_error() {
         Some(code) => {

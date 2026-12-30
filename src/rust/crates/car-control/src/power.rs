@@ -16,7 +16,7 @@ use car_policy::settings::poweraction;
 use car_store::open::UPGRADE_PENDING;
 use car_store::value::{get, text_of};
 
-use crate::error::{Failure, Res, refuse};
+use crate::error::{Res, refuse};
 use crate::layer::{Control, State, from_store};
 
 /// `POWER_LOCK_SECONDS`.
@@ -48,10 +48,6 @@ pub const REPLACE_PAUSE: f64 = 0.025;
 /// `FAILED % reason`.
 fn failed(reason: &str) -> String {
     format!("the request could not be completed: {reason}")
-}
-
-fn other(class: &'static str) -> Failure {
-    Failure::Other(class.to_owned())
 }
 
 fn key(name: &str) -> Str {
@@ -143,7 +139,7 @@ impl Control {
             );
         }
         let mut out = Map::new();
-        out.insert(key("view"), poweraction::view(&document).map_err(other)?);
+        out.insert(key("view"), poweraction::view(&document)?);
         out.insert(key("actions"), Value::Array(actions));
         out.insert(
             key("managed"),
@@ -186,7 +182,7 @@ impl Control {
                     Ok(again) => match poweraction::read_document(&again, &Value::Float(now)) {
                         Ok(found) => found,
                         Err("ValueError" | "TypeError") => Value::Null,
-                        Err(class) => return Err(other(class)),
+                        Err(class) => return Err(class.into()),
                     },
                     Err(_) => Value::Null,
                 },
@@ -292,7 +288,7 @@ impl Control {
             };
             Some(with(&kept, vec![("armed", armed), ("shown", Value::Null)]))
         })?;
-        poweraction::view(&written.unwrap_or(Value::Null)).map_err(other)
+        Ok(poweraction::view(&written.unwrap_or(Value::Null))?)
     }
 
     /// `disarm_power_action(actor)`: turned off, from anywhere; `{"changed": whether there was an arming}`. A file
