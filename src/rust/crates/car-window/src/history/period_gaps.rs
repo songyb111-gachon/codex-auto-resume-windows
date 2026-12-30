@@ -1,4 +1,4 @@
-//! What tests/test_history_range.py held of the C# window's Custom period (ledger LED4, the history_range rows).
+//! What tests/test_history_range.py held of the C# window's Custom period.
 use super::super::tests::record;
 use super::super::{FILTERS, History};
 use super::*;

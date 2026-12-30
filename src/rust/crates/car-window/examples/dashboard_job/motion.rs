@@ -1,4 +1,4 @@
-//! The frames the README's motion pictures are made of, drawn by the whole job and looked at: ledger LED6, the rows of
+//! The frames the README's motion pictures are made of, drawn by the whole job and looked at, as
 //! tests/test_motion_fades.py, _fades_render, _veil_edge, _window and _window_sweep. Nothing is captured.
 use super::*;
 use car_platform::ui::png::Picture;

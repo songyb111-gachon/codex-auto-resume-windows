@@ -1,5 +1,5 @@
-//! What tests/test_gui_decisions.py, test_window_core.py and test_gui_update.py held of the C# window's Repair
-//! (ledger LED4). Nothing is started: the run of the core's setup is stood in for.
+//! What tests/test_gui_decisions.py, test_window_core.py and test_gui_update.py held of the C# window's Repair.
+//! Nothing is started: the run of the core's setup is stood in for.
 use super::{answer::Repair, worker};
 use crate::bootstrap::{End, Output};
 use car_platform::{

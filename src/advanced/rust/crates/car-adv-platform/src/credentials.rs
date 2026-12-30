@@ -1,10 +1,10 @@
-//! `credentials.py` (seat S7.2a): where a capability's secret goes - Windows Credential Manager, and nowhere else.
+//! `credentials.py`: where a capability's secret goes - Windows Credential Manager, and nowhere else.
 //!
 //! A secret never touches advanced.sqlite, a settings file, a log or the journal, and it is never read from Codex's
 //! own credentials (standard B11) - only from an entry this edition wrote, under a name of its own:
 //! `CodexAutoResume/advanced/<capability id>/<name>`. [`Secrets`] checks the capability and the name and builds that
 //! target; a backend (car-platform's `credman`) stores it. The real backend is made only by [`Secrets::windows`], which
-//! the entry points call (S7.3d); every test and probe hands in `credman::Memory`.
+//! the entry points call; every test and probe hands in `credman::Memory`.
 //!
 //! Also here: [`SystemTokens`], the state's `Tokens` (`secrets.token_hex`) over car-platform's random source.
 
@@ -114,7 +114,7 @@ pub struct SystemTokens;
 
 impl Tokens for SystemTokens {
     fn hex(&self, count: usize) -> String {
-        // os.urandom raising ends the reference's call; here a refusal panics, caught at its boundary (D15).
+        // os.urandom raising ends the reference's call; here a refusal panics, caught at its boundary.
         car_platform::random::token_hex(count).expect("the system's random source")
     }
 }

@@ -125,7 +125,7 @@ fn catalog_before_tab_wrapping_own_footer_and_second_update() {
         assert!(sh.tree.pixels(last).bottom() <= sh.tree.pixels(sh.page).y);
     })
 }
-/// tests/test_gui_v0624_dashboard.py (ledger LED4): the late tab takes the pill's room, and the pill stays.
+/// tests/test_gui_v0624_dashboard.py: the late tab takes the pill's room, and the pill stays.
 #[test]
 fn a_tab_shown_later_takes_the_pills_room_and_nothing_is_cut() {
     matrix(true, |l, _, skin| {

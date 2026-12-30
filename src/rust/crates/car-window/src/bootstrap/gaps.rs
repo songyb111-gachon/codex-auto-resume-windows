@@ -1,5 +1,4 @@
-//! What tests/test_compat_bootstrap.py and test_installer.py held of the C# window's runs of the bootstrap
-//! (ledger LED4).
+//! What tests/test_compat_bootstrap.py and test_installer.py held of the C# window's runs of the bootstrap.
 use super::{
     Request,
     tests::{Window, drive},

@@ -1,4 +1,4 @@
-//! What tests/test_gui_decisions.py held of the C# window's decisions about a record (ledger LED4).
+//! What tests/test_gui_decisions.py held of the C# window's decisions about a record.
 use super::{tests::*, *};
 use crate::{
     data::{Read, tests::good},

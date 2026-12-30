@@ -1,4 +1,4 @@
-//! tools/metaseed.rs, the rustc wrapper of the advanced workspace's checked builds (seat reprofix): the same unit gets
+//! tools/metaseed.rs, the rustc wrapper of the advanced workspace's checked builds: the same unit gets
 //! the same `-C metadata` from any checkout folder, different units get different ones, and everything cargo hashes
 //! stably already runs unchanged. The end-to-end proof is tools/check_rebuild.sh with CAR_REBUILD_ADVANCED_ELSEWHERE=1.
 

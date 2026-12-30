@@ -1,4 +1,4 @@
-//! The window routes events, W1 controls own press, focus and activation.
+//! The window routes events, the controls own press, focus and activation.
 use crate::header::{COMMANDS, Shell};
 use car_platform::ui::{
     frame,
@@ -180,7 +180,7 @@ fn tell(s: &mut Shell, id: NodeId, clock: &Clock, input: Input) -> Option<Action
     click.then_some(action)
 }
 
-/// Refuse at once. W1 holds the button faces for the same interval as the cursor.
+/// Refuse at once. The control holds the button faces for the same interval as the cursor.
 #[derive(Default)]
 pub(super) struct BusyHold(Option<std::time::Duration>);
 impl BusyHold {
