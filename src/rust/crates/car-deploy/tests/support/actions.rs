@@ -146,6 +146,8 @@ fn foreign_or_uncertain_sources_follow_the_script_commands_and_words() {
     for case in [
         "late",
         "broken",
+        "collision",
+        "nested",
         "foreign",
         "absent",
         "ours",
@@ -198,6 +200,11 @@ fn foreign_or_uncertain_sources_follow_the_script_commands_and_words() {
             match case {
                 "late" => row(-1, ""),
                 "broken" => row(0, "{}"),
+                "collision" => row(0, r#"{"installed":[],"v":0,"V":1}"#),
+                "nested" => row(
+                    0,
+                    r#"{"installed":[{"name":"other","extra":{"a":1,"A":2}}]}"#,
+                ),
                 "absent" => row(0, r#"{"installed":[]}"#),
                 _ => {
                     row(0, &source);
@@ -206,7 +213,7 @@ fn foreign_or_uncertain_sources_follow_the_script_commands_and_words() {
                     }
                 }
             }
-            if !matches!(case, "late" | "broken" | "busy") {
+            if !matches!(case, "late" | "broken" | "busy" | "collision" | "nested") {
                 row(
                     if case == "marketlate" { -1 } else { 0 },
                     if case == "absent" {

@@ -106,11 +106,14 @@ throw 'cut was not reached'
 "#
     );
     assert!(body.contains(anchor), "{anchor}");
-    Some(body.replacen(
-        anchor,
-        &format!("{anchor}; if ({guard}) {{ [Environment]::Exit(0) }}"),
-        1,
-    ))
+    // The two root files and the kept uninstaller have separate calls
+    // to Save-MigratedFile. Only the call with the matching name exits.
+    let cut = format!("{anchor}; if ({guard}) {{ [Environment]::Exit(0) }}");
+    Some(if name.ends_with(".migrating") {
+        body.replace(anchor, &cut)
+    } else {
+        body.replacen(anchor, &cut, 1)
+    })
 }
 
 pub(super) fn compare(s: &Scratch, earlier: &[String], step: &str) {
@@ -143,6 +146,7 @@ fn compare_cut(s: &Scratch, fresh: bool, earlier: &[String], step: &str) -> bool
         fs::remove_file(other.path(r"mirror\.setup-claim")).unwrap();
     }
     other.put("new.ps1", b"this installer");
+    eprintln!("comparing {step}");
     other.script(&body);
     let actual = snapshot(&s.path("home"));
     let expected = snapshot(&other.path("mirror"));

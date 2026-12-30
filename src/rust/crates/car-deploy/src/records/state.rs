@@ -78,6 +78,18 @@ impl Store<'_> {
             return Ok(None);
         };
         let now = self.state_backups()?;
+        // A pick made before the first database exists can have nothing
+        // to restore. A vanished database or a new backup is different.
+        if pick.without_state()
+            && now == pick.before()
+            && self
+                .home
+                .inspect(Path::new(STATE))
+                .map_err(Fault::Unreadable)?
+                .is_none()
+        {
+            return Ok(None);
+        }
         let current = self.state_header(STATE, false)?;
         let Some(copy) = pick.candidate(version, &now, current.form)? else {
             return Ok(None);

@@ -11,6 +11,9 @@ pub trait Call {
     fn wait(&mut self, limit: Duration) -> Answer<Option<i32>>;
     fn end(&mut self);
     fn streams(&mut self) -> Answer<[Vec<u8>; 2]>;
+    fn output(&mut self, _listing: bool) -> Answer<[Vec<u8>; 2]> {
+        self.streams()
+    }
 }
 pub trait Transport {
     type Running: Call;
@@ -47,7 +50,10 @@ impl Call for Captured {
         let _ = self.child.kill();
     }
     fn streams(&mut self) -> Answer<[Vec<u8>; 2]> {
-        Captured::streams(self, 16 * 1024 * 1024).map_err(unreadable)
+        self.output(true)
+    }
+    fn output(&mut self, listing: bool) -> Answer<[Vec<u8>; 2]> {
+        Captured::output(self, 16 * 1024 * 1024, listing).map_err(unreadable)
     }
 }
 
@@ -101,7 +107,8 @@ impl Cli {
             let _ = call.wait(Duration::from_secs(10));
             return Ok(Reply::Late);
         };
-        let [out, err] = call.streams()?;
+        let [out, err] =
+            call.output(code == 0 && matches!(command, ListPlugins | ListAll | ListMarkets))?;
         Ok(Reply::Exit {
             code,
             out: decode(out),

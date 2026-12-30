@@ -28,7 +28,7 @@ impl RootFile {
     pub fn backup(self) -> String {
         format!("{}.migrating", self.name())
     }
-    fn limit(self) -> u32 {
+    pub(crate) fn limit(self) -> u32 {
         if self == Self::Uninstaller {
             SCRIPT_LIMIT
         } else {

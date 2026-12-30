@@ -23,9 +23,23 @@ const NEW: &[u8] = br#"{"version":"1.2.0"}"#;
 const OLD: &[u8] = br#"{"version":"1.1.0"}"#;
 
 use std::cell::Cell;
-struct Desk(PathBuf, Cell<bool>, Cell<bool>, Cell<Duration>);
+#[path = "limits.rs"]
+mod limits;
+struct Desk(
+    PathBuf,
+    Cell<bool>,
+    Cell<bool>,
+    Cell<Duration>,
+    Cell<usize>,
+    &'static str,
+);
 impl windows::Catalog for Desk {
     fn programs(&self) -> Answer<Vec<Program>> {
+        let n = self.4.get();
+        self.4.set(n + 1);
+        if (self.5 == "stop" && n == 1) || (self.5 == "unknown" && n >= 1) {
+            return Err(Unreadable::Changed);
+        }
         let mut programs = vec![];
         for (pid, member, seen) in [
             (20, WATCHER[0], self.1.replace(false)),
@@ -56,6 +70,9 @@ impl windows::Wait for Desk {
 impl windows::Desktop for Desk {
     type Signal = ();
     fn signal(&self, _: &str) -> Option<()> {
+        if self.5 == "timing" {
+            crate::points::at("signal", "window").unwrap();
+        }
         Some(())
     }
     fn timestamp(&self) -> u64 {
@@ -121,9 +138,12 @@ impl Call for Cli {
 
 #[derive(Default)]
 struct Case {
+    recover: bool,
+    restored: bool,
     claim: Option<ClaimReply>,
     stderr: Vec<String>,
     interactive: bool,
+    problem: &'static str,
     setup: i32,
     doctor: i32,
     running: i32,
@@ -152,6 +172,15 @@ impl Engine for Case {
                 Ok(self.doctor)
             }
             Role::WatcherRunning => Ok(self.running),
+            Role::Convert { schema } => {
+                crate::points::at("convert", &schema.to_string())?;
+                engine_line(out, "downgrade: converted 1 2 3 4 0")?;
+                if self.problem == "duplicate" {
+                    engine_line(out, "downgrade: nothing")?;
+                }
+                Ok(0)
+            }
+            Role::Setup { .. } if self.recover => Ok(self.setup),
             Role::Setup { .. }
             | Role::Stop
             | Role::Enter(_)
@@ -170,6 +199,9 @@ impl Worker for Case {
             return Ok(claim);
         }
         if !home.path().join(OWNER).exists() {
+            // This fake core alone owns the marker in the disposable home.
+            // A killed child may have left its first publication unfinished.
+            home.discard(OWNER).unwrap();
             home.write(OWNER, records::owner::MARK, false).unwrap();
         }
         Ok(ClaimReply::Owned(home.path().display().to_string()))
@@ -214,6 +246,9 @@ impl Output for Transcript {
         match event {
             Event::Boundary(p, c) => self.phases.push((p, c)),
             Event::Line(line) => {
+                if line.text == M::CloseForUpdate.line().text {
+                    crate::points::at("closing step", "window")?;
+                }
                 if self.collect_binding && line.stream == Stream::Error {
                     self.stderr.push(line.text);
                     return Ok(());
@@ -282,6 +317,8 @@ impl Case {
             Cell::new(self.interactive),
             Cell::new(self.interactive),
             Cell::new(Duration::ZERO),
+            Cell::new(0),
+            self.problem,
         );
         let claim = format!(
             "answers: home, core, token\n{}\n{}\n{TOKEN}",
@@ -310,20 +347,34 @@ impl Case {
             stamp: Stamp::parse("20260101121314").unwrap(),
             written: WHEN,
         };
-        let result = guard.forward(
-            input,
-            &mut Services {
-                environment: &desk,
-                search: Search {
-                    installer: 12,
-                    starter: None,
-                    cache: None,
-                },
-                worker: self,
-                transport: &mut cli,
-                out: &mut trace,
+        let recover = self.recover;
+        let mut services = Services {
+            environment: &desk,
+            search: Search {
+                installer: 12,
+                starter: None,
+                cache: None,
             },
-        );
+            worker: self,
+            transport: &mut cli,
+            out: &mut trace,
+        };
+        let result = if recover {
+            match guard.resume(input, &mut services) {
+                Ok(Resolution::Installed(ok)) => Ok(ok),
+                Ok(Resolution::Restored(_)) => {
+                    self.restored = true;
+                    Err(Stop {
+                        code: 1,
+                        recovery: None,
+                        fault: None,
+                    })
+                }
+                Err(stop) => Err(stop),
+            }
+        } else {
+            guard.forward(input, &mut services)
+        };
         self.stderr = trace.stderr;
         self.lines = trace.lines;
         self.phases = trace.phases;

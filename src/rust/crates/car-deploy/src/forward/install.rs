@@ -17,6 +17,7 @@ impl Run<'_> {
         {
             return Err(Unreadable::Changed.into());
         }
+        self.record.progress.evidence = Some(self.snapshot()?);
         self.done(Verified, io.out)?;
         self.record.progress.owed_start = self.intent().running;
         self.record.progress.removing = file(self.home, REMOVING)?;
@@ -55,7 +56,17 @@ impl Run<'_> {
         self.sweep(true)?;
         self.record.progress.stop_requested = watch.stop_needed();
         self.begin(Quiescing, io.out)?;
-        let mut watcher = watch.stop(io.worker, io.out)?;
+        let mut watcher = watch.stop(io.worker, io.out).map_err(|e| {
+            e.settle(
+                self.intent()
+                    .source
+                    .as_ref()
+                    .map_or("", |v| v.version.as_str()),
+                self.intent().skip_startup,
+                io.worker,
+                io.out,
+            )
+        })?;
         #[cfg(test)]
         crate::points::at("stop", "watcher")?;
         let mut closed = Closed::default();
@@ -65,6 +76,7 @@ impl Run<'_> {
                     self.home,
                     io.environment,
                     windows::Purpose::Update,
+                    io.out,
                 )?;
                 lines(io.out, closed.messages.drain(..));
                 #[cfg(test)]
@@ -169,6 +181,9 @@ impl Run<'_> {
     }
 
     fn replace(&mut self, watcher: &mut Handover<'_>, out: &mut dyn Output) -> Result<()> {
+        if let Some(proof) = &mut self.record.progress.evidence {
+            proof.finishing = watcher.finishing();
+        }
         self.begin(MovePlanned, out)?;
         let journal = self
             .intent()
@@ -180,6 +195,7 @@ impl Run<'_> {
             self.store.publish_journal(plan)?;
         }
         self.done(MovePlanned, out)?;
+        self.confirm_snapshot()?;
         self.record.progress.cleanup_due = true;
         self.begin(TreesMoving, out)?;
         // Once replacement starts, only recovery can prove a complete old tree.

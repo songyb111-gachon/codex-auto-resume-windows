@@ -102,6 +102,20 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
         body.push_str(&aside.name());
         body.push('\n');
     }
+    if let Some(e) = &p.evidence {
+        body.push_str(&format!(
+            "proof {} {} {} {} {} {:?} {} {} {}\n",
+            e.trees[0],
+            e.trees[1],
+            e.roots[0],
+            e.roots[1],
+            e.roots[2],
+            e.rollback,
+            e.legacy,
+            e.keep,
+            e.finishing
+        ));
+    }
     let mut body = body.into_bytes();
     body.push(b'\n');
     if let Some(pick) = &p.pick {
@@ -236,7 +250,8 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
         .map(|t| t.phase)
         .find(|v| format!("{v:?}") == phase)
         .ok_or(Fault::Damaged)?;
-    let progress = Progress {
+    let mut progress = Progress {
+        evidence: None,
         phase,
         checkpoint: match f.word()? {
             "Intent" => Checkpoint::Intent,
@@ -283,6 +298,26 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
             .inventory
             .asides
             .push(Aside::parse(f.word()?).ok_or(Fault::Damaged)?);
+    }
+    if let Some(tag) = f.0.next() {
+        if tag != "proof" {
+            return Err(Fault::Damaged);
+        }
+        progress.evidence = Some(Snapshot {
+            trees: [f.value()?, f.value()?],
+            roots: [f.value()?, f.value()?, f.value()?],
+            rollback: match f.word()? {
+                "Forward" => Undo::Forward,
+                "Reversing" => Undo::Reversing,
+                "Registering" => Undo::Registering,
+                "Registered" => Undo::Registered,
+                "Unconfirmed" => Undo::Unconfirmed,
+                _ => return Err(Fault::Damaged),
+            },
+            legacy: f.value()?,
+            keep: f.value()?,
+            finishing: f.value()?,
+        });
     }
     let record = Coordinator { intent, progress };
     if record.bytes()? != bytes {

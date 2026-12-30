@@ -592,6 +592,26 @@ impl<'a, 'h> Bound<'a, 'h> {
 }
 
 impl<'a> Request<'a> {
+    pub(crate) fn resumed(
+        i: &crate::records::phase::Intent,
+        flags: Flags<'a>,
+        progress: bool,
+    ) -> Self {
+        Self {
+            operation: i.operation,
+            entry: Entry::Script,
+            desktop: i.desktop,
+            skip_startup: i.skip_startup,
+            plugin: flags.plugin.unwrap_or("codex-auto-resume"),
+            display: Display {
+                silent: flags.silent,
+                progress,
+            },
+            answers: None,
+            expected: None,
+            warn_accounts: false,
+        }
+    }
     pub fn operation(&self) -> Operation {
         self.operation
     }

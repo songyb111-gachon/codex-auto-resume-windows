@@ -30,7 +30,7 @@ pub struct Installation<'a> {
     pub clock: &'a dyn Wait,
 }
 impl Installation<'_> {
-    pub(super) fn scan(&self) -> Answer<Observation<'_>> {
+    pub(crate) fn scan(&self) -> Answer<Observation<'_>> {
         observe(self.proof, self.catalog, self.search)
     }
 

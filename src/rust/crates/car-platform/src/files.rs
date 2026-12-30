@@ -20,6 +20,7 @@ use crate::paths::wide_file;
 use crate::win::Handle;
 
 mod mapped;
+pub(crate) use mapped::open_identity;
 pub use mapped::{mapped_header, regular_identity};
 
 /// `CreateFileW(name, FILE_READ_ATTRIBUTES, every share, NULL, OPEN_EXISTING, flags, NULL)`: the file, owned (closed
