@@ -2,7 +2,7 @@
 
 With CAR_INTENDED_COLLECT set, intended.py (seat fixa) writes a difference that no intended entry names to the file the
 variable names and lets its case pass - an authoring aid for new entries, said only in a comment to be "never set on
-CI". So run.py, the diffs' one entry point (CI's rustdiff job and every rediff command), refuses to run with it set
+CI". So run.py, the diffs' one entry point (CI's rustdiff job and a person's run), refuses to run with it set
 (exit 2, before anything is imported or built) unless --authoring is given, refuses it on CI whatever is given, and ends
 an authoring run that collected a difference with 1, never 0.
 

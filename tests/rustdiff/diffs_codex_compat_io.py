@@ -189,7 +189,7 @@ def schema_variants(root: Path) -> list[Path]:
     # Review 7 (REVIEW-int5b.md N1): a home whose state holds no conversation and that has no history database yet -
     # every new Codex home before its first conversation. The v0.6.26 final reads its history checks NOT_APPLICABLE
     # (compat/probes.py source_checks), beta.2 UNAVAILABLE; with a conversation both UNAVAILABLE. No other home here
-    # lacks the history file, so `rediff_appserver.py --reference v0.6.26` passed without these two.
+    # lacks the history file, so the other homes pass without these two.
     fresh = home("no threads, no history yet")
     (fresh.root / "thread_history_1.sqlite").unlink(missing_ok=True)
     lost = home("a thread, no history")

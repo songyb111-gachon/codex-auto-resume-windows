@@ -369,7 +369,7 @@ def rest_reason(path: str) -> str:
     if not path.startswith(deal.PROXY_PREFIX):
         return "not in a Rust lane's suite"
     if ledger.page_file(name):
-        return "window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py)"
+        return "window module: drives the C# Advanced page; the proxy leaves it to ledger.py --pages"
     if name in ledger.RUN_WAITS:
         return "not GREEN in the proxy: waits for %s" % ledger.RUN_WAITS[name][0]
     return "not GREEN in the proxy"

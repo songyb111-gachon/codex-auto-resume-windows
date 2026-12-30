@@ -10,7 +10,6 @@ is v0.6.26's world, so every other diff of these families still sees the referen
 force, a FAIL on it, Ask me first and an engine that cannot be told answer the same on both sides (EQUAL cases).
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k advnarrow_b -k Intended
-    python -X utf8 tests/rustdiff/rediff_ntb.py --reference v0.6.26
 """
 from __future__ import annotations
 

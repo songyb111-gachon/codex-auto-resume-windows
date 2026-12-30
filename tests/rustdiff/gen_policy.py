@@ -24,7 +24,7 @@ Three more, from S2.2, under src/rust/crates/car-policy/src/settings/ and src/pl
                             `str.isalnum()` is true of (the status file's version)
 
 `--check` is the one command that says whether the port still matches a tag's vocabulary: rerun it with `--ref` the
-final tag (and tests/rustdiff/rediff_classify.py runs it beside the diffs; the behaviour itself is held by
+final tag (diffs_classify_vocab.py and diffs_settings_plug.py run it too; the behaviour itself is held by
 `tests/rustdiff/run.py -k Settings -k Plug -k Policy`, diffs_settings_*.py).
 """
 from __future__ import annotations

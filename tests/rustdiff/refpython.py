@@ -10,8 +10,7 @@ depth, `ntpath.realpath`, junction handling, Unicode tables. So the reference ru
                                 <path>    a python.exe, a folder holding one, or an embeddable runtime's .zip
                                           (python-3.15.2-embed-amd64.zip, say), also unpacked into a scratch folder
 
-`run.py --reference-python VALUE` sets the variable; the variable is what child processes (rediff_*.py, which start
-run.py) inherit. `interpreter()` is the one place that resolves it.
+`run.py --reference-python VALUE` sets the variable; the variable is what child processes inherit. `interpreter()` is the one place that resolves it.
 
 The zip is scripts/build/make_release.py's: `make_release.PYTHON_ZIP`, checked against `make_release.PYTHON_SHA256`. It is looked
 for, in order, at CODEX_AR_RUNTIME_ZIP, in this checkout's build/cache, and in the build/cache of the repository's other
@@ -53,8 +52,8 @@ except ImportError:  # loaded by path, without tests/ on sys.path
 ROOT =Path(__file__).resolve().parents[2]
 VARIABLE = "CODEX_AR_REFERENCE_PYTHON"
 ZIP_VARIABLE = "CODEX_AR_RUNTIME_ZIP"
-# What `interpreter()` has resolved in this process, and the variable a child process finds it again by (so a run.py
-# that started `rediff_*.py` that started run.py unpacks one runtime, not three).
+# What `interpreter()` has resolved in this process, and the variable a child process finds it again by (so a run
+# that starts another run unpacks one runtime, not two).
 RESOLVED_VARIABLE = "CODEX_AR_REFERENCE_PYTHON_EXE"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DEFAULT = "bundled"
