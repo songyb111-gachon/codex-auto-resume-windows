@@ -45,9 +45,9 @@ standard	car-ui	38	0	113	0	1	13	0	0	1	0	0	0	9	0
 standard	car-watcher	1040	192	151	39	58	83	8	40	34	33	123	0	0	0
 standard	car-window	159	165	139	0	0	0	0	0	0	0	42	12	7	0
 standard	car-words	26	1	10	3	0	0	0	0	0	0	0	0	0	0
-advanced	car-adv	3142	177	251	82	49	662	41	170	68	138	111	80	3	0
+advanced	car-adv	3117	176	250	80	31	541	33	126	64	126	111	80	3	0
 advanced	car-adv-bin	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-advanced	car-adv-codex	758	94	124	30	14	93	10	69	3	8	67	8	5	0
+advanced	car-adv-codex	758	94	123	30	14	81	7	41	3	8	67	8	5	0
 advanced	car-adv-control	1160	167	158	43	0	22	8	38	15	25	76	62	0	0
 advanced	car-adv-courier	248	15	63	3	0	50	7	32	4	40	33	0	0	0
 advanced	car-adv-hook	41	15	13	0	0	0	0	2	0	0	5	0	0	0
@@ -55,5 +55,5 @@ advanced	car-adv-host	0	0	0	0	0	0	0	0	0	0	0	0	0	0
 advanced	car-adv-machine	13	2	2	0	0	5	0	0	1	4	0	0	0	0
 advanced	car-adv-platform	15	0	3	0	0	7	0	2	0	3	0	0	0	0
 advanced	car-adv-policy	338	17	74	0	0	1	0	1	0	0	30	0	0	0
-advanced	car-adv-store	1405	16	84	36	0	1	10	38	34	503	33	47	238	440
+advanced	car-adv-store	1372	16	75	35	0	1	2	26	34	503	32	33	142	355
 advanced	car-adv-window	111	282	103	0	0	0	0	0	0	0	72	2	0	0

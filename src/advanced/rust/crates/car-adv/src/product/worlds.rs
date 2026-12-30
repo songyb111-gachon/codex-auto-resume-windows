@@ -749,9 +749,7 @@ impl crate::report::document::Facts for Facts {
     }
 }
 
-/// `report.flow.Flow(paths)` with every default: gh through the job object, the home's kept mutex, `time.sleep` and
-/// `time.time`, the watcher's report through `compatio.reader_view`, `config.version()`, this Windows, the Codex home
-/// in use, the local clock, Windows' random tokens, and gh never taken from the installation's home or `app\src`.
+/// The report uses the installed defaults, excluding the installation and app source from gh lookup.
 pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow::Config {
     let (viewing, root) = (paths.clone(), project_root.to_string_lossy().into_owned());
     let host_root = root.clone();
@@ -793,6 +791,7 @@ pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow:
         local_clock: Arc::new(car_platform::localclock::Crt),
         tokens: Arc::new(crate::credentials::SystemTokens),
         unsafe_extra: vec![Path::new(&root).join("src").to_string_lossy().into_owned()],
+        #[cfg(feature = "proxy-test")]
         patched: None,
     }
 }

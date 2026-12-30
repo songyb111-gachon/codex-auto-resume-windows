@@ -1187,9 +1187,8 @@ pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finish
     }
 }
 
-/// A request a harness started in place of the process (test seam, seat proxy4a): the advanced proxy hands
-/// window_anchor the test's own `subprocess.Popen` stand-in. Never made in the product, where every request is the
-/// process [`start_request`] starts.
+/// A scripted proxy request.
+#[cfg(feature = "proxy-test")]
 pub trait Communicate: Send {
     /// `process.communicate(timeout=...)`: (exit code, what it printed, its errors); `Err(true)` for TimeoutExpired,
     /// `Err(false)` for any other raise.
@@ -1199,6 +1198,7 @@ pub trait Communicate: Send {
 }
 
 /// `start_request` of a harness's own (test seam): the request for `backend` in `folder`, `plain` as argv_for's.
+#[cfg(feature = "proxy-test")]
 pub type Start = Box<
     dyn Fn(&dyn RequestBackend, &std::path::Path, bool) -> Result<Box<dyn Communicate>, Raised>
         + Send
@@ -1217,9 +1217,8 @@ fn finished(code: i64, printed: &[u8], errors: &[u8]) -> Finished {
     }
 }
 
-/// `finish_request(process, timeout)` of a harness's request: waited for at most `timeout`, killed after it (and
-/// waited KILL_WAIT more, whatever that raises); `None` where `communicate` raised anything else - the waiting thread
-/// ends there, as the reference's does.
+/// Finish a scripted request, allowing one more wait after a timeout.
+#[cfg(feature = "proxy-test")]
 pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finished> {
     match request.communicate(timeout) {
         Ok((code, printed, errors)) => Some(finished(code, &printed, &errors)),
@@ -1251,6 +1250,7 @@ fn exited() -> Finished {
 /// The request a start made: the process, or a harness's.
 enum Process {
     Child(car_platform::spawn::Child),
+    #[cfg(feature = "proxy-test")]
     Asked(Box<dyn Communicate>),
 }
 
@@ -1383,7 +1383,7 @@ struct Inner {
     begin: Begin,
     log: Log,
     local: Local,
-    /// A harness's start in place of the process (test seam, [`Communicate`]); None in the product.
+    #[cfg(feature = "proxy-test")]
     start: Option<Start>,
     memory: std::sync::Mutex<Memory>,
 }
@@ -1431,6 +1431,7 @@ impl WindowAnchor {
                 begin,
                 log,
                 local,
+                #[cfg(feature = "proxy-test")]
                 start: None,
                 memory: std::sync::Mutex::new(Memory {
                     pending: None,
@@ -1446,8 +1447,7 @@ impl WindowAnchor {
         }
     }
 
-    /// The same code, its requests started by `start` (test seam, seat proxy4a: the advanced proxy's asked world);
-    /// a code already shared is left as it is.
+    #[cfg(feature = "proxy-test")]
     pub fn starting_with(mut self, start: Start) -> WindowAnchor {
         if let Some(inner) = std::sync::Arc::get_mut(&mut self.inner) {
             inner.start = Some(start);
@@ -1462,10 +1462,11 @@ impl WindowAnchor {
         folder: &std::path::Path,
         plain: bool,
     ) -> Result<Process, Raised> {
-        match &self.inner.start {
-            Some(start) => start(backend, folder, plain).map(Process::Asked),
-            None => start_request(backend, folder, plain).map(Process::Child),
+        #[cfg(feature = "proxy-test")]
+        if let Some(start) = &self.inner.start {
+            return start(backend, folder, plain).map(Process::Asked);
         }
+        start_request(backend, folder, plain).map(Process::Child)
     }
 
     /// `bind(scoped)` with a harness's own state.
@@ -1477,9 +1478,7 @@ impl WindowAnchor {
         lock(&self.inner.memory)
     }
 
-    /// **Test seam** (seat proxy4a2; the product never calls it): the occasion held between its two reads, as the
-    /// reference's `code._pending` dict (`why`, `occurrence`, `first`, and `tokens` where a verify read set them) - or
-    /// None. What a harness reads where a test reads the reference's private memory.
+    #[cfg(feature = "proxy-test")]
     pub fn pending_seen(&self) -> Option<Value> {
         let pending = self.memory().pending.clone()?;
         let mut map = car_machine::json::Map::new();
@@ -1503,8 +1502,7 @@ impl WindowAnchor {
         }
     }
 
-    /// **Test seam** (seat proxy5h2; the product never calls it): the reference's `code._scoped = None` - a fault of
-    /// the capability's own, its state gone, so its next read raises AttributeError as the reference's does.
+    #[cfg(feature = "proxy-test")]
     pub fn unbind(&self) {
         *lock(&self.inner.bound) = None;
     }
@@ -1517,6 +1515,7 @@ impl WindowAnchor {
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
         // `except Exception: return None` - a panic too (D15).
         car_machine::caught::catch(|| {
+            #[cfg(feature = "proxy-test")]
             if let Some(found) =
                 self.replaced("_stamp", vec![key(option), Value::Int(value.into())])
             {
@@ -1535,21 +1534,17 @@ impl WindowAnchor {
         .flatten()
     }
 
-    /// `WindowAnchor.<method>` as a test replaced it on the reference's class (test seam,
-    /// [`crate::capabilities::replaced`]): None where nothing replaced it, as in the product.
+    #[cfg(feature = "proxy-test")]
     fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Result<Value, Raised>> {
         let on = |bound: Bound| bound.with(|scoped| scoped.on.is_some_and(|on| on()));
-        crate::capabilities::replaced::asked(
-            CAPABILITY,
-            method,
-            args,
-            self.bound().ok().and_then(on),
-        )
+        let on = self.bound().ok().and_then(on);
+        crate::capabilities::replaced::asked(CAPABILITY, method, args, on)
     }
 
     // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too (D15).
     fn unstamp(&self, option: OptionKey) {
         let _ = car_machine::caught::catch(|| {
+            #[cfg(feature = "proxy-test")]
             if self.replaced("_unstamp", vec![key(option)]).is_some() {
                 return;
             }
@@ -1979,6 +1974,7 @@ impl WindowAnchor {
         };
         let answered = car_machine::caught::catch(move || match process {
             Process::Child(child) => finish_request(child, TIMEOUT),
+            #[cfg(feature = "proxy-test")]
             Process::Asked(mut asked) => {
                 finish_asked(asked.as_mut(), TIMEOUT).unwrap_or_else(exited)
             }

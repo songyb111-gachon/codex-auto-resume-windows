@@ -23,9 +23,33 @@ pub(crate) mod agent_host;
 pub mod analytics;
 pub mod arming;
 pub mod ask;
+#[path = "../../tests/proxy/asked.rs"]
+#[cfg(feature = "proxy-test")]
 pub mod asked;
 mod attempts;
+#[path = "../../tests/proxy/builds.rs"]
+#[cfg(any(test, feature = "proxy-test"))]
 pub mod builds;
+#[cfg(not(any(test, feature = "proxy-test")))]
+mod builds {
+    use super::schema;
+
+    pub const fn version() -> i64 {
+        schema::SCHEMA_VERSION
+    }
+
+    pub const fn tables() -> &'static [(&'static str, &'static [&'static str])] {
+        schema::TABLES
+    }
+
+    pub const fn statements(_: &str, built: &'static [&'static str]) -> &'static [&'static str] {
+        built
+    }
+
+    pub const fn statement(_: &str, built: &'static str) -> &'static str {
+        built
+    }
+}
 pub mod calls;
 pub mod chat;
 pub mod choices;
@@ -33,7 +57,29 @@ pub mod cloud;
 mod cloud_schema;
 pub mod continuations;
 pub mod errors;
+#[path = "../../tests/proxy/faults.rs"]
+#[cfg(feature = "proxy-test")]
 pub mod faults;
+#[cfg(not(feature = "proxy-test"))]
+pub mod faults {
+    use std::sync::Arc;
+
+    /// The runtime and control share the same interface in both builds.
+    #[derive(Default)]
+    pub struct Faults {}
+
+    type Read = dyn Fn() -> super::Result<Vec<super::sql::Row>> + Send + Sync;
+
+    impl Faults {
+        pub fn raises(&self, _: &str) -> bool {
+            false
+        }
+
+        pub fn replaced(&self, _: &str) -> Option<Arc<Read>> {
+            None
+        }
+    }
+}
 mod fleet;
 pub mod freshness;
 pub mod journal;
@@ -60,6 +106,8 @@ pub mod session;
 pub mod small;
 pub mod spend;
 pub mod sql;
+#[path = "../../tests/proxy/standin.rs"]
+#[cfg(feature = "proxy-test")]
 pub mod standin;
 mod unlaunched;
 

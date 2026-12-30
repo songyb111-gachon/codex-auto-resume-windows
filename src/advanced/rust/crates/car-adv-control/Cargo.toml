@@ -8,6 +8,9 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+proxy-test = ["car-adv-store/proxy-test"]
+
 [dependencies]
 car-adv-codex = { path = "../car-adv-codex" }
 car-adv-courier = { path = "../car-adv-courier" }
@@ -25,3 +28,6 @@ car-policy = { path = "../../../../rust/crates/car-policy" }
 car-store = { path = "../../../../rust/crates/car-store" }
 car-words = { path = "../../../../rust/crates/car-words" }
 rusqlite = { version = "0.43", features = ["bundled"] }
+
+[dev-dependencies]
+car-adv-store = { path = "../car-adv-store", features = ["proxy-test"] }
