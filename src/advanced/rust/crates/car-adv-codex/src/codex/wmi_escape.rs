@@ -466,12 +466,11 @@ pub trait RoleHands {
     fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
 }
 
-// The helper waited after every returned exit code, including 3 on refusal
-// or a missing reply. Only an exception or timeout ended it immediately.
+// Wait after a returned exit code, including a refusal or missing reply.
 fn returned(answer: Answer) -> bool {
     match answer {
         Answer::Started(_) | Answer::Refused(_) | Answer::NoReply | Answer::Invalid => true,
-        Answer::Timeout | Answer::Failed => false,
+        Answer::Busy | Answer::Timeout | Answer::Failed => false,
     }
 }
 
@@ -645,6 +644,7 @@ mod role_tests {
             (Answer::Refused(3), true),
             (Answer::NoReply, true),
             (Answer::Invalid, true),
+            (Answer::Busy, false),
             (Answer::Failed, false),
             (Answer::Timeout, false),
         ] {

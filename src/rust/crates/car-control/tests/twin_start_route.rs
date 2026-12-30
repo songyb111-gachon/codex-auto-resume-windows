@@ -202,6 +202,41 @@ fn a_named_route_is_carried_out_outside_the_job() {
 }
 
 #[test]
+fn an_occupied_route_and_an_unanswered_start_have_different_log_lines() {
+    for (key, value, expected, outcome) in [
+        (
+            "code",
+            Value::from("WmiBusy"),
+            "not started: an earlier WMI request is still pending",
+            "unasked",
+        ),
+        (
+            "uncertain",
+            Value::from("timeout"),
+            "start uncertain: WMI did not answer (timeout)",
+            "uncertain",
+        ),
+        (
+            "code",
+            Value::from("PowerShellError"),
+            "not started: WMI refused (PowerShellError)",
+            "refused",
+        ),
+    ] {
+        let case = case(
+            "route-outcome",
+            Some(Names::Route(object(&[(key, value)]))),
+            true,
+            job(),
+        );
+        assert_eq!(case.decision(), expected);
+        assert_eq!(car_control::codexstart::outcome_word(expected), outcome);
+        assert_eq!(case.launched(), 0);
+        assert_eq!(case.started.lock().unwrap().len(), 1);
+    }
+}
+
+#[test]
 fn a_route_that_refuses_records_the_code_and_starts_nothing() {
     let case = case(
         "route-refuses",

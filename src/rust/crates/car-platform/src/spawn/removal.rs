@@ -15,7 +15,7 @@ use std::{
     path::PathBuf,
 };
 use windows::Win32::{
-    Foundation::{GENERIC_WRITE, NTSTATUS, UNICODE_STRING},
+    Foundation::{GENERIC_WRITE, UNICODE_STRING},
     Storage::FileSystem::*,
     System::IO::IO_STATUS_BLOCK,
 };
@@ -24,23 +24,6 @@ pub const PREFIX: &str = "CodexAutoResume-Uninstall-";
 const PROGRAM: &str = "CodexAutoResumeSettings.exe";
 const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
 const ACCESS: u32 = DELETE.0 | FILE_READ_ATTRIBUTES.0;
-
-#[link(name = "ntdll", kind = "raw-dylib")]
-unsafe extern "system" {
-    fn NtCreateFile(
-        handle: *mut HANDLE,
-        access: u32,
-        attributes: *const nt::ObjectAttributes,
-        status: *mut IO_STATUS_BLOCK,
-        size: *const i64,
-        flags: u32,
-        share: u32,
-        disposition: u32,
-        options: u32,
-        ea: *const core::ffi::c_void,
-        length: u32,
-    ) -> NTSTATUS;
-}
 
 fn attributes(path: &Path) -> io::Result<File> {
     OpenOptions::new()
@@ -93,7 +76,7 @@ fn fresh(parent: &File, leaf: &str, directory: bool) -> io::Result<File> {
             security_descriptor: security.ptr(),
             security_quality_of_service: std::ptr::null(),
         };
-        let rc = NtCreateFile(
+        let rc = nt::NtCreateFile(
             &mut file,
             access | nt::SYNCHRONIZE | ACCESS,
             &object,
@@ -151,9 +134,17 @@ struct Pair {
 }
 
 impl Pair {
-    fn inherited() -> Option<Self> {
-        let text = std::env::var(PAIR).ok()?;
-        let (image, folder) = text.split_once(' ')?;
+    fn inherited(text: &str) -> Option<(Self, &str, bool)> {
+        let mut fields = text.split_whitespace();
+        let (image, folder, parent) = (fields.next()?, fields.next()?, fields.next()?);
+        let saved = match fields.next()? {
+            "saved" => true,
+            "held" => false,
+            _ => return None,
+        };
+        if fields.next().is_some() {
+            return None;
+        }
         let copy = |s: &str| {
             let value = s.parse::<usize>().ok()?;
             if value == 0 || value > u32::MAX as usize || value % 4 != 0 {
@@ -161,10 +152,14 @@ impl Pair {
             }
             Some(File::from(inheritable_copy(HANDLE(value as *mut _)).ok()?))
         };
-        Some(Self {
-            image: copy(image)?,
-            folder: copy(folder)?,
-        })
+        Some((
+            Self {
+                image: copy(image)?,
+                folder: copy(folder)?,
+            },
+            parent,
+            saved,
+        ))
     }
 
     fn hold(&self) -> io::Result<Child> {
@@ -178,10 +173,10 @@ impl Pair {
         ])
         .with_program_quoted()
         .with_cwd(&system);
-        self.start(plan, false)
+        self.start(plan, None)
     }
 
-    fn start(&self, mut plan: Spawn, forward: bool) -> io::Result<Child> {
+    fn start(&self, mut plan: Spawn, forward: Option<(&str, bool)>) -> io::Result<Child> {
         super::launch_guard(plan.argv()).map_err(io::Error::other)?;
         let copies = [
             inheritable_copy(HANDLE(self.image.as_raw_handle()))?,
@@ -191,10 +186,15 @@ impl Pair {
         let mut env: Vec<_> = std::env::vars_os()
             .filter(|(k, _)| !k.eq_ignore_ascii_case(PAIR))
             .collect();
-        if forward {
+        if let Some((parent, saved)) = forward {
+            let mode = if saved { "saved" } else { "held" };
             env.push((
                 PAIR.into(),
-                format!("{} {}", handles[0].0 as usize, handles[1].0 as usize).into(),
+                format!(
+                    "{} {} {parent} {mode}",
+                    handles[0].0 as usize, handles[1].0 as usize
+                )
+                .into(),
             ));
         }
         plan = plan.with_env(env);
@@ -205,6 +205,14 @@ impl Pair {
                 other => io::Error::other(other),
             })
     }
+}
+
+mod location;
+use location::choose_root;
+
+pub fn temporary_root() -> PathBuf {
+    let root = choose_root(&std::env::temp_dir(), || records().ok());
+    crate::setup::long_path(&root).unwrap_or(root)
 }
 
 fn records() -> io::Result<PathBuf> {
@@ -229,7 +237,7 @@ fn check(condition: bool) -> io::Result<()> {
 impl Roots {
     fn open(temp: &Path, notes: &Path) -> io::Result<Self> {
         let temp = Folder::open(temp)?;
-        let notes = Folder::open(notes)?;
+        let notes = location::local(notes)?;
         let parent = stamp(&attributes(temp.path())?, true)?;
         Ok(Self {
             temp,
@@ -244,8 +252,14 @@ impl Roots {
             &format!("{leaf}.pending"),
             false,
         )?;
-        file.write_all(self.content(leaf, pair)?.as_bytes())?;
-        file.sync_all()
+        let result = self
+            .content(leaf, pair)
+            .and_then(|text| file.write_all(text.as_bytes()))
+            .and_then(|()| file.sync_all());
+        if result.is_err() {
+            let _ = crate::setup::dispose(&file);
+        }
+        result
     }
 
     fn content(&self, leaf: &str, pair: &Pair) -> io::Result<String> {
@@ -336,7 +350,8 @@ impl Roots {
 
 /// The copy stays owned through the foreground grant, including launch failure.
 pub struct Temporary {
-    parent: Folder,
+    parent: Option<Folder>,
+    parent_id: String,
     pair: Pair,
     plan: Spawn,
     leaf: String,
@@ -345,7 +360,8 @@ pub struct Temporary {
 
 impl Temporary {
     pub fn prepare(exe: &Path, home: &Path, temp: &Path) -> io::Result<Self> {
-        let parent = Folder::open(temp)?;
+        let parent = location::local(temp).ok();
+        let parent_id = parent_stamp(temp)?;
         let leaf = format!(
             "{PREFIX}{}",
             crate::random::token_hex(16).map_err(|_| ErrorKind::Other)?
@@ -354,23 +370,27 @@ impl Temporary {
         let image = path.join(PROGRAM);
         let mut source = OpenOptions::new().read(true).custom_flags(OPEN).open(exe)?;
         stamp(&source, false)?;
-        let folder = fresh(&attributes(temp)?, &leaf, true)?;
-        let mut out = fresh(&folder, PROGRAM, false)?;
-        let mut written = || -> io::Result<File> {
-            io::copy(&mut source, &mut out)?;
-            arm(&out)
-        };
-        let image_handle = match written() {
-            Ok(file) => file,
-            Err(e) => {
-                let _ = crate::setup::dispose(&out);
-                return Err(e);
+        let pair = if parent.is_some() {
+            let folder = fresh(&attributes(temp)?, &leaf, true)?;
+            let mut out = fresh(&folder, PROGRAM, false)?;
+            let mut written = || -> io::Result<File> {
+                io::copy(&mut source, &mut out)?;
+                arm(&out)
+            };
+            let image_handle = match written() {
+                Ok(file) => file,
+                Err(e) => {
+                    let _ = crate::setup::dispose(&out);
+                    return Err(e);
+                }
+            };
+            drop(out);
+            Pair {
+                image: image_handle,
+                folder,
             }
-        };
-        drop(out);
-        let pair = Pair {
-            image: image_handle,
-            folder,
+        } else {
+            location::compatible(&path, &mut source)?
         };
         pair.verify(&image)?;
         let plan = Spawn::new([
@@ -383,6 +403,7 @@ impl Temporary {
         .with_cwd(&path);
         Ok(Self {
             parent,
+            parent_id,
             pair,
             plan,
             leaf,
@@ -396,13 +417,32 @@ impl Temporary {
 
     pub fn launch(&self) -> io::Result<u32> {
         check(self.source == std::env::current_exe()?)?;
-        let roots = Roots::open(self.parent.path(), &records()?)?;
-        roots.recover();
-        roots.save(&self.leaf, &self.pair)?;
-        self.pair.verify(Path::new(&self.plan.argv()[0]))?;
-        self.pair
-            .start(self.plan.clone(), true)
-            .map(|child| child.id())
+        self.launch_with(records(), |saved| {
+            self.pair
+                .start(self.plan.clone(), Some((&self.parent_id, saved)))
+                .map(|child| child.id())
+        })
+    }
+
+    fn launch_with(
+        &self,
+        notes: io::Result<PathBuf>,
+        start: impl FnOnce(bool) -> io::Result<u32>,
+    ) -> io::Result<u32> {
+        let image = Path::new(&self.plan.argv()[0]);
+        let saved = self
+            .parent
+            .as_ref()
+            .zip(notes.ok())
+            .is_some_and(|(parent, path)| {
+                let Ok(roots) = Roots::open(parent.path(), &path) else {
+                    return false;
+                };
+                roots.recover();
+                roots.save(&self.leaf, &self.pair).is_ok()
+            });
+        self.pair.verify_transfer(image, &self.parent_id)?;
+        start(saved)
     }
 }
 
@@ -414,139 +454,77 @@ impl Pair {
     }
 }
 
-/// Check the running image, inherited pair and private record before
-/// handing just the two object handles to the short-lived holder.
-pub fn finish(temp: &Path) -> io::Result<()> {
-    finish_in(&Roots::open(temp, &records()?)?)
+fn parent_stamp(path: &Path) -> io::Result<String> {
+    // The original temporary root can be redirected. Only its existing
+    // directory is resolved here. Neither child may be a reparse point.
+    let root = OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)?;
+    stamp(&root, true)
 }
 
-fn finish_in(roots: &Roots) -> io::Result<()> {
-    let image = std::env::current_exe()?;
-    let dir = image.parent().ok_or(ErrorKind::InvalidData)?;
-    let leaf = dir
-        .file_name()
-        .and_then(|s| s.to_str())
-        .ok_or(ErrorKind::InvalidData)?;
-    let pair = Pair::inherited().ok_or(ErrorKind::InvalidData)?;
-    check(
-        stamp(
-            &attributes(dir.parent().ok_or(ErrorKind::InvalidData)?)?,
-            true,
-        )? == roots.parent,
-    )?;
-    pair.verify(&image)?;
-    check(roots.read(leaf)?.1 == roots.content(leaf, &pair)?)?;
-    pair.hold().map(drop)
+impl Pair {
+    fn verify_transfer(&self, image: &Path, parent: &str) -> io::Result<()> {
+        let dir = image.parent().ok_or(ErrorKind::InvalidData)?;
+        let name = dir
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or(ErrorKind::InvalidData)?;
+        check(
+            image.file_name().is_some_and(|leaf| leaf == PROGRAM)
+                && name.strip_prefix(PREFIX).is_some_and(|token| {
+                    token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit())
+                }),
+        )?;
+        check(parent_stamp(dir.parent().ok_or(ErrorKind::InvalidData)?)? == parent)?;
+        self.verify(image)
+    }
+}
+
+/// The copy checks the original handles before showing removal, then
+/// checks again before handoff. It never needs to rediscover the notes
+/// directory, even if that directory supplied the local temporary root.
+pub struct Cleanup {
+    pair: Pair,
+    image: PathBuf,
+    parent: String,
+    saved: bool,
+}
+
+impl Cleanup {
+    pub fn receive() -> io::Result<Self> {
+        let text = std::env::var(PAIR).map_err(|_| ErrorKind::InvalidData)?;
+        Self::checked(std::env::current_exe()?, &text)
+    }
+
+    fn checked(image: PathBuf, text: &str) -> io::Result<Self> {
+        let (pair, parent, saved) = Pair::inherited(text).ok_or(ErrorKind::InvalidData)?;
+        pair.verify_transfer(&image, parent)?;
+        Ok(Self {
+            pair,
+            image,
+            parent: parent.to_owned(),
+            saved,
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        self.image
+            .parent()
+            .and_then(Path::parent)
+            .expect("verified direct copy")
+    }
+
+    pub fn recorded(&self) -> bool {
+        self.saved
+    }
+
+    pub fn finish(&self) -> io::Result<()> {
+        self.pair.verify_transfer(&self.image, &self.parent)?;
+        self.pair.hold().map(drop)
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn interrupted_copy_is_removed_only_by_identity() {
-        let temp = std::env::temp_dir();
-        let notes = temp.join(crate::random::token_hex(16).unwrap());
-        fs::create_dir(&notes).unwrap();
-        let roots = Roots::open(&temp, &notes).unwrap();
-        let leaf = format!("{PREFIX}{}", crate::random::token_hex(16).unwrap());
-        let path = temp.join(&leaf);
-        let image = path.join(PROGRAM);
-        fs::create_dir(&path).unwrap();
-        fs::write(&image, b"old").unwrap();
-        let pair = Pair {
-            image: attributes(&image).unwrap(),
-            folder: attributes(&path).unwrap(),
-        };
-        roots.save(&leaf, &pair).unwrap();
-        drop(pair);
-        let other = temp.join(crate::random::token_hex(16).unwrap());
-        fs::rename(&image, &other).unwrap();
-        fs::write(&image, b"other").unwrap();
-        roots.recover();
-        assert_eq!(fs::read(&image).unwrap(), b"other");
-        fs::remove_file(&image).unwrap();
-        fs::rename(&other, &image).unwrap();
-        let moved = temp.join(crate::random::token_hex(16).unwrap());
-        fs::rename(&path, &moved).unwrap();
-        fs::create_dir(&path).unwrap();
-        fs::rename(moved.join(PROGRAM), &image).unwrap();
-        roots.recover();
-        assert_eq!(fs::read(&image).unwrap(), b"old");
-        fs::rename(&image, moved.join(PROGRAM)).unwrap();
-        fs::remove_dir(&path).unwrap();
-        fs::rename(moved, &path).unwrap();
-        let sibling = path.join("other");
-        fs::write(&sibling, b"other").unwrap();
-        assert!(roots.retry(&leaf).is_err());
-        assert_eq!(fs::read(&image).unwrap(), b"old");
-        fs::remove_file(sibling).unwrap();
-        roots.retry(&leaf).unwrap();
-        assert!(!path.exists());
-        drop(roots);
-        fs::remove_dir(notes).unwrap();
-    }
-
-    #[test]
-    fn a_second_link_disqualifies_the_copy() {
-        let path = std::env::temp_dir().join(crate::random::token_hex(16).unwrap());
-        fs::create_dir(&path).unwrap();
-        let image = path.join(PROGRAM);
-        fs::write(&image, b"original").unwrap();
-        let alias = path.join("alias");
-        fs::hard_link(&image, &alias).unwrap();
-        let read = attributes(&image).unwrap();
-        assert!(stamp(&read, false).is_err());
-        drop(read);
-        fs::remove_file(alias).unwrap();
-        fs::remove_file(image).unwrap();
-        fs::remove_dir(path).unwrap();
-    }
-
-    #[test]
-    fn handoff() {
-        if std::env::var_os(PAIR).is_some() {
-            let image = std::env::current_exe().unwrap();
-            let root = image.parent().unwrap().parent().unwrap();
-            finish_in(&Roots::open(root, root).unwrap()).unwrap();
-            return;
-        }
-        let temp = std::env::temp_dir();
-        let copy = Temporary::prepare(&std::env::current_exe().unwrap(), &temp, &temp).unwrap();
-        let image = PathBuf::from(&copy.plan.argv()[0]);
-        let path = image.parent().unwrap();
-        let plan = Spawn::new([
-            image.to_str().unwrap(),
-            "--exact",
-            "spawn::removal::tests::handoff",
-        ])
-        .with_cwd(path)
-        .with_program_quoted();
-        let roots = Roots::open(&temp, &temp).unwrap();
-        let leaf = copy.leaf.clone();
-        roots.save(&leaf, &copy.pair).unwrap();
-        assert!(roots.retry(&leaf).is_err());
-        let mut child = copy.pair.start(plan, true).unwrap();
-        drop(copy);
-        assert!(
-            child
-                .wait_timeout(Duration::from_secs(60))
-                .unwrap()
-                .unwrap()
-                .success()
-        );
-        let start = Instant::now();
-        while path.exists() && start.elapsed() < Duration::from_secs(12) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        eprintln!(
-            "after exit {:?}, image remains {}, folder remains {}",
-            start.elapsed(),
-            image.exists(),
-            path.exists()
-        );
-        assert!(!path.exists(), "{}", path.display());
-        roots.retry(&leaf).unwrap();
-    }
-}
+mod tests;

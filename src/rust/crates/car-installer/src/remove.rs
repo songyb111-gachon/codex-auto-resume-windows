@@ -84,12 +84,12 @@ fn powershell<const N: usize>(
         .with_env(env))
 }
 /// The kept script's uninstall, for the installation at `home` and no other.
-fn plan(home: &Path, script: &Path, flow: &Flow) -> io::Result<Spawn> {
+fn plan(home: &Path, script: &Path, flow: &Flow, temp: &Path) -> io::Result<Spawn> {
     let args = flow.switches(&[]);
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
     let script = script.to_str().ok_or(io::ErrorKind::InvalidInput)?;
     powershell(
-        &std::env::temp_dir(),
+        temp,
         pwsh::Run::File(script, &words),
         [
             (HOME, home.into()),
@@ -101,8 +101,8 @@ fn plan(home: &Path, script: &Path, flow: &Flow) -> io::Result<Spawn> {
         ],
     )
 }
-fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -> i32 {
-    let plan = match plan(home, script, flow) {
+fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates, temp: &Path) -> i32 {
+    let plan = match plan(home, script, flow, temp) {
         Ok(plan) => plan,
         Err(error) => {
             updates.line(&crate::lines::windows(&error));
@@ -115,6 +115,26 @@ fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates) -
         &plan.with_streams(Stream::Null, Stream::Piped, Stream::Piped),
         &mut out,
     )
+}
+fn cleanup_notice(window: &mut Window, saved: bool) {
+    if !saved {
+        window
+            .log
+            .push_str("A copy of the uninstaller may remain in your temporary folder.\r\n");
+    }
+}
+
+#[test]
+fn the_log_warns_only_when_cleanup_has_no_record() {
+    let folder = crate::contracts::scratch("removal-log");
+    let mut view = observed_window(&folder.path, |_| false);
+    cleanup_notice(&mut view, true);
+    assert_eq!(view.log, "");
+    cleanup_notice(&mut view, false);
+    assert_eq!(
+        view.log,
+        "A copy of the uninstaller may remain in your temporary folder.\r\n"
+    );
 }
 fn window(home: &Path) -> Window {
     observed_window(home, look::shortcut)
@@ -172,7 +192,7 @@ fn start_copy(
     grant(pid);
     Ok(())
 }
-struct Windows;
+struct Windows(Option<removal::Cleanup>);
 impl Acts for Windows {
     fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
         refuse(home, where_)
@@ -184,31 +204,39 @@ impl Acts for Windows {
         car_platform::setup::wait_parent(parent)
     }
     fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>> {
-        let w = window(home);
+        let mut w = window(home);
+        let cleanup = self.0.as_ref().ok_or(io::ErrorKind::InvalidData)?;
+        cleanup_notice(&mut w, cleanup.recorded());
+        let temp = cleanup.root().to_owned();
         let (home, script) = (home.to_owned(), script.to_owned());
         live::present(w, move |flow, updates| {
-            uninstall(&home, &script, &flow, updates)
+            uninstall(&home, &script, &flow, updates, &temp)
         })
         .map(|end| end.code)
         .map_err(|e| io::Error::other(e.to_string()))
     }
-    fn tidy(&mut self, _: &Path, temp: &Path) -> io::Result<()> {
-        removal::finish(temp)
+    fn tidy(&mut self, _: &Path, _: &Path) -> io::Result<()> {
+        self.0.take().ok_or(io::ErrorKind::InvalidData)?.finish()
     }
 }
 
 /// The parsed --uninstall (script) or --uninstall-from (home, parent) entry.
 pub fn run(named: &str, parent: Option<i32>) -> i32 {
-    match std::env::current_exe() {
-        Ok(exe) => entry(
-            &exe,
-            named,
-            parent,
-            &car_platform::setup::temp(),
-            &mut Windows,
-        ),
-        Err(_) => 1,
-    }
+    let Ok(exe) = std::env::current_exe() else {
+        return 1;
+    };
+    let cleanup = if parent.is_some() {
+        let Ok(received) = removal::Cleanup::receive() else {
+            return refused();
+        };
+        Some(received)
+    } else {
+        None
+    };
+    let temp = cleanup
+        .as_ref()
+        .map_or_else(removal::temporary_root, |copy| copy.root().to_owned());
+    entry(&exe, named, parent, &temp, &mut Windows(cleanup))
 }
 fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn Acts) -> i32 {
     let Some(beside) = exe.parent() else { return 1 };
@@ -419,7 +447,7 @@ fn only_the_kept_script_and_the_direct_copy_qualify() {
     assert!(!ours(&nested, &std::env::temp_dir()));
     assert!(!ours(&home.join("uninstall"), home));
     let w = Flow::new(Mode::Uninstall, crate::Facts::default());
-    let plan = plan(home, &file, &w).unwrap();
+    let plan = plan(home, &file, &w, &dir.path).unwrap();
     assert_eq!(
         Path::new(&plan.argv()[0]),
         car_platform::setup::system_directory()

@@ -30,12 +30,14 @@ pub const RUNTIME_RECORD: &str = "runtime.json";
 pub const CONFIRM_SECONDS: f64 = 8.0;
 pub const CONFIRM_POLL_SECONDS: f64 = 0.5;
 pub const HANDOVER_LOOKS: [f64; 2] = [4.0, 4.0];
+const PENDING: &str = "not started: an earlier WMI request is still pending";
 /// `OUTCOMES`: what a start for Codex came to, in the words a plug's route is told, by the decision's opening words.
 pub const OUTCOMES: &[(&str, &str)] = &[
     ("already running", "running"),
     ("started through WMI pid", "started"),
     ("started pid", "started"),
     ("start uncertain", "uncertain"),
+    (PENDING, "unasked"),
     ("not started: recovery is paused", "paused"),
     ("not started: the watcher could not be asked", "unasked"),
     ("not started: an installation is in progress", "installing"),
@@ -478,6 +480,9 @@ impl Control {
             None | Some(Value::Null) => "no pid".to_owned(),
             Some(code) => py_str(code),
         };
+        if code == "WmiBusy" {
+            return Ok(PENDING.to_owned());
+        }
         let _ = OS_ERRORS;
         Ok(format!("not started: WMI refused ({code})"))
     }
