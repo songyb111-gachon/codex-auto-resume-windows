@@ -7,6 +7,7 @@
 
 pub mod account;
 pub mod authfile;
+pub mod cloud_exec;
 pub mod cloud_list;
 mod cloud_screen;
 mod cloud_start;
