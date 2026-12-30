@@ -116,3 +116,23 @@ pub(super) fn prepare(spawn: &Spawn) -> Result<Ends, SpawnError> {
     drop(nul);
     Ok(Ends { theirs, ours })
 }
+
+pub(crate) fn pipe(
+    capacity: u32,
+) -> std::io::Result<(
+    std::os::windows::io::OwnedHandle,
+    std::os::windows::io::OwnedHandle,
+)> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::HANDLE;
+    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
+    // SAFETY: both outputs are valid and each successful handle is owned once.
+    unsafe {
+        windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, capacity)
+            .map_err(|error| os_refusal(&error))?;
+        Ok((
+            OwnedHandle::from_raw_handle(read.0),
+            OwnedHandle::from_raw_handle(write.0),
+        ))
+    }
+}

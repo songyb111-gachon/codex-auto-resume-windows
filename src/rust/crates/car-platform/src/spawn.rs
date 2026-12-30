@@ -80,6 +80,7 @@ pub struct Spawn {
 
 mod capture;
 pub use capture::Captured;
+pub(crate) use capture::pipe;
 mod install;
 pub mod place;
 pub mod removal;
@@ -1091,26 +1092,6 @@ fn stream_inherited(
     let (kept, closed) = if input { (read, write) } else { (write, read) };
     drop(closed);
     inheritable_copy(HANDLE(kept.as_raw_handle()))
-}
-
-pub(crate) fn pipe(
-    capacity: u32,
-) -> std::io::Result<(
-    std::os::windows::io::OwnedHandle,
-    std::os::windows::io::OwnedHandle,
-)> {
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use windows::Win32::Foundation::HANDLE;
-    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
-    // SAFETY: both outputs are valid and each successful handle is owned once.
-    unsafe {
-        windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, capacity)
-            .map_err(|error| os_refusal(&error))?;
-        Ok((
-            OwnedHandle::from_raw_handle(read.0),
-            OwnedHandle::from_raw_handle(write.0),
-        ))
-    }
 }
 
 /// `Popen._filter_handle_list`: no empty slot, no handle twice, and no console pseudo-handle (its low two bits set
