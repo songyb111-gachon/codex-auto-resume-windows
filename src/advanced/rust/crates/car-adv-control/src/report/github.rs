@@ -21,10 +21,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use car_config::winpath;
+use car_machine::chars::{decimal_value, is_space, strip};
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Map, Str, Value};
-use car_machine::chars::{decimal_value, is_space, strip};
-use car_machine::scalar::{scalar_text};
+use car_machine::scalar::scalar_text;
 use car_platform::spawn::{Child, Spawn, SpawnError, Stream, SystemStarter};
 use car_policy::settings::os::Os;
 

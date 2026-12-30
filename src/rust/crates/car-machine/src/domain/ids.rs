@@ -125,7 +125,9 @@ pub fn interruption_id(
     ordinal: &Value,
     home_key: &Value,
 ) -> Py<String> {
-    let moment = Value::from(scalar::float_hex(number_of(completed_at)?));
+    let moment = Value::from(scalar::float_hex(
+        number_of(completed_at).map_err(crate::lax::FaultKind::class)?,
+    ));
     let mut identity = vec![thread_id.clone(), turn_id.clone(), moment, ordinal.clone()];
     if truthy(home_key) {
         let mut longer = vec![Value::from("home"), home_key.clone()];

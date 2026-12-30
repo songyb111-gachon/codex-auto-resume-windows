@@ -53,7 +53,7 @@ impl<'a> Args<'a> {
     }
 
     pub fn float(&self, at: usize) -> Py<f64> {
-        Ok(car_machine::scalar::number_of(self.get(at))?)
+        car_machine::scalar::number_of(self.get(at)).map_err(car_machine::lax::FaultKind::class)
     }
 
     /// A float sent as its bits, 16 hex digits (`struct.pack(">d", x).hex()`): every f64, NaN payloads included.

@@ -259,7 +259,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                 l10n::text(key, locale, given).unwrap_or_default()
             };
             Ok(Value::from(words::age(
-                words::Whole::of(duration_arg(a.get(0))?)?,
+                words::Whole::of(duration_arg(a.get(0))?).map_err(FaultKind::class)?,
                 &say as Say,
             )))
         })(),

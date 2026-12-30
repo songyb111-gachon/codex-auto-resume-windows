@@ -103,7 +103,9 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         }),
         "pytext.float_from_text" => a
             .text(0)
-            .and_then(|each| Ok(scalar::number_from_text(each)?))
+            .and_then(|each| {
+                scalar::number_from_text(each).map_err(car_machine::lax::FaultKind::class)
+            })
             .map(|each| Value::from(scalar::float_hex(each))),
         "hash.sha256" => a
             .bytes(0)

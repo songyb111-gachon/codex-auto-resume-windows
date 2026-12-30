@@ -214,7 +214,9 @@ pub fn jittered(delay: &Value, values: &Value, draw: &Value) -> Py<Value> {
     };
     let base = match delay {
         Value::Bool(on) => f64::from(u8::from(*on)),
-        Value::Int(number) => scalar::whole_as_float(number)?,
+        Value::Int(number) => {
+            scalar::whole_as_float(number).map_err(car_machine::lax::FaultKind::class)?
+        }
         Value::Float(x) => *x,
         _ => return Err("TypeError"),
     };

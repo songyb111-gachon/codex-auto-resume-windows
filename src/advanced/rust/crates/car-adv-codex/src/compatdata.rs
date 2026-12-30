@@ -27,10 +27,10 @@
 
 use std::path::{Path, PathBuf};
 
+use car_machine::chars::{decimal_value, strip};
 use car_machine::compat::decode;
 use car_machine::compat::model::parse_version;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::chars::{decimal_value, strip};
 
 use crate::measured::Table;
 use crate::pytime::timegm;

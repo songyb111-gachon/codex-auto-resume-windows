@@ -5,5 +5,5 @@ pub use crate::scalar::{parse_int, scalar_text as py_str};
 
 /// [`crate::scalar::number_of`], refused with the class word.
 pub fn to_float(value: &crate::json::Value) -> Result<f64, &'static str> {
-    Ok(crate::scalar::number_of(value)?)
+    crate::scalar::number_of(value).map_err(crate::lax::FaultKind::class)
 }

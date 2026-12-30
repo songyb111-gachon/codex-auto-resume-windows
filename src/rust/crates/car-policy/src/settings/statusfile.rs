@@ -146,7 +146,7 @@ pub fn content(
     out.insert(Str::lit("format"), Value::from(FORMAT));
     out.insert(
         Str::lit("written_at"),
-        Value::Float(scalar::number_of(now)?),
+        Value::Float(scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)?),
     );
     out.insert(
         Str::lit("version"),

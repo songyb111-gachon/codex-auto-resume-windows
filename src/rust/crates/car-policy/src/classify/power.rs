@@ -86,7 +86,7 @@ pub fn asleep(before: &Value, after: &Value) -> Py<f64> {
         other => Err(other),
     };
     let read = |reading: &Value, index: usize| -> Py<f64> {
-        Ok(scalar::number_of(&item(reading, index)?)?)
+        scalar::number_of(&item(reading, index)?).map_err(car_machine::lax::FaultKind::class)
     };
     let slept = (|| -> Py<f64> {
         let wall = read(after, 0)? - read(before, 0)?;

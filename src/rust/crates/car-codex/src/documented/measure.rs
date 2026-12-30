@@ -188,7 +188,7 @@ fn compare_lag(reader: Reader, id: &str, after: &After, marker: &str, lag_ms: u6
     let anchored = || {
         let db = suffix.db()?;
         require(db, Need::After(after)).map_err(|_| "anchor")?;
-        Ok::<_, &'static str>(db)
+        Ok(db)
     };
     report.check("later_turns_after", suffix.cost, || {
         let got = reduced(later(anchored()?, id, after.ordinal, marker))?;

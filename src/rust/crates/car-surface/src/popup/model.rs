@@ -320,7 +320,10 @@ pub fn task_item(
         say(
             strings,
             key,
-            &[("time", keep(&countdown(&Value::Float(left))?))],
+            &[(
+                "time",
+                keep(&countdown(&Value::Float(left)).map_err(car_machine::lax::FaultKind::class)?),
+            )],
         )
     };
     let overlays = py::text_set(overlays_of(row)?)?;
@@ -661,7 +664,8 @@ pub fn view_model(
         dash.to_owned()
     } else {
         let left = pyval::minus(py::min_of(&due)?, now)?;
-        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 }))?
+        countdown(&Value::Float(if left > 0.0 { left } else { 0.0 }))
+            .map_err(car_machine::lax::FaultKind::class)?
     };
     let counts = Value::Array(vec![
         Value::Array(vec![
@@ -700,7 +704,8 @@ pub fn view_model(
             .map(|tm| (tm.year, tm.mon, tm.mday, tm.hour, tm.min))
             .unwrap_or((1970, 1, 1, 0, 0))
     };
-    let usage_note = usage_line(&reading, &say_line, now, &local, &keep)?;
+    let usage_note = usage_line(&reading, &say_line, now, &local, &keep)
+        .map_err(car_machine::lax::FaultKind::class)?;
     let mut vm = Default::default();
     put(&mut vm, "title", say(strings, "tray.title", &[]).into());
     put(&mut vm, "state", Value::from(state));

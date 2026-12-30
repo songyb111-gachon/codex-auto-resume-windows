@@ -67,7 +67,9 @@ fn local(clock: &dyn LocalClock, day: (i64, i64, i64), minute: i64) -> Py<f64> {
 /// `float(now)` of a number Python's `time` functions take.
 fn seconds(now: &Value) -> Py<f64> {
     match now {
-        Value::Bool(_) | Value::Int(_) | Value::Float(_) => Ok(scalar::number_of(now)?),
+        Value::Bool(_) | Value::Int(_) | Value::Float(_) => {
+            scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)
+        }
         _ => Err("TypeError"),
     }
 }
@@ -138,7 +140,9 @@ pub fn postpone_time(now: &Value, preset: &Value, clock: &dyn LocalClock) -> Py<
     pyval::hashable(preset)?;
     let word = pyval::text(preset);
     if let Some((_, ahead)) = AHEAD.iter().find(|(each, _)| Some(*each) == word) {
-        return Ok(Some(scalar::number_of(now)? + *ahead as f64));
+        return Ok(Some(
+            scalar::number_of(now).map_err(car_machine::lax::FaultKind::class)? + *ahead as f64,
+        ));
     }
     if word == Some("tomorrow_morning") {
         // `localtime(now)`: None is the time now, as `time.localtime(None)` reads it.

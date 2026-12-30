@@ -159,7 +159,10 @@ fn report(paths: &Paths, extra: &Value) -> Py<Value> {
         ("fields", fields(paths)),
         ("owns_state", Value::Bool(paths.owns(&paths.state_dir))),
         ("owns_logs", Value::Bool(paths.owns(&paths.logs_dir))),
-        ("owns_home", Value::Bool(paths.owns_home()?)),
+        (
+            "owns_home",
+            Value::Bool(paths.owns_home().map_err(FaultKind::class)?),
+        ),
         ("state_files", strings(&paths.owned_state_files())),
         ("advanced_files", strings(&paths.owned_advanced_files())),
         ("account_files", strings(&paths.owned_account_files())),
@@ -327,7 +330,9 @@ fn write_log(a: &Args) -> Py<Value> {
             Some(Value::Str(tag)) if tag.as_str() == Some("info") => {
                 log.info(&scalar_text(&parts[1]), &fixed);
             }
-            _ => log.log(&parts[0], &parts[1], &parts[2], &fixed)?,
+            _ => log
+                .log(&parts[0], &parts[1], &parts[2], &fixed)
+                .map_err(FaultKind::class)?,
         }
         at += step;
     }

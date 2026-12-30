@@ -6,7 +6,10 @@ use super::*;
 /// `title(report, login)`.
 pub fn title(report: &Value, login: &str) -> String {
     let version = match report {
-        Value::Object(map) => map.get("codex_version").map(scalar_text).unwrap_or_default(),
+        Value::Object(map) => map
+            .get("codex_version")
+            .map(scalar_text)
+            .unwrap_or_default(),
         _ => String::new(),
     };
     format!("Compatibility report: {version} ({login})")
@@ -139,7 +142,10 @@ pub fn publish_told(
     ready.written.push(writes[1].clone());
     before(&ready.written)?;
     let version = match report {
-        Value::Object(map) => map.get("codex_version").map(scalar_text).unwrap_or_default(),
+        Value::Object(map) => map
+            .get("codex_version")
+            .map(scalar_text)
+            .unwrap_or_default(),
         _ => String::new(),
     };
     let mut upload = Map::new();
@@ -163,9 +169,10 @@ pub fn publish_told(
     before(&ready.written)?;
     let tool_version = match report {
         Value::Object(map) => match map.get("reporter") {
-            Some(Value::Object(reporter)) => {
-                reporter.get("tool_version").map(scalar_text).unwrap_or_default()
-            }
+            Some(Value::Object(reporter)) => reporter
+                .get("tool_version")
+                .map(scalar_text)
+                .unwrap_or_default(),
             _ => String::new(),
         },
         _ => String::new(),

@@ -45,7 +45,7 @@ pub fn self_check(value: &Value, started_at: &Value) -> Py<Value> {
     let Some(written) = note.get("started_at").filter(numeric) else {
         return Ok(Value::Null);
     };
-    let started = number_of(started_at)?;
+    let started = number_of(started_at).map_err(car_machine::lax::FaultKind::class)?;
     if !pyval::eq(written, &Value::Float(started)) {
         return Ok(Value::Null);
     }
