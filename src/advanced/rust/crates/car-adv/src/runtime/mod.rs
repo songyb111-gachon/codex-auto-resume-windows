@@ -11,6 +11,7 @@
 pub(crate) mod agent_host;
 pub mod ask;
 pub mod claim;
+pub mod fault;
 pub mod faults;
 pub mod lists;
 pub mod measurement;
@@ -36,7 +37,7 @@ use crate::arming::{Arming, CoreView, Lent, Memo, Read, States};
 use crate::capabilities::{Binding, Code, Maker, Raised, Said};
 use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
-use crate::seam::{Edges, Unavailable};
+use crate::seam::{Edges, StateFault, Unavailable};
 use crate::state::scoped::Scoped;
 use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, Error as StateError};
@@ -45,6 +46,8 @@ use crate::vocabulary::{ArmingState, CapabilityKind, JournalCode, OffReason};
 use car_adv_machine::raised::RuntimeResult;
 
 mod values;
+pub(crate) use fault::caught;
+pub use fault::{HookFault, HookResult, Py, Raise};
 pub use values::*;
 
 /// `REFRESH_SECONDS`: how long what every capability stands at is taken as read, between ticks.
@@ -93,22 +96,6 @@ pub fn own_record_point(point: Point) -> bool {
         point,
         Point::Text | Point::Sender | Point::Delivery | Point::Unloaded
     )
-}
-
-/// A Python exception that escapes a runtime method (and so the plug's hook, which `Guarded` counts as failed).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Raise(pub &'static str);
-
-/// What a runtime method returns where the reference could raise.
-pub type Py<T> = Result<T, Raise>;
-
-/// `except StateError:` - a refusal of the state is caught (None); any other exception goes on.
-pub(crate) fn caught<T>(result: Result<T, StateError>) -> Py<Option<T>> {
-    match result {
-        Ok(found) => Ok(Some(found)),
-        Err(StateError::Python(class, _)) => Err(Raise(class)),
-        Err(_) => Ok(None),
-    }
 }
 
 use car_adv_machine::Gil;
@@ -382,10 +369,7 @@ impl Runtime {
 
     /// `states(fresh=False, live=())`: what every capability stands at, read again past REFRESH_SECONDS.
     pub fn states(&self, fresh: bool, live: &[&str]) -> States {
-        if let Some(now) = self.refresh_at(fresh) {
-            self.cache(now, self.arming().read(None, None, live));
-        }
-        self.states.borrow().clone()
+        StateFault::finish(self.try_states(fresh, live))
     }
 
     pub fn try_states(&self, fresh: bool, live: &[&str]) -> RuntimeResult<States> {
@@ -514,26 +498,26 @@ impl Runtime {
 
     /// `_tripped(definition, record=None)`: a hook raised - off from here on, or, kept on (K8), passed over for
     /// `record` alone; a point with no record skips only the call it raised in.
-    pub(crate) fn tripped(
+    pub(crate) fn try_tripped(
         &self,
         definition: &CapabilityDef,
         record: Option<&Value>,
         raised: &Raised,
-    ) {
+    ) -> RuntimeResult<()> {
         if let Some(log) = &self.log {
             log(&raised.log_line(&definition.id));
         }
         let turned = self
             .arming()
-            .trip(&definition.id, OffReason::HookException)
+            .try_trip(&definition.id, OffReason::HookException)?
             .unwrap_or(false);
-        if turned || !self.arming().kept(&definition.id) {
+        if turned || !self.arming().try_kept(&definition.id)? {
             let mut states = self.states.borrow_mut();
             match states.0.iter_mut().find(|(id, _)| id == &definition.id) {
                 Some(held) => held.1 = ArmingState::Off,
                 None => states.0.push((definition.id.clone(), ArmingState::Off)),
             }
-            return;
+            return Ok(());
         }
         if let Some(key @ Value::Str(_)) = record.map(|record| field(record, "interruption_id")) {
             let mut skipped = self.skipped.borrow_mut();
@@ -542,6 +526,17 @@ impl Runtime {
             }
             skipped.insert((definition.id.clone(), key_value(key)));
         }
+        Ok(())
+    }
+
+    /// The same for a decision point or the claim, whose call it ends as a panic.
+    pub(crate) fn tripped(
+        &self,
+        definition: &CapabilityDef,
+        record: Option<&Value>,
+        raised: &Raised,
+    ) {
+        StateFault::finish(self.try_tripped(definition, record, raised));
     }
 
     /// Whether `(capability, record)` is passed over (K8).

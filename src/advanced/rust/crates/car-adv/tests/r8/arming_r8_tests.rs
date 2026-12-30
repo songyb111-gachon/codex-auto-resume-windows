@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[path = "arming_reads.rs"]
 mod reads;
 #[path = "arming_tried.rs"]
-mod tried;
+pub(super) mod tried;
 
 struct Script<'a> {
     target: &'a str,
