@@ -31,7 +31,7 @@ pub fn start(test: &str, maker: Box<dyn EngineMaker>) -> Option<Start> {
             .env("CAR_NO_REAL_ENGINE", "1")
             .env("CAR_NO_POWER_ACTION", "1")
             // "The system's language" is this one on every PC.
-            .env("", "ja")
+            .env("CODEX_AUTO_RESUME_LANG", "ja")
             .env(
                 "CODEX_AUTO_RESUME_CODEX_EXE",
                 root.join("missing/codex.exe"),
