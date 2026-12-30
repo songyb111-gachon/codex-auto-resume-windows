@@ -603,7 +603,22 @@ pub fn installed_only() -> Vec<CapabilityDef> {
 
 /// `offered(measured)`: the waiting capabilities `measured` lets out: those whose measurements all passed (on whichever Codex).
 pub fn offered(measured: &Table) -> Vec<CapabilityDef> {
-    waiting()
+    passing(waiting(), measured)
+}
+
+/// The reference registry keeps the historical waiting list. The product
+/// also requires a measured return before it can offer Cloud recovery.
+pub fn product_waiting() -> Vec<(CapabilityDef, Vec<Measurement>)> {
+    let mut entries = waiting();
+    entries.push((crate::cloud::definition(), vec![Measurement::Mcloud]));
+    entries
+}
+
+fn passing(
+    entries: Vec<(CapabilityDef, Vec<Measurement>)>,
+    measured: &Table,
+) -> Vec<CapabilityDef> {
+    entries
         .into_iter()
         .filter(|(_definition, needs)| {
             needs.iter().all(|measurement| {
@@ -644,8 +659,7 @@ pub fn shipped(installed: bool) -> Result<Registry, RegistryError> {
 /// arming row of this installation takes it, so the revision a person says yes to is the one every reader holds it to.
 pub fn product(installed: bool) -> Result<Registry, RegistryError> {
     let mut all = revised(definitions());
-    all.extend(offered(&measured::table()));
-    all.push(crate::cloud::definition());
+    all.extend(passing(product_waiting(), &measured::table()));
     all.extend(on_an_installation(installed));
     Registry::new(all)
 }

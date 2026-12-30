@@ -89,13 +89,7 @@ fn reset_credits_statement_is_revision_two_in_the_products_registry_only() {
                 );
             }
         }
-        // The Cloud switch is product-only. Every reference revision above stays pinned.
-        assert_eq!(
-            product.get("cloud_continue").map(|def| def.revision),
-            Some(1)
-        );
-        assert!(shipped.get("cloud_continue").is_none());
-        assert_eq!(product.len(), shipped.len() + 1);
+        assert_eq!(product.ids(), shipped.ids());
     }
     let tag = registry::definitions()
         .into_iter()

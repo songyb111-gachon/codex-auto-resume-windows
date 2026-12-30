@@ -4,7 +4,7 @@ use car_machine::hash::{hex, sha256};
 use car_policy::plug::Point;
 
 use crate::registry::{CORE_DAILY_CAP, CapabilityDef, Ceilings, GLOBAL_HOURLY, owned};
-use crate::vocabulary::CapabilityKind;
+use crate::vocabulary::{CapabilityKind, Measurement};
 
 pub const ID: &str = "cloud_continue";
 pub const REVISION: i64 = 1;
@@ -40,7 +40,7 @@ pub fn definition() -> CapabilityDef {
             "outcome_unverified",
             "given_up",
         ]),
-        measurements: vec![],
+        measurements: vec![Measurement::Mcloud],
         options: vec![],
         rules_editor: false,
         samples: false,

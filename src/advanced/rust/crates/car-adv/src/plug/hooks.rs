@@ -190,6 +190,13 @@ impl Plug for AdvancedPlug {
         Ok(self.runtime().enter(|runtime| runtime.wants(point)))
     }
 
+    fn before_handover(&self) -> Result<(), HookFailed> {
+        self.runtime()
+            .enter(|runtime| runtime.state.recover_cloud(runtime.now() as i64))
+            .map(|_| ())
+            .map_err(|_| HookFailed)
+    }
+
     fn edition_changed(&self, _previous: Edition) -> Result<(), HookFailed> {
         // Entering from the standard edition turns every capability off; where no advanced state was ever written,
         // nothing can be on, and nothing is written now.

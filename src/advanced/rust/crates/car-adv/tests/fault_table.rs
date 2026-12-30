@@ -674,3 +674,69 @@ fn only_the_paid_record_can_report_a_move() {
         }
     }
 }
+
+#[test]
+fn a_committed_cloud_claim_is_settled_before_outgoing_inventory() {
+    use car_adv_policy::cloud::{ID, Scope};
+    use car_adv_store::state::cloud::{Admission, Occurrence, Stage};
+    use car_watcher::handover::{Reader, prepare};
+
+    let (home, plug) = fixture("handover");
+    let paths = plug.paths.clone();
+    let scope = Scope::new("viewer", "workspace").unwrap();
+    let item = Occurrence {
+        scope: &scope,
+        thread: "11111111-1111-4111-8111-111111111111",
+        turn: "cut",
+        failed_at: 30,
+        blocked_at: 20,
+        reset_at: Some(50),
+    };
+    let state = AdvancedState::new(
+        paths.clone(),
+        Arc::new(registry::Registry::new(vec![car_adv_policy::cloud::definition()]).unwrap()),
+        Box::new(|| NOW),
+        Arc::new(Counter(Mutex::new(0))),
+    );
+    state.writing(|db| {
+        db.execute("INSERT INTO arming(capability,state,since,actor,statement_revision) VALUES (?,'armed',1,'dashboard',1)",[ID])?;
+        Ok(())
+    }).unwrap();
+    assert_eq!(
+        state.observe_cloud(&item, 35).unwrap(),
+        Admission::Added(item.id().unwrap())
+    );
+    state
+        .writing(|db| {
+            db.execute(
+                "UPDATE records SET state='in_flight',claims=1,claimed_at=70 WHERE capability=?",
+                [ID],
+            )?;
+            db.execute(
+                "UPDATE sqliteCloud_recoveries SET stage='claimed',claimed_at=70",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    state.close();
+    let root = home.0.to_str().unwrap();
+    let plug = Arc::new(Guarded::new(Box::new(plug)));
+    let check = || {
+        prepare(
+            paths.clone(),
+            root,
+            root,
+            None,
+            plug.clone(),
+            Arc::new(car_control::host::SystemHost::new(root)),
+            Reader::Older,
+        )
+    };
+    assert!(check());
+    let rows = state.cloud_rows(&scope).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].state, Stage::SubmissionUnknown);
+    assert!(check());
+    assert_eq!(state.cloud_rows(&scope).unwrap(), rows);
+}

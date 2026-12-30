@@ -149,7 +149,7 @@ impl AdvancedState {
     }
 
     /// `_checked()`: the refusals `_directory` makes, and nothing it writes.
-    fn checked(&self) -> Result<()> {
+    pub(super) fn checked(&self) -> Result<()> {
         let directory = self.directory_text();
         if is_link(&directory) || !self.paths.confined(&directory) {
             return Err(Error::state(

@@ -64,9 +64,42 @@ impl Edges for Offline {
 }
 
 #[test]
-fn forged_send_again_even_with_both_confirmations() {
+fn hidden_cloud_refuses_arming() {
     let home = super::Home::new("policy");
     let state = home.open();
+    let catalogs = Catalogs::new(&home.0, Box::new(|| "en".into()));
+    let memo = Memo::default();
+    let lent = Lent {
+        view: None,
+        live: None,
+        policy: &|| Ok(policy::none()),
+        clock: &|| super::AT as f64,
+        measured: None,
+    };
+    let arming = Arming::over(&state, &Offline, &state.registry, &catalogs, lent, &memo);
+    let arm = car_adv_policy::seam::ArmRequest {
+        capability: Value::lit("cloud_continue"),
+        state: Value::lit("armed"),
+        revision: 1.into(),
+        generation: 0.into(),
+        acknowledged_version: Value::Null,
+        warnings: Value::Array(vec![]),
+        also: Value::Null,
+        keep_on: true.into(),
+        actor: Value::lit("dashboard"),
+    };
+    assert_eq!(
+        arming.arm(&arm).unwrap(),
+        from_str(r#"{"done":false,"refusal":"unknown_capability","warnings":[],"generation":0}"#)
+            .unwrap()
+    );
+    assert!(!state.exists());
+}
+
+#[test]
+fn forged_send_again_even_with_both_confirmations() {
+    let home = super::Home::new("send-again");
+    let state = home.offered();
     let catalogs = Catalogs::new(&home.0, Box::new(|| "en".into()));
     let memo = Memo::default();
     let lent = Lent {
