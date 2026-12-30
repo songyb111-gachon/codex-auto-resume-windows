@@ -239,11 +239,7 @@ fn a_released_installers_journal_never_blocks_an_installation() {
                 case.lines
             );
             assert!(!mapped(&s, "home", JOURNAL).exists(), "{what}");
-            assert_eq!(
-                fs::read(s.path(r"home\config\advanced\advanced.sqlite")).unwrap(),
-                b"history",
-                "{what}"
-            );
+            assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history", "{what}");
             if case.restored && !python {
                 super::recover::consistent(&s, false, true);
             }

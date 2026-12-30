@@ -9,6 +9,10 @@ fn mapped(s: &Scratch, root: &str, member: &str) -> PathBuf {
     s.path(root).join(member)
 }
 
+fn settings_db(s: &Scratch) -> PathBuf {
+    mapped(s, "home", records::backup::SETTINGS).join("advanced.sqlite")
+}
+
 fn extras(s: &Scratch) {
     s.put(
         "payload\\app\\more\\\u{d55c}\u{ae00} \u{e9}.txt",

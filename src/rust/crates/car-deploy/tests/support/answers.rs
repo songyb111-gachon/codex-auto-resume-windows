@@ -448,10 +448,7 @@ fn a_moved_or_picked_home_is_installed_from_every_interruption() {
                     assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
                     assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
                     assert!(s.path(r"home\accounts\scratch").exists(), "{what}");
-                    assert_eq!(
-                        fs::read(s.path(r"home\config\advanced\advanced.sqlite")).unwrap(),
-                        b"history"
-                    );
+                    assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history");
                     restored = 9;
                     break;
                 }

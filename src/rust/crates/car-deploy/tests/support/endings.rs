@@ -246,10 +246,7 @@ fn a_copy_that_cannot_be_removed_never_fails_a_finished_update() {
             assert_eq!(said(&case, M::Repaired), 1, "{:?}", case.lines);
             assert!(!path.exists(), "{name} {recover}");
         }
-        assert_eq!(
-            fs::read(s.path(r"home\config\advanced\advanced.sqlite")).unwrap(),
-            b"history"
-        );
+        assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history");
     }
 }
 

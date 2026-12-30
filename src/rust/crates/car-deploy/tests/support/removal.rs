@@ -41,10 +41,11 @@ fn everything_takes_the_folders_set_aside() {
         tmp.put(&format!(r"{dir}\deep\advanced.sqlite"), "words");
     }
     // One digit short, another word, another case, a file and a link of our name.
+    let history = format!(r"{}\advanced.sqlite", crate::records::backup::SETTINGS);
     let others = [
         r"config\advanced.rust-2026010112131\mine",
         r"config\advanced.migrating-mine\mine",
-        r"config\advanced\advanced.sqlite",
+        &history,
         r"config\advanced.rust-20260101121315",
         r".accounts-0123\mine",
         r"accounts\saved.dat",
