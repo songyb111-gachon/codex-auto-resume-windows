@@ -1060,6 +1060,7 @@
   "pending.col_status": "État",
   "pending.due": "maintenant",
   "pending.empty": "Rien en attente",
+  "pending.retry_message": "Dernière vérification avant envoi inachevée. Nouvel essai à {time}.",
   "pending.tokens": "{n} jetons utilisés",
   "pending.unavailable": "Lecture impossible pour le moment",
   "pick.advanced_since": "L'édition Avancée commence avec {version}.",

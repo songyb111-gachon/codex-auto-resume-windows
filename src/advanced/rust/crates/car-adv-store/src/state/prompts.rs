@@ -124,6 +124,10 @@ impl Default for When {
 pub(super) const SELECT: &str = "SELECT p.*, c.state AS record_state, c.queue_id AS queue_id, c.withdraw AS withdraw, \
     c.created_at AS waiting_since FROM prompts p LEFT JOIN records c ON c.record_id = p.record_id";
 
+pub fn retry_at(row: &Row) -> Option<f64> {
+    super::freshness::number_of(sql::get(row, "retry_at")).filter(|t| t.is_finite() && *t > 0.)
+}
+
 fn pending_words() -> Vec<Value> {
     sql::words(PENDING)
 }
@@ -329,14 +333,10 @@ impl AdvancedState {
                 } else {
                     format!(" WHERE {}", clauses.join(" AND "))
                 };
-                sql::all(
-                    connection,
-                    &format!("{SELECT}{filter} ORDER BY p.thread_id, p.position"),
-                    &values,
-                )
+                sql::all(connection, &super::returns::listing(&filter), &values)
             }
         })?;
-        Ok(rows.into_iter().map(prompt_row).collect())
+        Ok(rows.into_iter().map(super::returns::listed).collect())
     }
 
     /// `prompt(prompt_id)`.

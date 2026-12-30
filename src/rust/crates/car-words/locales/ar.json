@@ -1060,6 +1060,7 @@
   "pending.col_status": "الحالة",
   "pending.due": "مستحق الآن",
   "pending.empty": "لا شيء ينتظر",
+  "pending.retry_message": "لم يكتمل الفحص الأخير قبل الإرسال. المحاولة التالية في {time}.",
   "pending.tokens": "الرموز المستهلكة: {n}",
   "pending.unavailable": "تتعذّر قراءة هذا الآن",
   "pick.advanced_since": "يبدأ الإصدار المتقدم من {version}.",

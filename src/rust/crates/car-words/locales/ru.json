@@ -1060,6 +1060,7 @@
   "pending.col_status": "Статус",
   "pending.due": "сейчас",
   "pending.empty": "Ничего не ожидает",
+  "pending.retry_message": "Проверка перед отправкой не завершена. Повтор в {time}.",
   "pending.tokens": "Токенов: {n}",
   "pending.unavailable": "Сейчас это не удаётся прочитать",
   "pick.advanced_since": "Расширенная редакция начинается с версии {version}.",

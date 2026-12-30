@@ -1060,6 +1060,7 @@
   "pending.col_status": "狀態",
   "pending.due": "現在",
   "pending.empty": "沒有等待中的項目",
+  "pending.retry_message": "傳送前的最後檢查未能完成。將於 {time} 重試。",
   "pending.tokens": "已使用 {n} 個 Token",
   "pending.unavailable": "目前無法讀取",
   "pick.advanced_since": "進階版從 {version} 開始提供。",

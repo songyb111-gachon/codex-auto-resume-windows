@@ -1046,6 +1046,7 @@
   "pending.col_status": "وضعیت",
   "pending.due": "موعد رسیده",
   "pending.empty": "چیزی در انتظار نیست",
+  "pending.retry_message": "بررسی نهایی پیش از ارسال کامل نشد. تلاش بعدی در {time}.",
   "pending.tokens": "{n} توکن مصرف شده",
   "pending.unavailable": "اکنون خواندن این اطلاعات ممکن نیست",
   "pick.advanced_since": "ویرایش پیشرفته از نسخهٔ {version} آغاز می‌شود.",

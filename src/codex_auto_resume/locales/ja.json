@@ -1060,6 +1060,7 @@
   "pending.col_status": "状態",
   "pending.due": "今すぐ",
   "pending.empty": "待機中のものはありません",
+  "pending.retry_message": "送信直前の確認が完了しませんでした。{time} に再試行します。",
   "pending.tokens": "{n} トークン使用",
   "pending.unavailable": "現在これを読み取れません",
   "pick.advanced_since": "アドバンスト版は {version} から始まります。",

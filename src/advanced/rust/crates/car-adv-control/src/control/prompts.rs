@@ -92,12 +92,19 @@ pub fn counts(runtime: &dyn Context) -> Map {
     };
     if !rows.is_empty() {
         found.insert(Str::new("prompts"), int(rows.len() as i64));
+        let due = rows.iter().filter(|row| due_message(row)).count();
+        if due > 0 {
+            found.insert("due_prompts".into(), int(due as i64));
+        }
         // Pending refreshes on a changed badge. Keep the text and paths out of it.
         let mut hash = std::collections::hash_map::DefaultHasher::new();
         use std::hash::{Hash, Hasher};
         for row in &rows {
             for field in SHOWN.iter().copied().chain(["record_state", "withdraw"]) {
                 format!("{:?}", input(row, field)).hash(&mut hash);
+            }
+            if let Some(at) = crate::state::prompts::retry_at(row) {
+                at.to_bits().hash(&mut hash);
             }
         }
         found.insert(
@@ -158,7 +165,7 @@ pub fn view(runtime: &dyn Context) -> Value {
         {
             continue;
         }
-        let mut item = shown(row, SHOWN);
+        let mut item = prompt_fields(row);
         item.insert(Str::new("words"), get(row, "words"));
         let in_flight = is(&get(row, "record_state"), "in_flight");
         let sent = !matches!(get(row, "sent_at"), Value::Null);
@@ -580,4 +587,51 @@ pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             ("skipped", get(&cleared, "skipped")),
         ],
     ))
+}
+
+fn prompt_fields(row: &Row) -> Row {
+    let mut fields = shown(row, SHOWN);
+    if let Some(at) = crate::state::prompts::retry_at(row) {
+        fields.insert("retry_at".into(), crate::state::sql::float(at));
+    }
+    fields
+}
+
+#[test]
+fn due_message_older_reader_keeps_every_known_field() {
+    let mut row = Row::from_iter([
+        ("state".into(), text("ready")),
+        ("prompt_id".into(), int(7)),
+    ]);
+    let legacy = prompt_fields(&row);
+    assert!(!legacy.contains_key("retry_at"));
+    row.insert("retry_at".into(), Value::Float(600.));
+    let newer = prompt_fields(&row);
+    assert_eq!(newer.get("retry_at"), Some(&Value::Float(600.)));
+    assert_eq!(shown(&newer, SHOWN), legacy);
+}
+
+// The scheduler makes an occurrence ready when its trigger is met. An
+// after-turn message can have an old due_at while the turn is still running.
+fn due_message(row: &Row) -> bool {
+    is(input(row, "state"), PromptState::Ready.as_str())
+        && is(input(row, "record_state"), "waiting")
+}
+
+#[test]
+fn due_message_excludes_future_held_and_in_flight() {
+    for (state, record, expected) in [
+        ("waiting", "", false),
+        ("held", "waiting", false),
+        ("ready", "in_flight", false),
+        ("ready", "waiting", true),
+    ] {
+        assert_eq!(
+            due_message(&Row::from_iter([
+                ("state".into(), text(state)),
+                ("record_state".into(), text(record))
+            ])),
+            expected
+        );
+    }
 }

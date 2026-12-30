@@ -1060,6 +1060,7 @@
   "pending.col_status": "สถานะ",
   "pending.due": "ถึงเวลาแล้ว",
   "pending.empty": "ไม่มีสิ่งใดรออยู่",
+  "pending.retry_message": "ตรวจสอบขั้นสุดท้ายก่อนส่งไม่สำเร็จ จะลองอีกครั้งเวลา {time}",
   "pending.tokens": "ใช้ไป {n} โทเค็น",
   "pending.unavailable": "อ่านข้อมูลนี้ไม่ได้ในขณะนี้",
   "pick.advanced_since": "รุ่นขั้นสูงเริ่มตั้งแต่ {version}",

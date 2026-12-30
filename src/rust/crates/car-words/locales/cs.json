@@ -1060,6 +1060,7 @@
   "pending.col_status": "Stav",
   "pending.due": "nyní",
   "pending.empty": "Nic nečeká",
+  "pending.retry_message": "Poslední kontrola před odesláním nedokončena. Další pokus v {time}.",
   "pending.tokens": "Použité tokeny: {n}",
   "pending.unavailable": "Toto teď nelze přečíst",
   "pick.advanced_since": "Pokročilá edice začíná verzí {version}.",

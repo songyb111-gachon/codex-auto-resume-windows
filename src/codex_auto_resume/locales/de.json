@@ -1060,6 +1060,7 @@
   "pending.col_status": "Status",
   "pending.due": "jetzt fällig",
   "pending.empty": "Nichts wartet",
+  "pending.retry_message": "Letzte Prüfung vor dem Senden unvollständig. Neuer Versuch um {time}.",
   "pending.tokens": "{n} Tokens verbraucht",
   "pending.unavailable": "Dies kann gerade nicht gelesen werden",
   "pick.advanced_since": "Die Edition Erweitert beginnt mit {version}.",

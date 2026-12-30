@@ -539,6 +539,7 @@
   "pending.col_status": "Status",
   "pending.due": "due now",
   "pending.empty": "Nothing is waiting",
+  "pending.retry_message": "Could not finish the last check before sending. Next try at {time}.",
   "pending.unavailable": "This cannot be read right now",
   "popup.count_recovering": "Recovering",
   "popup.count_waiting": "Waiting",

@@ -1060,6 +1060,7 @@
   "pending.col_status": "Status",
   "pending.due": "sekarang",
   "pending.empty": "Tidak ada yang menunggu",
+  "pending.retry_message": "Pemeriksaan akhir sebelum mengirim belum selesai. Dicoba lagi pukul {time}.",
   "pending.tokens": "{n} token terpakai",
   "pending.unavailable": "Ini tidak dapat dibaca saat ini",
   "pick.advanced_since": "Edisi Tingkat lanjut dimulai dari {version}.",

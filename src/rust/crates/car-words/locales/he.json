@@ -1060,6 +1060,7 @@
   "pending.col_status": "מצב",
   "pending.due": "לבדיקה כעת",
   "pending.empty": "אין דבר שממתין",
+  "pending.retry_message": "הבדיקה האחרונה לפני השליחה לא הושלמה. ניסיון נוסף ב־{time}.",
   "pending.tokens": "נוצלו {n} טוקנים",
   "pending.unavailable": "לא ניתן לקרוא את זה כרגע",
   "pick.advanced_since": "המהדורה המתקדמת מתחילה בגרסה {version}.",

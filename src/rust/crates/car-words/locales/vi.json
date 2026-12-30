@@ -1060,6 +1060,7 @@
   "pending.col_status": "Trạng thái",
   "pending.due": "đến hạn",
   "pending.empty": "Không có gì đang chờ",
+  "pending.retry_message": "Chưa hoàn tất kiểm tra cuối trước khi gửi. Thử lại lúc {time}.",
   "pending.tokens": "Đã dùng {n} token",
   "pending.unavailable": "Hiện không đọc được mục này",
   "pick.advanced_since": "Phiên bản Nâng cao bắt đầu từ {version}.",

@@ -13,6 +13,20 @@ use rusqlite::Connection;
 const RETURNED: &str = "state='waiting' AND queue_id IS NULL
     AND finished_at-created_at IN (60,120,240,480,900)";
 
+/// Restrict the return test to the occurrence still linked to this message.
+pub(super) fn listing(filter: &str) -> String {
+    let select = super::prompts::SELECT;
+    format!("SELECT q.*, (SELECT finished_at FROM records WHERE record_id=q.record_id AND {RETURNED}) AS retry_at
+             FROM ({select}{filter}) q ORDER BY q.thread_id, q.position")
+}
+
+pub(super) fn listed(mut row: sql::Row) -> sql::Row {
+    if super::prompts::retry_at(&row).is_none() {
+        row.shift_remove("retry_at");
+    }
+    super::prompts::prompt_row(row)
+}
+
 pub(crate) fn totals(among: &str) -> String {
     format!(
         "SELECT coalesce(sum(state=? OR ({RETURNED} AND finished_at>?)),0),
