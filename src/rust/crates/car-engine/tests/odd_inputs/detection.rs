@@ -439,6 +439,18 @@ fn freshness_answers_odd_columns_as_before() {
         },
     );
     table.case(
+        "Retry now reads usage again",
+        &["reading", "reading.available"],
+        |odd| {
+            let (script, limit) = limited(odd);
+            let mut engine = script.engine();
+            engine.set_usage_cache(Some((NOW - 40.0, Null)));
+            script.said.lock().unwrap().clear();
+            let answer = engine.attempt(&limit);
+            (script, told(answer))
+        },
+    );
+    table.case(
         "requests left at the end of a paused tick",
         &[
             "asked",

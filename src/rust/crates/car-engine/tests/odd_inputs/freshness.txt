@@ -474,6 +474,109 @@ recent_claim_count(<thread> odd
 @8 18
 USAGE_NOT_CHECKED(KEY,observe_only)
 
+== Retry now reads usage again
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    usage_check_asked(KEY)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    clock
+    usage()
+    clock
+    USAGE_ANSWERED(KEY,1789999995,usage_available)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+    LOG Some("thread") queued null
+    LOG Some("thread") continuation_submitted null
+    notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1790000900.0})
+
+reading: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #3 map
+reading.available: #3 missing null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 false | = true
+
+#1
+@0 1
+<done> raised SourceError
+@10 2
+USAGE_ANSWERED(KEY,1789999995,usage_unknown)
+@28 37
+usage()
+
+#2
+@0 1
+<done> raised AttributeError
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unknown
+@28 37
+
+#3
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unknown
+@28 31
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/UNKNOWN/usage_unknown)
+@61 4
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unknown", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unknown"
+
+#4
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unavailable
+@28 31
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable)
+@61 4
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 0.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
 == requests left at the end of a paused tick
 done
     clock
