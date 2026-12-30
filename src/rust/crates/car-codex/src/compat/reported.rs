@@ -183,11 +183,7 @@ impl Reported {
 }
 
 /// `lookup(version, path=)`: {"state", "reports", "worked", "failed", "neither", "both"} for one engine version.
-pub fn lookup(version: &Value, path: &str) -> car_machine::pyval::Py<Value> {
-    Ok(lookup_typed(version, path)?.to_value())
-}
-
-pub fn lookup_typed(version: &Value, path: &str) -> car_machine::pyval::Py<Reported> {
+pub fn lookup(version: &Value, path: &str) -> car_machine::pyval::Py<Reported> {
     let Some(name) = named(version) else {
         return Ok(Reported::Unavailable);
     };

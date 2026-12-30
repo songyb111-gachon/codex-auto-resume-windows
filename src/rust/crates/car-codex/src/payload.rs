@@ -12,7 +12,7 @@ use car_machine::lax::{Decode, Number};
 use car_machine::pyval::{self, Py};
 use car_policy::classify::failures;
 
-use crate::errors::{Error, Result};
+use crate::errors::{Error, Result, by_name};
 use crate::turn::{Failure, Status, TurnRow};
 use crate::values::{epoch, json_of};
 
@@ -29,11 +29,8 @@ fn dict_field<'a>(value: &'a Value, key: &str) -> &'a Value {
     }
 }
 
-fn by_name(found: Result<Option<Failure>>) -> Py<Option<Map>> {
-    match found {
-        Ok(found) => Ok(found.map(|failure| failure.to_map())),
-        Err(error) => Err(error.class()),
-    }
+fn written(found: Result<Option<Failure>>) -> Result<Option<Map>> {
+    Ok(found?.map(|failure| failure.to_map()))
 }
 
 /// `detect(row)`: a failed turn this tool is willing to recover, or None.
@@ -44,7 +41,7 @@ pub fn detect(row: &Value) -> Py<Option<Map>> {
     let Value::Object(map) = row else {
         return Ok(None);
     };
-    by_name(Failure::recoverable(&TurnRow::of_map(map)))
+    by_name(written(Failure::recoverable(&TurnRow::of_map(map))))
 }
 
 /// `_needing(row, kinds)`: a failed turn whose category is one of `kinds`, normalized as `detect` normalizes one and
@@ -53,7 +50,7 @@ pub fn needing(row: &Value, kinds: &[&str]) -> Py<Option<Map>> {
     let Value::Object(map) = row else {
         return Ok(None);
     };
-    by_name(Failure::of_kinds(&TurnRow::of_map(map), kinds))
+    by_name(written(Failure::of_kinds(&TurnRow::of_map(map), kinds)))
 }
 
 /// `judge(row, needs_you, admissible, shapes)`: one failed latest turn as `latest_failures` brings it, or None:
@@ -65,12 +62,12 @@ pub fn judge(
     admissible: bool,
     shapes: bool,
 ) -> Py<Option<Map>> {
-    by_name(Failure::judge(
+    by_name(written(Failure::judge(
         &TurnRow::of_map(row),
         needs_you,
         admissible,
         shapes,
-    ))
+    )))
 }
 
 fn id_of(value: &Value) -> Option<String> {

@@ -487,30 +487,22 @@ impl Backend {
         prompt: &Value,
         launch_guard: Option<&mut dyn LaunchGuard>,
     ) -> Map {
-        self.send_typed(thread_id, prompt, launch_guard).to_map()
-    }
-
-    pub fn send_typed(
-        &mut self,
-        thread_id: &str,
-        prompt: &Value,
-        launch_guard: Option<&mut dyn LaunchGuard>,
-    ) -> Receipt {
         let start = match self.send_preflight(thread_id, prompt) {
             Ok(prepared) => self.ready_start(thread_id, prepared),
-            Err(refused) => return refused,
+            Err(refused) => return refused.to_map(),
         };
         let mut guard = launch_guard;
         if let Some(guard) = guard.as_mut() {
             let permitted = match guard.enter() {
                 Ok(permitted) => permitted,
-                Err(Raised) => return Receipt::NotStarted("queue_spawn_failed"),
+                Err(Raised) => return Receipt::NotStarted("queue_spawn_failed").to_map(),
             };
             if !matches!(permitted, Value::Bool(true)) {
                 return match guard.exit() {
                     Ok(()) => Receipt::NotStarted("queue_consent_refused"),
                     Err(Raised) => Receipt::NotStarted("queue_spawn_failed"),
-                };
+                }
+                .to_map();
             }
         }
         let started = start();
@@ -518,7 +510,7 @@ impl Backend {
             // A guard exit can fail after Popen; the process then already exists, and its receipt is read below.
             let _ = guard.exit();
         }
-        sent(thread_id, Ok(()), Some(started))
+        sent(thread_id, Ok(()), Some(started)).to_map()
     }
 
     /// `send(...)` with a launch guard of the other shape (Integration 6, for car-engine's `store.submission_guard`):
@@ -534,18 +526,9 @@ impl Backend {
         prompt: &Value,
         scope: &mut LaunchScope<'_>,
     ) -> Map {
-        self.send_within_typed(thread_id, prompt, scope).to_map()
-    }
-
-    pub fn send_within_typed(
-        &mut self,
-        thread_id: &str,
-        prompt: &Value,
-        scope: &mut LaunchScope<'_>,
-    ) -> Receipt {
         let mut start = match self.send_preflight(thread_id, prompt) {
             Ok(prepared) => Some(self.ready_start(thread_id, prepared)),
-            Err(refused) => return refused,
+            Err(refused) => return refused.to_map(),
         };
         let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
@@ -553,7 +536,7 @@ impl Backend {
                 started = Some(start());
             }
         });
-        sent(thread_id, entered, started)
+        sent(thread_id, entered, started).to_map()
     }
 
     /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
@@ -570,15 +553,6 @@ impl Backend {
         prompt: &Value,
         scope: &mut LaunchScope<'_>,
     ) -> Map {
-        Backend::send_shared_typed(backend, thread_id, prompt, scope).to_map()
-    }
-
-    pub fn send_shared_typed(
-        backend: &std::sync::Mutex<Backend>,
-        thread_id: &str,
-        prompt: &Value,
-        scope: &mut LaunchScope<'_>,
-    ) -> Receipt {
         let held = || {
             backend
                 .lock()
@@ -588,7 +562,7 @@ impl Backend {
             let mut backend = held();
             match backend.send_preflight(thread_id, prompt) {
                 Ok(prepared) => Some(backend.ready_start(thread_id, prepared)),
-                Err(refused) => return refused,
+                Err(refused) => return refused.to_map(),
             }
         };
         let mut started: Option<Started> = None;
@@ -597,7 +571,7 @@ impl Backend {
                 started = Some(start());
             }
         });
-        sent(thread_id, entered, started)
+        sent(thread_id, entered, started).to_map()
     }
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line

@@ -16,7 +16,7 @@ use super::probes::{
     self, api_checks_typed, candidate_paths, discover, documented_checks,
     engine_from_backend_typed, engine_from_discovery_typed, served_engines,
 };
-use super::report::{Report, View, build_report, validate_report_typed};
+use super::report::{Report, View, build_report, validate_report};
 use super::reported;
 use super::standing::evaluate_typed;
 use crate::errors::{Error, Result};
@@ -117,7 +117,7 @@ pub(super) fn assemble_typed(
         Value::Object(capabilities.to_map()),
         None,
     )?;
-    validate_report_typed(&written, None)?.ok_or("ValueError")
+    validate_report(&written, None)?.ok_or("ValueError")
 }
 
 fn capabilities(
@@ -153,12 +153,7 @@ fn data_of(bundled: Option<&Document>, bundled_state: &'static str, cache: &Cach
 }
 
 /// `read_report(paths, now=)`: (report or None, status), validated on read.
-pub fn read_report(report_file: &str, now: f64) -> Py<(Option<Value>, &'static str)> {
-    let (report, status) = read_report_typed(report_file, now)?;
-    Ok((report.map(|report| report.to_value()), status))
-}
-
-pub fn read_report_typed(report_file: &str, now: f64) -> Py<(Option<Report>, &'static str)> {
+pub fn read_report(report_file: &str, now: f64) -> Py<(Option<Report>, &'static str)> {
     if car_platform::job::mutex_exists(&publication_name(report_file))
         || unpublished(report_file).try_exists().unwrap_or(true)
     {
@@ -172,7 +167,7 @@ pub fn read_report_typed(report_file: &str, now: f64) -> Py<(Option<Report>, &'s
     else {
         return Ok((None, "invalid"));
     };
-    Ok(match validate_report_typed(&value, Some(now))? {
+    Ok(match validate_report(&value, Some(now))? {
         Some(report) => (Some(report), "ok"),
         None => (None, "invalid"),
     })
@@ -194,14 +189,8 @@ fn stale(report: &Report, now: f64) -> bool {
 }
 
 /// `_watchers_server_check(paths, now)`: what the watcher's own report last found of the app's server.
-pub fn watchers_server_check(report_file: &str, now: f64, current: Option<&Engine>) -> Py<Value> {
-    Ok(Value::lit(
-        watchers_check(report_file, now, current)?.word(),
-    ))
-}
-
-fn watchers_check(report_file: &str, now: f64, current: Option<&Engine>) -> Py<Verdict> {
-    let (report, _) = read_report_typed(report_file, now)?;
+pub fn watchers_server_check(report_file: &str, now: f64, current: Option<&Engine>) -> Py<Verdict> {
+    let (report, _) = read_report(report_file, now)?;
     Ok(server_check(report.as_ref(), now, current))
 }
 
@@ -263,7 +252,7 @@ pub fn reported_for(registry: &Registry, view: &Value) -> Py<Value> {
     let engine = get(view, "engine");
     let named = pyval::is(get(view, "status"), "ok") && pyval::truthy(get(engine, "found"));
     let version = if named { get(engine, "version") } else { &NULL };
-    reported::lookup(version, &registry.reported)
+    Ok(reported::lookup(version, &registry.reported)?.to_value())
 }
 
 /// The view with what its reader is told beside it.
@@ -273,7 +262,7 @@ fn shown(registry: &Registry, view: &View, live: bool) -> Py<Value> {
         .as_deref()
         .filter(|_| view.status == "ok" && view.found)
         .map_or(Value::Null, Value::from);
-    let reported = reported::lookup(&version, &registry.reported)?;
+    let reported = reported::lookup(&version, &registry.reported)?.to_value();
     let mut map = view.to_map();
     map.insert(Str::lit("live"), Value::Bool(live));
     map.insert(Str::lit("reported"), reported);
@@ -282,7 +271,7 @@ fn shown(registry: &Registry, view: &View, live: bool) -> Py<Value> {
 
 /// `read_view(paths, now=, explicit=)`: the report as every front end shows it, or UNKNOWN with the reason.
 pub fn read_view(registry: &Registry, now: f64, explicit: Option<&str>) -> Py<Value> {
-    let (report, status) = read_report_typed(&registry.report_file, now)?;
+    let (report, status) = read_report(&registry.report_file, now)?;
     let view = match &report {
         None => View::unusable(status, None),
         Some(report) if stale(report, now) => View::unusable("stale", Some(report)),
@@ -371,8 +360,8 @@ pub fn live_report_typed(
         engine_checks.get(SERVER_CHECK),
         None | Some(Verdict::Unavailable)
     ) {
-        let watcher =
-            watchers_check(&registry.report_file, now, Some(&engine)).map_err(Error::Python)?;
+        let watcher = watchers_server_check(&registry.report_file, now, Some(&engine))
+            .map_err(Error::Python)?;
         engine_checks.put(SERVER_CHECK, watcher);
     }
     let (bundled, bundled_state) = load_bundled(&registry.bundled, &product);

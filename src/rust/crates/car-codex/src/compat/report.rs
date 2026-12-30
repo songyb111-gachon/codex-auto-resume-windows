@@ -249,11 +249,7 @@ impl Report {
 
 /// `validate_report(value, now=)`: the report as a reader may use it, or None. `Err` is an exception the reference
 /// lets out (an OverflowError).
-pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Value>> {
-    Ok(validate_report_typed(value, now)?.map(|report| report.to_value()))
-}
-
-pub fn validate_report_typed(value: &Value, now: Option<f64>) -> Py<Option<Report>> {
+pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Report>> {
     match validated(value, now) {
         Ok(report) => Ok(Some(report)),
         Err(Refused::No) => Ok(None),
@@ -374,7 +370,9 @@ pub fn build_report(
     if let Some(acting) = acting {
         report.insert(Str::from("acting"), Value::from(acting));
     }
-    validate_report(&Value::Object(report), None)?.ok_or("ValueError")
+    validate_report(&Value::Object(report), None)?
+        .map(|report| report.to_value())
+        .ok_or("ValueError")
 }
 
 /// `_all_unknown(reason)`.

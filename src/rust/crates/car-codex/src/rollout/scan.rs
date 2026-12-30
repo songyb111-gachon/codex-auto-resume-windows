@@ -1,6 +1,7 @@
 //! One rollout read: `session_meta`, the reset and failure scans, `read_scan`, `superseded_in`, `turn_trigger`.
 
 use super::*;
+use crate::errors::by_name;
 
 #[cfg(test)]
 #[path = "scan_tests.rs"]
@@ -116,6 +117,7 @@ pub fn reset_scan(path: &str, end: &Value, turn_id: &str, completed_at: &Value) 
         completed_at,
         Ended::UsageLimit,
     ))
+    .map(|hint| hint.to_map())
 }
 
 /// v0.6.27 beta (seat nu-a, NU6): `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
@@ -127,14 +129,7 @@ pub fn failure_scan(
     turn_id: &str,
     completed_at: &Value,
 ) -> pyval::Py<Map> {
-    by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError))
-}
-
-fn by_name(found: Result<ResetHint>) -> pyval::Py<Map> {
-    match found {
-        Ok(hint) => Ok(hint.to_map()),
-        Err(error) => Err(error.class()),
-    }
+    by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError)).map(|hint| hint.to_map())
 }
 
 /// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads (seat nufix, NUR-N4).

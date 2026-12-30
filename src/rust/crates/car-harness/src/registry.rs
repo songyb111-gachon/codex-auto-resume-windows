@@ -279,7 +279,7 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
                 other => Some(number(&other)),
             };
             with_py(report::validate_report(&arg(0), now), |found| {
-                found.unwrap_or(Value::Null)
+                found.map_or(Value::Null, |report| report.to_value())
             })
         }
         "registry.build_report" => {
@@ -325,7 +325,9 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
             })
         }
         "registry.reported_lookup" => {
-            with_py(reported::lookup(&arg(0), &text_of(&arg(1))), |found| found)
+            with_py(reported::lookup(&arg(0), &text_of(&arg(1))), |found| {
+                found.to_value()
+            })
         }
         "registry.read_capped" => {
             let limit = number(&arg(1)) as usize;
@@ -463,11 +465,16 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         )),
         "registry.read_report" => with_py(
             views::read_report(&text_of(&arg(0)), number(&arg(1))),
-            |(found, status)| Value::Array(vec![found.unwrap_or(Value::Null), Value::from(status)]),
+            |(found, status)| {
+                Value::Array(vec![
+                    found.map_or(Value::Null, |report| report.to_value()),
+                    Value::from(status),
+                ])
+            },
         ),
         "registry.watchers_server_check" => with_py(
             views::watchers_server_check(&text_of(&arg(0)), number(&arg(1)), None),
-            |found| found,
+            |found| Value::from(found.word()),
         ),
         "registry.binding" => {
             let registry = registry_of(&arg(0), Arc::clone(&world));

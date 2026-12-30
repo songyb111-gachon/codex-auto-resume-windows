@@ -59,16 +59,17 @@ fn a_report_is_validated_and_shown_as_it_was() {
     let base = whole();
     let plain = report::validate_report(&Value::Object(base.clone()), None)
         .unwrap()
-        .expect("a whole report");
+        .expect("a whole report")
+        .to_value();
     lines.push(format!("whole {}", show(&plain)));
     let view = report::view_of(&plain);
     lines.push(format!("view {}", show(&view)));
     lines.push(format!("mcp {}", show(&report::mcp_view(&view).unwrap())));
     let mut say = |name: String, row: Map| {
-        let found = checked(report::validate_report(
-            &Value::Object(row),
-            Some(1_790_000_100.0),
-        ));
+        let found = checked(
+            report::validate_report(&Value::Object(row), Some(1_790_000_100.0))
+                .map(|found| found.map(|report| report.to_value())),
+        );
         lines.push(format!("{name} {}", moved(&plain, &found)));
     };
     for key in base.keys().filter_map(Str::as_str) {
@@ -480,7 +481,7 @@ fn an_engine_a_cache_and_reported_counts_are_read_as_they_were() {
     let bare = Value::from("0.171.0");
     lines.push(format!(
         "lookup missing {}",
-        show(&reported::lookup(&bare, &table).unwrap())
+        show(&reported::lookup(&bare, &table).unwrap().to_value())
     ));
     std::fs::write(&table, counts).unwrap();
     for (name, value) in odd().into_iter().chain([
@@ -490,15 +491,39 @@ fn an_engine_a_cache_and_reported_counts_are_read_as_they_were() {
         let version = value.unwrap_or(Value::Null);
         lines.push(format!(
             "lookup {name} {}",
-            show(&reported::lookup(&version, &table).unwrap())
+            show(&reported::lookup(&version, &table).unwrap().to_value())
         ));
     }
     std::fs::write(text("broken.json"), "{").unwrap();
     lines.push(format!(
         "lookup broken {}",
-        show(&reported::lookup(&bare, &text("broken.json")).unwrap())
+        show(
+            &reported::lookup(&bare, &text("broken.json"))
+                .unwrap()
+                .to_value()
+        )
     ));
     assert_eq!(files::signature(&text("away")), Ok(Value::Null));
     let _ = std::fs::remove_dir_all(&folder);
     held("registry", &lines);
+}
+
+#[test]
+fn of_several_checks_the_worst_one_counts() {
+    // The worst first; a word that is no result counts as one that could not be read.
+    let order = ["FAIL", "UNAVAILABLE", "NOT_APPLICABLE", "PASS"];
+    for (worse, first) in order.iter().enumerate() {
+        for second in &order[worse..] {
+            let (one, two) = (Value::from(*first), Value::from(*second));
+            assert_eq!(standing::combine(&[&one, &two]), *first, "{second}");
+            assert_eq!(standing::combine(&[&two, &one]), *first, "{second}");
+        }
+    }
+    let (odd, failed, passed) = (
+        Value::from("BROKEN"),
+        Value::from("FAIL"),
+        Value::from("PASS"),
+    );
+    assert_eq!(standing::combine(&[&odd, &passed]), "UNAVAILABLE");
+    assert_eq!(standing::combine(&[&odd, &failed]), "FAIL");
 }

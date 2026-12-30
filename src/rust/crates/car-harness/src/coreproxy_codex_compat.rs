@@ -334,7 +334,7 @@ pub fn case(name: &str, a: &Args) -> Option<Value> {
                 other => number(other),
             };
             with_py(report::validate_report(a.get(0), now), |found| {
-                found.unwrap_or(Value::Null)
+                found.map_or(Value::Null, |report| report.to_value())
             })
         }
         "compat.build_report" => {
