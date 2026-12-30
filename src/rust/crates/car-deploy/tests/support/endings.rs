@@ -406,6 +406,41 @@ fn a_cut_while_the_new_version_is_kept_never_returns_to_the_old_one() {
 }
 
 #[test]
+fn an_account_the_old_watcher_wrote_before_it_stopped_is_deleted_too() {
+    for cut in [false, true] {
+        let (s, mut case) = older(false);
+        let token = s.path(r"home\accounts\scratch");
+        if cut {
+            let record = mapped(&s, "home", PHASE);
+            let guard = crate::points::observe(move |action, name| {
+                if action == "published" && name == PHASE {
+                    let saved = Coordinator::read(&fs::read(&record).unwrap()).unwrap();
+                    assert_eq!(saved.progress.phase, Phase::Verified);
+                    return Err(Unreadable::Denied);
+                }
+                Ok(())
+            });
+            case.run_install(&s, ARGS, false).unwrap_err();
+            drop(guard);
+            fs::write(&token, b"refreshed").unwrap();
+            case = again();
+        }
+        let write = token.clone();
+        let guard = crate::points::observe(move |action, _| {
+            if action == "stop" {
+                fs::write(&write, b"refreshed again").unwrap();
+                fs::write(write.with_file_name("switch"), b"new").unwrap();
+            }
+            Ok(())
+        });
+        case.run_install(&s, ARGS, false).unwrap();
+        drop(guard);
+        assert_eq!(said(&case, M::AccountsDeleted), 1, "{:?}", case.lines);
+        assert!(!token.exists());
+    }
+}
+
+#[test]
 fn a_deletion_of_accounts_that_lost_power_goes_on_with_the_rest() {
     let (s, mut case) = older(false);
     s.put(r"home\accounts\second", b"test");

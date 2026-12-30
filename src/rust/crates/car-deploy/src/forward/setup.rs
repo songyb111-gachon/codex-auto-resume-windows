@@ -244,7 +244,7 @@ impl Run<'_> {
         stop
     }
 
-    fn deletes_accounts(&self) -> bool {
+    pub(super) fn deletes_accounts(&self) -> bool {
         matches!(
             self.intent().operation,
             Operation::ToStandard {
