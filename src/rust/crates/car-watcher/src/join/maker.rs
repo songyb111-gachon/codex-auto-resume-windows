@@ -107,7 +107,7 @@ impl Joined {
     fn bound(&self) -> Res<&Bound> {
         self.bound
             .as_ref()
-            .ok_or_else(|| Fault::named("EngineNotJoined", "not bound"))
+            .ok_or_else(|| Fault::new(car_machine::lax::FaultKind::EngineNotJoined, "not bound"))
     }
 
     fn system(&mut self) -> Arc<dyn System> {
@@ -132,7 +132,10 @@ impl Joined {
             return Ok(Arc::clone(found));
         }
         let Some(bound) = self.bound.take() else {
-            return Err(Fault::named("EngineNotJoined", "not bound"));
+            return Err(Fault::new(
+                car_machine::lax::FaultKind::EngineNotJoined,
+                "not bound",
+            ));
         };
         let system = self.system();
         let found = self.discover(&system, &bound);
@@ -173,8 +176,12 @@ impl Joined {
             bound.log.info("the ChatGPT app was asked which Codex server it runs; where more than one official Codex engine passes the engine checks, the one it runs is the one driven");
         }
         let exe = chosen.map_err(|error| match error {
-            car_config::codex::DiscoverError::Config(error) => Fault::named("ConfigError", error.0),
-            car_config::codex::DiscoverError::Check(msg) => Fault::named("AdapterError", msg),
+            car_config::codex::DiscoverError::Config(error) => {
+                Fault::new(car_machine::lax::FaultKind::Configuration, error.0)
+            }
+            car_config::codex::DiscoverError::Check(msg) => {
+                Fault::new(car_machine::lax::FaultKind::Adapter, msg)
+            }
         })?;
         self.last_exe = Some(exe.clone());
         let mut backend = Codex::new(Arc::clone(system), &bound.codex_home, &exe, false, &version);

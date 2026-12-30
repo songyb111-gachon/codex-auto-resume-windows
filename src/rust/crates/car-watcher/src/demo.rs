@@ -234,7 +234,7 @@ mod tests {
         );
         assert!(
             !show(&events, &values(Value::Bool(true)), 1.8e9, &|| Err(
-                Fault::named("OSError", "")
+                Fault::new(car_machine::lax::FaultKind::Io, "")
             ))
             .unwrap()
         );
