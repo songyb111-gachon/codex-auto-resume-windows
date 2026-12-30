@@ -1,6 +1,7 @@
 //! Resume only a transaction belonging to this pinned home. The forward
 //! entry point alone remains deliberately incapable of discarding a journal.
 use super::*;
+use crate::outcome::Rollback;
 use crate::records::{
     backup::{Aside, Item, Purpose, SETTINGS_BACKUP},
     journal::{JOURNAL, Tree},
@@ -8,7 +9,6 @@ use crate::records::{
     pick::{PICK, Restore},
 };
 use Phase::*;
-use crate::outcome::Rollback;
 use car_machine::hash::{hex, sha256};
 use car_platform::deployment::Evidence;
 
@@ -60,7 +60,8 @@ pub(super) fn check_request(
     let intent = &saved.intent;
     let target = intent.target.as_ref().ok_or(Fault::Damaged)?;
     if moved::changed(home, &saved)? {
-        if flags.destructive() || !moved::complete(home, &saved).unwrap_or(false) {
+        // Another owner or another folder. What was approved there is not asked here.
+        if flags.destructive() {
             say(
                 out,
                 M::MovedHome(crate::output::Version(&target.version), target.edition),
@@ -80,6 +81,10 @@ pub(super) fn check_request(
         return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
     }
     Ok((Some(saved), false))
+}
+
+pub(super) fn whole(home: &Folder, record: Option<&Coordinator>) -> bool {
+    record.is_some_and(|c| moved::complete(home, c).unwrap_or(false))
 }
 
 impl Locked<'_> {
@@ -154,7 +159,12 @@ impl Locked<'_> {
             input.answers.sign_in_answered,
             io.out,
         )?;
-        if moved {
+        // Install another version was used after that cut, and cut short in turn.
+        let picked = checked
+            .as_ref()
+            .is_some_and(|c| c.progress.phase == Verified)
+            && home.inspect(Path::new(PICK))?.is_some();
+        if moved && !picked && whole(home, checked.as_ref()) {
             // Re-enter the ordinary preflight. No old answers or side effects.
             return Ok(None);
         }
@@ -183,8 +193,15 @@ impl Locked<'_> {
                 &flags,
                 input.answers.sign_in_answered,
                 io.out,
-            )? == (checked, false),
+            )? == (checked.clone(), moved),
         )?;
+        if picked {
+            // Nothing had been changed yet. Only the pick is left to settle.
+            Records::retire(home, PHASE)?;
+        } else if moved {
+            moved::take_over(home, checked.as_ref().ok_or(Fault::Damaged)?, &proof)?;
+            return Ok(None);
+        }
         let site = Installation {
             proof: &proof,
             catalog: io.environment,
@@ -193,6 +210,13 @@ impl Locked<'_> {
         };
         let store = Store::inspect_only(&proof, home)?;
         let Some(record) = store.coordinator()? else {
+            // It names only the two trees and one stamp, whatever folder they were in.
+            if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)?
+                && let Some(ours) =
+                    Journal::rebased(&bytes, home.path().to_str().ok_or(Fault::Damaged)?)?
+            {
+                home.write(JOURNAL, &ours, true)?;
+            }
             store.journal()?;
             store.pick()?;
             let store = Store::new(&proof, home)?;
@@ -463,10 +487,8 @@ impl Run<'_> {
                 return Ok(false);
             }
         }
-        Ok(
-            version(self.home).as_ref() == Some(&self.target.version)
-                && edition(self.home).ok() == Some(self.target.edition),
-        )
+        Ok(version(self.home).as_ref() == Some(&self.target.version)
+            && edition(self.home).ok() == Some(self.target.edition))
     }
 
     /// Settle on the new version. Record that first: from then on no cut returns to

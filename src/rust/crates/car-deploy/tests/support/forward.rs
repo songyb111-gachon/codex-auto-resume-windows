@@ -240,7 +240,13 @@ impl Case {
         counts: bool,
     ) -> std::result::Result<crate::outcome::Success, Stop> {
         self.root = s.0.clone();
-        let home = Folder::open(&s.path("home")).unwrap();
+        let typed = s.path("home").into_os_string().into_string().unwrap();
+        let home = Folder::open(Path::new(&if self.problem == "upper" {
+            typed.to_uppercase()
+        } else {
+            typed
+        }))
+        .unwrap();
         let payload = Folder::open(&s.path("payload")).unwrap();
         let lock = s.lock();
         let guard = lock.enter(|_| Ok(())).unwrap();

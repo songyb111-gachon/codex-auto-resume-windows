@@ -68,7 +68,7 @@ impl Run<'_> {
             "-".into()
         };
         Ok(Snapshot {
-            root: super::moved::location(self.home),
+            root: super::moved::location(self.home)?,
             manifests: Default::default(),
             accounts,
             staged: false,
@@ -300,7 +300,8 @@ impl Run<'_> {
             if let Ok(old) = self.aside(Item::Tree(tree), Purpose::Original)
                 && trees
                 && self.saved().is_ok_and(|s| {
-                    s.trees[n] != "-" && fingerprint(self.home, &old).is_ok_and(|id| id == s.trees[n])
+                    s.trees[n] != "-"
+                        && fingerprint(self.home, &old).is_ok_and(|id| id == s.trees[n])
                 })
                 && let Ok(proof) = self.home.evidence(Path::new(&old))
             {

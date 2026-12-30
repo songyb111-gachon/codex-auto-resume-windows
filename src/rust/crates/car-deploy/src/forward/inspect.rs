@@ -197,6 +197,9 @@ impl Locked<'_> {
             answers.sign_in_answered,
             io.out,
         )?;
+        if moved && !recover::whole(home, prior.as_ref()) {
+            return Err(defer(io.out, Recovery::Reconcile));
+        }
         if let Some(saved) = prior
             .as_ref()
             .filter(|c| !moved && c.progress.phase == Phase::Verified)

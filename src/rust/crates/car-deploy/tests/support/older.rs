@@ -198,10 +198,13 @@ fn a_released_installers_journal_never_blocks_an_installation() {
                     }
                 }
             }
-            s.put(
-                &format!(r"home\{JOURNAL}"),
-                plan.bytes(s.path("home").to_str().unwrap()).unwrap(),
-            );
+            // Restored from a backup, or under a folder of another name.
+            let root = if app == "aside" {
+                r"C:\elsewhere\.codex-auto-resume".to_owned()
+            } else {
+                s.path("home").to_str().unwrap().to_owned()
+            };
+            s.put(&format!(r"home\{JOURNAL}"), plan.bytes(&root).unwrap());
             s.put(
                 &format!(r"home\{}", records::PENDING),
                 "advanced running off 1.1.0",
@@ -213,10 +216,13 @@ fn a_released_installers_journal_never_blocks_an_installation() {
             if copies {
                 for root in [REQUIRED[4], REQUIRED[5]] {
                     let path = mapped(&s, "home", root);
-                    fs::rename(&path, path.with_extension(format!(
-                        "{}.migrating",
-                        path.extension().unwrap().to_string_lossy()
-                    )))
+                    fs::rename(
+                        &path,
+                        path.with_extension(format!(
+                            "{}.migrating",
+                            path.extension().unwrap().to_string_lossy()
+                        )),
+                    )
                     .unwrap();
                     s.put(&format!(r"home\{root}"), b"content");
                 }
@@ -227,7 +233,11 @@ fn a_released_installers_journal_never_blocks_an_installation() {
                 ..Default::default()
             };
             let first = case.run_install(&s, ARGS, false);
-            assert!(first.is_ok() || case.restored, "{what} {first:?} {:?}", case.lines);
+            assert!(
+                first.is_ok() || case.restored,
+                "{what} {first:?} {:?}",
+                case.lines
+            );
             assert!(!mapped(&s, "home", JOURNAL).exists(), "{what}");
             assert_eq!(
                 fs::read(s.path(r"home\config\advanced\advanced.sqlite")).unwrap(),
@@ -468,7 +478,10 @@ fn an_added_runtime_never_joins_an_old_app() {
     case.run_install(&s, ARGS, false).unwrap();
     assert!(!case.restored);
     assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
-    assert_eq!(fs::read(mapped(&s, "home", REQUIRED[1])).unwrap(), b"content");
+    assert_eq!(
+        fs::read(mapped(&s, "home", REQUIRED[1])).unwrap(),
+        b"content"
+    );
 }
 
 #[test]
