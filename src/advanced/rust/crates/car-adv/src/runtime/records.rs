@@ -285,7 +285,8 @@ impl Runtime {
         Ok(())
     }
 
-    /// `conversation_off(thread_id)`: every message, continuation, keep going and prompt waiting there ends at once.
+    /// `conversation_off(thread_id)`: every message, continuation, keep going, prompt and chat message
+    /// waiting there ends at once; one being sent is withdrawn, and ends when it comes back unsent.
     pub fn conversation_off(&self, thread_id: &Value) -> Py<()> {
         let ended = (|| -> Result<(), crate::state::Error> {
             self.state
@@ -306,6 +307,8 @@ impl Runtime {
                 thread_id,
                 &Value::Float(self.now()),
             )?;
+            self.state
+                .chat_off_in(thread_id, &Value::Float(self.now()))?;
             Ok(())
         })();
         caught(ended)?;

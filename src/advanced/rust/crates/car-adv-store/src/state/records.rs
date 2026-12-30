@@ -162,7 +162,7 @@ impl AdvancedState {
         let row = sql::first(
             connection,
             &format!(
-                "SELECT state, thread_id, capability FROM {ATTACHED}.records WHERE record_id=?"
+                "SELECT state, thread_id, capability, claimed_at FROM {ATTACHED}.records WHERE record_id=?"
             ),
             std::slice::from_ref(record_id),
         )?;
@@ -185,20 +185,7 @@ impl AdvancedState {
             }
         }
         let own = own_paced(self.registry.as_ref());
-        let mut parameters = vec![
-            string(RecordState::InFlight.as_str()),
-            float(now),
-            float(now - DAY),
-        ];
-        parameters.extend(own.iter().map(|id| string(id)));
-        parameters.extend(own.iter().map(|id| string(id)));
-        parameters.push(thread_id.clone());
-        let ours = sql::first(
-            connection,
-            &super::returns::totals(&not_among(&own)),
-            &parameters,
-        )?
-        .unwrap_or_default();
+        let ours = super::returns::totals(connection, &own, now, &thread_id)?;
         let cores = sql::first(
             connection,
             "SELECT coalesce(sum(CASE WHEN coalesce(submitted_at, last_claim_at) > ? THEN max(attempt_count, 1) \
@@ -234,6 +221,7 @@ impl AdvancedState {
                 record_id.clone(),
             ],
         )?;
+        self.attempt_begun(connection, record_id, &row[2], now, row[3].clone())?;
         Ok(true)
     }
 

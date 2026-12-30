@@ -11,6 +11,11 @@ use car_machine::json::{Map, Value};
 
 const THREAD: &str = "11111111-1111-4111-8111-111111111111";
 
+std::thread_local! {
+    /// What the edition reads of a turn in progress in this test's conversations; unset, it asks as it ships.
+    static TURN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 /// A home with `capabilities` on, and `check` in its runtime.
 fn scratch(name: &str, capabilities: &[&str], check: impl FnOnce(&Runtime)) {
     scratch_on(name, capabilities, None, false, check);
@@ -37,6 +42,16 @@ fn scratch_on(
             ("capabilities", Value::Object(Map::new())),
         ]));
         options.view = Some(Arc::new(move || Ok(view.clone())));
+    }
+    if TURN.get().is_some() {
+        let shipped = Arc::clone(&options.maker);
+        options.maker = Arc::new(move |definition, paths| {
+            if definition.id != "prompt_queue" {
+                return shipped(definition, paths);
+            }
+            let open = car_adv::engine::markerfree::no_session();
+            car_adv::engine::promptqueue::make_with(paths, open, Arc::new(|_| TURN.get()))
+        });
     }
     let shared: Arc<Shared> = Shared::new(paths, options);
     shared.enter(|runtime| {
@@ -86,6 +101,25 @@ fn core_takes(
     let kept = Guarded::new(Box::new(Handed(rows))).records(view).unwrap();
     assert_eq!(kept.len(), handed, "core drops a row it is handed");
     Ok(kept)
+}
+
+/// Core's own claim of `row`, and its launch where `phases` name it: only the try that made them may give it back.
+fn core_asks(runtime: &Runtime, row: &Map, phases: &[&str]) {
+    use car_adv_store::ledger::{Answer, ClaimLedger};
+    let state = &runtime.state;
+    let mut core = rusqlite::Connection::open_in_memory().unwrap();
+    core.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,attempt_count,submitted_at,last_claim_at)").unwrap();
+    assert!(state.attach(&core).unwrap());
+    let home = car_adv_codex::codex::inuse::told(Some(&runtime.paths.home)).map(|(_, home)| home);
+    for phase in phases {
+        let transaction = core.transaction().unwrap();
+        let mut row = row.clone();
+        row.insert("phase".into(), text(phase));
+        let ledger = ClaimLedger { state };
+        let answer = ledger.record_in(&transaction, &row, runtime.now(), || home.clone());
+        assert_eq!(answer.unwrap(), Answer::Defer, "{phase}");
+        transaction.commit().unwrap();
+    }
 }
 
 fn fields<const N: usize>(pairs: [(&str, Value); N]) -> Map {
@@ -320,16 +354,8 @@ fn cancel_while_a_chat_message_is_being_sent_says_so() {
         state
             .add_chat(&text(THREAD), &text("hi"), &key, &Value::Null)
             .unwrap();
-        let stamp = |sql: &str| {
-            state
-                .writing(|db| {
-                    db.execute_batch(sql).unwrap();
-                    Ok(())
-                })
-                .unwrap();
-        };
-        stamp("UPDATE records SET state='in_flight',claims=1,claimed_at=1");
-        stamp("UPDATE chat_messages SET sent_at=unixepoch()");
+        let row = fields([("record_id", key.clone()), ("thread_id", text(THREAD))]);
+        core_asks(runtime, &row, &["claim", "launch"]);
         let cancel = || {
             ask(
                 runtime,
@@ -475,6 +501,9 @@ fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
 
 #[path = "join_review/saved_home.rs"]
 mod saved_home;
+
+#[path = "join_review/came_back.rs"]
+mod came_back;
 
 #[path = "join_review/legacy_picture.rs"]
 mod legacy_picture;

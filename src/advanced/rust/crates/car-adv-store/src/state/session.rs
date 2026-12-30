@@ -54,6 +54,8 @@ pub struct AdvancedState {
     /// Set while `connection` holds an open, checked connection: written under the mutex, read without it
     /// (`_open`'s unlocked read of `self._connection`).
     open: AtomicBool,
+    /// The claims this process made, as it saw them ([`super::attempts`]).
+    pub(super) attempts: super::attempts::Attempts,
     /// A test's own `Scoped` answering every read a `Scoped` of this state makes (test seam, seat proxy4a,
     /// [`super::standin`]): None in the product.
     pub standin: Option<Arc<dyn super::standin::StandIn>>,
@@ -88,6 +90,7 @@ impl AdvancedState {
             tokens,
             connection: Mutex::new(None),
             open: AtomicBool::new(false),
+            attempts: Default::default(),
             standin: None,
         }
     }

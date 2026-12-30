@@ -5,13 +5,16 @@ use car_machine::json::Value;
 use car_machine::pyval;
 use rusqlite::Connection;
 
+use super::attempts::Back;
 use super::errors::{Error, Result};
 use super::occasion::occasion;
 use super::py;
-use super::resets::{gate_word, paced_wait};
+use super::resets::gate_word;
+use super::returns::paced_wait;
 use super::schema::WORDS_MOST;
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, py_eq, string};
+use super::unlaunched::{Kind, left};
 use crate::vocabulary::{
     PromptEvery, PromptReason, PromptState, PromptTrigger, RecordState, Refusal, WhileRunning,
 };
@@ -311,7 +314,7 @@ impl AdvancedState {
     /// `prompts(thread_id=None, pending=True)`: the prompts in queue order.
     pub fn prompts(&self, thread_id: &Value, pending: &Value) -> Result<Vec<Row>> {
         let mut clauses: Vec<String> = Vec::new();
-        let mut values: Vec<Value> = Vec::new();
+        let mut values = vec![float(self.now(&Value::Null)?)];
         if !matches!(thread_id, Value::Null) {
             clauses.push("p.thread_id=?".into());
             values.push(py::word(py::thread(thread_id)?));
@@ -681,6 +684,7 @@ impl AdvancedState {
             }
             let prompt = sql::get(&row, "prompt_id").clone();
             if movement == "sent" {
+                left(connection, Kind::Prompt, record_id)?;
                 sql::exec(
                     connection,
                     "UPDATE prompts SET sent_at=coalesce(launching_at, ?), launching_at=coalesce(launching_at, ?) \
@@ -696,13 +700,9 @@ impl AdvancedState {
                 }
             } else if movement == "released" || movement == "not_started" {
                 if sql::get(&row, "sent_at") != &car_machine::json::NULL
-                    || !super::returns::release(connection, record_id, now, movement == "released")?
+                    || self.hand_back(connection, record_id, now, movement == "released")? == Back::No
                 {
                     return Ok(None);
-                }
-                if sql::truthy(sql::get(&row,"withdraw")) {
-                    super::prompt_save::stop_released(connection,record_id,now)?;
-                    return Ok(Some(super::resets::moved(string(PROMPT_QUEUE), false)));
                 }
                 sql::exec(
                     connection,
@@ -748,9 +748,6 @@ impl AdvancedState {
                     std::slice::from_ref(record_id),
                 )?;
             } else if movement == "waiting" {
-                if py::is_word(gate, &["usage"]) && py::is_word(reason, &["usage_recheck_failed"]) {
-                    super::prompt_save::refund_image(connection, record_id)?;
-                }
                 paced_wait(connection, record_id, gate, reason, now)?;
                 let (gate, reason) = (gate_word(gate)?, gate_word(reason)?);
                 if !(py_eq(sql::get(&row, "gate"), &gate) && py_eq(sql::get(&row, "gate_reason"), &reason)) {
@@ -785,32 +782,6 @@ impl AdvancedState {
     /// `prompts_in_flight()`: every prompt whose occurrence is in flight.
     pub fn prompts_in_flight(&self) -> Result<Vec<Row>> {
         self.watched_prompts(|| None)
-    }
-
-    /// `release_unlaunched_prompts(after, at=None)`.
-    pub fn release_unlaunched_prompts(&self, after: &Value, at: &Value) -> Result<i64> {
-        let now = self.now(at)?;
-        self.transaction(false, |connection| {
-            let Some(connection) = connection else {
-                return Ok(0);
-            };
-            let after = py::minus_operand(after)?;
-            let keys = sql::tuples(
-                connection,
-                "SELECT c.record_id FROM prompts p JOIN records c ON c.record_id = p.record_id WHERE p.state=? \
-                 AND p.launching_at IS NULL AND p.sent_at IS NULL AND c.state=? AND c.claimed_at IS NOT NULL \
-                 AND c.claimed_at <= ?",
-                &[string(PromptState::Ready.as_str()), string(RecordState::InFlight.as_str()), float(now - after)],
-            )?;
-            for key in &keys {
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
-                )?;
-            }
-            Ok(keys.len() as i64)
-        })
     }
 }
 

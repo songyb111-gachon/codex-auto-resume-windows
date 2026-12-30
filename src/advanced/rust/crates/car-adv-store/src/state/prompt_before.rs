@@ -89,6 +89,16 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(0);
             };
+            super::unlaunched::withdraw(
+                connection,
+                super::unlaunched::Kind::Prompt,
+                &clauses[1..]
+                    .join(" AND ")
+                    .replacen("(c.state IS NULL OR c.state=?)", "1", 1)
+                    .replace("p.", "m."),
+                &values[4..],
+                reason,
+            )?;
             let rows = sql::tuples(
                 connection,
                 &format!(
