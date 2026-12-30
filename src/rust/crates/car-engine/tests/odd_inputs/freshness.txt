@@ -343,8 +343,50 @@ notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {},
 USAGE_NOT_CHECKED(KEY,held)
 
 #28
-@0 26
-PANIC
+@0 1
+<raised AttributeError> done
+@9 1
+usage()
+clock
+USAGE_ANSWERED(KEY,1789999995,usage_available)
+@26 0
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1790000900.0})
 
 #29
 @0 1
@@ -490,20 +532,33 @@ done
     records(11,Some(""))
     projection(thread)
     clock
+    clock
+    UPDATE(KEY,{"withdraw_reason": "projection_stale"},Some(1790000000.0),None)
 
-row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.thread_id: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #2 word
-row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.state: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdraw_deleted: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
-@2 1
-projection(<thread>
+@4 2
 
 #2
 @2 1
+projection(<thread>
+
+#3
+@2 1
 projection(<thread> odd
+
+#4
+@5 1
+UPDATE(<KEY>
+
+#5
+@5 1
+UPDATE(<KEY> odd
 
 == fell due asleep
 1

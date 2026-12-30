@@ -246,7 +246,7 @@ fn a_relaxed_record_answers_odd_columns_as_before() {
     ];
     for (title, word) in [
         ("usage looked at early", Alternative::Early),
-        ("a person's Send now", Alternative::SendNow),
+        ("a person's Send now before the reset", Alternative::SendNow),
         ("held at its schedule", Alternative::Hold),
     ] {
         table.case(title, &waits, |odd| {
@@ -264,6 +264,18 @@ fn a_relaxed_record_answers_odd_columns_as_before() {
             attempt(script, &odd.put("row", due))
         });
     }
+    table.case("a person's Send now", &waits, |odd| {
+        let due = changed(
+            whole("waiting_retry", "server_5xx"),
+            vec![
+                ("next_retry_at", Value::Float(NOW + 930.0)),
+                ("not_before", Value::Float(NOW + 930.0)),
+            ],
+        );
+        let script = ready(odd, due.clone());
+        answering(&script, &[("schedule", Alternative::SendNow)]);
+        attempt(script, &odd.put("row", due))
+    });
     table.case(
         "early, and none is left",
         &["row.interruption_id", "row.usage_probe_at"],

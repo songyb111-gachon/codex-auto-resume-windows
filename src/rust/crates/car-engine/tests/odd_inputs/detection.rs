@@ -478,7 +478,7 @@ fn freshness_answers_odd_columns_as_before() {
                 whole("withdrawn_unconfirmed", "server_5xx"),
                 vec![
                     ("withdraw_deleted", 1.into()),
-                    ("withdraw_reason", "expired".into()),
+                    ("withdraw_reason", "window_ended".into()),
                 ],
             );
             let rows = vec![Value::Object(odd.put("row", taken))];
