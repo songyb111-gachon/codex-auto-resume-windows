@@ -3,6 +3,9 @@ mod arming;
 
 #[path = "cloud_store/support.rs"]
 mod support;
+
+#[path = "cloud_store/stopped.rs"]
+mod stopped;
 use car_adv_policy::cloud::{ID, Scope};
 use car_adv_store::state::{AdvancedState, arming::Move, seam::Tokens};
 use car_adv_store::state::{cloud::*, schema};
