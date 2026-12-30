@@ -1,21 +1,24 @@
-//! The temporary uninstaller and the two handles that outlive its image.
+//! The temporary uninstaller and the handles that outlive its image.
 use super::{Child, Spawn, SystemStarter, inheritable_copy, nt};
 use std::{
     fs::{self, File, OpenOptions},
     io,
-    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{
+        fs::OpenOptionsExt,
+        io::{AsRawHandle, OwnedHandle},
+    },
     path::Path,
 };
 use windows::Win32::Foundation::HANDLE;
 
 use crate::deployment::Folder;
 use std::{
-    io::{ErrorKind, Write},
+    io::ErrorKind,
     os::windows::{fs::MetadataExt, io::FromRawHandle},
     path::PathBuf,
 };
 use windows::Win32::{
-    Foundation::{GENERIC_WRITE, NTSTATUS, UNICODE_STRING},
+    Foundation::{GENERIC_READ, GENERIC_WRITE, UNICODE_STRING},
     Storage::FileSystem::*,
     System::IO::IO_STATUS_BLOCK,
 };
@@ -24,23 +27,6 @@ pub const PREFIX: &str = "CodexAutoResume-Uninstall-";
 const PROGRAM: &str = "CodexAutoResumeSettings.exe";
 const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
 const ACCESS: u32 = DELETE.0 | FILE_READ_ATTRIBUTES.0;
-
-#[link(name = "ntdll", kind = "raw-dylib")]
-unsafe extern "system" {
-    fn NtCreateFile(
-        handle: *mut HANDLE,
-        access: u32,
-        attributes: *const nt::ObjectAttributes,
-        status: *mut IO_STATUS_BLOCK,
-        size: *const i64,
-        flags: u32,
-        share: u32,
-        disposition: u32,
-        options: u32,
-        ea: *const core::ffi::c_void,
-        length: u32,
-    ) -> NTSTATUS;
-}
 
 fn attributes(path: &Path) -> io::Result<File> {
     OpenOptions::new()
@@ -73,7 +59,10 @@ fn fresh(parent: &File, leaf: &str, directory: bool) -> io::Result<File> {
     let (access, kind) = if directory {
         (FILE_LIST_DIRECTORY.0, DIRECTORY_FILE | DELETE_ON_CLOSE)
     } else {
-        (GENERIC_WRITE.0, nt::FILE_NON_DIRECTORY_FILE)
+        (
+            (GENERIC_READ | GENERIC_WRITE).0,
+            nt::FILE_NON_DIRECTORY_FILE,
+        )
     };
     // SAFETY: fixed single-component names, a live parent, and a self-relative
     // descriptor kept through creation. Own only the handle returned on success.
@@ -93,7 +82,7 @@ fn fresh(parent: &File, leaf: &str, directory: bool) -> io::Result<File> {
             security_descriptor: security.ptr(),
             security_quality_of_service: std::ptr::null(),
         };
-        let rc = NtCreateFile(
+        let rc = nt::NtCreateFile(
             &mut file,
             access | nt::SYNCHRONIZE | ACCESS,
             &object,
@@ -126,6 +115,28 @@ fn arm(file: &File) -> io::Result<File> {
     }
 }
 
+// Windows closes an ended process's handles from the lowest value up, and a
+// folder goes only when it is empty. Give the copies rising values, so that
+// the image goes before its folder, and its note last, whatever values were free.
+fn rising(files: &[&File]) -> io::Result<Vec<OwnedHandle>> {
+    let mut passed = Vec::new();
+    let mut copies: Vec<OwnedHandle> = Vec::new();
+    for file in files {
+        loop {
+            let copy = inheritable_copy(HANDLE(file.as_raw_handle()))?;
+            if copies
+                .last()
+                .is_none_or(|last| last.as_raw_handle() < copy.as_raw_handle())
+            {
+                copies.push(copy);
+                break;
+            }
+            passed.push(copy); // Held, so that its value is not given again.
+        }
+    }
+    Ok(copies)
+}
+
 fn stamp(file: &File, dir: bool) -> io::Result<String> {
     let meta = file.metadata()?;
     let info = crate::files::inspect_handle(file).ok_or(ErrorKind::InvalidData)?;
@@ -151,9 +162,11 @@ struct Pair {
 }
 
 impl Pair {
-    fn inherited() -> Option<Self> {
-        let text = std::env::var(PAIR).ok()?;
-        let (image, folder) = text.split_once(' ')?;
+    fn inherited(text: &str) -> Option<(Self, Option<File>, &str)> {
+        let fields: Vec<_> = text.split_whitespace().collect();
+        let [image, folder, note, parent] = fields[..] else {
+            return None;
+        };
         let copy = |s: &str| {
             let value = s.parse::<usize>().ok()?;
             if value == 0 || value > u32::MAX as usize || value % 4 != 0 {
@@ -161,40 +174,58 @@ impl Pair {
             }
             Some(File::from(inheritable_copy(HANDLE(value as *mut _)).ok()?))
         };
-        Some(Self {
+        let pair = Self {
             image: copy(image)?,
             folder: copy(folder)?,
-        })
+        };
+        // Without its note the copy is removed all the same.
+        Some((pair, copy(note), parent))
     }
 
-    fn hold(&self) -> io::Result<Child> {
+    // It outlives this program by some seconds: until then the image is in use
+    // and cannot go.
+    fn holder() -> io::Result<Spawn> {
         let system = crate::setup::system_directory()?;
         let program = system.join("ping.exe");
-        let plan = Spawn::new([
+        Ok(Spawn::new([
             program.to_str().ok_or(io::ErrorKind::InvalidData)?,
             "-n",
-            "4",
+            "11",
             "127.0.0.1",
         ])
         .with_program_quoted()
-        .with_cwd(&system);
-        self.start(plan, false)
+        .with_cwd(&system))
     }
 
-    fn start(&self, mut plan: Spawn, forward: bool) -> io::Result<Child> {
+    fn start(&self, plan: Spawn, note: Option<&File>, parent: Option<&str>) -> io::Result<Child> {
         super::launch_guard(plan.argv()).map_err(io::Error::other)?;
-        let copies = [
-            inheritable_copy(HANDLE(self.image.as_raw_handle()))?,
-            inheritable_copy(HANDLE(self.folder.as_raw_handle()))?,
-        ];
-        let handles = copies.each_ref().map(|h| HANDLE(h.as_raw_handle()));
+        self.hand(plan, note, parent)
+    }
+
+    fn hand(
+        &self,
+        mut plan: Spawn,
+        note: Option<&File>,
+        parent: Option<&str>,
+    ) -> io::Result<Child> {
+        let files: Vec<_> = [&self.image, &self.folder]
+            .into_iter()
+            .chain(note)
+            .collect();
+        let copies = rising(&files)?;
+        let handles: Vec<_> = copies.iter().map(|h| HANDLE(h.as_raw_handle())).collect();
         let mut env: Vec<_> = std::env::vars_os()
             .filter(|(k, _)| !k.eq_ignore_ascii_case(PAIR))
             .collect();
-        if forward {
+        if let Some(parent) = parent {
+            let note = handles[2..].first().map_or(0, |h| h.0 as usize);
             env.push((
                 PAIR.into(),
-                format!("{} {}", handles[0].0 as usize, handles[1].0 as usize).into(),
+                format!(
+                    "{} {} {note} {parent}",
+                    handles[0].0 as usize, handles[1].0 as usize
+                )
+                .into(),
             ));
         }
         plan = plan.with_env(env);
@@ -207,17 +238,21 @@ impl Pair {
     }
 }
 
-fn records() -> io::Result<PathBuf> {
-    crate::realengine::known(&windows::Win32::UI::Shell::FOLDERID_LocalAppData)
-        .map(PathBuf::from)
-        .ok_or_else(|| ErrorKind::NotFound.into())
+mod location;
+mod note;
+use location::choose_root;
+use note::Note;
+
+pub fn temporary_root() -> PathBuf {
+    let root = choose_root(&std::env::temp_dir(), records);
+    crate::setup::long_path(&root).unwrap_or(root)
 }
 
-struct Roots {
-    temp: Folder,
-    notes: Folder,
-    parent: String,
+/// Where the note of a copy is kept: this account's local data folder.
+pub fn records() -> Option<PathBuf> {
+    crate::realengine::known(&windows::Win32::UI::Shell::FOLDERID_LocalAppData).map(PathBuf::from)
 }
+
 fn check(condition: bool) -> io::Result<()> {
     if condition {
         Ok(())
@@ -226,151 +261,62 @@ fn check(condition: bool) -> io::Result<()> {
     }
 }
 
-impl Roots {
-    fn open(temp: &Path, notes: &Path) -> io::Result<Self> {
-        let temp = Folder::open(temp)?;
-        let notes = Folder::open(notes)?;
-        let parent = stamp(&attributes(temp.path())?, true)?;
-        Ok(Self {
-            temp,
-            notes,
-            parent,
-        })
-    }
-
-    fn save(&self, leaf: &str, pair: &Pair) -> io::Result<()> {
-        let mut file = fresh(
-            &attributes(self.notes.path())?,
-            &format!("{leaf}.pending"),
-            false,
-        )?;
-        file.write_all(self.content(leaf, pair)?.as_bytes())?;
-        file.sync_all()
-    }
-
-    fn content(&self, leaf: &str, pair: &Pair) -> io::Result<String> {
-        Ok(format!(
-            "1 {leaf} {} {} {}",
-            self.parent,
-            stamp(&pair.folder, true)?,
-            stamp(&pair.image, false)?
-        ))
-    }
-
-    fn read(&self, leaf: &str) -> io::Result<(File, String)> {
-        use std::io::Read;
-        check(leaf.strip_prefix(PREFIX).is_some_and(|token| {
-            token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit())
-        }))?;
-        let path = self.notes.path().join(format!("{leaf}.pending"));
-        let mut note = OpenOptions::new()
-            .access_mode(ACCESS | windows::Win32::Foundation::GENERIC_READ.0)
-            .custom_flags(OPEN)
-            .share_mode(FILE_SHARE_READ.0)
-            .open(&path)?;
-        stamp(&note, false)?;
-        let sid = crate::kernel::user_sid().ok_or(ErrorKind::PermissionDenied)?;
-        let acl = crate::acl::security(&path).ok_or(ErrorKind::PermissionDenied)?;
-        check(
-            acl.owner == sid
-                && acl.entries.is_some_and(|entries| {
-                    !entries.is_empty() && entries.iter().all(|ace| ace.sid == sid)
-                }),
-        )?;
-        check(note.metadata()?.len() <= 256)?;
-        let mut text = String::new();
-        note.read_to_string(&mut text)?;
-        Ok((note, text))
-    }
-
-    fn retry(&self, leaf: &str) -> io::Result<()> {
-        let (note, content) = self.read(leaf)?;
-        let fields = content.split(' ').collect::<Vec<_>>();
-        let ["1", name, parent, folder_id, image_id] = fields.as_slice() else {
-            return Err(ErrorKind::InvalidData.into());
-        };
-        check(
-            *name == leaf
-                && *parent == self.parent
-                && [folder_id, image_id]
-                    .iter()
-                    .all(|id| id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())),
-        )?;
-        let path = self.temp.path().join(leaf);
-        // No delete or write sharing. A live copy or another cleanup wins.
-        let open = |path: &Path| match OpenOptions::new()
-            .access_mode(ACCESS)
-            .share_mode(FILE_SHARE_READ.0)
-            .custom_flags(OPEN)
-            .open(path)
-        {
-            Ok(file) => Ok(Some(file)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        };
-        if let Some(folder) = open(&path)? {
-            check(stamp(&folder, true)? == *folder_id)?;
-            for item in fs::read_dir(&path)? {
-                check(item?.file_name() == PROGRAM)?;
-            }
-            if let Some(image) = open(&path.join(PROGRAM))? {
-                check(stamp(&image, false)? == *image_id)?;
-                crate::setup::dispose(&image)?;
-            }
-            crate::setup::dispose(&folder)?;
-        }
-        crate::setup::dispose(&note)
-    }
-
-    fn recover(&self) {
-        if let Ok(entries) = fs::read_dir(self.notes.path()) {
-            for item in entries.flatten() {
-                let name = item.file_name();
-                if let Some(leaf) = name.to_str().and_then(|s| s.strip_suffix(".pending")) {
-                    let _ = self.retry(leaf);
-                }
-            }
-        }
-    }
-}
-
 /// The copy stays owned through the foreground grant, including launch failure.
+/// The note is dropped after the copy it names.
 pub struct Temporary {
-    parent: Folder,
+    // Nobody renames the temporary folder until the copy runs.
+    _pin: Option<Folder>,
+    parent_id: String,
     pair: Pair,
+    note: Option<Note>,
     plan: Spawn,
-    leaf: String,
     source: PathBuf,
 }
 
 impl Temporary {
-    pub fn prepare(exe: &Path, home: &Path, temp: &Path) -> io::Result<Self> {
-        let parent = Folder::open(temp)?;
+    /// `notes`, where there is one, is where a copy cut off is told from any
+    /// other folder. A copy is made without it too.
+    pub fn prepare(exe: &Path, home: &Path, temp: &Path, notes: Option<&Path>) -> io::Result<Self> {
+        let parent = location::local(temp).ok();
+        let parent_id = parent_stamp(temp)?;
         let leaf = format!(
             "{PREFIX}{}",
             crate::random::token_hex(16).map_err(|_| ErrorKind::Other)?
         );
         let path = temp.join(&leaf);
         let image = path.join(PROGRAM);
-        let mut source = OpenOptions::new().read(true).custom_flags(OPEN).open(exe)?;
-        stamp(&source, false)?;
-        let folder = fresh(&attributes(temp)?, &leaf, true)?;
-        let mut out = fresh(&folder, PROGRAM, false)?;
-        let mut written = || -> io::Result<File> {
-            io::copy(&mut source, &mut out)?;
-            arm(&out)
-        };
-        let image_handle = match written() {
-            Ok(file) => file,
-            Err(e) => {
-                let _ = crate::setup::dispose(&out);
-                return Err(e);
+        // The installed program is only read. A second hard link to it is
+        // nobody's harm: just the copy, which is deleted, must have one name.
+        let mut source = File::open(exe)?;
+        // Each thing is noted before the next is made, so that whatever a cut
+        // leaves is known again. Declared before them, the note goes last.
+        let mut note = parent
+            .as_ref()
+            .zip(notes)
+            .and_then(|(temp, notes)| Note::begin(temp, notes, &leaf).ok());
+        let pair = if parent.is_some() {
+            let folder = fresh(&attributes(temp)?, &leaf, true)?;
+            note = note.and_then(|note| note.add(&folder, true).ok());
+            let mut out = fresh(&folder, PROGRAM, false)?;
+            note = note.and_then(|note| note.add(&out, false).ok());
+            let mut written = || -> io::Result<File> {
+                io::copy(&mut source, &mut out)?;
+                arm(&out)
+            };
+            let image_handle = match written() {
+                Ok(file) => file,
+                Err(e) => {
+                    let _ = crate::setup::dispose(&out);
+                    return Err(e);
+                }
+            };
+            drop(out);
+            Pair {
+                image: image_handle,
+                folder,
             }
-        };
-        drop(out);
-        let pair = Pair {
-            image: image_handle,
-            folder,
+        } else {
+            location::compatible(&path, &mut source)?
         };
         pair.verify(&image)?;
         let plan = Spawn::new([
@@ -382,10 +328,11 @@ impl Temporary {
         .with_program_quoted()
         .with_cwd(&path);
         Ok(Self {
-            parent,
+            _pin: parent,
+            parent_id,
             pair,
+            note,
             plan,
-            leaf,
             source: exe.to_owned(),
         })
     }
@@ -396,13 +343,21 @@ impl Temporary {
 
     pub fn launch(&self) -> io::Result<u32> {
         check(self.source == std::env::current_exe()?)?;
-        let roots = Roots::open(self.parent.path(), &records()?)?;
-        roots.recover();
-        roots.save(&self.leaf, &self.pair)?;
-        self.pair.verify(Path::new(&self.plan.argv()[0]))?;
-        self.pair
-            .start(self.plan.clone(), true)
-            .map(|child| child.id())
+        self.launch_with(|note| {
+            self.pair
+                .start(self.plan.clone(), note, Some(&self.parent_id))
+                .map(|child| child.id())
+        })
+    }
+
+    fn launch_with(&self, start: impl FnOnce(Option<&File>) -> io::Result<u32>) -> io::Result<u32> {
+        let image = Path::new(&self.plan.argv()[0]);
+        self.pair.verify_transfer(image, &self.parent_id)?;
+        let started = start(self.note.as_ref().map(Note::file))?;
+        if let Some(note) = &self.note {
+            note.leave();
+        }
+        Ok(started)
     }
 }
 
@@ -414,139 +369,92 @@ impl Pair {
     }
 }
 
-/// Check the running image, inherited pair and private record before
-/// handing just the two object handles to the short-lived holder.
-pub fn finish(temp: &Path) -> io::Result<()> {
-    finish_in(&Roots::open(temp, &records()?)?)
+fn parent_stamp(path: &Path) -> io::Result<String> {
+    // The original temporary root can be redirected. Only its existing
+    // directory is resolved here. Neither child may be a reparse point.
+    let root = OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)?;
+    stamp(&root, true)
 }
 
-fn finish_in(roots: &Roots) -> io::Result<()> {
-    let image = std::env::current_exe()?;
-    let dir = image.parent().ok_or(ErrorKind::InvalidData)?;
-    let leaf = dir
-        .file_name()
-        .and_then(|s| s.to_str())
-        .ok_or(ErrorKind::InvalidData)?;
-    let pair = Pair::inherited().ok_or(ErrorKind::InvalidData)?;
-    check(
-        stamp(
-            &attributes(dir.parent().ok_or(ErrorKind::InvalidData)?)?,
-            true,
-        )? == roots.parent,
-    )?;
-    pair.verify(&image)?;
-    check(roots.read(leaf)?.1 == roots.content(leaf, &pair)?)?;
-    pair.hold().map(drop)
+impl Pair {
+    fn verify_transfer(&self, image: &Path, parent: &str) -> io::Result<()> {
+        let dir = image.parent().ok_or(ErrorKind::InvalidData)?;
+        let name = dir
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or(ErrorKind::InvalidData)?;
+        check(
+            image.file_name().is_some_and(|leaf| leaf == PROGRAM)
+                && name.strip_prefix(PREFIX).is_some_and(|token| {
+                    token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit())
+                }),
+        )?;
+        check(parent_stamp(dir.parent().ok_or(ErrorKind::InvalidData)?)? == parent)?;
+        self.verify(image)
+    }
+}
+
+/// The copy checks the original handles before showing removal, then
+/// checks again before handoff. It never needs to rediscover the notes
+/// directory, even if that directory supplied the local temporary root.
+pub struct Cleanup {
+    pair: Pair,
+    image: PathBuf,
+    parent: String,
+    note: Option<Note>,
+}
+
+impl Cleanup {
+    pub fn receive() -> io::Result<Self> {
+        let text = std::env::var(PAIR).map_err(|_| ErrorKind::InvalidData)?;
+        Self::checked(std::env::current_exe()?, &text)
+    }
+
+    fn checked(image: PathBuf, text: &str) -> io::Result<Self> {
+        let (pair, note, parent) = Pair::inherited(text).ok_or(ErrorKind::InvalidData)?;
+        pair.verify_transfer(&image, parent)?;
+        let note = note.and_then(|file| {
+            let leaf = image.parent()?.file_name()?.to_str()?;
+            Note::received(file, leaf, parent, &pair)
+        });
+        Ok(Self {
+            pair,
+            image,
+            parent: parent.to_owned(),
+            note,
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        self.image
+            .parent()
+            .and_then(Path::parent)
+            .expect("verified direct copy")
+    }
+
+    pub fn recorded(&self) -> bool {
+        self.note.is_some()
+    }
+
+    pub fn finish(&self) -> io::Result<()> {
+        self.hand_over(|pair, plan, note| pair.start(plan, note, None))
+    }
+
+    fn hand_over(
+        &self,
+        hold: impl FnOnce(&Pair, Spawn, Option<&File>) -> io::Result<Child>,
+    ) -> io::Result<()> {
+        self.pair.verify_transfer(&self.image, &self.parent)?;
+        let note = self.note.as_ref();
+        hold(&self.pair, Pair::holder()?, note.map(Note::file))?;
+        // The holder has all three. Only now does the note go with the copy:
+        // where it was refused, or is cut off itself, the note stays.
+        note.map_or(Ok(()), Note::retire)
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn interrupted_copy_is_removed_only_by_identity() {
-        let temp = std::env::temp_dir();
-        let notes = temp.join(crate::random::token_hex(16).unwrap());
-        fs::create_dir(&notes).unwrap();
-        let roots = Roots::open(&temp, &notes).unwrap();
-        let leaf = format!("{PREFIX}{}", crate::random::token_hex(16).unwrap());
-        let path = temp.join(&leaf);
-        let image = path.join(PROGRAM);
-        fs::create_dir(&path).unwrap();
-        fs::write(&image, b"old").unwrap();
-        let pair = Pair {
-            image: attributes(&image).unwrap(),
-            folder: attributes(&path).unwrap(),
-        };
-        roots.save(&leaf, &pair).unwrap();
-        drop(pair);
-        let other = temp.join(crate::random::token_hex(16).unwrap());
-        fs::rename(&image, &other).unwrap();
-        fs::write(&image, b"other").unwrap();
-        roots.recover();
-        assert_eq!(fs::read(&image).unwrap(), b"other");
-        fs::remove_file(&image).unwrap();
-        fs::rename(&other, &image).unwrap();
-        let moved = temp.join(crate::random::token_hex(16).unwrap());
-        fs::rename(&path, &moved).unwrap();
-        fs::create_dir(&path).unwrap();
-        fs::rename(moved.join(PROGRAM), &image).unwrap();
-        roots.recover();
-        assert_eq!(fs::read(&image).unwrap(), b"old");
-        fs::rename(&image, moved.join(PROGRAM)).unwrap();
-        fs::remove_dir(&path).unwrap();
-        fs::rename(moved, &path).unwrap();
-        let sibling = path.join("other");
-        fs::write(&sibling, b"other").unwrap();
-        assert!(roots.retry(&leaf).is_err());
-        assert_eq!(fs::read(&image).unwrap(), b"old");
-        fs::remove_file(sibling).unwrap();
-        roots.retry(&leaf).unwrap();
-        assert!(!path.exists());
-        drop(roots);
-        fs::remove_dir(notes).unwrap();
-    }
-
-    #[test]
-    fn a_second_link_disqualifies_the_copy() {
-        let path = std::env::temp_dir().join(crate::random::token_hex(16).unwrap());
-        fs::create_dir(&path).unwrap();
-        let image = path.join(PROGRAM);
-        fs::write(&image, b"original").unwrap();
-        let alias = path.join("alias");
-        fs::hard_link(&image, &alias).unwrap();
-        let read = attributes(&image).unwrap();
-        assert!(stamp(&read, false).is_err());
-        drop(read);
-        fs::remove_file(alias).unwrap();
-        fs::remove_file(image).unwrap();
-        fs::remove_dir(path).unwrap();
-    }
-
-    #[test]
-    fn handoff() {
-        if std::env::var_os(PAIR).is_some() {
-            let image = std::env::current_exe().unwrap();
-            let root = image.parent().unwrap().parent().unwrap();
-            finish_in(&Roots::open(root, root).unwrap()).unwrap();
-            return;
-        }
-        let temp = std::env::temp_dir();
-        let copy = Temporary::prepare(&std::env::current_exe().unwrap(), &temp, &temp).unwrap();
-        let image = PathBuf::from(&copy.plan.argv()[0]);
-        let path = image.parent().unwrap();
-        let plan = Spawn::new([
-            image.to_str().unwrap(),
-            "--exact",
-            "spawn::removal::tests::handoff",
-        ])
-        .with_cwd(path)
-        .with_program_quoted();
-        let roots = Roots::open(&temp, &temp).unwrap();
-        let leaf = copy.leaf.clone();
-        roots.save(&leaf, &copy.pair).unwrap();
-        assert!(roots.retry(&leaf).is_err());
-        let mut child = copy.pair.start(plan, true).unwrap();
-        drop(copy);
-        assert!(
-            child
-                .wait_timeout(Duration::from_secs(60))
-                .unwrap()
-                .unwrap()
-                .success()
-        );
-        let start = Instant::now();
-        while path.exists() && start.elapsed() < Duration::from_secs(12) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        eprintln!(
-            "after exit {:?}, image remains {}, folder remains {}",
-            start.elapsed(),
-            image.exists(),
-            path.exists()
-        );
-        assert!(!path.exists(), "{}", path.display());
-        roots.retry(&leaf).unwrap();
-    }
-}
+mod tests;
