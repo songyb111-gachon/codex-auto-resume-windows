@@ -287,6 +287,7 @@
   "compat.title": "Tương thích với Codex",
   "confirm.cancel": "Dừng khôi phục “{name}”? Lượt tiếp tục đang chạy trong Codex sẽ không bị dừng.",
   "confirm.cancel_all": "Dừng mọi lần khôi phục đang chờ? Những gì đã chuyển cho Codex chỉ được rút lại nếu vẫn còn trong hàng đợi.",
+  "confirm.close_message": "Đóng mà không lưu thay đổi trong tin nhắn?",
   "confirm.clear": "Ẩn các lần khôi phục đã kết thúc khỏi lịch sử? Không có gì bị xóa, và các lần khôi phục còn có thể thay đổi vẫn hiển thị.",
   "confirm.prerelease": "Phiên bản {version} là bản tiền phát hành: được công bố trước khi bản chính thức hoàn tất, và được kiểm thử ít hơn bản chính thức. Cài đặt? Bản này được đối chiếu với tổng kiểm tra đã công bố trước khi chạy bất cứ thứ gì, vẫn là phiên bản Tiêu chuẩn hoặc Nâng cao bạn đang dùng, và cài đặt, trạng thái tạm dừng, mọi thứ đang chờ cùng lựa chọn chạy khi đăng nhập của bạn đều được giữ nguyên.",
   "confirm.project_always": "Cho phép dự án của “{name}” tiếp tục? Khi đó các tác vụ của dự án có thể được gửi mà không hỏi bạn, trong phạm vi Cài đặt cho phép. Lúc này không gửi gì.",

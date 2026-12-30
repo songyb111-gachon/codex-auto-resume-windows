@@ -287,6 +287,7 @@
   "compat.title": "Compatibilidade do Codex",
   "confirm.cancel": "Parar de recuperar \"{name}\"? Uma continuação que já está em execução no Codex não é interrompida.",
   "confirm.cancel_all": "Parar todas as recuperações pendentes? O que já foi entregue ao Codex só é retirado se ainda estiver na fila.",
+  "confirm.close_message": "Fechar sem salvar as alterações na mensagem?",
   "confirm.clear": "Ocultar do histórico as recuperações concluídas? Nada é excluído, e as recuperações que ainda podem mudar continuam visíveis.",
   "confirm.prerelease": "A versão {version} é uma versão prévia: publicada antes de o lançamento estar pronto, e testada menos que um lançamento. Instalar? Ela é conferida com a soma de verificação publicada antes de qualquer execução, continua na edição que você tem, e suas configurações, sua pausa, tudo o que está aguardando e a opção de iniciar ao entrar são mantidos.",
   "confirm.project_always": "Deixar o projeto de \"{name}\" ser retomado? As tarefas dele poderão ser enviadas sem perguntar a você, conforme as configurações permitirem. Nada é enviado agora.",

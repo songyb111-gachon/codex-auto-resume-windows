@@ -24,6 +24,7 @@ pub struct State {
     pub history: Vec<Map>,
     pub pending: Vec<Map>,
     pub names: Vec<(String, String)>,
+    pub labels: crate::work::Choices,
     pub recent: Vec<(String, String)>,
     pub picked: Vec<(String, String)>,
     pub counts: Vec<Value>,
@@ -70,8 +71,9 @@ impl State {
         }
     }
     pub fn name(&self, id: &str) -> String {
-        self.names
+        self.labels
             .iter()
+            .chain(&self.names)
             .chain(&self.picked)
             .chain(&self.recent)
             .find(|p| p.0 == id)

@@ -142,3 +142,83 @@ fn conversations_of_one_name_and_one_minute_are_told_apart() {
     assert_eq!(sheet.rows[0].cells[0], "Review (019abcde-0001)");
     assert_eq!(sheet.rows[1].cells[0], "Review (019abcde-0002)");
 }
+
+#[test]
+fn dashboard_regression_history_loads_names_on_its_own() {
+    let mut bar = crate::schedule::Bar::new(false);
+    bar.shared.replace(ready());
+    let d = Data::default();
+    assert_eq!(
+        calls(send(&mut bar, &d, Message::Shown)),
+        [("advanced-conversations".into(), "{}".into())]
+    );
+}
+
+#[test]
+fn dashboard_regression_history_uses_picker_labels() {
+    let mut state = ready();
+    state.recent = ["12345678a", "12345678b"]
+        .map(|id| (id.into(), "Review".into()))
+        .to_vec();
+    state.prompts = map(
+        r#"{"prompts":[{"completed":true,"prompt_id":5,"thread_id":"12345678b","reason":"delivered","finished_at":7}]}"#,
+    );
+    state.rebuild(&Data::default());
+    let Value::Array(cells) = &state.history[0]["row_cells"] else {
+        panic!()
+    };
+    assert!(
+        cells.contains(&Value::from(state.schedule_choices()[1].1.clone())),
+        "{cells:?}"
+    );
+}
+
+#[test]
+fn dashboard_regression_history_recovers_without_a_revision() {
+    for refused in [false, true] {
+        let mut bar = crate::schedule::Bar::new(false);
+        bar.shared.replace(ready());
+        bar.shared.borrow_mut().prompts.clear();
+        let mut d = Data::default();
+        assert_eq!(
+            calls(send(&mut bar, &d, Message::Tick))[0].0,
+            "advanced-prompts"
+        );
+        if refused {
+            send(&mut bar, &d, ok("advanced-prompts", r#"{"done":false}"#));
+        }
+        for _ in 0..100 {
+            assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+        }
+        d.now += 15.;
+        assert_eq!(
+            calls(send(&mut bar, &d, Message::Tick)),
+            [("advanced-prompts".into(), "{}".into())],
+            "refused={refused}"
+        );
+        send(
+            &mut bar,
+            &d,
+            ok(
+                "advanced-prompts",
+                r#"{"done":true,"prompts":[{"completed":true,"prompt_id":5,"reason":"delivered","finished_at":7}]}"#,
+            ),
+        );
+        assert_eq!(bar.shared.borrow().history.len(), 1);
+    }
+}
+
+#[test]
+fn dashboard_regression_missing_shared_prompts_and_late_reads() {
+    let mut bar = crate::schedule::Bar::new(false);
+    bar.shared.replace(ready());
+    let d = Data::default();
+    assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+    bar.shared.borrow_mut().prompts.clear();
+    assert_eq!(
+        calls(send(&mut bar, &d, Message::Tick))[0].0,
+        "advanced-prompts"
+    );
+    assert!(send(&mut bar, &d, ok("advanced-list", "{}")).is_empty());
+    assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+}

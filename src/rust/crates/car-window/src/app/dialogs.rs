@@ -199,11 +199,15 @@ impl Host {
             if let Some(id) = restored
                 && tab == surface.book.current()
                 && s.shell.tree.holds(id)
-                && owner.foreground()
                 && owner.visible()
                 && owner.enabled()
             {
+                // Activation may follow teardown. Remember the control even then,
+                // and never take native focus from another application.
                 s.router.focus(&mut s.shell, &s.clock, id, By::Keyboard);
+                if owner.foreground() {
+                    owner.focus();
+                }
             }
         }
         surface

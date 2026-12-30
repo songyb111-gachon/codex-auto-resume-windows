@@ -147,6 +147,7 @@
   "compat.title": "Codex compatibility",
   "confirm.cancel": "Stop recovering \"{name}\"? A continuation already running in Codex is not stopped.",
   "confirm.cancel_all": "Stop every pending recovery? Anything already handed to Codex is withdrawn only if it is still queued.",
+  "confirm.close_message": "Close without saving your changes to the message?",
   "confirm.clear": "Hide finished recoveries from the history? Nothing is deleted, and recoveries that may still change stay visible.",
   "confirm.repair": "Run setup again to repair the Windows registrations, and start the watcher if it is stopped? Settings, pending recoveries, a pause and the sign-in choice are all kept.",
   "confirm.reset": "Give \"{name}\" its attempts back? It waits and is checked again; nothing is sent now.",

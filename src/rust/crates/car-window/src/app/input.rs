@@ -110,6 +110,8 @@ pub fn to_tree(mut event: Event, factor: f32) -> Event {
 #[derive(Default)]
 pub struct Router {
     pub focus: Option<NodeId>,
+    /// The focus was last placed by the keyboard: its ring is shown again when the window is active again.
+    ringed: bool,
     pub hover: Option<NodeId>,
     pub capture: Option<NodeId>,
 }
@@ -224,7 +226,8 @@ impl Router {
             tell(s, was, clock, Input::Blur);
         }
         s.nodes.focused = Some(id);
-        if by == By::Keyboard {
+        self.ringed = by == By::Keyboard;
+        if self.ringed {
             car_ui::access::show(&mut s.tree, clock, id)
         }
         tell(s, id, clock, Input::Focus(by));
@@ -414,6 +417,15 @@ impl Router {
             return None;
         }
         match event {
+            // As it was before the window was left: no ring the keyboard did not put there, and no scrolling.
+            Event::Focus(true) => {
+                if let Some(id) = self.focus
+                    && enabled(s, id)
+                {
+                    let by = [By::Pointer, By::Keyboard][usize::from(self.ringed)];
+                    tell(s, id, clock, Input::Focus(by));
+                }
+            }
             Event::Key(k) => return self.key(s, clock, k, current),
             Event::Caption(button, look) => {
                 let id = s.captions[COMMANDS.iter().position(|&b| b == button)?];
@@ -534,6 +546,26 @@ fn pending_tabs_through_the_shared_slot_after_rescan() {
         }
         for expected in [rescan, cancel, records] {
             assert_eq!(tab(&mut router, &mut shell, true), expected);
+        }
+    });
+}
+
+#[test]
+fn dashboard_regression_activation_restores_the_invoking_button() {
+    use crate::actions::tests::{data, matrix, mount, view};
+    matrix(false, |layout, _, _| {
+        let d = data("pending");
+        let mut shell = mount(layout, &d, &mut super::Book::default());
+        let button = shell.nodes.id("pending.rescan").unwrap();
+        view(&mut shell, &d, layout).enable(button, true);
+        for by in [By::Keyboard, By::Pointer] {
+            let mut router = Router::default();
+            router.focus(&mut shell, layout.clock, button, by);
+            for on in [false, true] {
+                router.route(&mut shell, layout.clock, Event::Focus(on), "pending");
+                let touch = shell.tree.get::<Spoken<Button>>(button).unwrap().0.touch();
+                assert_eq!(touch.shows_ring(layout.clock), on && by == By::Keyboard);
+            }
         }
     });
 }

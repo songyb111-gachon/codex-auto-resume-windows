@@ -287,6 +287,7 @@
   "compat.title": "Kompatibilita s Codexem",
   "confirm.cancel": "Přestat obnovovat „{name}“? Pokračování, které už v Codexu běží, se nezastaví.",
   "confirm.cancel_all": "Zastavit všechna čekající obnovení? Cokoli, co už bylo předáno Codexu, se stáhne jen tehdy, pokud je stále ve frontě.",
+  "confirm.close_message": "Zavřít bez uložení změn ve zprávě?",
   "confirm.clear": "Skrýt dokončená obnovení z historie? Nic se neodstraní a obnovení, která se ještě mohou změnit, zůstanou viditelná.",
   "confirm.prerelease": "Verze {version} je předběžná verze: vydaná před dokončením vydání a testovaná méně než vydání. Nainstalovat ji? Před spuštěním čehokoli se zkontroluje podle zveřejněného kontrolního součtu, zůstane ve vaší stávající edici a vaše nastavení, pozastavení, vše čekající i volba spuštění po přihlášení zůstanou zachovány.",
   "confirm.project_always": "Povolit pokračování projektu, do kterého patří konverzace „{name}“? Jeho úlohy se pak mohou odesílat bez dotazu, pokud to nastavení dovolí. Nic se teď neodešle.",

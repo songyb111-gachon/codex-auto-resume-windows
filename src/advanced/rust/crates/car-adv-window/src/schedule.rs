@@ -37,6 +37,7 @@ impl Catalog {
         }
     }
 }
+const READ_TIMEOUT: f64 = 10.;
 const BUTTONS: [(Key, Key); 5] = [
     ("schedule.edit", "queue.edit"),
     ("schedule.go", "queue.go_on"),
@@ -59,6 +60,8 @@ pub struct Bar {
     note: Option<(String, String)>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
+    deadline: f64,
+    retry: Vec<(Key, f64)>,
     clear: Option<(Map, bool)>,
 }
 impl Bar {
@@ -106,15 +109,27 @@ impl Bar {
             self.reads.push_back(cmd)
         }
     }
-    fn next(&mut self, out: &mut Vec<Effect>) {
+    fn next(&mut self, now: f64, out: &mut Vec<Effect>) {
+        // Reads are idempotent. A lost reply must not hold the other reads behind it.
+        if now >= self.deadline
+            && let Some(cmd) = self.reading.take()
+        {
+            self.queue(cmd);
+        }
+        self.retry.retain(|(_, until)| now < *until);
         if self.reading.is_none()
-            && let Some(cmd) = self.reads.pop_front()
+            && let Some(at) = self
+                .reads
+                .iter()
+                .position(|cmd| !self.retry.iter().any(|(key, _)| key == cmd))
+            && let Some(cmd) = self.reads.remove(at)
         {
             let args = if cmd == "advanced-words" {
                 self.shared.borrow().c.locale_args(None)
             } else {
                 Map::new()
             };
+            self.deadline = now + READ_TIMEOUT;
             self.reading = Some(cmd);
             out.push(call(cmd, args, false))
         }
@@ -135,15 +150,20 @@ impl Bar {
             }
             if s.counts_changed() {
                 self.queue("advanced-resets")
-            } else if s.standing("prompt_queue") && s.prompts.is_empty() {
-                self.queue("advanced-prompts")
             }
-            if shown && self.pending && s.standing("prompt_queue") {
+            if shown && (self.pending || !s.clear) && s.standing("prompt_queue") {
                 self.queue("advanced-conversations")
             }
         }
         if !self.pending && std::mem::take(&mut s.clear) && !d.busy.waiting() {
             self.ask_clear(&s, d, out)
+        }
+        if s.prompts.is_empty()
+            && s.standing("prompt_queue")
+            && !matches!(self.reading, Some("advanced-prompts" | "advanced-resets"))
+            && !self.reads.contains(&"advanced-resets")
+        {
+            self.queue("advanced-prompts");
         }
         let open = s.opening.take();
         drop(s);
@@ -156,7 +176,7 @@ impl Bar {
                 self.press("schedule.edit", out)
             }
         }
-        self.next(out)
+        self.next(d.now, out)
     }
     fn ask_clear(&mut self, s: &State, d: &Data, out: &mut Vec<Effect>) {
         let ids: Vec<Value> = s.completed().map(Value::from).collect();
@@ -300,6 +320,10 @@ impl Bar {
         let mut s = shared.borrow_mut();
         if self.reading == Some(k) {
             self.reading = None;
+            if !done {
+                self.retry.push((k, d.now + READ_TIMEOUT));
+                self.queue(k);
+            }
             if k == "advanced-words" {
                 if done && let Some(words) = object(&r, "words") {
                     s.c.words = words.clone()
@@ -307,7 +331,7 @@ impl Bar {
             } else {
                 let active = s.standing("prompt_queue");
                 s.adopt(k, &r, d);
-                if self.pending && k == "advanced-list" && !active && s.standing("prompt_queue") {
+                if k == "advanced-list" && !active && s.standing("prompt_queue") {
                     self.queue("advanced-conversations")
                 }
             }
@@ -319,6 +343,16 @@ impl Bar {
             {
                 self.queue("advanced-prompts")
             }
+        } else if matches!(
+            k,
+            "advanced-words"
+                | "advanced-list"
+                | "advanced-resets"
+                | "advanced-prompts"
+                | "advanced-conversations"
+        ) {
+            // A late read is never an action receipt.
+            return;
         } else {
             if k == "advanced-prompts-clear-done" {
                 if done {
@@ -365,7 +399,7 @@ impl Bar {
             }
         }
         drop(s);
-        self.next(out);
+        self.next(d.now, out);
         out.push(Effect::Rebuild)
     }
 }
@@ -516,7 +550,7 @@ impl Page for Bar {
                     self.note = Some((self.selection.clone(), note));
                     self.queue("advanced-list");
                     self.queue("advanced-prompts");
-                    self.next(out);
+                    self.next(d.now, out);
                     out.push(Effect::Rebuild)
                 }
             }

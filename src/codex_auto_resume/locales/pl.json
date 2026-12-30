@@ -287,6 +287,7 @@
   "compat.title": "Zgodność z Codex",
   "confirm.cancel": "Zatrzymać odzyskiwanie „{name}”? Kontynuacja, która już działa w Codex, nie zostanie zatrzymana.",
   "confirm.cancel_all": "Zatrzymać wszystkie oczekujące odzyskiwania? To, co już przekazano do Codex, zostanie wycofane tylko wtedy, gdy nadal czeka w kolejce.",
+  "confirm.close_message": "Zamknąć bez zapisywania zmian w wiadomości?",
   "confirm.clear": "Ukryć zakończone odzyskiwania w historii? Nic nie zostanie usunięte, a odzyskiwania, które mogą się jeszcze zmienić, pozostaną widoczne.",
   "confirm.prerelease": "Wersja {version} to wersja przedpremierowa: opublikowana, zanim jej wydanie zostało ukończone, i przetestowana słabiej niż wydanie. Zainstalować ją? Zanim cokolwiek zostanie uruchomione, jest sprawdzana z opublikowaną sumą kontrolną, pozostaje w Twojej edycji, a Twoje ustawienia, wstrzymanie, wszystko, co czeka, oraz wybór uruchamiania przy logowaniu zostaną zachowane.",
   "confirm.project_always": "Pozwolić wznawiać projekt, do którego należy „{name}”? Jego zadania mogą być wtedy wysyłane bez pytania Cię, na ile pozwalają ustawienia. Teraz nic nie zostanie wysłane.",
