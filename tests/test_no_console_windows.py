@@ -532,7 +532,7 @@ class WindowStartTests(unittest.TestCase):
     def test_the_scan_finds_the_windows_starts(self):
         self.assertEqual({name for name, text in self.sources.items() if "SystemStarter" in text}, {
             "car-installer/src/contracts.rs", "car-installer/src/carrier/tests.rs", "car-installer/src/dashboard.rs",
-            "car-installer/src/install.rs", "car-installer/src/remove.rs",
+            "car-installer/src/install.rs",
             "car-window/src/app/replacement.rs", "car-window/src/bootstrap.rs", "car-window/src/bootstrap/scratch.rs",
             "car-window/src/bootstrap/tests.rs", "car-window/src/bridge/process.rs", "car-window/src/maintenance/worker.rs",
         })
