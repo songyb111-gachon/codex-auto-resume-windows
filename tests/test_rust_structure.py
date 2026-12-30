@@ -117,7 +117,7 @@ STANDARD_GRAPH = {
                     "car-surface", "car-words"},
     "car-watcher": {"car-codex", "car-config", "car-control", "car-engine", "car-machine", "car-platform", "car-policy",
                     "car-scheduler", "car-store", "car-surface", "car-words"},
-    "car-bin": {"car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
+    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
                 "car-watcher", "car-words"},
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate

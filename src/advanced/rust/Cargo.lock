@@ -197,6 +197,7 @@ version = "0.0.0"
 dependencies = [
  "car-config",
  "car-control",
+ "car-deploy",
  "car-machine",
  "car-platform",
  "car-policy",
@@ -244,6 +245,14 @@ dependencies = [
  "car-surface",
  "car-words",
  "rusqlite",
+]
+
+[[package]]
+name = "car-deploy"
+version = "0.0.0"
+dependencies = [
+ "car-machine",
+ "car-platform",
 ]
 
 [[package]]

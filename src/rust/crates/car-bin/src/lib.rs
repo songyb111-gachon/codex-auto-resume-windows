@@ -30,6 +30,7 @@ use car_platform::spawn::{Spawn, Stream, SystemStarter};
 pub mod answers;
 pub mod argparse;
 pub mod cli;
+pub mod deploy;
 pub mod edition;
 mod exclusive;
 pub mod handed;

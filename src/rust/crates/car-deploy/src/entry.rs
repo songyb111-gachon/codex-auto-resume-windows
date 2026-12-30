@@ -1,0 +1,466 @@
+//! One installation from beginning to end, as install.ps1 is asked for it: this run's variables read once and kept from
+//! what it starts, the installer's lock on the calling thread, the transaction and its recovery, and the exit code.
+//!
+//! The lock is taken on the thread that calls and nowhere else. A script of an earlier version that holds it already
+//! calls from the same thread, is let in as today's script is, and holds it still when this returns.
+use crate::cores::{Cores, Here, PROGRESS, Places, Refusals};
+use crate::event::{Answer, Event, Output};
+use crate::forward::{Input, Recovery, Resolution, Services, Stop};
+use crate::home;
+use crate::outcome::{Failure, Outcome};
+use crate::output::{Line, Message as M};
+use crate::plugin::{MARKET, transport::Transport};
+use crate::records::{Records, journal::Stamp, phase::Coordinator, phase::PHASE};
+use crate::request::{Answers, Edition, ExpectedHome, Origin};
+use crate::transaction::{EnterError, Installer};
+use crate::windows::Search;
+use car_machine::json::{Map, Value};
+use car_platform::deployment::Folder;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+
+const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
+const STARTER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
+const HANDED: &str = "CODEX_AR_HANDOVER_UPDATE";
+const SIGN_IN: &str = "CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED";
+const CLAIMED: [&str; 3] = [
+    "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME",
+    "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE",
+    "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN",
+];
+/// What the bootstrap wrote beside `install\` of the installation it had decided about.
+const EXPECTED: &str = ".codex-auto-resume-expected.json";
+const DATA_FOLDER: &str = ".codex-auto-resume";
+const SCRIPT_LIMIT: u32 = 4 * 1024 * 1024;
+
+/// One call of `install\install.ps1`, by whoever makes it.
+pub struct Call {
+    /// The script's own full path: the archive is the folder above its own.
+    pub script: PathBuf,
+    /// Its switches, bound here as PowerShell binds them.
+    pub switches: Vec<String>,
+    pub environment: Vec<(OsString, OsString)>,
+}
+
+/// What this crate is given because its owners stand above it: car-store's read-only look at a database, and the start
+/// of an engine that holds its image until the process is there.
+pub struct Outside<T> {
+    pub reads: fn(&Path, u8) -> bool,
+    pub codex: T,
+}
+
+struct Variables(Vec<(OsString, OsString)>);
+impl Variables {
+    fn get(&self, name: &str) -> Option<&OsStr> {
+        self.0
+            .iter()
+            .find(|(each, _)| each.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_os_str())
+    }
+    fn text(&self, name: &str) -> Option<&str> {
+        self.get(name)?.to_str().filter(|s| !s.trim().is_empty())
+    }
+    fn path(&self, name: &str) -> Option<PathBuf> {
+        self.get(name).filter(|s| !s.is_empty()).map(PathBuf::from)
+    }
+    /// Read once: what this run starts, and what lives on after it, never inherits an answer meant for it.
+    fn for_others(&self) -> Vec<(OsString, OsString)> {
+        self.0
+            .iter()
+            .filter(|(name, _)| {
+                ![PROGRESS, HANDED, SIGN_IN]
+                    .iter()
+                    .chain(&CLAIMED)
+                    .any(|own| name.eq_ignore_ascii_case(own))
+            })
+            .cloned()
+            .collect()
+    }
+}
+
+/// The bootstrap's snapshot of what it decided to replace. A file that cannot be read is no permission.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Expected {
+    edition: String,
+    version: String,
+    manifest: Option<String>,
+    pending: Option<String>,
+}
+impl Expected {
+    fn read(bytes: &[u8]) -> Option<Self> {
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+        let fields = car_machine::json::from_slice_bounded(bytes, 100)
+            .ok()?
+            .into_object()
+            .ok()?;
+        let text = |fields: &Map, name: &str| match fields.get(name) {
+            None => Some(None),
+            Some(Value::Str(text)) => Some(Some(text.as_str()?.to_owned())),
+            Some(Value::Null) => Some(Some(String::new())),
+            Some(_) => None,
+        };
+        Some(Self {
+            edition: text(&fields, "edition")?.unwrap_or_default(),
+            version: text(&fields, "version")?.unwrap_or_default(),
+            manifest: text(&fields, "manifest")?,
+            pending: text(&fields, "pending")?,
+        })
+    }
+    fn home(&self) -> Option<ExpectedHome<'_>> {
+        let edition = match self.edition.as_str() {
+            "" => None,
+            "standard" => Some(Edition::Standard),
+            "advanced" => Some(Edition::Advanced),
+            _ => return None,
+        };
+        Some(ExpectedHome {
+            edition,
+            version: &self.version,
+            manifest: self.manifest.as_deref(),
+            pending: self.pending.as_deref(),
+        })
+    }
+}
+
+/// Every line of the run, the refusals of a question that has no output of its own before the line that follows it.
+struct Relay<'a> {
+    refusals: &'a Refusals,
+    /// Whether any line has asked for another run yet.
+    again: bool,
+    said: &'a mut dyn FnMut(&Line),
+}
+impl Relay<'_> {
+    fn line(&mut self, line: &Line) {
+        for owed in self.refusals.take() {
+            (self.said)(&owed);
+        }
+        self.again |= [M::RetryInstaller, M::RetrySetup, M::RepairAgain]
+            .into_iter()
+            .any(|m| m.line().text == line.text);
+        (self.said)(line);
+    }
+    fn say(&mut self, lines: impl IntoIterator<Item = Line>) {
+        for line in lines {
+            self.line(&line);
+        }
+    }
+    fn end(&mut self, outcome: Outcome<'_>) -> i32 {
+        self.say(outcome.last().into_iter().map(M::line));
+        outcome.code()
+    }
+}
+impl Output for Relay<'_> {
+    /// A log or a window that has gone never stops an installation.
+    fn emit(&mut self, event: Event) -> Answer<()> {
+        if let Event::Line(line) = event {
+            self.line(&line);
+        }
+        Ok(())
+    }
+}
+
+/// `yyyyMMddHHmmss` and `yyyy-MM-ddTHH:mm:sszzz` of this PC's clock, as Get-Date gives both.
+fn moment() -> Option<(Stamp, String)> {
+    use car_machine::localclock::LocalClock;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as i64;
+    let at = car_platform::localclock::Crt.localtime(now as f64).ok()?;
+    let days = {
+        // Days from 1970-01-01, a year taken to begin in March.
+        let year = at.year - i64::from(at.mon <= 2);
+        let era = year.div_euclid(400);
+        let part = year.rem_euclid(400);
+        let day = (153 * ((at.mon + 9) % 12) + 2) / 5 + at.mday - 1;
+        era * 146_097 + part * 365 + part / 4 - part / 100 + day - 719_468
+    };
+    let shift = days * 86_400 + at.hour * 3600 + at.min * 60 + at.sec - now;
+    let (sign, minutes) = (if shift < 0 { '-' } else { '+' }, (shift.abs() + 30) / 60);
+    let digits = format!(
+        "{:04}{:02}{:02}{:02}{:02}{:02}",
+        at.year, at.mon, at.mday, at.hour, at.min, at.sec
+    );
+    let written = format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{sign}{:02}:{:02}",
+        at.year,
+        at.mon,
+        at.mday,
+        at.hour,
+        at.min,
+        at.sec,
+        minutes / 60,
+        minutes % 60
+    );
+    Some((Stamp::parse(&digits).ok()?, written))
+}
+
+/// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
+/// ends. A cut found from before, a first installation and an accepted setup wait for the next run.
+fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
+    matches!(
+        stop.recovery,
+        Some(Recovery::UndoCopy | Recovery::UndoMigration | Recovery::ResolveChild)
+    ) && home
+        .read(PHASE, 2 * 1024 * 1024)
+        .ok()
+        .flatten()
+        .and_then(|(bytes, _)| Coordinator::read(&bytes).ok())
+        .is_some_and(|c| c.intent.transaction == transaction && c.intent.source.is_some())
+}
+
+/// Installs, updates or repairs. `said` is told every line in order; what it does with one never stops the run.
+/// The code is install.ps1's: 0 only where the version of this archive is installed.
+pub fn install(
+    installer: &Installer,
+    call: &Call,
+    outside: Outside<impl Transport>,
+    said: &mut dyn FnMut(&Line),
+) -> i32 {
+    let refusals = Refusals::default();
+    let mut out = Relay {
+        refusals: &refusals,
+        again: false,
+        said,
+    };
+    let locked = match installer.enter(|_| Ok(())) {
+        Ok(locked) => locked,
+        Err(EnterError::Refused(refusal)) => return out.end(Outcome::Refused(refusal)),
+        Err(EnterError::Recheck(_)) => return out.end(Outcome::Failed(Failure::InvalidLocation)),
+    };
+    let ended = under_lock(&locked, call, outside, &refusals, &mut out);
+    out.say(refusals.take());
+    ended
+}
+
+fn under_lock(
+    locked: &crate::transaction::Locked<'_>,
+    call: &Call,
+    mut outside: Outside<impl Transport>,
+    refusals: &Refusals,
+    out: &mut Relay<'_>,
+) -> i32 {
+    let given = Variables(call.environment.clone());
+    let title = || [M::Blank, M::Title, M::Blank].map(M::line);
+    let stop = |out: &mut Relay<'_>, failure: Failure<'_>| {
+        out.say(title());
+        out.end(Outcome::Failed(failure))
+    };
+    let Some(profile) = given.path("USERPROFILE") else {
+        return stop(out, Failure::InvalidLocation);
+    };
+    let ordinary = profile.join(DATA_FOLDER);
+    let root = given
+        .text(HOME)
+        .map_or_else(|| ordinary.clone(), PathBuf::from);
+    let data = [
+        Some(profile.join("AppData")),
+        given.path("LOCALAPPDATA"),
+        given.path("APPDATA"),
+    ];
+    let excluded = data.each_ref().map(|path| path.as_deref());
+    let there = root.exists();
+    if !there && home::location(&root, None, excluded) != Ok(true) {
+        return stop(out, Failure::InvalidLocation);
+    }
+    let Some(archive) = call.script.parent().and_then(Path::parent) else {
+        return stop(out, Failure::MissingPayload);
+    };
+    let Ok(payload) = Folder::open(&archive.join("payload")) else {
+        return stop(out, Failure::MissingPayload);
+    };
+    let gate = archive.join(EXPECTED);
+    let expected = if gate.exists() {
+        match std::fs::read(&gate).ok().and_then(|b| Expected::read(&b)) {
+            Some(found) if found.home().is_some() => Some(found),
+            _ => {
+                out.say(title());
+                return out.end(Outcome::Refused(crate::request::Refusal::Changed));
+            }
+        }
+    } else {
+        None
+    };
+    // The core writes the root's marker; the folder itself has to be there to be held for the whole run.
+    if !there && std::fs::create_dir_all(&root).is_err() {
+        return stop(out, Failure::InvalidLocation);
+    }
+    let code = match Folder::open(&root) {
+        Err(_) => stop(out, Failure::InvalidLocation),
+        Ok(home) => {
+            let places = Places {
+                payload: payload.path().to_owned(),
+                home: home.path().to_owned(),
+                environment: given.for_others(),
+            };
+            let run = Run {
+                call,
+                given: &given,
+                profile: &profile,
+                ordinary: &ordinary,
+                excluded,
+                home: &home,
+                payload: &payload,
+                archive,
+                expected: expected.as_ref(),
+            };
+            run.transact(locked, &places, &mut outside, refusals, out)
+        }
+    };
+    if !there && code != 0 {
+        // Only an empty folder goes: a refusal before the claim leaves nothing behind, as the script leaves nothing.
+        let _ = std::fs::remove_dir(&root);
+    }
+    code
+}
+
+struct Run<'a> {
+    call: &'a Call,
+    given: &'a Variables,
+    profile: &'a Path,
+    ordinary: &'a Path,
+    excluded: [Option<&'a Path>; 3],
+    home: &'a Folder,
+    payload: &'a Folder,
+    archive: &'a Path,
+    expected: Option<&'a Expected>,
+}
+
+impl Run<'_> {
+    /// Add or remove programs has an entry only for the ordinary home, so only that one keeps the script it names.
+    fn kept_script(&self) -> Option<Vec<u8>> {
+        let here = home::canonical(self.home.path()).ok()?;
+        if self.given.text(HOME).is_some() && home::canonical(self.ordinary).ok()? != here {
+            return None;
+        }
+        let folder = Folder::open(&self.archive.join("install")).ok()?;
+        let name = self.call.script.file_name()?;
+        folder
+            .read(name.to_str()?, SCRIPT_LIMIT)
+            .ok()?
+            .map(|(bytes, _)| bytes)
+    }
+
+    fn reply(&self) -> Option<String> {
+        let [home, core, token] = CLAIMED.map(|name| self.given.text(name));
+        Some(format!(
+            "answers: home, core, token\n{}\n{}\n{}",
+            home?, core?, token?
+        ))
+    }
+
+    fn transact(
+        &self,
+        locked: &crate::transaction::Locked<'_>,
+        places: &Places,
+        outside: &mut Outside<impl Transport>,
+        refusals: &Refusals,
+        out: &mut Relay<'_>,
+    ) -> i32 {
+        let is_one = |name: &str| self.given.get(name).is_some_and(|value| value == "1");
+        let updating = matches!(
+            self.given.get(HANDED).and_then(OsStr::to_str),
+            Some("update" | "another")
+        );
+        let transaction = car_platform::random::token_hex(16)
+            .ok()
+            .and_then(|digits| u128::from_str_radix(&digits, 16).ok());
+        let (Some(transaction), Some((stamp, written))) = (transaction, moment()) else {
+            return out.end(Outcome::Failed(Failure::Setup));
+        };
+        let cache = self
+            .given
+            .text("CODEX_HOME")
+            .map_or_else(|| self.profile.join(".codex"), PathBuf::from)
+            .join("plugins")
+            .join("cache")
+            .join(MARKET);
+        let cache = cache.is_dir().then_some(cache);
+        let kept = self.kept_script();
+        let mut reply = self.reply();
+        let switches: Vec<&str> = self.call.switches.iter().map(String::as_str).collect();
+        let environment = Here::new(|core, engine: &Path| places.trusted(refusals, core, engine));
+        let mut cores = Cores::new(places, refusals, outside.reads);
+        let mut reopen = None;
+        let mut settling = false;
+        loop {
+            // One use: what follows a run that has stopped asks the core again.
+            let answered = reply.take();
+            let input = Input {
+                origin: Origin::Script {
+                    expected: self.expected.and_then(Expected::home),
+                    updating,
+                    confirmation: None,
+                },
+                switches: &switches,
+                answers: Answers {
+                    progress: is_one(PROGRESS),
+                    sign_in_answered: is_one(SIGN_IN),
+                    claim: None,
+                },
+                reply: answered.as_deref(),
+                home: self.home,
+                payload: self.payload,
+                profile: self.profile,
+                excluded: self.excluded,
+                uninstaller: kept.as_deref(),
+                transaction,
+                stamp,
+                written: &written,
+                reopen: reopen.take(),
+            };
+            let mut services = Services {
+                environment: &environment,
+                search: Search {
+                    installer: std::process::id(),
+                    starter: self.given.text(STARTER).and_then(|n| n.trim().parse().ok()),
+                    cache: cache.as_deref(),
+                },
+                worker: &mut cores,
+                transport: &mut outside.codex,
+                out: &mut *out,
+            };
+            match locked.resume(input, &mut services) {
+                Ok(done) => {
+                    // What an earlier run left is settled, and that is all this run did.
+                    if !settling && matches!(done, Resolution::Restored(_)) && !out.again {
+                        out.say([M::RetryInstaller.line()]);
+                    }
+                    return done.code();
+                }
+                Err(mut stopped) => {
+                    if settling || !settles(self.home, &stopped, transaction) {
+                        self.reopen(&mut stopped, &environment, out);
+                        return stopped.code;
+                    }
+                    settling = true;
+                    reopen = stopped.reopen.take();
+                }
+            }
+        }
+    }
+
+    /// A window that was closed is opened again whatever happened to the rest.
+    fn reopen(&self, stop: &mut Stop, desk: &impl crate::windows::Desktop, out: &mut Relay<'_>) {
+        if let Some(owed) = stop.reopen.take() {
+            out.say(owed.open(self.home, desk, false));
+        }
+    }
+}
+
+/// The two streams of the script, line by line, for a program that is asked in a process of its own.
+pub fn print(line: &Line) {
+    use std::io::Write;
+    let text = line.wire();
+    let _ = match line.stream {
+        crate::output::Stream::Out => {
+            let mut out = std::io::stdout().lock();
+            out.write_all(text.as_bytes()).and_then(|()| out.flush())
+        }
+        crate::output::Stream::Error => std::io::stderr().lock().write_all(text.as_bytes()),
+    };
+}
+
+#[cfg(test)]
+#[path = "../tests/support/entry.rs"]
+mod tests;

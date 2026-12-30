@@ -1,5 +1,6 @@
 //! Shared installation decisions and protocols. Native calls stay in car-platform.
 pub mod cores;
+pub mod entry;
 pub mod event;
 pub mod forward;
 pub mod home;

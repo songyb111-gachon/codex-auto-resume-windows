@@ -69,7 +69,7 @@ STANDARD = {
     # S5.2: the command line reads the config, the store, the settings, the words and the vocabulary and asks
     # car-platform for the registrations (cli.py and commands/* import config, store, settings, l10n, machine and
     # startup/shortcut/addremove); Integration 8: `activate` reads the notices' URIs with car-surface's notice_uris
-    "car-bin": {"car-config", "car-control", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
+    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
                 "car-watcher", "car-words"},
     # P6 step 0: the host contracts write their replies with car-machine's JSON and take an edition's plug (car-policy Guarded)
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
