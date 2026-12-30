@@ -7,14 +7,20 @@ use crate::output::{Location, Message};
 use car_platform::deployment::{Folder, Kind};
 use std::path::{Path, PathBuf};
 
+mod entry;
+use entry::unregister;
+mod data;
+pub use data::purge;
+mod run;
+pub use run::{Input, Route, retained};
+
 fn token(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 /// `base`, or `base` as Folder::preserve renames it.
 fn kept(name: &str, base: &str) -> bool {
-    name.strip_prefix(base).is_some_and(|tail| {
-        tail.is_empty() || tail.strip_prefix(".retained-").is_some_and(token)
-    })
+    name.strip_prefix(base)
+        .is_some_and(|tail| tail.is_empty() || tail.strip_prefix(".retained-").is_some_and(token))
 }
 /// The settings of the advanced edition as they were before a version came back,
 /// and the copies an interrupted change of version left.
@@ -25,10 +31,7 @@ fn settings(name: &str) -> bool {
         || kept(name, "advanced.migrating.writing")
 }
 fn accounts(name: &str) -> bool {
-    staged_accounts(name)
-        || name
-            .strip_prefix("accounts.retained-")
-            .is_some_and(token)
+    staged_accounts(name) || name.strip_prefix("accounts.retained-").is_some_and(token)
 }
 
 fn collect(home: &Folder) -> Answer<Vec<PathBuf>> {
@@ -50,6 +53,9 @@ fn collect(home: &Folder) -> Answer<Vec<PathBuf>> {
             }
             found.len() < 4096
         })?;
+    }
+    if found.len() >= 4096 {
+        return Err(crate::event::Unreadable::Invalid);
     }
     Ok(found)
 }
@@ -100,9 +106,11 @@ pub fn names(left: &[Left], out: &mut dyn FnMut(Message<'_>)) {
 /// for its deletion included.
 pub fn saved_accounts(home: &Folder) -> Answer<bool> {
     let mut folders = vec![PathBuf::from("accounts")];
-    folders.extend(collect(home)?.into_iter().filter(|name| {
-        name.to_str().is_some_and(accounts)
-    }));
+    folders.extend(
+        collect(home)?
+            .into_iter()
+            .filter(|name| name.to_str().is_some_and(accounts)),
+    );
     for folder in folders {
         if Home::inspect(home, &folder)? != Some(Kind::Directory) {
             continue;

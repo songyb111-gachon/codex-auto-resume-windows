@@ -20,6 +20,37 @@ fn item(source: &str, signature: &str, end: &str) -> String {
 }
 
 fn main() {
+    // The core and the kept uninstaller must accept exactly the same
+    // generated names, including counter overflows and calendar dates.
+    // As with the Dashboard protocol below, use only the pure predicates.
+    let paths = source("car-config/src/paths.rs");
+    let left = source("car-bin/src/left.rs");
+    let mut purge = String::new();
+    for name in [
+        "fn utc_stamp(",
+        "fn backup(",
+        "fn pid(",
+        "pub fn settings_backup(",
+        "fn temporary_or_aside(",
+        "fn log_name(",
+    ] {
+        purge += &item(&paths, name, "\n}");
+    }
+    for name in [
+        "fn named(",
+        "fn interruption_id(",
+        "fn temporary(",
+        "fn beside_the_state(",
+        "fn a_request(",
+    ] {
+        purge += &item(&left, name, "\n}");
+    }
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("purge.rs"),
+        purge,
+    )
+    .unwrap();
+
     // Use the exact case-sensitive marker already read by the installer.
     let archive = source("car-installer/src/archive.rs");
     fs::write(
