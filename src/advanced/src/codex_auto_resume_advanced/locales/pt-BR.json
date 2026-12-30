@@ -1267,5 +1267,11 @@
   "page.option.full_email": "Mostrar os endereços de e-mail completos",
   "page.option.full_email_note": "Só o Dashboard deste PC os mostra. Relatórios e logs continuam a mascará-los.",
   "page.confirm.keep_choice_off": "\"Manter ligado\", abaixo, está desmarcado: ele se desliga sozinho quando algo de que depende dá errado. Marque \"Manter ligado\" e ele não se desligará sozinho: quando o que ele faz mudar, aparecer um aviso, uma parte dele falhar, não der para provar que uma continuação que ele enviou chegou ou o Codex for atualizado, ele continua ligado e esta página avisa você.",
-  "page.anchor_limits": "Não envia nenhuma mensagem, mas inicia o Codex uma vez para cada janela que abre, no máximo cinco vezes por dia."
+  "page.anchor_limits": "Não envia nenhuma mensagem, mas inicia o Codex uma vez para cada janela que abre, no máximo cinco vezes por dia.",
+  "name.cloud_continue": "Retomar conversas na nuvem após um limite de uso",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nO Codex Cloud rejeita nossas configurações habituais para desativar a análise e a exportação de diagnósticos, impedir o registro de prompts e fixar o endereço do serviço. As configurações do próprio Codex podem valer.",
+  "statement.cloud_continue.does": "O Codex Auto Resume verificará seu uso e lerá em segundo plano a lista de conversas do Codex na nuvem. Quando o uso voltar a ficar disponível, enviará automaticamente uma mensagem de continuação para cada conversa que comprovadamente parou por causa do limite. Não pedirá confirmação antes.\n\nDurante a verificação, o Codex pode mostrar títulos e prévias das conversas a este programa. Não os salvamos. O trabalho na nuvem pode consumir créditos, executar comandos e alterar arquivos com as permissões atuais da conversa.",
+  "statement.cloud_continue.instead": "A edição padrão não lê a lista nem retoma conversas na nuvem.",
+  "statement.cloud_continue.risks": "Algumas conversas podem passar despercebidas. Usar o recurso em dois PCs ou escrever ao mesmo tempo pode gerar uma mensagem extra. Se houver dúvida sobre a entrega, o programa não reenviará essa continuação.",
+  "statement.cloud_continue.stop": "Desativar impede futuras continuações. Isso não cancela o trabalho que a nuvem já aceitou."
 }

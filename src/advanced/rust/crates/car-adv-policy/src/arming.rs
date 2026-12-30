@@ -33,10 +33,9 @@ use crate::seam::{
 };
 use crate::statement::{Catalogs, EXPIRED_FAIL_KEY, Undecodable};
 use crate::vocabulary::{
-    Actor, ArmingState, ArmingWarning, AutoResult, CapabilityKind, ContinuationReason,
-    KEPT_NOTICES, KeepOn, Measurement, OffReason, OptionKey, OverrideKind, PromptReason,
-    RecordState, Refusal, RuleReason, RuleState, SteerReason, TRIPWIRES, Verdict, WordingKey,
-    parse,
+    Actor, ArmingState, ArmingWarning, AutoResult, ContinuationReason, KEPT_NOTICES, KeepOn,
+    Measurement, OffReason, OptionKey, OverrideKind, PromptReason, RecordState, Refusal,
+    RuleReason, RuleState, SteerReason, TRIPWIRES, Verdict, WordingKey, parse,
 };
 
 /// The actors a person turns a capability off through.
@@ -469,7 +468,7 @@ pub const ONCE_MORE_ID: &str = "once_more_when_unsure";
 /// on with Send again - by the once-more capability's.
 pub fn departs(definition: &CapabilityDef, row: Option<&ArmRow>) -> Vec<String> {
     let mut found = definition.departs_from.clone();
-    if row.is_some_and(|row| row.send_again) {
+    if definition.id != crate::cloud::ID && row.is_some_and(|row| row.send_again) {
         for standard in &once_more().departs_from {
             if !found.contains(standard) {
                 found.push(standard.clone());
@@ -483,8 +482,7 @@ pub fn departs(definition: &CapabilityDef, row: Option<&ArmRow>) -> Vec<String> 
 /// that leads to a send, but not only at P3, where an answer can hold a record and pays for no send; a capability that resends
 /// by itself, or an action, never.
 pub fn offers_send_again(definition: &CapabilityDef, sending: &[Point]) -> bool {
-    !definition.resends
-        && definition.kind != CapabilityKind::Action
+    definition.permits_send_again()
         && definition
             .points
             .iter()
@@ -1521,7 +1519,7 @@ impl<'a> Arming<'a> {
             let state = states.state_of(&definition.id);
             let Some(row) = row else { continue };
             let Some(since) = row.since else { continue };
-            if definition.resends
+            if !definition.permits_send_again()
                 || state == ArmingState::Off
                 || !row.send_again
                 || !lookup(&payers, &definition.id)
@@ -1987,10 +1985,7 @@ impl<'a> Arming<'a> {
         let (keep_on, send_again) = (*keep_on, *send_again);
         let generation_ok =
             matches!(request.generation, Value::Null) || is_int(&request.generation);
-        if !generation_ok
-            || (send_again
-                && (!keep_on || definition.resends || definition.kind == CapabilityKind::Action))
-        {
+        if !generation_ok || (send_again && (!keep_on || !definition.permits_send_again())) {
             return refuse(Refusal::InvalidRequest);
         }
         let Ok(rows) = StateFault::attempt(|| self.state.arming())? else {
@@ -2662,7 +2657,9 @@ impl<'a> Arming<'a> {
                 ("keep_on", Value::Bool(row.is_some_and(|row| row.keep_on))),
                 (
                     "send_again",
-                    Value::Bool(row.is_some_and(|row| row.send_again)),
+                    Value::Bool(
+                        definition.id != crate::cloud::ID && row.is_some_and(|row| row.send_again),
+                    ),
                 ),
                 (
                     "notice",

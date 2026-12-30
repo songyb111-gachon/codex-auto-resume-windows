@@ -1267,5 +1267,11 @@
   "page.option.full_email": "Hiện đầy đủ địa chỉ email",
   "page.option.full_email_note": "Chỉ Bảng điều khiển trên PC này hiện chúng. Báo cáo và nhật ký vẫn che chúng.",
   "page.confirm.keep_choice_off": "\"Giữ bật\" bên dưới đang không được chọn: nó tự tắt khi một thứ nó dựa vào gặp trục trặc. Chọn \"Giữ bật\" thì nó sẽ không tự tắt: khi những gì nó làm thay đổi, có cảnh báo xuất hiện, một phần của nó gặp lỗi, không chứng minh được tin nhắn tiếp tục nó gửi đã đến, hoặc Codex được cập nhật, nó vẫn bật và trang này sẽ cho bạn biết.",
-  "page.anchor_limits": "Nó không gửi tin nhắn, nhưng khởi động Codex một lần cho mỗi khung mà nó mở, tối đa năm lần mỗi ngày."
+  "page.anchor_limits": "Nó không gửi tin nhắn, nhưng khởi động Codex một lần cho mỗi khung mà nó mở, tối đa năm lần mỗi ngày.",
+  "name.cloud_continue": "Tiếp tục cuộc trò chuyện trên đám mây sau khi chạm giới hạn sử dụng",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud từ chối các thiết lập thông thường của chúng tôi để tắt phân tích và xuất dữ liệu chẩn đoán, ngăn ghi nhật ký lời nhắc và cố định địa chỉ dịch vụ. Thiết lập riêng của Codex có thể được áp dụng.",
+  "statement.cloud_continue.does": "Codex Auto Resume sẽ kiểm tra mức sử dụng và đọc danh sách cuộc trò chuyện trên đám mây của Codex ở chế độ nền. Khi bạn có thể sử dụng lại, chương trình sẽ tự động gửi một tin nhắn tiếp tục cho mỗi cuộc trò chuyện được xác minh là đã dừng do giới hạn sử dụng. Chương trình sẽ không hỏi trước.\n\nKhi kiểm tra, Codex có thể hiển thị tiêu đề và bản xem trước cho chương trình này. Chúng tôi không lưu chúng. Công việc trên đám mây có thể tiêu tốn tín dụng, chạy lệnh và thay đổi tệp theo quyền hiện có của cuộc trò chuyện.",
+  "statement.cloud_continue.instead": "Bản tiêu chuẩn không đọc danh sách hoặc tiếp tục cuộc trò chuyện trên đám mây.",
+  "statement.cloud_continue.risks": "Một số cuộc trò chuyện có thể bị bỏ sót. Dùng tính năng này trên hai máy tính hoặc viết cùng lúc có thể khiến một tin nhắn được gửi thêm. Nếu không chắc đã gửi thành công, chương trình sẽ không gửi lại tin nhắn tiếp tục đó.",
+  "statement.cloud_continue.stop": "Tắt tính năng này sẽ ngừng các lần tiếp tục sau đó. Không thể thu hồi công việc mà đám mây đã nhận."
 }

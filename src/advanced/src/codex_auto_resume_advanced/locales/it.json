@@ -1267,5 +1267,11 @@
   "page.option.full_email": "Mostra gli indirizzi email completi",
   "page.option.full_email_note": "Solo la Dashboard di questo PC li mostra. Rapporti e log li tengono mascherati.",
   "page.confirm.keep_choice_off": "La casella «Tienila attiva» qui sotto è deselezionata: la funzione si disattiverà da sola quando qualcosa su cui si basa va storto. Seleziona «Tienila attiva» e non si disattiverà da sola: quando cambia ciò che fa, compare un avviso, una sua parte fallisce, non si può provare che una continuazione che ha inviato sia arrivata o Codex viene aggiornato, resta attiva e questa pagina te lo dice.",
-  "page.anchor_limits": "Non invia alcun messaggio, ma avvia Codex una volta per ogni finestra che apre, al massimo cinque volte al giorno."
+  "page.anchor_limits": "Non invia alcun messaggio, ma avvia Codex una volta per ogni finestra che apre, al massimo cinque volte al giorno.",
+  "name.cloud_continue": "Riprendi le conversazioni cloud dopo un limite di utilizzo",
+  "statement.cloud_continue.departs": "A2, A4, A9, A10, A11, A15, A17, A18, B3, B4, B7, B8, B10, B13, C4, C9, C10, F6, F8, H4, H6\n\nCodex Cloud rifiuta le nostre impostazioni abituali per disattivare l’analisi e l’esportazione dei dati diagnostici, impedire la registrazione dei prompt e fissare l’indirizzo del servizio. Possono valere le impostazioni di Codex.",
+  "statement.cloud_continue.does": "Codex Auto Resume controllerà l’utilizzo e leggerà in background l’elenco delle conversazioni cloud di Codex. Appena la quota tornerà disponibile, invierà automaticamente un messaggio di ripresa a ogni conversazione per cui potrà verificare l’arresto dovuto al limite. Non chiederà prima conferma.\n\nDurante il controllo Codex può mostrare a questo programma titoli e anteprime. Non li salviamo. Il lavoro nel cloud può consumare crediti, eseguire comandi e modificare file con le autorizzazioni attuali della conversazione.",
+  "statement.cloud_continue.instead": "L’edizione standard non legge l’elenco e non riprende le conversazioni cloud.",
+  "statement.cloud_continue.risks": "Alcune conversazioni potrebbero sfuggire. Usare la funzione su due PC o scrivere nello stesso momento può causare un messaggio in più. Se la consegna è incerta, il programma non invierà nuovamente quel messaggio.",
+  "statement.cloud_continue.stop": "Disattivare la funzione impedisce le riprese future. Non annulla il lavoro già accettato dal cloud."
 }
