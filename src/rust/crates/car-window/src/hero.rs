@@ -1,5 +1,5 @@
 //! DashboardActions.ActivityWord, Headline and HeroFacts.
-use crate::data::Data;
+use crate::data::{Counts, Data};
 use car_machine::{
     json::{Str, Value},
     lax::{Lax, Number},
@@ -79,6 +79,16 @@ fn moving(key: &str) -> bool {
         "submission_claimed" | "submitted" | "withdrawing" | "turn_running" | "turn_finishing"
     )
 }
+/// The recoveries that still wait, of the `all` that are not over: one that runs is not waiting.
+fn still(status: &StatusSnapshot, all: i64) -> i64 {
+    let one = |(code, n): (&Str, &Value)| match n {
+        Value::Int(n) if Counts::is_waiting(code.as_str()) => n.as_i64(),
+        _ => None,
+    };
+    status
+        .codes()
+        .map_or(all, |codes| codes.iter().filter_map(one).sum())
+}
 fn activity(status: &StatusSnapshot, rows: &[PendingRow], count: i64, now: f64) -> State {
     if status.codes().is_some_and(|codes| {
         codes.iter().any(|(key, v)| {
@@ -126,7 +136,6 @@ pub fn release(version: &str) -> &str {
 /// DashboardActions.TrayActivity differs from the header. A card read
 /// never changes it, and an unseen failure has priority until activation.
 pub fn taskbar(data: &Data, now: f64) -> State {
-    use crate::data::Counts;
     let (status, pending) = if let Some(dash) = &data.snapshot {
         let Part::Got(s) = &dash.status else {
             return State::Idle;
@@ -279,7 +288,7 @@ impl Hero {
         let pending = match count {
             n if messages > 0 => text("overview.waiting_count").replace(
                 "{n}",
-                &l10n::embedded(&n.saturating_add(messages).into(), locale),
+                &l10n::embedded(&still(status, n).saturating_add(messages).into(), locale),
             ),
             0 => text("status.pending_none"),
             1 => text("status.pending_one"),
