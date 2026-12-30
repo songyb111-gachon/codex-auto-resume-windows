@@ -158,9 +158,12 @@ fn lower_hex(each: char) -> bool {
 
 /// `is_digest(value)`: 64 lowercase hex digits, with nothing around them.
 pub fn is_digest(value: &Value) -> bool {
-    text(value).is_some_and(|word| {
-        word.chars().count() == INTERRUPTION_ID_LENGTH && word.chars().all(lower_hex)
-    })
+    text(value).is_some_and(is_digest_text)
+}
+
+/// [`is_digest`] of a text at hand.
+pub fn is_digest_text(word: &str) -> bool {
+    word.chars().count() == INTERRUPTION_ID_LENGTH && word.chars().all(lower_hex)
 }
 
 /// `is_interruption_id(value, as_stored=...)`.
