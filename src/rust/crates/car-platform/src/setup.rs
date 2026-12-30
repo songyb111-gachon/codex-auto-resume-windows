@@ -182,40 +182,37 @@ pub(crate) fn dispose(file: &std::fs::File) -> std::io::Result<()> {
         Foundation::HANDLE,
         Storage::FileSystem::{
             FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
-            FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FILE_DISPOSITION_INFO_EX_FLAGS,
-            FileDispositionInfo, FileDispositionInfoEx, SetFileInformationByHandle,
+            FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FileDispositionInfo,
+            FileDispositionInfoEx, SetFileInformationByHandle,
         },
     };
-    // A read-only file is deleted too, on this handle and without touching its
-    // attributes. A disk whose file system does not know that request gets the plain one.
-    let info = FILE_DISPOSITION_INFO_EX {
-        Flags: FILE_DISPOSITION_INFO_EX_FLAGS(
-            FILE_DISPOSITION_FLAG_DELETE.0 | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE.0,
-        ),
-    };
-    // SAFETY: file owns this exclusive handle and info is the exact
-    // FileDispositionInfoEx layout for the duration of the call.
-    let done = unsafe {
-        SetFileInformationByHandle(
-            HANDLE(file.as_raw_handle()),
-            FileDispositionInfoEx,
-            std::ptr::from_ref(&info).cast(),
-            size_of_val(&info) as u32,
-        )
-    };
-    if done.is_err() {
-        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
-        // SAFETY: file owns this exclusive handle and info is the exact
-        // FileDispositionInfo layout for the duration of the call.
+    let set = |class, value: u32, size: usize| {
+        // SAFETY: file owns this exclusive handle, and value outlives the call. Both
+        // layouts are plain numbers that begin where it begins and are no larger.
         unsafe {
             SetFileInformationByHandle(
                 HANDLE(file.as_raw_handle()),
-                FileDispositionInfo,
-                std::ptr::from_ref(&info).cast(),
-                size_of_val(&info) as u32,
+                class,
+                std::ptr::from_ref(&value).cast(),
+                size as u32,
             )
-        }?;
-    }
+        }
+    };
+    // A read-only file is deleted too, on this handle and without touching its
+    // attributes. A disk whose file system does not know that request gets the plain one.
+    let flags = FILE_DISPOSITION_FLAG_DELETE.0 | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE.0;
+    set(
+        FileDispositionInfoEx,
+        flags,
+        size_of::<FILE_DISPOSITION_INFO_EX>(),
+    )
+    .or_else(|_| {
+        set(
+            FileDispositionInfo,
+            u32::from(true),
+            size_of::<FILE_DISPOSITION_INFO>(),
+        )
+    })?;
     Ok(())
 }
 pub fn system_cmd() -> std::io::Result<PathBuf> {
