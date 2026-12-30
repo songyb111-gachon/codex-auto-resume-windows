@@ -42,7 +42,7 @@ standard	car-store	407	12	37	31	1	0	0	13	12	18	10	0	2	0
 standard	car-surface	817	117	62	48	123	5	6	77	30	56	38	0	0	0
 standard	car-tray	426	3	24	4	0	3	0	24	6	5	11	0	15	0
 standard	car-ui	38	0	113	0	1	13	0	0	1	0	0	0	9	0
-standard	car-watcher	1039	192	150	39	58	83	8	40	34	33	122	0	0	0
+standard	car-watcher	905	192	122	28	58	83	0	17	31	30	91	0	0	0
 standard	car-window	163	165	139	0	0	0	0	0	3	0	42	12	7	0
 standard	car-words	31	1	11	3	7	0	5	12	8	5	2	0	0	0
 advanced	car-adv	3141	177	251	82	49	662	41	170	68	138	111	80	3	0
