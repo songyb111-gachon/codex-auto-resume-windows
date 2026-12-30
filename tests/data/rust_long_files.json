@@ -13,7 +13,7 @@
   "src/advanced/rust/crates/car-adv-courier/src/courier/nameprep_gen.rs": 1845,
   "src/advanced/rust/crates/car-adv-courier/src/courier/telegram.rs": 703,
   "src/advanced/rust/crates/car-adv-machine/src/vocabulary_gen.rs": 960,
-  "src/advanced/rust/crates/car-adv-policy/src/arming.rs": 2795,
+  "src/advanced/rust/crates/car-adv-policy/src/arming.rs": 2727,
   "src/advanced/rust/crates/car-adv-store/src/profiles.rs": 722,
   "src/advanced/rust/crates/car-adv-store/src/state/arming.rs": 819,
   "src/advanced/rust/crates/car-adv-store/src/state/calls.rs": 1015,
