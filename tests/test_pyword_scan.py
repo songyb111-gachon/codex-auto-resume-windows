@@ -74,7 +74,7 @@ SENTENCES = {
     ("src/rust/crates/car-bin/src/cli.rs", "its interpreter"):
         "A: the health check says it only of a sign-in value that is not the Rust host's - a Python version's, whose "
         "first word is its interpreter (autostart_missing)",
-    ("src/rust/crates/car-control/src/host.rs", "no pythonw.exe beside {name}"):
+    ("src/rust/crates/car-control/src/host/system.rs", "no pythonw.exe beside {name}"):
         "A: python_launcher's refusal, reached only where a Python version's launcher stands and no host does; it is "
         "that launcher which needs pythonw.exe, and the sentence says what was looked for",
     ("src/rust/crates/car-brand/src/make_brand.rs", "scripts/build/make_brand.py"):

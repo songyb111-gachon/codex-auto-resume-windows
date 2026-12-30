@@ -16,94 +16,70 @@ impl Control {
     }
 
     pub(super) fn bundle_settings(&self) -> Res<Value> {
-        let settings = self.get_settings()?;
-        Ok(Self::public_settings(settings))
+        Ok(Self::public_settings(self.get_settings()?))
     }
 
+    /// The settings with nothing of a person's in them: a setting that names somebody or something says only that it
+    /// is set, and a list how many it names. A list of no shape known here says nothing.
     fn public_settings(mut settings: Map) -> Value {
-        let set = |value: Option<&Value>| {
-            if value.is_some_and(pyval::truthy) {
-                Value::from("<set>")
-            } else {
-                Value::Null
-            }
-        };
-        let exe = set(settings.get("codex_exe"));
-        settings.insert(Str::from("codex_exe"), exe);
-        for field in [homes::FIELD, homefind::DISMISSED] {
-            if let Some(named) = settings.get(field) {
-                let count = match named {
-                    Value::Array(items) => Value::from(items.len() as i64),
+        let count = |many: usize| Value::from(many as i64);
+        settings
+            .entry(Str::from("codex_exe"))
+            .or_insert(Value::Null);
+        for (name, value) in &mut settings {
+            let shown = match name.as_str() {
+                Some(homes::FIELD | homefind::DISMISSED) => match &*value {
+                    Value::Array(items) => count(items.len()),
                     _ => Value::Null,
-                };
-                settings.insert(Str::from(field), count);
-            }
-        }
-        // A project's key is the same in every file, so two bundles could be joined by it: how many a list names is
-        // said, and an empty list stays the empty text it is.
-        for field in [projects::ALWAYS, projects::NEVER] {
-            if let Some(named) = settings.get(field)
-                && pyval::truthy(named)
-            {
-                let count = projects::parse_keys(named)
-                    .map_or(Value::Null, |keys| Value::from(keys.len() as i64));
-                settings.insert(Str::from(field), count);
-            }
-        }
-        let names: Vec<Str> = settings.keys().cloned().collect();
-        for name in names {
-            if name.as_str().is_some_and(is_custom_text) {
-                let value = set(settings.get(&name));
-                settings.insert(name, value);
-            }
+                },
+                // A project's key is the same in every file, so two bundles could be joined by it: how many a list
+                // names is said, and an empty list stays the empty text it is.
+                Some(projects::ALWAYS | projects::NEVER) if pyval::truthy(value) => {
+                    projects::parse_keys(value).map_or(Value::Null, |keys| count(keys.len()))
+                }
+                Some(name) if name == "codex_exe" || is_custom_text(name) => {
+                    if pyval::truthy(value) {
+                        Value::from("<set>")
+                    } else {
+                        Value::Null
+                    }
+                }
+                _ => continue,
+            };
+            *value = shown;
         }
         Value::Object(settings)
     }
 
     pub(super) fn bundle_status(&self, redact: &Redactor) -> Value {
-        match &self.get_status() {
-            Ok(Value::Object(status)) => {
-                let mut out = Map::new();
-                for key in [
-                    "enabled",
-                    "watcher",
-                    "upgrade_pending",
-                    "startup_enabled",
-                    "pending",
-                    "states",
-                    "codes",
-                ] {
-                    put(
-                        &mut out,
-                        key,
-                        status.get(key).cloned().unwrap_or(Value::Null),
-                    );
-                }
-                if let Some(Value::Object(managed)) = status.get("managed") {
-                    put(
-                        &mut out,
-                        "managed",
-                        Value::Array(managed.keys().map(|key| Value::Str(key.clone())).collect()),
-                    );
-                } else if let Some(Value::Array(managed)) = status.get("managed") {
-                    put(&mut out, "managed", Value::Array(managed.clone()));
-                }
-                if let Some(power) = status.get("power_action") {
-                    put(&mut out, "power_action", power.clone());
-                }
-                Value::Object(out)
-            }
-            Ok(_) => Value::Null,
-            Err(failure) => {
-                let mut out = Map::new();
-                put(
-                    &mut out,
-                    "error",
-                    Value::from(first(&redact.report_text(&said(failure)), 200)),
-                );
-                Value::Object(out)
+        let status = match self.get_status().map(Value::into_object) {
+            Ok(Ok(status)) => status,
+            Ok(Err(_)) => return Value::Null,
+            Err(failure) => return only_error(told(&failure, redact)),
+        };
+        let mut out = Map::new();
+        for name in [
+            "enabled",
+            "watcher",
+            "upgrade_pending",
+            "startup_enabled",
+            "pending",
+            "states",
+            "codes",
+        ] {
+            put(
+                &mut out,
+                name,
+                status.get(name).cloned().unwrap_or(Value::Null),
+            );
+        }
+        // Not every status has these two, and one without them says so by leaving them out.
+        for name in ["managed", "power_action"] {
+            if let Some(found) = status.get(name) {
+                put(&mut out, name, found.clone());
             }
         }
+        Value::Object(out)
     }
 
     pub(super) fn bundle_words(&self) -> Value {
@@ -118,78 +94,63 @@ impl Control {
     // A late failure keeps a known schema_version but replaces both arrays in place.
     pub(super) fn bundle_state(&self, redact: &Redactor) -> Map {
         let mut state = Map::new();
-        let stored = (|| -> Result<(), Failure> {
-            let store = match self.open(false)? {
-                State::Current(store) => store,
-                State::Legacy(_) => {
-                    return refuse(car_store::open::UPGRADE_PENDING, "upgrade_pending");
-                }
-            };
-            let store_failure = |error: car_store::Error| {
-                Failure::Control(ControlError::new(error.message(), "store"))
-            };
-            put(
-                &mut state,
-                "schema_version",
-                Value::from(store.schema_version().map_err(store_failure)?),
-            );
-            let mut records = Vec::new();
-            for row in store.all_records().map_err(store_failure)? {
-                records.push(self.bundle_record(&row, redact)?);
-            }
-            put(&mut state, "records", Value::Array(records));
-            let mut events = Vec::new();
-            for event in store.events(None, None, 2000).map_err(store_failure)? {
-                let mut event = event;
-                if event.get("interruption_id").is_some_and(pyval::truthy) {
-                    let alias = redact.alias(get(&event, "interruption_id"), "record");
-                    event.insert(Str::from("interruption_id"), Value::from(alias));
-                }
-                events.push(Value::Object(event));
-            }
-            put(&mut state, "events", Value::Array(events));
-            put(
-                &mut state,
-                "statistics",
-                Value::Object(store.statistics(0.0, None).map_err(store_failure)?),
-            );
-            Ok(())
-        })();
-        if let Err(failure) = stored {
+        if let Err(failure) = self.stored_parts(&mut state, redact) {
             put(&mut state, "records", Value::Array(Vec::new()));
             put(&mut state, "events", Value::Array(Vec::new()));
             put(
                 &mut state,
                 "state_error",
-                Value::from(first(&redact.report_text(&said(&failure)), 200)),
+                Value::from(told(&failure, redact)),
             );
         }
         state
     }
 
-    pub(super) fn bundle_check(&self, redact: &Redactor) -> Value {
-        match self
-            .host
-            .checkup_for_bundle(&PathBuf::from(&self.paths.home), redact.key())
-        {
-            Ok(found) => found,
-            Err(raised) => {
-                let mut out = Map::new();
-                put(&mut out, "error", Value::from(raised.class));
-                Value::Object(out)
+    fn stored_parts(&self, state: &mut Map, redact: &Redactor) -> Res<()> {
+        let store = self.open_current()?;
+        // What the store says is said in the report, unlike in an answer.
+        let unread = |error: car_store::Error| Failure::from(ControlError::plain(error.message()));
+        put(
+            state,
+            "schema_version",
+            Value::from(store.schema_version().map_err(unread)?),
+        );
+        let records = store
+            .all_record_rows()
+            .map_err(unread)?
+            .iter()
+            .map(|record| self.bundle_record(record, redact))
+            .collect::<Res<_>>()?;
+        put(state, "records", Value::Array(records));
+        let mut events = store.events(None, None, 2000).map_err(unread)?;
+        for event in &mut events {
+            if let Some(owner) = event.get_mut("interruption_id")
+                && pyval::truthy(owner)
+            {
+                *owner = Value::from(redact.alias(owner, "record"));
             }
         }
+        put(
+            state,
+            "events",
+            Value::Array(events.into_iter().map(Value::Object).collect()),
+        );
+        put(
+            state,
+            "statistics",
+            Value::Object(store.statistics(0.0, None).map_err(unread)?),
+        );
+        Ok(())
+    }
+
+    pub(super) fn bundle_check(&self, redact: &Redactor) -> Value {
+        self.host
+            .checkup_for_bundle(&PathBuf::from(&self.paths.home), redact.key())
+            .unwrap_or_else(|failed| only_error(failed.class))
     }
 
     pub(super) fn bundle_report(&self) -> Value {
-        match self.own_report_for_bundle() {
-            Ok(found) => found,
-            Err(class) => {
-                let mut out = Map::new();
-                put(&mut out, "error", Value::from(class));
-                Value::Object(out)
-            }
-        }
+        self.own_report_for_bundle().unwrap_or_else(only_error)
     }
 
     pub(super) fn bundle_extra(&self, redact: &Redactor) -> Option<Value> {
@@ -225,6 +186,22 @@ impl Control {
         }
         Value::Object(logs)
     }
+}
+
+/// A part that could not be collected.
+fn only_error(why: impl Into<Value>) -> Value {
+    let mut out = Map::new();
+    put(&mut out, "error", why.into());
+    Value::Object(out)
+}
+
+/// A refusal's sentence, redacted before it is cut. Another failure has no words here.
+fn told(failure: &Failure, redact: &Redactor) -> String {
+    let said = match failure {
+        Failure::Control(error) => scalar_text(&Value::Str(error.message.clone())),
+        Failure::Other(_) => String::new(),
+    };
+    redact.report_text(&said).chars().take(200).collect()
 }
 
 #[test]
@@ -301,4 +278,23 @@ fn hunt_project_rules_leave_only_counts_in_each_export() {
     };
     assert_eq!(public[projects::ALWAYS], Value::from(2i64));
     assert_eq!(public[projects::NEVER], Value::from("")); // as v0.6.26 has it
+}
+
+#[test]
+fn a_list_of_no_known_shape_is_not_counted_as_none() {
+    let shown = |homes: Value| {
+        let settings = Map::from([(Str::from(homes::FIELD), homes)]);
+        match &Control::public_settings(settings) {
+            Value::Object(public) => public[homes::FIELD].clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(shown(Value::Array(Vec::new())), Value::from(0i64));
+    for odd in [
+        Value::Null,
+        Value::from("a home"),
+        Value::Object(Map::new()),
+    ] {
+        assert_eq!(shown(odd), Value::Null);
+    }
 }

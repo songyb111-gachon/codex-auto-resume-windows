@@ -1,76 +1,98 @@
-//! What the control layer asks of the machine it runs on - the clock, Windows, the registry's policy keys, the
-//! Codex home, the compatibility report - as one trait, so that the layer holds no Windows call of its own (D3)
-//! and a test can stand in for any answer.
+//! What the control layer asks of the machine it runs on - the clock, Windows, the registry's policy keys, the Codex
+//! home, the compatibility report - as one trait, so that the layer holds no Windows call of its own and a test can
+//! stand in for any answer.
 //!
-//! [`SystemHost`] is the real one, over car-platform and car-config. The differential harness wraps it and
-//! stands in for what the reference's golden installation stands in for (the watcher's mutex, the Run key, the
-//! policy keys, the clock): see `car-harness/src/bridge.rs`.
+//! [`SystemHost`] is the real one. The harness wraps it and pins what its golden installation pins: the watcher's
+//! mutex, the Run key, the policy keys and the clock.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::open::{AdapterError, Windows};
 
-/// `ownprocess`'s reading of this sign-in and this start of Windows, for `how_it_ended`.
+use crate::error::{ControlError, Failure};
+
+/// This sign-in and this start of Windows, for [`how_it_ended`](crate::status::how_it_ended).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Boot {
     pub sign_in: Option<String>,
     pub booted_at: Option<f64>,
 }
 
-/// What a call of the outside world raised, as Python names it: the exception's class and `str(exc)`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What a call of the outside world failed with: the failure's name, what it said, and - where the call met a refusal
+/// of this layer - that refusal, whole.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Raised {
     pub class: String,
     pub message: String,
+    refusal: Option<ControlError>,
 }
 
+/// A registry that would not take or give a start-up entry.
+const STARTUP_ERROR: &str = "StartupError";
+
 impl Raised {
-    pub fn new(class: &str, message: impl Into<String>) -> Raised {
-        Raised {
+    pub fn new(class: &str, message: impl Into<String>) -> Self {
+        Self {
             class: class.to_owned(),
             message: message.into(),
+            refusal: None,
         }
     }
 
-    /// What a host that cannot answer raises: the stand-in's refusal (`NotImplementedError`), which every caller
-    /// meets as it meets any other exception of that call.
-    pub fn refused(what: &str) -> Raised {
-        Raised::new(
+    pub fn of(kind: FaultKind, message: impl Into<String>) -> Self {
+        Self::new(kind.class(), message)
+    }
+
+    /// Start-up entries that could not be read or written, or a program they need that is not there.
+    pub fn startup(message: impl Into<String>) -> Self {
+        Self::new(STARTUP_ERROR, message)
+    }
+
+    pub fn is_startup(&self) -> bool {
+        self.class == STARTUP_ERROR
+    }
+
+    /// What a host that cannot answer fails with, which every caller meets as it meets any other failure of that call.
+    pub fn refused(what: &str) -> Self {
+        Self::new(
             "NotImplementedError",
             format!("{what} is not wired into this host"),
         )
     }
 
-    /// A `ControlError` a call through the host let out (S6.2b4: `checkup.run`'s `control._open()`), carried whole -
-    /// its code and its message - so the bridge answers it as the reference's `except ControlError` does.
-    pub fn control(error: &crate::error::ControlError) -> Raised {
-        let mut message = error.code.clone();
-        message.push(CODE_END);
-        message.push_str(&String::from_utf8_lossy(error.message.as_bytes()));
-        Raised::new(CONTROL_ERROR, message)
+    /// A refusal a call through the host let out, carried whole - its code and its sentence - so the bridge answers it
+    /// as its own.
+    pub fn control(error: &ControlError) -> Self {
+        Self {
+            refusal: Some(error.clone()),
+            ..Self::of(
+                FaultKind::Control,
+                String::from_utf8_lossy(error.message.as_bytes()),
+            )
+        }
     }
 
-    /// The `ControlError` [`Raised::control`] carried, or None for any other exception.
-    pub fn as_control(&self) -> Option<crate::error::ControlError> {
-        if self.class != CONTROL_ERROR {
-            return None;
-        }
-        let (code, message) = self.message.split_once(CODE_END)?;
-        Some(crate::error::ControlError {
-            message: Str::from(message),
-            code: code.to_owned(),
-        })
+    /// The refusal [`Self::control`] carried, or None for any other failure.
+    pub fn as_control(&self) -> Option<ControlError> {
+        self.refusal.clone()
+    }
+
+    /// The failure by its name alone. A refusal met here is not the caller's own, so it is none to answer with.
+    pub(crate) fn into_failure(self) -> Failure {
+        Failure::Other(self.class)
     }
 }
 
-const CONTROL_ERROR: &str = "ControlError";
-/// Between a carried ControlError's code (a closed word) and its message.
-const CODE_END: char = '\u{1f}';
+/// The answer of a call this host does not make.
+fn unwired<T>(what: &str) -> Result<T, Raised> {
+    Err(Raised::refused(what))
+}
 
 /// The three named events the control layer signals: Retry now's look-now, Stop watcher's stop,
 /// and the demo card of Show me what happens.
@@ -91,23 +113,21 @@ impl Event {
     }
 }
 
-/// A process the control layer started: what `subprocess.Popen` gives back and is asked of.
+/// A process the control layer started.
 pub trait Launched {
-    /// `Popen.pid`.
     fn pid(&self) -> u32;
-    /// `Popen.poll()`: the exit code once it has ended, None while it runs.
+    /// The exit code once it has ended, None while it runs.
     fn poll(&mut self) -> Option<i64>;
 }
 
-/// `rescan.judge_for(control)`'s `judge(row, kin)`: one waiting record judged by the watcher's own rules.
+/// One waiting record judged by the watcher's own rules.
 pub trait Judge {
-    /// (outcome, reason), or what the judge raised.
+    /// The outcome and its reason, over the record's row and those of every record of its conversation.
     fn judge(&mut self, row: &Map, kin: &[Map]) -> Result<(Value, Value), Raised>;
 }
 
-/// Random bytes from std alone: SipHash under std's OS-seeded keys over a counter and the clock. car-platform has
-/// no `BCryptGenRandom` yet (the integration hands one in); the nonce and the bundle's alias key
-/// need only be unguessable to another process.
+/// Random bytes from std alone: SipHash under std's OS-seeded keys over a counter and the clock. The
+/// nonce and the bundle's alias key need only be unguessable to another process.
 pub fn std_random(count: usize) -> Vec<u8> {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
@@ -126,12 +146,16 @@ pub fn std_random(count: usize) -> Vec<u8> {
     out
 }
 
+mod system;
+pub use crate::error::os_error_text;
+pub use system::{Held, PlatformOs, Probe, SystemHost};
+
 /// The outside world, as the control layer asks it.
 pub trait Host: Windows + Send + Sync {
-    /// `time.time()`.
+    /// Seconds since the epoch.
     fn now(&self) -> f64;
     /// Between a cancel and the read of the record after it (`cancel_interruption`): the product does nothing here; a
-    /// test host acts, to make the race in which the record is gone (F10, AUDIT-v0628). `state_dir` is the folder of
+    /// test host acts, to make the race in which the record is gone. `state_dir` is the folder of
     /// the state the cancel ran on.
     fn after_cancel(&self, _state_dir: &Path, _key: &str) {}
     /// A clock the stores this layer opens run at, where a caller pins it (the differential harness); None is
@@ -139,124 +163,117 @@ pub trait Host: Windows + Send + Sync {
     fn store_clock(&self) -> Option<f64> {
         None
     }
-    /// The settings' questions about paths (`os.path.*`, `Path.resolve()`), asked of Windows.
+    /// The settings' questions about paths, asked of Windows.
     fn os(&self) -> Arc<dyn Os + Send + Sync>;
-    /// `config.version()`: the plugin manifest's version, as this process read it.
+    /// The plugin manifest's version, as this process read it.
     fn version(&self) -> String;
-    /// `config.codex_home()`.
+    /// The Codex home of this process.
     fn codex_home(&self) -> String;
-    /// `control.policy.managed_policy()`: the administrator's policy keys in force (`managed.NONE` for a copy that
-    /// is not installed).
+    /// The administrator's policy keys in force: none for a copy that is not installed.
     fn managed(&self) -> Managed;
-    /// `os.environ.get(name)`.
+    /// A variable of this process's environment.
     fn environ(&self, name: &str) -> Option<String>;
-    /// `l10n._windows_preferred()`: the user's preferred UI languages, Windows' own.
+    /// The user's preferred UI languages, Windows' own.
     fn windows_languages(&self) -> Vec<String>;
-    /// `Control.watcher_running()`: True, False, or None where the probe was unavailable.
+    /// Whether the watcher runs; None where the probe was unavailable.
     fn watcher_running(&self, state_dir: &Path) -> Option<bool>;
-    /// `startup.current_value()`: the Run value; None for none, and for a registry that could not be read.
+    /// The Run value; None for none, and for a registry that could not be read.
     fn startup_value(&self) -> Option<String>;
-    /// `ownprocess.sign_in()` and `ownprocess.booted_at()`.
     fn boot(&self) -> Boot;
-    /// v0.6.27: the private bytes the running watcher holds now, read from its process by the id and the start its
+    /// The private bytes the running watcher holds now, read from its process by the id and the start its
     /// heartbeat recorded - None where that process is not the watcher the heartbeat describes, or Windows refuses.
-    /// Nothing the reference has (it never says it), so a host that does not read the machine says nothing.
+    /// A host that does not read the machine says nothing.
     fn watcher_memory(&self, _pid: u32, _started_at: f64) -> Option<u64> {
         None
     }
-    /// `compatio.reader_view(paths, settings=...)`: the Compatibility card's view (S3.3's `compat::views`).
+    /// The Compatibility card's view.
     fn compat_view(&self, state_dir: &Path, settings: &Map) -> Value;
-    /// `acl.state_access(path)`: owner_only, shared or unknown.
+    /// Who can read `path`: owner_only, shared or unknown.
     fn state_access(&self, path: &Path) -> String;
-    /// `kernel.host_app(pid, started_by=...)`: `{"state", "family", "app"}`.
+    /// The app a process was started by: its `state`, `family` and `app`.
     fn host_app(&self, pid: Option<u32>, started_by: Option<f64>) -> Value;
-    /// `edition.name().value` of the code this process runs.
+    /// The edition of the code this process runs.
     fn edition_name(&self) -> String;
-    /// `control.state.superseded()`: the files this process was started from now say another version than it runs.
+    /// Whether the files this process was started from now say another version than it runs.
     fn superseded(&self) -> bool;
-    /// `config.installed_home() is not None`: this copy runs from an installation, not a checkout.
+    /// Whether this copy runs from an installation, not a checkout.
     fn installed(&self) -> bool;
-    /// `userenv.codex_home()`: the account's `CODEX_HOME` as Windows holds it for the programs it starts.
+    /// The account's `CODEX_HOME` as Windows holds it for the programs it starts.
     fn account_codex_home(&self) -> Option<String>;
-    /// `homefind.app_homes()`: where the Codex app says it has run, as the list writes each (half of a surrogate pair
-    /// kept, as the reference's `str` keeps it).
+    /// Where the Codex app says it has run, as the list writes each (half of a surrogate pair kept).
     fn app_homes(&self) -> Vec<Str>;
-    /// `time.localtime` and `time.mktime`: the zone a reset time is written in (car-platform's `localclock::Crt` on
-    /// this machine; a stand-in's pinned zone, `localclock::UtcClock`, in the differential harness).
+    /// The zone a reset time is written in.
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock>;
-    /// `os.path.islink`, the way the store and the settings ask it.
+    /// Whether `path` is a link, the way the store and the settings ask it.
     fn is_symlink(&self, path: &Path) -> bool;
-    /// `os.stat(path).st_ino`: the file's identity, which a replaced file does not keep (`Control._seen_file`'s
-    /// stamp). None where Windows will not say.
+    /// The file's identity, which a replaced file does not keep. None where Windows will not say.
     fn file_id(&self, path: &Path) -> Option<u128>;
-    /// `open(path, "rb").read()`: the whole file, opened as Python opens it (shared for reading and writing, never
-    /// for delete: a file this holds cannot be deleted or renamed while it is read).
+    /// The whole file, shared for reading and writing, never for delete: a file this holds cannot be deleted or renamed
+    /// while it is read.
     fn read_file(&self, path: &Path) -> std::io::Result<Vec<u8>>;
-    /// `open(path, "rb")`: a file to read in pieces, shared as `read_file` shares it.
+    /// A file to read in pieces, shared as `read_file` shares it.
     fn open_file(&self, path: &Path) -> std::io::Result<File>;
-    /// `tempfile.mkstemp`'s open: a new file, made exclusively (FileExistsError for a name taken), shared as Python
-    /// shares.
+    /// A new file, made exclusively: a name taken is refused.
     fn create_file(&self, path: &Path) -> std::io::Result<File>;
-    /// `os.replace(from, to)`: MoveFileExW with REPLACE_EXISTING alone - a target another handle holds open, or a
-    /// folder or a junction, is refused (PermissionError, 5), whatever std's own rename would do.
+    /// `from` over `to`. A target another handle holds open, or a folder or a junction, is refused, whatever std's own
+    /// rename would do.
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()>;
-    /// `os.rename(from, to)`: MoveFileExW with no flag - an existing name, a dangling link included, is refused
-    /// (FileExistsError, 183).
+    /// `from` to a name nothing has: an existing one, a dangling link included, is refused.
     fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()>;
-    /// `win.sync.Mutex(name, timeout)` entered: a guard that holds it until dropped, or why it could not be had.
+    /// A named mutex entered: a guard that holds it until dropped, or why it could not be had.
     fn lock(&self, name: &str, timeout: f64) -> Result<Box<dyn std::any::Any>, AdapterError>;
 
-    // ------------------------------------------------------------------------- S5.1b: what acts, or asks more
-    // Each has a default that refuses (`Raised::refused`) or answers nothing, so a host that answers only the quiet
-    // commands still builds; `SystemHost` answers each for real where the crate graph allows it.
+    // What acts, or asks more. Each has a default that refuses ([`unwired`]) or answers nothing, so a host that answers
+    // only the quiet commands still builds; `SystemHost` answers each for real where the crate graph allows it.
 
-    /// `time.monotonic()`.
+    /// Seconds of a clock that never goes back.
     fn monotonic(&self) -> f64 {
         0.0
     }
-    /// `time.sleep(seconds)`.
     fn sleep(&self, seconds: f64) {
         let _ = seconds;
     }
-    /// `WakeEvent(state_dir).signal()`, `StopEvent(...)`, `DemoEvent(...)`: whether a watcher holds the event.
+    /// One of the watcher's events signalled: whether a watcher holds it.
     fn signal(&self, event: Event, state_dir: &Path) -> Result<bool, Raised> {
         let _ = (event, state_dir);
-        Err(Raised::refused("signal"))
+        unwired("signal")
     }
-    /// `startup.current_value()`: the Run value, None for none, or the `StartupError` it raised.
+    /// The Run value, None for none, or [`Raised::startup`].
     fn startup_read(&self) -> Result<Option<String>, Raised> {
         Ok(self.startup_value())
     }
-    /// `startup.install(command)`: whether the Run value was written.
+    /// Whether the Run value was written.
     fn startup_install(&self, command: &str) -> Result<bool, Raised> {
         let _ = command;
-        Err(Raised::refused("startup.install"))
+        unwired("startup.install")
     }
-    /// `startup.uninstall()`: whether a Run value was removed.
+    /// Whether a Run value was removed.
     fn startup_uninstall(&self) -> Result<bool, Raised> {
-        Err(Raised::refused("startup.uninstall"))
+        unwired("startup.uninstall")
     }
-    /// `startup.protocol_value()`: the toast button's URL protocol command, or None.
+    /// The toast button's URL protocol command, or None.
     fn protocol_value(&self) -> Result<Option<String>, Raised> {
-        Err(Raised::refused("startup.protocol_value"))
+        unwired("startup.protocol_value")
     }
-    /// `startup.notification_identity_owner(home)`: True ours, False another's, None none registered.
+    /// Whether the notification identity is `home`'s; None where none is registered.
     fn notification_identity_owner(&self, home: &str) -> Result<Option<bool>, Raised> {
         let _ = home;
-        Err(Raised::refused("startup.notification_identity_owner"))
+        unwired("startup.notification_identity_owner")
     }
-    /// `startup.python_launcher()`: the windowless interpreter beside the one running, or the `StartupError`.
+    /// The windowless interpreter beside the one running, or [`Raised::startup`].
     fn python_launcher(&self) -> Result<PathBuf, Raised> {
-        Err(Raised::refused("startup.python_launcher"))
+        unwired("startup.python_launcher")
     }
-    /// `subprocess.Popen(argv, cwd=cwd, creationflags=flags, close_fds=True, every stream DEVNULL)`.
+    /// A program started with no stream and no handle of this process.
     fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
         let _ = (argv, cwd, flags);
-        Err(Raised::new("OSError", "no process is started by this host"))
+        Err(Raised::of(
+            FaultKind::Io,
+            "no process is started by this host",
+        ))
     }
-    /// `subprocess.Popen(argv, ..., env={name: value for name, value in os.environ.items() if name != removed})`:
     /// [`Host::launch`] with one variable of this process's environment left out - setup's start of the watcher,
-    /// which never hands on the setup window's request for progress lines (`plugin_setup.start_watcher`). A host
+    /// which never hands on the setup window's request for progress lines A host
     /// with no environment of its own launches as `launch` does.
     fn launch_without(
         &self,
@@ -268,45 +285,45 @@ pub trait Host: Windows + Send + Sync {
         let _ = removed;
         self.launch(argv, cwd, flags)
     }
-    /// `win/powerdown.available(action)`: whether Windows lets this account do it here, and why not.
+    /// Whether Windows lets this account do it here, and why not.
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
         let _ = action;
-        Err(Raised::refused("powerdown.available"))
+        unwired("powerdown.available")
     }
-    /// `win/network.internet()`: True, False, or None where Windows would not say.
+    /// Whether there is a network; None where Windows would not say.
     fn internet(&self) -> Result<Option<bool>, Raised> {
-        Err(Raised::refused("network.internet"))
+        unwired("network.internet")
     }
-    /// `secrets.token_hex(count)`: `2 * count` lowercase hex digits.
+    /// Unguessable: `2 * count` lowercase hex digits.
     fn token_hex(&self, count: usize) -> String {
         car_machine::hash::hex(&std_random(count))
     }
-    /// `secrets.token_bytes(count)`.
+    /// Unguessable bytes.
     fn token_bytes(&self, count: usize) -> Vec<u8> {
         std_random(count)
     }
-    /// `windows.process_context()`: what Windows wrapped this process in, as the dict it is.
+    /// What Windows wrapped this process in.
     fn process_context(&self) -> Result<Value, Raised> {
-        Err(Raised::refused("windows.process_context"))
+        unwired("windows.process_context")
     }
-    /// `os.getpid()`.
+    /// This process's id.
     fn pid(&self) -> u32 {
         std::process::id()
     }
-    /// `windows.process_identity(pid)` answered (codexstart's `_process_there`): whether `pid` still runs.
+    /// Whether `pid` still runs.
     fn process_there(&self, pid: u32) -> bool {
         let _ = pid;
         false
     }
-    /// `ownreport.document.windows_version()`: `10.0.<build>` as Windows reports it to this process, or None.
+    /// `10.0.<build>` as Windows reports it to this process, or None.
     fn windows_version(&self) -> Option<String> {
         None
     }
-    /// `diagnostics._system()`: `{"windows", "python", "machine"}`.
+    /// The `windows`, `python` and `machine` a diagnostics bundle names.
     fn system(&self) -> Value {
         Value::Null
     }
-    /// `compatio.live_view(paths, codex_home, explicit=...)`: a fresh compatibility check (S3.3's).
+    /// A fresh compatibility check.
     fn compat_live_view(
         &self,
         state_dir: &Path,
@@ -314,9 +331,9 @@ pub trait Host: Windows + Send + Sync {
         explicit: &Value,
     ) -> Result<Value, Raised> {
         let _ = (state_dir, codex_home, explicit);
-        Err(Raised::refused("compatio.live_view"))
+        unwired("compatio.live_view")
     }
-    /// `compatio.import_document(paths, target, origin=...)` (S3.3's): the import's codes.
+    /// A compatibility document taken from a file: the import's codes.
     fn compat_import(
         &self,
         state_dir: &Path,
@@ -324,653 +341,52 @@ pub trait Host: Windows + Send + Sync {
         origin: &Value,
     ) -> Result<Value, Raised> {
         let _ = (state_dir, target, origin);
-        Err(Raised::refused("compatio.import_document"))
+        unwired("compatio.import_document")
     }
-    /// `compatio.run_refresh(home)` (S3.3's): the bootstrap's refresh.
+    /// The bootstrap's refresh of the compatibility data.
     fn compat_refresh(&self, home: &Path) -> Result<Value, Raised> {
         let _ = home;
-        Err(Raised::refused("compatio.run_refresh"))
+        unwired("compatio.run_refresh")
     }
-    /// `checkup.run(control)`: Diagnostics' check, in the Interface language (car-watcher's).
+    /// Diagnostics' check, in the Interface language.
     fn checkup(&self, home: &Path) -> Result<Value, Raised> {
         let _ = home;
-        Err(Raised::refused("checkup.run"))
+        unwired("checkup.run")
     }
-    /// `checkup.for_bundle(control)(redact)`: the check as the diagnostics bundle runs it, under the bundle's alias
-    /// key (car-watcher's).
+    /// The check as the diagnostics bundle runs it, under the bundle's alias
+    /// key.
     fn checkup_for_bundle(&self, home: &Path, key: &[u8]) -> Result<Value, Raised> {
         let _ = (home, key);
-        Err(Raised::refused("checkup.for_bundle"))
+        unwired("checkup.for_bundle")
     }
-    /// `rescan.judge_for(control)`: the watcher's own rules for Rescan (car-watcher's).
+    /// The watcher's own rules for Rescan.
     fn rescan_judge(&self, home: &Path) -> Result<Box<dyn Judge>, Raised> {
         let _ = home;
-        Err(Raised::refused("rescan.judge_for"))
+        unwired("rescan.judge_for")
     }
-    /// `codexstart._note_turn(stream)`: this writer's turn at codex-start.log - one byte locked past any end the
+    /// This writer's turn at codex-start.log - one byte locked past any end the
     /// file can have, within two seconds. A byte-range lock is a Windows call car-platform does not have yet, so the
     /// default (and `SystemHost`) answers no turn: the line is appended and the file is not cut.
     fn note_turn(&self, file: &File) -> bool {
         let _ = file;
         false
     }
-    /// `textsize.read()`: Windows' text size, a factor from 1 to 2.25 (S5.2, the panel).
+    /// Windows' text size, a factor from 1 to 2.25.
     fn text_size(&self) -> Value {
         Value::Float(1.0)
     }
-    /// `typeface.ui_face()`: the face of Windows' message font, or None where Windows cannot be asked.
+    /// The face of Windows' message font, or None where Windows cannot be asked.
     fn ui_face(&self) -> Option<String> {
         None
     }
-    /// `typeface.lacks(face, text)`: the characters of `text` the face has no glyph of its own for.
+    /// The characters of `text` the face has no glyph of its own for.
     fn face_lacks(&self, face: &str, text: &str) -> String {
         let _ = (face, text);
         String::new()
     }
 }
 
-/// A held named mutex, released when dropped.
-pub struct Held(car_platform::sync::Mutex);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        self.0.exit();
-    }
-}
-
-/// The real host: this machine.
-pub struct SystemHost {
-    pub project_root: String,
-    pub links: Arc<dyn car_store::session::Links>,
-    os: Arc<dyn Os + Send + Sync>,
-}
-
-/// `Os` over car-platform: the one link probe, LCMapStringEx, GetFullPathNameW, `realpath` and `os.replace`.
-pub struct PlatformOs;
-
-impl Os for PlatformOs {
-    fn is_symlink(&self, path: &Path) -> bool {
-        car_platform::links::is_symlink(path)
-    }
-
-    fn is_junction(&self, path: &Path) -> bool {
-        car_platform::links::reparse_tag(path) == Some(car_platform::links::MOUNT_POINT_TAG)
-    }
-
-    fn normcase(&self, text: &[u16]) -> Vec<u16> {
-        car_platform::widepath::normcase(text)
-    }
-
-    fn abspath(&self, text: &[u16]) -> Vec<u16> {
-        let normal = car_policy::settings::os::normpath(text);
-        car_platform::widepath::full_path(&normal).unwrap_or(normal)
-    }
-
-    fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str> {
-        car_platform::paths::resolve_wide(text)
-    }
-
-    fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        car_platform::files::replace(from, to)
-    }
-}
-
-/// The link probe for the store.
-#[derive(Debug)]
-pub struct Probe;
-
-impl car_store::session::Links for Probe {
-    fn is_symlink(&self, path: &Path) -> bool {
-        car_platform::links::is_symlink(path)
-    }
-    fn is_name_surrogate(&self, path: &Path) -> bool {
-        car_platform::links::is_name_surrogate(path)
-    }
-    fn file_identity(&self, path: &Path) -> Option<(u32, u64)> {
-        car_platform::files::file_identity(path)
-    }
-}
-
-impl SystemHost {
-    pub fn new(project_root: &str) -> SystemHost {
-        SystemHost {
-            project_root: project_root.to_owned(),
-            links: Arc::new(Probe),
-            os: Arc::new(PlatformOs),
-        }
-    }
-}
-
-impl Windows for SystemHost {
-    fn install_in_progress(&self) -> Option<bool> {
-        Some(car_platform::homelock::install_in_progress())
-    }
-
-    fn watcher_mutex(
-        &self,
-        state_dir: &Path,
-    ) -> std::result::Result<Box<dyn std::any::Any>, AdapterError> {
-        let mut mutex = car_platform::sync::Mutex::new(&state_dir.to_string_lossy(), 0.0)
-            .map_err(|error| AdapterError(error.0.to_owned()))?;
-        mutex
-            .enter()
-            .map_err(|error| AdapterError(error.0.to_owned()))?;
-        Ok(Box::new(Held(mutex)))
-    }
-
-    fn links(&self) -> Arc<dyn car_store::session::Links> {
-        Arc::clone(&self.links)
-    }
-}
-
-impl Host for SystemHost {
-    fn now(&self) -> f64 {
-        car_store::session::wall_clock()
-    }
-    fn text_size(&self) -> Value {
-        Value::Float(car_platform::registry_reads::text_size(
-            &car_platform::registry::WinRegistry::current_user(),
-        ))
-    }
-    fn ui_face(&self) -> Option<String> {
-        car_platform::typeface::ui_face()
-    }
-    fn face_lacks(&self, face: &str, text: &str) -> String {
-        car_platform::typeface::lacks(face, text)
-    }
-
-    fn os(&self) -> Arc<dyn Os + Send + Sync> {
-        Arc::clone(&self.os)
-    }
-
-    fn version(&self) -> String {
-        car_config::codex::version(&self.project_root, &mut |_| {})
-    }
-
-    fn codex_home(&self) -> String {
-        let env = |name: &str| std::env::var(name).ok();
-        car_config::codex::codex_home(&env, &car_config::Os::here(false, Arc::new(Probe)))
-            .unwrap_or_default()
-    }
-
-    fn managed(&self) -> Managed {
-        // `control/policy.managed_policy()`: only an installed copy asks Windows (`config.installed_home()`); a copy
-        // run from a checkout is managed by nothing. `managed.parse(policykeys.read())`: car-platform reads the places.
-        if !self.installed() {
-            return Managed::default();
-        }
-        let registry = car_platform::registry::WinRegistry::current_user();
-        car_policy::settings::managed::parse(&Value::Array(
-            car_platform::registry_reads::policy_places(&registry),
-        ))
-    }
-
-    fn environ(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok()
-    }
-
-    fn windows_languages(&self) -> Vec<String> {
-        car_platform::languages::preferred_ui_languages()
-    }
-
-    fn watcher_running(&self, state_dir: &Path) -> Option<bool> {
-        // Asked off this thread: the watcher reads its own status on the thread that holds its mutex (seat popfix).
-        car_platform::sync::held_elsewhere(&state_dir.to_string_lossy())
-    }
-
-    fn startup_value(&self) -> Option<String> {
-        self.startup_read().ok().flatten()
-    }
-
-    fn boot(&self) -> Boot {
-        Boot {
-            sign_in: car_platform::ownprocess::sign_in(),
-            booted_at: car_platform::ownprocess::booted_at(),
-        }
-    }
-
-    fn watcher_memory(&self, pid: u32, started_at: f64) -> Option<u64> {
-        // The program a watcher runs as: the host of the Rust installation. An older version's watcher says nothing here.
-        car_platform::ownprocess::watcher_private_bytes(pid, started_at, &["CodexAutoResume.exe"])
-    }
-
-    fn compat_view(&self, state_dir: &Path, settings: &Map) -> Value {
-        // `compatio.reader_view(paths, settings=...)` over S3.3's registry (car-codex `compat::views`): the bundled data
-        // beside the package (`compat/files.BUNDLED`, `compat/reported.BUNDLED`), the report and the cache in the state
-        // folder (`Paths.compat_report_file`, `compat_cache_file`). Any failure is no view, as `homes_view`'s
-        // `except Exception` makes it.
-        let text = |path: PathBuf| path.to_string_lossy().into_owned();
-        let data = Path::new(&self.project_root)
-            .join("src")
-            .join("codex_auto_resume")
-            .join("data");
-        let registry = car_codex::compat::views::Registry {
-            system: Arc::new(car_codex::system::Platform::new()),
-            config: car_config::Os::here(false, Arc::new(Probe)),
-            bundled: text(data.join("codex_compat.json")),
-            reported: text(data.join("reported.json")),
-            cache_file: text(state_dir.join("compat-cache.json")),
-            report_file: text(state_dir.join("compatibility.json")),
-            version: self.version(),
-        };
-        let settings = Value::Object(settings.clone());
-        car_codex::compat::views::reader_view(&registry, self.now(), &settings)
-            .unwrap_or(Value::Null)
-    }
-
-    fn compat_live_view(
-        &self,
-        state_dir: &Path,
-        codex_home: &str,
-        explicit: &Value,
-    ) -> Result<Value, Raised> {
-        // `compatio.live_view(app.paths, app.codex_home, explicit=explicit)` (`compat --live`, seat coreport): discovery
-        // and the engine's checks run now, over car-codex `compat::views` (its real-engine guard included); what it
-        // raised goes to the command line as the reference's exception does.
-        let text = |path: PathBuf| path.to_string_lossy().into_owned();
-        let data = Path::new(&self.project_root)
-            .join("src")
-            .join("codex_auto_resume")
-            .join("data");
-        let registry = car_codex::compat::views::Registry {
-            system: Arc::new(car_codex::system::Platform::new()),
-            config: car_config::Os::here(false, Arc::new(Probe)),
-            bundled: text(data.join("codex_compat.json")),
-            reported: text(data.join("reported.json")),
-            cache_file: text(state_dir.join("compat-cache.json")),
-            report_file: text(state_dir.join("compatibility.json")),
-            version: self.version(),
-        };
-        let explicit = match explicit {
-            Value::Str(named) => named.as_str().filter(|named| !named.is_empty()),
-            _ => None,
-        };
-        car_codex::compat::views::live_view(&registry, codex_home, None, None, explicit, self.now())
-            .map_err(|error| Raised::new(error.class(), error.message()))
-    }
-
-    fn compat_import(
-        &self,
-        state_dir: &Path,
-        target: &Str,
-        origin: &Value,
-    ) -> Result<Value, Raised> {
-        // `compatio.import_document(paths, target, origin=...)` (`compat --import`, the bridge's `compat-import`; seat
-        // coreport): the document validated and, only if it passes, written as the cache after `paths.ensure()` of the
-        // home the state folder is in.
-        let text = |path: PathBuf| path.to_string_lossy().into_owned();
-        let data = Path::new(&self.project_root)
-            .join("src")
-            .join("codex_auto_resume")
-            .join("data");
-        let registry = car_codex::compat::views::Registry {
-            system: Arc::new(car_codex::system::Platform::new()),
-            config: car_config::Os::here(false, Arc::new(Probe)),
-            bundled: text(data.join("codex_compat.json")),
-            reported: text(data.join("reported.json")),
-            cache_file: text(state_dir.join("compat-cache.json")),
-            report_file: text(state_dir.join("compatibility.json")),
-            version: self.version(),
-        };
-        let home = state_dir
-            .parent()
-            .map(|home| home.to_string_lossy().into_owned());
-        let ensure = || {
-            let env = |name: &str| std::env::var(name).ok();
-            car_config::Paths::new(
-                home.as_deref(),
-                &self.project_root,
-                &env,
-                car_config::Os::here(false, Arc::new(Probe)),
-            )
-            .is_ok_and(|paths| paths.ensure().is_ok())
-        };
-        Ok(car_codex::compat::cache::import_document(
-            &registry.bundled,
-            &registry.cache_file,
-            &ensure,
-            target.as_str(),
-            origin,
-            &registry.product(),
-            self.now(),
-        ))
-    }
-
-    fn compat_refresh(&self, home: &Path) -> Result<Value, Raised> {
-        // `compatio.run_refresh(control.paths.home)` (the bridge's `compat-refresh`, the Diagnostics page's button; seat
-        // compatfix): this installation's own `scripts\bootstrap.ps1 -Compatibility` under the project root, by Windows
-        // PowerShell from System32 with no window, CODEX_AUTO_RESUME_PLUGIN_HOME naming the home, and its one
-        // `compatibility:` line read back (car-codex `compat::evaluator::run_refresh`). The bootstrap is what reaches the
-        // network, so where car-platform's network guard is set (a Rust-lane test: a test's stand-in for `run_refresh` is a
-        // Python patch the core cannot see) it is not started - recorded, and answered as a refresh that asked nothing.
-        if car_platform::realworld::network_refused("powershell.exe -Compatibility") {
-            let mut map = Map::new();
-            map.insert(Str::from("answer"), Value::from("unavailable"));
-            map.insert(Str::from("sequence"), Value::Null);
-            map.insert(Str::from("reason"), Value::Null);
-            return Ok(Value::Object(map));
-        }
-        let env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os().collect();
-        car_codex::compatio::run_refresh(
-            &home.to_string_lossy(),
-            None,
-            &self.project_root,
-            &env,
-            None,
-            &car_codex::compatio::SystemRunner,
-        )
-        .map_err(|error| Raised::new(error.class(), error.message()))
-    }
-
-    fn state_access(&self, path: &Path) -> String {
-        car_platform::acl::state_access(path).as_str().to_owned()
-    }
-
-    fn host_app(&self, pid: Option<u32>, started_by: Option<f64>) -> Value {
-        let verdict = car_platform::kernel::host_app(pid, started_by);
-        let mut map = Map::new();
-        map.insert(Str::from("state"), Value::from(verdict.state.as_str()));
-        map.insert(Str::from("family"), Value::from(verdict.family));
-        map.insert(Str::from("app"), Value::from(verdict.app));
-        Value::Object(map)
-    }
-
-    /// `edition.name().value`: the advanced package's presence beside core's `src` (car-policy `edition::name`, the
-    /// rule car-bin's `edition_running` and the installer read) - the edition this build runs as, which status's plugin
-    /// copy, setup's Apps entry and the watcher's host say (Integration 16; it answered "standard" whatever ran).
-    fn edition_name(&self) -> String {
-        car_policy::plug::edition::name(&Path::new(&self.project_root).join("src"))
-            .as_str()
-            .to_owned()
-    }
-
-    fn superseded(&self) -> bool {
-        false
-    }
-
-    fn installed(&self) -> bool {
-        car_config::paths::installed_home(&self.project_root).is_some()
-    }
-
-    fn account_codex_home(&self) -> Option<String> {
-        car_platform::registry_reads::codex_home(
-            &car_platform::registry::WinRegistry::current_user(),
-        )
-    }
-
-    fn app_homes(&self) -> Vec<Str> {
-        crate::homefind::app_homes(self, std::env::var("LOCALAPPDATA").ok().as_deref())
-    }
-
-    fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock> {
-        Box::new(car_platform::localclock::Crt)
-    }
-
-    fn is_symlink(&self, path: &Path) -> bool {
-        car_platform::links::is_symlink(path)
-    }
-
-    fn file_id(&self, path: &Path) -> Option<u128> {
-        // `os.stat(path).st_ino`: car-platform's file index (D3: the Windows call is car-platform's).
-        car_platform::files::file_index(path)
-    }
-
-    fn read_file(&self, path: &Path) -> std::io::Result<Vec<u8>> {
-        car_machine::files::read(path)
-    }
-
-    fn open_file(&self, path: &Path) -> std::io::Result<File> {
-        car_machine::files::open(path)
-    }
-
-    fn create_file(&self, path: &Path) -> std::io::Result<File> {
-        // A new file only, held as every file of ours is (car-machine's `files`).
-        car_machine::files::options()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(path)
-    }
-
-    fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        // `os.replace`: MoveFileExW with REPLACE_EXISTING alone (car-platform), never std's POSIX retry over a held
-        // target, a folder or a junction.
-        car_platform::files::replace(from, to)
-    }
-
-    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        // `os.rename`: MoveFileExW with no flag (car-platform) - a name taken meanwhile is refused, never replaced.
-        car_platform::files::rename(from, to)
-    }
-
-    fn lock(&self, name: &str, timeout: f64) -> Result<Box<dyn std::any::Any>, AdapterError> {
-        let mut mutex = car_platform::sync::Mutex::new(name, timeout)
-            .map_err(|error| AdapterError(error.0.to_owned()))?;
-        mutex
-            .enter()
-            .map_err(|error| AdapterError(error.0.to_owned()))?;
-        Ok(Box::new(Held(mutex)))
-    }
-
-    fn monotonic(&self) -> f64 {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START
-            .get_or_init(std::time::Instant::now)
-            .elapsed()
-            .as_secs_f64()
-    }
-
-    fn sleep(&self, seconds: f64) {
-        if seconds.is_finite() && seconds > 0.0 {
-            std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
-        }
-    }
-
-    fn signal(&self, event: Event, state_dir: &Path) -> Result<bool, Raised> {
-        let name = state_dir.to_string_lossy();
-        let failed =
-            |error: car_machine::domain::errors::AdapterError| Raised::new("AdapterError", error.0);
-        match event {
-            Event::Wake => car_platform::sync::WakeEvent::new(&name)
-                .map(|found| found.signal())
-                .map_err(failed),
-            Event::Stop => car_platform::sync::StopEvent::new(&name)
-                .map(|found| found.signal())
-                .map_err(failed),
-            Event::Demo => car_platform::sync::DemoEvent::new(&name)
-                .map(|found| found.signal())
-                .map_err(failed),
-        }
-    }
-
-    fn startup_read(&self) -> Result<Option<String>, Raised> {
-        car_platform::startup::current_value(&car_platform::registry::WinRegistry::current_user())
-            .map_err(startup_error)
-    }
-
-    fn startup_install(&self, command: &str) -> Result<bool, Raised> {
-        car_platform::startup::install(
-            &car_platform::registry::WinRegistry::current_user(),
-            command,
-        )
-        .map_err(startup_error)
-    }
-
-    fn startup_uninstall(&self) -> Result<bool, Raised> {
-        car_platform::startup::uninstall(&car_platform::registry::WinRegistry::current_user())
-            .map_err(startup_error)
-    }
-
-    fn protocol_value(&self) -> Result<Option<String>, Raised> {
-        car_platform::startup::protocol_value(&car_platform::registry::WinRegistry::current_user())
-            .map_err(startup_error)
-    }
-
-    fn notification_identity_owner(&self, home: &str) -> Result<Option<bool>, Raised> {
-        car_platform::startup::notification_identity_owner(
-            &car_platform::registry::WinRegistry::current_user(),
-            home,
-        )
-        .map_err(startup_error)
-    }
-
-    fn python_launcher(&self) -> Result<PathBuf, Raised> {
-        // `Path(sys.executable).resolve().with_name("pythonw.exe")`: the program running this code is the
-        // interpreter here. The Rust core runs under no interpreter, so the sentence is the one a person reads
-        // where none is beside it.
-        let executable = std::env::current_exe()
-            .map(|path| PathBuf::from(car_platform::paths::realpath(&path.to_string_lossy())))
-            .unwrap_or_default();
-        let windowless = executable.with_file_name("pythonw.exe");
-        if windowless.is_file() {
-            return Ok(windowless);
-        }
-        let name = executable
-            .file_name()
-            .map(|each| each.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Err(Raised::new(
-            "StartupError",
-            format!(
-                "no pythonw.exe beside {name}: nothing is registered or started with a console interpreter, \
-                 which would open a window"
-            ),
-        ))
-    }
-
-    fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
-        detached_launch(argv, cwd, flags, None)
-    }
-
-    fn launch_without(
-        &self,
-        argv: &[String],
-        cwd: &Path,
-        flags: u32,
-        removed: &str,
-    ) -> Result<Box<dyn Launched>, Raised> {
-        // `name != PROGRESS_LINES` over `os.environ`, whose names Windows' Python holds in capitals: one name
-        // whatever its case.
-        let env = std::env::vars_os()
-            .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(removed))
-            .collect();
-        detached_launch(argv, cwd, flags, Some(env))
-    }
-
-    fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
-        let (available, reason) = car_platform::powerdown::available_here(action);
-        Ok((available, reason.map(str::to_owned)))
-    }
-
-    fn internet(&self) -> Result<Option<bool>, Raised> {
-        Ok(car_platform::network::internet())
-    }
-
-    fn process_context(&self) -> Result<Value, Raised> {
-        let facts = car_platform::kernel::process_context();
-        let mut map = Map::new();
-        let tri = |value: Option<bool>| value.map_or(Value::Null, Value::Bool);
-        map.insert(Str::from("in_job"), tri(facts.in_job));
-        map.insert(Str::from("kill_on_close"), tri(facts.kill_on_close));
-        map.insert(Str::from("breakaway_ok"), tri(facts.breakaway_ok));
-        map.insert(
-            Str::from("silent_breakaway_ok"),
-            tri(facts.silent_breakaway_ok),
-        );
-        map.insert(Str::from("packaged"), tri(facts.packaged));
-        Ok(Value::Object(map))
-    }
-
-    fn process_there(&self, pid: u32) -> bool {
-        car_platform::kernel::process_identity(pid).is_ok()
-    }
-
-    fn system(&self) -> Value {
-        // `sys.getwindowsversion()` has no reader in car-platform yet, and the Rust core runs under no Python:
-        // both are None until the integration hands a version reader in.
-        let machine = std::env::var("PROCESSOR_ARCHITEW6432")
-            .ok()
-            .filter(|each| !each.is_empty())
-            .or_else(|| {
-                std::env::var("PROCESSOR_ARCHITECTURE")
-                    .ok()
-                    .filter(|each| !each.is_empty())
-            });
-        let mut map = Map::new();
-        map.insert(
-            Str::from("windows"),
-            self.windows_version().map_or(Value::Null, Value::from),
-        );
-        map.insert(Str::from("python"), Value::Null);
-        map.insert(
-            Str::from("machine"),
-            machine.map_or(Value::Null, Value::from),
-        );
-        Value::Object(map)
-    }
-}
-
-/// `SystemHost::launch`: detached - the child inherits only its three NUL streams, never this process's caller's
-/// pipes (review install2 B1) - with this process's environment, or `env`.
-fn detached_launch(
-    argv: &[String],
-    cwd: &Path,
-    flags: u32,
-    env: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
-) -> Result<Box<dyn Launched>, Raised> {
-    use car_platform::spawn::{Spawn, Stream, SystemStarter};
-    let mut request = Spawn::new(argv.iter().cloned())
-        .with_flags(flags)
-        .with_streams(Stream::Null, Stream::Null, Stream::Null)
-        .with_cwd(cwd);
-    if let Some(env) = env {
-        request = request.with_env(env);
-    }
-    match SystemStarter.start_detached(&request, cfg!(test)) {
-        Ok(child) => Ok(Box::new(Started(child))),
-        Err(car_platform::spawn::SpawnError::Os(error)) => {
-            Err(Raised::new("OSError", os_error_text(&error)))
-        }
-        Err(other) => Err(Raised::new("OSError", other.to_string())),
-    }
-}
-
-/// A process `SystemHost::launch` started.
-struct Started(car_platform::spawn::Detached);
-
-impl Launched for Started {
-    fn pid(&self) -> u32 {
-        self.0.id()
-    }
-
-    fn poll(&mut self) -> Option<i64> {
-        match self.0.try_wait() {
-            Ok(Some(code)) => Some(i64::from(code)),
-            _ => None,
-        }
-    }
-}
-
-/// `StartupError(sentence)` as Python raises it.
-fn startup_error(error: car_platform::startup::StartupError) -> Raised {
-    Raised::new("StartupError", error.0)
-}
-
-pub use crate::error::os_error_text;
-
 /// A path as the control layer holds it.
 pub fn path_of(text: &str) -> PathBuf {
     PathBuf::from(text)
-}
-
-impl car_config::Links for Probe {
-    fn is_symlink(&self, path: &Path) -> bool {
-        car_platform::links::is_symlink(path)
-    }
-    fn is_name_surrogate(&self, path: &Path) -> bool {
-        car_platform::links::is_name_surrogate(path)
-    }
-    fn engine_refused(&self, path: &str) -> bool {
-        car_platform::realengine::refused(cfg!(test), path)
-    }
 }

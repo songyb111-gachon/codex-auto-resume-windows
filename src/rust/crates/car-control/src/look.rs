@@ -3,7 +3,7 @@
 
 use crate::error::Res;
 use crate::layer::{Control, State, from_store};
-use crate::status::{WatcherSeen, other_class};
+use crate::status::WatcherSeen;
 use car_machine::domain::{
     public,
     record::{PendingRef, Record},
@@ -82,7 +82,7 @@ fn code_rows(store: &Store) -> Res<Vec<Map>> {
 fn codes<'a>(rows: impl IntoIterator<Item = PendingRef<'a>>) -> Res<Vec<(Str, i64)>> {
     let mut counts: Vec<(Str, i64)> = Vec::new();
     for row in rows {
-        let code = public::pending_code(row).map_err(other_class)?;
+        let code = public::pending_code(row)?;
         if let Some((_, n)) = counts
             .iter_mut()
             .find(|(key, _)| key.as_str() == Some(code))

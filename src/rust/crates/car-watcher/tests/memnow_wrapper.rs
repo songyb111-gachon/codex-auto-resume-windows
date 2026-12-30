@@ -301,9 +301,10 @@ fn block<'a>(source: &'a str, opening: &str) -> &'a str {
 #[test]
 fn every_answer_the_real_host_gives_in_place_of_a_default_the_bridges_host_hands_on() {
     let host = include_str!("../../car-control/src/host.rs");
+    let machine = include_str!("../../car-control/src/host/system.rs");
     let wrapper = include_str!("../src/checkhost.rs");
     let (defaults, required) = methods(block(host, "pub trait Host: "));
-    let (system, _) = methods(block(host, "impl Host for SystemHost {"));
+    let (system, _) = methods(block(machine, "impl Host for SystemHost {"));
     let (handed_on, _) = methods(block(wrapper, "impl Host for WatcherHost {"));
     assert!(
         defaults.len() > 20 && required.len() > 20,

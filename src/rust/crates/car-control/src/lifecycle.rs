@@ -297,10 +297,10 @@ pub fn stop_and_wait(
 
 /// A `StartupError` met as the control layer meets it: the registry layer's own sentence.
 fn startup_refused(raised: Raised, code: &str) -> Failure {
-    if raised.class == "StartupError" {
+    if raised.is_startup() {
         crate::error::ControlError::new(raised.message, code).into()
     } else {
-        Failure::Other(raised.class)
+        raised.into_failure()
     }
 }
 
@@ -421,7 +421,7 @@ impl Control {
             return match self.host.launch(&arguments, &home, flags) {
                 Ok(process) => Ok(Ok(process)),
                 Err(raised) if OS_ERRORS.contains(&raised.class.as_str()) => Ok(Err(raised)),
-                Err(raised) => Err(Failure::Other(raised.class)),
+                Err(raised) => Err(raised.into_failure()),
             };
         }
         let launcher = home.join(LAUNCHER);
@@ -457,7 +457,7 @@ impl Control {
         match self.host.launch(&arguments, &home, flags) {
             Ok(process) => Ok(Ok(process)),
             Err(raised) if OS_ERRORS.contains(&raised.class.as_str()) => Ok(Err(raised)),
-            Err(raised) => Err(Failure::Other(raised.class)),
+            Err(raised) => Err(raised.into_failure()),
         }
     }
 

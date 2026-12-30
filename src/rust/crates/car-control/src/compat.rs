@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 
 use crate::bridge::boolean;
 use crate::error::{Failure, Res, refuse};
@@ -14,7 +15,7 @@ use crate::layer::Control;
 fn raised(error: Raised) -> Failure {
     match error.as_control() {
         Some(refused) => Failure::Control(refused),
-        None => Failure::Other(error.class),
+        None => error.into_failure(),
     }
 }
 
@@ -63,7 +64,7 @@ impl Control {
             .map_err(raised)?;
         let imported = match &result {
             Value::Object(map) => map.get("imported").is_some_and(car_machine::pyval::truthy),
-            _ => return Err(Failure::Other("AttributeError".into())),
+            _ => return Err(Failure::of(FaultKind::MissingAttribute)),
         };
         let woke = imported
             && self
@@ -90,7 +91,7 @@ impl Control {
         };
         let mut map = outcome
             .into_object()
-            .map_err(|_| Failure::Other("TypeError".into()))?;
+            .map_err(|_| Failure::of(FaultKind::WrongKind))?;
         map.insert(Str::from("compatibility"), view);
         Ok(Value::Object(map))
     }
