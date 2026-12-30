@@ -27,6 +27,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+#[path = "car-fake-codex/cloud.rs"]
+mod cloud;
+
 fn beside() -> PathBuf {
     std::env::current_exe()
         .ok()
@@ -261,6 +264,9 @@ fn run() {
         .cloned()
         .unwrap_or_default();
     let code = match positional.as_slice() {
+        ["resume", "--cloud", "--all"] if arguments.len() == 3 => {
+            cloud::list(&script["cloud_list"], &folder)
+        }
         ["--version", ..] => simple(&script["version"], ""),
         ["queue", "--help", ..] => simple(&script["help"], ""),
         ["queue", ..] => simple(&script["queue"], &thread),

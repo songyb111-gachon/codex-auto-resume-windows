@@ -61,6 +61,8 @@ pub mod paths;
 pub mod power;
 pub mod powerdown;
 pub mod presence;
+#[cfg(any(test, feature = "pseudoconsole"))]
+pub mod pseudoconsole;
 pub mod toast;
 #[rustfmt::skip]
 mod printable_gen;

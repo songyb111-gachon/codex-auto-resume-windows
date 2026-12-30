@@ -69,6 +69,11 @@ name = "bridge43_starts"
 path = "tests/bridge43_starts.rs"
 harness = false
 
+[[test]]
+name = "cloud_list"
+path = "tests/cloud_list.rs"
+harness = false
+
 # The repeat check over a whole watcher (see [dev-dependencies]): its own harness, as car-harness's repeat_host.
 [[test]]
 name = "repeat_host"

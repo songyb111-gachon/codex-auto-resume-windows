@@ -20,7 +20,7 @@ car-codex = { path = "../../../../rust/crates/car-codex" }
 car-config = { path = "../../../../rust/crates/car-config" }
 car-control = { path = "../../../../rust/crates/car-control" }
 car-machine = { path = "../../../../rust/crates/car-machine" }
-car-platform = { path = "../../../../rust/crates/car-platform" }
+car-platform = { path = "../../../../rust/crates/car-platform", features = ["pseudoconsole"] }
 car-policy = { path = "../../../../rust/crates/car-policy" }
 car-store = { path = "../../../../rust/crates/car-store" }
 car-surface = { path = "../../../../rust/crates/car-surface" }
