@@ -194,7 +194,7 @@ pub fn taskbar(data: &Data, now: f64) -> State {
         State::Recovering
     } else if counts.next.is_some_and(|t| t <= now) {
         State::Checking
-    } else if counts.waiting > 0 {
+    } else if counts.waiting > 0 || StatusSnapshot::due_messages(status.as_map()) > 0 {
         State::Waiting
     } else {
         State::Monitoring

@@ -17,7 +17,10 @@ pub fn shared(v: &View<'_>) -> Option<Shared> {
 #[derive(Default)]
 pub struct State {
     pub serial: u64,
-    pub latest: Vec<(Key, u64)>,
+    /// The attempt whose answer each reading shows.
+    pub taken: Vec<(Key, u64)>,
+    /// The readings that failed, each with the time from which whichever bar is shown asks for it again.
+    pub owed: Vec<(Key, f64)>,
     pub view: crate::frame::order::Bookmark,
     pub c: Catalog,
     pub status: Map,
@@ -185,21 +188,39 @@ impl State {
     pub fn standing(&self, id: &str) -> bool {
         self.c.rows().any(|m| get(m, "id") == id && standing(m))
     }
-    // At most one current attempt for each of the five schedule reads.
-    pub fn begin_read(&mut self, cmd: Key) -> u64 {
+    /// The number of the next attempt. An answer is shown unless a later attempt's has been: not for being late alone.
+    pub fn begin_read(&mut self) -> u64 {
         self.serial += 1;
-        self.latest.retain(|&(key, _)| key != cmd);
-        self.latest.push((cmd, self.serial));
         self.serial
     }
+    pub fn newest(&self, cmd: Key, attempt: u64) -> bool {
+        !self
+            .taken
+            .iter()
+            .any(|&(key, at)| key == cmd && at >= attempt)
+    }
+    pub fn took(&mut self, cmd: Key, attempt: u64) {
+        self.taken.retain(|&(key, _)| key != cmd);
+        self.taken.push((cmd, attempt));
+    }
+    /// A reading that failed is asked for again once `until` has come, one that arrived is not.
+    pub fn owe(&mut self, cmd: Key, until: Option<f64>) {
+        self.owed.retain(|&(key, _)| key != cmd);
+        self.owed.extend(until.map(|at| (cmd, at)));
+    }
+    /// What came by another way than a timed read: a save, or a list read elsewhere. It supersedes every read begun so far.
     pub fn adopt(&mut self, cmd: Key, r: &Map, d: &Data) {
-        // A save or a newer list also supersedes a read on the other tab.
+        self.adopt_read(cmd, self.serial, r, d)
+    }
+    pub fn adopt_read(&mut self, cmd: Key, attempt: u64, r: &Map, d: &Data) {
         let replaced = if cmd == "advanced-prompts-clear-done" {
             "advanced-prompts"
         } else {
             cmd
         };
-        self.latest.retain(|&(key, _)| key != replaced);
+        if yes(r, "done") {
+            self.took(replaced, attempt)
+        }
         let result = || {
             if yes(r, "done") {
                 r.clone()
@@ -223,7 +244,9 @@ impl State {
                     self.saying = None
                 }
             }
-            "advanced-resets" => self.resets = result(),
+            // A failed reading says nothing of the rules: the last good list stands until the next one.
+            "advanced-resets" if !yes(r, "done") => return,
+            "advanced-resets" => self.resets = r.clone(),
             "advanced-prompts" | "advanced-prompts-clear-done" => self.prompts = result(),
             _ => return,
         }
