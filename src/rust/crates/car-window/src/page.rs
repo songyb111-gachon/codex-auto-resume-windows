@@ -78,6 +78,8 @@ pub enum Work {
     Beside,
     Card,
     Read,
+    /// An independently timed read. A newer attempt retires this page's old reply address.
+    Attempt(u64),
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Installation {

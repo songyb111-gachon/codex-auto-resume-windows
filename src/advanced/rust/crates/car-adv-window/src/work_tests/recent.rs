@@ -334,3 +334,88 @@ fn due_message_explains_both_rows_and_accepts_an_older_answer() {
         assert!(state.completed().next().is_none());
     }
 }
+
+#[test]
+fn history_replacement_through_book_ignores_both_orders_of_late_answers() {
+    use car_window::{data::Read, page::Book, pages::PageSpec};
+    thread_local! {static LIST: crate::lists::Shared = Default::default();}
+    const PAGE: &str = "edition.history";
+    for old_first in [true, false] {
+        let mut book = Book::default();
+        let mut d = Data::default();
+        book.page(PageSpec {
+            name: PAGE,
+            tab: "",
+            create: || {
+                let mut bar = crate::schedule::Bar::new(false);
+                bar.shared = LIST.with(Clone::clone);
+                bar.shared.replace(ready());
+                bar.shared.borrow_mut().prompts.clear();
+                Box::new(bar)
+            },
+        });
+        let mut tick = |now| {
+            d.now = now;
+            book.deliver(PAGE, Message::Tick, &d);
+            book.flush(&mut d, 0);
+            d.drain()
+                .into_iter()
+                .filter_map(|(read, c)| match read {
+                    Read::Page(id) if c.command == "advanced-prompts" => Some(id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = tick(100.)[0];
+        assert!(tick(109.).is_empty());
+        let replacement = tick(111.);
+        assert_eq!(replacement.len(), 1);
+        let second = replacement[0];
+        assert_ne!(first, second);
+        for id in if old_first {
+            [first, second]
+        } else {
+            [second, first]
+        } {
+            let word = if id == first { "old" } else { "new" };
+            book.reply(
+                id,
+                Ok(Reply::Ok(fields([(
+                    "result",
+                    fields([("done", true.into()), ("marker", word.into())]).into(),
+                )]))),
+                &mut d,
+            );
+            LIST.with(|s| {
+                assert_eq!(
+                    get(&s.borrow().prompts, "marker"),
+                    if old_first && id == first { "" } else { "new" }
+                )
+            });
+        }
+    }
+}
+
+#[test]
+fn history_replacement_survives_an_older_pending_reply() {
+    let mut pending = crate::schedule::Bar::new(true);
+    let mut history = crate::schedule::Bar::new(false);
+    history.shared = pending.shared.clone();
+    pending.shared.replace(ready());
+    pending.shared.borrow_mut().prompts.clear();
+    let d = Data::default();
+    for bar in [&mut pending, &mut history] {
+        assert_eq!(calls(send(bar, &d, Message::Tick))[0].0, "advanced-prompts");
+    }
+    send(
+        &mut history,
+        &d,
+        ok("advanced-prompts", r#"{"done":true,"marker":"new"}"#),
+    );
+    send(
+        &mut pending,
+        &d,
+        ok("advanced-prompts", r#"{"done":true,"marker":"old"}"#),
+    );
+    assert_eq!(get(&history.shared.borrow().prompts, "marker"), "new");
+}
