@@ -29,7 +29,7 @@ impl Home {
             Platform::new().resolve(path)
         });
         add(&mut checks, absent, true, || [PASS; 2]);
-        checks
+        checks.to_map()
     }
 }
 #[test]
@@ -50,7 +50,7 @@ fn missing_in_populated_home() {
 #[test]
 fn empty_home_does_not_switch() {
     let checks = Home::new(false).checks();
-    assert_eq!(checks["history_schema"], Value::from(NOT_APPLICABLE));
+    assert_eq!(checks["history_schema"], Value::from("NOT_APPLICABLE"));
     assert_eq!(checks["queue_schema"], Value::from(UNAVAILABLE));
     assert!(!checks.contains_key("documented_history_read"));
     assert!(!checks.contains_key("documented_queue_read"));
@@ -92,7 +92,7 @@ fn ordinary_and_disabled_checks_open_each_existing_file_once() {
         });
         assert_eq!(opens, 3);
         for (db, _) in READ_CHECKS {
-            assert_eq!(checks[db], Value::from(PASS));
+            assert!(checks.is(db, Verdict::Pass));
         }
         let before = checks.clone();
         add(&mut checks, absent, enabled, || panic!("schema requested"));

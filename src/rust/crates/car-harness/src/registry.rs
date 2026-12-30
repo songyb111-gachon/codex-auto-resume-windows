@@ -603,7 +603,13 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         }
         "registry.evaluator.state" => match case.registry.evaluator.as_ref() {
             Some(evaluator) => ok(object([
-                ("report", evaluator.report.clone().unwrap_or(Value::Null)),
+                (
+                    "report",
+                    evaluator
+                        .report
+                        .as_ref()
+                        .map_or(Value::Null, |report| report.to_value()),
+                ),
                 ("cache", evaluator.cache.to_value()),
                 ("bundled_state", Value::from(evaluator.bundled_state)),
                 ("acting", evaluator.acting.map_or(Value::Null, Value::from)),
