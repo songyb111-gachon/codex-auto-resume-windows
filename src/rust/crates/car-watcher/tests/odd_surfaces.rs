@@ -196,7 +196,7 @@ fn every_odd_cell_of_a_surface_is_read_as_it_was() {
     said.push(format!("power refused => {}", icon(before)));
     std::fs::remove_dir(&file).unwrap();
     // One armed and counting, with each cell the icon shows or judges by made odd.
-    const ARMED: &str = r#"{"format":1,"armed":{"nonce":"aaaaaaaaaaaaaaaa","action":"sleep","after":"batch","repeat":"once","grace_seconds":300,"armed_at":1798000000.0,"since":1798000000.0,"carried":[],"stop_at":null},"shown":{"nonce":"aaaaaaaaaaaaaaaa","phase":"grace","waiting_for":null,"grace_until":1798000300.0},"last":null}"#;
+    const ARMED: &str = r#"{"format":"codex-auto-resume/power-action/1","armed":{"nonce":"aaaaaaaaaaaaaaaa","action":"sleep","after":"any_end","repeat":"once","grace_seconds":300,"armed_at":1798000000.0,"since":1798000000.0,"carried":[],"stop_at":null},"shown":{"nonce":"aaaaaaaaaaaaaaaa","phase":"grace","waiting_for":null,"grace_until":1798000300.0},"last":null}"#;
     let powered = |given: &Value| {
         std::fs::write(&file, compact(given)).unwrap();
         icon(before)
@@ -215,10 +215,8 @@ fn every_odd_cell_of_a_surface_is_read_as_it_was() {
         said.extend(cells::each(ARMED, path, powered));
     }
     for (action, phase, until) in [
-        ("shutdown", "grace", "1798000300.0"),
+        ("shut_down", "grace", "1798000300.0"),
         ("hibernate", "waiting", "null"),
-        ("restart", "waiting", "null"),
-        ("sign_out", "waiting", "null"),
         ("lock", "waiting", "null"),
     ] {
         let text = ARMED
@@ -309,6 +307,9 @@ fn every_odd_setting_is_read_as_it_was() {
                 locale = compact(found);
             }
         }
+        // The host answers and its surfaces are gone: nothing waits for it.
+        events.tray_started(true);
+        events.closed();
         app.stop_tray();
         format!("locale {locale}")
     };
