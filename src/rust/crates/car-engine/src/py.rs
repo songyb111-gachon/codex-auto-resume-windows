@@ -30,11 +30,6 @@ pub fn s(row: &Map, name: &str) -> String {
     text_of(row, name).unwrap_or_default().to_owned()
 }
 
-/// `row[name]` as text or None.
-pub fn opt(row: &Map, name: &str) -> Option<String> {
-    text_of(row, name).map(str::to_owned)
-}
-
 /// `value or default`, as a number.
 pub fn or_number(value: &Value, default: f64) -> Py<f64> {
     if truthy(value) {

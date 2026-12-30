@@ -5,6 +5,7 @@
 //! through its own backend, under the one claim, the thread_available gate passed with the word `session` - and only
 //! while the same session, by pid and creation time, still holds it at the re-check under the dispatch lock.
 
+use car_machine::domain::record::Timestamp;
 use car_machine::hash::{hex, sha256};
 use car_machine::json::{self, Options, Value};
 use car_machine::pyval;
@@ -12,8 +13,9 @@ use car_policy::classify::gates::{PASS, SESSION, Vector, decode_gates, gate};
 use car_policy::plug::{Alternative, UnloadedAnswer};
 
 use crate::dispatch::Route;
-use crate::py::{self, get, s, with};
-use crate::{Engine, Row};
+use crate::py::{self, get, with};
+use crate::rec::{columns, state_of};
+use crate::{Engine, RecordState, Row};
 
 /// The cache version's existing private stamp (1 means no readable version).
 pub fn sdk_stamp(version: &str) -> i64 {
@@ -49,12 +51,13 @@ impl Engine {
     /// Only the dispatch that passed the final checks can bind the queue.
     /// No external send can start before this write, even on the pool.
     pub(crate) fn bind_session(&mut self, claim: &Row) -> pyval::Py<()> {
-        let thread = s(claim, "thread_id");
-        let held = self.session_holders.remove(&thread).ok_or("ValueError")?;
-        let gates = py::text_of(claim, "gate_eval").ok_or("ValueError")?;
+        let record = columns(claim);
+        let thread = record.thread_id().or_empty();
+        let held = self.session_holders.remove(thread).ok_or("ValueError")?;
+        let gates = record.gate_eval().as_str().ok_or("ValueError")?;
         if let Some(bound) = session_gates(gates, &held) {
             self.store.update(
-                &s(claim, "interruption_id"),
+                record.id().or_empty(),
                 &py::row(vec![("gate_eval", Value::from(bound.as_str()))]),
                 None,
                 None,
@@ -66,7 +69,7 @@ impl Engine {
             self.session_holders.clear();
         }
         self.session_holders.insert(submission(claim), held);
-        self.loaded_cache.remove(&thread);
+        self.loaded_cache.remove(thread);
         Ok(())
     }
 
@@ -108,14 +111,17 @@ impl Engine {
         if !matches!(answer, UnloadedAnswer::Queued(Alternative::ToSession)) {
             return None;
         }
-        self.session_holders.insert(s(row, "thread_id"), held);
+        let thread = columns(row).thread_id().or_empty().to_owned();
+        self.session_holders.insert(thread, held);
         vector.set("thread_available", gate(PASS, SESSION));
         Some(Route::Queued(Alternative::ToSession))
     }
 
     /// `_session_reason(row, loaded, now)`: why a continuation sent to another session is taken back now, or None.
     pub fn session_reason(&self, row: &Row, loaded: &Value, now: f64) -> Option<String> {
-        let submitted = py::or_number(get(row, "submitted_at"), now).unwrap_or(now);
+        // A time that is missing, empty or no number is now: its deadline has only begun.
+        let submitted = columns(row).timestamp(Timestamp::Submitted);
+        let submitted = submitted.or(now).unwrap_or(now);
         let due = now - submitted >= self.options.delivery_timeout_seconds;
         // A standard watcher may open a store left by the advanced edition.
         // It must make no additional backend calls, even on such a row.
@@ -155,7 +161,7 @@ impl Engine {
             || pyval::is(loaded, "loaded")
             || self
                 .backend
-                .holder(&s(row, "thread_id"))
+                .holder(columns(row).thread_id().or_empty())
                 .and_then(Result::ok)
                 .is_some_and(|word| pyval::is(&word, "none") || pyval::is(&word, "ours"))
         {
@@ -163,7 +169,7 @@ impl Engine {
         } else {
             None
         };
-        let uncertain = crate::rec::state_of(row) == Some(crate::RecordState::SubmissionUnknown);
+        let uncertain = state_of(row) == Some(RecordState::SubmissionUnknown);
         if present == Some(false) && !uncertain {
             return Some("session_ended".into());
         }
@@ -183,7 +189,7 @@ impl Engine {
 fn submission(row: &Row) -> String {
     format!(
         "sent:{}:{:?}",
-        s(row, "interruption_id"),
+        columns(row).id().or_empty(),
         get(row, "submitted_at")
     )
 }
