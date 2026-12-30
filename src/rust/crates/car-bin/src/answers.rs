@@ -21,8 +21,8 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
-use car_platform::job::{CREATE_SUSPENDED, own_tree};
-use car_platform::spawn::{Spawn, SpawnError, Stream, SystemStarter};
+use car_platform::job::run_tree;
+use car_platform::spawn::{Spawn, SpawnError, Stream};
 
 use crate::setup::{EXIT_OK, PLUGIN_NAME};
 
@@ -158,25 +158,6 @@ fn claim(root: &Path, core: &str, installed: bool, update: bool) -> Answers {
         // No Codex, not ours, or words this program does not know: install.ps1 asks, and refuses where it always did.
         _ => Answers::Unasked,
     }
-}
-
-/// `spawn` started in a job object of its own and read to its end within `limit`; None where it ran longer, could not
-/// be put in the job or read. Either way nothing it started outlives this call: the job ends with it (review finding 4,
-/// the `codex plugin --help` a core that was given up on had started).
-fn run_tree(spawn: &Spawn, limit: Duration) -> Result<Option<std::process::Output>, SpawnError> {
-    let suspended = spawn.clone().with_flags(spawn.flags() | CREATE_SUSPENDED);
-    let mut child = SystemStarter.start_listed(&suspended)?;
-    let Ok(tree) = own_tree(&mut child) else {
-        return Ok(None);
-    };
-    if !matches!(child.wait_timeout(limit), Ok(Some(_))) {
-        drop(tree);
-        let _ = child.kill();
-        return Ok(None);
-    }
-    let output = child.wait_with_output().ok();
-    drop(tree);
-    Ok(output)
 }
 
 /// `codex-auto-resume-setup.exe -Answers`: the answer for the one-file Setup, on standard output. Its code: 0, with

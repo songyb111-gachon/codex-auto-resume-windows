@@ -100,6 +100,12 @@ impl super::Folder {
     }
 }
 
+/// When a child of ours was created, by the handle its start gave: its id alone could already be another's.
+pub fn child_created(child: &crate::spawn::Child) -> Option<u64> {
+    use std::os::windows::io::AsRawHandle;
+    win::process_created(windows::Win32::Foundation::HANDLE(child.as_raw_handle()))
+}
+
 /// Release only the launcher selected by the installer's owned-root scan.
 /// Path and creation time are checked on the same handle used to end it.
 pub fn release_launcher(pid: u32, created: u64, image: &str) -> bool {

@@ -36,6 +36,9 @@ pub mod status;
 pub mod tools;
 pub mod worked;
 
+/// The start of an engine whose image is held until its process is there: the installer's questions to Codex go through
+/// it too, and the binaries' crate reaches car-codex only through this one.
+pub use car_codex::pairing::start_engine_here;
 pub use error::{ControlError, Failure};
 pub use layer::Control;
 
