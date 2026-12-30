@@ -1,7 +1,9 @@
 //! The watcher logs the fault class and keeps the message for callers.
 
 use car_machine::caught::{Payload, catch, class_of, raised};
+use car_machine::lax::FaultKind;
 use car_store::errors::Kind;
+use car_surface::seam::FailureClass;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Newer {
@@ -9,63 +11,91 @@ pub enum Newer {
     RecordShape,
 }
 
-/// Keep the exception's words even for scripted variants with a nonstandard detail.
+/// A failure's kind and words. The kinds the loop decides by stand apart; the words are kept as they were said.
 #[derive(Clone, Debug)]
 pub enum Fault {
-    Newer { kind: Newer, message: String },
-    Unreadable { message: String },
-    Store { kind: Kind, message: String },
-    Control { message: String },
-    NotJoined { message: String },
-    Panic { class: String, message: String },
-    Named { class: String, message: String },
+    Newer {
+        kind: Newer,
+        message: String,
+    },
+    Unreadable {
+        message: String,
+    },
+    Store {
+        kind: Kind,
+        message: String,
+    },
+    Control {
+        message: String,
+    },
+    NotJoined {
+        message: String,
+    },
+    Panic {
+        class: FailureClass,
+        message: String,
+    },
+    Named {
+        class: FailureClass,
+        message: String,
+    },
 }
 
 impl Fault {
-    pub fn named(class: &str, message: impl Into<String>) -> Self {
+    /// A failure of one of the shared kinds.
+    pub fn new(kind: FaultKind, message: impl Into<String>) -> Self {
         let message = message.into();
-        match class {
-            "StateFromNewerVersion" => Self::Newer {
+        match kind {
+            FaultKind::NewerState => Self::Newer {
                 kind: Newer::State,
                 message,
             },
-            "RecordSchemaMismatch" => Self::Newer {
+            FaultKind::RecordSchemaMismatch => Self::Newer {
                 kind: Newer::RecordShape,
                 message,
             },
-            "Unreadable" => Self::Unreadable { message },
-            "StoreError" => Self::Store {
+            FaultKind::Unreadable => Self::Unreadable { message },
+            FaultKind::Store => Self::Store {
                 kind: Kind::Store,
                 message,
             },
-            "UpgradePending" => Self::Store {
+            FaultKind::UpgradePending => Self::Store {
                 kind: Kind::UpgradePending,
                 message,
             },
-            "ControlError" => Self::Control { message },
-            "EngineNotJoined" => Self::NotJoined { message },
-            _ => Self::Named {
-                class: class.into(),
+            FaultKind::Control => Self::Control { message },
+            FaultKind::EngineNotJoined => Self::NotJoined { message },
+            kind => Self::Named {
+                class: FailureClass::Known(kind),
                 message,
             },
         }
     }
 
-    pub fn class(&self) -> &str {
-        match self {
-            Self::Newer {
-                kind: Newer::State, ..
-            } => "StateFromNewerVersion",
-            Self::Newer {
-                kind: Newer::RecordShape,
-                ..
-            } => "RecordSchemaMismatch",
-            Self::Unreadable { .. } => "Unreadable",
-            Self::Control { .. } => "ControlError",
-            Self::NotJoined { .. } => "EngineNotJoined",
-            Self::Store { kind, .. } => kind.class(),
-            Self::Panic { class, .. } | Self::Named { class, .. } => class,
+    /// One whose class came from another crate as text.
+    pub fn named(class: &str, message: impl Into<String>) -> Self {
+        match FaultKind::from_class(class) {
+            Some(kind) => Self::new(kind, message),
+            None => Self::Named {
+                class: FailureClass::External(class.into()),
+                message: message.into(),
+            },
         }
+    }
+
+    pub fn class(&self) -> &str {
+        let kind = match self {
+            Self::Newer { kind, .. } => match kind {
+                Newer::State => FaultKind::NewerState,
+                Newer::RecordShape => FaultKind::RecordSchemaMismatch,
+            },
+            Self::Unreadable { .. } => FaultKind::Unreadable,
+            Self::Control { .. } => FaultKind::Control,
+            Self::NotJoined { .. } => FaultKind::EngineNotJoined,
+            Self::Store { kind, .. } => return kind.class(),
+            Self::Panic { class, .. } | Self::Named { class, .. } => return class.as_str(),
+        };
+        kind.class()
     }
     pub fn message(&self) -> &str {
         match self {
@@ -127,7 +157,7 @@ impl From<car_control::error::Failure> for Fault {
     fn from(error: car_control::error::Failure) -> Fault {
         match error {
             car_control::error::Failure::Control(refused) => {
-                Fault::named("ControlError", lossy(&refused.message))
+                Fault::new(FaultKind::Control, lossy(&refused.message))
             }
             car_control::error::Failure::Other(class) => Fault::named(&class, ""),
         }

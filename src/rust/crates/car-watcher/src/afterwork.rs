@@ -129,8 +129,8 @@ fn key(armed: &Value, name: &str) -> Res<Value> {
         Value::Object(map) => map
             .get(name)
             .cloned()
-            .ok_or_else(|| Fault::named("KeyError", name)),
-        _ => Err(Fault::named("TypeError", "")),
+            .ok_or_else(|| Fault::new(car_machine::lax::FaultKind::MissingField, name)),
+        _ => Err(Fault::new(car_machine::lax::FaultKind::WrongKind, "")),
     }
 }
 
@@ -306,7 +306,8 @@ impl AfterWork {
             }
             decision::WAIT => self.wait(armed.as_ref(), found.word, false, &look),
             verdict => {
-                let armed = armed.ok_or_else(|| py("TypeError"))?;
+                let armed =
+                    armed.ok_or_else(|| py(car_machine::lax::FaultKind::WrongKind.class()))?;
                 if verdict == decision::END {
                     self.end(&armed, found.word.unwrap_or_default(), now, &look)
                 } else {

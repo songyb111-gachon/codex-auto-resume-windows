@@ -116,7 +116,7 @@ impl Health {
         detail.insert("limit".into(), Value::from(limit));
         let used = match &used {
             Value::Int(number) => number.to_string(),
-            _ => return Err(failed("TypeError")),
+            _ => return Err(failed(car_machine::lax::FaultKind::WrongKind.class())),
         };
         if answer == memguard::WARN {
             log(&format!(
@@ -235,7 +235,10 @@ mod tests {
         let failing = Cell::new(true);
         let notice = |_event: &str, _detail: Map, _final: bool| -> Res<()> {
             if failing.get() {
-                return Err(Fault::named("OSError", "the notifier failed once"));
+                return Err(Fault::new(
+                    car_machine::lax::FaultKind::Io,
+                    "the notifier failed once",
+                ));
             }
             sent.set(sent.get() + 1);
             Ok(())

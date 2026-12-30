@@ -1,6 +1,7 @@
 //! One engine per home. A replacement starts with empty caches, but
 //! must retry any proven non-launch against the original reservation.
 use super::{Map, Res, Value};
+use car_machine::lax::FaultKind;
 
 pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn exchange_refunds(&mut self, _held: &mut car_engine::announce::Refunds) {}
@@ -205,7 +206,7 @@ impl Retry {
     ) -> Res<T> {
         self.skipped = self.due.is_some_and(|(due, _)| clock(ctx) < due);
         if self.skipped {
-            return Err(super::Fault::named("Unreadable", ""));
+            return Err(super::Fault::new(FaultKind::Unreadable, ""));
         }
         let result = make(ctx);
         if result.is_err() {
@@ -237,7 +238,7 @@ fn failed_construction_backs_off_until_a_success() {
                 if t == 1800 {
                     Ok(())
                 } else {
-                    Err(super::Fault::named("AdapterError", "missing"))
+                    Err(super::Fault::new(FaultKind::Adapter, "missing"))
                 }
             },
         );
