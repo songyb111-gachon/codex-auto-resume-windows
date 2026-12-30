@@ -679,7 +679,7 @@ impl AdvancedState {
                 std::slice::from_ref(record_id),
             )?;
             let Some(row) = row else { return Ok(None) };
-            if !py::is_word(sql::get(&row, "state"), PENDING) {
+            if !py::is_word(sql::get(&row, "state"), PENDING) || self.of_another(connection, record_id, &movement)? {
                 return Ok(None);
             }
             let prompt = sql::get(&row, "prompt_id").clone();

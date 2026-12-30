@@ -123,6 +123,19 @@ impl AdvancedState {
             .map(|_| attempt))
     }
 
+    /// Whether `movement` is a word about another's claim. "superseded" is said by the look before a launch alone, so
+    /// of a record in flight only the try that claimed it may say it; what was seen of the message itself (delivered,
+    /// handed over, unproven, withdrawn) is true whoever tells it, and settles a claim whose process ended.
+    pub(super) fn of_another(&self, db: &Connection, key: &Value, movement: &str) -> Result<bool> {
+        Ok(movement == "superseded"
+            && self.attempt(db, "main", key)?.is_none()
+            && sql::exists(
+                db,
+                "SELECT 1 FROM records WHERE record_id=? AND state='in_flight'",
+                std::slice::from_ref(key),
+            )?)
+    }
+
     /// Whether the launch of `key` may go on: the row holds this process's own claim, and the choices it was claimed
     /// under have not moved since - not even away and back.
     pub(crate) fn attempt_stands(
