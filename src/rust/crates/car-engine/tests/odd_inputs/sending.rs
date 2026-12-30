@@ -560,8 +560,10 @@ fn a_detection_wait_answers_odd_delays_as_before() {
             "claimed.recovery_turn_id",
         ],
         |odd| {
-            let mut script = Script::default();
-            script.settings = row(vec![("retry_timing", "custom".into())]);
+            let script = Script {
+                settings: row(vec![("retry_timing", "custom".into())]),
+                ..Script::default()
+            };
             let before = changed(
                 whole("resumed", "server_5xx"),
                 vec![

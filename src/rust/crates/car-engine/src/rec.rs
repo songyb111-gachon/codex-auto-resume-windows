@@ -2,11 +2,10 @@
 //! borrow the same object, and a launch can take ownership without a copy.
 use crate::Row;
 use car_machine::domain::{
-    record::{ColumnsRef, Field, NumberRef, Record},
+    record::{ColumnsRef, Record},
     states::RecordState,
 };
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 
 /// The machine's record, with the reads the sending side still asks by these names.
 pub(crate) struct Rec(Record);
@@ -25,33 +24,6 @@ pub(crate) fn columns(row: &Row) -> ColumnsRef<'_> {
 
 pub(crate) fn state_of(row: &Row) -> Option<RecordState> {
     columns(row).state().present()
-}
-
-/// A time or an amount that is needed. No column, null, text and lists are refused. A boolean counts as zero or one.
-pub(crate) fn number(kept: Field<'_, NumberRef<'_>>) -> Py<f64> {
-    kept.arithmetic().ok_or("TypeError")
-}
-
-/// A time that is kept, or `default` where none is: no column, null, false, zero, "" and an empty list keep none. Text
-/// and other values that say something and are no number are refused.
-pub(crate) fn number_or(kept: Field<'_, NumberRef<'_>>, default: f64) -> Py<f64> {
-    kept.or(default).ok_or("TypeError")
-}
-
-/// One more than a count, a kept fraction and all: no column, null, text and lists are refused.
-pub(crate) fn one_more(kept: Field<'_, i64>) -> Py<Value> {
-    match kept.required() {
-        Ok(count) => count.checked_add(1).map(Value::from).ok_or("OverflowError"),
-        Err(odd) => crate::py::plus_one(odd),
-    }
-}
-
-/// A count that is needed: no column and null are no count, a boolean is zero or one.
-pub(crate) fn count(kept: Field<'_, i64>) -> Py<i64> {
-    match kept.required() {
-        Ok(count) => Ok(count),
-        Err(odd) => crate::py::int_of(odd),
-    }
 }
 
 impl Rec {

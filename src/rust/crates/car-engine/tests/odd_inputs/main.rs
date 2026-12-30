@@ -5,6 +5,7 @@
 //! of a sound record. Then each column names the values with that same answer (`=`) and those with another, by number:
 //! where it differs, `<was> is`, with `<it>` for the odd value itself.
 mod changes;
+mod clock;
 mod detection;
 mod following;
 mod records;

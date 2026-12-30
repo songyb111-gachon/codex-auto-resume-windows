@@ -14,8 +14,8 @@ use car_policy::classify::gates::{
 };
 use car_policy::settings::keys;
 
-use crate::py::{self, get, text, with};
-use crate::rec::{columns, number, state_of};
+use crate::py::{self, WRONG_KIND, get, text, with};
+use crate::rec::{columns, state_of};
 use crate::{Engine, Rec, Row};
 
 /// States worth telling a person about, and which notification setting governs each.
@@ -373,8 +373,8 @@ impl Engine {
         } else if BUDGETS.contains(&refusing) {
             self.stop_for_budget(row, refusing, reason_text)
         } else if refusing == "schedule" && reason_text == "waiting_reset" && reset.is_set() {
-            let delay =
-                30.0_f64.max(number(reset)? + self.options.reset_grace_seconds - self.now());
+            let reset = reset.arithmetic().ok_or(WRONG_KIND)?;
+            let delay = 30.0_f64.max(reset + self.options.reset_grace_seconds - self.now());
             self.transition(
                 row,
                 "waiting_reset",
@@ -465,7 +465,9 @@ impl Engine {
         {
             return Ok(());
         }
-        let wait = number(rec.as_ref().timestamp(Timestamp::NotBefore))? - now;
+        // No time, null, text and lists are refused. A boolean counts as zero or one.
+        let not_before = rec.as_ref().timestamp(Timestamp::NotBefore);
+        let wait = not_before.arithmetic().ok_or(WRONG_KIND)? - now;
         let last = rec.as_ref().last_error().as_str();
         self.wait(row, rec.state_text(), last, wait, vector)
     }

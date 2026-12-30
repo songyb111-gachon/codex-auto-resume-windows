@@ -8,20 +8,20 @@ use std::collections::BTreeSet;
 
 use crate::RecordState;
 use car_machine::domain::record::{RecordRef, Timestamp};
-use car_machine::domain::{ids, skips, states};
+use car_machine::domain::{skips, states};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF, NOT_RECOVERED};
 use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
-use car_policy::plug::{Alternative, Answer, Point, ReadFailed, paced_as};
+use car_policy::plug::{Alternative, Answer, Point, paced_as};
 use car_scheduler::TurnRow;
 
 use crate::compaction::COMPACTED;
-use crate::freshness::available;
+use crate::lags::available;
 use crate::options::limits_of;
-use crate::py::{self, get, row, text};
+use crate::py::{self, WRONG_KIND, field, get, row, text};
 use crate::rec::{columns, state_of};
 use crate::relaxed::UNADMITTED_SECONDS;
 use crate::seam::{Register, ResetHint};
@@ -57,30 +57,8 @@ impl Engine {
     }
 
     pub(crate) fn known_here(&self, found: Option<Detection>) -> Py<Option<Detection>> {
-        Self::in_home(found, &self.home_key).map_err(|error| error.0)
-    }
-
-    pub(crate) fn in_home(
-        found: Option<Detection>,
-        home: &str,
-    ) -> Result<Option<Detection>, ReadFailed> {
-        let Some(found) = found else {
-            return Ok(None);
-        };
-        if home.is_empty() {
-            return Ok(Some(found));
-        }
-        // The id is made of the four columns as they are: a missing one counts as null, and a wrong kind is refused.
-        let row = found.as_ref().to_row();
-        let key = ids::interruption_id(
-            get(row, "thread_id"),
-            get(row, "turn_id"),
-            get(row, "completed_at"),
-            get(row, "ordinal"),
-            &Value::from(home),
-        )
-        .map_err(ReadFailed)?;
-        Ok(Some(found.known_as(&key)))
+        let here = found.map(|found| found.in_home(&self.home_key));
+        here.transpose().map_err(|error| error.0)
     }
 
     /// `supersede_reason(row)`: why this interruption is no longer the one to recover.
@@ -134,7 +112,7 @@ impl Engine {
 
     /// Only a number, a boolean among them, says when recovery was armed. Without one nothing is detected.
     fn since_armed(&self, at: Option<f64>) -> Py<f64> {
-        let armed = at.ok_or("TypeError")?;
+        let armed = at.ok_or(WRONG_KIND)?;
         Ok(0.0_f64.max(armed - self.options.detection_lookback_seconds))
     }
 
@@ -273,7 +251,7 @@ impl Engine {
     }
 
     pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Py<()> {
-        let settings = self.settings_now()?;
+        let settings = self.store.try_session().map_err(|error| error.class())?;
         if !settings.enabled().coerced() {
             return Ok(());
         }
@@ -400,7 +378,7 @@ impl Engine {
         let completed = known
             .timestamp(Timestamp::Completed)
             .arithmetic()
-            .ok_or("TypeError")?;
+            .ok_or(WRONG_KIND)?;
         let snapshot = self
             .source
             .try_failure_snapshot(thread, known.turn_id().or_empty())
@@ -440,7 +418,7 @@ impl Engine {
                 return Ok(Some((record, ResetHint::from_row(hint))));
             }
             // A reading that does not say either way is no evidence.
-            if !matches!(available(&reading), Ok(Some(_))) {
+            if !field(&reading, "available").is_ok_and(|said| available(said).is_some()) {
                 return Ok(None);
             }
         }
@@ -496,7 +474,7 @@ impl Engine {
         let now = self.now();
         if admissible {
             let completed = found.timestamp(Timestamp::Completed).arithmetic();
-            let completed = completed.ok_or("TypeError")?;
+            let completed = completed.ok_or(WRONG_KIND)?;
             let asked = self.unadmitted.get(&key).copied().unwrap_or(-1e18);
             if completed < now - ladder::ADMISSION_MAX_AGE as f64
                 || now - asked < UNADMITTED_SECONDS
@@ -574,7 +552,7 @@ impl Engine {
         let poll = self.options.conservative_poll_seconds;
         let (state, when) = if usage {
             if reset.is_set() {
-                let reset_at = reset.arithmetic().ok_or("TypeError")?;
+                let reset_at = reset.arithmetic().ok_or(WRONG_KIND)?;
                 (
                     RecordState::WaitingReset,
                     (now + 30.0).max(reset_at + self.options.reset_grace_seconds),
@@ -649,7 +627,7 @@ impl Engine {
             self.known_otherwise.insert(key);
             return Ok(());
         }
-        let registered = Rec::from_row(self.store.get(&key)?.ok_or("TypeError")?);
+        let registered = Rec::from_row(self.store.get(&key)?.ok_or(WRONG_KIND)?);
         if admissible {
             self.log(Some(thread), "failure_taken_up", Value::from(key.as_str()));
             self.passed_known.keep(turn, SKIPS_KEPT);

@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 use car_machine::domain::public::eligible_at;
 use car_machine::domain::record::{RecordRef, Timestamp};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN as UNKNOWN_KIND, USAGE_LIMIT};
 use car_policy::classify::gates::{
@@ -22,8 +23,8 @@ use car_policy::plug::{Alternative, Answer, Point, paced_as};
 
 use crate::dispatch::{Known, vector_value};
 use crate::options::{LimitsMap, limits_of};
-use crate::py::{self, get, row, with};
-use crate::rec::{columns, count, number};
+use crate::py::{self, WRONG_KIND, get, row, with};
+use crate::rec::columns;
 use crate::{Engine, Row};
 
 /// How often a failure P17 did not take up is put to it again, at most.
@@ -302,7 +303,7 @@ impl Engine {
             return self.not_recovered(row, vector, "not_recoverable");
         }
         let detected = rec.as_ref().timestamp(Timestamp::Detected);
-        if now - number(detected)? >= ladder::ADMITTED_MAX_SECONDS as f64 {
+        if now - detected.arithmetic().ok_or(WRONG_KIND)? >= ladder::ADMITTED_MAX_SECONDS as f64 {
             return self.not_recovered(row, vector, "admission_expired");
         }
         let chained = self.chained(row)?;
@@ -515,22 +516,19 @@ impl Engine {
     }
 }
 
-/// The step for the attempt at its task: the first without a parent, and never past the last.
+/// The step for the attempt at its task: the first without a parent, and never past the last. A negative count counts
+/// from the end. No column, null, text and lists are no count and are refused. A boolean is zero or one.
 fn step_of(steps: &[i64], parent: Option<&Row>) -> Py<i64> {
     let index = match parent {
-        Some(parent) => py_index(count(columns(parent).recovery_attempts())?, steps.len())?,
+        Some(parent) => match columns(parent).recovery_attempts().required() {
+            Ok(attempts) => attempts,
+            Err(odd) => py::int_of(odd)?,
+        },
         None => 0,
     };
-    Ok(steps[index as usize])
-}
-
-/// `steps[min(n, len(steps) - 1)]`'s index, as Python takes it: a negative count counts from the end.
-fn py_index(n: i64, len: usize) -> Py<i64> {
-    let index = n.min(len as i64 - 1);
-    let index = if index < 0 { index + len as i64 } else { index };
-    if index < 0 {
-        Err("IndexError")
-    } else {
-        Ok(index)
-    }
+    let len = steps.len() as i64;
+    let index = index.min(len - 1);
+    let index = if index < 0 { index + len } else { index };
+    let step = usize::try_from(index).ok().and_then(|at| steps.get(at));
+    step.copied().ok_or(FaultKind::OutOfBounds.class())
 }

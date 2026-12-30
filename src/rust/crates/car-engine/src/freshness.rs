@@ -20,6 +20,7 @@ use car_policy::classify::gates::{
 use car_policy::classify::power;
 use car_policy::plug::ReadFailed;
 
+use crate::lags::available;
 use crate::py::{self, field, get, row, text, truthy};
 use crate::rec::columns;
 use crate::{Detection, Engine, Rec, Row};
@@ -34,15 +35,6 @@ fn same_request(one: &Value, other: &Value) -> bool {
         (Value::Float(a), Value::Float(b)) => a.to_bits() == b.to_bits(),
         _ => one == other,
     }
-}
-
-/// Whether a reading says usage is available: only true and false say it, and any other column is no answer. The error
-/// is a reading that is no object at all.
-pub(crate) fn available(reading: &Value) -> Py<Option<bool>> {
-    field(reading, "available").map(|said| match said {
-        Value::Bool(said) => Some(*said),
-        _ => None,
-    })
 }
 
 enum Asked {
@@ -210,10 +202,11 @@ impl Engine {
         }
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
         // A read that failed, one of no object and one that says neither are all told as unknown.
-        let read = match self.usage().and_then(|read| available(&read)) {
-            Ok(Some(true)) => "usage_available",
-            Ok(Some(false)) => "usage_unavailable",
-            Ok(None) | Err(_) => "usage_unknown",
+        let read = self.usage().ok();
+        let read = match read.and_then(|read| available(field(&read, "available").ok()?)) {
+            Some(true) => "usage_available",
+            Some(false) => "usage_unavailable",
+            None => "usage_unknown",
         };
         let answered = self.store.usage_answered(key, asked_at, now, read);
         answered.map(|row| Asked::Read(row.map(Rec::from_row)))
@@ -228,7 +221,7 @@ impl Engine {
         vector: Option<&Vector>,
         asked: &Value,
     ) -> Py<Option<String>> {
-        let settings = self.settings_now()?;
+        let settings = self.store.try_session().map_err(|error| error.class())?;
         let record = columns(row);
         let stopped = usage_read_stopped(
             settings.enabled().coerced() && !self.managed.disable_auto_resume,
@@ -446,10 +439,7 @@ impl Engine {
         } else {
             &self.home_key
         };
-        Ok(!folder.is_empty()
-            && Self::in_home(Some(found), folder)?
-                .as_ref()
-                .is_some_and(same))
+        Ok(!folder.is_empty() && same(&found.in_home(folder)?))
     }
 
     /// Why this failure may not be continued now - the state it goes to, the reason and the delay, none for an end - or

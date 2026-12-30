@@ -7,12 +7,13 @@
 //! goes on and its continuation's notice says the task changed. Neither guard sends anything or makes anything sooner.
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{HELD, Vector, WAIT, gate};
 use car_policy::classify::{guards, ladder};
 
 use crate::py::{self, get, row};
-use crate::rec::{columns, one_more};
+use crate::rec::columns;
 use crate::seam::TaskFacts;
 use crate::{Engine, Row};
 
@@ -37,7 +38,13 @@ impl Engine {
             if claimed.recovery_turn_id().as_str() == Some(turn_id)
                 || owner.is_some_and(|owner| claimed.id().as_str() == Some(owner))
             {
-                return one_more(claimed.recovery_attempts());
+                return match claimed.recovery_attempts().required() {
+                    Ok(attempts) => attempts
+                        .checked_add(1)
+                        .map(Value::from)
+                        .ok_or(FaultKind::NumberOverflow.class()),
+                    Err(odd) => py::plus_one(odd),
+                };
             }
         }
         Ok(Value::from(1))

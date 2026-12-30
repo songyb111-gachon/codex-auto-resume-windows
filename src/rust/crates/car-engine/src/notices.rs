@@ -11,7 +11,7 @@ use car_machine::pyval::Py;
 use car_policy::classify::needsyou;
 use car_scheduler::TurnRow;
 
-use crate::py::{get, row};
+use crate::py::{WRONG_KIND, get, row};
 use crate::rec::columns;
 use crate::{Detection, Engine};
 
@@ -39,11 +39,11 @@ impl Engine {
             // A failure with no time is passed by. One whose time is no number ends the look.
             if kinds.contains(&category)
                 && !done.absent()
-                && now - done.arithmetic().ok_or("TypeError")? <= needsyou::WINDOW_SECONDS as f64
+                && now - done.arithmetic().ok_or(WRONG_KIND)? <= needsyou::WINDOW_SECONDS as f64
                 && self.store.thread_enabled(thread)?
             {
                 let found = Detection::from_row(turn.to_row().clone());
-                let keyed = self.known_here(Some(found))?.ok_or("TypeError")?;
+                let keyed = self.known_here(Some(found))?.ok_or(WRONG_KIND)?;
                 if self.store.get(keyed.as_ref().id().or_empty())?.is_none() {
                     let key = turn.id().or_empty();
                     self.notice(key, thread, category, now, Map::new())?;

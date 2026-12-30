@@ -102,6 +102,15 @@ impl Lags {
     }
 }
 
+/// Whether the reading whose column this is says usage is available: only true and false say it. A missing column, null,
+/// zero, "" and any other value are no answer.
+pub(crate) fn available(said: &Value) -> Option<bool> {
+    match said {
+        Value::Bool(said) => Some(*said),
+        _ => None,
+    }
+}
+
 /// Each source answer owns its original ordered columns, including unfamiliar ones.
 macro_rules! answers {
     ($($name:ident),+) => {$(
@@ -192,9 +201,10 @@ impl TurnObservation {
         truthy(self.0.field("found"))
     }
 
-    /// Whether a person wrote into the turn. A count that is missing, null or no number is refused, not taken for none.
-    pub(crate) fn joined(&self) -> Py<bool> {
-        pyval::greater(self.0.field("foreign_user_messages"), &Value::from(0))
+    /// Whether a person wrote into the turn. None is a count that is missing, null or no number: the caller refuses it,
+    /// and never takes it for no message.
+    pub(crate) fn joined(&self) -> Option<bool> {
+        pyval::greater(self.0.field("foreign_user_messages"), &Value::from(0)).ok()
     }
 
     /// Only a true says that the turn had worked before a person joined it.

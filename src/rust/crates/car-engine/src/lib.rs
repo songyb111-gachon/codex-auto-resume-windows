@@ -495,7 +495,7 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.settings_now()?;
+        let settings = self.store.try_session().map_err(|error| error.class())?;
         // Only what reads as true is on: a missing, null, zero or empty switch is off.
         if !settings.enabled().coerced() || self.managed.disable_auto_resume {
             if !self.off_told {

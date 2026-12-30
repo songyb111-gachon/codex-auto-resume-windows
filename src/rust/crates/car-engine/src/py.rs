@@ -2,10 +2,14 @@
 //! here: every record the store hands out has every column), `x or y`, `dict(row, name=value)`.
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 pub use car_machine::pyval::eq;
 use car_machine::textset::TextSet;
 pub use car_policy::classify::value::{arithmetic, get, or_zero, text, text_of, truthy};
+
+/// The class of a value that is not of the kind it is needed in.
+pub const WRONG_KIND: &str = FaultKind::WrongKind.class();
 
 /// A `dict` in the order the pairs are given.
 pub fn row(pairs: Vec<(&str, Value)>) -> Map {
@@ -33,7 +37,7 @@ pub fn s(row: &Map, name: &str) -> String {
 /// `value or default`, as a number.
 pub fn or_number(value: &Value, default: f64) -> Py<f64> {
     if truthy(value) {
-        arithmetic(value).ok_or("TypeError")
+        arithmetic(value).ok_or(WRONG_KIND)
     } else {
         Ok(default)
     }
@@ -48,9 +52,9 @@ pub fn or(value: &Value, default: Value) -> Value {
     }
 }
 
-/// A number a value must be (`row[name] - x`), else TypeError.
+/// A number a value must be (`row[name] - x`), else [`WRONG_KIND`].
 pub fn num(value: &Value) -> Py<f64> {
-    arithmetic(value).ok_or("TypeError")
+    arithmetic(value).ok_or(WRONG_KIND)
 }
 
 /// `str(value)` of a text, `None` for none.
@@ -77,7 +81,7 @@ pub fn plus_one(value: &Value) -> Py<Value> {
             .ok_or("OverflowError"),
         Value::Bool(on) => Ok(Value::from(i64::from(*on) + 1)),
         Value::Float(number) => Ok(Value::Float(number + 1.0)),
-        _ => Err("TypeError"),
+        _ => Err(WRONG_KIND),
     }
 }
 
@@ -88,7 +92,7 @@ pub fn int_of(value: &Value) -> Py<i64> {
         Value::Bool(on) => Ok(i64::from(*on)),
         Value::Float(number) if number.is_finite() => Ok(number.trunc() as i64),
         Value::Float(_) => Err("OverflowError"),
-        _ => Err("TypeError"),
+        _ => Err(WRONG_KIND),
     }
 }
 

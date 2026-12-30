@@ -127,7 +127,7 @@ impl Engine {
         if !(0.0..self.options.state_poll_seconds).contains(&age) || !Engine::for_open(row)? {
             return Ok(false);
         }
-        let settings = self.settings_now()?;
+        let settings = self.store.try_session().map_err(|error| error.class())?;
         Ok(settings.enabled().coerced()
             && !self.observing_now(&settings)
             && !record.cancel_requested().coerced()

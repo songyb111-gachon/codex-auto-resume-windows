@@ -458,7 +458,7 @@ impl Engine {
         {
             return Ok(false);
         }
-        let settings = self.settings_now()?;
+        let settings = self.store.try_session().map_err(|error| error.class())?;
         let record = columns(row);
         Ok(settings.enabled().coerced()
             && self.store.thread_enabled(record.thread_id().or_empty())?
@@ -492,11 +492,6 @@ impl Engine {
     /// Only a true puts jitter on: one, "yes" and every other value leave a wait as it is.
     pub(crate) fn jitters(&self) -> bool {
         self.setting(keys::retry_jitter()).literal_true()
-    }
-
-    /// The state's switches as they are now.
-    pub(crate) fn settings_now(&self) -> Py<SessionSettings> {
-        self.store.try_session().map_err(|error| error.class())
     }
 
     /// One field of the policy in force, unread values kept as they are.

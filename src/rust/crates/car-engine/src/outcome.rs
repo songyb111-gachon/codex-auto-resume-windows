@@ -11,10 +11,10 @@ use car_machine::pyval::{self, Py};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::plug::ReadFailed;
 
-use crate::freshness::available;
 use crate::impossible::usage_reason;
-use crate::py::{self, field, get, text, truthy};
-use crate::rec::{columns, number, number_or, state_of};
+use crate::lags::available;
+use crate::py::{self, WRONG_KIND, field, get, text, truthy};
+use crate::rec::{columns, state_of};
 use crate::seam::TurnObservation;
 use crate::{Engine, Rec, Row};
 
@@ -149,7 +149,7 @@ impl Engine {
             if !seen.found() {
                 return Ok(false);
             }
-            if seen.joined()? && !seen.worked_before() {
+            if seen.joined().ok_or(WRONG_KIND)? && !seen.worked_before() {
                 self.store.update(
                     parent.key(),
                     &py::row(vec![("user_joined", Value::Bool(true))]),
@@ -176,7 +176,9 @@ impl Engine {
                 &proof,
             )
             .ok();
-        let started = number_or(record.timestamp(Timestamp::TurnStarted), now)?;
+        // No column, null, false, zero, "" and an empty list say no time yet. Text and what else is no number are refused.
+        let started = record.timestamp(Timestamp::TurnStarted);
+        let started = started.or(now).ok_or(WRONG_KIND)?;
         let deadline = started + self.options.unknown_reconcile_window_seconds;
         let Some(seen) = seen.filter(TurnObservation::found) else {
             // Unreadable is unknown, never "no progress". It is retried until the deadline.
@@ -195,7 +197,7 @@ impl Engine {
         // Kept as the source said it. A status that is no text is none of the words below.
         let status = seen.status();
         let status_word = text(status);
-        let foreign = seen.joined()?;
+        let foreign = seen.joined().ok_or(WRONG_KIND)?;
         let with_status = |status: &Value| py::row(vec![("recovery_turn_status", status.clone())]);
         let state = state_of(row);
         if foreign && seen.worked_before() {
@@ -279,7 +281,8 @@ impl Engine {
         } else if state == Some(RecordState::TurnStarted) {
             self.transition(row, "turn_completed", None, None, None, with_status(status))?;
         } else {
-            let completed = number_or(seen.as_ref().timestamp(Timestamp::Completed), started)?;
+            let completed = seen.as_ref().timestamp(Timestamp::Completed);
+            let completed = completed.or(started).ok_or(WRONG_KIND)?;
             if now < completed + self.options.settle_seconds {
                 return Ok(());
             }
@@ -368,7 +371,7 @@ impl Engine {
     pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Py<Row> {
         // A reset is written as it was read, so each is compared and kept whole. Null, zero and "" name none.
         let known = get(row, "reset_at");
-        if available(limits)? != Some(false)
+        if available(field(limits, "available")?) != Some(false)
             || columns(row).category_text().as_str() != Some(USAGE_LIMIT)
         {
             return Ok(Row::new());
@@ -412,7 +415,7 @@ impl Engine {
     /// - With a reset known: the time since that reset, up to a day (`usage_after_reset_seconds`). The reset is the
     ///   newest Codex has reported ([`later_reset`](Engine::later_reset)), whether or not the readings after it name one.
     pub(crate) fn usage_wait(&mut self, row: &Row, limits: &Value, now: f64) -> Py<()> {
-        let unavailable = available(limits)? == Some(false);
+        let unavailable = available(field(limits, "available")?) == Some(false);
         let probe_reset = field(limits, "reset_at")?;
         let later = self.later_reset(row, limits)?;
         let candidates: Vec<&Value> = [get(row, "reset_at"), probe_reset, get(&later, "reset_at")]
@@ -431,9 +434,11 @@ impl Engine {
         if unavailable && reset.is_none() {
             let mut gap = 0.0;
             if probed.is_set() {
-                gap = self.open_seconds(number(probed)?, now, 1.5 * poll)?;
+                let probed = probed.arithmetic().ok_or(WRONG_KIND)?;
+                gap = self.open_seconds(probed, now, 1.5 * poll)?;
             }
-            let total = number(record.usage_unavailable_seconds())? + gap;
+            let waited = record.usage_unavailable_seconds().arithmetic();
+            let total = waited.ok_or(WRONG_KIND)? + gap;
             if total >= self.options.usage_never_available_seconds {
                 return self.transition(
                     row,

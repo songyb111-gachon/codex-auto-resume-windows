@@ -53,6 +53,13 @@ impl<'a, T> Field<'a, T> {
     }
 }
 
+impl<T> Field<'_, T> {
+    /// A value of another kind that still says something: not false, not zero, not "", not an empty collection.
+    fn odd_and_set(self) -> bool {
+        self.required().err().is_some_and(crate::pyval::truthy)
+    }
+}
+
 impl<'a> Field<'a, &'a Str> {
     /// Text without a lone surrogate.
     pub fn as_str(self) -> Option<&'a str> {
@@ -94,7 +101,7 @@ impl Field<'_, bool> {
 
     /// Cancellation and deletion also accept nonzero numbers and nonempty collections.
     pub fn coerced(self) -> bool {
-        self.literal_true() || self.required().err().is_some_and(crate::pyval::truthy)
+        self.literal_true() || self.odd_and_set()
     }
 }
 
@@ -143,10 +150,9 @@ impl Field<'_, NumberRef<'_>> {
     /// NaN and text do.
     pub fn is_set(self) -> bool {
         match self {
-            Self::Missing | Self::Null => false,
             Self::Present(NumberRef::Int(n)) => n.as_i64() != Some(0),
             Self::Present(NumberRef::Float(n)) => n != 0.0,
-            Self::Odd(value) => crate::pyval::truthy(value),
+            odd => odd.odd_and_set(),
         }
     }
 
