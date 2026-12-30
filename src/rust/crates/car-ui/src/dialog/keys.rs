@@ -151,6 +151,18 @@ impl Dialog {
                 return true;
             }
         }
+        if let Some(list) = self
+            .focus
+            .and_then(|id| self.tree.get::<crate::list::List>(id))
+            && list.sortable
+        {
+            if k.code == 9 {
+                return list.heading_focus.is_some() != k.held.shift;
+            }
+            if list.heading_focus.is_some() && matches!(k.code, 13 | 27) {
+                return true;
+            }
+        }
         if k.code == 13 && self.own_button() {
             return true;
         }
@@ -198,7 +210,19 @@ impl Dialog {
         match key.code {
             9 => {
                 if let Some(id) = tab(&stops, self.focus, key.held.shift) {
-                    self.focus(clock, id, By::Keyboard)
+                    self.focus(clock, id, By::Keyboard);
+                    if !key.held.shift {
+                        let at = controls::Where {
+                            clock,
+                            rect: self.tree.rect(id),
+                            scale: self.room.scale,
+                            flow: self.room.flow,
+                        };
+                        self.tree.change::<crate::list::List>(id, |l| {
+                            l.focus_heading(at, 0);
+                            l.sortable.then_some(crate::tree::Change::Look)
+                        });
+                    }
                 }
                 None
             }

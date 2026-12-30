@@ -16,6 +16,41 @@ struct Parts {
     search: Id,
     table: Table,
     count: Id,
+    labels: [String; 2],
+}
+impl Parts {
+    fn newest_first(&self, d: &Dialog) -> bool {
+        self.table.get(d).columns[0].descending == Some(true)
+    }
+    fn label(&self, d: &mut Dialog) {
+        let label = &self.labels[usize::from(self.newest_first(d))];
+        set(&mut d.tree, self.count, label);
+        self.frame.layout(d);
+    }
+    fn reverse(&self, d: &mut Dialog, input: &Input) {
+        let clock = &input.clock;
+        let list = self.table.get(d);
+        let follow = self.table.following(d, clock, list.rows());
+        let first = !self.newest_first(d);
+        let at = super::table::place(d, self.table.id, clock);
+        d.tree.change::<car_ui::list::List>(self.table.id, |l| {
+            l.columns[0].descending = Some(first);
+            l.replace(at, l.rows().iter().rev().cloned().collect());
+            Some(car_ui::tree::Change::Look)
+        });
+        self.label(d);
+        if follow {
+            let list = self.table.get(d);
+            list.show(
+                super::table::place(d, self.table.id, clock),
+                if first {
+                    0
+                } else {
+                    list.rows().len().saturating_sub(1)
+                },
+            );
+        }
+    }
 }
 pub(super) struct Log {
     locale: String,
@@ -110,6 +145,11 @@ impl Pane for Log {
             &[("logs.col_time", 150), ("logs.col_entry", 560)],
             true,
         );
+        d.tree.change::<car_ui::list::List>(table.id, |l| {
+            l.sortable = true;
+            l.sort_limit = 1;
+            None
+        });
         d.tree.set_style(
             frame.footer,
             column().pad(Edges {
@@ -126,12 +166,36 @@ impl Pane for Log {
             search,
             table,
             count,
+            labels: Default::default(),
         });
         Ok(d)
     }
+    fn access(&mut self, d: &mut Dialog, input: &Input, r: &crate::page::DialogAction) -> bool {
+        let Some(p) = &self.parts else { return false };
+        if r.id == p.table.id
+            && r.act == car_ui::access::Act::Press
+            && matches!(r.part, Some(car_ui::list::providers::Part::Heading(0)))
+        {
+            p.reverse(d, input);
+            return true;
+        }
+        false
+    }
     fn turn(&mut self, t: &mut Turn<'_>) {
         let p = self.parts.as_mut().unwrap();
-        p.table.input(t);
+        if p.table.input(t) {
+            p.reverse(t.dialog, t.input);
+        }
+        if let Some(Event::Key(k)) = t.event
+            && k.down
+            && k.held.control
+            && !k.held.alt
+            && k.code == 67
+            && t.dialog.focus == Some(p.table.id)
+            && let Some(selected) = p.table.get(t.dialog).selected()
+        {
+            t.clip.put(&selected.cells.join("\t"));
+        }
         if t.click == Some(p.search)
             || matches!(t.event, Some(Event::Text('\r'))) && t.dialog.focus == Some(p.query)
         {
@@ -142,15 +206,23 @@ impl Pane for Log {
             && Some(key) == self.latest
         {
             self.latest = None;
-            let (said, rows) = lines(
-                &Words {
-                    data: t.data,
-                    locale: &self.locale,
-                },
-                result(&answer),
-            );
-            set(&mut t.dialog.tree, p.count, &said);
-            p.frame.layout(t.dialog);
+            let w = Words {
+                data: t.data,
+                locale: &self.locale,
+            };
+            let result = result(&answer);
+            let (said, mut rows) = lines(&w, result);
+            let matched = result.map_or(0, |m| number(m, "matched") as i32);
+            let neutral = if matched == 0 {
+                said.clone()
+            } else {
+                format!("{} / {}", w.embed(rows.len()), w.embed(matched))
+            };
+            p.labels = [said, neutral];
+            p.label(t.dialog);
+            if p.newest_first(t.dialog) {
+                rows.reverse()
+            }
             let m = crate::page::measure(&p.frame.setter, t.dialog.room);
             p.table.replace(
                 t.dialog,
@@ -190,6 +262,7 @@ mod tests {
         },
         tree::Change,
     };
+    mod sortlists;
     fn answer(first: u32, last: u32) -> Answer {
         let lines: Vec<_> = (first..last)
             .map(|i| {

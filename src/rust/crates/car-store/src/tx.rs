@@ -6,6 +6,17 @@ use rusqlite::Connection;
 use crate::value::execute;
 
 impl crate::Store {
+    /// One last best-effort batch before closing the connection. Never
+    /// spend the normal busy timeout waiting for a competing writer.
+    pub fn try_at_stop(&self, write: impl FnOnce()) {
+        if let Ok(db) = self.open_connection()
+            && db.busy_timeout(std::time::Duration::ZERO).is_ok()
+        {
+            write();
+            let _ = db.busy_timeout(crate::session::BUSY_TIMEOUT);
+        }
+    }
+
     /// External checks are current only at entry. A competing writer
     /// means no launch, and the next attempt must prepare from scratch.
     pub(crate) fn launch_guard<T>(

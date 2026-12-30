@@ -42,6 +42,10 @@ fn set(words: &[&str]) -> BTreeSet<String> {
 pub struct CodexSource(pub LocalSource);
 
 impl car_scheduler::Source for CodexSource {
+    fn recorded_turns(&self, rows: &mut dyn Iterator<Item = &Map>) {
+        self.0.recorded_turns(rows);
+    }
+
     fn queue_fingerprints(&self) -> bool {
         true
     }
@@ -49,16 +53,23 @@ impl car_scheduler::Source for CodexSource {
         codex(LocalSource::marker_rows(&self.0, thread_id, marker))
     }
     fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::queued_fingerprints(&self.0, thread_id, marker))
+        codex(LocalSource::watched_queue(&self.0, thread_id, marker))
     }
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
         codex(LocalSource::queue_row(&self.0, thread_id, queue_id, marker))
     }
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::later_turns(
+    fn later_turns(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+        marker: &str,
+    ) -> Py<Vec<Map>> {
+        codex(LocalSource::later_turns_after(
             &self.0,
             thread_id,
             after_ordinal,
+            after_turn,
             marker,
         ))
     }
@@ -68,14 +79,66 @@ impl car_scheduler::Source for CodexSource {
 }
 
 impl Source for CodexSource {
+    fn launch_clear(
+        &self,
+        id: &str,
+        proof: &str,
+        marker: &str,
+        valid: &mut dyn FnMut(&Map) -> bool,
+        queued: &mut bool,
+    ) -> bool {
+        self.0.launch_clear(id, proof, marker, valid, queued) == Ok(true)
+    }
+
+    fn discard_snapshot(&self, thread: &str) {
+        self.0.discard_snapshot(thread);
+    }
+    fn watch_rollout(&self, thread: &str) {
+        self.0.watch_rollout(thread);
+    }
+    fn begin_last_look(&self) {
+        self.0.begin_last_look();
+    }
+    fn begin_next_part(&self) {
+        self.0.begin_next_part();
+    }
+    fn queue_read_only(&self) -> bool {
+        self.0.queue_read_only()
+    }
+
+    fn deferred_watch(&self) -> Option<bool> {
+        self.0.deferred_watch()
+    }
+
+    fn documented_service(&self) -> (Option<String>, bool) {
+        self.0.documented_service()
+    }
+    fn page_limit(&self, thread: &str) -> Option<&'static str> {
+        self.0.page_limit(thread)
+    }
+
+    fn history_fallback(&self) -> bool {
+        self.0.history_fallback()
+    }
+
     fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
         codex(LocalSource::latest(&self.0, thread_id))
     }
     fn gone(&self, thread_id: &str) -> Option<bool> {
         LocalSource::gone(&self.0, thread_id).ok()
     }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
-        codex(LocalSource::progress(&self.0, thread_id, after_ordinal))
+    fn progress(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+    ) -> Py<Map> {
+        codex(LocalSource::progress_after(
+            &self.0,
+            thread_id,
+            after_ordinal,
+            after_turn,
+        ))
     }
     fn latest_failures(
         &self,
@@ -250,6 +313,15 @@ fn results(kept: &[(String, (String, u64))]) -> Value {
 }
 
 impl Backend for Transport {
+    fn usage_image(&self) -> Option<car_engine::seam::UsageImage> {
+        // Consent can hold the store lock here. Contention cannot grant permission.
+        self.0
+            .try_lock()
+            .ok()?
+            .usage_image()
+            .map(car_engine::seam::UsageImage::File)
+    }
+
     fn queue_ready(&self) -> bool {
         self.held().queue_ready()
     }
@@ -260,9 +332,20 @@ impl Backend for Transport {
             .map_err(|error| error.class())
     }
 
+    fn seek_writer(&self, thread_id: &str) -> Py<()> {
+        self.held().seek_writer(thread_id);
+        Ok(())
+    }
+
     fn app_for_thread(&self, thread_id: &str) -> Py<Value> {
         self.held()
             .recovery_identity(Some(thread_id))
+            .map_err(|error| error.class())
+    }
+
+    fn app_with_writer(&self, thread_id: &str) -> Py<(Value, bool)> {
+        self.held()
+            .app_with_writer(Some(thread_id))
             .map_err(|error| error.class())
     }
 

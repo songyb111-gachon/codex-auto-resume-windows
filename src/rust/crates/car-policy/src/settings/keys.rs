@@ -200,6 +200,7 @@ schema! {
     Switch show_tray(true),
     Switch notification_card(true),
     Switch start_with_codex(false),
+    Switch allow_agent_created_threads(false),
     Choice theme(Theme::System),
     Choice panel_theme(PanelTheme::Same),
     Choice design(Design::Soft),

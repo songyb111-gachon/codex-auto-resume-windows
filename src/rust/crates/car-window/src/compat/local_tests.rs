@@ -108,3 +108,46 @@ fn local_counts_are_plain_digits_even_over_a_million() {
         assert_eq!(report.facts[3], expected);
     }
 }
+
+#[test]
+fn documented_read_explains_only_a_failed_database_with_a_working_alternative() {
+    let data = Data::new();
+    for &locale in car_words::l10n::LOCALES {
+        let w = Words {
+            locale,
+            data: &data,
+        };
+        let mut v = full();
+        v.shift_remove("checks");
+        let read = |view: &Map| model::Report::read(&w, Some(view), false);
+        let base = read(&v);
+        for kind in ["state", "history", "queue"] {
+            for db in ["FAIL", "PASS", "UNAVAILABLE", "NOT_APPLICABLE"] {
+                for verdict in ["PASS", "FAIL", "UNKNOWN", "UNAVAILABLE"] {
+                    let mut checks = Map::new();
+                    checks.insert(format!("{kind}_schema").into(), Value::from(db));
+                    checks.insert(
+                        format!("documented_{kind}_read").into(),
+                        Value::from(verdict),
+                    );
+                    v.insert("checks".into(), Value::Object(checks));
+                    let report = read(&v);
+                    let mut expected = base.legend.clone();
+                    if kind != "state" && matches!(db, "FAIL" | "UNAVAILABLE") && verdict == "PASS"
+                    {
+                        expected.push_str("\r\n");
+                        expected.push_str(&w.field(
+                            "compat.read.documented",
+                            "what",
+                            w.s(&format!("compat.read.{kind}")),
+                        ));
+                    }
+                    assert_eq!(report.legend, expected, "{kind} {locale} {db} {verdict}");
+                    assert_eq!(report.facts, base.facts);
+                    assert_eq!(report.parts, base.parts);
+                    assert_eq!(report.notices, base.notices);
+                }
+            }
+        }
+    }
+}

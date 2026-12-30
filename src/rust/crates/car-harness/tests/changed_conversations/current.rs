@@ -76,3 +76,49 @@ fn a_changed_form_does_not_replace_a_real_due_cause() {
     assert_eq!(wait["count"], Value::from(1));
     assert_eq!(notices, ["all_wait"]);
 }
+
+#[test]
+fn unrelated_activity_does_not_cover_a_first_label() {
+    let h = Home::new("label-current");
+    h.write("vscode", "future", "Codex Desktop", "paginated", 0);
+    activity(&h, "Codex Desktop", "completed", NOW - 30);
+    let s = h.source();
+    let since = (NOW - 86400) as f64;
+    let run = || {
+        let rows = s
+            .passed_over_remembered(since, since, &Default::default())
+            .unwrap();
+        Home::watch(&h.0, NOW, rows["passed"].clone(), &[60, 60], true, true)
+    };
+    assert_eq!(run(), (Value::Null, vec!["unknown_label".into()]));
+    assert_eq!(run(), (Value::Null, vec![]));
+}
+
+#[test]
+fn equal_first_failures_keep_one_notice_despite_newer_activity() {
+    let h = Home::new("tied-label");
+    h.write("vscode", "future", "Codex Desktop", "paginated", 0);
+    let id = "0a1b2c3d-0001-7000-8000-000000000007";
+    let path = h.0.join("sessions").join(format!("rollout-{id}.jsonl"));
+    let original = h.0.join("sessions").join(format!("rollout-{ID}.jsonl"));
+    std::fs::write(
+        &path,
+        std::fs::read_to_string(original).unwrap().replace(ID, id),
+    )
+    .unwrap();
+    h.state().execute("INSERT INTO threads SELECT ?,?,source,thread_source,archived,history_mode FROM threads WHERE id=?",
+        rusqlite::params![id,path.to_str().unwrap(),ID]).unwrap();
+    h.history().execute("INSERT INTO thread_turns SELECT ?,?,status,error_json,started_at,completed_at,rollout_ordinal,NULL FROM thread_turns WHERE thread_id=?",
+        rusqlite::params![id,"0a1b2c3d-0001-7000-8000-000000000008",ID]).unwrap();
+    activity(&h, "Codex Desktop", "completed", NOW - 30);
+    let s = h.source();
+    let since = (NOW - 86400) as f64;
+    let run = || {
+        let rows = s
+            .passed_over_remembered(since, since, &Default::default())
+            .unwrap();
+        Home::watch(&h.0, NOW, rows["passed"].clone(), &[60, 60], true, true)
+    };
+    assert_eq!(run(), (Value::Null, vec!["unknown_label".into()]));
+    assert_eq!(run(), (Value::Null, vec![]));
+}

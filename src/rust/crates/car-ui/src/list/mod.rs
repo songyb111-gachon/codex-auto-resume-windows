@@ -83,6 +83,7 @@ pub struct List {
     last: std::time::Duration,
     heading: Option<usize>,
     pub sortable: bool,
+    pub sort_limit: usize,
     pub heading_focus: Option<usize>,
     dragging: bool,
     fitted: RefCell<Vec<i32>>,
@@ -132,6 +133,7 @@ impl List {
             last: Default::default(),
             heading: None,
             sortable: false,
+            sort_limit: usize::MAX,
             heading_focus: None,
             dragging: false,
             fitted: Default::default(),
@@ -406,6 +408,9 @@ impl Control for List {
         };
 
         if let Input::Move(p) | Input::Up(p) | Input::Down(p) = input {
+            if matches!(input, Input::Down(_)) {
+                self.heading_focus = None;
+            }
             self.pointer = Some(p)
         }
         let v = self.view(at);

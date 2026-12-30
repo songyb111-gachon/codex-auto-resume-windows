@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import atexit
 from contextlib import contextmanager, nullcontext
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -37,6 +38,17 @@ import weakref
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = "codex_auto_resume.app"
+
+
+def _beside(name):
+    """A module beside this one: the shim loads by path before this folder is on sys.path."""
+    spec = importlib.util.spec_from_file_location("rustdiff_" + name, Path(__file__).resolve().with_name(name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+rust_settings = _beside("rust_settings")
 
 
 def wanted() -> bool:
@@ -302,8 +314,10 @@ def _make(Reference):
             told = getattr(self, "_told", None) or ({}, {})
             changed = {}
             for name, value, before in (("settings", self.settings, told[0]), ("stored", self._stored, told[1])):
-                if isinstance(value, dict) and value != before:
-                    changed[name] = dict(value)
+                if isinstance(value, dict):
+                    value = rust_settings.known(value)      # the reference's settings lack what v0.6.30 added
+                    if value != before:
+                        changed[name] = value
             return changed
 
         def _rust_step(self, call, asks=None, **fields):

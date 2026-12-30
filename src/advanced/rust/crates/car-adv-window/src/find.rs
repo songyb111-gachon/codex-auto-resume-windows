@@ -28,7 +28,7 @@ use car_window::{
     hero::word,
     page::{Ask, Effect, Key},
 };
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 
 #[derive(Default)]
 struct Nodes {
@@ -54,27 +54,18 @@ pub struct Sheet {
 impl Sheet {
     pub fn find(c: &Catalog, m: &Map) -> Self {
         let mut names = vec![];
-        let mut counts = HashMap::new();
         if yes(m, "done") {
             for r in maps(m, "conversations") {
                 if let (Some(id), Some(name)) = (text(r, "thread_id"), text(r, "name"))
                     && !name.is_empty()
                 {
                     names.push((id.to_owned(), name.to_owned()));
-                    *counts.entry(name).or_insert(0) += 1;
                 }
             }
         }
-        let rows = names
+        let rows = crate::lists::State::labelled(names.clone())
             .iter()
-            .map(|(id, name)| {
-                let label = if counts[name.as_str()] > 1 {
-                    format!("{name} ({})", crate::lists::apart(id, &names))
-                } else {
-                    name.clone()
-                };
-                Row::new(id, vec![label])
-            })
+            .map(|(id, label)| Row::new(id, vec![label.clone()]))
             .collect();
         Self {
             names,

@@ -43,6 +43,7 @@ impl Loop {
 pub(super) struct Retry {
     pub(super) notice: Option<f64>,
     write: Option<f64>,
+    pub(super) clear: all_wait::Clear,
 }
 
 impl Retry {
@@ -74,7 +75,12 @@ pub(super) fn self_check(
             .as_deref()
             .is_some_and(|engine| engine.detection_failed() == Some(true));
         let runs = if missing || unreadable {
-            world.app_runs() == Some(true)
+            let running = state
+                .build_retry
+                .running
+                .unwrap_or_else(|| world.app_runs() == Some(true));
+            state.build_retry.was_running = running;
+            running
         } else {
             false
         };
@@ -88,7 +94,9 @@ pub(super) fn self_check(
                 "history_unreadable"
             });
         }
-        judge.tick(runs, &facts);
+        if !state.build_retry.skipped || !runs {
+            judge.tick(runs, &facts);
+        }
         match &mut engine {
             None => judge.look(now, false, &BTreeMap::new()),
             Some(engine) => {
@@ -126,6 +134,7 @@ pub(super) fn self_check(
         Ok(())
     });
     if let Err(failed) = looked {
+        state.retry.clear = Default::default();
         world.record_failure("the self-check", &failed);
         judge.look(now, false, &BTreeMap::new());
     }
@@ -229,7 +238,10 @@ pub(super) fn self_check(
                 }
             }
             Ok(None) => {}
-            Err(failed) => world.record_failure("checking due recoveries", &failed),
+            Err(failed) => {
+                state.retry.clear = Default::default();
+                world.record_failure("checking due recoveries", &failed);
+            }
         }
     }
     if !Retry::due(state.retry.write, now) {
@@ -364,7 +376,8 @@ fn unknown_labels(engine: &mut dyn TickEngine, store: &Store, now: f64, home: &s
                     .get("completed_at")
                     .and_then(|v| car_machine::pytext::to_float(v).ok())
                     .unwrap_or(0.);
-                if time > at {
+                // Source priority uses max_by, which keeps the last tie.
+                if time >= at {
                     at = time;
                     latest = Some(m);
                 }

@@ -28,7 +28,11 @@ pub fn line(locale: &str, cell: &Map, now: i64) -> Option<Line> {
     let elapsed = now.saturating_sub(since).max(0);
     let say =
         |k: &str, n: i64| l10n::text(k, locale, &[("n", l10n::embedded(&Value::from(n), locale))]);
-    let waiting = if count == 0 {
+    let waiting = if cause == "conversation_unreadable" {
+        let title = say("pending.col_conversation", 0)?;
+        let n = l10n::embedded(&Value::from(count), locale);
+        format!("{title} · {n}")
+    } else if count == 0 {
         say("activity.attention", 0)?
     } else {
         say("tray.waiting", count)?

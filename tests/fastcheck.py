@@ -72,6 +72,7 @@ def cargo(part: str, edition: str, test: str, told: dict | None = None, crate: s
         # It knows a list with a limit by the function that fills it (repeat/events.rs BOUNDED), and an optimized build may
         # fold that function into its caller: GitHub's did, `corroborated` into `collect` (run 51716818461), this PC's not.
         # Run 52541320435 likewise attributed accepted's bounded turn IDs to latest_failures.
+        # `LocalSource::accepted` into `latest_failures` in the advanced edition (run 52435629036).
         for crate in ("car-engine", "car-codex") + (("car-adv",) if edition == "advanced" else ()):
             line += ["--config", "profile.test.package.%s.opt-level=0" % crate]
     return Step(part, edition, test, line + ["--", "--nocapture"], WORKSPACE[edition], {"CARGO_PROFILE_TEST_OPT_LEVEL": "2", **(told or {})},

@@ -397,14 +397,9 @@ impl Versions {
     /// The setup window has closed.
     fn installed(&mut self, answer: ResultOf, d: &Data, out: &mut Vec<Effect>) {
         let ResultOf::Setup(ended) = answer else {
-            // It could not be shown, so nothing was started.
-            let why = words::headline(-1);
-            out.push(prompts::say(
-                &self.locale,
-                "report",
-                word(&self.locale, why),
-                None,
-            ));
+            // It was held back, or could not be shown, so nothing was started.
+            let why = answer.not_opened(&self.locale);
+            out.push(prompts::say(&self.locale, "report", why, None));
             return;
         };
         if ended.taken {
@@ -422,6 +417,14 @@ impl Versions {
                 self.phase = Phase::Converted;
             }
             Some(_) => self.report(ended, d, out),
+            None if ended.code == Some(car_installer::NOT_STARTED) => {
+                out.push(prompts::say(
+                    &self.locale,
+                    "report",
+                    word(&self.locale, "installer.done.not_started"),
+                    None,
+                ));
+            }
             None => {
                 out.push(prompts::say(
                     &self.locale,

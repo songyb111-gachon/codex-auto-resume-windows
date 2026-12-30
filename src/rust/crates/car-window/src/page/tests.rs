@@ -68,6 +68,15 @@ fn lifecycle_a_failed_pause_keeps_its_report_open() {
 
 #[test]
 fn lifecycle_neither_install_starts_over_a_draft_or_closes_it() {
+    struct Asks(std::rc::Rc<std::cell::RefCell<String>>);
+    impl Page for Asks {
+        fn build(&mut self, _: &mut View<'_>) {}
+        fn receive(&mut self, m: Message, _: &Data, _: &mut Vec<Effect>) {
+            if let Message::Answered(_, answer) = m {
+                *self.0.borrow_mut() = answer.not_opened("en");
+            }
+        }
+    }
     struct Edited;
     impl Page for Edited {
         fn build(&mut self, _: &mut View<'_>) {}
@@ -75,14 +84,32 @@ fn lifecycle_neither_install_starts_over_a_draft_or_closes_it() {
             true
         }
     }
-    for (page, key) in [("tools", "versions"), ("diagnostics", "install")] {
+    for (page, key, edited, title) in [
+        ("tools", "versions", "settings", "Settings"),
+        ("diagnostics", "install", "settings", "Settings"),
+        ("diagnostics", "install", "tools", "Tools"),
+        ("diagnostics", "install", "pending", "Pending"),
+    ] {
         let mut book = Book::default();
         let mut d = Data::default();
-        book.pages.insert("settings", Box::new(Edited));
+        book.pages.insert(edited, Box::new(Edited));
+        if edited == "pending" {
+            book.pages.insert("settings", Box::new(Edited));
+        }
+        let said = std::rc::Rc::default();
+        book.pages
+            .insert(page, Box::new(Asks(std::rc::Rc::clone(&said))));
         let setup = Setup::new("".as_ref(), "2", None, |_| panic!());
         book.effects.push_back((page, Effect::Setup(key, setup)));
         book.flush(&mut d, 0);
         assert!(book.setup.is_none(), "{key}");
+        assert_eq!(
+            *said.borrow(),
+            format!(
+                "You have unsaved changes on the {title} page. Save or discard them, then try again."
+            ),
+            "{key}"
+        );
         book.effects.push_back((page, Effect::Close));
         book.flush(&mut d, 1);
         assert!(!book.close && book.dirty());

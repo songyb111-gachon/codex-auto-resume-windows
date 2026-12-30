@@ -73,6 +73,9 @@ pub(crate) trait Pane {
         room: Room,
         skin: &Skin,
     ) -> Drawn<Dialog>;
+    fn access(&mut self, _d: &mut Dialog, _input: &Input, _r: &crate::page::DialogAction) -> bool {
+        false
+    }
     fn turn(&mut self, t: &mut Turn<'_>);
     /// What comes next is the setup window's, not a dialog of its own.
     fn setup(&mut self) -> Option<Setup> {
@@ -393,8 +396,11 @@ impl Page for Tools {
         let Some(active) = self.active.as_mut().filter(|a| a.tag == key) else {
             return false;
         };
-        s.with_dialog(|d| form::access(d, &mut active.input, r))
-            .unwrap_or(false)
+        s.with_dialog(|d| {
+            active.pane.borrow_mut().access(d, &active.input, r)
+                || form::access(d, &mut active.input, r)
+        })
+        .unwrap_or(false)
     }
     fn dialog(
         &mut self,

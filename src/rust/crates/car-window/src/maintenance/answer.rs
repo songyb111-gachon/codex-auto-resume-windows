@@ -201,8 +201,10 @@ impl Repair {
         }
     }
     pub fn parse(code: i32, out: &str, err: &str) -> Self {
-        if code == 0 || (code == 2 && out.contains("state: ")) {
+        if code == 0 {
             Self::new("diag.repair_done")
+        } else if code == 2 && out.contains("state: ") {
+            Self::new("msg.setup_unconfirmed")
         } else {
             Self {
                 detail: tail(out, err),

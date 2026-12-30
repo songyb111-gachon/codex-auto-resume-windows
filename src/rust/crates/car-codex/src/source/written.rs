@@ -184,7 +184,7 @@ impl LocalSource {
     }
 
     pub(super) fn thread_row(&self, thread_id: &str) -> Result<Option<Row>> {
-        self.with_db("state", |connection| {
+        self.with_db("state", About::Thread(thread_id), |connection| {
             Ok(sql::first(
                 connection,
                 "SELECT rollout_path,source,thread_source,archived,history_mode FROM threads WHERE id=?",
@@ -204,7 +204,8 @@ impl LocalSource {
     ) -> Result<Verdict> {
         let not =
             |reason, kind: Option<String>| -> Verdict { (None, Some(Why::new(reason, kind))) };
-        let composed = self.composed(thread_id, row, turn_id, strict)?;
+        let composed = !widened.contains("agent_created_threads")
+            && self.composed(thread_id, row, turn_id, strict)?;
         let problem = eligibility::row_problem(
             &ThreadRow {
                 source: row.get("source"),

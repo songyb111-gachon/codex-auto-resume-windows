@@ -6,15 +6,20 @@ impl<'a> Protocol<'a> {
     /// NU11: the helper opened for core's second send route (before the launch guard) and handed over whole, so the
     /// backend is not borrowed while the add is written and its answer waited for.
     pub fn open_helper(backend: &mut Backend) -> Result<Helper> {
-        let mut session = Protocol::open(backend)?;
-        Ok(Helper {
+        Ok(Helper::take(Protocol::open(backend)?))
+    }
+}
+
+impl Helper {
+    pub(super) fn take(mut session: Protocol<'_>) -> Self {
+        Helper {
             process: session.process.take(),
             input: Arc::clone(&session.input),
             answers: session.answers.take(),
             reader: session.reader.take(),
             closed: Arc::clone(&session.closed),
             sequence: session.sequence,
-        })
+        }
     }
 }
 
@@ -23,11 +28,11 @@ impl<'a> Protocol<'a> {
 /// backend borrowed. Dropped, it is closed as `__exit__` closes it.
 pub struct Helper {
     process: Option<Child>,
-    input: Arc<Input>,
-    answers: Option<Receiver<Map>>,
+    pub(super) input: Arc<Input>,
+    pub(super) answers: Option<Receiver<Map>>,
     reader: Option<Reader>,
     closed: Arc<AtomicBool>,
-    sequence: i64,
+    pub(super) sequence: i64,
 }
 
 /// What Codex answered the add, as read: its result, its error, nothing in [`CALL_SECONDS`], or the helper's end.

@@ -222,12 +222,16 @@ impl State {
         let stands = c.w(&format!("queue.state.{state}"));
         let when = c.prompt_when(m, w);
         let mut said = format!("{stands} · {when} · {mode}");
+        if waiting(m) && get(m, "reason_key") == "homes.state.other_home" {
+            said += " · ";
+            said += &w.s("homes.state.other_home");
+        }
         let n = items(m, "images").len();
         if n > 0 {
             said += " · ";
             said += &c.fill("queue.images", "n", n);
         }
-        joined(
+        let mut row = joined(
             "message",
             format!("prompt {}", int(m, "prompt_id")),
             code,
@@ -241,7 +245,13 @@ impl State {
                 String::new(),
             ],
             said,
-        )
+        );
+        if get(m, "trigger") != "after_turn"
+            && let Some(at) = m.get("due_at")
+        {
+            row.insert("eligible_at".into(), at.clone());
+        }
+        row
     }
     fn timed(&self, m: &Map, w: &Words<'_>, steer: bool) -> (f64, Map) {
         let c = &self.c;
@@ -330,4 +340,25 @@ impl State {
         self.history = history.into_iter().map(|(_, m)| m).collect();
         self.pending = pending;
     }
+}
+
+#[test]
+fn another_home_is_named_only_on_the_affected_waiting_message() {
+    let state = State::default();
+    let data = car_window::data::Data::new();
+    let w = Words {
+        locale: "en",
+        data: &data,
+    };
+    let mut row = fields([("state", "waiting".into()), ("prompt_id", 1.into())]);
+    let ordinary = state.prompt(&row, &w);
+    let reason = w.s("homes.state.other_home");
+    assert!(!reason.is_empty());
+    assert!(!get(&ordinary, "row_said").contains(&reason));
+    for field in ["gate_reason", "reason"] {
+        row.insert(field.into(), "other_home".into());
+    }
+    row.insert("reason_key".into(), "homes.state.other_home".into());
+    let held = state.prompt(&row, &w);
+    assert!(get(&held, "row_said").contains(&reason));
 }

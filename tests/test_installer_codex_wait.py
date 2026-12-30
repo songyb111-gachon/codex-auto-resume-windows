@@ -3,8 +3,7 @@ maintainer's decision 6 of 2026-12-10; the beta's live acceptance, finding 5: 13
 waiting without a limit, the step list standing on its first step, done, with the bar still).
 
 * src/setup/rust/install.ps1 - Invoke-Codex under Get-InstalledPluginSource waits at most $CodexListSeconds (300):
-  past it the codex.exe it started is ended and the uninstall says, rather than leaves unsaid, that the plugin stays
-  registered at the folder it removes, and what to do. Lifted out of the script and run against a stand-in codex.exe
+  past it the codex.exe it started is ended and the uninstall explains how to check ownership before removal. Lifted out of the script and run against a stand-in codex.exe
   compiled here that sleeps (never Codex), with the limit made short.
 * car-installer uses the same milestone, warning and time limit.
 """
@@ -166,6 +165,14 @@ class UninstallSourceTests(unittest.TestCase):
         self.assertIn("'       codex plugin remove ' + $PluginName + '@' + $MarketplaceName", branch)
         self.assertIn("'       codex plugin marketplace remove ' + $MarketplaceName", branch)
         self.assertIn("if (-not $script:CodexTimedOut) { $marketplaceRoot = Get-MarketplaceRoot", branch)
+        timeout = branch.split("if ($script:CodexTimedOut) {", 1)[1].split("} elseif", 1)[0]
+        self.assertNotIn("still lists", timeout)
+        self.assertNotIn("left registered", timeout)
+        self.assertLess(timeout.index("Only if the plugin shown belongs to this installation"),
+                        timeout.index("codex plugin remove"))
+        self.assertLess(timeout.index("codex plugin remove"), timeout.index("Only if the marketplace"))
+        self.assertLess(timeout.index("Only if the marketplace also belongs to this installation"),
+                        timeout.index("codex plugin marketplace remove"))
         # The window reads the warning as Warn prints it, trimmed: '  [!]  ' and the sentence.
         self.assertIn('self.plugin_left |= s.starts_with("[!]  Codex did not answer within ");', source("lines"))
         self.assertIn("function Warn { param([string]$m) Write-Host ('  [!]  ' + $m)", INSTALL_PS1)

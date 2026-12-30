@@ -74,9 +74,16 @@ impl Runtime {
         now: f64,
         carried: &[Point],
     ) -> Claim {
-        if own_record(record) && object(record).is_some_and(|map| map.contains_key("phase")) {
+        if own_record(record)
+            && let Some(fields) = object(record).filter(|map| map.contains_key("phase"))
+        {
             let answered = match connection {
-                Some(connection) => self.ledger().record(connection, record, now).ok(),
+                Some(connection) => self
+                    .ledger()
+                    .record_in(connection, fields, now, || {
+                        crate::codex::home::codex_home(&self.paths).ok()
+                    })
+                    .ok(),
                 None => None,
             };
             return Ok(match answered {

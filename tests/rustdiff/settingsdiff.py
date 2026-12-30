@@ -12,6 +12,8 @@ files hold all three. Not a test module (no `test` in its name, and not `diffs_*
 """
 from __future__ import annotations
 
+from rustdiff import rust_settings
+
 import json
 
 from rustdiff import core, diffs, intended, reference
@@ -138,7 +140,15 @@ class Family(diffs.Base):
                 actual += reply["reply"]["value"]
         self.assertEqual(len(actual), len(expected))
         for index, (want, got) in enumerate(zip(expected, actual)):
-            # `judge(index, case, want, got)`: True where the family judged the case itself (an intended difference
+            if cases[index] == ["settings.describe"]:
+                from rustdiff import nu13
+                before = [row["name"] for row in want["ok"]]
+                added = [row["name"] for row in got["ok"] if row["name"] not in before]
+                self.assertEqual(added, [row[0] for row in rust_settings.ADDITIONS])
+                intended.held(self, "PR #87", {"settings": 0, "words_per_catalog": 0},
+                              {"settings": len(added), "words_per_catalog": nu13.added_per_catalog()["agent_words"]})
+            got = rust_settings.answer(cases[index], got)
+            # True where the family judged the case itself (an intended difference
             # routed through intended.held); a family without one compares every case as before.
             if judge is not None and judge(index, cases[index], want, got):
                 continue

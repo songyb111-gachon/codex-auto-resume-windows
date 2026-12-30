@@ -389,7 +389,7 @@ Five reads pass over your conversation itself, and it is better to say so plainl
   file, up to 32 MiB, a line at a time, for the failed turn's own end and, after it, a message of
   yours that carries no marker of this tool's. Each line is parsed and dropped; only the answer -
   whether such a message is there - is kept.
-- For a conversation an agent created, it reads the rollout, a line at a time from its last 32 MiB, for the one word that says whether the person started the turn; only that answer is kept.
+- When eligibility depends on how a turn started in a conversation an agent created, it reads the rollout, a line at a time from its last 32 MiB, for the one word that says whether the person started the turn; only that answer is kept.
 
 No conversation content from any of them is stored, logged or sent. The watcher can keep numeric usage windows,
 availability, a fixed reason code, the reset time (also logged), the bucket name and the id of its own queued
@@ -426,9 +426,13 @@ already there:
 
 - the official `codex` binary — `codex queue` to continue the conversation, and
   `codex app-server --stdio` to read your usage and to remove a queued item it put there
-  itself. The only requests it sends the App Server are `initialize`,
+  itself. The usual requests it sends the App Server are `initialize`,
   `account/rateLimits/read` and `thread/queue/delete`, plus the `initialized` notification
-  that completes the handshake; it refuses every request the server sends back;
+  that completes the handshake; it refuses every request the server sends back.
+  Only while the history or queue database cannot be read, the tool asks Codex for the affected
+  history or queue through `thread/turns/list`, `thread/items/list` or `thread/queue/list`,
+  checks the reply in memory and immediately discards everything except the marker and the facts
+  it would have read from the database;
 - short `codex --version` and `codex queue --help` probes, to confirm it is driving the
   interface it expects;
 - Windows PowerShell, by its full path under `System32` and with fixed scripts, to raise a

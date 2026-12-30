@@ -649,9 +649,8 @@ impl Source for Core {
             ("has_marker", Value::Bool(found == Some(true))),
         ]))
     }
-    fn later_turns(&self, _: &str, _: &Value, proof: &str) -> Py<Vec<Map>> {
-        // The turn a marker is found in is one of these, as car-codex's `later_turns` lists it: the watch places it by
-        // this list (bug hunt H9-17). A turn another record's marker started belongs to an earlier interruption here.
+    fn later_turns(&self, _: &str, _: &Value, _: Option<&str>, proof: &str) -> Py<Vec<Map>> {
+        // H9-17: include the marker's turn for placement but exclude other records' earlier turns.
         let mut turns: Vec<Map> = lock(&self.codex.history)
             .iter()
             .filter(|(each, _)| each == proof)

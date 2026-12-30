@@ -22,14 +22,20 @@ impl Engine {
             found if car_policy::classify::value::truthy(found) => found.clone(),
             _ => Value::from(0),
         };
-        if pyval::less_or_equal(&latest_ordinal, get(row, "ordinal"))? {
+        // A later reduced turn has order but no persistent ordinal. The
+        // anchored walk below still has to prove every intervening item.
+        let ordered_only =
+            matches!(get(latest, "ordinal"), Value::Null) && self.source.history_fallback();
+        if !ordered_only && pyval::less_or_equal(&latest_ordinal, get(row, "ordinal"))? {
             return Ok(false);
         }
         let proof = self.proof(row);
-        let Ok(turns) = self
-            .source
-            .later_turns(&s(row, "thread_id"), get(row, "ordinal"), &proof)
-        else {
+        let Ok(turns) = self.source.later_turns(
+            &s(row, "thread_id"),
+            get(row, "ordinal"),
+            text_of(row, "turn_id"),
+            &proof,
+        ) else {
             return Ok(false);
         };
         Ok(!turns.is_empty()

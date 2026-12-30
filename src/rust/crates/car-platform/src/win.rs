@@ -547,6 +547,14 @@ pub fn thread_cycles() -> Option<u64> {
     Some(cycles)
 }
 
+/// Cancel a pipe worker's pending synchronous I/O. The call may race its first read.
+pub fn cancel_synchronous_io(thread: &std::thread::JoinHandle<()>) {
+    // SAFETY: the borrowed JoinHandle owns the thread handle for this entire call.
+    unsafe {
+        let _ = windows::Win32::System::IO::CancelSynchronousIo(HANDLE(thread.as_raw_handle()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

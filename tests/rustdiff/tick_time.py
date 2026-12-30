@@ -156,7 +156,7 @@ def instrument(parse_spans=False, experimental_cache=False):
         group("car-engine/src/lib.rs", "engine", "tick tick_once tick_recover")
         group("car-engine/src/freshness.rs", "engine", "observe_projections projection_now schedule_gate")
         spans("car-engine/src/dispatch.rs", {"look": '"engine.attempt"', "attempt_once": '"engine.attempt_once"'})
-        group("car-engine/src/detect.rs", "engine", "collect collect_one say_passed_over")
+        group("car-engine/src/detect.rs", "engine", "collect_for_tick collect_one say_passed_over")
         group("car-engine/src/outcome.rs", "engine", "observe_all")
         group("car-scheduler/src/watch.rs", "scheduler", "watch watch_record")
         group("car-store/src/session.rs", "store", "connect begin")
@@ -166,8 +166,8 @@ def instrument(parse_spans=False, experimental_cache=False):
         })
         group("car-codex/src/source/mod.rs", "codex", "resolve with_db schema_ok")
         if experimental_cache:
-            replace("car-codex/src/source/mod.rs", "        let found = crate::paths::kind(kind).ok_or(Error::Python(\"KeyError\"))?;", '''        if let Some(path) = car_machine::tick_probe::cached(kind) { return Ok(path); }
-        let found = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;''')
+            replace("car-codex/src/source/mod.rs", "        let reset = |_: &Error| self.reset_break(index);", '''        if let Some(path) = car_machine::tick_probe::cached(kind) { return Ok(path); }
+        let reset = |_: &Error| self.reset_break(index);''')
             replace("car-codex/src/source/mod.rs", "                return Ok(name_of(&path));", '''                let name = name_of(&path);
                 car_machine::tick_probe::remember(kind, &name);
                 return Ok(name);''')

@@ -129,6 +129,7 @@ impl Bench {
     }
     fn step(&mut self, surface: &mut Surface<'_>, s: &mut Scene) {
         surface.book.flush(&mut self.data, 0);
+        self.host.review(&mut surface.book, false);
         self.host
             .step(
                 &self.owner,
@@ -370,3 +371,5 @@ fn a_turn_of_the_wheel_over_a_box_is_not_the_pages_too() {
         }
     })
 }
+
+mod closeask;

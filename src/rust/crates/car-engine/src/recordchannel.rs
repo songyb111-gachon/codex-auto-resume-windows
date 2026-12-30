@@ -34,6 +34,10 @@ pub enum Carrier {
     Channel,
 }
 
+fn read_only(item: &Map) -> bool {
+    item.get("read_only").is_some_and(pyval::truthy)
+}
+
 /// `record.get("purpose", RecordPurpose.MESSAGE) == RecordPurpose.MESSAGE`.
 fn is_message(record: &Map) -> bool {
     match record.get("purpose") {
@@ -305,6 +309,9 @@ impl Engine {
                 &asked
             }
         };
+        if items.iter().any(read_only) {
+            return Err(Fault::from_class("SourceError"));
+        }
         let mut matches = items
             .iter()
             .filter(|item| crate::py::text_of(item, "id") == Some(queue_id));
@@ -328,7 +335,13 @@ impl Engine {
         record: &Map,
         replacing: bool,
         unreceipted: Option<&[Map]>,
+        observed: Option<&Map>,
     ) -> Result<bool, Fault> {
+        if observed.is_some_and(read_only)
+            || unreceipted.is_some_and(|items| items.iter().any(read_only))
+        {
+            return Ok(false);
+        }
         let thread = text_field(record, "thread_id")?.to_owned();
         let settings = self.store.settings()?;
         let enabled = pyval::truthy(settings.get("enabled").unwrap_or(&Value::Null));
@@ -358,6 +371,9 @@ impl Engine {
             // Somebody wrote other words over ours in Codex's queue: it is theirs now, and never deleted.
             self.record_told(record, RecordMove::HandedOver, None)?;
             return Ok(true);
+        }
+        if self.source.queue_read_only() {
+            return Ok(false);
         }
         if replacing && !self.plug.resumes_after_pause(&id) {
             // The outgoing store may have discarded the only copy of these words.

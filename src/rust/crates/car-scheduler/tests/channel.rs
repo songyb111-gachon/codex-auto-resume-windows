@@ -41,12 +41,16 @@ use questions::stub;
 
 #[path = "channel/interleaved.rs"]
 mod interleaved;
+#[path = "channel/lasting.rs"]
+mod lasting;
 #[path = "channel/receipts.rs"]
 mod receipts;
 
 #[derive(Default)]
 struct World {
     questions: questions::Script,
+    duration: Cell<f64>,
+    elapsed: Cell<f64>,
     unreadable: Cell<bool>,
     later: RefCell<Vec<Map>>,
     rows: RefCell<HashMap<String, Row>>,
@@ -187,29 +191,6 @@ impl Core {
         }
     }
 
-    /// One continuation of the plug's channel, accepted into Codex's queue at T0.
-    fn queued(&self, extra: &[(&str, Value)]) {
-        let mut row = row_of(&[
-            ("interruption_id", Value::from(KEY)),
-            ("thread_id", Value::from(THREAD)),
-            ("state", Value::from("queued")),
-            ("marker", Value::from(MARKER)),
-            ("queue_id", Value::from(QUEUE_ID)),
-            ("submitted_at", Value::Float(T0)),
-            ("ordinal", Value::from(1_i64)),
-            ("last_error", Value::Null),
-            ("withdraw_reason", Value::Null),
-            ("withdraw_failures", Value::from(0_i64)),
-            ("cancel_requested", Value::Bool(false)),
-        ]);
-        merge(&mut row, &row_of(extra));
-        self.world.rows.borrow_mut().insert(KEY.into(), row);
-        self.world
-            .queue
-            .borrow_mut()
-            .push((QUEUE_ID.into(), THREAD.into(), MARKER.into()));
-    }
-
     fn row(&self) -> Row {
         self.world.rows.borrow()[KEY].clone()
     }
@@ -227,7 +208,7 @@ impl Core {
 
 impl Host for Core {
     fn clock(&self) -> f64 {
-        self.now
+        self.now + self.world.elapsed.get()
     }
     fn watch_store(&self) -> &dyn Store {
         &self.world
@@ -237,6 +218,9 @@ impl Host for Core {
     }
     fn delete_queue(&self, _: &str, queue_id: &str) -> Py<Value> {
         self.world.during_delete();
+        self.world
+            .elapsed
+            .set(self.world.elapsed.get() + self.world.duration.get());
         self.world.deleted.set(self.world.deleted.get() + 1);
         let mut deletes = self.world.deletes.borrow_mut();
         let done = if deletes.is_empty() {
@@ -295,7 +279,7 @@ impl Host for Core {
             ("last_error", reason.map_or(Value::Null, Value::from)),
             (
                 "next_retry_at",
-                Value::Float(self.now + delay.unwrap_or(0.0)),
+                Value::Float(self.clock() + delay.unwrap_or(0.0)),
             ),
         ]);
         merge(&mut changes, &extra);

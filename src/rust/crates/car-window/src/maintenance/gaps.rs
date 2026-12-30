@@ -115,7 +115,7 @@ fn repair_says_which_of_the_five_things_happened() {
     let name = lock("five");
     for (code, printed, key) in [
         (0, "state: ok", "diag.repair_done"),
-        (2, "state: starting", "diag.repair_done"),
+        (2, "state: starting", "msg.setup_unconfirmed"),
         (
             2,
             "unrecognized arguments: --keep-state",
@@ -136,6 +136,20 @@ fn a_finished_repair_says_when_it_could_write_no_entry_in_settings_apps() {
     let name = lock("entry");
     let answer = account.repair(&name, |_| ended(0, "state: ok"));
     assert!(answer.no_entry, "no kept uninstaller, so no entry");
+    let uncertain = account.repair(&name, |_| ended(2, "state: kept"));
+    assert!(uncertain.no_entry);
+    let w = crate::display::Words {
+        locale: "en",
+        data: &crate::data::Data::new(),
+    };
+    assert_eq!(
+        uncertain.words(&w),
+        format!(
+            "{}\r\n\r\n{}",
+            w.s("msg.setup_unconfirmed"),
+            w.s("diag.repair_no_entry")
+        )
+    );
     // A repair that failed says nothing about the entry, nor does one of another installation.
     assert!(!account.repair(&name, |_| ended(1, "no")).no_entry);
     let elsewhere = worker::repair_with(&account.home(), &name, None, |_, _held| {

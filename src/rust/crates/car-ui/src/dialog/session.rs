@@ -369,6 +369,9 @@ impl Observer for Session {
                 self.tick();
                 return;
             }
+            // The Dashboard queues the owner's Close too. The editor must survive
+            // until that pump decides whether to discard its draft.
+            Signal::Close if owner && self.queued.get() => return,
             Signal::Close if owner => OwnerClosed,
             Signal::Close => {
                 self.send(if self.pair().is_some_and(|p| p.dialog.held()) {

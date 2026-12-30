@@ -12,6 +12,7 @@ use car_machine::lax::Lax;
 use car_policy::settings::{self, Settings, SettingsError, os::Os};
 
 const DEFAULTS_AFTER_EDIT: &str = r#"{
+  "allow_agent_created_threads": false,
   "ask_after_sleep_minutes": "off",
   "chain_time_ceiling": "off",
   "codex_exe": null,
@@ -178,6 +179,7 @@ fn ordinary_default_read_and_first_edit() {
     assert_eq!(stamp, None);
     assert_eq!(os.take(), Vec::<String>::new());
     let typed = Settings::read(&os, &Value::Object(values));
+    assert_eq!(typed.allow_agent_created_threads(), Lax::Typed(false));
     assert_eq!(typed.observe_only(), Lax::Typed(false));
     assert_eq!(typed.notifications(), Lax::Typed(true));
     assert_eq!(typed.detection_lookback_hours(), Lax::Typed(6.0));

@@ -42,6 +42,11 @@ harness = false
 
 # The test binary doubles as its own scratch engine for the two compatibility probes.
 [[test]]
+name = "outside_waits"
+path = "tests/outside_waits.rs"
+harness = false
+
+[[test]]
 name = "desktop_locks"
 path = "tests/desktop_locks.rs"
 harness = false

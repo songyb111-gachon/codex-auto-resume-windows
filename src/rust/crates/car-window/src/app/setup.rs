@@ -71,7 +71,15 @@ impl Host {
             let work = setup.work;
             match Live::open(window, Some(&over), move |_, updates| work(updates)) {
                 Ok(Some(live)) => self.live = Some((page, key, Box::new(live))),
-                _ => tell(&mut surface.book, page, key, ResultOf::Unavailable, data),
+                failed => {
+                    match failed {
+                        Err(error) => {
+                            crate::faults::note(format_args!("the setup window: {error}"))
+                        }
+                        Ok(_) => crate::faults::note("the setup window: no screen"),
+                    }
+                    tell(&mut surface.book, page, key, ResultOf::Unavailable, data)
+                }
             }
         }
         if self.active() && self.turn(&mut surface.book, data, motion) {

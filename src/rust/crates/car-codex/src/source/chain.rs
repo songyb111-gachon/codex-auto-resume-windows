@@ -101,7 +101,7 @@ impl LocalSource {
             }
         }
         chain.push(current.clone());
-        let rows = self.with_db("state", |connection| {
+        let rows = self.with_db("state", About::DatabaseOnly, |connection| {
             let matches = vec!["instr(rollout_path,?)>0"; chain.len()].join(" OR ");
             let statement = format!(
                 "SELECT id,rollout_path FROM threads WHERE {} OR (id<>? AND ({matches}))",
@@ -305,7 +305,7 @@ impl LocalSource {
         let Some(turns_id) = turns_id.filter(|each| is_uuid(each)) else {
             return Ok(unknown);
         };
-        let rows = self.with_db("state", |connection| {
+        let rows = self.with_db("state", About::Thread(turns_id), |connection| {
             Ok(sql::query(
                 connection,
                 "SELECT id FROM threads WHERE id=? OR instr(rollout_path,?)>0",
@@ -380,7 +380,7 @@ impl LocalSource {
         if let Some(turn) = turn_id
             && chain.len() > 1
         {
-            let row = self.with_db("history", |connection| {
+            let row = self.with_db("history", About::Chain(&chain), |connection| {
                 Ok(Self::latest_row(connection, &chain, "turn_id")?.1)
             })?;
             if row
@@ -420,7 +420,7 @@ impl LocalSource {
         thread_id: &str,
         batch: &mut batch::ReadBatch<'_>,
     ) -> Result<Option<String>> {
-        let row = batch.read("state", |connection| {
+        let row = batch.read("state", About::Thread(thread_id), |connection| {
             Ok(sql::first(
                 connection,
                 "SELECT rollout_path FROM threads WHERE id=?",
@@ -444,21 +444,32 @@ impl LocalSource {
         if path.is_none() {
             return Ok(None);
         }
-        let (index, row) = self.with_db("history", |connection| {
-            Self::latest_row(
-                connection,
-                &chain,
-                "thread_id,turn_id,status,started_at,completed_at,rollout_ordinal,error_json",
-            )
-        })?;
+        let (index, row, documented) =
+            self.with_origin("history", About::Chain(&chain), |connection, documented| {
+                let (index, row) = Self::latest_row(
+                    connection,
+                    &chain,
+                    "thread_id,turn_id,status,started_at,completed_at,rollout_ordinal,error_json",
+                )?;
+                Ok((index, row, documented))
+            })?;
         match row {
             Some(row) => {
-                let placed = rollout::placed(
+                let mut placed = rollout::placed(
                     &row.dict(),
                     &Value::from(thread_id),
                     self.slot(&chain, index)?,
                 );
-                Ok(normalize(&Value::Object(placed))?)
+                let provisional = documented && !self.recorded(thread_id, &row);
+                if provisional {
+                    // Normalize the status and times independently of the list position.
+                    placed.insert("rollout_ordinal".into(), Value::from(0));
+                }
+                let mut latest = normalize(&Value::Object(placed))?;
+                if provisional && let Some(turn) = &mut latest {
+                    turn.insert("ordinal".into(), Value::Null);
+                }
+                Ok(latest)
             }
             None => Ok(None),
         }

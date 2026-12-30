@@ -38,6 +38,8 @@ ORDINARY = {
                                           "writer: lines handed to its standard input (seat setupsmall)"),
     "src/rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
                                                         "bytes (seat fixr5, v0.6.29)"),
+    "src/rust/crates/car-codex/src/documented/lag.rs": (1, "the measurement's watch of one database row: an id, a number and "
+                                                       "whether it ended, no document (NU12b)"),
     "src/rust/crates/car-codex/src/transport/output.rs": (1, "a child's standard output read to its end as bytes"),
     "src/rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),

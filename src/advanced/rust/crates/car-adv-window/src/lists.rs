@@ -59,6 +59,9 @@ pub fn add_conversation(names: &mut Vec<(String, String)>, (id, mut name): (Stri
     {
         name += &format!(" ({})", apart(&id, names));
     }
+    while names.iter().any(|p| p.1 == name) {
+        name.push('#');
+    }
     names.push((id, name))
 }
 impl State {
@@ -101,6 +104,8 @@ impl State {
                         let m = row.record().to_row();
                         if let Some(id) = text(m, "thread_id")
                             && !yes(m, "demo")
+                            && get(m, "home").is_empty()
+                            && get(m, "home_key").is_empty()
                             && m.get("thread_enabled") != Some(&Value::Bool(false))
                             && !names.iter().any(|(k, _): &(String, String)| k == id)
                         {
@@ -132,7 +137,7 @@ impl State {
         }
         Self::labelled(names)
     }
-    fn labelled(mut names: crate::work::Choices) -> crate::work::Choices {
+    pub(crate) fn labelled(mut names: crate::work::Choices) -> crate::work::Choices {
         let mut counts = std::collections::HashMap::new();
         for (_, s) in &names {
             *counts.entry(s.clone()).or_insert(0) += 1;
@@ -142,7 +147,13 @@ impl State {
             .map(|(id, s)| (counts[s] > 1).then(|| format!(" ({})", apart(id, &names))))
             .collect();
         for ((_, s), told) in names.iter_mut().zip(told) {
-            *s += &told.unwrap_or_default();
+            if let Some(suffix) = told {
+                *s += &suffix;
+                while counts.contains_key(s) {
+                    s.push('#');
+                }
+                counts.insert(s.clone(), 1);
+            }
         }
         names
     }

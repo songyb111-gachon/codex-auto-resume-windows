@@ -249,7 +249,7 @@ fn warnings_name_the_file_or_give_both_remedies_after_removal() {
     assert_eq!(
         notices(&w),
         [
-            "Codex did not answer within 5 minutes, so its plugin is still registered there and points at the removed folder. When Codex answers again, remove the plugin in Codex, or run the two commands in the log below."
+            "Codex did not answer within 5 minutes, so its plugin may still be registered there and point at the removed folder. When Codex answers again, remove the plugin in Codex, or run the two commands in the log below."
         ]
     );
 }

@@ -1,9 +1,7 @@
 //! `mcp/tools.py`: what this server offers Codex - the tools, their schemas, and the one resource.
 //!
-//! Declarations only - no behaviour. Every tool here is a name, a description a model reads to decide whether to
-//! call it, and a JSON Schema its arguments are validated against; what happens when one is called is
-//! [`super::server`]. The values are built key by key in the reference's order, so `tools/list` is the reference's
-//! bytes (`tests/golden/mcp/tools-list.json`).
+//! Declarations only, no behaviour: a name, a description a model reads to decide whether to call it, and a JSON Schema
+//! its arguments are checked against ([`super::server`] runs them), in the reference's order and bytes (tools-list.json).
 
 use car_machine::json::{Map, Str, Value};
 use car_machine::vocab_gen::domain_ids;
@@ -56,6 +54,9 @@ pub(super) fn yes(on: bool) -> Value {
 /// `QUIET_AND_TIERS[name]`: what the quiet hours, the tiers and the guards do, for a model choosing a value.
 fn quiet_and_tiers(name: &str) -> Option<String> {
     let fixed = match name {
+        "allow_agent_created_threads" => {
+            "Allow recovery of agent-created desktop conversations regardless of the turn trigger. Other eligibility and recovery checks still apply."
+        }
         "quiet_hours_start" => {
             "When quiet hours start, local time, or off (the default: none). A recovery that falls due in them waits until they end; nothing else changes."
         }
@@ -686,94 +687,5 @@ pub fn resources() -> Vec<Value> {
     ])]
 }
 
-/// `PLUGGED_KEYS`: what a plug's tool is let through as.
-const PLUGGED_KEYS: &[&str] = &["name", "title", "description", "inputSchema", "annotations"];
-
-/// `PLUGGED_NAME.fullmatch(name)`: `[a-z][a-z0-9_]{2,63}`.
-fn plugged_name(name: &str) -> bool {
-    let mut characters = name.chars();
-    let Some(first) = characters.next() else {
-        return false;
-    };
-    let rest = characters.as_str();
-    first.is_ascii_lowercase()
-        && (2..=63).contains(&rest.len())
-        && rest
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-}
-
-fn declared(tool: &Map) -> bool {
-    if !matches!(tool.get("description"), Some(Value::Str(_))) {
-        return false;
-    }
-    if !matches!(tool.get("title"), None | Some(Value::Str(_))) {
-        return false;
-    }
-    let Some(Value::Object(schema)) = tool.get("inputSchema") else {
-        return false;
-    };
-    if schema.get("type") != Some(&Value::from("object"))
-        || schema.get("additionalProperties") != Some(&Value::Bool(false))
-    {
-        return false;
-    }
-    let Some(Value::Object(properties)) = schema.get("properties") else {
-        return false;
-    };
-    if !properties
-        .values()
-        .all(|value| matches!(value, Value::Object(_)))
-    {
-        return false;
-    }
-    if let Some(required) = schema.get("required") {
-        let Value::Array(items) = required else {
-            return false;
-        };
-        if !items
-            .iter()
-            .all(|key| matches!(key,Value::Str(name) if properties.contains_key(name)))
-        {
-            return false;
-        }
-    }
-    let Some(Value::Object(notes)) = tool.get("annotations") else {
-        return false;
-    };
-    ["readOnlyHint", "destructiveHint"]
-        .iter()
-        .all(|hint| matches!(notes.get(*hint), Some(Value::Bool(_))))
-}
-
-/// `plugged_tools(declared)`: the tools a plug declared that may be offered, in its order, each once, after core's.
-pub fn plugged_tools(declared_tools: Option<&Value>) -> Vec<Value> {
-    let Some(Value::Array(declared_tools)) = declared_tools else {
-        return Vec::new();
-    };
-    let mut taken: Vec<&str> = definitions().into_iter().map(|tool| tool.name).collect();
-    let mut kept = Vec::new();
-    for tool in declared_tools {
-        let Value::Object(map) = tool else { continue };
-        let Some(Value::Str(name)) = map.get("name") else {
-            continue;
-        };
-        let Some(name) = name
-            .as_str()
-            .filter(|name| plugged_name(name) && !taken.contains(name))
-        else {
-            continue;
-        };
-        if declared(map) {
-            taken.push(name);
-            let mut out = Map::new();
-            for key in PLUGGED_KEYS {
-                if let Some(value) = map.get(*key) {
-                    out.insert(Str::from(*key), value.clone());
-                }
-            }
-            kept.push(Value::Object(out));
-        }
-    }
-    kept
-}
+mod plugged;
+pub use plugged::plugged_tools;

@@ -53,7 +53,7 @@ impl LocalSource {
                     };
                     batch.release(&["history"]);
                     if !table {
-                        return Ok((None, false, None));
+                        return Ok(Projection::File(None, false, None));
                     }
                     if offsets.len() > 1 {
                         batch.release(&["state"]);
@@ -66,10 +66,110 @@ impl LocalSource {
                 } else {
                     self.path_in(id, &mut batch)?
                 };
-                Ok((offsets.into_iter().next(), true, path))
+                Ok(Projection::File(offsets.into_iter().next(), true, path))
             })();
             drop(batch);
             Self::projection_result(outcome)
         })
     }
 }
+
+pub(super) enum Projection {
+    File(Option<Row>, bool, Option<String>),
+    Documented(Option<bool>),
+}
+
+#[path = "../documented/decisions.rs"]
+mod decisions;
+#[path = "../documented/witness.rs"]
+pub(super) mod witness;
+pub(super) use witness::Quiet;
+// A snapshot already in Look may predate the rollout observation.
+// Only a known history break can incur the cost of a fresh walk.
+pub(super) fn begin(source: &LocalSource, id: &str) -> Option<witness::Walk> {
+    let lag = crate::documented::LAG_MS;
+    #[cfg(feature = "soak-probe")]
+    let lag = source.lag_ms.or(lag);
+    lag?;
+    source.observe_rollout(id)
+}
+
+pub(super) fn documented(
+    source: &LocalSource,
+    db: &Connection,
+    id: &str,
+    walk: Option<&witness::Walk>,
+) -> Result<Projection> {
+    let lag = crate::documented::LAG_MS;
+    #[cfg(feature = "soak-probe")]
+    let lag = source.lag_ms.or(lag);
+    let Some(lag) = lag else {
+        return Ok(Projection::Documented(None));
+    };
+    Ok(Projection::Documented(
+        source.documented_fresh(db, id, lag, walk)?,
+    ))
+}
+
+impl LocalSource {
+    pub(crate) fn documented_fresh(
+        &self,
+        db: &Connection,
+        id: &str,
+        lag: u64,
+        walk: Option<&witness::Walk>,
+    ) -> Result<Option<bool>> {
+        let Some((quiet, began)) = walk.and_then(|w| w.quiet(self, id, lag)) else {
+            return Ok(None);
+        };
+        let rows = sql::query(
+            db,
+            "SELECT started_at,completed_at,status FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal",
+            &[Param::Text(id)],
+        )?;
+        for row in &rows {
+            if let Cell::Int(t) = row.at(1)
+                && *t as f64 > began
+            {
+                return Ok(None);
+            }
+        }
+        Ok(older_than(&rows, began, lag)?.map(|old| quiet && old))
+    }
+}
+
+pub(super) fn older_than(rows: &[Row], now: f64, lag: u64) -> Result<Option<bool>> {
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let mut fresh = true;
+    for (index, row) in rows.iter().enumerate() {
+        let (start, end) = (row.at(0).value(), row.at(1).value());
+        if !epoch(&start)? {
+            return Ok(None);
+        }
+        // After a crash the abandoned turn can lack an end forever.
+        // A strictly later start proves it was cut off. The newest
+        // running turn has no such witness and must hold the send.
+        if end == Value::Null
+            && row.get("status").text() == Some("inProgress")
+            && let Some(next) = rows.get(index + 1)
+        {
+            let later = next.at(0).value();
+            if epoch(&later)? && !pyval::less_or_equal(&later, &start)? {
+                continue;
+            }
+            return Ok(None);
+        }
+        if !epoch(&end)? || !pyval::less_or_equal(&start, &end)? {
+            return Ok(None);
+        }
+        // Completions have second precision. Even the last possible
+        // instant of that second must precede the lag interval.
+        fresh &= (pyval::minus(&Value::Float(now), &end)? - 1.0) * 1000.0 >= lag as f64;
+    }
+    Ok(Some(fresh))
+}
+#[cfg(test)]
+#[path = "../../tests/nu12/fresh.rs"]
+mod fresh;

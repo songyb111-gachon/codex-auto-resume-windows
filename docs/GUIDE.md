@@ -735,6 +735,7 @@ it, and `Uninstall.cmd -Purge` removes it with the rest of `config\`.
 - Recovers usage limits and clearly classified temporary failures, on separate policies. Never
   retries a failure it cannot classify.
 - Tracks the exact thread UUID. Never `--last`, never a guessed thread.
+- **Recover agent-created conversations** in Limits is off by default. In a desktop conversation an agent created, only failed turns you started in the input box normally qualify. Turn this on to include turns started by the queue or a goal, even when Codex did not record how a turn started. A continuation is queued too, so recovery can continue after a second limit. This uses your allowance. All other checks still apply. Turning it off cancels only pending recoveries that need it.
 - Waits for the real reset timestamp when one is available, instead of sleeping a fixed number of hours.
 - Verifies the desktop app is running and the thread is genuinely loaded before sending anything.
 - Never resumes the same interruption twice, including across a crash or a watcher restart.
@@ -1872,7 +1873,9 @@ redacted JSON bundle to a path you choose (ids replaced by aliases; paths, the W
 and anything shaped like an e-mail address removed); it sends nothing and refuses to overwrite an
 existing file. What it asks Codex to do, through official interfaces: queue one continuation
 message for one exact thread (`codex queue`), and withdraw that same queued message if it has
-to (the App Server's `thread/queue/delete`). Installing asks the `codex` CLI to register this
+to (the App Server's `thread/queue/delete`). Only while Codex's history or queue database cannot be read, it
+also asks the App Server for the history or the queue of a conversation whose recovery is waiting, to read and
+nothing else. Installing asks the `codex` CLI to register this
 plugin and its local marketplace, and a marketplace already registered under this product's
 name (`codex-auto-resume-windows`) is repointed at this installation. Installing also asks
 Codex to refresh marketplaces. The v0.5.7 installer refreshes every Git marketplace you have

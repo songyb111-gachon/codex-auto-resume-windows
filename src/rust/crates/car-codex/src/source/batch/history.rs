@@ -72,37 +72,44 @@ impl LocalSource {
     ) -> Option<Vec<DesktopFile>> {
         let mut files = Vec::new();
         ReadBatch::once(self)
-            .read_within(Duration::ZERO, "state", Some(state), |db| {
-                if recent {
-                    let recent = "SELECT id FROM threads ORDER BY rowid DESC LIMIT 5";
-                    for row in sql::query(db, recent, &[])? {
-                        if let Some(id) = row.get("id").text().filter(|id| is_uuid(id))
-                            && !ids.iter().any(|old| old == id)
-                        {
-                            ids.push(id.to_owned());
+            .read_within(
+                Duration::ZERO,
+                "state",
+                Some(state),
+                About::DatabaseOnly,
+                |db, _| {
+                    if recent {
+                        let recent = "SELECT id FROM threads ORDER BY rowid DESC LIMIT 5";
+                        for row in sql::query(db, recent, &[])? {
+                            if let Some(id) = row.get("id").text().filter(|id| is_uuid(id))
+                                && !ids.iter().any(|old| old == id)
+                            {
+                                ids.push(id.to_owned());
+                            }
                         }
                     }
-                }
-                let query = "SELECT rollout_path FROM threads WHERE id=? AND archived=0 \
+                    let query = "SELECT rollout_path FROM threads WHERE id=? AND archived=0 \
                          AND history_mode='paginated' AND source='vscode' LIMIT 1";
-                for id in ids {
-                    let Some(row) = sql::first(db, query, &[Param::Text(&id)])? else {
-                        continue;
-                    };
-                    let raw = row.value("rollout_path");
-                    let Some(path) = rollout::confined(self.os(), &self.home, &id, &raw)? else {
-                        continue;
-                    };
-                    let path = Path::new(&path);
-                    if let Some(key) = regular_identity(path)
-                        && let Ok(meta) = path.metadata()
-                        && regular_identity(path) == Some(key)
-                    {
-                        files.push((id, key, meta));
+                    for id in ids {
+                        let Some(row) = sql::first(db, query, &[Param::Text(&id)])? else {
+                            continue;
+                        };
+                        let raw = row.value("rollout_path");
+                        let Some(path) = rollout::confined(self.os(), &self.home, &id, &raw)?
+                        else {
+                            continue;
+                        };
+                        let path = Path::new(&path);
+                        if let Some(key) = regular_identity(path)
+                            && let Ok(meta) = path.metadata()
+                            && regular_identity(path) == Some(key)
+                        {
+                            files.push((id, key, meta));
+                        }
                     }
-                }
-                Ok(())
-            })
+                    Ok(())
+                },
+            )
             .ok()?;
         Some(files)
     }

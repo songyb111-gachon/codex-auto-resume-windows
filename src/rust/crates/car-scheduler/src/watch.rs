@@ -157,6 +157,9 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
         .records_with(WATCHED_STATES)
         .map_err(|fault| fault.class())?
     {
+        if host.ordinary_only(record.to_row()) {
+            continue;
+        }
         let owns_queue_row = !matches!(record.field("queue_id"), Value::Null);
         let queued = match record.state() {
             Lax::Typed(state) => state.may_be_queued(owns_queue_row),
@@ -185,10 +188,16 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
 /// that is unresolved is looked at when due. The pass has a time budget, and starts one record further on each time, so
 /// one slow delete cannot keep the others waiting pass after pass.
 pub fn watch<H: Host>(host: &mut H) -> Py<()> {
+    pass(host, false).map_err(|f| f.class())
+}
+
+/// Another record may still require second-by-second checks in the same home.
+pub fn pass<H: Host>(host: &mut H, between: bool) -> Result<(), Fault> {
     let now = host.clock();
-    let mut rows = host
-        .records_with(WATCHED_STATES)
-        .map_err(|fault| fault.class())?;
+    let mut rows = host.records_with(WATCHED_STATES)?;
+    host.retain_outages(&rows);
+    host.watch_source()
+        .recorded_turns(&mut rows.iter().map(|r| r.to_row()));
     host.retain_watch_failures(&rows);
     if !rows.is_empty() {
         let offset = host.watch_offset();
@@ -205,20 +214,19 @@ pub fn watch<H: Host>(host: &mut H) -> Py<()> {
             break;
         }
         let row = record.to_row();
+        if between && host.ordinary_only(row) {
+            continue;
+        }
         if record.state().typed() == Some(&RecordState::SubmissionUnknown)
             && matches!(get(row, "queue_id"), Value::Null)
-            && (!stops::following(host, row, now).map_err(|fault| fault.class())?
+            && (!stops::following(host, row, now)?
                 || (or_zero(get(row, "next_retry_at")) > now
-                    && stops::requested(host, row)
-                        .map_err(|fault| fault.class())?
-                        .is_none()))
+                    && stops::requested(host, row)?.is_none()))
         {
             continue;
         }
-        if host.for_open_rests(row)?
-            && stops::requested(host, row)
-                .map_err(|f| f.class())?
-                .is_none()
+        if host.for_open_rests(row).map_err(Fault::from_class)?
+            && stops::requested(host, row)?.is_none()
         {
             continue;
         }
@@ -264,6 +272,7 @@ pub fn watch<H: Host>(host: &mut H) -> Py<()> {
             }
             Ok(())
         });
+        host.evidence(row, looked.is_err());
         host.reconciliation(row, looked.is_err(), read_history);
     }
     Ok(())
@@ -429,9 +438,12 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
         return take(&reason);
     }
     // v0.6.16-beta.3: a turn a wrap-up of this product's started is not someone else's (persons_turns).
-    let later = host
-        .watch_source()
-        .later_turns(&thread, get(row, "ordinal"), &marker)?;
+    let later = host.watch_source().later_turns(
+        &thread,
+        get(row, "ordinal"),
+        text_of(row, "turn_id"),
+        &marker,
+    )?;
     let turns = host.persons_turns(&thread, later);
     let undetermined = turns
         .iter()
@@ -549,7 +561,12 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
     if has_value(RELEASABLE_WITHDRAWALS, &reason) {
         let later = !host
             .watch_source()
-            .later_turns(&thread, get(row, "ordinal"), &marker)?
+            .later_turns(
+                &thread,
+                get(row, "ordinal"),
+                text_of(row, "turn_id"),
+                &marker,
+            )?
             .is_empty();
         let target = host.waiting_state(row)?;
         let proofs = Withdrawn {

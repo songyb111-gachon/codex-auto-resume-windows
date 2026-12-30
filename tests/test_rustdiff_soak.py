@@ -514,7 +514,7 @@ class CheckTests(unittest.TestCase):
 
     class Codex:
         def __init__(self, sends=()):
-            self.sends = list(sends)
+            self.sends, self.exhausted = list(sends), []
 
         def sends_for(self, thread):
             return [entry for entry in self.sends if entry[1] == thread]
@@ -579,6 +579,43 @@ class CheckTests(unittest.TestCase):
             with self.subTest(closed=closed):
                 self.assertIn("no answer", judged(closed, late), "closed before it could be sent, or after its deadline")
         self.assertIsNone(judged([], late, "app_cycle"), "the app cycle's own recovery always waits for the app")
+
+    def test_a_recovery_put_back_by_a_limit_used_up_again_has_its_time_from_then(self):
+        def judged(steps, exhausted, closed=(), kind="usage_limit", sends=()):
+            """The event after each (when, state, next look) the watcher's record says."""
+            run, event = self.soak(sends), self.event(kind)
+            run.monotonic, run.codex.exhausted, run.closed = (lambda wall: wall), list(exhausted), [list(each) for each in closed]
+            for now, state, due in steps:
+                run.check(event, now, {"t1": {"state": state, "next_retry_at": due}})
+            return event
+        self.assertEqual(soak.DUE_ANSWER_SECONDS, 228.0)
+        # Run 52688792609, seconds from the event: due at 72, put back to 150 by a limit used up from 78 s and to 248 by one
+        # from 175 s, its turn over at 299 and seen settled at 300.5.
+        used_up = [(0.0, 13.0), (78.0, 91.0), (105.2, 118.2), (175.0, 188.0)]
+        steps = [(80.0, "waiting_for_usage", 150.0), (176.0, "waiting_for_usage", 248.0), (299.0, "turn_completed", None),
+                 (300.5, "turn_completed", None)]
+        put_back = judged(steps, used_up)
+        self.assertFalse(put_back.done)
+        self.assertEqual(put_back.detail["put_back_s"], 248.0)
+        self.assertFalse(judged(steps + [(475.0, "turn_completed", None)], used_up).done)
+        self.assertIn("no answer", judged(steps + [(477.0, "turn_completed", None)], used_up).failed, "228 s from then, no more")
+        # The app closed at its new time gives it the app cycle's wait beside that.
+        closed = [(245.0, 353.0)]
+        self.assertFalse(judged(steps + [(625.0, "waiting_for_app", 660.0)], used_up, closed).done)
+        self.assertIn("no answer", judged(steps + [(627.0, "waiting_for_app", 660.0)], used_up, closed).failed)
+        # A failure of the network is put back the same way.
+        self.assertFalse(judged([(40.0, "waiting_for_usage", 108.0), (310.0, "queued", None)], [(35.0, 48.0)], kind="transient").done)
+
+    def test_a_wait_that_no_used_up_limit_explains_gives_no_more_time(self):
+        for why, exhausted, state, due in (("no limit was used up again", [(0.0, 13.0)], "waiting_for_usage", 150.0),
+                                           ("later than its reset and grace", [(78.0, 91.0)], "waiting_for_usage", 200.0),
+                                           ("it waits for something else", [(78.0, 91.0)], "retry_wait", 150.0)):
+            with self.subTest(why):
+                run, event = self.soak(), self.event("usage_limit")
+                run.monotonic, run.codex.exhausted = (lambda wall: wall), exhausted
+                run.check(event, 80.0, {"t1": {"state": state, "next_retry_at": due}})
+                run.check(event, soak.ANSWER_SECONDS + 1, {"t1": {"state": state, "next_retry_at": due}})
+                self.assertIn("no answer", event.failed)
 
     def test_two_sends_for_one_failure_fail_and_so_does_an_ended_record(self):
         twice = self.event("usage_limit")

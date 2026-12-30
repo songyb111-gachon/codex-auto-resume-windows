@@ -70,6 +70,7 @@ pub fn create() -> Box<dyn Page> {
 struct Pending {
     locale: String,
     list: Table,
+    order: actions::order::Order,
     actions: Actions,
     revision: Option<u64>,
     tick: bool,
@@ -313,6 +314,10 @@ impl Pending {
             self.dirty = true
         }
         match hit {
+            Some(Hit::Heading(i)) => {
+                self.order.click(i);
+                self.revision = None;
+            }
             Some(Hit::Toggle(k)) => {
                 let row = self.list.row(&k).map(|r| r.record().to_row());
                 self.actions.start(
@@ -519,7 +524,8 @@ impl Page for Pending {
                 d.unreadable()
             });
             self.list.rows = rows.unwrap_or_default();
-            self.list.write(v, &empty, None, false);
+            let sort = self.order.pending(&mut self.list.rows, v.locale);
+            self.list.write(v, &empty, sort, false);
             if self.popup.borrow().target.is_some()
                 && v.tree.get::<List>(id).unwrap().menu_target().is_none()
             {

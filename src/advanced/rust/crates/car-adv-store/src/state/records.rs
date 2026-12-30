@@ -382,6 +382,23 @@ impl AdvancedState {
         })
     }
 
+    /// Core proved that the second send claimed at `claimed` never left: the one time it stood for is unspent.
+    pub fn return_resend(&self, interruption_id: &Value, claimed: &Value) -> Result<bool> {
+        py::key(interruption_id, "interruption id")?;
+        self.transaction(false, |connection| match connection {
+            None => Ok(false),
+            Some(connection) => Ok(sql::exec(
+                connection,
+                "DELETE FROM overrides WHERE interruption_id=? AND kind=? AND created_at=? AND used_at IS NULL",
+                &[
+                    interruption_id.clone(),
+                    string(OverrideKind::ResendOnce.as_str()),
+                    claimed.clone(),
+                ],
+            )? == 1),
+        })
+    }
+
     /// `open_overrides(kind, capability=None)`: every unused override of `kind`, oldest first.
     pub fn open_overrides(&self, kind: &Value, capability: &Value) -> Result<Vec<Row>> {
         let kind = py::closed(kind, OverrideKind::ALL, "override kind")?;

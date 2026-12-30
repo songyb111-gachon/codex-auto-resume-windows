@@ -18,7 +18,7 @@ class StartSourceTests(unittest.TestCase):
         self.assertIn("start::hand_over(args, request, false)", opening)
         self.assertRegex(begin, r"match route\(\s*exe,\s*args,\s*&request,\s*start::ask_peer,\s*start::host,")
         self.assertLess(begin.index("Err(code) => return code", begin.index("match route(")),
-                        begin.index("match open(root, request, plug"))
+                        begin.index("open(root, request, plug"))
         start = (CRATES / "car-window/src/start.rs").read_text(encoding="utf-8")
         self.assertRegex(start, r"peer::to_an_open_one\(\s*&exe.to_string_lossy\(\),\s*ask.page.as_deref\(\),")
 

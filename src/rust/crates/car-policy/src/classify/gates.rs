@@ -141,6 +141,9 @@ pub fn own_budget_only(record: &Row, administrators: Option<f64>) -> bool {
     administrators.is_none_or(|limit| or_zero(get(record, "recovery_attempts")) < limit)
 }
 
+/// P14's word for a second send that core claimed and proved never left.
+pub const RESEND_RETURNED: &str = "resend_returned";
+
 /// `was_resent(record)`.
 pub fn was_resent(record: &Row) -> bool {
     decode_gates(get(record, "gate_eval")).or_unknown("submission_safe") == gate(PASS, RESEND)

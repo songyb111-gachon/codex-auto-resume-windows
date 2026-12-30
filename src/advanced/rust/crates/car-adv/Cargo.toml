@@ -85,6 +85,7 @@ harness = false
 [[test]]
 name = "repeat_engine"
 path = "tests/repeat_engine.rs"
+harness = false
 test = false
 
 # The simulated days (v0.6.28's fast check): minutes long and judged optimized, so a plain `cargo test` leaves them to

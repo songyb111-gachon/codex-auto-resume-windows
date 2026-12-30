@@ -2,6 +2,7 @@
   "about": "v0.6.26's own test files that differ from the tag on the Rust branch, each by a maintainer decision (DECISIONS.md 'Gate check 2 and the tag's edited tests', maintainer 2026-11-29; plans/v0627-rust/TEST-EDITS.md). tests/test_tag_amendments.py holds every tag file under tests/ and advanced/tests/ (tests/rustdiff excluded) to this list. sha256 is of the file with CRLF read as LF: a later edit fails until the entry is updated on purpose.",
   "tag": "v0.6.26",
   "decisions": {
+    "agentthreads": "PR #87 (maintainer 2026-12-29): the Dashboard names and explains the optional recovery of agent-created conversations.",
     "setup-final": "Frozen tests a needed change touches may be amended (maintainer 2026-12-25): they follow the size-limited download of the compatibility data, and an installation whose version cannot be read is replaced only with consent (-Force). J10 retains every wire field and case and clarifies the safety checks and the saved message.",
     "csharp1228": "Retire managed windows while retaining each observable contract on the Rust windows or shipped artifacts (maintainer 2026-12-25).",
     "D8": "the Python picker is retired in the Rust edition (DECISIONS.md D8, P7 Q1 (a))",
@@ -48,6 +49,7 @@
     "resetname": "maintainer 2026-12-20, \"공식 명칭대로 해줘\" (seat resetname): Codex's saved usage-limit reset is called by OpenAI's official name - a banked reset (Korean 사용 한도 초기화, each language the Codex app's own word), never a credit - in every catalog, the C# fallbacks and the documents; wording only: ids, keys and behaviour unchanged; a tag test or golden that holds the old words holds the new ones, every assertion kept",
     "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay",
     "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept",
+    "unsaved0630": "v0.6.30 (the maintainer 2026-12-29: \"맞아 저장 안 한 설정이 있었어\", and \"추천대로 넣어줘\" to the question before the Dashboard closes): an update held back by something unsaved names its page, the Dashboard asks before it closes over unsaved changes, and the uninstaller says what may be left, not what it cannot know",
     "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit",
     "nosizelimit": "maintainer 2026-12-26, \"크기 제한 풀자\": the release archives have no size limit; each release run says what they weigh (scripts/build/rust_release.py --weigh), and docs/STANDARDS.md I15 says so",
     "rustwindows": "maintainer 2026-12-25, \"v0.6.26에서 고정한 테스트들 수정 필요한건 해도돼\" (seat REL, v0.6.29): the releases build and carry the Rust windows, watcher host and setup programs in place of the C# ones; a tag test that asked the C# build step (make_gui.ps1, csc) asks the same of the Rust one (cargo, scripts/build/rust_release.py standard_build), every check kept or made stricter, and what reads the C# sources themselves stays while they stand",
@@ -372,10 +374,11 @@
       "commits": [
         "c4491df8c",
         "14687a4ca",
-        "6222efb0e"
+        "6222efb0e",
+        "69a260277"
       ],
-      "sha256": "5426fe1fac54599e80a3e34cee04e55968585fe287c9fde4971d37233943ddac",
-      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; on the Rust core the dashboard-part check (Store.history patched) and StartWatcherTests' bridge check (subprocess.Popen patched, the start refused by the launch guard) are skipped (W-d)",
+      "sha256": "09b858326a9c734cc2963c21afd97d33b0c88a6855b22cc14d6053f52a522d96",
+      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; on the Rust core the described settings are the reference's beside those rustdiff/rust_settings.py names, each at its place, and the dashboard-part check (Store.history patched) and StartWatcherTests' bridge check (subprocess.Popen patched, the start refused by the launch guard) are skipped (W-d)",
       "twin": "rust/crates/car-control/tests/twin_control_dashboard.rs (a refused finished record fails history and week; the Overview still answers with status and pending, history_error generic, no path) and rust/crates/car-control/tests/twin_bridge_start_watcher.rs (the bridge's start-watcher answers ok, started true, one start of the installation's own watcher recorded by a host that makes none)"
     },
     "tests/test_convergence.py": {
@@ -521,10 +524,11 @@
       "commits": [
         "23aacba3b",
         "d0da80e95",
-        "6fdd5812e"
+        "6fdd5812e",
+        "e5782a806"
       ],
-      "sha256": "4259cfd9ee740cd8ffc90ad4821fe70fb35298f6e6eb70ba2bf21a8b44bc3d7f",
-      "keeps": "csharp1228: Run the full selection, busy, list failure, repair and reset cases on the native window and check its current started-turn count and dispatch rules.",
+      "sha256": "076aa5cdf3e3155d5d05bd3902f90c78b7a7dc68991c9111a7154c30f8ec732a",
+      "keeps": "csharp1228: Run the full selection, busy, list failure, repair and reset cases on the native window and check its current started-turn count and dispatch rules. Only exit 0 is called a done repair; exit 2 with a state line says that the check at the end did not pass.",
       "also": [
         "maintainerword"
       ]
@@ -743,10 +747,11 @@
         "d0da80e95",
         "300d4ca36",
         "ba00d3f32",
-        "97c4a90e2"
+        "97c4a90e2",
+        "e5782a806"
       ],
-      "sha256": "a25da75d7411166f551603cbc5e92dcfa28144370860cf6421e78db616f053f1",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there.",
+      "sha256": "139e630d190c71644a4f0b53fc586618941f965ad066a1532878e21e3c26ce0f",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page).",
       "also": [
         "maintainerword"
       ],
@@ -777,10 +782,11 @@
         "52d3ab696",
         "2acbb7cd1",
         "ba00d3f32",
-        "a017df7ef"
+        "a017df7ef",
+        "5742b1d18"
       ],
-      "sha256": "051e6e30d27764c28079051919fd81170a2c318204d64f606faa9ee4fe08b0d5",
-      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact v0.6.29-beta.2, v0.6.29-beta.3 and v0.6.29-beta.4 join the shipped tags too. csharp1228: Privacy rules cover native sources, pin exact scene URLs and keep the CI probe outside shipped code. Check the exact two CI URLs and single networking import separately from the payload.",
+      "sha256": "a4c2aa4d5220044905cd0060c1a4e90aaa2ab140c410e2434a9d4711de8b7b09",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact v0.6.29-beta.2, v0.6.29-beta.3, v0.6.29-beta.4, v0.6.29 and v0.6.30-beta join the shipped tags too. csharp1228: Privacy rules cover native sources, pin exact scene URLs and keep the CI probe outside shipped code. Check the exact two CI URLs and single networking import separately from the payload.",
       "moved": "Checks the same runtime and shipped inputs for networking, listeners, and external hosts. Keeps the same source inventory and prevents the standard roots from granting an exception to the advanced package. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_remote_debug_off.py": {
@@ -1192,10 +1198,18 @@
         "ef23a5a16",
         "0bf1d54ed",
         "6fdd5812e",
-        "b11752c54"
+        "b11752c54",
+        "65c2b0e5f",
+        "11d147696",
+        "609bc540e",
+        "c77f7c097",
+        "b6bddf4e5",
+        "e48c23650",
+        "78259e3dc",
+        "24e1a04f9"
       ],
-      "sha256": "6cb3b28627f05f6dd9cc952cc49bc7e951e49470bc949061fc5339c9f0853747",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged; and, under decision 'words0629' (6fdd5812e): twenty-four sentences are the catalog's new ones, their keys and places unchanged"
+      "sha256": "ce88716f15c6cc028e34164232c5d325c955c66eefe248b57ec4edd0db228700",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged; and, under decision 'words0629' (6fdd5812e): twenty-four sentences are the catalog's new ones, their keys and places unchanged; and, under decision 'unsaved0630': installer.done.unsaved, dashboard.close.unsaved, dashboard.close.keep and dashboard.close.discard in their catalog places are added, and installer.done.plugin_left says that the plugin may still be registered, its key and place unchanged; every other string is as before; under decision 'agentthreads', the field and its help are added in catalog order, leaving every other string unchanged"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
@@ -2866,10 +2880,11 @@
         "maintainerword"
       ],
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "609bc540e"
       ],
-      "sha256": "a4eb67afd36dce57c72fe1292f9e2662bd5bc7fa39d2b51238a9e25798d60c97",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Check native English catalog fallback, tray literals and advanced page keys while preserving all language, panel and Python assertions.",
+      "sha256": "a9ec3d06c69e18b3efa29f442bc9d8b8b19949df07ed843844b1bccb74a44619",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Check native English catalog fallback, tray literals and advanced page keys while preserving all language, panel and Python assertions. unsaved0630: the parity test also requires the three words of the question before closing in English, and with it in every catalog; every assertion of the tag stands.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_launcher_supervisor.py": {
@@ -3683,9 +3698,10 @@
       "class": "W-i",
       "decision": "csharp1228",
       "commits": [
-        "6587077ac"
+        "6587077ac",
+        "69a260277"
       ],
-      "sha256": "0f36ffbb9659c3b478100341bc70705e7ed553a4bca6f75a6a1f7d67297cf908",
+      "sha256": "6e74b20c34d0361a6f8bb792273b0076e6847f2b431ccf3295efde2d7ffe09c9",
       "keeps": "csharp1228: Exercise the complete request matrix in car-window start tests and retain native sender, recipient and ordering checks alongside the private-desktop peer tests."
     },
     "tests/test_host_app.py": {
@@ -3889,9 +3905,10 @@
       "class": "W-i",
       "decision": "csharp1228",
       "commits": [
-        "2acbb7cd1"
+        "2acbb7cd1",
+        "69a260277"
       ],
-      "sha256": "d6d65fc0519348816c95d04e445f3de9f7e79f2654aa4056da493a232f3dced8",
+      "sha256": "ffde8d6bf9ee47652731d344d711b40de50a3b94b6d531f46d017f0bd1db0971",
       "keeps": "csharp1228: Follow native first-show filtering, deferred activation and shared handover constants, with all page acceptances and refusals exercised in car-window reopen tests."
     },
     "tests/test_edition_audit.py": {

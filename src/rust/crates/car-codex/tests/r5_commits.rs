@@ -14,6 +14,10 @@ const HISTORY: &str = "thread_history_1.sqlite";
 const MODES: [&str; 6] = ["DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF", "WAL"];
 const MANY: usize = 24;
 
+// Keep the lock measurements out of the other fixtures' sustained disk traffic.
+// Readers and writers within each fixture still run concurrently.
+static DISK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// How long each mode is tried; `CAR_R5_SECONDS` for longer by hand.
 fn seconds() -> Duration {
     let asked = std::env::var("CAR_R5_SECONDS").ok();
@@ -150,6 +154,7 @@ fn placed(n: usize, seen: bool, from: usize, low: usize, high: usize) -> Option<
 
 #[test]
 fn a_writer_beside_the_batches_never_gives_a_stale_or_torn_answer() {
+    let _disk = DISK.read().unwrap_or_else(|err| err.into_inner());
     for mode in MODES {
         for name in [STATE, HISTORY] {
             let (home, reader, ids, size) = world(&format!("beside-{mode}-{name}"));
@@ -227,6 +232,7 @@ fn a_writer_beside_the_batches_never_gives_a_stale_or_torn_answer() {
 /// The same, step by step: a commit between two observations is seen by the next one, whoever left a journal behind.
 #[test]
 fn a_commit_between_two_observations_is_seen_in_every_mode() {
+    let _disk = DISK.read().unwrap_or_else(|err| err.into_inner());
     for mode in MODES {
         for spill in [false, true] {
             let (home, reader, ids, size) = world(&format!("between-{mode}-{spill}"));
@@ -253,6 +259,7 @@ fn a_commit_between_two_observations_is_seen_in_every_mode() {
 /// How often a writer that does not wait is refused the lock it reserves, beside the reads, in each mode.
 #[test]
 fn no_mode_has_a_writer_refused_its_reservation() {
+    let _disk = DISK.read().unwrap_or_else(|err| err.into_inner());
     for mode in MODES {
         let (home, reader, ids, size) = world(&format!("refused-{mode}"));
         let stop = Arc::new(AtomicBool::new(false));
@@ -313,10 +320,67 @@ fn no_mode_has_a_writer_refused_its_reservation() {
     }
 }
 
+// Time the contested read, from resolving the locked database to the first
+// rollout path after it. A projection can visit a rollout before opening
+// history, and a listing has another 23 conversations to finish afterwards.
+#[derive(Default)]
+struct ReadClock(std::sync::Mutex<Observation>);
+
+#[derive(Default)]
+struct Observation {
+    database: &'static str,
+    ready: Option<std::sync::mpsc::SyncSender<Instant>>,
+    start: Option<Instant>,
+    waited: Option<Duration>,
+    last_state: Option<Instant>,
+}
+
+impl car_policy::settings::os::Os for ReadClock {
+    fn is_symlink(&self, path: &Path) -> bool {
+        PolicyOs.is_symlink(path)
+    }
+    fn is_junction(&self, path: &Path) -> bool {
+        PolicyOs.is_junction(path)
+    }
+    fn normcase(&self, text: &[u16]) -> Vec<u16> {
+        PolicyOs.normcase(text)
+    }
+    fn abspath(&self, text: &[u16]) -> Vec<u16> {
+        PolicyOs.abspath(text)
+    }
+    fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str> {
+        let path = String::from_utf16_lossy(text);
+        let mut clock = self.0.lock().unwrap();
+        if let Some(start) = clock.start
+            && path.ends_with(".jsonl")
+        {
+            clock.waited.get_or_insert_with(|| start.elapsed());
+        }
+        let answer = PolicyOs.resolve(text);
+        if path.ends_with(STATE) {
+            clock.last_state = Some(Instant::now());
+        }
+        if path.ends_with(clock.database)
+            && let Some(ready) = clock.ready.take()
+        {
+            let start = Instant::now();
+            clock.start = Some(start);
+            ready.send(start).unwrap();
+        }
+        answer
+    }
+    fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        PolicyOs.replace(from, to)
+    }
+}
+
 /// Locked for a second, then free: the batch, the listing and the single read all wait and answer.
 #[test]
 fn a_database_locked_for_a_second_is_answered_after_it() {
-    let (home, reader, ids, _) = world("second");
+    let _disk = DISK.write().unwrap_or_else(|err| err.into_inner());
+    let (home, _, ids, _) = world("second");
+    let clock = Arc::new(ReadClock::default());
+    let reader = LocalSource::new(clock.clone(), home.0.to_str().unwrap(), None).unwrap();
     for name in [STATE, HISTORY] {
         for read in ["single", "batch", "middle", "listing"] {
             let mut batch = reader.projections(&ids);
@@ -326,9 +390,18 @@ fn a_database_locked_for_a_second_is_answered_after_it() {
             let db = writer(&home.0.join(name), "DELETE");
             db.execute_batch("BEGIN EXCLUSIVE; UPDATE filler SET x=randomblob(3000)")
                 .unwrap();
+            let (ready, started) = std::sync::mpsc::sync_channel(1);
+            *clock.0.lock().unwrap() = Observation {
+                database: name,
+                ready: Some(ready),
+                ..Default::default()
+            };
             let freed = std::thread::spawn(move || {
+                let start: Instant = started.recv_timeout(Duration::from_secs(30)).unwrap();
                 std::thread::sleep(Duration::from_secs(1));
+                let oversleep = start.elapsed().saturating_sub(Duration::from_secs(1));
                 db.execute_batch("COMMIT").unwrap();
+                oversleep
             });
             let begin = Instant::now();
             match read {
@@ -340,10 +413,16 @@ fn a_database_locked_for_a_second_is_answered_after_it() {
                     Some((0..MANY).map(|n| bit(n, 0)).collect())
                 ),
             }
-            let waited = begin.elapsed();
-            eprintln!("{name} {read}: answered after {waited:?}");
+            let elapsed = begin.elapsed();
+            let waited = clock
+                .0
+                .lock()
+                .unwrap()
+                .waited
+                .expect("rollout after database read");
+            let waited = waited.saturating_sub(freed.join().unwrap());
+            eprintln!("{name} {read}: database {waited:?}, whole answer {elapsed:?}");
             assert!(waited < Duration::from_millis(2900), "{name} {read}");
-            freed.join().unwrap();
             let rest = batch.map(fresh).collect::<Vec<_>>();
             assert_eq!(
                 rest,
@@ -358,20 +437,30 @@ fn a_database_locked_for_a_second_is_answered_after_it() {
 /// No history file yet, and the state database that says whether one is due locked: a batch waits as long as single reads.
 #[test]
 fn a_history_not_made_yet_is_not_waited_for_twice() {
-    let (home, reader, ids, _) = world("unmade");
+    let _disk = DISK.write().unwrap_or_else(|err| err.into_inner());
+    let (home, _, ids, _) = world("unmade");
+    let clock = Arc::new(ReadClock::default());
+    let reader = LocalSource::new(clock.clone(), home.0.to_str().unwrap(), None).unwrap();
     std::fs::remove_file(home.0.join(HISTORY)).unwrap();
     let db = writer(&home.0.join(STATE), "DELETE");
     db.execute_batch("BEGIN EXCLUSIVE").unwrap();
     let begin = Instant::now();
     let single = reader.projection(&ids[0]);
     let alone = begin.elapsed();
+    let single_open = clock.0.lock().unwrap().last_state.take().unwrap();
     let begin = Instant::now();
     let batch = reader.projections(&ids[..1]).next().unwrap();
     let together = begin.elapsed();
-    eprintln!("single {alone:?}, batch {together:?}");
+    // The final state open is the same blocking single read on both paths.
+    // Measure all extra work up to that open, including any wait in prefetch.
+    // Two independently scheduled SQLite busy timeouts need not take equal time.
+    let fallback = clock.0.lock().unwrap().last_state.unwrap();
+    let extra = fallback.duration_since(begin);
+    eprintln!("single {alone:?}, batch {together:?}, fallback after {extra:?}");
     assert_eq!(single, batch);
+    assert!(fallback > single_open);
     assert!(
-        together < alone + Duration::from_millis(1500),
-        "single {alone:?}, batch {together:?}"
+        extra < Duration::from_millis(1500),
+        "fallback after {extra:?}"
     );
 }

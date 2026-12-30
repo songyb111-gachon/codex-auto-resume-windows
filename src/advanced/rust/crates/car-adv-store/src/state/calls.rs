@@ -1,9 +1,4 @@
-//! The reference's call surface by method name: `AdvancedState`'s methods and its capabilities' views (`Scoped`,
-//! the handles), each called with positional and keyword arguments as Python binds them, and its answer as the
-//! differential harness writes the reference's (`tests/rustdiff/advstore.py`'s runner): tuples and sets as lists, a
-//! dict whose keys are not all words as `{"__pairs__": [[key, value], ...]}`.
-//!
-//! A method a test or a later seat's shim names is answered by [`call`]; a capability's view by [`scoped_call`].
+//! Bind positional and keyword arguments for state calls and scoped calls.
 
 use car_machine::json::{Map, Str, Value};
 
@@ -753,6 +748,7 @@ fn when(c: Call<'_>) -> super::prompts::When {
         request: c.opt(None, "request_id"),
         revision: c.opt(None, "revision"),
         pictures: c.opt(None, "pictures"),
+        home: c.opt(None, "saved_home"),
     }
 }
 

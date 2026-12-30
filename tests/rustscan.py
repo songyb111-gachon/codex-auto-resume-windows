@@ -34,18 +34,31 @@ def modules(folder: Path) -> set[Path]:
                if p.is_file()]
     seen = set()
     declaration = re.compile(r'(?m)^(?:[ \t]*#\[path\s*=\s*"([^"]+)"\]\s*)?'
-                             r'[ \t]*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;')
+                             r'([ \t]*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;')
+    inline = re.compile(r'(?m)^([ \t]*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*\{')
+
+    def around(text, at, indent):
+        """The inline modules a declaration at this indent stands in, outermost first: each is a folder of its file."""
+        names = []
+        for block in reversed(list(inline.finditer(text, 0, at))):
+            if len(block[1]) < indent:
+                indent = len(block[1])
+                names.insert(0, block[2])
+        return names
+
     while pending:
         path, base = pending.pop()
         if path in seen:
             continue
         seen.add(path)
-        for named, name in declaration.findall(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for found in declaration.finditer(text):
+            named, indent, name = found.groups()
             if named:
                 child = (path.parent / named).resolve()
                 pending.append((child, child.parent))
             else:
-                folder = base / name
+                folder = base.joinpath(*around(text, found.start(2), len(indent)), name)
                 flat = folder.with_suffix(".rs")
                 pending.append((flat if flat.is_file() else folder / "mod.rs", folder))
     return seen

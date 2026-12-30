@@ -184,3 +184,6 @@ fn after_a_claim_a_pause_that_commits_first_still_refuses_the_start() {
     );
     assert_eq!(began(&log), 0, "nothing began: {log:?}");
 }
+
+#[path = "fix72_anchor/permission.rs"]
+mod permission;

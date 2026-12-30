@@ -26,6 +26,25 @@ fn a_refused_resend_keeps_the_first_uncertain_submission_and_its_window() {
             )
             .unwrap()
     };
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let start = std::time::Instant::now();
+    let mut busy = false;
+    store.try_at_stop(|| {
+        busy = store
+            .refund_launch(
+                &prior,
+                &Value::Float(NOW + 999.),
+                "submission_unknown",
+                "released_before_send",
+                NOW + 1000.,
+                NOW + 1010.,
+            )
+            .unwrap_err()
+            .message()
+            == "State transaction failed";
+    });
+    assert!(busy && start.elapsed() < std::time::Duration::from_secs(1));
+    db.execute_batch("ROLLBACK").unwrap();
     assert!(undo());
     assert!(!undo());
     let row = store.get(&key(0)).unwrap().unwrap();

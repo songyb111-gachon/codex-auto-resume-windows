@@ -89,7 +89,7 @@ changed).
 **A14** These are never retried: anything unclassified, user cancellation, permission, approval, content policy, invalid request, context length, 401/403, badRequest, sandboxError, and responseTooManyFailedAttempts without a 429.  
 *tested*: `test_recovery.py`, `test_failures.py`, `test_settings.py`, `test_plug_points.py`
 
-**A15** Only desktop-app user conversations are detected. Codex's `thread_source` label is not required: a desktop conversation with no label, or with ChatGPT's handoff label, is the person's own. Subagent, archived and non-desktop threads are never detected. A thread an agent made is detected only when the person started its failed turn from the input box, which makes it theirs (clarified on 2026-10-15; amended by the maintainer on 2026-10-28, issue #54).  
+**A15** Only desktop-app user conversations are detected. Codex's `thread_source` label is not required: a desktop conversation with no label, or with ChatGPT's handoff label, is the person's own. Subagent, archived and non-desktop threads are never detected. A thread an agent made is detected only when the person started its failed turn from the input box, which makes it theirs, or when the person has switched on the setting that takes up such threads whatever started the turn; that setting is off by default, and every other check still applies (clarified on 2026-10-15; amended by the maintainer on 2026-10-28, issue #54, and on 2026-12-29, pull request #87).  
 *tested*: `test_engine.py`, `test_source.py`
 <!-- A15 clarified, not changed, at the maintainer's word on 2026-10-15, after issue #27 (2026-10-13): the label is Codex's analytics classification, not a mark of whose a conversation is. -->
 
@@ -152,7 +152,7 @@ changed).
 **B3** Codex's state changes only through official interfaces: codex queue, thread/queue/delete, and the codex plugin CLI at install and uninstall.  
 *code*
 
-**B4** The App Server is a separate, short-lived stdio helper. The product sends it only initialize (plus initialized), account/rateLimits/read and thread/queue/delete. Requests from the server are refused. A wrong codexHome is refused.  
+**B4** The App Server is a separate, short-lived stdio helper. The product sends it only initialize (plus initialized), account/rateLimits/read and thread/queue/delete, and, only while a Codex history or queue database or a column it requires cannot be read (B5), thread/turns/list, thread/items/list and thread/queue/list, each for one conversation named by its id. While those reads are used, one helper is kept open, and it is closed after a minute with none. Requests from the server are refused. A wrong codexHome is refused (amended by the maintainer on 2026-12-29).  
 *tested*: `test_windows.py`
 
 **B5** Only the newest database generation is read, and only if every column it reads exists. Paths stay inside the Codex home.  
@@ -161,7 +161,7 @@ changed).
 **B6** Rollout files are read only under <home>\sessions. The product reads the first line (at most 256 KiB: id and origin). For a usage limit or a newly encountered error code, the reader can look back 8 MiB in memory before the end of that turn. For an unfamiliar code only, if the history lacks the end-offset column, it first looks for the turn end in the last 32 MiB. It keeps the reset time, limit id and the numeric usage evidence needed by C9. Only when a person presses *Rescan*, and only for a waiting recovery whose history has not caught up, it reads that conversation's rollout file from start to end, a line at a time, up to 32 MiB, and a larger file is not read. Each of those lines is parsed in memory and dropped, and the product keeps only whether a message of the person's that carries no marker of its own follows the failed turn's end. To follow conversations split across files it lists names under <home>\sessions and checks the id on the first line of candidate files within the same 256 KiB limit. For a conversation an agent made, it reads the file's last 32 MiB at most, a line at a time, and keeps only how the failed turn was started (corrected to match the code on 2026-10-22; added for A15's amendment of 2026-10-28; amended by the maintainer on 2026-11-10). (amended by the maintainer on 2026-12-28)  
 *tested for the path; code for the byte caps*: `test_source.py`
 
-**B7** Queries that return message content are bounded by instr(col, marker)>0. Other people's rows come back only as counts or booleans.  
+**B7** Queries that return message content are bounded by instr(col, marker)>0. Where a read goes through the App Server instead (B4), its answer is examined in memory only for the marker and for the fields the database query would return, and the rest is dropped at once, never written, logged or shown. Other people's rows come back only as counts or booleans (amended by the maintainer on 2026-12-29).  
 *tested*: `test_source.py`
 
 **B8** The product never selects title, preview or first_user_message. Labels come only from threads.name, the project or the cwd basename, are one line of at most 72 chars, and never identify a thread.  
@@ -343,7 +343,7 @@ changed).
 **F7** One instance runs, held by a per-user, per-state-directory mutex, a stop event and a per-Codex-home lock. A second watcher exits, the send gate requires the lock, and a second installation is refused.  
 *tested*: `test_engine.py`, `test_surface_properties.py`, `test_plugin.py`
 
-**F8** The product has no resident helpers: one watcher process hosts the icon, popup and card, with no tray process, supervisor, service, web UI or second engine for the same Codex home. The same watcher runs one engine per configured home. Codex helpers are short-lived. (amended by the maintainer on 2026-12-28)  
+**F8** The product has no resident helpers: one watcher process hosts the icon, popup and card, with no tray process, supervisor, service, web UI or second engine for the same Codex home. The same watcher runs one engine per configured home. Codex helpers are short-lived, and the one B4 keeps open is closed after a minute with no read. (amended by the maintainer on 2026-12-29)  
 *tested partly*: `test_tray_popup.py`
 
 **F9** An upgrade or repair never switches recovery back on and never re-adds a removed sign-in entry (--keep-state). An older plugin never replaces a newer install without -Force.  

@@ -23,6 +23,21 @@ use crate::{Engine, Row};
 
 /// How many records the memory of sightings - and of looks that found no trace - holds before it is emptied.
 pub const REMEMBERED: usize = 4096;
+
+/// Only this engine witnessed the first attempt. While the store holds
+/// a second reservation its proof is suspended, never a licence to send.
+pub(crate) struct Original {
+    pub(crate) thread: String,
+    pub(crate) at: f64,
+    pub(crate) reserved: Option<f64>,
+}
+
+impl Original {
+    pub(crate) fn matches(&self, row: &Row) -> bool {
+        Some(self.thread.as_str()) == text_of(row, "thread_id")
+            && Some(self.at) == py::arithmetic(get(row, "submitted_at"))
+    }
+}
 /// How often a resent record that ran is looked at for a second copy of its proof, at most.
 pub const DUPLICATE_LOOK_SECONDS: f64 = 60.0;
 /// The engine states a send may go on in.
@@ -49,10 +64,21 @@ impl Engine {
             return;
         }
         if self.seen_queued.len() >= REMEMBERED {
+            self.own_sends.clear();
             self.seen_queued.clear();
             self.seen_queued_cleared_at = self.now();
         }
+        self.own_sends.remove(key);
         self.seen_queued.insert(key.to_owned());
+    }
+
+    /// Whether a proof stands in Codex's history or queue, by `seen` (`marker_presence`).
+    pub(crate) fn stands(&self, seen: &Row) -> bool {
+        let queued = truthy(get(seen, "queue"));
+        if queued {
+            self.glimpsed.set(true);
+        }
+        queued || truthy(get(seen, "history"))
     }
 
     /// `_traceless(row, now)`: the watch found an uncertain submission's proof nowhere.
@@ -90,8 +116,14 @@ impl Engine {
             if now - looked > self.options.conservative_poll_seconds {
                 continue;
             }
+            self.glimpsed.set(false);
             if car_scheduler::caught(|| self.resend(&key, now)).is_err() {
                 self.log(None, "eligibility_check_failed_no_submission", Value::Null);
+            }
+            // Any reader on the way may have been the only one to see it queued: by the next watch a person has taken
+            // it back, and it must not come again.
+            if self.glimpsed.take() {
+                self.sighted(&key);
             }
         }
     }
@@ -103,7 +135,14 @@ impl Engine {
         };
         let rec = crate::Rec::from_row(row);
         let row = rec.row();
-        if !self.resendable(row, now) {
+        // Only this engine's original send can have continuous observations.
+        // A wall clock set back before reconstruction cannot supply that proof.
+        if !self.resendable(row, now)
+            || !self
+                .own_sends
+                .get(key)
+                .is_some_and(|sent| sent.reserved.is_none() && sent.matches(row))
+        {
             return Ok(());
         }
         let thread = rec.thread();
@@ -162,14 +201,13 @@ impl Engine {
             tokens.push(marker);
         }
         for token in tokens {
-            let presence = self.source.marker_presence(thread, &token)?;
-            if truthy(get(&presence, "history")) || truthy(get(&presence, "queue")) {
+            if self.stands(&self.source.marker_presence(thread, &token)?) {
                 return Ok(());
             }
         }
         if !self
             .source
-            .later_turns(thread, get(row, "ordinal"), &proof)?
+            .later_turns(thread, get(row, "ordinal"), text_of(row, "turn_id"), &proof)?
             .is_empty()
             || self.source.foreign_queued(thread, &proof)? != 0
         {

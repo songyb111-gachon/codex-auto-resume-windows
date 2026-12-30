@@ -279,6 +279,10 @@ macro_rules! source_reads {
 }
 
 impl car_scheduler::Source for Caught<dyn Source> {
+    fn recorded_turns(&self, rows: &mut dyn Iterator<Item = &Map>) {
+        self.0.recorded_turns(rows);
+    }
+
     fn queue_fingerprints(&self) -> bool {
         catch(|| self.0.queue_fingerprints()).unwrap_or(true)
     }
@@ -286,7 +290,7 @@ impl car_scheduler::Source for Caught<dyn Source> {
         fn marker_rows, try_marker_rows(thread: &str, marker: &str) -> Vec<Map>, Vec<MarkerRow>;
         fn queued_rows, try_queued_rows(thread: &str, marker: &str) -> Vec<Map>, Vec<QueueRow>;
         fn queue_row, try_queue_row(thread: &str, id: &str, marker: &str) -> Map, QueueRow;
-        fn later_turns, try_later_turns(thread: &str, after: &Value, marker: &str) -> Vec<Map>, Vec<TurnRow>;
+        fn later_turns, try_later_turns(thread: &str, after: &Value, after_turn: Option<&str>, marker: &str) -> Vec<Map>, Vec<TurnRow>;
         fn foreign_queued, try_foreign_queued(thread: &str, marker: &str) -> i64, i64;
     }
 }
@@ -332,6 +336,52 @@ impl Drop for HeldProjections<'_> {
 }
 
 impl Source for Caught<dyn Source> {
+    fn launch_clear(
+        &self,
+        id: &str,
+        proof: &str,
+        marker: &str,
+        valid: &mut dyn FnMut(&Map) -> bool,
+        queued: &mut bool,
+    ) -> bool {
+        catch(|| self.0.launch_clear(id, proof, marker, valid, queued)).unwrap_or(false)
+    }
+
+    fn discard_snapshot(&self, thread: &str) {
+        self.0.discard_snapshot(thread);
+    }
+
+    fn watch_rollout(&self, thread: &str) {
+        self.0.watch_rollout(thread);
+    }
+
+    fn begin_last_look(&self) {
+        self.0.begin_last_look();
+    }
+
+    fn begin_next_part(&self) {
+        self.0.begin_next_part();
+    }
+
+    fn queue_read_only(&self) -> bool {
+        catch(|| self.0.queue_read_only()).unwrap_or(true)
+    }
+
+    fn deferred_watch(&self) -> Option<bool> {
+        catch(|| self.0.deferred_watch()).unwrap_or(Some(false))
+    }
+
+    fn documented_service(&self) -> (Option<String>, bool) {
+        catch(|| self.0.documented_service()).unwrap_or((None, true))
+    }
+    fn page_limit(&self, thread: &str) -> Option<&'static str> {
+        catch(|| self.0.page_limit(thread)).unwrap_or(None)
+    }
+
+    fn history_fallback(&self) -> bool {
+        catch(|| self.0.history_fallback()).unwrap_or(false)
+    }
+
     fn projections<'a>(&'a self, ids: &'a [String]) -> Projections<'a> {
         Box::new(HeldProjections {
             source: self.0.as_ref(),
@@ -343,7 +393,7 @@ impl Source for Caught<dyn Source> {
 
     held_each! {
         fn latest(thread_id: &str) -> Option<Map>;
-        fn progress(thread_id: &str, after_ordinal: &Value) -> Map;
+        fn progress(thread_id: &str, after_ordinal: &Value, after_turn: Option<&str>) -> Map;
         fn latest_failures(since: f64, needs_you: &[&str], admissible: bool, shapes: bool) -> Vec<Map>;
         fn passed_over(since: f64, before: f64, known: &BTreeSet<String>) -> Map;
         fn passed_over_remembered(since: f64, before: f64, known: &BTreeSet<String>) -> Map;
@@ -388,12 +438,17 @@ impl Source for Caught<dyn Source> {
 impl Backend for Caught<dyn Backend> {
     held_each! {
         fn app_identity() -> Value;
+        fn seek_writer(thread_id: &str) -> ();
         fn app_for_thread(thread_id: &str) -> Value;
+        fn app_with_writer(thread_id: &str) -> (Value, bool);
         fn loaded(thread_id: &str, app_identity: &Value) -> Value;
         fn usage() -> Value;
         fn delete_queue(thread_id: &str, queue_id: &str) -> Value;
     }
 
+    fn usage_image(&self) -> Option<crate::seam::UsageImage> {
+        catch(|| self.0.usage_image()).ok().flatten()
+    }
     fn queue_ready(&self) -> bool {
         catch(|| self.0.queue_ready()).unwrap_or(false)
     }

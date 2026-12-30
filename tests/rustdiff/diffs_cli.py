@@ -23,7 +23,7 @@ import tempfile
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
 from rustdiff import cliworld as cw
-from rustdiff import core, intended, reference
+from rustdiff import core, intended, reference, rust_settings
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import own_version_named
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now
@@ -116,11 +116,14 @@ class CliBase(ActingBase):
             asked = [each(workspace) if callable(each) else each for each in argv]
             asked = asked if meant else cw.same_uninstall(asked, side)
             home = workspace / "home"
+            initial = bw.files_of(workspace) if side == "rust" else {}
             if side == "reference":
                 code, out, err, calls = cw.run_reference(home, asked_world, asked, mode=mode, stdin=stdin, tree=tree)
             else:
                 code, out, err, calls = cw.run_rust(self.harness, home, asked_world, asked, mode=mode, stdin=stdin, tree=tree)
             files = {name: data for name, data in bw.files_of(workspace).items() if not name.startswith("profile/")}
+            if side == "rust":
+                rust_settings.files(files, initial)
             ran.append((code, out, err, files, aw.state_dump(home), cw.normal_calls(calls)))
         (code, out, err, files, state, calls), (code2, out2, err2, files2, state2, calls2) = ran
         label = label or " ".join(str(each) for each in argv)

@@ -17,7 +17,7 @@ pub const MAX_ITEM_BYTES: usize = 1024 * 1024;
 
 /// A person's own conversations in the Codex desktop app (A15), by what Codex records of them (`None` is in it).
 pub const OWN_THREAD_SOURCES: [Option<&str>; 3] = [Some("user"), Some("chatgpt_handoff"), None];
-/// The kinds Codex makes for itself, which nothing takes up however widely the plug asks (P19).
+/// Codex's own kinds, excluded by P19. Agent-created conversations have a separate opt-in.
 pub const INTERNAL_THREAD_SOURCES: [&str; 4] = [
     "subagent",
     "guardian_review",
@@ -52,10 +52,10 @@ pub const PROGRESS_ITEM_TYPES: [&str; 4] = [
 
 /// `taken_thread_source(value, widened, composed)`: whether a conversation labelled `value` is one this product
 /// takes up: a person's own, or - while the plug widens to every desktop conversation (P19) - any label but the
-/// internal ones; an agent-made conversation only where `composed`.
+/// internal ones; an agent-made conversation where `composed` or explicitly enabled.
 pub fn taken_thread_source(value: &Value, widened: &BTreeSet<String>, composed: bool) -> Py<bool> {
     if pyval::is(value, AGENT_CREATED_THREAD) {
-        return Ok(composed);
+        return Ok(composed || widened.contains("agent_created_threads"));
     }
     // `value in OWN_THREAD_SOURCES` hashes the value: a list or a dict raises.
     pyval::hashable(value)?;
@@ -253,4 +253,28 @@ pub fn error_shape(row: &Map) -> Value {
     }
     let (info, text) = error_parts(row);
     failures::shape(&info, &text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agent_created_threads_require_composer_or_explicit_opt_in() {
+        let agent = Value::from(AGENT_CREATED_THREAD);
+        let default = BTreeSet::new();
+        let wide = BTreeSet::from(["every_desktop".to_owned()]);
+        let enabled = BTreeSet::from(["agent_created_threads".to_owned()]);
+        assert!(!taken_thread_source(&agent, &default, false).unwrap());
+        assert!(!taken_thread_source(&agent, &wide, false).unwrap());
+        assert!(taken_thread_source(&agent, &default, true).unwrap());
+        assert!(taken_thread_source(&agent, &enabled, false).unwrap());
+        let both = wide.union(&enabled).cloned().collect();
+        assert!(taken_thread_source(&agent, &both, false).unwrap());
+        for policy in [&enabled, &both] {
+            for label in ["subagent", "guardian_review", "memory_consolidation"] {
+                assert!(!taken_thread_source(&Value::from(label), policy, true).unwrap());
+            }
+        }
+    }
 }

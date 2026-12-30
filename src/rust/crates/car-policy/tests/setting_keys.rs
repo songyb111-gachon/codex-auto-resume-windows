@@ -47,7 +47,7 @@ fn check<T: Decode + Copy>(
 fn ordered_defaults_and_overrides() {
     for input in [
         "{}",
-        r#"{"show_tray":false,"observe_only":true,"detection_lookback_hours":0.25,"max_recovery_attempts":20,"max_no_progress":10,"max_chain_continuations":1,"objection_minutes":60,"theme":"dark"}"#,
+        r#"{"allow_agent_created_threads":true,"show_tray":false,"observe_only":true,"detection_lookback_hours":0.25,"max_recovery_attempts":20,"max_no_progress":10,"max_chain_continuations":1,"objection_minutes":60,"theme":"dark"}"#,
     ] {
         let raw = compat::loads(input).unwrap();
         let settings = Settings::read(&Plain, &raw);
@@ -74,7 +74,7 @@ fn ordered_defaults_and_overrides() {
                 }
             }
         }
-        assert_eq!(count, 31);
+        assert_eq!(count, 32);
         assert_eq!(wire(defaults), wire(settings::defaults()));
         assert_eq!(wire(result), wire(expected));
     }

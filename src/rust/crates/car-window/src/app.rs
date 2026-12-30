@@ -73,9 +73,10 @@ fn open(
     root: &Path,
     mut request: Request,
     plug: &dyn WindowPlug,
-    view: View,
+    view: &View,
     mut opening_lock: Option<car_platform::sync::Mutex>,
     sample: Option<(Client, measure::Probe)>,
+    next_start: &mut Option<Request>,
 ) -> Drawn<i32> {
     let screens = Screens::now();
     let (ordinary, anchor) = placement::restore(root, &screens, &mut request, sample.is_some());
@@ -245,17 +246,15 @@ fn open(
     let (mut line, mut heard, mut actions) = (VecDeque::new(), VecDeque::new(), VecDeque::new());
     let failed = Cell::new(false);
     data.queued_row = request.row.clone();
-    data.stuck = if let View::Stuck(family) = view {
-        Some(family)
-    } else {
-        None
-    };
+    if let View::Stuck(family) = view {
+        data.stuck = Some(family.clone());
+    }
     let turn = || {
         if let Going::Over(code) = events::pump() {
             return Ok(Some(code));
         }
         if handoff.is_some() {
-            updates.poll(root, &mut surface.book, true, String::new);
+            updates.poll(root, &mut surface.book, None, String::new);
         }
         if let Some(next) = handoff.as_mut() {
             opens.collect(&mail);
@@ -295,13 +294,14 @@ fn open(
         // An external installer already waiting when Finish gets a click
         // must win before the pane attempts to start the new Dashboard.
         if surface.book.installation() == crate::page::Installation::Finished
-            && updates.poll(root, &mut surface.book, false, || {
+            && updates.poll(root, &mut surface.book, Some(&mut dialogs), || {
                 follow.record(&window, &state.borrow(), &data, plug)
             })
         {
             placement::save(updates.ordinary_close(), follow.place, root, &window);
             return Ok(Some(0));
         }
+        let questioned = dialogs.reviewing();
         dialogs.step(
             &window,
             &mut surface,
@@ -325,10 +325,11 @@ fn open(
                 repaint |= editing.write(&state, &window, &mut surface, &data, true);
             }
             match event {
-                // Not while its own run is up: the setup window was told, and says that it is still working.
-                Event::Close if installs.active() || dialogs.prompting() => {}
-                Event::Close => surface.book.close = true,
-                Event::EndSession => return Ok(Some(0)),
+                Event::Close | Event::EndSession => {
+                    if dialogs.exit(&event, &mut surface.book, &data, installs.active()) {
+                        return Ok(Some(0));
+                    }
+                }
                 Event::Fault(_) => faults::heard(&event),
                 Event::Seen(seen) => {
                     quiet.unseen = !seen;
@@ -379,7 +380,11 @@ fn open(
                     state.borrow_mut().shell.tree.change_all(Change::Look);
                     repaint = true
                 }
-                Event::Open(ask) => opens.queue(ask),
+                Event::Open(ask) => opens.receive(ask, || {
+                    dialogs.foreground_question(Window::come_forward)
+                        || questioned
+                        || dialogs.reviewing()
+                }),
                 Event::Woken => {
                     for request in access.take_requests() {
                         if !window.free() {
@@ -429,10 +434,8 @@ fn open(
         while let Some(a) = actions.pop_front() {
             match a {
                 Action::Caption(b) => window.act(b),
+                Action::Page(name) if name == data.page => continue,
                 Action::Page(name) => {
-                    if name == data.page {
-                        continue;
-                    }
                     data.show(name, ms);
                     rebuild = true
                 }
@@ -507,10 +510,11 @@ fn open(
         }
         rebuild |= std::mem::take(&mut surface.book.rebuild);
         let pending = editing::pending_edits(&mut surface.book, &state.borrow(), &dialogs);
-        if updates.poll(root, &mut surface.book, false, || {
+        if updates.poll(root, &mut surface.book, Some(&mut dialogs), || {
             follow.record(&window, &state.borrow(), &data, plug)
         }) {
             placement::save(updates.ordinary_close(), follow.place, root, &window);
+            *next_start = opens.after_close(updates.ordinary_close());
             return Ok(Some(0));
         }
         follow.edits(pending);
@@ -519,7 +523,8 @@ fn open(
             note = surface.book.note();
             rebuild = true
         }
-        if opens.activate(window.stance(), window.free(), &surface.book, &mut data, ms) {
+        let free = window.free() && !dialogs.reviewing();
+        if opens.activate(window.stance(), free, &surface.book, &mut data, ms) {
             window.come_forward();
             rebuild = true;
         }

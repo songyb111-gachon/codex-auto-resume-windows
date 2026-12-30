@@ -4,7 +4,7 @@ use car_control::ownreport::{document, evidence};
 use car_machine::json::{Map, Str, Value, from_str};
 
 const VERSION: &str = "codex-cli 0.153.4";
-const PRIVATE: &str = "C:\\Users\\Avery\\private";
+const PRIVATE: &str = "C:\\Users\\ExampleUser\\private";
 
 fn parse(text: &str) -> Value {
     from_str(text).unwrap()

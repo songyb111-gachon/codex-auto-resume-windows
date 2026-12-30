@@ -261,6 +261,7 @@ pub fn wait_key(cause: &str) -> Option<String> {
 
 pub fn explanation(cause: &str) -> Option<&'static str> {
     match cause {
+        "conversation_unreadable" => Some("pending.unavailable"),
         "engine_missing" => Some("selfcheck.engine_missing"),
         "history_unreadable" => Some("selfcheck.history_unreadable"),
         "locks_unread" => Some("selfcheck.locks_unread"),

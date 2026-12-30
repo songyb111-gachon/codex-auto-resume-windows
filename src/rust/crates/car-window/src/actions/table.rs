@@ -323,6 +323,7 @@ impl Table {
             v.room.width as f32 / v.room.scale,
             v.room.height as f32 / v.room.scale,
         );
+        l.sortable = true;
         l.wait.window = Some(window);
         l.wait.owner(v.clock, true);
         if v.data.snapshot_wait {
@@ -610,8 +611,12 @@ impl Mouse {
                 self.repeat = at.clock.now() + car_ui::scroll::HELD_EVERY;
                 Input::Held
             }
+            Event::Text(_) if focus && l.heading_focus.is_some() => return (true, None),
             Event::Text(c) if focus && !c.is_whitespace() => return (true, l.letter(at, c)),
             Event::Key(k) if focus => {
+                if let Some(hit) = l.heading_key(at, k) {
+                    return hit;
+                }
                 if k.down && pending && (k.code == 93 || k.code == 121 && k.held.shift) {
                     return (
                         true,

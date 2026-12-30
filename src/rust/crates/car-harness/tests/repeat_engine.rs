@@ -20,8 +20,10 @@ use car_policy::plug::Guarded;
 #[global_allocator]
 static RECORDING: meter::Recording = meter::Recording;
 
-#[test]
-fn every_event_gives_back_what_it_takes() {
+fn main() {
+    if events::helper() {
+        return;
+    }
     events::all(
         "standard",
         &|_, _, _| Arc::new(Guarded::null()),

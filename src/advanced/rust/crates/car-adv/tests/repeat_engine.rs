@@ -15,8 +15,10 @@ mod world;
 #[global_allocator]
 static RECORDING: meter::Recording = meter::Recording;
 
-#[test]
-fn every_event_gives_back_what_it_takes() {
+fn main() {
+    if events::helper() {
+        return;
+    }
     // The edition's own worlds read the registry and the Credential Manager: private hives and no secret store here.
     let hives = std::env::temp_dir().join(format!("car-repeat-hives-{}", std::process::id()));
     // SAFETY: this program has this one test, and nothing else reads the environment yet.

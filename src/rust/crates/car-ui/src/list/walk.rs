@@ -22,7 +22,7 @@ pub(crate) fn prefix<'a>(
 }
 impl List {
     pub fn focus_heading(&mut self, at: Where<'_>, i: usize) {
-        if !self.sortable || i >= self.columns.len() {
+        if !self.sortable || i >= self.columns.len().min(self.sort_limit) {
             return;
         }
         self.heading_focus = Some(i);
@@ -32,6 +32,57 @@ impl List {
         let bar = &mut self.bars.get_mut()[1];
         let end = start + widths[i] - bar.extents().viewport;
         bar.jump(bar.target().max(end).min(start));
+    }
+
+    /// Tab moves between the headings and the body. At either outer edge
+    /// the host takes Tab back to move to another control.
+    pub fn heading_key(
+        &mut self,
+        at: Where<'_>,
+        k: car_platform::ui::window::Key,
+    ) -> Option<(bool, Option<Event>)> {
+        if !self.sortable {
+            return None;
+        }
+        if k.held.alt || k.held.control {
+            // A key held with another is the window's. While a heading has the focus no row may take it: Ctrl+Space
+            // there turned the selected recovery off.
+            return self.heading_focus.map(|_| (false, None));
+        }
+        let Some(i) = self.heading_focus else {
+            if k.down && k.code == 9 && k.held.shift {
+                self.focus_heading(at, 0);
+                return Some((true, None));
+            }
+            return None;
+        };
+        if !k.down {
+            return Some((true, None));
+        }
+        let last = self.columns.len().min(self.sort_limit).saturating_sub(1);
+        match k.code {
+            9 if k.held.shift => {
+                self.heading_focus = None;
+                return Some((false, None));
+            }
+            9 | 27 | 40 => self.heading_focus = None,
+            13 | 32 if !k.again => return Some((true, Some(Event::Heading(i)))),
+            36 => self.focus_heading(at, 0),
+            35 => self.focus_heading(at, last),
+            37 | 39 => {
+                let forward = (k.code == 39) != (at.flow == crate::layout::Flow::RightToLeft);
+                self.focus_heading(
+                    at,
+                    if forward {
+                        (i + 1).min(last)
+                    } else {
+                        i.saturating_sub(1)
+                    },
+                );
+            }
+            _ => {}
+        }
+        Some((true, None))
     }
 
     pub fn focused(&self) -> Option<&Row> {

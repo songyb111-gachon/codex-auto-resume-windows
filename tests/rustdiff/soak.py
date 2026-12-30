@@ -152,6 +152,9 @@ APP_CLOSED_SECONDS = APP_FAILURE_AFTER + RESET_AHEAD + RESET_GRACE_SECONDS + POL
 # after one that found it closed). The app cycle's own recovery always has it; another recovery only when the app was
 # closed at a time at which it could be sent (`Soak.met_closed_app`): nothing may be sent while the app is closed.
 APP_WAIT_SECONDS = 150.0
+# What is left of ANSWER_SECONDS once a usage limit's recovery falls due: a recovery put back by a limit that is used up again
+# has this long from its new time.
+DUE_ANSWER_SECONDS = ANSWER_SECONDS - RESET_AHEAD - RESET_GRACE_SECONDS
 # The compact script of a run too short for a day (the self-check): offset seconds, event. The app cycle comes first and
 # every other recovery falls due after the app has opened again (`blocked_by_app` is empty): a record that falls due while
 # the app is closed waits STATE_POLL_SECONDS past the opening, then two ticks for its outcome, and the first compact script
@@ -186,6 +189,7 @@ class Event:
         self.thread = None
         self.answered_at = None
         self.failed = None
+        self.put_back = None             # until when the watcher put it back, usage being used up again (Soak.note_put_back)
         self.detail = {}
 
     @property
@@ -929,6 +933,7 @@ class Codex:
         self.added = 0                   # of `requests`, those through thread/queue/add (--edition advanced)
         self.pending = []                # (due, thread, turn) the app is to start / finish
         self.usage_flips = []            # (when, "ok") the usage the app server reports
+        self.exhausted = []              # (monotonic from, to): when it reports a window used up
         self.loaded = []
         self.write_usage(None)
         (world.codex_home / "thread-writer-locks").mkdir(exist_ok=True)
@@ -953,6 +958,7 @@ class Codex:
         self.home.set_turn(thread, self.home.turns(thread)[-1]["turn_id"], started_at=now - 20)
         self.write_usage(now + reset_ahead)
         self.usage_flips.append((time.time() + reset_ahead + 1, None))
+        self.exhausted.append((time.monotonic(), time.monotonic() + reset_ahead + 1))
         self.load(thread)
 
     def error_failure(self, thread: str, code: str) -> None:
@@ -1079,7 +1085,7 @@ class State:
 
     def records(self) -> dict:
         return {row["thread_id"]: row for row in self._query(
-            "SELECT thread_id, state, retry_count, attempt_count, queue_id, recovery_attempts FROM interruptions")}
+            "SELECT thread_id, state, retry_count, attempt_count, queue_id, recovery_attempts, next_retry_at FROM interruptions")}
 
     def beat(self):
         """The watcher's last heartbeat: when, and its own number for its private memory."""
@@ -1220,9 +1226,35 @@ class Soak:
         """Whether the app was closed at a time, within its ANSWER_SECONDS, at which this recovery could be sent."""
         if event.kind == "app_cycle":
             return True
-        earliest = event.fired_at + send_window(event.kind, 0.0)[0]
-        return any(shut < event.fired_at + ANSWER_SECONDS and (opened is None or opened > earliest)
-                   for shut, opened in self.closed)
+        earliest, latest = event.fired_at + send_window(event.kind, 0.0)[0], event.fired_at + ANSWER_SECONDS
+        if event.put_back is not None:
+            earliest, latest = event.put_back, max(latest, event.put_back + DUE_ANSWER_SECONDS)
+        return any(shut < latest and (opened is None or opened > earliest) for shut, opened in self.closed)
+
+    @staticmethod
+    def monotonic(wall: float) -> float:
+        """A time of the watcher's records on this process's own clock."""
+        return wall - (time.time() - time.monotonic())
+
+    def note_put_back(self, event: Event, record) -> None:
+        """Remembers until when the watcher puts this recovery back because usage is used up again (standard A12): what its
+        record says, and only where the app server did report a window used up whose reset and grace explain it."""
+        if record is None or record["state"] != "waiting_for_usage" or not record.get("next_retry_at"):
+            return
+        due = self.monotonic(record["next_retry_at"])
+        if any(due <= end + RESET_GRACE_SECONDS + 1.0 for _, end in self.codex.exhausted) and due > (event.put_back or 0.0):
+            event.put_back = due
+            event.detail["put_back_s"] = round(due - event.fired_at, 1)
+
+    def answer_by(self, event: Event) -> float:
+        """The time this recovery must be answered by: ANSWER_SECONDS from its event, or as long after the time it was put
+        back to as a usage limit has after its own; and the app cycle's wait where it met the closed app. In --short a limit
+        is used up for 13 s in most slots of 35 s, so a recovery that is due may meet one, and the next again: in run
+        52688792609 one due 72 s after its event was put back to 150 and 247 s and seen settled a moment after 300 s."""
+        latest = event.fired_at + ANSWER_SECONDS
+        if event.put_back is not None:
+            latest = max(latest, event.put_back + DUE_ANSWER_SECONDS)
+        return latest + (APP_WAIT_SECONDS if self.met_closed_app(event) else 0)
 
     def check(self, event: Event, now: float, records: dict) -> None:
         """Answers one fired event, or fails it, or leaves it waiting."""
@@ -1288,7 +1320,8 @@ class Soak:
                                                       "recovery_turn_failed", "no_progress_exhausted"):
             event.failed = "ended %s" % record["state"]
             return
-        if age > ANSWER_SECONDS + (APP_WAIT_SECONDS if self.met_closed_app(event) else 0):
+        self.note_put_back(event, record)
+        if now > self.answer_by(event):
             event.failed = "no answer (record %s, %d sends)" % (record["state"] if record else None, len(sends))
 
     # -- the run

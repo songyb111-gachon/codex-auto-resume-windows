@@ -26,47 +26,49 @@ pub fn resource_users(paths: &[&str]) -> Result<Vec<Holder>, AdapterError> {
     };
     let names: Vec<Vec<u16>> = paths.iter().map(|path| wide(path)).collect();
     let files: Vec<PCWSTR> = names.iter().map(|name| PCWSTR(name.as_ptr())).collect();
-    // SAFETY: NUL-terminated names that outlive the block; the first RmGetList only asks how many, each later one is
-    // given an array as long as `count` says.
-    let result = (|| unsafe {
-        if RmRegisterResources(session, Some(&files), None, None) != WIN32_ERROR(0) {
-            return Err(AdapterError("resource_registration_failed"));
-        }
-        let (mut needed, mut count, mut reason) = (0u32, 0u32, 0u32);
-        let mut answer = RmGetList(session, &mut needed, &mut count, None, &mut reason);
-        if answer == WIN32_ERROR(0) {
-            return Ok(Vec::new());
-        }
-        for _ in 0..3 {
-            if answer != ERROR_MORE_DATA || needed > 1024 {
-                return Err(AdapterError("resource_inventory_failed"));
-            }
-            let mut array = vec![RM_PROCESS_INFO::default(); needed as usize];
-            count = needed;
-            answer = RmGetList(
-                session,
-                &mut needed,
-                &mut count,
-                Some(array.as_mut_ptr()),
-                &mut reason,
-            );
-            if answer == WIN32_ERROR(0) {
-                return Ok(array[..count as usize]
-                    .iter()
-                    .map(|info| Holder {
-                        pid: info.Process.dwProcessId,
-                        created: (u64::from(info.Process.ProcessStartTime.dwHighDateTime) << 32)
-                            | u64::from(info.Process.ProcessStartTime.dwLowDateTime),
-                    })
-                    .collect());
-            }
-        }
-        Err(AdapterError("resource_inventory_unstable"))
-    })();
+    // SAFETY: the NUL-terminated names outlive registration.
+    let registered = unsafe { RmRegisterResources(session, Some(&files), None, None) };
+    // SAFETY: inventory sets count to the length of the writable slice on every call.
+    let result = inventory(registered, |array, needed, count| unsafe {
+        RmGetList(session, needed, count, Some(array.as_mut_ptr()), &mut 0)
+    });
     // The session started above, always ended.
     let _ = crate::restart::end_session(session);
     result
 }
+
+fn inventory(
+    registered: WIN32_ERROR,
+    mut list: impl FnMut(&mut [RM_PROCESS_INFO], &mut u32, &mut u32) -> WIN32_ERROR,
+) -> Result<Vec<Holder>, AdapterError> {
+    if registered != WIN32_ERROR(0) {
+        return Err(AdapterError("resource_registration_failed"));
+    }
+    // The first array replaces the count probe. Larger lists still get three retries.
+    let mut needed = 16;
+    for attempt in 0..=3 {
+        let mut array = vec![RM_PROCESS_INFO::default(); needed as usize];
+        let mut count = needed;
+        let answer = list(&mut array, &mut needed, &mut count);
+        if answer == WIN32_ERROR(0) {
+            return Ok(array[..count as usize]
+                .iter()
+                .map(|info| Holder {
+                    pid: info.Process.dwProcessId,
+                    created: (u64::from(info.Process.ProcessStartTime.dwHighDateTime) << 32)
+                        | u64::from(info.Process.ProcessStartTime.dwLowDateTime),
+                })
+                .collect());
+        }
+        if attempt < 3 && (answer != ERROR_MORE_DATA || needed > 1024) {
+            return Err(AdapterError("resource_inventory_failed"));
+        }
+    }
+    Err(AdapterError("resource_inventory_unstable"))
+}
+
+#[cfg(test)]
+mod tests;
 
 /// Whether the Restart Manager functions `resource_users` calls can be resolved: a structural check that starts no
 /// session and registers no resource. They are linked in (`rstrtmgr.dll` ships with every supported Windows), so this

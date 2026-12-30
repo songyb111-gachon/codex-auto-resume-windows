@@ -39,32 +39,43 @@ pub(super) fn duplicates<H: Host>(
         return Ok(());
     }
     let key = key_of(row);
+    let same_claim = |host: &H, current: &Row| {
+        state_of(current) == Some(RecordState::SubmissionUnknown)
+            && text_of(current, "last_error") == Some("duplicate_marker")
+            && get(current, "submitted_at") == get(row, "submitted_at")
+            && host.proof(current) == proof
+            && thread_of(current) == thread
+    };
+    let mut failed = false;
     for (index, item) in queued.iter().enumerate() {
-        let Some(current) = host.watch_store().get(&key)? else {
-            break;
+        let Some(current) = host
+            .watch_store()
+            .get(&key)?
+            .filter(|r| same_claim(host, r))
+        else {
+            return Ok(());
         };
-        if state_of(&current) != Some(RecordState::SubmissionUnknown)
-            || text_of(&current, "last_error") != Some("duplicate_marker")
-            || get(&current, "submitted_at") != get(row, "submitted_at")
-            || host.proof(&current) != proof
-            || thread_of(&current) != thread
-        {
-            break;
-        }
         if index == 0 {
-            if repeated {
-                // Only another actual cleanup needs a new deadline. A
-                // cleared queue can remain under observation for a day.
-                let now = host.clock();
-                if pending(&current, "duplicate_marker", now, pace) {
-                    return Ok(());
-                }
-                let wait = row_of(vec![("next_retry_at", Value::Float(now + pace))]);
-                host.watch_store().update(&key, &wait, Some(now), None, 0)?;
+            if repeated && pending(&current, "duplicate_marker", host.clock(), pace) {
+                return Ok(());
             }
             stops::remember(host, &current, &queued)?;
         }
-        delete(host, &current, &thread, get(item, "id"), false);
+        failed |= !delete(host, &current, &thread, ownership::deletion_id(item), false);
+    }
+    // Dispatch was released for deletion. Never push back a different claim.
+    if failed
+        && let Some(current) = host
+            .watch_store()
+            .get(&key)?
+            .filter(|r| same_claim(host, r))
+    {
+        let now = host.clock();
+        let deadline = Value::Float(now + pace);
+        if get(&current, "next_retry_at") != &deadline {
+            let wait = row_of(vec![("next_retry_at", deadline)]);
+            host.watch_store().update(&key, &wait, Some(now), None, 0)?;
+        }
     }
     Ok(())
 }
@@ -134,9 +145,12 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
         .to_owned();
     // A split file's slot identifies it for life. Only later_turns is in time order.
     let proof = host.proof(row);
-    let turns = host
-        .watch_source()
-        .later_turns(&thread, get(row, "ordinal"), &proof)?;
+    let turns = host.watch_source().later_turns(
+        &thread,
+        get(row, "ordinal"),
+        text_of(row, "turn_id"),
+        &proof,
+    )?;
     let Some(at) = turns.iter().position(|turn| {
         text_of(turn, "turn_id") == Some(turn_id.as_str())
             && pyval::eq(get(turn, "ordinal"), ordinal)

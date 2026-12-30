@@ -95,32 +95,57 @@ fn first_window(
 }
 
 #[derive(Default)]
-pub(super) struct Opens(VecDeque<peer::Request>);
+pub(super) struct Opens {
+    queue: VecDeque<peer::Request>,
+    // Only the last launch acknowledged during the question needs a new window on discard.
+    question: bool,
+}
 impl Opens {
+    pub fn receive(&mut self, ask: peer::Request, foreground: impl FnOnce() -> bool) {
+        if foreground() {
+            if self.question {
+                self.queue.pop_back();
+            }
+            self.question = true;
+        }
+        self.queue(ask);
+    }
+    pub fn after_close(&mut self, ordinary: bool) -> Option<Request> {
+        if !ordinary || !self.question {
+            return None;
+        }
+        let ask = self.queue.pop_back()?;
+        self.question = false;
+        Some(Request {
+            page: ask.page,
+            row: ask.row,
+            ..Request::default()
+        })
+    }
     pub fn queue(&mut self, ask: peer::Request) {
-        self.0.push_back(ask);
+        self.queue.push_back(ask);
     }
     pub fn collect(&mut self, mail: &RefCell<Mail>) {
         let mut mail = mail.borrow_mut();
         mail.0.retain(|e| {
             if let Event::Open(ask) = e {
-                self.0.push_back(ask.clone());
+                self.queue.push_back(ask.clone());
                 return false;
             }
             true
         });
     }
     pub fn forward(&mut self, mut send: impl FnMut(&peer::Request) -> bool) -> bool {
-        while let Some(ask) = self.0.front() {
+        while let Some(ask) = self.queue.front() {
             if !send(ask) {
                 return false;
             }
-            self.0.pop_front();
+            self.queue.pop_front();
         }
         true
     }
     pub fn blocked(&self, book: &Book, d: &Data) -> bool {
-        !self.0.is_empty() || book.opening(d)
+        !self.queue.is_empty() || book.opening(d)
     }
     pub fn activate(
         &mut self,
@@ -131,7 +156,7 @@ impl Opens {
         ms: u64,
     ) -> bool {
         // A queued question cannot open until the owner is restored.
-        if stance == Stance::Minimised && !self.0.is_empty() {
+        if stance == Stance::Minimised && !self.queue.is_empty() {
             return true;
         }
         self.take(free, book, d, ms)
@@ -140,9 +165,12 @@ impl Opens {
         if !free || book.opening(d) {
             return false;
         }
-        let Some(ask) = self.0.pop_front() else {
+        let Some(ask) = self.queue.pop_front() else {
             return false;
         };
+        if self.queue.is_empty() {
+            self.question = false;
+        }
         if let Some(page) = ask.page
             && page != d.page
         {
@@ -359,11 +387,18 @@ fn begin(args: &[String], plug: &dyn WindowPlug) -> i32 {
         return 1;
     }
     replacement::restore(plug, &request);
-    match open(root, request, plug, view, first, None) {
-        Ok(code) => code,
-        Err(e) => {
-            faults::fault(e);
-            1
+    let mut request = request;
+    let mut first = first;
+    loop {
+        let mut next = None;
+        let result = open(root, request, plug, &view, first.take(), None, &mut next);
+        match (result, next) {
+            (Ok(0), Some(start)) => request = start,
+            (Ok(code), _) => return code,
+            (Err(e), _) => {
+                faults::fault(e);
+                return 1;
+            }
         }
     }
 }
@@ -398,6 +433,8 @@ pub(super) fn initial_data(
     Ok((data, drawing, locale, rx))
 }
 
+#[cfg(test)]
+mod question;
 #[cfg(test)]
 mod tests {
     //! tests/test_gui_v0620_audit.py.

@@ -35,6 +35,7 @@ const LIMITS: &[&str] = &[
     "objection_minutes",
     "new_conversation_policy",
     "project_policy",
+    "allow_agent_created_threads",
     "retry_wait_1",
     "retry_wait_2",
     "retry_wait_3",

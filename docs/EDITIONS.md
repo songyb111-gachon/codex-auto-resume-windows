@@ -1425,9 +1425,9 @@ version M7 and MC1 are unmeasured too.
 **What it does.** Takes up a failed turn in every conversation of the Codex app except the ones Codex makes
 for itself: subagents (Tell a parent which of its subagents stopped handles those), reviews
 (`guardian_review`), memory passes (`memory_consolidation`) and conversations an agent created
-(`agent_created_thread`) - except a failed turn in a conversation an agent created that the person started from the input box,
-which is theirs and is taken up in both editions, whatever this switch says (a turn Codex queued, a goal's
-turn, or one whose start Codex did not record is not). A conversation with a label Codex adds later is taken
+(`agent_created_thread`). In both editions, a failed turn you started in the input box still qualifies.
+The separate **Recover agent-created conversations** setting (off by default) includes other turns in those conversations,
+regardless of this switch. A conversation with a label Codex adds later is taken
 up too, instead of left alone. A conversation the Codex app records as its own is taken up whichever program its
 first line names, with two exceptions. This option always excludes conversations started in the VS Code
 extension or the Agents window in VS Code. To include them, turn on *Recover CLI, TUI and VS Code

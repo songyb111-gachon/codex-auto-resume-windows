@@ -39,7 +39,7 @@ fn lifecycle_hidden_dialog_waits_for_visibility_after_its_first_frame() {
 pub(super) struct Own {
     first: bool,
     pub(super) text: f32,
-    editing: Option<Box<editing::Editing>>,
+    pub(super) editing: Option<Box<editing::Editing>>,
     pub session: Rc<Session>,
     floats: Box<crate::app::floating::Floating>,
     pub(super) mail: Rc<RefCell<Mail>>,
@@ -199,13 +199,7 @@ impl Own {
         surface: &mut Surface<'_>,
         desk: Desk<'_>,
     ) -> Drawn<Option<Outcome>> {
-        let Desk {
-            clock,
-            data,
-            drawing,
-            work,
-            ..
-        } = desk;
+        let (clock, data, drawing, work) = (desk.clock, desk.data, desk.drawing, desk.work);
         let Own {
             first,
             text,
@@ -222,6 +216,9 @@ impl Own {
         } = self;
         if let Some(edit) = editing {
             edit.follow(session);
+            if edit.take_changed() {
+                surface.book.retry = None;
+            }
             edit.pull(session, clock.now());
         }
         surface.book.dialog(page, key, session, None, data);
@@ -236,6 +233,7 @@ impl Own {
                 let taken = edit.before(session, &event);
                 // The page reads what was composed before this can answer for it.
                 if edit.take_changed() {
+                    surface.book.retry = None;
                     surface.book.dialog(page, key, session, None, data);
                 }
                 if taken {
@@ -427,6 +425,7 @@ impl Own {
                 _ => {}
             }
         }
+        surface.book.settle(page, key, session, held);
         if let Some(answer) = session.take(session.ticket) {
             return Ok(Some(answer));
         }

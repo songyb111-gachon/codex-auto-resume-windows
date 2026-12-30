@@ -12,24 +12,19 @@ use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::compat_model as words;
 
 use super::standing::{
-    BETA_CHECKS, CAPABILITIES, FAIL, SEND_GATE, UNAVAILABLE, UNKNOWN, aggregate, own_reason,
+    BETA_CHECKS, CAPABILITIES, SEND_GATE, UNAVAILABLE, UNKNOWN, aggregate, own_reason,
 };
 
-/// NU11: the beta checks a report carries - each only where it was made (a valid result) and only beside a
-/// `queue_flags` FAIL, so a report on an engine whose `codex queue` still takes the flags is the tag's byte for byte,
-/// and a v0.6.26 reader (which iterates its own CHECKS) passes the extra key over.
+/// Carry a beta verdict only beside the failure it was asked about.
 fn beta_checks(given: &Map, checks: &mut Map) {
-    if !pyval::is(
-        checks
-            .get("queue_flags")
-            .unwrap_or(&car_machine::json::NULL),
-        FAIL,
-    ) {
-        return;
-    }
-    for name in BETA_CHECKS {
-        if let Some(result) = given.get(name)
-            && pyval::in_tuple(result, words::RESULTS)
+    use super::standing::{READ_CHECKS, failed, needs_read};
+    for (db, name) in std::iter::once(("queue_flags", BETA_CHECKS[0]))
+        .chain(READ_CHECKS.into_iter().filter(|_| crate::documented::on()))
+    {
+        if (failed(checks, db) || (name != BETA_CHECKS[0] && needs_read(checks, db)))
+            && let Some(result) = given.get(name)
+            && (pyval::in_tuple(result, words::RESULTS)
+                || (name != BETA_CHECKS[0] && pyval::is(result, UNKNOWN)))
         {
             checks.insert(Str::from(name), result.clone());
         }

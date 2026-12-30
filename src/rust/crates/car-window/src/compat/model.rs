@@ -219,6 +219,19 @@ impl Report {
                 lines.push(w.s(key))
             }
         }
+        for kind in ["history", "queue"] {
+            if matches!(
+                text(checks, &format!("{kind}_schema")),
+                Some("FAIL" | "UNAVAILABLE")
+            ) && text(checks, &format!("documented_{kind}_read")) == Some("PASS")
+            {
+                lines.push(w.field(
+                    "compat.read.documented",
+                    "what",
+                    w.s(&format!("compat.read.{kind}")),
+                ));
+            }
+        }
         r.legend = lines.join("\r\n");
         r
     }

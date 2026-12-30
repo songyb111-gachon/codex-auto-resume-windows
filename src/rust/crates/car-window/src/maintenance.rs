@@ -307,20 +307,28 @@ impl Maintenance {
     ) {
         let Some(job) = &self.installing else { return };
         let ResultOf::Setup(Ended {
-            dashboard, taken, ..
+            dashboard,
+            taken,
+            code,
+            ..
         }) = answer
         else {
-            // It could not be shown, so nothing was started: the release is still there to install.
+            // Held back or not shown, so nothing was started: the release is still there to install.
             let version = job.version.clone();
             self.installing = None;
             self.fact(w.field("diag.update_available", "version", &version));
-            return tell(w, w.s("installer.done.not_started"), out);
+            return tell(w, answer.not_opened(w.locale), out);
         };
-        // Without a result the window closed before its run: the bootstrap may still be at work.
-        let result = job
-            .run
-            .try_recv()
-            .unwrap_or_else(|_| Update::other("running", String::new()));
+        // A worker that never started cannot have sent a result. A real
+        // result still takes precedence, including a failed bootstrap launch.
+        let result = match job.run.try_recv() {
+            Ok(result) => result,
+            Err(_) if code == Some(car_installer::NOT_STARTED) => {
+                self.installing = None;
+                return self.fact(w.s("installer.done.not_started"));
+            }
+            Err(_) => Update::other("running", String::new()),
+        };
         // Closed for another installation, which this window answers now.
         if !taken
             && result.outcome == "later"

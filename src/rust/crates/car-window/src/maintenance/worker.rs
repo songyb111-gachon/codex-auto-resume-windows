@@ -133,7 +133,7 @@ pub(super) fn repair_with(
             ..Repair::new("diag.repair_failed")
         },
     };
-    if answer.key == "diag.repair_done"
+    if matches!(answer.key, "diag.repair_done" | "msg.setup_unconfirmed")
         && profile.is_some_and(|s| {
             !s.is_empty()
                 && Path::new(&s)

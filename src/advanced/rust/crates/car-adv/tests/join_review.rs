@@ -13,11 +13,31 @@ const THREAD: &str = "11111111-1111-4111-8111-111111111111";
 
 /// A home with `capabilities` on, and `check` in its runtime.
 fn scratch(name: &str, capabilities: &[&str], check: impl FnOnce(&Runtime)) {
+    scratch_on(name, capabilities, None, false, check);
+}
+
+/// The same on the Codex version `engine`, with `capabilities` kept on where `keep_on`.
+fn scratch_on(
+    name: &str,
+    capabilities: &[&str],
+    engine: Option<&'static str>,
+    keep_on: bool,
+    check: impl FnOnce(&Runtime),
+) {
     let home = std::env::temp_dir().join(format!("car-v0629-jra-{name}-{}", std::process::id()));
     let root = car_adv::product::project_root();
     let paths = car_adv::product::hook::paths_of(home.to_str().unwrap(), &root).expect("paths");
     let home = PathBuf::from(paths.home.as_str());
-    let options = car_adv::product::options(&paths, &root);
+    let mut options = car_adv::product::options(&paths, &root);
+    if let Some(version) = engine {
+        let engine = fields([("found", Value::Bool(true)), ("version", text(version))]);
+        let view = Value::Object(fields([
+            ("status", text("ok")),
+            ("engine", Value::Object(engine)),
+            ("capabilities", Value::Object(Map::new())),
+        ]));
+        options.view = Some(Arc::new(move || Ok(view.clone())));
+    }
     let shared: Arc<Shared> = Shared::new(paths, options);
     shared.enter(|runtime| {
         for capability in capabilities {
@@ -31,12 +51,12 @@ fn scratch(name: &str, capabilities: &[&str], check: impl FnOnce(&Runtime)) {
                     state: text("armed"),
                     revision: definition.revision.into(),
                     generation: generation(runtime),
-                    acknowledged_version: Value::Null,
+                    acknowledged_version: engine.map_or(Value::Null, text),
                     warnings: Value::Array(
                         warnings.iter().map(|word| text(word.as_str())).collect(),
                     ),
                     also: Value::Null,
-                    keep_on: Value::Bool(false),
+                    keep_on: Value::Bool(keep_on),
                     actor: text("dashboard"),
                 })
                 .expect("armed");
@@ -433,6 +453,9 @@ fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
         assert_eq!(runtime.records(&On).unwrap().len(), 1);
     });
 }
+
+#[path = "join_review/saved_home.rs"]
+mod saved_home;
 
 #[path = "join_review/legacy_picture.rs"]
 mod legacy_picture;

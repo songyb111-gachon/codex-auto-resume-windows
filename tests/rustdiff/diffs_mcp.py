@@ -22,6 +22,8 @@ Run by run.py; never by the lanes' discovery.
 """
 from __future__ import annotations
 
+from rustdiff import rust_settings
+
 import json
 from pathlib import Path
 import re
@@ -144,6 +146,7 @@ class McpBase(ActingBase):
             asked_world = aw.world_for(workspace, **made)
             asked = stream(workspace) if callable(stream) else stream
             home = workspace / "home"
+            initial = bw.files_of(workspace) if side == "rust" else {}
             if side == "reference":
                 code, out, err, calls = ask_reference(home, asked_world, asked)
             else:
@@ -153,6 +156,9 @@ class McpBase(ActingBase):
             files = {name: data for name, data in bw.files_of(workspace).items() if not name.startswith("profile/")}
             ran.append((code, out, err, files, aw.state_dump(home), calls))
         (code, expected, err, files, state, calls), (code2, actual, _, files2, state2, calls2) = ran
+        rust_settings.files(files2, initial)
+        actual = rust_settings.wire(actual)
+        calls2 = rust_settings.project(calls2)
         retry_stamp.actions(state, made.get("now"))
         label = label or "a stream"
         if actual != expected and not nu13.settle(self, label, expected, actual) and not self.lines_judged(
@@ -608,7 +614,7 @@ class PanelDiff(McpBase):
                     _, line = self.harness.call("mcp.panel", world=full, preference=preference, pages=pages)
                     reply = json.loads(line.decode("utf-8"))["reply"]
                     self.assertTrue(reply.get("ok"), line[:500])
-                    actual = reply["value"]
+                    actual = rust_settings.project(reply["value"])
                 finally:
                     shutil.rmtree(spec_dir, ignore_errors=True)
                 for key in ("style", "script", "names", "prefixes", "font_stack", "tile", "rules"):

@@ -1,6 +1,5 @@
 use super::*;
-use car_platform::ui::popup::compare;
-use std::{cmp::Ordering, collections::HashSet};
+use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Period {
@@ -167,79 +166,5 @@ impl Filter {
         self.oldest = earliest.is_finite().then(|| day(w, earliest));
         demo.extend(order.sorted(kept, w.locale));
         demo
-    }
-}
-pub(super) struct Order {
-    pub col: usize,
-    pub down: bool,
-    pub chosen: bool,
-}
-impl Default for Order {
-    fn default() -> Self {
-        Self {
-            col: 3,
-            down: true,
-            chosen: false,
-        }
-    }
-}
-fn stamp(r: &Record, field: &str) -> f64 {
-    number(r.0.record().to_row(), field)
-}
-fn times(a: f64, b: f64, down: bool) -> Ordering {
-    match (a > 0., b > 0.) {
-        (false, true) => Ordering::Greater,
-        (true, false) => Ordering::Less,
-        _ if down => b.total_cmp(&a),
-        _ => a.total_cmp(&b),
-    }
-}
-impl Order {
-    pub fn click(&mut self, col: usize) {
-        if col >= 5 {
-            return;
-        }
-        self.chosen = true;
-        self.down = if col == self.col {
-            !self.down
-        } else {
-            col >= 3
-        };
-        self.col = col;
-    }
-    fn sorted(&self, mut rows: Vec<Record>, locale: &str) -> Vec<Record> {
-        let key = if self.col == 4 {
-            "outcome_at"
-        } else {
-            "detected_at"
-        };
-        if self.chosen {
-            rows.sort_by(|a, b| {
-                if self.col >= 3 {
-                    return times(stamp(a, key), stamp(b, key), self.down);
-                }
-                let cmp = compare(locale, &a.1.cells[self.col], &b.1.cells[self.col]);
-                if self.down { cmp.reverse() } else { cmp }
-            });
-            return rows;
-        }
-        // Keep the bridge order, even across timestamp ties and missing times.
-        let (mut extra, base): (Vec<_>, Vec<_>) = rows
-            .into_iter()
-            .partition(|r| actions::edition(r.0.record().to_row()));
-        extra.sort_by(|a, b| times(stamp(a, key), stamp(b, key), true));
-        let mut extra = extra.into_iter().peekable();
-        let mut mixed = vec![];
-        for r in base {
-            while extra
-                .peek()
-                .is_some_and(|other| stamp(other, key) > stamp(&r, key).max(0.))
-            {
-                mixed.push(extra.next().unwrap())
-            }
-            mixed.push(r)
-        }
-        mixed.extend(extra);
-        mixed
     }
 }

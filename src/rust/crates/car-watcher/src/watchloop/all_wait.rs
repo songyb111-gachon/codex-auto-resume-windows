@@ -17,6 +17,7 @@ fn proven(cause: &str) -> bool {
         cause,
         "engine_missing"
             | "history_unreadable"
+            | "conversation_unreadable"
             | "engine_incompatible"
             | "projection_table_missing"
             | "usage_probe_broken_answer"
@@ -134,6 +135,8 @@ struct Due {
     mixed: bool,
     other_home: bool,
     any: bool,
+    // Bounded by the public reason vocabulary, even for mixed backlogs.
+    present: std::collections::BTreeSet<String>,
 }
 impl Due {
     fn add(&mut self, why: &str) {
@@ -155,6 +158,9 @@ impl Due {
             | "account_changed"
             | "context_cost" => return,
             _ => {}
+        }
+        if explanation(why).is_some() {
+            self.present.insert(why.to_owned());
         }
         if self.count == 0 && explanation(why).is_some() {
             self.first = why.to_owned();
@@ -273,7 +279,7 @@ impl Look {
         &self,
         world: &dyn World,
         store: &Store,
-        state: &Loop,
+        state: &mut Loop,
         engine: Option<&dyn TickEngine>,
         note: &mut Map,
         time: (f64, &Value),
@@ -321,6 +327,7 @@ impl Look {
                 .as_deref()
                 .filter(|_| due.any || old.is_some_and(|m| number(m, "count") == 0))
         };
+        let mut present = std::mem::take(&mut due.present);
         let due_cause = due.cause(self.detection, unmatched, rule);
         let (cause, count) = if skip {
             ("", 0)
@@ -330,7 +337,7 @@ impl Look {
             if !self.checked_labels {
                 return Ok(None);
             }
-            ("history_unreadable", state.labels.changed)
+            ("conversation_unreadable", state.labels.changed)
         } else {
             due_cause
         };
@@ -343,7 +350,40 @@ impl Look {
             }
             return Ok(None);
         }
+        if cause == "engine_missing" && state.build_retry.skipped {
+            return Ok(None);
+        }
+        if !facts.enabled || managed.disable_auto_resume || facts.observe_only {
+            present.clear();
+        } else {
+            for why in [
+                Some(due_cause.0),
+                Some(cause),
+                self.detection,
+                self.rule,
+                unmatched,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if explanation(why).is_some() {
+                    present.insert(why.to_owned());
+                }
+            }
+        }
+        state
+            .retry
+            .clear
+            .observe(note, &present, version, || world.awake_seconds());
+        // A new proof series cannot borrow a count or a timed threshold from
+        // the previous explanation. Flat, ordinary waits retain their clock.
         let proof = proven(cause);
+        if proof
+            && previous.as_deref() != Some(cause)
+            && let Some(Value::Object(wait)) = note.get_mut("all_wait")
+        {
+            wait.shift_remove("cause");
+        }
         let enabled = settings::notification_enabled(&settings, "all_wait").unwrap_or(false);
         if let Some(key) = update(
             note,
@@ -363,6 +403,63 @@ impl Look {
             return Ok(Some((detail, key)));
         }
         Ok(None)
+    }
+}
+
+// Only completed looks advance this timer. A restart retains every receipt
+// and starts measuring absence again, never treating downtime as clear.
+#[derive(Default)]
+pub(super) struct Clear(std::collections::HashMap<String, f64>);
+impl Clear {
+    fn observe(
+        &mut self,
+        note: &mut Map,
+        present: &std::collections::BTreeSet<String>,
+        version: &str,
+        clock: impl FnOnce() -> Option<f64>,
+    ) {
+        let Some(Value::Object(wait)) = note.get_mut("all_wait") else {
+            self.0.clear();
+            return;
+        };
+        let Some(Value::Array(told)) = wait.get_mut("told") else {
+            self.0.clear();
+            return;
+        };
+        told.truncate(LIMIT);
+        self.0
+            .retain(|key, _| told.iter().any(|k| text(k) == Some(key)));
+        let active: Vec<_> = present
+            .iter()
+            .map(|reason| notice_key(reason, version))
+            .collect();
+        let now = if told.iter().any(|key| !active.contains(key)) {
+            clock()
+        } else {
+            None
+        };
+        told.retain(|key| {
+            let Some(id) = text(key).filter(|id| id.len() == 32) else {
+                return false;
+            };
+            if active.contains(key) {
+                self.0.remove(id);
+                return true;
+            }
+            let Some(at) = now else {
+                self.0.remove(id);
+                return true;
+            };
+            let start = self.0.entry(id.to_owned()).or_insert(at);
+            if at < *start {
+                *start = at;
+            }
+            if at - *start < 600. {
+                return true;
+            }
+            self.0.remove(id);
+            false
+        });
     }
 }
 

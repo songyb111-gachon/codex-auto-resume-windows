@@ -55,9 +55,18 @@ fn timed(exit: u64, limit: Duration) -> (bool, Duration, Duration, Duration, Dur
     let begin = Instant::now();
     child.stdin.take().unwrap().write_all(&[1]).unwrap();
     let mut oversleep = Duration::ZERO;
+    let mut wake = None;
     let end = begin + limit;
     let status = if exit < limit.as_millis() as u64 {
-        wait::until(&mut child, end)
+        wait::until_with(end, |requested| {
+            // One blocking wait for the entire remainder, never polling.
+            let start = Instant::now();
+            assert!(wake.is_none() && requested >= end.saturating_duration_since(start));
+            let answer = child.wait_timeout(requested)?;
+            let returned = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+            wake = Some((returned, start.elapsed()));
+            Ok(answer)
+        })
     } else {
         wait::until_with(end, |requested| {
             let start = Instant::now();
@@ -69,13 +78,21 @@ fn timed(exit: u64, limit: Duration) -> (bool, Duration, Duration, Duration, Dur
         })
     }
     .unwrap();
+    if wake.is_some() && status.is_some() {
+        assert_eq!(wait::until(&mut child, end).unwrap(), status);
+    }
     let elapsed = begin.elapsed();
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let used = cpu() - start_cpu;
     let [_, ended, _, _] = win::process_times(watched.raw()).unwrap();
     // FILETIME counts 100 ns from 1601.
     let ended = Duration::from_nanos(ended.saturating_sub(116_444_736_000_000_000) * 100);
-    let late = now.saturating_sub(ended);
+    // Charge all delay before entering the wait and after it returned. Windows
+    // may leave a signalled thread off CPU while it is still inside the wait.
+    let dispatch = wake.map_or(Duration::ZERO, |(returned, blocked)| {
+        returned.saturating_sub(ended).min(blocked)
+    });
+    let late = now.saturating_sub(ended).saturating_sub(dispatch);
     if status.is_none() {
         let _ = child.kill();
         child.wait().unwrap();

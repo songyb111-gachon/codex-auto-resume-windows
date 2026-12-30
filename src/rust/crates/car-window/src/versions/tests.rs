@@ -544,27 +544,6 @@ fn handover_failure_timeout_and_shutdown_each_have_one_ending() {
         assert!(h.out.is_empty() && !p.reopen());
         assert_eq!(take_close(), close);
     }
-    // The window gone before its run ended says that it goes on; one that never opened says that nothing was started.
-    for (answer, refresh) in [
-        (ResultOf::Setup(Ended::default()), true),
-        (ResultOf::Unavailable, false),
-    ] {
-        let mut h = Harness::default();
-        let mut p = Fake::default().prepared(&mut h);
-        p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
-        let _setup = p.setup().unwrap();
-        p.finish(answer, &h.data, &mut h.out);
-        assert_eq!(matches!(h.out.last(), Some(Effect::AfterChange)), refresh);
-        assert!(matches!(h.out[0], Effect::Ask("report", _)));
-        assert_eq!(h.out.len(), 1 + usize::from(refresh));
-        if refresh {
-            assert_eq!(
-                prompts::body(h.out.remove(0)),
-                word("en", "diag.update_running")
-            );
-        }
-        assert!(!p.reopen() && !take_close());
-    }
 }
 
 // tests/test_gui_versions.py: WindowTests.

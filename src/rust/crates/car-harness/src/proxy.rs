@@ -660,10 +660,10 @@ impl car_scheduler::Source for AskSource {
             vec![s(thread_id), s(queue_id), s(marker)],
         ))
     }
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
+    fn later_turns(&self, thread: &str, at: &Value, _: Option<&str>, marker: &str) -> Py<Vec<Map>> {
         maps(source(
             "later_turns",
-            vec![s(thread_id), after_ordinal.clone(), s(marker)],
+            vec![s(thread), at.clone(), s(marker)],
         ))
     }
     fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64> {
@@ -675,11 +675,8 @@ impl car_engine::Source for AskSource {
     fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
         opt_map(source("latest", vec![s(thread_id)]))
     }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
-        map(source(
-            "progress",
-            vec![s(thread_id), after_ordinal.clone()],
-        ))
+    fn progress(&self, thread: &str, ordinal: &Value, _: Option<&str>) -> Py<Map> {
+        map(source("progress", vec![s(thread), ordinal.clone()]))
     }
     fn latest_failures(
         &self,

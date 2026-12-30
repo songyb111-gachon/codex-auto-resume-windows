@@ -3,6 +3,8 @@ use super::*;
 
 struct SimApp<'a> {
     side: &'a Side,
+    neighbor: Option<&'a Side>,
+    fail_rebuild: bool,
     settings: With,
     exits: Rc<std::cell::Cell<usize>>,
     check_at_cancel: Option<std::path::PathBuf>,
@@ -27,6 +29,9 @@ impl HomesApp for SimApp<'_> {
     }
     fn info(&self, _: &str) {}
     fn record_failure(&self, label: &str, failed: &Fault) {
+        if self.fail_rebuild && label == "other Codex homes" {
+            return;
+        }
         panic!("{label}: {failed:?}")
     }
     fn now(&mut self) -> f64 {
@@ -66,6 +71,12 @@ impl HomesApp for SimApp<'_> {
         self.side.base.join("other").to_str().unwrap().into()
     }
     fn extra_home_lock(&mut self, path: &str) -> Result<Box<dyn HeldLock>, Adapter> {
+        if self
+            .neighbor
+            .is_some_and(|s| s.codex() == std::path::Path::new(path))
+        {
+            return Ok(Box::new(Held));
+        }
         assert_eq!(std::path::Path::new(path), self.side.codex());
         Ok(Box::new(Lock(self.exits.clone())))
     }
@@ -80,6 +91,12 @@ impl HomesApp for SimApp<'_> {
         key: &str,
         _: Rc<RefCell<Box<dyn HeldLock>>>,
     ) -> Res<Box<dyn TickEngine>> {
+        if let Some(side) = self.neighbor.filter(|s| folder_key(&s.codex()) == key) {
+            return Ok(run(side, store, key).engine);
+        }
+        if self.fail_rebuild {
+            return Err(Fault::named("OSError", "local rebuild"));
+        }
         Ok(run(self.side, store, key).engine)
     }
 }
@@ -87,6 +104,8 @@ impl HomesApp for SimApp<'_> {
 fn app(side: &Side) -> SimApp<'_> {
     SimApp {
         side,
+        neighbor: None,
+        fail_rebuild: false,
         settings: With(vec![side.codex()]),
         exits: Rc::default(),
         check_at_cancel: None,
@@ -476,3 +495,6 @@ fn readdition_while_retiring_does_not_accept_new_work_after_restart() {
     assert!(!homes.runs[0].retiring);
     homes.close(&mut app);
 }
+
+#[path = "local_retry.rs"]
+mod local_retry;

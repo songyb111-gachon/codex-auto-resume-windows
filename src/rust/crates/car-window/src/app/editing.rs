@@ -89,7 +89,7 @@ impl Editing {
 /// come as themselves (Windows sends VK_PROCESSKEY).
 pub(super) fn finishes(event: &Event) -> bool {
     match event {
-        Event::Menu(_) | Event::SystemChar(_) | Event::Open(_) => true,
+        Event::Close | Event::Menu(_) | Event::SystemChar(_) | Event::Open(_) => true,
         Event::Pointer(Pointer::Down { .. }) => true,
         Event::Key(k) => {
             k.down

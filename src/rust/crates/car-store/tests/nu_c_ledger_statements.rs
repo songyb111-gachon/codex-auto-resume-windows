@@ -183,3 +183,30 @@ fn an_attach_let_on_is_let_on_once() {
         ]
     );
 }
+
+#[test]
+fn the_ledger_can_read_the_store_application_id() {
+    assert_eq!(
+        ran("application-id", &["PRAGMA main.application_id"]),
+        [one(car_store::schema::MARK_VALUE)]
+    );
+}
+
+#[test]
+fn a_failed_errand_check_skips_the_body_and_leaves_the_next_guard_usable() {
+    let folder = std::env::temp_dir().join(format!("car-errand-check-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let store = Store::open(&folder, Arc::new(NoLinks)).unwrap();
+    store.set_enabled(true, NOW).unwrap();
+    let mut calls = 0;
+    let failed = store.errand_guard(Some(&mut || Err("RuntimeError")), |_| calls += 1);
+    let permitted = store.errand_guard(None, |permitted| permitted);
+    drop(store);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(matches!(
+        failed,
+        Err(car_store::errors::Error::Python("RuntimeError", _))
+    ));
+    assert_eq!(calls, 0);
+    assert!(permitted.unwrap());
+}

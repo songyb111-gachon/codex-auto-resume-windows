@@ -1599,26 +1599,34 @@ sending and protects work that an older version cannot take over.
 
 ---
 
-## v0.6.30 — Remaining work
+## v0.6.30 — Ready for what Codex changes, and the restructuring
 
 - The old C# window sources have moved out of the working tree. Comparisons that need them read the release tags.
-- Finish restructuring the Rust core and measure the effect on startup, memory and speed. This includes ownership,
-  types, error handling, concurrency, crate boundaries and access to SQLite, processes and communication between them.
-- Measure whether a real VS Code Agents window takes queued messages and how it handles a withdrawal.
-- Be ready for what a coming Codex may change: say when every recovery is stuck, and wait instead of guessing.
+- The restructuring of the Rust core: ownership, types, error handling, concurrency, crate boundaries and access to
+  SQLite, processes and communication between them. What Python left behind in it is v0.6.31's.
+- Be ready for what a coming Codex may change: say when every recovery is stuck, wait instead of guessing, and ask Codex
+  itself when its database can no longer be read.
 
-### v0.6.30-beta 🚧 — A sorted list of advanced features, and one word when every recovery is stuck (a pre-release)
+### v0.6.30-beta ✅ — A sorted list of advanced features, and one word when every recovery is stuck (a pre-release)
 
 The first beta of v0.6.30. In both editions one notice names the reason when every recovery waits for the same one, and an answer the app
 does not know is waited out. The advanced edition's list of features sorts by its headings. The C# sources are gone, and most of the
 restructuring is in.
+
+### v0.6.30 🚧 — The final after one beta
+
+The final reads the conversations that already have a recovery waiting through Codex itself when its files change shape. It can recover
+conversations an agent made, if you turn that on, and it says why an update cannot start. The waiting recoveries and the log sort by
+their headings, and a scheduled message stays with the Codex home it was written for.
 
 ---
 
 ## v0.6.31 — What Rust still has to give
 
 - Take out what the port from Python left behind in the Rust code, so that its structure and its types are Rust's own.
-- Use what Rust offers for speed, memory and safety wherever it is still unused, and measure each gain.
+- Use what Rust offers for speed, memory and safety wherever it is still unused, and measure each gain, that of v0.6.30's
+  restructuring too.
+- Measure whether a real VS Code Agents window takes queued messages and how it handles a withdrawal.
 - Move the installer's and the uninstaller's own work from PowerShell into the Rust programs. The script that downloads stays.
 - Review the size of the downloads right before the final.
 
@@ -1946,13 +1954,13 @@ Every window in Rust, recovery and setup fixes, and part of the core restructuri
 
         ↓
 
-v0.6.30-beta  🚧 In development
+v0.6.30-beta  ✅ Released
 The first beta: a sorted list of advanced features, and one word when every recovery is stuck
 
         ↓
 
-v0.6.30
-Remove the old C# sources, finish restructuring and measure VS Code's Agents window
+v0.6.30  🚧 In development
+Recoveries go on through changes in Codex, and the app says what holds them back
 
         ↓
 

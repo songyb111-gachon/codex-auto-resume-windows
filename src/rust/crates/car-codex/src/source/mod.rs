@@ -34,12 +34,20 @@ use crate::values::{
 use crate::workspace;
 
 mod batch;
+mod fallback;
+mod look;
+mod survey;
 pub use batch::HistorySample;
+use fallback::About;
+pub use fallback::BreakHistory;
 mod chain;
 mod changes;
 use changes::{HistoryChange, Scan};
 mod failed;
+mod launch;
 mod projections;
+mod reader;
+pub use reader::watch_reader;
 mod queue;
 mod turns;
 mod written;
@@ -192,6 +200,7 @@ impl Owners {
 }
 
 /// Codex's own files, read read-only.
+#[derive(Clone)]
 pub struct LocalSource {
     /// `_safe_path(Path(codex_home))`: the Codex home, resolved.
     pub home: String,
@@ -205,6 +214,15 @@ pub struct LocalSource {
     /// P18 (v0.6.16-beta.4): the kinds of conversation besides the app's `eligibility` takes up, set by the engine
     /// from its plug each tick; empty, the standard edition's always.
     pub session_kinds: BTreeSet<String>,
+    /// NU12b: who answers where a database cannot be read. None for everybody but the watcher.
+    documented: Option<Arc<dyn crate::documented::Tables>>,
+    fallback: Option<Arc<fallback::Memory>>,
+    quiet: Arc<Mutex<projections::Quiet>>,
+    launch: launch::History,
+    #[cfg(any(test, feature = "soak-probe"))]
+    clock: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
+    #[cfg(feature = "soak-probe")]
+    lag_ms: Option<u64>,
 }
 
 impl LocalSource {
@@ -222,7 +240,25 @@ impl LocalSource {
             owners: Arc::default(),
             widened: BTreeSet::new(),
             session_kinds: BTreeSet::new(),
+            documented: None,
+            fallback: None,
+            quiet: Arc::default(),
+            launch: Default::default(),
+            #[cfg(any(test, feature = "soak-probe"))]
+            clock: None,
+            #[cfg(feature = "soak-probe")]
+            lag_ms: None,
         })
+    }
+
+    /// This reader with a second way for the databases of its own home alone.
+    pub fn with_documented(
+        mut self,
+        by: Option<Arc<dyn crate::documented::Tables>>,
+    ) -> LocalSource {
+        self.fallback = by.as_ref().map(|_| Arc::default());
+        self.documented = by;
+        self
     }
 
     fn os(&self) -> &dyn Os {
@@ -283,14 +319,27 @@ impl LocalSource {
     /// Older files can survive a Codex migration. They are not a fallback: their history and queue can be stale.
     /// Discover on every read so a running watcher never stays attached to the pre-migration database.
     pub fn resolve(&self, kind: &str) -> Result<String> {
-        let found = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
-        if let Some(path) = self.discover(kind)? {
-            if self.check_file(&path, found, sql::BUSY_TIMEOUT)?.is_some() {
+        let index = DB_KINDS
+            .iter()
+            .position(|k| k.name == kind)
+            .ok_or(Error::Python("KeyError"))?;
+        let reset = |_: &Error| self.reset_break(index);
+        if let Some(path) = self.discover(kind).inspect_err(reset)? {
+            if self
+                .check_file(&path, &DB_KINDS[index], sql::BUSY_TIMEOUT)
+                .inspect_err(reset)?
+                .is_some()
+            {
+                self.reset_break(index);
                 return Ok(name_of(&path));
             }
             Err(Self::unsupported(kind))
         } else {
-            Err(self.missing(kind))
+            let error = self.missing(kind);
+            if error.is_history_not_yet() {
+                self.reset_break(index);
+            }
+            Err(error)
         }
     }
 
@@ -304,15 +353,46 @@ impl LocalSource {
     /// `_no_conversation()` (`history.py`, v0.6.26 final): whether the newest state database holds no conversation - a
     /// row's being only, never a column of one.
     fn no_conversation(&self) -> Result<bool> {
-        self.with_db("state", |connection| {
+        self.with_db("state", About::DatabaseOnly, |connection| {
             Ok(sql::query(connection, "SELECT 1 FROM threads LIMIT 1", &[])?.is_empty())
         })
     }
 
+    /// Keep the origin attached to this exact read, even if the next open is already healthy.
+    fn with_origin<T>(
+        &self,
+        kind: &str,
+        about: About<'_>,
+        body: impl FnOnce(&Connection, bool) -> Result<T>,
+    ) -> Result<T> {
+        self.with_observed(kind, about, |db, observed| body(db, observed.is_some()))
+    }
+
+    /// The same, with the walk that belongs to a documented answer. The last look before a launch asks its own answer.
+    fn with_observed<T>(
+        &self,
+        kind: &str,
+        about: About<'_>,
+        body: impl FnOnce(&Connection, Option<&look::Observed>) -> Result<T>,
+    ) -> Result<T> {
+        if kind == "history"
+            && self.fallback.is_some()
+            && let Some(history) = self.launch.current()?
+        {
+            return history.read(about, body);
+        }
+        batch::ReadBatch::once(self).read_within(sql::BUSY_TIMEOUT, kind, None, about, body)
+    }
+
     /// `_db(kind)`: a read-only connection to the newest generation of one of `DB_KINDS`, for the length of `body`.
     /// A failed read of Codex's files is the one refusal (`SourceError`), never what Codex's files said.
-    fn with_db<T>(&self, kind: &str, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        batch::ReadBatch::once(self).read(kind, body)
+    fn with_db<T>(
+        &self,
+        kind: &str,
+        about: About<'_>,
+        body: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
+        batch::ReadBatch::once(self).read(kind, about, body)
     }
 }
 

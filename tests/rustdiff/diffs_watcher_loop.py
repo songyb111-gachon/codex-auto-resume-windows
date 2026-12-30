@@ -363,6 +363,14 @@ class WatchLoopDiff(diffs.Base):
                 label = scenario["name"]
                 self.assertEqual(want["code"], got["code"], label)
                 py_files, rs_files = files(Path(want["home"])), files(home)
+                # Pin both results for the fields affected by the failed-build schedule.
+                # Every other file and heartbeat field must still agree byte for byte.
+                if label == "no engine yet":
+                    intended.held(self, label + " last tick", py_files["heartbeat"][0].pop("last_tick_ok"),
+                                  rs_files["heartbeat"][0].pop("last_tick_ok"))
+                if label == "engine missing":
+                    intended.held(self, label + " self-check", py_files.pop("selfcheck.json"),
+                                  rs_files.pop("selfcheck.json"))
                 self.assertEqual(py_files, rs_files, label)
                 # The log lines and every call the loop made: equal, or an intended entry's (intended.json).
                 intended.held(self, label, {"lines": want["lines"], "calls": json.loads(diffs.encode(want["calls"]))},

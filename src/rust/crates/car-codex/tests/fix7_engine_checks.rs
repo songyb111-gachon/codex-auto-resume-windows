@@ -27,8 +27,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Past `codex --version`'s 10 s, and past `codex queue --help`'s 20 s.
 const VERSION_LINGER: u64 = 12;
 const HELP_LINGER: u64 = 22;
-/// Past the App Server helper's close (4 s for the exit, then 1 s for the reader).
-const APPSERVER_LINGER: u64 = 8;
+/// Well past the App Server helper's close (4 s for the exit, then 1 s for the reader), on a slow runner too.
+const APPSERVER_LINGER: u64 = 14;
 
 struct Stand;
 
@@ -216,9 +216,11 @@ fn main() {
     if !opened {
         failed.push("the App Server helper opens on the stand-in");
     }
-    if took < Duration::from_secs(APPSERVER_LINGER - 1) {
+    // v0.6.30: a program the helper started can hold its output open for as long as it runs; the watcher does not
+    // wait for it (v0.6.26's stdout.close() did).
+    if took > Duration::from_secs(APPSERVER_LINGER - 2) {
         failed.push(
-            "the helper's close waits for the read in progress, as the reference's stdout.close() does",
+            "the helper's close gives up a read that a program the helper started holds open",
         );
     }
     if !failed.is_empty() {

@@ -8,6 +8,34 @@ fn reports_hide_whole_relative_names_and_keep_the_error() {
     };
     for (line, expected) in [
         (
+            "open 'Acme Users' Files/Report.docx Alice Smith.txt' failed",
+            "open '<path>' failed",
+        ),
+        (
+            "open 'Acme Clients/Project.txt' failed 3/5",
+            "open '<path>' failed 3/5",
+        ),
+        (
+            "open 'Acme Clients/Project.docx Alice Smith.txt' failed",
+            "open '<path>' failed",
+        ),
+        (
+            r#"open "Acme Clients\Project.docx Alice Smith.txt" failed"#,
+            r#"open "<path>" failed"#,
+        ),
+        (
+            "open 'Acme Clients/Users' Files.docx Alice Smith.txt' failed",
+            "open '<path>' failed",
+        ),
+        (
+            "open 'C%3A%5CAcme Clients%5CAlice Smith.txt' failed",
+            "open '<path>' failed",
+        ),
+        (
+            "open '/Acme Clients/Alice Smith.txt' failed",
+            "open '<path>' failed",
+        ),
+        (
             "open 'Clients/Project.docx Alice Smith.txt' failed",
             "open '<path>' failed",
         ),
@@ -94,5 +122,63 @@ fn reports_hide_whole_relative_names_and_keep_the_error() {
         ),
     ] {
         assert_eq!(redact.report_text(line), expected, "{line}");
+    }
+}
+
+#[test]
+fn truncated_operation_is_safe() {
+    let r = Redactor {
+        key: vec![0; 16],
+        user: None,
+    };
+    let line = r#"{"error":"open Acme Clients/Report.txt failed"}"#;
+    for end in 0..=line.len() {
+        r.report_text(&line[..end]);
+    }
+}
+
+#[test]
+fn quoted_folder_punctuation() {
+    let r = Redactor {
+        key: vec![0; 16],
+        user: None,
+    };
+    for symbol in ",;[]+=&'(){}#\x60".chars() {
+        for slash in ['/', '\\'] {
+            let line =
+                format!(r#"open "Acme{symbol}Clients{slash}Project.docx Alice Smith.txt" failed"#);
+            assert_eq!(r.report_text(&line), r#"open "<path>" failed"#, "{line}");
+        }
+    }
+}
+
+#[test]
+fn json_inside_a_string_is_no_folder() {
+    let r = Redactor {
+        key: vec![0; 16],
+        user: None,
+    };
+    for (line, expected) in [
+        // What opens the inner JSON stays, and what it says is read as its own text.
+        (
+            r#"{"detail":"{\"mail\":\"alice\u0040example.org\"}"}"#,
+            r#"{"detail":"{\"mail\":\"<email>\"}"}"#,
+        ),
+        (
+            r#"{"detail":"refused [{\"code\":5}, \"later\"]"}"#,
+            r#"{"detail":"refused [{\"code\":5}, \"later\"]"}"#,
+        ),
+        (
+            r#"{"detail":"{\"at\":\"Acme (old)\\North\"}"}"#,
+            r#"{"detail":"{\"at\":\"<path>\"}"}"#,
+        ),
+        (
+            r#"{"detail":"{\"at\":\"Acme (old)/North\"}"}"#,
+            r#"{"detail":"{\"at\":\"<path>\"}"}"#,
+        ),
+        // A folder that ends in its own separator is still one.
+        (r#"open "Acme (old)\" failed"#, r#"open "<path>\" failed"#),
+    ] {
+        assert_eq!(r.report_text(line), expected, "{line}");
     }
 }

@@ -95,8 +95,54 @@ pub const ACCEPTED_CHECKS: [(&str, &str); 4] = [
 /// `thread/queue/add` (threadId, input) and `thread/queue/delete` - beside the generated vocabulary (vocab_gen's CHECKS
 /// stay the tag's), as GF1 kept its words. Made only where `codex queue --help` ran and no longer offers the flags.
 pub const QUEUE_ADD_CHECK: &str = "protocol_queue_add_method";
-/// The checks this beta adds, written to a report only where they were made ([`second_way`]).
-pub const BETA_CHECKS: [&str; 1] = [QUEUE_ADD_CHECK];
+/// A database check and the read that can stand in for that one check.
+pub const READ_CHECKS: [(&str, &str); 2] = [
+    ("history_schema", "documented_history_read"),
+    ("queue_schema", "documented_queue_read"),
+];
+pub const BETA_CHECKS: [&str; 3] = [QUEUE_ADD_CHECK, READ_CHECKS[0].1, READ_CHECKS[1].1];
+
+pub(super) fn failed(checks: &Map, key: &str) -> bool {
+    checks.get(key).is_some_and(|v| pyval::is(v, FAIL))
+}
+
+pub(super) fn needs_read(checks: &Map, key: &str) -> bool {
+    checks
+        .get(key)
+        .is_some_and(|v| pyval::is(v, FAIL) || pyval::is(v, UNAVAILABLE))
+}
+
+fn read_instead(checks: &Map, capability: &str, key: &str) -> bool {
+    if !crate::documented::on() || !needs_read(checks, key) {
+        return false;
+    }
+    // Only recorded turns. The reduced history has no reset byte offset,
+    // and a queue listing cannot establish ownership for withdrawal.
+    if !matches!(
+        (capability, key),
+        (
+            "recovery_turn_tracking",
+            "history_schema" | "queue_schema" | "projection_table"
+        ) | (
+            "outcome_observation" | "transient_classification",
+            "history_schema"
+        ) | ("projection_freshness", "projection_table")
+    ) {
+        return false;
+    }
+    // Documented history uses the measured lag for freshness. An isolated
+    // projection failure on readable history still blocks the capability.
+    let db = if key == "projection_table" {
+        "history_schema"
+    } else {
+        key
+    };
+    READ_CHECKS.iter().any(|&(schema, read)| {
+        db == schema
+            && needs_read(checks, schema)
+            && checks.get(read).is_some_and(|v| pyval::is(v, PASS))
+    })
+}
 
 /// Whether `checks` accept the engine by A2's second way: `queue_flags` FAIL and `protocol_queue_add_method` PASS.
 /// `exact_thread_recovery` is then proven by official_location + version_runs + the schema, and capped at COMPATIBLE:
@@ -329,7 +375,7 @@ pub fn evaluate(checks: &Map, version: &Value, sources: &[Source<'_>]) -> Map {
         let results: Vec<&Value> = needed
             .iter()
             .map(|check| {
-                if routed && *check == "queue_flags" {
+                if (routed && *check == "queue_flags") || read_instead(checks, name, check) {
                     &TAKEN
                 } else {
                     checks.get(*check).unwrap_or(&MISSING)

@@ -51,7 +51,7 @@ fn typed_providers_are_called_once_and_keep_their_diagnostics() {
             source.try_marker_rows("", "");
             source.try_queued_rows("", "");
             source.try_queue_row("", "", "");
-            source.try_later_turns("", &Value::Null, "");
+            source.try_later_turns("", &Value::Null, None, "");
             source.try_foreign_queued("", "");
         }
     }

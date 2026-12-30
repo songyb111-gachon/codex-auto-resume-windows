@@ -1,4 +1,4 @@
-//! `codex/appserver.py`: the App Server, spoken to for exactly three things and closed again.
+//! `codex/appserver.py`: the finite App Server and the separate documented reader.
 //!
 //! A finite separate stdio server, opened for one call and shut: it reads the usage or deletes one queued message
 //! this product itself queued. `PROTOCOL_METHODS` is the whole of what it may be asked. The lines it writes are the
@@ -27,11 +27,15 @@ mod helper;
 mod input;
 mod oversize;
 mod reader;
+mod reads;
 mod wire;
+
 pub use helper::*;
 use input::Input;
 pub use oversize::*;
 pub use reader::*;
+pub use reads::READ_METHODS;
+pub(crate) use reads::ReadHelper;
 
 /// The only App Server methods the finite helper may call.
 pub const PROTOCOL_METHODS: [&str; 3] = [
@@ -253,7 +257,14 @@ pub struct Protocol<'a> {
 impl<'a> Protocol<'a> {
     /// `__enter__`: start the helper, say who we are, and check that it serves this home on Windows.
     pub fn open(backend: &'a mut Backend) -> Result<Protocol<'a>> {
+        Self::open_inner(backend, None)
+    }
+
+    fn open_inner(backend: &'a mut Backend, own: Option<&mut reads::Own>) -> Result<Protocol<'a>> {
         backend.compatible()?;
+        if own.as_ref().is_some_and(|o| Instant::now() >= o.deadline) {
+            return Err(Error::unavailable());
+        }
         let mut session = Protocol {
             backend,
             process: None,
@@ -264,7 +275,7 @@ impl<'a> Protocol<'a> {
             sequence: 0,
             refusal: None,
         };
-        match session.start() {
+        match session.start(own) {
             Ok(()) => Ok(session),
             Err(error) => {
                 if let Error::Adapter(code) = &error
@@ -279,7 +290,8 @@ impl<'a> Protocol<'a> {
         }
     }
 
-    fn start(&mut self) -> Result<()> {
+    fn start(&mut self, own: Option<&mut reads::Own>) -> Result<()> {
+        let until = own.as_ref().map(|o| o.deadline);
         let mut argv = self.backend.argv();
         argv.extend(["app-server".to_owned(), "--stdio".to_owned()]);
         let spawn = car_platform::spawn::Spawn::new(argv)
@@ -297,16 +309,19 @@ impl<'a> Protocol<'a> {
         if let Some(stdin) = child.stdin.take() {
             self.input.serve(stdin);
         }
+        let pid = child.id();
         self.process = Some(child);
-        let (send, receive) = sync_channel(RESPONSES);
+        let (send, receive) = sync_channel(if own.is_some() { 1 } else { RESPONSES });
         self.answers = Some(receive);
         if let Some(stdout) = stdout {
             let input = Arc::clone(&self.input);
-            let stdout = Closable {
-                inner: stdout,
-                closed: Arc::clone(&self.closed),
-            };
-            self.reader = Some(spawn_reader(stdout, input, send));
+            let stdout = Closable::new(stdout, Arc::clone(&self.closed))?;
+            self.reader = Some(if let Some(mark) = own {
+                mark.mark(system, pid)?;
+                reads::spawn(stdout, input, send)?
+            } else {
+                spawn_reader(stdout, input, send)
+            });
         }
         let version = self.backend.product_version.clone();
         let params = object(vec![
@@ -322,7 +337,10 @@ impl<'a> Protocol<'a> {
                 object(vec![("experimentalApi", Value::Bool(true))]),
             ),
         ]);
-        let response = self.call("initialize", Some(params))?;
+        let response = match until {
+            Some(end) => self.exchange_until(PROTOCOL_METHODS[0], Some(params), Some(end))?,
+            None => self.call("initialize", Some(params))?,
+        };
         let reply = wire::InitializeReply::decode(&response)?;
         let home = reply.home()?;
         // A server that does not say its home names no home, whatever folder this process was started in.
@@ -344,7 +362,7 @@ impl<'a> Protocol<'a> {
         }
         self.input.write_line(
             &object(vec![("method", Value::lit("initialized"))]),
-            Some(Instant::now() + Duration::from_secs_f64(CALL_SECONDS)),
+            Some(until.unwrap_or_else(|| Instant::now() + Duration::from_secs_f64(CALL_SECONDS))),
         )?;
         note(self.backend, "initialize", "ok");
         Ok(())
@@ -398,6 +416,15 @@ impl<'a> Protocol<'a> {
 
     /// `_call(method, params)`: one request, and its answer within CALL_SECONDS.
     fn exchange(&mut self, method: &str, params: Option<Value>) -> Result<Value> {
+        self.exchange_until(method, params, None)
+    }
+
+    fn exchange_until(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+        until: Option<Instant>,
+    ) -> Result<Value> {
         self.refusal = None;
         self.sequence += 1;
         let sequence = Value::from(self.sequence);
@@ -409,6 +436,10 @@ impl<'a> Protocol<'a> {
         }
         let unavailable = Error::Adapter("protocol_unavailable");
         let deadline = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
+        let deadline = until.map_or(deadline, |end| end.min(deadline));
+        if until.is_some() && Instant::now() >= deadline {
+            return Err(unavailable);
+        }
         self.input.asks(self.sequence);
         let request = Value::Object(request);
         if self.input.write_line(&request, Some(deadline)).is_err() {
@@ -447,8 +478,7 @@ impl<'a> Protocol<'a> {
     }
 
     /// `__exit__`: close the helper's input, give it EXIT_SECONDS to end, end it, give the reader JOIN_SECONDS, then
-    /// close its stdout: the close waits for the read in progress (a process the helper started can hold the pipe
-    /// open after the helper ended), the next read fails, and the reader thread is joined - none is left running.
+    /// cancel a pending read if a descendant still holds the output pipe.
     /// v0.6.29: a line the helper does not read holds none of these steps up (`input.rs`).
     pub fn close(&mut self) {
         shut(
@@ -479,11 +509,7 @@ fn shut(
     }
     input.finish(JOIN_SECONDS);
     if let Some(reader) = reader.take() {
-        let _ = reader
-            .done
-            .recv_timeout(Duration::from_secs_f64(JOIN_SECONDS));
-        closed.store(true, Ordering::SeqCst);
-        let _ = reader.join();
+        reader.finish(closed);
     }
     *answers = None;
 }

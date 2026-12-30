@@ -128,16 +128,15 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(len(set(l10n.ENDONYMS.values())), len(l10n.ENDONYMS))
 
     def test_every_catalog_has_exactly_the_english_keys(self):
-        """Parity stated directly, beside the bookkeeping above: a key one catalog lacks
-        is an English word in that language, and a key only one has is dead weight."""
+        """A missing key falls back to English and a key only one catalog has is dead weight."""
         english = set(l10n._read(l10n.DEFAULT))
+        self.assertLessEqual({"dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard"}, english)
         for locale in l10n.available():
             with self.subTest(locale):
                 self.assertEqual(set(l10n._read(locale)), english)
 
     def test_every_theme_choice_and_the_reopen_note_have_words_in_every_language(self):
-        """The theme picker is drawn from the settings schema, so a choice without a label
-        would show its raw value in the middle of a translated card."""
+        """A theme choice without a label would show its raw settings value in a translated card."""
         from codex_auto_resume import settings
         wanted = ["field.theme", "help.theme", "note.reopen_pending"]
         wanted += ["choice.theme." + choice for choice in settings.THEMES]

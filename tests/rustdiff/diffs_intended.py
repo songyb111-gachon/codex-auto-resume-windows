@@ -66,7 +66,16 @@ def problems(entries, folder: Path | None) -> list[str]:
             found.append("%s: the id is there twice" % where)
         seen.add(entry["id"])
         source = entry["source"]
-        if (not isinstance(source, dict) or set(source) != {"file", "text"} or source.get("file") not in intended.SOURCES
+        if entry["id"] == "agentthreads-settings":
+            # This decision is published in A15. Check the signed-off wording even on CI.
+            standard = (ROOT / "docs/STANDARDS.md").read_text(encoding="utf-8")
+            a15, = (line for line in standard.splitlines() if line.startswith("**A15** "))
+            decision = ("that setting is off by default, and every other check still applies "
+                        "(clarified on 2026-10-15; amended by the maintainer on 2026-10-28, "
+                        "issue #54, and on 2026-12-29, pull request #87).")
+            if source != {"file": "docs/STANDARDS.md", "text": decision} or decision not in a15:
+                found.append("%s: not the maintainer's A15 amendment" % where)
+        elif (not isinstance(source, dict) or set(source) != {"file", "text"} or source.get("file") not in intended.SOURCES
                 or not isinstance(source.get("text"), str) or not source["text"].strip()):
             found.append("%s: no source (file one of %s and the maintainer's words)" % (where, ", ".join(intended.SOURCES)))
         elif folder is not None:
@@ -207,7 +216,7 @@ class Nu13Parts(unittest.TestCase):
         self.assertEqual(made, {"local": [], "catalog_entries": len(nu13.ADDED), "compatible_sentence": 1,
                                 "moved_words": len(nu13.MOVED), "setup_words": len(nu13.SETUP), "maker_sentence": 1,
                                 "history_words": len(nu13.HISTORY), "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW),
-                                "weekly_sentence": 1})
+                                "read_words": len(nu13.READ_WORDS), "weekly_sentence": 1})
 
     def test_every_catalog_is_the_tags_once_the_saved_resets_sentence_is_put_back(self):
         # Seat resetname: the sentence changed in every language, once in each catalog and under a count of its own.
@@ -257,6 +266,7 @@ class Nu13Parts(unittest.TestCase):
         self.assertEqual(kinds, {"catalog_entries": len(nu13.ADDED), "moved_words": len(nu13.MOVED),
                                  "setup_words": len(nu13.SETUP), "history_words": len(nu13.HISTORY),
                                  "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW),
+                                 "agent_words": len(nu13.AGENT_WORDS), "read_words": len(nu13.READ_WORDS),
                                  "sort_words": len(nu13.SORT)})
         per = sum(kinds.values())
         judged = []

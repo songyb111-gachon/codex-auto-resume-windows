@@ -22,8 +22,11 @@ impl car_policy::plug::Plug for Plug {
         let mut result = Decision::Is(Alternative::Hold);
         ledger.lend(&mut |lent| {
             let db = lent.downcast_ref::<Connection>().unwrap();
+            let Value::Object(fields) = record else {
+                return;
+            };
             if (ClaimLedger { state: &self.0 })
-                .record(db, record, now)
+                .record_in(db, fields, now, || Some("local".into()))
                 .unwrap()
                 == Answer::Defer
             {
@@ -52,6 +55,10 @@ fn launch_is_durable_before_the_backend_can_accept() {
         ("record_id".into(), key()),
         ("thread_id".into(), string(THREAD)),
         ("turn_idle".into(), Value::Bool(true)),
+        (
+            "home_note".into(),
+            string(&super::super::prompt_save::note(&int(1), "local")),
+        ),
     ]);
     assert!(core.reserve_record(&row, NOW, &plug, None).unwrap().0);
     let reader = Connection::open(&s.path).unwrap();
@@ -91,6 +98,7 @@ fn scheduled(name: &str) -> Scratch {
             &string("at_time"),
             &When {
                 at: Value::Float(NOW),
+                home: string("local"),
                 ..When::default()
             },
         )
@@ -122,9 +130,13 @@ fn ask(s: &AdvancedState, id: Value, phase: &str, at: f64) -> Answer {
         ("thread_id".into(), string(THREAD)),
         ("phase".into(), string(phase)),
         ("turn_idle".into(), Value::Bool(true)),
+        (
+            "home_note".into(),
+            string(&super::super::prompt_save::note(&int(1), "local")),
+        ),
     ]);
     let result = ClaimLedger { state: s }
-        .record(&tx, &Value::Object(row), at)
+        .record_in(&tx, &row, at, || Some("local".into()))
         .unwrap();
     tx.commit().unwrap();
     result
@@ -348,4 +360,75 @@ fn restart_never_refunds_an_in_flight_or_uncertain_send() {
             if launch { Answer::Hold } else { Answer::Defer }
         );
     }
+}
+
+#[test]
+fn every_phase_requires_the_offered_home_and_one_live_assignment() {
+    let home = scheduled("home_checks");
+    let s = &home.0;
+    let db = db(s);
+    let ledger = ClaimLedger { state: s };
+    let note = |path| string(&super::super::prompt_save::note(&int(1), path));
+    let check = |phase, offered, current: Option<&str>| {
+        let row = Map::from_iter([
+            ("record_id".into(), key()),
+            ("thread_id".into(), string(THREAD)),
+            ("phase".into(), string(phase)),
+            ("turn_idle".into(), Value::Bool(true)),
+            ("home_note".into(), offered),
+        ]);
+        let tx = db.unchecked_transaction().unwrap();
+        let answer = ledger
+            .record_in(&tx, &row, NOW, || current.map(str::to_owned))
+            .unwrap();
+        tx.commit().unwrap();
+        answer
+    };
+    for phase in ["claim", "launch", "confirm"] {
+        for path in [None, Some(""), Some("foreign")] {
+            assert_eq!(check(phase, note("local"), path), Answer::Hold);
+        }
+        for offer in [Value::Null, note("foreign")] {
+            assert_eq!(check(phase, offer, Some("local")), Answer::Hold);
+        }
+        db.execute(
+            "UPDATE advanced.options SET choice='home:1:changed' WHERE choice LIKE 'home:1:%'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(check(phase, note("local"), Some("local")), Answer::Hold);
+        db.execute(
+            "UPDATE advanced.options SET choice=? WHERE choice='home:1:changed'",
+            [super::super::prompt_save::note(&int(1), "local")],
+        )
+        .unwrap();
+        assert_eq!(check(phase, note("local"), Some("local")), Answer::Defer);
+    }
+    release(s, NOW + 1.);
+    assert_eq!(old_totals(s), (0, None));
+    assert_eq!(
+        s.records_on(&string(THREAD)).unwrap()[0]["state"],
+        string("waiting")
+    );
+}
+
+#[test]
+fn a_changed_executable_refunds_once_and_keeps_the_retry_delay() {
+    let home = scheduled("changed_exe");
+    let s = &home.0;
+    assert_eq!(phase(s, "claim", NOW), Answer::Defer);
+    s.prompt_moved(
+        &key(),
+        &string("waiting"),
+        &Value::Float(NOW + 1.),
+        &Value::Null,
+        &string("usage"),
+        &string("usage_recheck_failed"),
+    )
+    .unwrap();
+    assert_eq!(old_totals(s), (1, Some(NOW)));
+    release(s, NOW + 2.);
+    assert_eq!(old_totals(s), (0, None));
+    assert!(holds(s, NOW + 61.));
+    assert!(!holds(s, NOW + 62.));
 }

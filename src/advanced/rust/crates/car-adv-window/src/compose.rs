@@ -432,6 +432,18 @@ impl Controls {
                     .set_ability(clock, if live { Ability::Ready } else { Ability::Off });
             }
         }
+        if b.id.is_some()
+            && let Some((id, _)) = self.buttons.iter().find(|p| matches!(p.1, Step::Find))
+        {
+            d.tree.change::<Spoken<Button>>(*id, |v| {
+                let label = v.0.set_text(&format!(
+                    "{} · {}",
+                    c.w("resets.field.conversation"),
+                    c.w("done.prompt_saved")
+                ));
+                v.0.set_ability(clock, Ability::Off).or(label)
+            });
+        }
         d.tree.show(self.modes.unwrap(), later);
         d.tree.show(self.after.unwrap(), after);
         d.tree.show(self.warning.unwrap(), steer);
@@ -490,6 +502,10 @@ impl Controls {
             self.down = None
         }
         let id = target?;
+        // A save reply can precede this event by less than one sync pass.
+        if b.id.is_some() && id == self.combos[0].0 {
+            return None;
+        }
         if Some(id) == self.edit {
             let taken = input::editor(&mut d.tree, id, clock, d.room, e, input, self.owner);
             if taken {

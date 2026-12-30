@@ -39,6 +39,7 @@ fn key(name: &str) -> Option<Key> {
         "panel_theme",
         "design",
         "reduce_motion",
+        "allow_agent_created_threads",
         "recover_usage_limit",
         "recover_network_transient",
         "recover_timeout",
@@ -408,6 +409,7 @@ impl Rows {
                 | "default_tier"
                 | "new_conversation_policy"
                 | "project_policy"
+                | "allow_agent_created_threads"
                 | "retry_wait_5"
                 | "chain_time_ceiling"
                 | "task_changed_guard"

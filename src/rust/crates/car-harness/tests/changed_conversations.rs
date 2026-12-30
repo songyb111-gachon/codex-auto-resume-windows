@@ -120,7 +120,14 @@ impl Home {
         let passed = source
             .passed_over_remembered(since, since, &Default::default())
             .unwrap();
-        Self::watch(&self.0, NOW, passed["passed"].clone(), after, enabled)
+        Self::watch(
+            &self.0,
+            NOW,
+            passed["passed"].clone(),
+            after,
+            enabled,
+            false,
+        )
     }
 
     fn watch(
@@ -129,6 +136,7 @@ impl Home {
         passed: Value,
         after: &[i64],
         enabled: bool,
+        restart: bool,
     ) -> (Value, Vec<String>) {
         let mut waits: Vec<_> = after
             .iter()
@@ -141,6 +149,9 @@ impl Home {
             .unwrap()
             .into_object()
             .unwrap();
+        if restart {
+            script.insert("restart".into(), Value::Bool(true));
+        }
         script.insert("passed".into(), passed);
         let req = Map::from([
             ("home".into(), Value::from(home.to_str().unwrap())),
@@ -177,7 +188,10 @@ impl Home {
         let wait = wait
             .into_object()
             .expect("an unreadable conversation must reach all_wait");
-        assert_eq!(wait["cause"], Value::from("history_unreadable"));
+        let line = car_surface::all_wait::line("en", &wait, NOW).unwrap();
+        assert_eq!(line.reason, "This cannot be read right now");
+        assert!(line.summary.starts_with("Conversation · 1 · "));
+        assert_eq!(wait["cause"], Value::from("conversation_unreadable"));
         assert_eq!(wait["count"], Value::from(1));
         assert_eq!(notices, ["all_wait"]);
     }
@@ -304,6 +318,7 @@ fn a_permanently_different_offset_is_told_at_half_an_hour() {
             Value::Array(vec![]),
             after,
             true,
+            false,
         )
     };
     assert_eq!(check(&[1799]), (Value::Null, vec![]));

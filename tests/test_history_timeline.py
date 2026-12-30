@@ -11,9 +11,10 @@ WINDOW = ROOT / "src" / "rust" / "crates" / "car-window" / "src"
 
 class SourceTests(unittest.TestCase):
     def test_the_detected_column_starts_newest_first_and_the_arrow_follows_the_order(self):
-        model = (WINDOW / "history" / "model.rs").read_text(encoding="utf-8")
-        self.assertRegex(model, r"col: 3,\s*down: true")
+        order = (WINDOW / "actions" / "order.rs").read_text(encoding="utf-8")
+        self.assertRegex(order, r"col: 3,\s*down: true")
         history = (WINDOW / "history.rs").read_text(encoding="utf-8")
+        self.assertIn("order: Order,", history)
         self.assertIn("Some((self.order.col, self.order.down))", history)
         table = (WINDOW / "actions" / "table.rs").read_text(encoding="utf-8")
         self.assertIn("let arrow = sort.filter(|&(k, _)| j == k).map(|(_, down)| down)", table)

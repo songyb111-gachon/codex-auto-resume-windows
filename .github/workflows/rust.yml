@@ -82,7 +82,8 @@ jobs:
     # of it).
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     runs-on: windows-latest
-    timeout-minutes: 60
+    # The whole suite takes 42 to 53 minutes with a warm cache; from an empty one it met 60 in its last part (run 52510941961).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -305,6 +306,34 @@ jobs:
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
+      - name: List the pinned Rust finals for both editions
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'published-rust'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          python tests/published_updown.py --plan > "$folder/plan.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "CAR_PUBLISHED_ARCHIVES=$folder" >> $env:GITHUB_ENV
+      - name: Download the published archives once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $folder = $env:CAR_PUBLISHED_ARCHIVES
+          foreach ($asset in (Get-Content -Raw -Encoding UTF8 "$folder/plan.json" | ConvertFrom-Json)) {
+            gh release download "v$($asset.version)" --repo songyb111-gachon/codex-auto-resume-windows --pattern $asset.name --dir $folder
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Check every published archive against scripts/release.json
+        run: python tests/published_updown.py --verify
+      - name: Update, repair, go back and update again on scratch homes
+        env:
+          PYTHONPATH: "src;tests"
+          CAR_NO_REAL_ENGINE: "1"
+          CAR_NO_REAL_POWER: "1"
+          CAR_NO_REAL_LAUNCH: "1"
+          CAR_NO_REAL_PROCESSES: "1"
+          CAR_NO_REAL_SECRETS: "1"
+          CAR_NO_REAL_NETWORK: "1"
+        run: python -m unittest test_published_updown
       # Here and not in rust-build, which every lane waits for: these are the programs the archives above were packed from.
       - name: Check the shipped DLLs for panic wires and soak probes
         shell: bash

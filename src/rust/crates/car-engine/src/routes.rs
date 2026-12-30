@@ -35,23 +35,28 @@ fn route_of(answer: UnloadedAnswer) -> Option<Route> {
 }
 
 impl Engine {
-    /// `_route(row, app, vector)`: (the route the plug names for `row`, or None; what the app said of it).
+    /// The app, the route the plug names for this row and what the app said of it.
     pub(crate) fn route(
         &mut self,
         row: &Row,
-        app: &Value,
+        thread: &str,
         vector: &mut Vector,
-    ) -> Py<(Option<Route>, Value)> {
-        if !truthy(app) {
-            return Ok((self.unheld(row, vector)?, Value::from("notLoaded")));
+    ) -> Py<(Value, Option<Route>, Value)> {
+        let (app, proven) = self.backend.app_with_writer(thread)?;
+        if !truthy(&app) {
+            return Ok((app, self.unheld(row, vector)?, Value::from("notLoaded")));
         }
-        let loaded = self.backend.loaded(&s(row, "thread_id"), app)?;
+        let loaded = if proven {
+            Value::from("loaded")
+        } else {
+            self.backend.loaded(thread, &app)?
+        };
         // v0.6.16-beta.4: or held by another Codex session (engine/tosession.rs).
         let route = match self.unloaded(row, &loaded, vector) {
             Some(route) => Some(route),
             None => self.session(row, &loaded, vector),
         };
-        Ok((route, loaded))
+        Ok((app, route, loaded))
     }
 
     /// `_still_where(thread_id, app, route)`: the re-check under the dispatch lock.
@@ -64,8 +69,12 @@ impl Engine {
         if matches!(app, Value::Null) {
             return Ok(self.unheld_now(thread_id, false));
         }
-        if !py::eq(&self.backend.app_for_thread(thread_id)?, app) {
+        let (current, proven) = self.backend.app_with_writer(thread_id)?;
+        if !py::eq(&current, app) {
             return Ok(false);
+        }
+        if proven {
+            return Ok(route.is_none());
         }
         let loaded = self.backend.loaded(thread_id, app)?;
         if route.is_some_and(|route| route.is(Alternative::ToSession)) {
@@ -221,7 +230,7 @@ impl Engine {
         };
         unlock();
         let response = {
-            let guard = crate::launches::SubmissionGuard::new(self, key.clone(), None);
+            let guard = crate::launches::SubmissionGuard::new(self, key.clone(), &claim, None);
             let authorized = || -> Py<bool> {
                 Ok(guard.prepared()
                     && (self.home_lock)()?

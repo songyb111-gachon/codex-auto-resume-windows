@@ -65,6 +65,9 @@ impl crate::afterwork::Activity for Driven {
 }
 
 impl TickEngine for Driven {
+    fn exchange_refunds(&mut self, held: &mut car_engine::announce::Refunds) {
+        self.0.exchange_refunds(held);
+    }
     fn tick(&mut self) -> Res<()> {
         py(self.0.tick())
     }
@@ -78,7 +81,7 @@ impl TickEngine for Driven {
         py(self.0.watch_needed())
     }
     fn watch(&mut self) -> Res<()> {
-        py(self.0.watch())
+        py(self.0.between_polls().map_err(|error| error.class()))
     }
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>> {
         Ok(self

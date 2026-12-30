@@ -28,6 +28,9 @@ use crate::watchloop::{Adapter, Fired, Reload, TickEngine, World};
 pub trait EngineMaker {
     /// Told once, as App is made: what the engine and its backend are built from.
     fn bind(&mut self, _bound: crate::join::Bound) {}
+    fn failed_stamp(&self) -> Option<(u64, u128)> {
+        None
+    }
     fn refresh_codex_exe(&mut self, _codex_exe: Option<String>) {}
     /// `Engine(store, source, self.backend(), plug=self.plug, ...)` with `apply_policy(values, managed)`.
     fn engine(
@@ -317,27 +320,6 @@ impl App {
         app.maker.bind(bound);
         app
     }
-    /// `_read_settings()`: the stored settings, or None while the file is there and cannot be read (said once).
-    fn read_settings(&mut self) -> Option<Map> {
-        match car_policy::settings::read_stamped(&*self.os, self.paths.path(Which::SettingsFile)) {
-            Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => {
-                if !self.settings_unread {
-                    self.settings_unread = true;
-                    self.info(&format!("the settings file could not be read ({reason}); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick"));
-                }
-                None
-            }
-            Err(_) => None,
-            Ok((stored, stamp)) => {
-                self.settings_stamp.set(Some(stamp));
-                if self.settings_unread {
-                    self.settings_unread = false;
-                    self.info("the settings file was read again");
-                }
-                Some(stored)
-            }
-        }
-    }
 
     #[doc(hidden)]
     pub fn harness_settings(&self) -> (&Map, &Map) {
@@ -452,18 +434,7 @@ fn car_watcher_stamp(_clock: &crate::clock::LogClock) -> String {
     }
 }
 
-/// `codex_exe or self.settings.get("codex_exe")`: the watcher has no argument; a setting that is text and not empty.
-fn codex_exe_setting(settings: &Map) -> Option<String> {
-    settings
-        .get("codex_exe")
-        .and_then(crate::join::text)
-        .filter(|found| !found.is_empty())
-        .map(str::to_owned)
-}
-
-fn adapter(error: car_machine::domain::errors::AdapterError) -> Adapter {
-    Adapter(error.0.to_owned())
-}
+use switches::{adapter, codex_exe_setting};
 
 impl World for App {
     fn enter_mutex(&mut self) -> Result<bool, Adapter> {
@@ -581,6 +552,24 @@ impl World for App {
         let store = Store::open_with(state, options)?;
         let from = store.migrated_from;
         Ok((Rc::new(store), from))
+    }
+    fn awake_seconds(&self) -> Option<f64> {
+        car_platform::power::awake_seconds()
+    }
+    fn failed_stamp(&self) -> Option<(u64, u128)> {
+        self.maker.failed_stamp()
+    }
+    fn refresh_waiting(&mut self, store: &Store) {
+        self.refresh_settings(None);
+        self.managed_pause(store);
+        if self.settings_good
+            && store.settings_facts().is_ok_and(|s| {
+                s.observe_only
+                    != matches!(self.settings.get("observe_only"), Some(Value::Bool(true)))
+            })
+        {
+            self.observe_only(store);
+        }
     }
     fn engine_moved(&mut self) -> bool {
         self.maker.engine_moved()

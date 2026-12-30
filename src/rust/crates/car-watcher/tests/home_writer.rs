@@ -1,6 +1,10 @@
 //! Two homes, two desktop writers. Only scratch copies of this test answer probes.
 #[path = "../../car-codex/tests/support/desktop.rs"]
 mod desktop;
+#[path = "home_writer/lifetime.rs"]
+mod lifetime;
+#[path = "../../car-engine/tests/r6_world/mod.rs"]
+mod r6_world;
 
 use car_codex::transport::Backend;
 use car_machine::json::Value;
@@ -28,6 +32,7 @@ fn main() {
         return;
     }
     assert!(!args.iter().any(|a| a == "queue" || a == "app-server"));
+    lifetime::check();
     for name in ["codex.exe", "updated\\codex.exe", "writer.exe"] {
         check(name);
     }

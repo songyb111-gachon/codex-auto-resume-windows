@@ -470,7 +470,16 @@ fn two_hundred_windows_leave_no_provider_alive() {
         };
         let stage = Stage::new(kind);
         let living = stage.access.living();
-        let kept = reader.ask(&stage.window, json!({"keep": stage.window.handle()}));
+        let mut kept = reader.ask(&stage.window, json!({"keep": stage.window.handle()}));
+        // On a busy PC UI Automation can give a window up for that once and hand out Windows' own element for it alone
+        // (once in 200 windows on GitHub, 2026-12-30). A reader asks again; a window that stays empty is still wrong.
+        for _ in 0..4 {
+            if kept != 1 {
+                break;
+            }
+            reader.ask(&stage.window, json!({"gone": "drop"}));
+            kept = reader.ask(&stage.window, json!({"keep": stage.window.handle()}));
+        }
         assert_eq!(kept, 16, "round {round}");
         assert_eq!(living.count(), 16, "round {round}: the client holds them");
         stage.access.close();

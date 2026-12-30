@@ -234,8 +234,10 @@ impl Providers {
                 for (j, (col, &head)) in list.columns.iter().zip(&v.heads).enumerate() {
                     let key = self.key(owner, Part::Heading(j));
                     let mut said = Said::new(Role::Text, &col.title);
-                    said.press = Some(Press);
-                    if list.sortable {
+                    if j < list.sort_limit {
+                        said.press = Some(Press);
+                    }
+                    if list.sortable && j < list.sort_limit {
                         said.focus = Focus::Can;
                         if focus == Some(id) && list.heading_focus == Some(j) {
                             focused = Some(key);
@@ -565,7 +567,13 @@ impl List {
         }
         let v = self.view(at);
         let (key, column) = match part {
-            Some(Part::Heading(j)) if act == Act::Press && *j < self.columns.len() => {
+            Some(Part::Heading(j)) if act == Act::Focus => {
+                self.focus_heading(at, *j);
+                return None;
+            }
+            Some(Part::Heading(j))
+                if act == Act::Press && *j < self.columns.len().min(self.sort_limit) =>
+            {
                 return Some(Event::Heading(*j));
             }
             Some(Part::Row(k)) => (k, None),
@@ -591,6 +599,7 @@ impl List {
             _ => return None,
         };
         let i = *self.index.get(key)?;
+        self.heading_focus = None;
         self.show(at, i);
         if let Some(j) = column {
             let head = v.heads.get(j)?;

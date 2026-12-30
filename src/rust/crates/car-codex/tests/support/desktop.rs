@@ -25,12 +25,18 @@ pub struct Stand {
     pub profile: Option<String>,
     pub unlisted: Option<i64>,
     pub rows: Vec<Value>,
+    pub live_rows: Mutex<Option<Vec<Value>>>,
+    pub disconnected: std::sync::atomic::AtomicBool,
+    pub advance: std::sync::atomic::AtomicU64,
+    pub resource_log: Mutex<Option<Vec<Vec<String>>>>,
+    pub inventories: std::sync::atomic::AtomicUsize,
     pub reads: std::sync::atomic::AtomicUsize,
     pub holders: Mutex<Vec<i64>>,
     pub answers: Mutex<std::collections::VecDeque<Holders>>,
     pub lock_times: Mutex<Vec<f64>>,
     pub cost_ms: u64,
     pub clock_ms: std::sync::atomic::AtomicU64,
+    pub scoped_holders: std::collections::BTreeMap<PathBuf, Vec<i64>>,
     locks: Mutex<std::collections::BTreeMap<String, Holders>>,
     pub signed_engines: Vec<String>,
     pub packages: Option<Vec<car_codex::system::PackageRecord>>,
@@ -52,12 +58,18 @@ impl Stand {
             profile: None,
             unlisted: None,
             rows,
+            live_rows: Default::default(),
+            disconnected: Default::default(),
+            advance: Default::default(),
+            resource_log: Default::default(),
+            inventories: Default::default(),
             reads: Default::default(),
             holders: Mutex::new(holders.to_vec()),
             answers: Mutex::default(),
             lock_times: Mutex::default(),
             cost_ms: 0,
             clock_ms: Default::default(),
+            scoped_holders: Default::default(),
             locks: Mutex::default(),
             signed_engines: Vec::new(),
             packages: None,
@@ -74,20 +86,24 @@ impl Stand {
     }
 
     fn created(&self, pid: i64) -> Option<(String, i64)> {
-        self.rows.iter().find_map(|row| match row {
-            Value::Object(map) if map.get("pid") == Some(&Value::from(pid)) => {
-                let path = match map.get("path") {
-                    Some(Value::Str(text)) => text.as_str()?.to_owned(),
-                    _ => return None,
-                };
-                let created = match map.get("created") {
-                    Some(Value::Int(at)) => at.as_i64()?,
-                    _ => return None,
-                };
-                Some((path, created))
-            }
-            _ => None,
-        })
+        let live = self.live_rows.lock().unwrap();
+        live.as_ref()
+            .unwrap_or(&self.rows)
+            .iter()
+            .find_map(|row| match row {
+                Value::Object(map) if map.get("pid") == Some(&Value::from(pid)) => {
+                    let path = match map.get("path") {
+                        Some(Value::Str(text)) => text.as_str()?.to_owned(),
+                        _ => return None,
+                    };
+                    let created = match map.get("created") {
+                        Some(Value::Int(at)) => at.as_i64()?,
+                        _ => return None,
+                    };
+                    Some((path, created))
+                }
+                _ => None,
+            })
     }
 }
 
@@ -102,7 +118,15 @@ impl System for Stand {
     fn processes_named(&self, _names: &[&str], _families: &[&str]) -> Result<Vec<Value>> {
         self.reads
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let mut rows = self.rows.clone();
+        self.inventories
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut rows = self
+            .live_rows
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap_or(&self.rows)
+            .clone();
         if let Some(pid) = self.unlisted {
             rows.retain(
                 |row| !matches!(row,Value::Object(m) if m.get("pid")==Some(&Value::from(pid))),
@@ -113,6 +137,10 @@ impl System for Stand {
     fn resource_users(&self, paths: &[String]) -> Result<Vec<Value>> {
         self.reads
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if let Some(log) = self.resource_log.lock().unwrap().as_mut() {
+            assert!(log.len() < 96, "unexpected polling");
+            log.push(paths.to_vec());
+        }
         let mut users = Vec::new();
         if paths.iter().any(|path| path.ends_with(".lock")) {
             self.lock_times.lock().unwrap().push(self.monotonic());
@@ -135,10 +163,14 @@ impl System for Stand {
         }
         if paths.iter().any(|path| !path.ends_with(".lock")) {
             // Preserve deliberately repeated database rows in the pairing tests.
+            let default = self.holders.lock().unwrap();
+            let holders = paths
+                .iter()
+                .filter_map(|path| std::path::Path::new(path).parent())
+                .find_map(|home| self.scoped_holders.get(home))
+                .unwrap_or(&default);
             users.extend(
-                self.holders
-                    .lock()
-                    .unwrap()
+                holders
                     .iter()
                     .filter_map(|pid| self.created(*pid).map(|(_, created)| (*pid, created))),
             );
@@ -182,7 +214,8 @@ impl System for Stand {
         !self.writable
     }
     fn connected(&self, main: u32, writer: u32) -> bool {
-        self.client_listener == Some((main, writer))
+        !self.disconnected.load(std::sync::atomic::Ordering::Relaxed)
+            && self.client_listener == Some((main, writer))
     }
     fn signer(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
         if path == r"c:\tools\monitor.exe" {
@@ -208,7 +241,7 @@ impl System for Stand {
     }
     fn monotonic(&self) -> f64 {
         1000.0
-            + self.elapsed as f64
+            + (self.elapsed + self.advance.load(std::sync::atomic::Ordering::Relaxed)) as f64
             + self.clock_ms.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0
     }
     fn resolve(&self, text: &str) -> Option<String> {

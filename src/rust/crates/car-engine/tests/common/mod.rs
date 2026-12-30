@@ -320,7 +320,13 @@ impl car_scheduler::Source for Reader {
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
         panic!("unexpected queue_row")
     }
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
+    fn later_turns(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+        marker: &str,
+    ) -> Py<Vec<Map>> {
         panic!("unexpected later_turns")
     }
     fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64> {
@@ -333,7 +339,12 @@ impl Source for Reader {
     fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
         Ok(Some(record()))
     }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
+    fn progress(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+    ) -> Py<Map> {
         panic!("unexpected progress")
     }
     fn latest_failures(

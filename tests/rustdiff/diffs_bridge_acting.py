@@ -23,6 +23,7 @@ afterwards, and the calls each side made through its Host seam - in order, with 
 Run by run.py; never by the lanes' discovery.
 """
 from __future__ import annotations
+from rustdiff import rust_settings
 
 import difflib
 import hashlib
@@ -59,22 +60,18 @@ ACTING = ("start-watcher", "stop-watcher", "clear-history", "cancel-all", "resca
           "project-rule", "power-arm", "power-disarm", "once-words")
 COUNTS = {"streams": 0, "requests": 0, "calls": 0}
 
-
 def golden_now() -> float:
     import make_screenshots
 
     return float(make_screenshots.ENVELOPE_NOW)
 
-
 NOW = None
-
 
 def now() -> float:
     global NOW
     if NOW is None:
         NOW = golden_now()
     return NOW
-
 
 def power_file(document) -> "callable":
     """A power-action.json of these bytes (or this document) in the home before the stream."""
@@ -84,7 +81,6 @@ def power_file(document) -> "callable":
         data = document if isinstance(document, bytes) else json.dumps(document, sort_keys=True).encode("utf-8")
         path.write_bytes(data)
     return tune
-
 
 def armed(**changes) -> dict:
     """A power-action.json armed as the Dashboard arms it, under a fixed nonce."""
@@ -98,14 +94,12 @@ def armed(**changes) -> dict:
     document.update(changes)
     return document
 
-
 def chained(*tunes):
     def tune(workspace):
         for each in tunes:
             if each is not None:
                 each(workspace)
     return tune
-
 
 def with_store(action):
     """`action(store)` on the home's own state, through the worktree's store (as wiregolden's stand-ins do)."""
@@ -201,6 +195,7 @@ class ActingBase(BridgeBase):
             stream = stdin(workspace) if callable(stdin) else (stdin if stdin is not None else
                                                               (lines(*asked) if asked else b""))
             home = workspace / "home"
+            initial = bw.files_of(workspace) if side == "rust" else {}
             if side == "reference":
                 code, out, err, calls, result = aw.ask_reference(home, asked_world, mode="call" if method else mode,
                                                                  stdin=stream, argv=argv, method=method, args=args)
@@ -217,6 +212,10 @@ class ActingBase(BridgeBase):
             files = {name: data for name, data in bw.files_of(workspace).items() if not name.startswith("profile/")}
             ran.append((code, out, err, files, aw.state_dump(home), calls, result))
         (code, expected, err, files, state, calls, result), (code2, actual, _, files2, state2, calls2, result2) = ran
+        rust_settings.files(files2, initial)
+        actual = rust_settings.wire(actual)
+        calls2 = rust_settings.project(calls2)
+        result2 = rust_settings.project(result2)
         retry_stamp.actions(state, made.get("now"))
         label = label or "a stream"
         if label.startswith("startup: ") or argv == ("startup", "-"):

@@ -8,7 +8,9 @@
 use crate::RecordState;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_policy::classify::gates::{HELD, POSTPONED, Vector, WAIT, decode_gates, gate};
+use car_policy::classify::gates::{
+    HELD, POSTPONED, RESEND_RETURNED, Vector, WAIT, decode_gates, gate,
+};
 
 use crate::py::{self, get, opt, s, text, text_of, truthy, with};
 use crate::{Engine, Rec, Row};
@@ -38,7 +40,41 @@ pub(crate) struct Refund {
     retry: f64,
 }
 
+/// Move-only proof held by one home across an engine change. No reader,
+/// usage permission or transport is carried with it.
+#[derive(Default)]
+pub struct Refunds(std::collections::HashMap<String, Refund>);
+
+impl Refunds {
+    /// Only restore the original reservations. No polling, notifications
+    /// or plug callbacks during shutdown, and no wait for the retry time.
+    pub fn flush(
+        &self,
+        store: &dyn crate::seam::Store,
+        until: std::time::Instant,
+        now: impl Fn() -> f64,
+    ) {
+        for r in self.0.values() {
+            if std::time::Instant::now() >= until {
+                break;
+            }
+            let _ = store.refund_launch(
+                &r.before,
+                get(&r.claim, "submitted_at"),
+                &r.target,
+                &r.reason,
+                now(),
+                r.retry,
+            );
+        }
+    }
+}
+
 impl Engine {
+    pub fn exchange_refunds(&mut self, held: &mut Refunds) {
+        std::mem::swap(&mut self.refunds, &mut held.0);
+    }
+
     // ----------------------------------------------------------------- helpers
     /// `transition(row, state, reason, delay=..., event=..., **extra)`.
     pub fn transition(
@@ -107,8 +143,38 @@ impl Engine {
         Ok(())
     }
 
+    pub(crate) fn submitting(&mut self, row: &Row, resend: bool, at: f64) {
+        if resend {
+            let key = Self::key_of(row);
+            if let Some(sent) = self.own_sends.get_mut(&key)
+                && sent.reserved.is_none()
+                && sent.matches(row)
+            {
+                sent.reserved = Some(at);
+                self.notify_transition(row, "submitting");
+                return;
+            }
+        }
+        self.moved(row, "submitting");
+    }
+
     /// `moved(row, state)`: P14 - tell the plug that `row` has just moved to `state`. NULL is never told.
     pub fn moved(&mut self, row: &Row, state: &str) {
+        if !self.own_sends.is_empty() {
+            let key = Self::key_of(row);
+            if state != "submission_unknown"
+                || self
+                    .own_sends
+                    .get(&key)
+                    .is_some_and(|s| s.reserved.is_some())
+            {
+                self.own_sends.remove(&key);
+            }
+        }
+        self.notify_transition(row, state);
+    }
+
+    fn notify_transition(&self, row: &Row, state: &str) {
         if !self.plug.is_null() && text_of(row, "state") != Some(state) {
             self.plug.moved(&Value::Object(row.clone()), state);
         }
@@ -128,8 +194,27 @@ impl Engine {
             .store
             .refund_launch(before, stamp, target, reason, now, next)
         {
-            Ok(true) => self.moved(claim, target),
-            Ok(false) => (),
+            Ok(restored) => {
+                if target == "submission_unknown" {
+                    let key = Self::key_of(before);
+                    if let Some(sent) = self.own_sends.get_mut(&key)
+                        && sent.reserved.is_some()
+                        && sent.reserved == py::arithmetic(stamp)
+                    {
+                        if restored && sent.matches(before) {
+                            sent.reserved = None;
+                        } else {
+                            self.own_sends.remove(&key);
+                        }
+                    }
+                }
+                if restored && target == "submission_unknown" {
+                    // This second send never left: no unproven delivery, and the edition's one time for it is unspent.
+                    self.notify_transition(claim, RESEND_RETURNED);
+                } else if restored {
+                    self.moved(claim, target);
+                }
+            }
             Err(e) => {
                 self.refunds.insert(
                     s(before, "interruption_id"),

@@ -209,13 +209,28 @@ impl LocalSource {
         else {
             return Ok(BTreeSet::new());
         };
-        let activity = self.with_db("history", |db| {
+        // Reserve a place in the bounded check for the newest unfamiliar label.
+        // Only that conversation's own activity can supersede its failed turn.
+        let label = rows
+            .iter()
+            .filter_map(|row| {
+                let Value::Object(m) = row else { return None };
+                let kind = crate::unknown::unknown_label(text(m.get("kind")?)?)?;
+                Some((
+                    timestamp(m.get("completed_at")?)?,
+                    kind,
+                    text(m.get("thread_id")?)?,
+                ))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let priority = label.as_ref().map_or("", |x| x.2);
+        let activity = self.scan("history", |db| {
             Ok(sql::query(
                 db,
                 "SELECT thread_id,max(coalesce(completed_at,started_at)) AS recent
              FROM thread_turns WHERE coalesce(completed_at,started_at)>=?
-             GROUP BY thread_id ORDER BY recent DESC LIMIT 513",
-                &[Param::Real(start)],
+             GROUP BY thread_id ORDER BY thread_id = ? DESC, recent DESC LIMIT 513",
+                &[Param::Real(start), Param::Text(priority)],
             )?)
         })?;
         let mut current = BTreeSet::new();
@@ -241,7 +256,7 @@ impl LocalSource {
             .map(|row| row.get("thread_id").param())
             .collect();
         let marks = vec!["?"; args.len()].join(",");
-        let state=self.with_db("state",|db| Ok(sql::query(db,&format!(
+        let state=self.with_db("state", About::DatabaseOnly,|db| Ok(sql::query(db,&format!(
             "SELECT id,rollout_path,source,thread_source,archived,history_mode FROM threads WHERE id IN ({marks})"),&args)?))?;
         let empty = BTreeSet::new();
         for row in &state {
@@ -260,7 +275,16 @@ impl LocalSource {
                 current.insert(id.to_owned());
             }
         }
-        current.retain(|id| times[id.as_str()] > cutoff);
+        current.retain(|id| {
+            let at = times[id.as_str()];
+            if let Some((failed, _, thread)) = &label
+                && id == thread
+            {
+                at == *failed
+            } else {
+                at > cutoff
+            }
+        });
         Ok(current)
     }
 

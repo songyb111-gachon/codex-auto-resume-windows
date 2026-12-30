@@ -331,6 +331,9 @@ pub trait Store {
 
 /// What the watch reads of Codex (`LocalSource`'s methods).
 pub trait Source {
+    /// Add the saved turns this look may need, including a watch before the first tick.
+    fn recorded_turns(&self, _rows: &mut dyn Iterator<Item = &Map>) {}
+
     /// A native reader can compare the exact words, including after a restart.
     /// Older read adapters expose only the ids of queued messages.
     fn queue_fingerprints(&self) -> bool {
@@ -339,7 +342,14 @@ pub trait Source {
     fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
     fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
     fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map>;
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>>;
+    /// Only the turn that supplied this ordinal can anchor a history read without database ordinals.
+    fn later_turns(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+        marker: &str,
+    ) -> Py<Vec<Map>>;
     fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64>;
 
     fn try_marker_rows(&self, thread: &str, marker: &str) -> Result<Vec<MarkerRow>, Fault> {
@@ -364,9 +374,10 @@ pub trait Source {
         &self,
         thread: &str,
         after: &Value,
+        after_turn: Option<&str>,
         marker: &str,
     ) -> Result<Vec<TurnRow>, Fault> {
-        self.later_turns(thread, after, marker)
+        self.later_turns(thread, after, after_turn, marker)
             .map(|rows| rows.into_iter().map(TurnRow::from_row).collect())
             .map_err(Fault::from_class)
     }
@@ -390,6 +401,12 @@ pub trait Host {
     fn dispatch_lock(&self) -> Option<std::sync::Arc<std::sync::Mutex<()>>>;
     /// `_watch_offset`, which each pass moves one record on.
     fn watch_offset(&mut self) -> &mut u64;
+    /// Only the ordinary tick retries a prolonged outage of this record.
+    fn ordinary_only(&self, _row: &Row) -> bool {
+        false
+    }
+    fn evidence(&mut self, _row: &Row, _failed: bool) {}
+    fn retain_outages(&mut self, _rows: &[Record]) {}
     fn watch_failures(&mut self) -> Option<&mut std::collections::HashSet<String>> {
         None
     }

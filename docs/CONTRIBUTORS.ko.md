@@ -109,6 +109,10 @@
   청해 주셨고, 쓰는 VS Code의 정확한 빌드와 그 세션을 어떻게 시작했는지도 알려 주셨습니다([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83)).
 - [@qweenhool](https://github.com/qweenhool) 님은 Codex 앱이 업데이트된 뒤 여러 Codex 서버를 함께 돌리면서 복구가 멈춘다는 것을 알려 주셨고, 업데이트 전후의
   프로세스 구성을 견주어 어디에서 서버를 찾지 못하는지 보여 주셨습니다([#85](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/85)).
+- [@Tadelsucht](https://github.com/Tadelsucht) 님은 Codex에 사용량이 넉넉히 남아 있는데도 복구가 사용량을 계속 기다린다는 것을 찾고, 계정의 지출 상한을 포함된
+  사용량까지 막힌 것으로 읽은 탓임을 밝혀 고치는 코드까지 보내 주셨습니다([#86](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/86)).
+- [@whereisnomu](https://github.com/whereisnomu) 님은 에이전트가 만든 데스크톱 대화도 복구할 수 있게 해 달라고 제안하며, 기본으로는 꺼져 있는 설정을 문구와 테스트까지 갖추어
+  보내 주셨습니다([#87](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/87)).
 
 ## AI 기여자에 대한 참고
 

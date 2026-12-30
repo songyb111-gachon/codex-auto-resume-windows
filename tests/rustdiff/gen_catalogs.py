@@ -45,6 +45,11 @@ SETUP_WORDS += ("installer.options.advanced_help_kept",)
 # Seat inst (v0.6.28, issue #80): the Finish page's sentence where a security program may have stopped or removed one of our
 # programs, right after installer.done.plugin_left. The setup window alone says it.
 SETUP_WORDS += ("installer.done.blocked",)
+# v0.6.30: what the Dashboard says when it holds an install back because Settings is not saved, right after
+# installer.done.not_started, which it said until then. The Dashboard alone says it.
+SETUP_WORDS += ("installer.done.unsaved",)
+# The Dashboard asks before closing with unsaved changes.
+SETUP_WORDS += ("dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
 AMENDED += SETUP_WORDS
 # Seat hist76 (v0.6.27-beta.8; DECISIONS.md "Discussion #76 goes into beta.8"): History's filter row - its three "all"
 # choices, Clear filters, the last day's range and the line for a list the filters have emptied - added to every catalog
@@ -70,6 +75,11 @@ AMENDED += MEMNOW_WORDS
 # UI Automation ItemStatus for sortable column headings.
 SORT_WORDS = ("sort.ascending", "sort.descending", "sort.default")
 AMENDED += SORT_WORDS
+AGENT_WORDS = ("field.allow_agent_created_threads", "help.allow_agent_created_threads")
+AMENDED += AGENT_WORDS
+# Diagnostics names only the kinds read through Codex while their own database checks fail.
+READ_WORDS = ("compat.read.documented", "compat.read.history", "compat.read.queue")
+AMENDED += READ_WORDS
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:

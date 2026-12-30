@@ -78,6 +78,12 @@ car-engine = { path = "../car-engine", features = ["soak-probe"] }
 car-platform = { path = "../car-platform", features = ["soak-probe"] }
 car-store = { path = "../car-store", features = ["soak-probe"] }
 
+# The engine test doubles as its own scratch stdio helper.
+[[test]]
+name = "repeat_engine"
+path = "tests/repeat_engine.rs"
+harness = false
+
 [[test]]
 name = "repeat_host"
 path = "tests/repeat_host.rs"

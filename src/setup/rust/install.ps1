@@ -2777,12 +2777,11 @@ if ($Uninstall) {
         # Get-InstalledPluginSource restores the default. Bound each follow-up as well.
         $script:CodexWaitSeconds = $CodexListSeconds
         if ($script:CodexTimedOut) {
-            # What v0.6.26 would leave too, said rather than left unsaid: the plugin still registered, at a folder this
-            # uninstall goes on to remove. The setup window's Finish page says it as well (InstallerFlow.PluginLeftLine).
-            Warn ('Codex did not answer within ' + [int]($CodexListSeconds / 60) + ' minutes, so its plugin was left registered.')
-            Write-Host '       Codex still lists the plugin at this installation''s folder, which is being removed.'
-            Write-Host '       Once Codex answers again, remove it there, or run these two commands:'
+            # What v0.6.26 would leave alone on timeout may belong to another installation.
+            Warn ('Codex did not answer within ' + [int]($CodexListSeconds / 60) + ' minutes, so setup could not check the plugin.')
+            Write-Host '       When Codex answers again, check both sources. Only if the plugin shown belongs to this installation, run:'
             Write-Host ('       codex plugin remove ' + $PluginName + '@' + $MarketplaceName)
+            Write-Host '       Only if the marketplace also belongs to this installation, run:'
             Write-Host ('       codex plugin marketplace remove ' + $MarketplaceName)
         } elseif ($null -eq $pluginSource) {
             Fail 'Could not tell where the installed Codex plugin came from; leaving it alone.'

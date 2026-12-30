@@ -87,7 +87,13 @@ impl RescanEngine for ScriptEngine {
             vec![thread.clone(), turn_id.clone(), proof.clone()],
         )
     }
-    fn later_turns(&mut self, thread: &Value, ordinal: &Value, proof: &Value) -> Res<Value> {
+    fn later_turns(
+        &mut self,
+        thread: &Value,
+        ordinal: &Value,
+        _: Option<&str>,
+        proof: &Value,
+    ) -> Res<Value> {
         self.answer(
             "later_turns",
             vec![thread.clone(), ordinal.clone(), proof.clone()],

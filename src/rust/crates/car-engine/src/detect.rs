@@ -76,7 +76,11 @@ impl Engine {
     pub fn supersede_reason(&mut self, row: &Row) -> (String, String) {
         let progress = self
             .source
-            .progress(&s(row, "thread_id"), get(row, "ordinal"))
+            .progress(
+                &s(row, "thread_id"),
+                get(row, "ordinal"),
+                text_of(row, "turn_id"),
+            )
             .unwrap_or_default();
         if truthy(get(&progress, "later_turn")) && !self.only_wrap_ups_after(row) {
             return ("superseded_by_user".into(), "later_turn_exists".into());
@@ -95,10 +99,12 @@ impl Engine {
             return false;
         }
         let proof = self.proof(row);
-        let Ok(later) = self
-            .source
-            .later_turns(&thread, get(row, "ordinal"), &proof)
-        else {
+        let Ok(later) = self.source.later_turns(
+            &thread,
+            get(row, "ordinal"),
+            text_of(row, "turn_id"),
+            &proof,
+        ) else {
             return false;
         };
         !later.is_empty() && self.persons_turns(&thread, later).is_empty()
@@ -244,7 +250,10 @@ impl Engine {
                 last = row;
             }
         }
-        let Ok(progress) = self.source.progress(&thread, get(last, "ordinal")) else {
+        let Ok(progress) =
+            self.source
+                .progress(&thread, get(last, "ordinal"), text_of(last, "turn_id"))
+        else {
             return Ok(Value::Null); // unreadable progress is not evidence of failure
         };
         if truthy(get(&progress, "assistant_reply")) || truthy(get(&progress, "later_completed")) {
@@ -253,8 +262,7 @@ impl Engine {
         py::plus_one(get(last, "no_progress_count"))
     }
 
-    /// `collect()`: register every failure Codex's history brings that this product recovers.
-    pub fn collect(&mut self) -> Py<()> {
+    pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Py<()> {
         let settings = self.store.session()?;
         if !settings.enabled {
             return Ok(());
@@ -263,10 +271,7 @@ impl Engine {
         let values = self.policy();
         // v0.6.11: the same read also brings the failures a needs-you notice is raised for, only while one is on.
         let kinds = needsyou::kinds(&values);
-        // v0.6.27 beta (NU6): and every failure classified unknown with its error's shape, for the ones whose tag this
-        // version does not know and the usage at the time may corroborate as a usage limit (`corroborated`) - only
-        // from a source that can say that usage (seat b2red: `Source::corroborates`), so every other is asked v0.6.26's
-        // read.
+        // Ask for unknown failures only where the reader can corroborate them.
         let corroborates = self.source.corroborates();
         let wanted = wanted_kinds(&kinds, corroborates);
         // v0.6.14: and, while the edition's plug wants P17, the failures it may take up and every error's shape.
@@ -285,6 +290,10 @@ impl Engine {
             // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
             // one it saves - has nothing to detect yet: a detection that read nothing, not one that could not read.
             Err("HistoryNotYet") => return Ok(()),
+            Err("SourceError") if self.source.history_fallback() => {
+                *recorded_only = true;
+                return Err("SourceError");
+            }
             Err(error) => return Err(error),
         };
         for raw in found.iter_mut() {

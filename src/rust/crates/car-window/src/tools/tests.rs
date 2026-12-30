@@ -231,6 +231,7 @@ fn once_read_precedes_open_and_cancel_has_no_write() {
 
 #[derive(Default)]
 pub(crate) struct Harness {
+    pub event: Option<Event>,
     pub clip: String,
     pub reads: std::collections::HashMap<Key, bool>,
     pub saved: bool,
@@ -270,11 +271,12 @@ impl Harness {
         }
         let now = std::time::Duration::from_millis(ms);
         self.input.clock.tick(now);
+        let event = self.event.take();
         let mut t = Turn {
             dialog: d,
             data: &self.data,
             out: &mut self.out,
-            event: None,
+            event: event.as_ref(),
             click,
             now,
             clip: &mut CopySink(&mut self.clip),

@@ -430,3 +430,56 @@ fn the_meter_s_warning_says_when_it_was_made() {
     assert_eq!(get(&notices[0], "at"), Some(&made));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn a_damaged_usage_reading_leaves_the_meter_out_of_status_and_tray() {
+    use car_adv_control::surfaces::answer;
+    use car_policy::plug::Surface;
+
+    let base = home("damaged-meter");
+    let shared = runtime(&base);
+    arm_it(&shared, "usage_meter");
+    let (shown, damaged) = shared.enter(|runtime| {
+        let generation = runtime.state.meta().unwrap()["generation"].clone();
+        runtime.state.set_option(
+            &"usage_meter".into(),
+            &OptionKey::WarnFiveHour.as_str().into(),
+            &int(85),
+            &generation,
+            &"dashboard".into(),
+            &Value::Null,
+        ).unwrap();
+        let window = object(&[
+            ("bucket", "codex".into()),
+            ("window_minutes", int(300)),
+            ("used_percent", int(91)),
+            ("reset_at", int(T0 as i64 + 3600)),
+        ]);
+        assert_eq!(runtime.state.save_meter(&Value::Array(vec![window]), &Value::Float(T0)).unwrap(), 1);
+
+        let surface = |name| answer(runtime, name, &Value::Null).expect("surface answers").expect("surface exists");
+        let shown = [Surface::Status, Surface::Tray].map(surface);
+        // Simulate a damaged database row without relaxing the production schema.
+        runtime.state.writing(|db| {
+            db.execute_batch("PRAGMA ignore_check_constraints = ON; UPDATE meter SET used_percent = 'damaged'; PRAGMA ignore_check_constraints = OFF;").unwrap();
+            Ok(())
+        }).unwrap();
+        let damaged = [Surface::Status, Surface::Tray].map(surface);
+        (shown, damaged)
+    });
+    drop(shared);
+    std::fs::remove_dir_all(&base).unwrap();
+    for view in &shown {
+        let Some(Value::Array(windows)) = get(get(view, "meter").expect("valid meter"), "windows")
+        else {
+            panic!("valid meter has no windows");
+        };
+        assert_eq!(windows.len(), 1);
+        assert_eq!(get(&windows[0], "band"), Some(&"warn".into()));
+    }
+    for (good, bad) in shown.into_iter().zip(damaged) {
+        let mut expected = good.into_object().unwrap();
+        expected.shift_remove("meter");
+        assert_eq!(bad, Value::Object(expected));
+    }
+}

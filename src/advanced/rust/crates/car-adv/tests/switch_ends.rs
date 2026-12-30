@@ -296,3 +296,27 @@ fn no_tenth_switch_without_a_durable_reservation() {
     assert!(left.in_place == sign_in("cur@x.com"));
     assert_eq!(left.counted, Some(9));
 }
+
+#[test]
+fn a_cancelling_wait_is_not_a_reason_to_switch_accounts() {
+    struct Cancelling;
+    impl View for Cancelling {
+        fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+            Ok(vec![
+                json(
+                    r#"{"interruption_id":"kept","category":"usage_limit","detected_at":1799999000}"#,
+                ),
+                json(
+                    r#"{"interruption_id":"cancelled","category":"usage_limit","detected_at":1799999000,"cancel_requested":true}"#,
+                ),
+            ])
+        }
+    }
+
+    assert_eq!(
+        autoswitch::waiting(&Cancelling, NOW).unwrap(),
+        [json(
+            r#"{"interruption_id":"kept","category":"usage_limit","detected_at":1799999000}"#
+        )]
+    );
+}

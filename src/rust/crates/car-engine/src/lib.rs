@@ -48,6 +48,7 @@ pub mod options;
 pub mod outcome;
 pub mod plugrecords;
 pub mod py;
+mod read_limit;
 mod rec;
 pub mod recordchannel;
 pub mod relaxed;
@@ -222,6 +223,7 @@ pub struct Engine {
     pub(crate) windows_languages: Box<dyn Fn() -> Vec<String>>,
     pub(crate) os: Arc<dyn Os + Send + Sync>,
     pub(crate) more_quiet: Vec<Value>,
+    pub(crate) usage_image: std::cell::RefCell<Option<seam::UsageImage>>,
     pub(crate) usage_cache: Option<(f64, Value)>,
     pub monotonic: Box<dyn Fn() -> f64>,
     pub(crate) usage_since: f64,
@@ -247,15 +249,20 @@ pub struct Engine {
     pub(crate) schedule_said: Option<Answer<Alternative>>,
     pub(crate) announced: TextSet,
     pub(crate) lags: lags::Lags,
+    pub(crate) own_sends: HashMap<String, resend::Original>,
     pub(crate) watching_since: f64,
     pub(crate) no_trace: indexed::Indexed,
     pub(crate) seen_queued: HashSet<String>,
+    pub(crate) glimpsed: std::cell::Cell<bool>,
     pub(crate) seen_queued_cleared_at: f64,
     pub(crate) resent_looked_at: Option<f64>,
     /// The requests to read usage whose answer this tick could not write: they stand for the next look.
     pub(crate) usage_unwritten: HashSet<String>,
     pub(crate) loaded_cache: HashMap<String, (f64, Value)>,
     pub(crate) watch_offset: u64,
+    pub(crate) outages: HashMap<String, std::cell::Cell<f64>>,
+    pub(crate) saw_item: bool,
+    pub awake: Option<fn() -> Option<f64>>,
     pub(crate) watch_failures: std::collections::HashSet<String>,
     pub(crate) refunds: HashMap<String, announce::Refund>,
     pub word_wait: delivery::WordWait,
@@ -286,42 +293,9 @@ pub struct Engine {
     pub(crate) pooling: bool,
 }
 
-/// The soak probe's look (seat soakmem, feature `soak-probe`): how many entries each of the engine's own collections
-/// holds, by the field's name.
 #[cfg(feature = "soak-probe")]
-impl Engine {
-    pub fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
-        let (since, seen) = self.lags.sizes();
-        vec![
-            ("handed_waits", self.handed_waits.len()),
-            ("more_quiet", self.more_quiet.len()),
-            ("told", self.told.len()),
-            ("declined", self.declined.len()),
-            ("known_otherwise", self.known_otherwise.len()),
-            ("skips_told", self.skips_told.len()),
-            ("passed_known", self.passed_known.len()),
-            ("unadmitted", self.unadmitted.len()),
-            ("announced", self.announced.len()),
-            ("stale_since", since),
-            ("stale_seen", seen),
-            ("no_trace", self.no_trace.0.len()),
-            ("seen_queued", self.seen_queued.len()),
-            ("loaded_cache", self.loaded_cache.len()),
-            ("once_sent", self.once_sent.len()),
-            ("once_back", self.once_back.len()),
-            ("once_seen", self.once_seen.len()),
-            ("session_holders", self.session_holders.len()),
-            ("loaded_since", self.loaded_since.len()),
-            ("for_open_seen", self.for_open_seen.len()),
-            ("wrap_ups", self.wrap_ups.values().map(Vec::len).sum()),
-            ("records_flying", self.records_flying.len()),
-            ("back_refused", self.back_refused.len()),
-            ("words_sent", self.words_sent.len()),
-            ("records_noted", self.records_noted.len()),
-            ("policy_values", self.policy_map().len()),
-        ]
-    }
-}
+#[path = "lib/probe.rs"]
+mod probe;
 
 /// The uncertain submissions a look found no trace of, in the order found (`_no_trace`, a `dict`).
 pub(crate) mod indexed {
@@ -397,6 +371,7 @@ impl Engine {
             windows_languages: given.windows_languages,
             os: given.os,
             more_quiet: Vec::new(),
+            usage_image: Default::default(),
             usage_cache: None,
             monotonic: {
                 let start = std::time::Instant::now();
@@ -418,14 +393,19 @@ impl Engine {
             schedule_said: None,
             announced: TextSet::new(),
             lags: lags::Lags::default(),
+            own_sends: HashMap::new(),
             watching_since,
             no_trace: indexed::Indexed::default(),
             seen_queued: HashSet::new(),
+            glimpsed: Default::default(),
             seen_queued_cleared_at: f64::NEG_INFINITY,
             resent_looked_at: None,
             usage_unwritten: HashSet::new(),
             loaded_cache: HashMap::new(),
             watch_offset: 0,
+            outages: HashMap::new(),
+            saw_item: false,
+            awake: None,
             watch_failures: Default::default(),
             refunds: HashMap::new(),
             word_wait: Default::default(),
@@ -490,14 +470,25 @@ impl Engine {
     fn tick_once(&mut self) -> Py<()> {
         self.detection_failed = None;
         self.handed_waits = Map::new();
+        // A deliberately skipped projection says nothing about continuity.
+        // A due queue watch still takes its own real observations.
+        if let Some(due) = self.source.deferred_watch() {
+            return if due { self.watch() } else { Ok(()) };
+        }
         // The watch and outcome observation continue when recovery is paused: taking back a queued continuation is
         // exactly what a Pause asks for.
         if self.observe_projections().is_err() {
             self.log(None, "projection_check_unavailable", Value::Null);
         }
-        self.watch()?;
-        self.observe_all()?;
-        self.watch_resent()?; // v0.6.14: a resend found twice; nothing for the standard edition
+        // Where Codex is asked, each part of the look has time of its own: what was sent, what is due, and what the
+        // edition adds. Time used up ends its own part and never keeps a due record waiting.
+        if !self.source.documented_service().1 {
+            self.watch()?;
+        }
+        if !self.source.documented_service().1 {
+            self.observe_all()?;
+            self.watch_resent()?; // v0.6.14: a resend found twice; nothing for the standard edition
+        }
         self.prune_once_words(); // v0.6.16-beta.3
         // v0.6.15-beta: a Codex home taken out of Settings only watches what it sent until that settles.
         if self.retiring {
@@ -535,14 +526,24 @@ impl Engine {
         storeview::StoreView::new(self.store.as_ref(), now, self.last_usage(), &self.home_key)
     }
 
+    pub fn collect(&mut self) -> Result<(), &'static str> {
+        self.collect_for_tick(&mut false)
+    }
+
     fn tick_recover(&mut self, now: f64) -> Py<()> {
-        if self.collect().is_err() {
-            self.detection_failed = Some(true);
-            self.log(None, "detection_unavailable_no_submission", Value::Null);
-            return Ok(());
+        let mut recorded_only = false;
+        let failed = self.collect_for_tick(&mut recorded_only).is_err();
+        self.detection_failed = Some(failed);
+        if failed {
+            if !recorded_only {
+                self.log(None, "detection_unavailable_no_submission", Value::Null);
+                return Ok(());
+            }
+            self.log(None, "detection_unavailable_recorded_only", Value::Null);
         }
-        self.detection_failed = Some(false);
-        let due = self.records_of(UNSENT)?;
+        let mut due = self.records_of(UNSENT)?;
+        self.source.begin_next_part();
+        self.in_turn(&mut due, |rec| rec.thread());
         // P12: how many sends may wait for their receipts at once - 1, one after another in this thread, unless the
         // plug answers 2 to 8. Every claim and look stays here; a worker only waits for a receipt, and every one is
         // joined and settled before the tick goes on (engine/launches.rs).
@@ -559,7 +560,7 @@ impl Engine {
             ));
         }
         for rec in &due {
-            if self.interrupted(false) {
+            if self.source.documented_service().1 || self.interrupted(false) {
                 break;
             }
             if car_scheduler::caught(|| self.look(rec)).is_err() {
@@ -568,6 +569,9 @@ impl Engine {
                     "eligibility_check_failed_no_submission",
                     Value::Null,
                 );
+            }
+            if let Some(reason) = self.source.page_limit(rec.thread()) {
+                let _ = self.note_limit(rec, reason);
             }
         }
         if let Some(pool) = self.pool.take() {
@@ -578,6 +582,7 @@ impl Engine {
         if self.interrupted(false) {
             return Ok(());
         }
+        self.source.begin_next_part();
         // v0.6.14: what the watch found no trace of, put to the plug for one more send (P7).
         if !self.plug.is_null() {
             self.resend_uncertain();

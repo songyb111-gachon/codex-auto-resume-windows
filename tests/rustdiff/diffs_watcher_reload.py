@@ -30,7 +30,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from rustdiff import core, diffs, intended, reference
+from rustdiff import core, diffs, intended, reference, rust_settings
 
 T0 = 1_700_000_000
 STAMP0 = 1_750_000_000 * 10**9
@@ -247,6 +247,12 @@ def sorted_json(value):
     return json.loads(json.dumps(value, sort_keys=True))
 
 
+def handed(call: list) -> list:
+    """The settings an engine was handed and the keys beside them, without the setting only Rust has."""
+    values, keys = sorted_json(call)
+    return [rust_settings.without(values), keys]
+
+
 class ReloadDiff(diffs.Base):
     def test_reload(self):
         base = self.profile("homes")
@@ -297,11 +303,11 @@ class ReloadDiff(diffs.Base):
                     adopted = any(event.get("kind") == "settings" for event in answer.get("events", []))
                     actual.append({
                         "refused": refused, "adopted": None if refused else adopted,
-                        "applied": [sorted_json(each) for each in answer.get("applied", [])],
-                        "homes_applied": [[sorted_json(each) for each in calls]
+                        "applied": [handed(each) for each in answer.get("applied", [])],
+                        "homes_applied": [[handed(each) for each in calls]
                                           for calls in answer.get("homes_applied", [])],
-                        "settings": sorted_json(answer["settings"]), "row": row(state), "good": answer["good"],
-                        "lines": [PREFIX.sub("", line) for line in lines[seen:]]})
+                        "settings": rust_settings.without(sorted_json(answer["settings"])), "row": row(state),
+                        "good": answer["good"], "lines": [PREFIX.sub("", line) for line in lines[seen:]]})
                     seen = len(lines)
                 call("app.close")
                 want = expected["results"][number]

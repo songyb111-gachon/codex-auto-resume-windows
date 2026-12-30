@@ -174,6 +174,7 @@ fn start_codex(options: &Row) -> bool {
 /// `candidates(view, start_codex)`: every candidate now, oldest first - core's records first, then the queued prompts
 /// and the reset messages. Notes which of core's are queued for open.
 fn candidates(
+    paths: &Paths,
     scoped: &Scoped<'_>,
     view: &dyn View,
     start: bool,
@@ -204,6 +205,7 @@ fn candidates(
         for row in rows {
             if text_of(&row, "state") == Some(PromptState::Ready.as_str())
                 && sql::truthy(sql::get(&row, "record_id"))
+                && super::promptqueue::here(paths, &row)
                 && own_candidate(&row, start)
             {
                 found.push((
@@ -252,6 +254,7 @@ pub struct OpenTarget {
 }
 
 struct Look {
+    paths: Paths,
     binding: Binding,
     world: OpenWorld,
     memory: Arc<Mutex<Memory>>,
@@ -281,7 +284,7 @@ impl Look {
         let options = scoped.options().map_err(|_| ())?;
         let start = start_codex(&options);
         let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
-        let found = candidates(scoped, view, start, &mut memory);
+        let found = candidates(&self.paths, scoped, view, start, &mut memory);
         let now = scoped.now();
         settle(scoped, &mut memory, &found);
         let made: Vec<Row> = scoped
@@ -441,13 +444,14 @@ impl Code for OpenTarget {
             let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
             Some(
                 !memory.pending.is_empty()
-                    || !candidates(scoped, view, start, &mut memory).is_empty(),
+                    || !candidates(&self.paths, scoped, view, start, &mut memory).is_empty(),
             )
         });
         if wanted.flatten() != Some(true) {
             return Ok(Said::Defer);
         }
         Ok(Said::Errand(Box::new(Look {
+            paths: self.paths.clone(),
             binding: rebind(binding),
             world: self.world.clone(),
             memory: self.memory.clone(),

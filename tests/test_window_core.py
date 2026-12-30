@@ -62,6 +62,22 @@ class SourceTests(unittest.TestCase):
             with self.subTest(obsolete=obsolete):
                 self.assertFalse(obsolete in builder, obsolete)
 
+    def test_close_and_setup_name_the_unsaved_page_alike(self):
+        from codex_auto_resume import l10n
+        for locale in l10n.available():
+            with self.subTest(locale):
+                words = l10n._read(locale)
+                setup = words["installer.done.unsaved"]
+                if locale == "en":
+                    self.assertIn("on the {page} page", setup)
+                if locale == "ko":
+                    self.assertIn("'{page}' 페이지에", setup)
+                question = words["dashboard.close.unsaved"]
+                self.assertEqual(question.count("{page}"), 1)
+                prefix = re.split(r"[.。]| บันทึก", setup, maxsplit=1)[0]
+                self.assertTrue(question.startswith(prefix))
+                self.assertNotEqual(words["dashboard.close.keep"], words["dashboard.close.discard"])
+
     def test_the_wire_the_window_reads_is_untouched(self):
         """D12: the replies are the bridge's, byte for byte; the consumer-fields test is the reference's and unchanged."""
         # From 0622dbeb3 (S6.3): the consumer-field scan leaves the host's surfaces out, which read the core's events
@@ -98,6 +114,8 @@ class SourceTests(unittest.TestCase):
         # check still applies - no key added, taken away or moved, every other bridge golden still 6fdd5812e's.
         # From b11752c54 (v0.6.30, Discussion #84): strings.json carries the three words a sorted heading says to a screen
         # reader - added words of the strings reply, every other bridge golden still 838bbae96's.
+        # From 65c2b0e5f (v0.6.30): strings.json carries the sentence for an install held back by unsaved settings - an added
+        # word - and the uninstall's sentence says "may still be"; every other bridge golden still b11752c54's.
         # 609cd9c39 moved the consumer check to Rust and split out the field list. From 202852a71 (v0.6.30) that list names
         # two fields of the shared wait (all_wait in Diagnostics and in the heading), carried by the Rust core alone.
         for consumer, seen in (("tests/test_consumer_fields.py", "609cd9c39"), ("tests/native_fields.py", "202852a71")):
@@ -107,11 +125,48 @@ class SourceTests(unittest.TestCase):
                 self.skipTest("git could not compare with the seat's base: " + base.stderr.decode(errors="replace")[-200:])
             self.assertEqual((ROOT / consumer).read_bytes().replace(b"\r\n", b"\n"), base.stdout, consumer)
 
-        done = subprocess.run(["git", "diff", "--quiet", "b11752c54", "--", "tests/golden/bridge"], cwd=ROOT,
+        # The tab with unsaved changes supplies its own title. Pin every other byte of the reply.
+        strings = "tests/golden/bridge/strings.json"
+        prior = subprocess.run(["git", "show", "65c2b0e5f:" + strings], cwd=ROOT, capture_output=True,
+                               timeout=60, creationflags=NO_WINDOW, check=True).stdout
+        old = b'"installer.done.unsaved": "You have unsaved changes in Settings.'
+        self.assertEqual(prior.count(old), 1)
+        expected = prior.replace(old, old.replace(b"in Settings.", b"on the {page} page."), 1)
+        anchor = b'          "installer.done.open": "Open the Dashboard",'
+        for line in (
+            b'"dashboard.close.unsaved": "You have unsaved changes on the {page} page. Close without saving?",',
+            b'"dashboard.close.keep": "Keep editing",',
+            b'"dashboard.close.discard": "Close without saving",',
+        ):
+            self.assertEqual(expected.count(anchor), 1)
+            expected = expected.replace(anchor, b"          " + line + b"\n" + anchor, 1)
+        # From PR #87 (v0.6.30): the name and the help of the setting for conversations made by agents.
+        for before, line in (
+            (b'"field.recover_auth_service_transient"',
+             b'"field.allow_agent_created_threads": "Recover agent-created conversations",'),
+            (b'"help.project_policy"',
+             b'"help.allow_agent_created_threads": "This also recovers turns started by the Codex queue or a goal '
+             b'and uses your allowance.",'),
+        ):
+            self.assertEqual(expected.count(b"          " + before), 1)
+            expected = expected.replace(b"          " + before, b"          " + line + b"\n          " + before, 1)
+        # The documented read and its three names follow the send route.
+        route = next(row for row in expected.splitlines(keepends=True) if b'"compat.route.meaning":' in row)
+        self.assertEqual(expected.count(route), 1)
+        added = (
+            b'          "compat.read.documented": "Codex\'s database changed. For recoveries already waiting, the app can ask Codex itself for this: {what}",\n'
+            b'          "compat.read.history": "history",\n'
+            b'          "compat.read.queue": "queue",\n'
+        )
+        expected = expected.replace(route, route + added)
+        self.assertEqual((ROOT / strings).read_bytes().replace(b"\r\n", b"\n"), expected)
+
+        done = subprocess.run(["git", "diff", "--quiet", "65c2b0e5f", "--", "tests/golden/bridge",
+                               ":(exclude)" + strings], cwd=ROOT,
                               capture_output=True, timeout=60, creationflags=NO_WINDOW)
         if done.returncode not in (0, 1):
             self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
-        self.assertEqual(done.returncode, 0, "tests/golden/bridge changed since b11752c54")
+        self.assertEqual(done.returncode, 0, "tests/golden/bridge changed since 65c2b0e5f")
 
 
 if __name__ == "__main__":

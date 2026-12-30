@@ -216,7 +216,7 @@ pub(super) fn returned_checked<H: Host>(
     let Some((failed, _)) = deleting(host, &key_of(row), &mut dispatch, |host| {
         let mut failed = false;
         for item in queued {
-            failed |= !delete(host, row, &thread, get(item, "id"), strict);
+            failed |= !delete(host, row, &thread, ownership::deletion_id(item), strict);
         }
         failed
     })?
@@ -310,7 +310,10 @@ pub(super) fn guard<H: Host>(
     {
         return Ok(()); // the last delete failed; the next one is paced
     }
-    let ids: Vec<Value> = queued.iter().map(|item| get(item, "id").clone()).collect();
+    let ids: Vec<Value> = queued
+        .iter()
+        .map(|item| ownership::deletion_id(item).clone())
+        .collect();
     withdraw_checked(host, row, &ids, &reason, false, dispatch)
 }
 
@@ -376,14 +379,22 @@ pub(super) fn withdraw_checked<H: Host>(
         );
         return Ok(());
     }
-    let remaining = host.watch_source().queued_rows(&thread, &marker)?;
-    if !remaining.is_empty() {
-        host.sighted(&key);
-        stops::remember(host, row, &remaining)?;
+    // A lost confirmation cannot establish that the item disappeared.
+    // Keep the delay on the original claim and still report the failed read.
+    let remaining = host.watch_source().queued_rows(&thread, &marker);
+    if !matches!(&remaining, Ok(items) if items.is_empty()) {
+        if let Ok(items) = &remaining {
+            host.sighted(&key);
+            stops::remember(host, row, items)?;
+        }
+        let now = host.clock();
         let attempts = plus_one(get(row, "withdraw_failures"))?;
         let pace = host.option("delete_retry_seconds");
         let over = number(&attempts).is_some_and(|n| n >= host.option("max_withdraw_attempts"));
-        if over && state_of(row) != Some(RecordState::SubmissionUnknown) {
+        if over
+            && state_of(row) != Some(RecordState::SubmissionUnknown)
+            && let Ok(remaining) = &remaining
+        {
             // Still watched on every pass while the row exists; only the deletes are paced.
             let extra = row_of(vec![
                 ("withdraw_failures", attempts),
@@ -405,7 +416,7 @@ pub(super) fn withdraw_checked<H: Host>(
             host.watch_store()
                 .update(&key, &changes, Some(now), None, 0)?;
         }
-        return Ok(());
+        return remaining.map(|_| ()).map_err(Fault::from_class);
     }
     // Gone, but not by our hand: dispatched, or removed in Codex.
     let changes = row_of(vec![

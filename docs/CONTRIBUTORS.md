@@ -117,6 +117,11 @@ Everyone below is a person outside the project who helped it, in the order they 
 - [@qweenhool](https://github.com/qweenhool) reported that recoveries stopped after an update of the Codex app that runs several Codex servers,
   and compared the app's processes before and after it, which showed where the matching failed
   ([#85](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/85)).
+- [@Tadelsucht](https://github.com/Tadelsucht) found that a recovery kept waiting for usage while Codex showed plenty left, traced it to the
+  account's spend cap being read as a block on the included usage, and sent the change that mends it
+  ([#86](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/86)).
+- [@whereisnomu](https://github.com/whereisnomu) asked for the desktop conversations that an agent creates to be recovered too, and sent the
+  setting that includes them, off by default, with its words and tests ([#87](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/87)).
 
 ## A note on the AI contributors
 

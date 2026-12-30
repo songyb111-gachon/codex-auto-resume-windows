@@ -481,8 +481,15 @@ class BridgeTests(ControlTestCase):
 
     def test_describe_matches_the_shared_schema(self):
         _code, payload = self.run_bridge("describe")
-        self.assertEqual([entry["name"] for entry in payload["schema"]],
-                         [entry["name"] for entry in settings.describe()])
+        names = [entry["name"] for entry in payload["schema"]]
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            # Amended for the Rust core (tests/tag_amendments.json, class W-i): the settings v0.6.30 added, by the one list
+            # that names them; each stands once, right before the setting it was put in front of.
+            from rustdiff.rust_settings import ADDITIONS
+            for name, _default, before, *_kind in ADDITIONS:
+                self.assertEqual(names[names.index(name) + 1], before)
+                names.remove(name)
+        self.assertEqual(names, [entry["name"] for entry in settings.describe()])
 
     def test_update_round_trips_through_the_bridge(self):
         code, payload = self.run_bridge("update", json.dumps({"max_no_progress": 8}))

@@ -171,19 +171,12 @@ impl Engine {
         }
         let compatibility = (self.engine_state)()?;
         let compatibility = py::text(&compatibility).unwrap_or_default();
-        vector.set(
-            "engine_compatible",
-            if matches!(
-                compatibility,
-                "verified" | "checked" | "structurally_compatible"
-            ) {
-                gate(PASS, "ok")
-            } else if matches!(compatibility, "incompatible" | "failed_here") {
-                gate(BLOCK, "engine_incompatible")
-            } else {
-                gate(UNKNOWN, "engine_unknown")
-            },
-        );
+        let status = match compatibility {
+            "verified" | "checked" | "structurally_compatible" => gate(PASS, "ok"),
+            "incompatible" | "failed_here" => gate(BLOCK, "engine_incompatible"),
+            _ => gate(UNKNOWN, "engine_unknown"),
+        };
+        vector.set("engine_compatible", status);
         vector.set(
             "single_owner",
             if (self.home_lock)()? {
@@ -195,6 +188,9 @@ impl Engine {
         let others = self.store.others_in_flight(thread, key)?;
         vector.set("submission_safe", gate_submission_safe(row, others));
         if !is_pass(&vector, "engine_compatible") {
+            if permitted && !self.home_key.is_empty() && is_pass(&vector, "single_owner") {
+                let _ = self.backend.seek_writer(thread);
+            }
             let reason = reason_of(&vector, "engine_compatible");
             return self.wait(row, "waiting_for_app", Some(&reason), poll, &mut vector);
         }
@@ -265,9 +261,8 @@ impl Engine {
                 return Ok(());
             }
         }
-        let app = self.backend.app_for_thread(thread)?;
         // P16: wait for the app and the conversation unless the plug names a route.
-        let (route, loaded) = self.route(row, &app, &mut vector)?;
+        let (app, route, loaded) = self.route(row, thread, &mut vector)?;
         if !truthy(&app) && route.is_none() {
             let reason = self.no_app_reason();
             vector.set("thread_available", gate(WAIT, &reason));
@@ -586,18 +581,16 @@ impl Engine {
             self.store.reserve_ledgered(&key, at, &claim, &self.plug)?;
         if !claimed {
             if !resend {
-                // a resend refused stays as it was
                 self.refused(current, refusing.as_deref(), reason.as_deref())?;
             }
             return Ok(());
         }
-        self.moved(current, "submitting");
+        self.submitting(current, resend, at);
         let (claim, mut problem) = self.presend_look(current, forced, at)?;
         if problem.is_none()
             && let Some(client) = &client
             && self.proof(&claim) != *client
         {
-            // Never sent under an id the watch would not look for (engine/delivery.rs).
             problem = Some((
                 "waiting_retry".into(),
                 "released_before_send".into(),
@@ -620,8 +613,7 @@ impl Engine {
         };
         self.log(Some(&thread), "queue_submission_started", Value::Null);
         let claimed_thread = s(&claim, "thread_id");
-        if self.pooling {
-            // Its receipt is waited for on a worker, and settled by the pool (engine/launches.rs).
+        if self.pooling && !self.documented_reads() {
             let slot = self.held_slot.take();
             self.pooling = false;
             let call: crate::launches::Call = match sender {
@@ -649,8 +641,8 @@ impl Engine {
         }
         drop(held);
         let response = {
-            let check = route.is_none().then_some((&claim, app));
-            let guard = SubmissionGuard::new(self, key.clone(), check);
+            let app = route.is_none().then_some(app);
+            let guard = SubmissionGuard::new(self, key, &claim, app);
             let words = Str::from(words.as_str());
             let sent = car_scheduler::caught(|| match &sender {
                 Sender::Backend => self.backend.send(&claimed_thread, &words, &guard),

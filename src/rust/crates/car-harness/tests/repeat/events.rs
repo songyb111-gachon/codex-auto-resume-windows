@@ -102,7 +102,11 @@ fn again_and_again(world: &mut World, outcome: u8) {
     world.codex(|codex| codex.archive(&thread));
 }
 
-pub const EVENTS: [Event; 30] = [
+#[path = "asked.rs"]
+mod asked_history;
+pub use asked_history::helper;
+
+pub const EVENTS: [Event; 33] = [
     Event {
         name: "event-tick",
         seam: "tick",
@@ -372,6 +376,21 @@ pub const EVENTS: [Event; 30] = [
         },
     },
     Event {
+        name: "event-history-asked",
+        seam: "history pages",
+        round: asked_history::history,
+    },
+    Event {
+        name: "event-history-asked-fails",
+        seam: "history restart",
+        round: asked_history::restart,
+    },
+    Event {
+        name: "event-queue-asked",
+        seam: "queue pages",
+        round: asked_history::queue,
+    },
+    Event {
         name: "event-history-unreadable",
         seam: "log",
         round: |world| {
@@ -395,7 +414,7 @@ const PLANTED: usize = 2;
 const WARMED: usize = ROUNDS as usize - PLANTED;
 
 /// The engine's own memories that have a limit.
-pub const BOUNDED: [(&str, &str); 12] = [
+pub const BOUNDED: [(&str, &str); 13] = [
     (
         "Engine::collect_one",
         "the newest 20000 turns taken up (car-engine detect.rs SKIPS_KEPT, `passed_known`)",
@@ -407,6 +426,10 @@ pub const BOUNDED: [(&str, &str); 12] = [
     (
         "Engine::traceless",
         "REMEMBERED uncertain sends found nowhere, then it starts again (car-engine resend.rs `no_trace`)",
+    ),
+    (
+        "Engine::after_send",
+        "REMEMBERED uncertain sends whose original this engine made, each gone with its record's wait (car-engine resend.rs `own_sends`)",
     ),
     (
         "Engine::unadmit",
@@ -472,11 +495,21 @@ fn one(
 pub fn mixed(edition: &str, plug: &Plug, bounded: &Bounded, seed: u64, rounds: usize) -> Found {
     let mut world = World::new(&format!("{edition}-mix"), plug);
     let cache = world.cache();
+    // Each broken database must stay broken, without disabling detection in the ordinary home.
+    let mut broken = std::collections::BTreeMap::new();
     let mut order = Seeded(seed);
     let name = format!("events mixed, seed {seed}");
     meter::check(&name, rounds, bounded, &*cache, &mut || {
         for each in order.order(EVENTS.len()) {
-            (EVENTS[each].round)(&mut world);
+            let event = &EVENTS[each];
+            let home = if event.name.contains("-asked") {
+                broken
+                    .entry(event.name)
+                    .or_insert_with(|| World::new(&format!("{edition}-mix-{each}"), plug))
+            } else {
+                &mut world
+            };
+            (event.round)(home);
         }
     })
 }

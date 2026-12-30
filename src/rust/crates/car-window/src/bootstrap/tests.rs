@@ -254,6 +254,13 @@ pub(super) fn drive(
     let folder = Folder::new();
     let file = script(&folder.0);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    // Charge the script's work to follow, never the time PowerShell takes to load.
+    // Hold even the short timeout case until the shell can read its input.
+    let script_text = format!(
+        r#"[Console]::Write('R')
+if ([Console]::ReadLine() -ne 'go') {{ exit 8 }}
+{script_text}"#
+    );
     std::fs::write(&file, script_text).unwrap();
     std::fs::write(file.with_file_name("CHANGELOG.md"), "## v2 - now\n- new\n").unwrap();
     let notes = |docs: &Path| car_installer::look::notes(docs, "en", "2");
@@ -261,7 +268,22 @@ pub(super) fn drive(
     let shell = pwsh::executable().unwrap();
     let plan = plan(&shell, &folder.0, request, Some(talk.start.token())).unwrap();
     // The product goes through `launch`, which a test's guard refuses; the script is the test's.
-    let child = SystemStarter.start_listed(&plan).unwrap();
+    let mut child = SystemStarter.start_listed(&plan).unwrap();
+    let mut pipe = child.stdout.take().unwrap();
+    let (send, ready) = std::sync::mpsc::sync_channel(1);
+    let reader = std::thread::spawn(move || {
+        let mut byte = [0];
+        let result = pipe.read_exact(&mut byte).map(|()| byte);
+        let _ = send.send(result);
+        pipe
+    });
+    let signal = ready.recv_timeout(Duration::from_secs(60));
+    if signal.is_err() {
+        let _ = child.kill();
+    }
+    assert_eq!(signal.unwrap().unwrap(), *b"R");
+    child.stdout = Some(reader.join().unwrap());
+    child.stdin.as_mut().unwrap().write_all(b"go\r\n").unwrap();
     follow(child, limit, Some(talk)).unwrap()
 }
 #[test]

@@ -20,6 +20,7 @@ pub mod appserver;
 pub mod chains;
 pub mod compat;
 pub mod compatio;
+pub mod documented;
 pub mod eligibility;
 pub mod errors;
 pub mod labels;

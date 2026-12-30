@@ -30,6 +30,7 @@ use crate::object;
 mod batch;
 mod check;
 mod launch;
+mod neighbors;
 mod warnings;
 pub use batch::batch;
 pub use launch::run as launcher;
@@ -303,7 +304,7 @@ impl HomesApp for ScriptWorld {
         Arc::clone(&self.os)
     }
     fn default_codex_exe(&mut self) -> Option<String> {
-        None
+        self.test_exe()
     }
     fn default_app_identity(&mut self) -> Res<Value> {
         Err(Fault::named("OSError", ""))
@@ -315,10 +316,10 @@ impl HomesApp for ScriptWorld {
         format!("{}\\codex", self.home)
     }
     fn extra_home_lock(&mut self, _path: &str) -> Result<Box<dyn HeldLock>, Adapter> {
-        Err(Adapter("home_lock_busy".into()))
+        self.test_lock(_path)
     }
     fn home_backend(&mut self, _path: &str, _exe: &str) -> Res<Box<dyn HomeBackend>> {
-        Err(Fault::named("OSError", ""))
+        Ok(self.test_backend(_path, _exe))
     }
     fn home_engine(
         &mut self,
@@ -328,7 +329,7 @@ impl HomesApp for ScriptWorld {
         _key: &str,
         _held: Rc<RefCell<Box<dyn HeldLock>>>,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Fault::named("OSError", ""))
+        self.test_engine(_path, _exe)
     }
 }
 
@@ -455,26 +456,18 @@ impl World for ScriptWorld {
         let from = store.migrated_from;
         Ok((std::rc::Rc::new(store), from))
     }
+    fn awake_seconds(&self) -> Option<f64> {
+        Some(self.test_awake())
+    }
+    fn failed_stamp(&self) -> Option<(u64, u128)> {
+        self.changed_at("stamp").then_some((1, 2))
+    }
     fn engine_moved(&mut self) -> bool {
         call(&self.calls, vec!["moved".into()]);
         false
     }
     fn engine(&mut self, _store: &std::rc::Rc<Store>) -> Res<Box<dyn TickEngine>> {
-        call(&self.calls, vec!["build".into()]);
-        if let Some(failed) = raised(&self.script.next("builds", Value::Null)) {
-            return Err(failed);
-        }
-        Ok(Box::new(ScriptEngine {
-            script: Rc::clone(&self.script),
-            calls: Rc::clone(&self.calls),
-            detection_failed: match field(&self.whole, "detection_failed") {
-                Value::Bool(flag) => Some(*flag),
-                _ => None,
-            },
-            failures: list(&self.whole, "failures"),
-            passed: matches!(field(&self.whole, "passed"), Value::Array(_))
-                .then(|| list(&self.whole, "passed")),
-        }))
+        self.test_default()
     }
     fn compatibility_tick(&mut self) {
         call(&self.calls, vec!["compat".into()]);
@@ -510,7 +503,7 @@ impl World for ScriptWorld {
         managed
     }
     fn personal_settings(&self) -> Value {
-        field(&self.whole, "values").clone()
+        self.test_settings()
     }
     fn settings_good(&self) -> bool {
         true
@@ -575,8 +568,11 @@ impl World for ScriptWorld {
     }
     fn app_runs(&mut self) -> Option<bool> {
         call(&self.calls, vec!["app_runs".into()]);
-        match field(&self.whole, "app_runs") {
-            Value::Bool(flag) => Some(*flag),
+        match self
+            .script
+            .next("running", field(&self.whole, "app_runs").clone())
+        {
+            Value::Bool(flag) => Some(flag),
             _ => None,
         }
     }
@@ -648,6 +644,7 @@ pub fn run_loop(request: &Map) -> Value {
         "waits",
         "opens",
         "builds",
+        "running",
         "ticks",
         "watches",
         "watch_needed",

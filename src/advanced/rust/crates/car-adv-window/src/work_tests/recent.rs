@@ -1,6 +1,35 @@
 use super::*;
 
 #[test]
+fn schedule_uses_only_default_home_names() {
+    let d = data(
+        r#"{"ok":true,"status":{},"pending":[
+        {"interruption_id":"1","thread_id":"a","home":"Extra","name":"Blue"},
+        {"interruption_id":"2","thread_id":"b","home":"Extra","name":"Other"}],
+        "history":[{"interruption_id":"3","thread_id":"a","home":null,"name":"Local"}],"week":{}}"#,
+    );
+    let mut s = ready();
+    s.snapshot(d.snapshot.as_ref());
+    assert_eq!(s.schedule_choices(), [("a".into(), "Local".into())]);
+    let saved =
+        map(r#"{"state":"waiting","prompt_id":7,"thread_id":"b","words":"saved","sent_count":0}"#);
+    let draft =
+        crate::editor::Draft::new(&s.c, &s.prompts, s.schedule_choices(), Some(&saved)).unwrap();
+    assert_eq!(draft.thread, "b");
+    assert_eq!(draft.names.last().unwrap(), &("b".into(), "b".into()));
+    let (_, args) = draft.command(1800000000., Value::from(7)).unwrap();
+    assert_eq!(args["prompt"], Value::from(7));
+    assert_eq!(args["revision"], Value::Object(saved));
+    assert!(!args.contains_key("thread_id"));
+
+    s.recent.push(("c".into(), "Recent".into()));
+    assert_eq!(
+        s.schedule_choices(),
+        [("c".into(), "Recent".into()), ("a".into(), "Local".into())]
+    );
+}
+
+#[test]
 fn schedule_card_also_reads_recent_once_and_caps_the_picker() {
     let mut f = feature("prompt_queue", "advanced-prompts", "{}");
     let shared = crate::lists::Shared::default();
@@ -221,4 +250,54 @@ fn dashboard_regression_missing_shared_prompts_and_late_reads() {
     );
     assert!(send(&mut bar, &d, ok("advanced-list", "{}")).is_empty());
     assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
+}
+
+#[test]
+fn literal_labels_cannot_mask_a_destination() {
+    let found = map(r#"{"done":true,"conversations":[
+        {"thread_id":"abc","name":"Review"},
+        {"thread_id":"xyz","name":"Review"},
+        {"thread_id":"lit","name":"Review (abc)"}]}"#);
+    let mut s = crate::lists::State::default();
+    s.adopt("advanced-conversations", &found, &Data::default());
+    let sheet = crate::find::Sheet::find(&Default::default(), &found);
+    let mut added = s.recent[1..].to_vec();
+    crate::lists::add_conversation(&mut added, s.recent[0].clone());
+    for list in [s.schedule_choices(), added] {
+        assert_eq!(
+            list.iter()
+                .map(|p| &p.1)
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            3
+        );
+    }
+    assert_ne!(sheet.rows[0].cells, sheet.rows[2].cells);
+}
+
+#[test]
+fn scheduled_draft_holds_install_only_while_changed() {
+    let mut bar = crate::schedule::Bar::new(true);
+    bar.shared.replace(ready());
+    send(&mut bar, &Data::default(), Message::Press("schedule.add"));
+    let draft = bar.shared.borrow().composing.borrow().upgrade().unwrap();
+    assert!(!bar.dirty());
+    draft.borrow_mut().words = "edited".into();
+    assert!(bar.dirty());
+    assert_eq!(bar.draft_tab().unwrap().1, "Pending");
+    draft.borrow_mut().words.clear();
+    assert!(!bar.dirty());
+    draft.borrow_mut().queue = true;
+    assert!(bar.dirty());
+}
+
+#[test]
+fn scheduled_draft_on_feature_page_holds_install() {
+    let mut f = feature("prompt_queue", "advanced-prompts", r#"{"done":true}"#);
+    send(&mut f, &Data::default(), Message::Press("queue.add"));
+    let draft = f.editor.as_ref().unwrap().draft.clone();
+    assert!(!f.dirty());
+    draft.borrow_mut().words = "edited".into();
+    assert!(f.dirty());
+    assert_eq!(f.draft_tab().unwrap().1, f.c.w("nav"));
 }

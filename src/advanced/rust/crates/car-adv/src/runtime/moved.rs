@@ -1,7 +1,7 @@
 //! `Runtime.moved` (P14) and its tripwires (`runtime.py`).
 
 use car_machine::json::Value;
-use car_policy::classify::gates::{PASS, decode_gates};
+use car_policy::classify::gates::{PASS, RESEND_RETURNED, decode_gates};
 use car_policy::plug::Point;
 
 use super::ask::{StrValue, own_record};
@@ -45,6 +45,16 @@ impl Runtime {
             {
                 self.host_end(record, true);
             }
+            return Ok(());
+        }
+        if state == RESEND_RETURNED {
+            // Nothing left, so no capability owes a proof for it. Where the entry cannot be taken back, the record is
+            // never sent once more: the safe side.
+            let _ = self.state.return_resend(
+                field(record, "interruption_id"),
+                field(record, "submitted_at"),
+            );
+            self.verify_moved(record, "submission_unknown");
             return Ok(());
         }
         if own_record(record) && RECORD_MOVES.contains(&state) {
@@ -340,15 +350,22 @@ impl Runtime {
         let Some(Some(moved)) = caught(moved)? else {
             return Ok(());
         };
-        let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
         if let Some(code) = move_code(movement) {
+            let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
             caught(
                 self.state
                     .counted(&capability, &Value::Str(code.into()), &at()),
             )?;
         }
+        self.follow_move(&moved, movement);
+        Ok(())
+    }
+
+    /// What follows a move the state has written and counted: kept as evidence, and the capability's trip or its Keep on.
+    pub(super) fn follow_move(&self, moved: &crate::state::sql::Row, movement: &str) {
+        let capability = moved.get("capability").cloned().unwrap_or(Value::Null);
         if capability.as_str_value() == Some(crate::engine::promptqueue::CAPABILITY) {
-            self.after_turn_seen(&moved, movement);
+            self.after_turn_seen(moved, movement);
         }
         if car_machine::pyval::truthy(moved.get("trip").unwrap_or(&Value::Null))
             && let Some(capability) = capability.as_str_value()
@@ -356,6 +373,5 @@ impl Runtime {
             let _ = self.arming().trip(capability, OffReason::SubmissionUnknown);
             self.states(true, &[]);
         }
-        Ok(())
     }
 }

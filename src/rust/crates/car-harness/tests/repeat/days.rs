@@ -711,10 +711,11 @@ fn committed() -> i64 {
 
 /// What may grow, by name: the engine's own memories with a limit, whose entries a day adds and no twenty-four days fill
 /// (each limit's own test fills it: repeat/events.rs BOUNDED). Any other of the sizes read may not grow at all.
-pub const CAPPED: [(&str, usize); 8] = [
+pub const CAPPED: [(&str, usize); 9] = [
     ("passed_known", 20_000),
     ("skips_told", 20_000),
     ("announced", 4096),
+    ("own_sends", 4096),
     ("no_trace", 4096),
     ("seen_queued", 4096),
     ("unadmitted", 512),

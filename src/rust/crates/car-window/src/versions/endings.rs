@@ -87,3 +87,49 @@ fn installed_and_converted_report_the_version_and_watcher() {
         );
     }
 }
+
+#[test]
+fn install_without_a_result_reports_its_state() {
+    // The window gone before its run ended says that it goes on; one that never opened says that nothing was started.
+    for (answer, said) in [
+        (ResultOf::Setup(Ended::default()), "diag.update_running"),
+        (ResultOf::Unavailable, "installer.done.not_started"),
+        (
+            ResultOf::Unsaved("Settings".into()),
+            "installer.done.unsaved",
+        ),
+    ] {
+        let refresh = said == "diag.update_running";
+        let mut h = Harness::default();
+        let mut p = Fake::default().prepared(&mut h);
+        p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+        let _setup = p.setup().unwrap();
+        p.finish(answer, &h.data, &mut h.out);
+        assert_eq!(matches!(h.out.last(), Some(Effect::AfterChange)), refresh);
+        assert!(matches!(h.out[0], Effect::Ask("report", _)));
+        assert_eq!(h.out.len(), 1 + usize::from(refresh));
+        assert_eq!(
+            prompts::body(h.out.remove(0)),
+            word("en", said).replace("{page}", "Settings")
+        );
+        assert!(!p.reopen() && !take_close());
+    }
+}
+
+#[test]
+fn worker_start_failure_in_versions() {
+    let mut h = Harness::default();
+    let mut p = Fake::default().prepared(&mut h);
+    p.finish(ResultOf::Dialog(Action::Accept, None), &h.data, &mut h.out);
+    drop(p.setup().unwrap());
+    let ended = Ended {
+        code: Some(car_installer::NOT_STARTED),
+        ..Default::default()
+    };
+    p.finish(ResultOf::Setup(ended), &h.data, &mut h.out);
+    assert_eq!(
+        prompts::body(h.out.remove(0)),
+        word("en", "installer.done.not_started")
+    );
+    assert!(h.out.is_empty() && !p.reopen() && !take_close());
+}

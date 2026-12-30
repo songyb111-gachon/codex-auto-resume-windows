@@ -40,9 +40,10 @@ pub fn opening(transport: impl Transport) -> Drawn<i32> {
         Path::new(""),
         Request::default(),
         &crate::plug::NoPlug,
-        View::Outside,
+        &View::Outside,
         None,
         Some((client, probe)),
+        &mut None,
     )
 }
 

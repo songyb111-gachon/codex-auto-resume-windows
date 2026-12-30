@@ -87,7 +87,11 @@ impl Table {
     // Take the viewport from the same W1 provider that describes the visible rows.
     pub(super) fn following(&self, d: &Dialog, c: &Clock, rows: &[Row]) -> bool {
         let list = self.get(d);
-        let Some(last) = list.rows().last() else {
+        let Some(last) = (if list.columns[0].descending == Some(true) {
+            list.rows().first()
+        } else {
+            list.rows().last()
+        }) else {
             return true;
         };
         let mut provider = Providers::default();
@@ -155,13 +159,21 @@ impl Table {
                 l.modified(at, Nav::Space, true, false);
             }
             if follow && n > 0 {
-                l.show(at, n - 1)
+                l.show(
+                    at,
+                    if l.columns[0].descending == Some(true) {
+                        0
+                    } else {
+                        n - 1
+                    },
+                )
             }
             Some(Change::Look)
         });
     }
 
-    pub fn input(&mut self, t: &mut Turn<'_>) {
+    pub fn input(&mut self, t: &mut Turn<'_>) -> bool {
+        let mut sort = false;
         let d = &mut t.dialog;
         let at = place(d, self.id, &t.input.clock);
         let focused = d.focus == Some(self.id);
@@ -191,7 +203,8 @@ impl Table {
                     press: Press::Left,
                 })) if self.down => {
                     self.down = false;
-                    l.handle(at, Signal::Up(*p));
+                    let hit = l.handle(at, Signal::Up(*p)).event;
+                    sort = l.sortable && matches!(hit, Some(car_ui::list::Event::Heading(0)));
                 }
                 Some(Event::Pointer(Pointer::Moved(p))) => {
                     l.handle(at, Signal::Move(*p));
@@ -211,10 +224,14 @@ impl Table {
                 })) if at.rect.contains(*p) => {
                     l.wheel(at, (notches * 120.) as i32, Wheel::system(), *across);
                 }
-                Some(Event::Text(ch)) if focused => {
+                Some(Event::Text(ch)) if focused && l.heading_focus.is_none() => {
                     l.letter(at, *ch);
                 }
                 Some(Event::Key(k)) if focused && k.down && !k.held.alt => {
+                    if let Some((_, hit)) = l.heading_key(at, *k) {
+                        sort = matches!(hit, Some(car_ui::list::Event::Heading(0)));
+                        return Some(Change::Look);
+                    }
                     let ctrl = k.held.control;
                     let shift = k.held.shift;
                     let key = match k.code {
@@ -241,6 +258,7 @@ impl Table {
             }
             Some(Change::Look)
         });
+        sort
     }
 }
 #[cfg(test)]

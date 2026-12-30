@@ -175,13 +175,16 @@ class TheDealTests(unittest.TestCase):
                 # and the plan's own ceiling: no part past 40 minutes with its start-up
                 self.assertLessEqual(max(totals) + deal.SETUP, 40 * 60, [round(each) for each in totals])
 
-    def test_dealing_by_the_python_seconds_would_not_pass_the_plans_ceiling(self):
-        """What the table is for: the old deal of the advanced lane in eight parts, valued by Rust, is past it."""
+    def test_dealing_by_the_python_seconds_is_past_what_a_part_may_take(self):
+        """What the table is for: the old deal of the advanced lane in eight parts, valued by Rust, has a part longer than
+        any may be (the bound of the test above). Measured against the same seconds, never against a number of minutes: the
+        seconds follow how fast the runners are that week."""
         parts = deal.parts_module()
         files = deal.lane_files("advanced")
         valued = deal.filled(files, deal.durations("advanced"))
         old = parts.deal(files, 8, deal.filled(files, parts.python_load_durations("advanced")))
-        self.assertGreater(max(sum(valued[name] for name in part) for part in old) + deal.SETUP, 40 * 60)
+        totals = [sum(valued[name] for name in part) for part in old]
+        self.assertGreater(max(totals), max(max(valued.values()), 1.15 * sum(totals) / 8) + 1, [round(each) for each in totals])
 
     def test_the_plan_names_every_lane_every_part_and_the_wall(self):
         said = deal.plan(COUNTS)

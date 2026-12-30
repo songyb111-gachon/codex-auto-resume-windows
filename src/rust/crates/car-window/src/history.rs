@@ -32,8 +32,9 @@ mod period;
 #[cfg(test)]
 #[path = "history/tests.rs"]
 mod tests;
+use crate::actions::order::Order;
 use fields::Fields;
-use model::{Filter, Order, Period};
+use model::{Filter, Period};
 
 pub fn create() -> Box<dyn Page> {
     Box::<History>::default()

@@ -372,7 +372,11 @@ impl Engine {
 
     /// `observe_all()`: every record following its recovery turn, each one's failure its own.
     pub fn observe_all(&mut self) -> Py<()> {
-        for rec in self.records_of(&[RecordState::TurnCompleted, RecordState::TurnStarted])? {
+        let mut rows = self.records_of(&[RecordState::TurnCompleted, RecordState::TurnStarted])?;
+        self.source
+            .recorded_turns(&mut rows.iter().map(|rec| rec.row()));
+        self.in_turn(&mut rows, |rec| rec.thread());
+        for rec in rows {
             if car_scheduler::caught(|| self.observe(rec.row())).is_err() {
                 self.log(Some(rec.thread()), "outcome_check_unavailable", Value::Null);
             }

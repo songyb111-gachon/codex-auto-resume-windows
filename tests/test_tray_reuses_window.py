@@ -338,7 +338,8 @@ class WindowSideTests(unittest.TestCase):
         self.assertIn("self.line.borrow_mut().push_back(event)", window)
         self.assertRegex(handler, r"self.tell\(Event::Open\(request\)\);\s*self.later\(\);\s*"
                                   r"return Some\(LRESULT\(crate::handover::OPEN_REQUEST_TAKEN as isize\)\)")
-        self.assertIn("Event::Open(ask) => opens.queue(ask)", app)
+        self.assertIn("Event::Open(ask) => opens.receive(ask, ", app)
+        self.assertRegex(opening, r"pub fn receive\((?s:.)*?\n        self\.queue\(ask\);\n    \}")
         self.assertIn("d.show(&page, ms);", opening)
         self.assertRegex(app, r"if opens.activate\([^\n]+\) \{\s*window.come_forward\(\);")
         self.assertIn("ShowWindow(window, SW_RESTORE)", peer)

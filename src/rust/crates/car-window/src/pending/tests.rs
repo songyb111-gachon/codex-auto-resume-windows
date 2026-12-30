@@ -124,6 +124,8 @@ fn loading_failure_and_empty_are_distinct_and_bad_ground_fails() {
         );
     })
 }
+#[path = "sortlists.rs"]
+mod sortlists;
 fn row(i: usize) -> PendingRow {
     PendingRow::read(Value::Object(map(&format!(r#"{{"interruption_id":"{i}","thread_id":"t{i}","code":"scheduled","eligible_at":1800000020,"recovery_attempts":19,"attempt_limit":6}}"#)))).unwrap()
 }

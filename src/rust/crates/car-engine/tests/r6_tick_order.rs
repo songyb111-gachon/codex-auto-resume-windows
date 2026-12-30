@@ -11,6 +11,7 @@ fn tick(name: &str, expected: &str) {
     let world = World {
         paused: name == "paused",
         failed: name == "failed",
+        recorded_only: name == "recorded",
         ..World::default()
     };
     if name != "empty" {
@@ -76,6 +77,23 @@ fn retiring() {
         "clock usage_checks_asked records.first projection clock clock records.watch records.observe \
         prune clock usage_checks_asked get.other usage_check_taken",
     )
+}
+#[test]
+fn recorded_after_detection_failure() {
+    // Codex is asked then: a record still to be sent is read by its own look alone.
+    tick(
+        "recorded",
+        &SENDING
+            .replace(
+                "passed_over log.failed_turns_seen",
+                "log.detection_unavailable_recorded_only",
+            )
+            .replacen(
+                "records.first projection clock clock",
+                "records.first clock",
+                1,
+            ),
+    );
 }
 #[test]
 fn failed() {
@@ -159,7 +177,7 @@ impl car_scheduler::Source for Batched {
         fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
         fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>>;
         fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map>;
-        fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>>;
+        fn later_turns(&self, thread_id: &str, after_ordinal: &Value, after_turn: Option<&str>, marker: &str) -> Py<Vec<Map>>;
         fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64>;
     }
 }
@@ -168,7 +186,7 @@ impl Source for Batched {
     forward! {
         fn latest(&self, thread_id: &str) -> Py<Option<Map>>;
         fn gone(&self, thread_id: &str) -> Option<bool>;
-        fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map>;
+        fn progress(&self, thread_id: &str, after_ordinal: &Value, after_turn: Option<&str>) -> Py<Map>;
         fn latest_failures(&self, since: f64, needs_you: &[&str], admissible: bool, shapes: bool) -> Py<Vec<Map>>;
         fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
         fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;

@@ -26,6 +26,9 @@ impl Host for Engine {
         self.source.as_ref()
     }
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
+        if self.source.queue_read_only() {
+            return Ok(Value::Bool(false));
+        }
         self.backend.delete_queue(thread_id, queue_id)
     }
     fn option(&self, name: &str) -> f64 {
@@ -36,6 +39,50 @@ impl Host for Engine {
     }
     fn watch_failures(&mut self) -> Option<&mut std::collections::HashSet<String>> {
         Some(&mut self.watch_failures)
+    }
+    fn ordinary_only(&self, row: &Row) -> bool {
+        !self.outages.is_empty()
+            && self.outages.get(&Self::key_of(row)).is_some_and(|start| {
+                if start.get() == f64::NEG_INFINITY {
+                    return true;
+                }
+                if self.awake_now() - start.get() < 900. {
+                    return false;
+                }
+                // Stop sampling time as well, even when another home needs fast checks.
+                start.set(f64::NEG_INFINITY);
+                true
+            })
+    }
+    fn evidence(&mut self, row: &Row, failed: bool) {
+        let visible = std::mem::take(&mut self.saw_item);
+        if failed && !visible {
+            if self.outages.len() < crate::resend::REMEMBERED {
+                let key = Self::key_of(row);
+                if !self.outages.contains_key(&key) {
+                    let now = self.awake_now();
+                    self.outages.insert(key, std::cell::Cell::new(now));
+                }
+            }
+        } else if !self.outages.is_empty() {
+            self.outages.remove(&Self::key_of(row));
+        }
+    }
+    fn retain_outages(&mut self, rows: &[Record]) {
+        self.saw_item = false;
+        if !self.outages.is_empty() || !self.own_sends.is_empty() {
+            // Bound this scratch set by the two capped maps, even on a large backlog.
+            let keys: std::collections::HashSet<_> = rows
+                .iter()
+                .map(|r| Self::key_of(r.to_row()))
+                .filter(|key| self.outages.contains_key(key) || self.own_sends.contains_key(key))
+                .collect();
+            self.outages.retain(|key, _| keys.contains(key));
+            // Parked non-launches are deliberately absent from the watch.
+            self.own_sends.retain(|key, sent| {
+                keys.contains(key) || (sent.reserved.is_some() && self.refunds.contains_key(key))
+            });
+        }
     }
     fn watch_offset(&mut self) -> &mut u64 {
         &mut self.watch_offset
@@ -106,6 +153,7 @@ impl Host for Engine {
         Engine::announce(self, event, row, detail)
     }
     fn sighted(&mut self, interruption_id: &str) {
+        self.saw_item = true;
         Engine::sighted(self, interruption_id)
     }
     fn untraced(&mut self, interruption_id: &str) {
@@ -172,6 +220,16 @@ impl Host for Engine {
 }
 
 impl Engine {
+    fn awake_now(&self) -> f64 {
+        self.awake
+            .and_then(|clock| clock())
+            .unwrap_or_else(|| (self.monotonic)())
+    }
+    pub fn between_polls(&mut self) -> Result<(), Fault> {
+        self.bind_home()?;
+        self.retry_refunds();
+        car_scheduler::watch::pass(self, true)
+    }
     pub(crate) fn bind_home(&mut self) -> Result<(), Fault> {
         if self.bound_home.as_ref().is_none_or(|(home, default)| {
             home != &self.home_key || default != &self.default_home_key

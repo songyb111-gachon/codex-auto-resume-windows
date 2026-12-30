@@ -1,5 +1,130 @@
 # Changelog
 
+## v0.6.30 — Recoveries go on through changes in Codex, and the app says what holds them back
+
+> **Know at once when something cannot go on.** If every recovery waits for the same reason, or an update cannot start, the app says why and what to do. Recoveries get through more changes in Codex. In the advanced edition, a click on a heading sorts the features.
+
+**Kind:** New features · Bug fixes · Under the hood
+
+[The commits in this release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.29...v0.6.30)
+
+**From v0.6.29, an ordinary update.** *Check for updates* offers this release in your edition, also from v0.6.30-beta. It keeps your
+settings, history, armed choices and waiting recoveries, and the watcher restarts on its own. This also applies to the v0.6.29
+pre-releases, v0.6.28, v0.6.27 and v0.6.26. Like v0.6.29, this release is unsigned.
+
+**If the app says "The installer could not be started" while you update from v0.6.29 or v0.6.30-beta, look at Settings:** save or discard
+the change that waits there, then update again. This release says so itself.
+
+**Going back.** Nothing that v0.6.29 reads changes shape. *Install another version...* on Diagnostics takes you back with everything kept.
+
+### Both editions
+
+- **Recoveries that already wait can go on when Codex's files change shape.** The app reads Codex's history and message queue from Codex's
+  database. If that no longer looks the way the app knows, it now asks Codex itself about the conversations that already have a recovery
+  waiting, one at a time and only to read. It keeps nothing but whether its own message is there and how the turn ended. New interruptions are
+  still found only in the database, and the app says when it cannot see them. (new since the beta)
+- **Conversations an agent made for you can be recovered too, if you turn it on.** Codex can create a desktop conversation of its own while
+  it works. The app left those alone. A new choice in Settings, off until you turn it on, includes them, also when the message that carries
+  such a conversation on meets the usage limit again. (new since the beta) (by [@whereisnomu](https://github.com/whereisnomu), [#87](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/87))
+- **You are told once when every recovery is stuck for the same reason.** When everything that is due waits for one cause, the
+  Dashboard, Diagnostics and the icon name it, and one notification says so: after three checks when it looks like a change in Codex,
+  otherwise after 30 minutes. Waiting for a limit to reset, a pause, a hold, quiet hours and a closed app do not count. It follows the
+  notifications switch.
+- **A reached spend cap no longer holds recoveries back while included usage is left.** Codex says apart whether the usage that comes with a
+  plan may be used and whether the account's spend cap is reached. The app took the reached cap for "no usage", so a recovery stayed at
+  *Waiting for usage* although the 5-hour and the weekly window had room. It now goes by Codex's own word on the included usage. A window
+  that is used up still waits for its reset, and a plain no from Codex waits even if a window shows room. (new since the beta) (by [@Tadelsucht](https://github.com/Tadelsucht), [#86](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/86))
+- **The Dashboard asks before it closes over something you have not saved.** Closing it used to drop an unsaved change without a word.
+  It now names the page and asks; keeping the window open is the first choice. Signing out of Windows or shutting down is never held up. (new since the beta)
+- **An update held back by unsaved changes says so.** An update closes the Dashboard, so it does not start while something in it
+  is not saved. That was right, but the app only said that the installer could not be started. It now names the page with the unsaved
+  changes and says what to do. If the setup window really cannot open, or its work cannot start, it says that nothing was installed,
+  and the reason goes into the log. (new since the beta)
+- **Codex is found under another name or in another place too.** If a Codex update renames or moves the app or the program that has
+  your conversation open, the watcher still finds it, as long as it is OpenAI's own. Two versions running side by side during an update
+  no longer stop a recovery, and each of several Codex homes finds its own server.
+- **Recoveries get through more changes in Codex while they wait.** They find the program that has a conversation open again when it changes,
+  also when the usual one cannot be used, when there are several Codex homes, or when the conversation looked at last is gone. They no
+  longer rely on a usage reading from before Codex was replaced. A message that is known not to have left stays known through such a
+  change and through a restart of the watcher, so its recovery goes on instead of ending as uncertain. (new since the beta)
+- **When Codex answers in a way the app does not know, it waits instead of guessing.** A limit it has no name for no longer reads as
+  usage being free. An unclear refusal of a queued message counts as uncertain, so the message is never sent twice. When Codex's history
+  stands still while a conversation goes on, or Codex starts to write conversations in a form the app cannot read, it says so. Right
+  before a message goes out, the conversation is read again; if that fails, the app waits.
+- **A warning names what it is about.** When one conversation cannot be read, the app says that one conversation cannot be read, not that
+  failures can no longer be seen at all. A warning about a kind of conversation the app does not know is no longer dropped because
+  another conversation was used. (new since the beta)
+- **One Codex home in trouble no longer holds up the others.** With several homes, a home whose files could not be read, or one unreadable
+  waiting recovery, could stop the work for all of them. It now concerns only itself. (new since the beta)
+- **What you type while a save is still running is kept.** An edit made between pressing Save and the answer could be lost, or the window
+  could close over it. (new since the beta)
+- **The app rests again after an unanswered send.** If Codex never said what became of a message, the app looked every second for as long as
+  it ran. It now does so for 15 minutes and then at its usual pace. (new since the beta)
+- **The Dashboard opens where you closed it.** Its place, its size and whether it filled the screen come back. If that monitor is gone,
+  it opens in the middle as before.
+- **Waiting recoveries and the log can be sorted.** On *Pending*, a click on a heading sorts by it, a second click turns the order round and
+  a third brings back the usual one. In the log, a click on *Time* puts the newest line first. Both look as before until you click, and
+  sorting never changes which recovery goes first. The keyboard and screen readers work as in *History*. (new since the beta)
+- **The icon and the Dashboard say the important thing first.** A failure you have not seen comes before the reason for waiting, and a
+  pause shows as paused at once.
+- **Setup notices another installation in more cases.** It used to look only at what starts with Windows. It now also looks at the
+  usual folder, the installed apps list and what is running, and it no longer stops at the remains of an installation that is gone.
+  A sign-in command that belongs to another program is never replaced unless you ask for it.
+- **Repair says when the watcher is not confirmed to run.** It used to call the repair done either way. (new since the beta)
+- **Removing the app no longer waits long for Codex.** It asks Codex about this plugin alone, not about every plugin there is.
+- **Removing the app claims less when Codex does not answer.** It no longer says that the plugin is still registered, only that it may be,
+  and each command it suggests says when to use it. (new since the beta)
+- **A diagnostics report hides folder names written with slashes.** Full paths were hidden already; now a relative one such as
+  `client/project` is too, and so is a file name with spaces in it. The names of Codex's own requests stay readable.
+- **A diagnostics report hides every quoted file name whole.** A name in quotes with a space, a comma, an apostrophe or another sign in
+  one of its folders could still show a part of itself. (new since the beta)
+- **Quiet hours saved while the app starts count at once.** For a moment after a start, a recovery that was due could still go out by
+  the hours from before.
+- **The last check before a message goes out does less.** It asked Windows twice for each list of programs that hold a file. It now asks
+  once, and it does not ask again what it has just seen. Everything that keeps a message from going to the wrong place is still checked. (new since the beta)
+- **What Codex is told about a retry and about restoring settings is more exact.** A retry says that every safety check still applies,
+  and restoring defaults says that your saved messages and waiting recoveries stay.
+- **The new windows lose five small faults.** The frame around the chosen button shows only while you use the keyboard. A hidden window no
+  longer plays its movements. Korean text does not break inside a command. One card that cannot be drawn no longer holds up the
+  pages after it. A screen reader says which page is open.
+
+### Advanced edition
+
+- **Click a heading to sort the list of advanced features.** *Feature* sorts by name and *State* puts what is on first. A second
+  click turns the order round and a third brings back the usual one, which is also what you see until you click. It works with the
+  keyboard too - Tab reaches the headings, Enter or Space sorts - and a screen reader says the order.
+  (suggested by [@cervinho](https://github.com/cervinho), [Discussion #84](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/84))
+- **A message can be scheduled for a new conversation.** The list to choose from shows your recent conversations, not only those with a
+  recovery behind them, and tells two conversations of the same name apart. *Pause* no longer waits while a message is being taken back from Codex's queue.
+- **The list for a scheduled message offers only conversations it can reach.** With several Codex homes it also listed conversations of
+  the other homes, though a scheduled message goes to the default one. Conversations that share a name are now always told apart. (new since the beta)
+- **A scheduled message stays with the Codex home it was written for.** If the app now works with another home, the message waits and the
+  list says why, instead of going out there. Messages saved before this update belong to the home that is the default one when the watcher
+  first starts after it. Versions before this one do not know a message's home, so look at your scheduled messages if you go back and use
+  several homes. (new since the beta)
+- **A message that waits for the one before it really waits.** With several Codex homes the earlier message could drop out of sight, and the
+  later one could go first. It now waits, and stays where it is if the earlier one cannot be found. (new since the beta)
+- **Cancel says when a scheduled message was not given back.** If Codex in another home may still run the message, the list keeps it and says
+  so instead of *Cancelled*. A message handed over there and never confirmed ends after a day, and it is not sent again. (new since the beta)
+- **A scheduled message keeps its conversation while you edit it.** After a save the editor goes on with that message alone. If the message
+  was changed somewhere else in the meantime, the editor says so and keeps what you typed. (new since the beta)
+- **A scheduled message that Codex refuses says so.** The refusal is no longer taken for a delivery, and an update of Codex between two
+  attempts does not send the message twice. (new since the beta)
+- **A scheduled message you are still writing counts as unsaved.** An update waits for it, and closing the Dashboard asks first. (new since the beta)
+- **Once more when unsure keeps its one try for a message that really left.** If the app stopped the second message before it went out, the try
+  was used up all the same. It is now given back. And a message that was seen in Codex's queue at any moment, also between two checks, is
+  never sent again after you take it out there. (new since the beta)
+- **A usage warning is shown once, also when the watcher restarts.** The usage meter's warning could come a second time when the
+  watcher was started again within 15 minutes, for example by an update.
+
+### For developers
+
+- **Each new Codex engine is checked every day.** A job on GitHub reads the newest engine without signing in and opens one public issue
+  when something the app relies on has changed. It runs for this repository, not on your PC.
+- **The old C# windows are gone from the sources.** No program has carried them since v0.6.29-beta.4.
+- **The Rust core passes values on instead of copying them.** This is part of the restructuring that v0.6.30 finishes. What it gains in
+  time and memory has not been measured yet.
+
 ## v0.6.30-beta — A sorted list of advanced features, and one word when every recovery is stuck
 
 > **Know at once when nothing can continue.** If every recovery waits for the same reason, the app says so once and names the reason. In the advanced edition a click on a heading sorts the list of features.

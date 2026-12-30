@@ -21,6 +21,10 @@ use crate::sql;
 use crate::system::{PolicyOs, System};
 use crate::transport::Backend;
 
+mod reads;
+pub(super) use reads::documented_checks;
+pub(crate) use reads::verdicts;
+
 fn put(map: &mut Map, key: &str, value: &str) {
     map.insert(Str::from(key), Value::from(value));
 }
@@ -43,6 +47,13 @@ fn columns(connection: &rusqlite::Connection, table: &str) -> rusqlite::Result<V
 
 /// `source_checks(source)`: E6/E7 and the two directories, through a read-only connection; column names only.
 pub fn source_checks(system: &dyn System, home: &str) -> Map {
+    inspect(home, |path| system.resolve(path)).0
+}
+
+// Keep absence separate from a failed open. Both say UNAVAILABLE on the wire.
+// Reuse the same listing and state query, including their errors, for this report.
+fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map, [bool; 2]) {
+    let mut absent = [false; 2];
     let mut checks = Map::new();
     for name in [
         "state_schema",
@@ -55,7 +66,7 @@ pub fn source_checks(system: &dyn System, home: &str) -> Map {
         put(&mut checks, name, UNAVAILABLE);
     }
     if !Path::new(home).is_dir() {
-        return checks;
+        return (checks, absent);
     }
     // Whether the newest state database holds a conversation: None unknown (not read, or the read failed), Some(false)
     // none, Some(true) some (v0.6.26 final: three-way, as the reference's None / False / True).
@@ -69,6 +80,13 @@ pub fn source_checks(system: &dyn System, home: &str) -> Map {
         let outcome = (|| -> std::result::Result<bool, ()> {
             let Some(path) = crate::paths::newest_generation(&os, home, kind).map_err(|_| ())?
             else {
+                if threads == Some(true)
+                    && let Some(i) = super::standing::READ_CHECKS
+                        .iter()
+                        .position(|&(db, _)| db == check)
+                {
+                    absent[i] = true;
+                }
                 if kind == "history" && threads == Some(false) {
                     // v0.6.26 final: Codex makes its history with the first conversation it saves, so a home whose
                     // newest state database was read and holds none has no history yet - "not yet", as a lock folder
@@ -79,7 +97,7 @@ pub fn source_checks(system: &dyn System, home: &str) -> Map {
                 return Ok(false);
             };
             let tables = crate::paths::kind(kind).ok_or(())?.tables;
-            let resolved = system.resolve(&path).ok_or(())?;
+            let resolved = resolve(&path).ok_or(())?;
             let connection = sql::connect(Path::new(&resolved)).map_err(|_| ())?;
             let mut missing = false;
             for (table, required) in tables {
@@ -139,7 +157,7 @@ pub fn source_checks(system: &dyn System, home: &str) -> Map {
         };
         put(&mut checks, name, word);
     }
-    checks
+    (checks, absent)
 }
 
 /// `LocalSource(codex_home).home`: the home as the source reader holds it (`rollout._safe_path`), or the text where
@@ -415,7 +433,7 @@ pub fn recorded_recovery(
     desktop: (&dyn System, &str),
     explicit: Option<&str>,
     probe: impl Fn(&str) -> (std::result::Result<(), String>, Value),
-    previous: Option<&str>,
+    previous: Option<(&str, Option<&str>)>,
     env: car_config::winpath::Env,
     config: &car_config::Os,
 ) -> (Choice, Discovery) {
@@ -453,7 +471,7 @@ pub fn discover_for_recovery(
         desktop,
         explicit,
         |path, _| compatible(path),
-        previous,
+        previous.map(|path| (path, None)),
         env,
         config,
     )
@@ -463,10 +481,12 @@ fn recover(
     desktop: (&dyn System, &str),
     explicit: Option<&str>,
     probe: impl Fn(&str, bool) -> std::result::Result<(), String>,
-    previous: Option<&str>,
+    previous: Option<(&str, Option<&str>)>,
     env: car_config::winpath::Env,
     config: &car_config::Os,
 ) -> Choice {
+    let thread = previous.and_then(|(_, thread)| thread);
+    let previous = previous.map(|(path, _)| path);
     let ordinary = ordinary_recovery(
         desktop,
         explicit,
@@ -486,7 +506,7 @@ fn recover(
     }
     let (system, home) = desktop;
     if let Ok(rows) = pairing::inventory(system)
-        && let Some(image) = pairing::outside::discover(system, &rows, home)
+        && let Some(image) = pairing::outside::discover(system, &rows, home, thread)
         && (ordinary.0.is_err() || previous.is_some_and(|hint| normcase(hint) == normcase(&image)))
     {
         let check = |path: &str| {

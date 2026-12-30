@@ -29,6 +29,22 @@ fn wire(map: Map) -> String {
 }
 
 #[test]
+fn only_a_boolean_can_enable_agent_threads() {
+    let name = "allow_agent_created_threads";
+    for raw in [
+        Value::from("true"),
+        Value::from(1),
+        Value::Null,
+        Value::Bool(true),
+    ] {
+        let expected = Value::Bool(raw == Value::Bool(true));
+        let input = Value::Object(Map::from([(name.into(), raw)]));
+        let settings = Settings::read(&Plain, &input);
+        assert_eq!(settings.allow_agent_created_threads().to_value(), expected);
+    }
+}
+
+#[test]
 fn typed_round_trip_preserves_coercion_and_order() {
     let odd = [
         Value::Null,

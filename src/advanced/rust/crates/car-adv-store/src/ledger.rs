@@ -293,6 +293,17 @@ impl ClaimLedger<'_> {
         let Value::Object(fields) = record else {
             return Ok(Answer::Hold);
         };
+        self.record_in(connection, fields, now, || None)
+    }
+
+    /// Re-read the destination under each claim, launch and confirmation lock.
+    pub fn record_in(
+        &self,
+        connection: &Connection,
+        fields: &Row,
+        now: f64,
+        home: impl FnOnce() -> Option<String>,
+    ) -> Result<Answer> {
         if !self.state.attach(connection)? {
             return Ok(Answer::Hold);
         }
@@ -307,6 +318,9 @@ impl ClaimLedger<'_> {
             return Ok(Answer::Hold);
         }
         if py::is_word(&found.capability, &["prompt_queue"]) {
+            if !found.assigned(connection, fields, home)? {
+                return Ok(Answer::Hold);
+            }
             let prompt = py::py_str(&found.row);
             if crate::state::prompt_save::pictures_missing(
                 connection,
@@ -531,6 +545,30 @@ struct Owned {
     row: Value,
     /// The statement that writes when its launch began, `%s` for the schema.
     launch: &'static str,
+}
+
+impl Owned {
+    /// The offer, the one persisted assignment, and the active home must all agree.
+    fn assigned(
+        &self,
+        db: &Connection,
+        offer: &Row,
+        current: impl FnOnce() -> Option<String>,
+    ) -> Result<bool> {
+        let Some(path) = current().filter(|path| !path.is_empty()) else {
+            return Ok(false);
+        };
+        let expected = crate::state::prompt_save::note(&self.row, &path);
+        if sql::get(offer, "home_note") != &string(&expected) {
+            return Ok(false);
+        }
+        let query = format!(
+            "SELECT count(*)=1 AND min(choice)=?2 AND min(value)=?1
+             FROM {ATTACHED}.options WHERE capability='prompt_queue'
+             AND choice >= 'home:'||?1||':' AND choice < 'home:'||?1||';'"
+        );
+        Ok(sql::number(db, &query, &[self.row.clone(), string(&expected)])? == 1)
+    }
 }
 
 /// `_owned(connection, key)`: a message at a reset (its rule due, not launched), one of the edition's continuations

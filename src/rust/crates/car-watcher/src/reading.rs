@@ -177,10 +177,16 @@ impl RescanEngine for Reading {
             .map(Value::Object)
             .map_err(py)
     }
-    fn later_turns(&mut self, thread: &Value, ordinal: &Value, proof: &Value) -> Res<Value> {
+    fn later_turns(
+        &mut self,
+        thread: &Value,
+        ordinal: &Value,
+        after_turn: Option<&str>,
+        proof: &Value,
+    ) -> Res<Value> {
         self.engine
             .source
-            .later_turns(text(thread)?, ordinal, text(proof)?)
+            .later_turns(text(thread)?, ordinal, after_turn, text(proof)?)
             .map(|turns| Value::Array(turns.into_iter().map(Value::Object).collect()))
             .map_err(py)
     }

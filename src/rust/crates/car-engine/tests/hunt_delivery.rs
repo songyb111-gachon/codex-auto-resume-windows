@@ -401,6 +401,7 @@ fn a_failed_claim_reread_releases_only_the_claim_we_just_made() {
 
 #[test]
 fn a_failed_reread_reports_the_new_claim_to_the_ledger() {
+    use car_policy::classify::gates::RESEND_RETURNED;
     use car_policy::plug::{Answer, Guarded, Hook, Plug};
     use std::sync::{Arc, Mutex};
 
@@ -408,7 +409,9 @@ fn a_failed_reread_reports_the_new_claim_to_the_ledger() {
     struct Ledger(Arc<Mutex<Vec<(Value, Value)>>>);
     impl Plug for Ledger {
         fn moved(&self, record: &Value, state: &str) -> Hook<()> {
-            if state == "submission_unknown"
+            // A second send that never left is told by its own word, never as a delivery nobody can prove.
+            assert_ne!(state, "submission_unknown");
+            if state == RESEND_RETURNED
                 && let Value::Object(row) = record
             {
                 self.0.lock().unwrap().push((

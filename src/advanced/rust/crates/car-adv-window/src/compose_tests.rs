@@ -123,6 +123,31 @@ fn find_is_a_step_of_its_own_and_enter_on_it_never_sends() {
     assert!(matches!(b.draft.next, Some(Step::Find)));
 }
 #[test]
+fn saved_destination_disables_the_original_find_button() {
+    let mut b = Bench::new();
+    let find = b.part(|c| c.buttons[0].0);
+    b.focus(find);
+    b.draft.id = Some(5);
+    b.turn(None);
+    b.key(13);
+    assert!(b.draft.next.is_none());
+}
+
+#[test]
+fn saved_destination_cannot_change_on_the_first_key_after_the_reply() {
+    let mut b = Bench::new();
+    b.key(115);
+    b.key(40);
+    assert!(b.open().is_some());
+    b.draft.id = Some(5);
+    b.key(13);
+    let id = b.part(|c| c.combos[0].0);
+    let field = b.dialog.tree.get::<dropdown::Field>(id).unwrap();
+    assert_eq!(field.combo.borrow().selected(), Some(0));
+    assert_eq!(b.draft.thread, "a");
+}
+
+#[test]
 fn an_open_list_gets_escape_enter_and_tab() {
     for (code, thread) in [(27, "a"), (13, "b"), (9, "b")] {
         let mut b = Bench::new();

@@ -55,6 +55,8 @@ pub enum ResultOf {
     Windows(Picked),
     Setup(Ended),
     Unavailable,
+    /// The install was held back: it closes this window, and something in it is not saved.
+    Unsaved(String),
     /// Not an answer: the dialog is open still, and calls its page (`Session::call`).
     Called,
 }
@@ -154,6 +156,12 @@ pub trait Page {
         None
     }
     fn update(&mut self, _view: &mut View<'_>) {}
+    fn draft_write(&self, _tag: Key) -> bool {
+        false
+    }
+    fn settle(&mut self, _key: Key, _composing: bool) -> Option<bool> {
+        None
+    }
     fn prepare_dialog(&mut self, _key: Key, _plug: &dyn WindowPlug) {}
     fn receive(&mut self, _message: Message, _data: &Data, _out: &mut Vec<Effect>) {}
     fn input(
@@ -180,6 +188,10 @@ pub trait Page {
     }
     fn dirty(&self) -> bool {
         false
+    }
+    /// A draft in an extension belongs to the tab that hosts it.
+    fn draft_tab(&self) -> Option<(Key, String)> {
+        None
     }
     fn awaiting_row(&self, _generation: u64) -> bool {
         false
@@ -243,6 +255,7 @@ pub struct Book {
     pub(crate) deferred_note: bool,
     pub(crate) close: bool,
     closing: bool,
+    pub(crate) retry: Option<Vec<Key>>,
     pub(crate) setup: Option<(Key, Key, Setup)>,
     /// What the setup window over this one is at, and whether it is to close its finished page.
     pub(crate) shown: Installation,
@@ -361,9 +374,6 @@ impl Book {
     pub fn current(&self) -> Option<Key> {
         self.current
     }
-    pub(crate) fn closes(&self) -> bool {
-        self.close || self.closing
-    }
     pub(crate) fn stopping(&self) -> bool {
         self.pending.values().any(|p| p.stopping)
     }
@@ -371,9 +381,6 @@ impl Book {
         self.pending
             .values()
             .any(|p| p.page == "settings" && matches!(p.tag, "save" | "startup.read" | "startup"))
-    }
-    pub fn dirty(&self) -> bool {
-        self.pages.values().any(|p| p.dirty())
     }
     /// The window that is up says it best; around it, the page that asked for it does.
     pub(crate) fn installation(&self) -> Installation {
@@ -430,17 +437,6 @@ impl Book {
             v.host = old;
         }
     }
-    pub(crate) fn dialog_access(
-        &mut self,
-        page: Key,
-        key: Key,
-        s: &car_ui::dialog::Session,
-        r: &DialogAction,
-    ) -> bool {
-        self.pages
-            .get_mut(page)
-            .is_some_and(|p| p.dialog_access(key, s, r))
-    }
     /// A reply may belong to a page that is no longer mounted.
     pub(crate) fn next_dialog(&mut self, plug: &dyn WindowPlug) -> Option<(Key, Key, Ask)> {
         let next = self.over.pop_front().or_else(|| self.dialogs.pop_front())?;
@@ -473,6 +469,9 @@ impl Book {
         event: Option<&Event>,
         d: &Data,
     ) {
+        if let Some(e) = event {
+            self.note_input(e);
+        }
         let mut effects = vec![];
         if let Some(p) = self.pages.get_mut(page) {
             guard(|| p.dialog(key, session, event, d, &mut effects));
@@ -480,6 +479,7 @@ impl Book {
         self.effects.extend(effects.into_iter().map(|e| (page, e)));
     }
     pub fn input(&mut self, event: &Event, key: Option<Key>, v: &mut View<'_>) -> bool {
+        self.note_input(event);
         let drag = match event {
             Event::Pointer(_) | Event::Uncaptured | Event::Focus(false) => self.drag,
             _ => None,
@@ -542,6 +542,7 @@ impl Book {
             v.host = id
         }
         let mut out = vec![];
+        self.retry = None;
         page.perform(m, v, &mut out);
         v.host = host;
         self.effects.extend(out.into_iter().map(|e| (owner, e)));
@@ -587,6 +588,7 @@ impl Book {
         }
     }
     pub fn deliver(&mut self, k: Key, m: Message, d: &Data) {
+        self.note_message(&m);
         if let Some(p) = self.pages.get_mut(k) {
             let mut out = Vec::new();
             // What it asked for before it failed is done all the same.
@@ -652,10 +654,7 @@ impl Book {
                 }
                 Effect::Refresh => d.f5(),
                 Effect::Close => self.close = !self.dirty(),
-                Effect::Setup(key, _) if self.dirty() => {
-                    self.deliver(k, Message::Answered(key, ResultOf::Unavailable), d)
-                }
-                Effect::Setup(key, setup) => self.setup = Some((k, key, setup)),
+                Effect::Setup(key, setup) => self.offer_setup(k, key, setup, d),
                 Effect::Supplements => d.diagnostics(),
                 Effect::AfterChange => d.after_change(),
                 Effect::Opened => {

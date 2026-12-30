@@ -463,3 +463,27 @@ fn an_anchor_request_whose_thread_could_not_begin_is_waited_for_in_place() {
     let (made, code, log) = anchor_through_its_request("anchor-begin", Ends::Raises, Begun::Panics);
     settles_as_exited(&made, &code, &log);
 }
+
+#[test]
+fn a_wake_already_armed_for_this_instant_is_cancelled() {
+    let home = scratch("wake-due-now");
+    let made = case(&home, "wake_for_reset", &[], "[]");
+    let cancels = Arc::new(AtomicUsize::new(1));
+    let code = WakeForReset::new(
+        made.paths.clone(),
+        Some(Box::new(PanickyTimer {
+            due: Some(NOW as f64),
+            cancels: cancels.clone(),
+        })),
+        Some(Box::new(|_| Ok(()))),
+    );
+    code.bind_to(made.bound());
+    let answer = code.apply(Some((NOW + 120) as f64));
+    let due = code.due();
+    drop(code);
+    made.close();
+    std::fs::remove_dir_all(&home).unwrap();
+    assert!(answer.is_ok());
+    assert_eq!(due, None);
+    assert_eq!(cancels.load(Ordering::SeqCst), 2);
+}

@@ -469,86 +469,8 @@ pub trait Store: car_scheduler::Store {
     }
 }
 
-/// The first look borrows the source and its list until the readings are dropped.
-pub type Projections<'a> = Box<dyn Iterator<Item = Py<Map>> + 'a>;
-
-/// The engine's reader of Codex: `LocalSource`'s methods the engine calls, beyond the watch's.
-pub trait Source: car_scheduler::Source {
-    /// One reading per conversation, in order, for the tick's first look.
-    /// A final check before a send always uses a new scalar reading.
-    fn projections<'a>(&'a self, thread_ids: &'a [String]) -> Projections<'a> {
-        Box::new(thread_ids.iter().map(move |id| self.projection(id)))
-    }
-
-    fn latest(&self, thread_id: &str) -> Py<Option<Map>>;
-    /// Whether the conversation is archived, deleted or otherwise none this product recovers, so that no history of it
-    /// will come; None where that cannot be read now. A reader that cannot tell says so of each: a failure its history
-    /// does not show has then ended (v0.6.26).
-    fn gone(&self, _thread_id: &str) -> Option<bool> {
-        Some(true)
-    }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map>;
-    /// `latest_failures(since, needs_you=..., admissible=..., shapes=...)`.
-    fn latest_failures(
-        &self,
-        since: f64,
-        needs_you: &[&str],
-        admissible: bool,
-        shapes: bool,
-    ) -> Py<Vec<Map>>;
-    fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
-    /// b2fix (beta.2 review): `passed_over` for a look that comes back every minute (NU5's unknown labels): Codex's
-    /// reader remembers each failed turn's owner for the watcher's run (`LocalSource::passed_over_remembered`); a
-    /// source that keeps nothing answers `passed_over`'s.
-    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
-        self.passed_over(since, before, known)
-    }
-    fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
-    /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
-    /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
-    /// stand-ins) answers the unknown hint (car-codex's `payload::unknown_reset()`), so nothing is ever corroborated
-    /// there and its traces stay v0.6.26's. No default: the hint is car-codex's value, which the engine does not name
-    /// (B17), so each source answers it (seat intodev).
-    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
-    /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
-    /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
-    /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
-    /// read exactly (`latest_failures(since)`, the tag's test_needs_you, test_plug_points and test_engine test_06).
-    fn corroborates(&self) -> bool {
-        false
-    }
-    fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
-    fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
-    fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
-    fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map>;
-    fn projection(&self, thread_id: &str) -> Py<Map>;
-    fn project_key(&self, thread_id: &str) -> Py<Option<String>>;
-    fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Py<Map>;
-    fn stalled_turns(&self, since: f64, quiet_seconds: f64, now: f64) -> Py<Vec<Map>>;
-    fn activity(&self, threads: &[String], now: f64, booted: &Value) -> Py<Map>;
-    fn newer_than_engine(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        engine_version: &Value,
-    ) -> Py<bool>;
-    fn taken(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        widened: &BTreeSet<String>,
-    ) -> Py<bool>;
-    /// `source.session_kinds = kinds; source.widened = widened` (engine/kinds.py).
-    fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>);
-    /// `codex.payload.detect(row)`: the failure a row of `latest`/`latest_failures` records, or None. Pure: it reads
-    /// the row it is handed and nothing of Codex.
-    fn detect(&self, row: &Value) -> Py<Option<Map>>;
-    /// `codex.payload.admissible(row)`: the failure of a row that P17's admission may take up, or None. Pure.
-    fn admissible(&self, row: &Value) -> Py<Option<Map>>;
-    /// `codex.payload.needing(row, kinds)`: the failure of a row whose category is one of `kinds`, or None (NU6 reads
-    /// a corroborated failure's turn, which Codex's history still calls unknown, with it). Pure.
-    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>>;
-}
+mod source;
+pub use source::{Projections, Source};
 
 /// The launch guard a send is handed (`store.submission_guard(key)`): entered once, `body` run with whether the
 /// launch is permitted, inside the store's write lock. The launch itself is the body: a backend starts `codex queue`
@@ -568,18 +490,37 @@ pub trait LaunchGuard {
     }
 }
 
+/// A backend without an executable (such as a script) has no image.
+#[derive(PartialEq)]
+pub enum UsageImage {
+    Script,
+    File((String, u64, u64)),
+}
+
 /// The Codex processes: `codex queue`, the App Server's queue delete, the loaded-thread inventory and the usage probe
 /// (`codex/transport.py` `Backend`, S3.3's). The defaults are what `getattr(backend, name, default)` reads of a backend
 /// without that attribute.
 pub trait Backend {
     /// `app_identity()`: the app's process identity, or `None` (`Value::Null`).
     fn app_identity(&self) -> Py<Value>;
+    /// Offer a conversation for a later writer lookup. Never prepare or send here.
+    fn seek_writer(&self, _thread_id: &str) -> Py<()> {
+        Ok(())
+    }
     /// A home may need its own writer lock to establish which app serves it.
     fn app_for_thread(&self, _thread_id: &str) -> Py<Value> {
         self.app_identity()
     }
+    /// Also say whether identifying the app just proved this thread loaded.
+    /// Only for an immediate loaded check. Launch still asks independently.
+    fn app_with_writer(&self, thread_id: &str) -> Py<(Value, bool)> {
+        Ok((self.app_for_thread(thread_id)?, false))
+    }
     /// `loaded(thread_id, app_identity)`: "loaded", "notLoaded", "elsewhere" or "unknown".
     fn loaded(&self, thread_id: &str, app_identity: &Value) -> Py<Value>;
+    fn usage_image(&self) -> Option<UsageImage> {
+        Some(UsageImage::Script)
+    }
     /// `usage()`: `{"available", "reset_at", "limit_type", "reason"}`.
     fn usage(&self) -> Py<Value>;
     /// A known routing refusal should not spend a daily claim. Recheck at launch.
@@ -632,11 +573,20 @@ impl<T: Backend + ?Sized> Backend for std::sync::Arc<T> {
     fn app_identity(&self) -> Py<Value> {
         (**self).app_identity()
     }
+    fn seek_writer(&self, thread_id: &str) -> Py<()> {
+        (**self).seek_writer(thread_id)
+    }
     fn app_for_thread(&self, thread_id: &str) -> Py<Value> {
         (**self).app_for_thread(thread_id)
     }
+    fn app_with_writer(&self, thread_id: &str) -> Py<(Value, bool)> {
+        (**self).app_with_writer(thread_id)
+    }
     fn loaded(&self, thread_id: &str, app_identity: &Value) -> Py<Value> {
         (**self).loaded(thread_id, app_identity)
+    }
+    fn usage_image(&self) -> Option<UsageImage> {
+        (**self).usage_image()
     }
     fn usage(&self) -> Py<Value> {
         (**self).usage()

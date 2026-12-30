@@ -343,14 +343,13 @@ NO_SEND_PATH = ("car-deploy", "car-control", "car-surface", "car-ui", "car-insta
 SEND_CAPABLE = {"car-engine", "car-adv", "car-adv-bin", "car-adv-host"}
 # Who may depend on car-engine: the watcher that runs it, the advanced crate that plugs into it, and the dev harness.
 ENGINE_DEPENDENTS = {"car-watcher", "car-adv", "car-harness"}
-# Words of a conversation-writing call. Core spells none; the advanced edition spells them in its Codex client only.
+# Calls restricted in core, including the separate reader's three read-only methods.
 FORBIDDEN_EVERYWHERE = ("inject_items", "thread/inject_items", "thread/start")
-FORBIDDEN_IN_CORE = ("turn/start", "turn/steer", "thread/resume", "thread/queue/add", "thread/queue/list")
-# Where core may spell one (seat b3int, merging b3w's NU11 line with dev's ruststruct): NU11's second route, compiled in and
-# OFF (rust/DECISIONS "NU11-NU13's design questions", 2026-12-04; the A2/B3/B4 amendment of NU11-13-DESIGN 1.9 approved,
-# applied when the route is switched on): the App Server's one add (ROUTE_METHODS), the schema judging moved from car-adv's
-# autocheck.rs (SANE_METHODS, QUEUE_ADD) and the route's log, status and own-report sentences. A table that only shrinks.
+FORBIDDEN_IN_CORE = ("turn/start", "turn/steer", "thread/resume", "thread/queue/add", "thread/queue/list",
+                     "thread/turns/list", "thread/items/list")
+# NU11-13-DESIGN 1.9 covers the queue route, schema and reports. The reader may only list.
 CORE_MAY_SPELL = {
+    "car-codex appserver/reads.rs (item)": {"thread/turns/list", "thread/items/list", "thread/queue/list"},
     "car-codex appserver/mod.rs (item)": {"thread/queue/add"},
     "car-codex schema/mod.rs (item)": {"thread/resume", "turn/start", "thread/queue/add"},
     "car-bin cli.rs engine_words": {"thread/queue/add"},

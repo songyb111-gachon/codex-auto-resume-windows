@@ -184,6 +184,30 @@ fn an_unfinished_line_after_the_failure_proves_nothing() {
     );
 }
 
+#[test]
+fn an_unrecorded_trigger_needs_the_switch_even_beside_every_desktop() {
+    let (world, reader) = World::new("unrecorded87");
+    let file = world.0.join("sessions").join(format!("rollout-{A}.jsonl"));
+    std::fs::write(&file, meta(A, "agent_created_thread")).unwrap();
+    world.current(&file, "agent_created_thread");
+    for advanced in [false, true] {
+        let mut wide = std::collections::BTreeSet::new();
+        if advanced {
+            wide.insert("every_desktop".to_owned());
+        }
+        let taken = |w: &std::collections::BTreeSet<String>| {
+            reader
+                .eligibility(A, true, None, Some(T), Some(w))
+                .unwrap()
+                .0
+                .is_some()
+        };
+        assert!(!taken(&wide));
+        wide.insert("agent_created_threads".to_owned());
+        assert!(taken(&wide));
+    }
+}
+
 /// Finding 4: a turn's trigger is remembered for the file it was read from, not for whatever stands at that path later.
 #[test]
 fn a_replaced_rollout_is_asked_again_how_the_turn_started() {

@@ -14,7 +14,7 @@ use car_store::Store;
 use crate::afterwork::AfterWork;
 use crate::fail::{Fault, Res, guarded};
 use crate::health::Health;
-use crate::homes::{EveryHome, Homes, HomesApp};
+use crate::homes::{Homes, HomesApp};
 use crate::waking::Waking;
 
 pub(crate) mod all_wait;
@@ -57,38 +57,9 @@ pub enum Fired {
 pub struct Adapter(pub String);
 
 /// The engine as the loop drives it (car-engine's `Engine` in the product, a script in a test).
-pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
-    fn tick(&mut self) -> Res<()>;
-    fn watch_needed(&mut self) -> Res<bool>;
-    fn watch(&mut self) -> Res<()>;
-    /// Reconcile one claim, or the outgoing plug's watch-only batch for None.
-    fn handover(&mut self, _row: Option<&Map>, _until: std::time::Instant) -> bool {
-        false
-    }
-    /// `engine.last_usage()`: (when, windows) of the last reading, or None.
-    fn last_usage(&mut self) -> Res<Option<(Value, Value)>>;
-    fn detection_failed(&self) -> Option<bool>;
-    fn handed_waits(&self) -> Map;
-    fn version_seen(&self) -> Value {
-        Value::Null
-    }
-    fn reset_grace(&self) -> f64 {
-        0.
-    }
-
-    fn apply_policy(&mut self, values: &Value, managed: &car_policy::settings::managed::Managed);
-    fn set_retiring(&mut self, retiring: bool);
-    fn set_removal_pending(&mut self, _pending: bool) {}
-    fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>>;
-    fn passed_over(&mut self, _since: f64) -> Res<Vec<Value>> {
-        Ok(Vec::new())
-    }
-    /// The soak probe's look (feature `soak-probe`): each long-lived collection's size, by name.
-    #[cfg(feature = "soak-probe")]
-    fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
-        Vec::new()
-    }
-}
+pub use driver::TickEngine;
+mod driver;
+pub(crate) use driver::replace;
 
 /// Engines and state that receive a policy reload.
 pub struct Reload<'a> {
@@ -129,6 +100,13 @@ pub trait World: crate::homes::HomesApp {
     /// `Store(state_dir, migrate=True, check=True)`, and the schema it was upgraded from.
     fn open_store(&mut self) -> Res<(Rc<Store>, Option<i64>)>;
     fn engine_moved(&mut self) -> bool;
+    fn awake_seconds(&self) -> Option<f64> {
+        None
+    }
+    fn failed_stamp(&self) -> Option<(u64, u128)> {
+        None
+    }
+    fn refresh_waiting(&mut self, _store: &Store) {}
     fn engine(&mut self, store: &Rc<Store>) -> Res<Box<dyn TickEngine>>;
     fn compatibility_tick(&mut self);
     /// Adopt edits, update engines and persist Observe only and the administrator's pause.
@@ -194,6 +172,8 @@ pub trait World: crate::homes::HomesApp {
 }
 
 pub struct Loop {
+    build_retry: driver::Retry,
+    refunds: car_engine::announce::Refunds,
     reading_kept: Option<Value>,
     judge: Option<impossible::Judge>,
     judged_at: f64,
@@ -213,6 +193,8 @@ impl Default for Loop {
 impl Loop {
     pub fn new() -> Loop {
         Loop {
+            build_retry: Default::default(),
+            refunds: Default::default(),
             reading_kept: None,
             judge: None,
             judged_at: 0.0,
@@ -578,67 +560,8 @@ fn new_reading(
     Some(reading)
 }
 
-/// `_between_ticks(stop, wake, engine, interval, last_tick)`: 'stop', 'wake' or None.
-fn between_ticks(
-    world: &mut dyn World,
-    state: &mut Loop,
-    wake: bool,
-    mut engine: Option<&mut Box<dyn TickEngine>>,
-    interval: f64,
-    last_tick: f64,
-) -> Fired {
-    let deadline = world.monotonic() + interval;
-    loop {
-        let line_due = world.numbers();
-        let remaining = deadline - world.monotonic();
-        if remaining <= 0.0 {
-            return Fired::Timeout;
-        }
-        let watching = guarded(|| {
-            let mut watching = match engine.as_deref_mut() {
-                Some(engine) => engine.watch_needed()?,
-                None => false,
-            };
-            watching = watching || state.homes.watch_needed()?;
-            Ok(watching)
-        })
-        .unwrap_or(false);
-        // A number line that falls due inside a long wait cuts it, and the wait goes on after it: the next tick comes
-        // when it would have come. While Codex's queue is watched the loop is here every second anyway.
-        let cut = line_due.filter(|due| !watching && *due < remaining);
-        let fired = world.wait_for(
-            wake,
-            if watching {
-                remaining.min(WATCH_SECONDS)
-            } else {
-                cut.unwrap_or(remaining)
-            },
-        );
-        if fired == Fired::Stop {
-            return Fired::Stop;
-        }
-        if fired == Fired::Wake {
-            crate::numbers::COUNTS.ran(crate::numbers::Work::Wake);
-            let gap = WAKE_COALESCE_SECONDS - (world.monotonic() - last_tick);
-            if gap > 0.0 && world.wait_for(false, gap) == Fired::Stop {
-                return Fired::Stop;
-            }
-            return Fired::Wake;
-        }
-        if cut.is_some() {
-            continue;
-        }
-        if !watching {
-            return Fired::Timeout;
-        }
-        if let Some(engine) = engine.as_deref_mut()
-            && let Err(failed) = guarded(|| engine.watch())
-        {
-            world.record_failure("watch", &failed);
-        }
-        state.homes.watch(world);
-    }
-}
+mod wait;
+use wait::between_ticks;
 
 /// The tick's own body: what the reference's one `try:` covers.
 fn tick_body(
@@ -655,11 +578,11 @@ fn tick_body(
         return Err(Fault::named("StateFromNewerVersion", "newer schema"));
     }
     let building = engine.is_none() || world.engine_moved();
-    if building {
-        *engine = None;
-        let built = guarded(|| world.engine(store));
-        world.compatibility_tick();
-        *engine = Some(built?);
+    if building && let Err(error) = state.rebuild(world, store, engine) {
+        if !error.is_newer() && world.settings_good() {
+            state.neighbors(world, store, waking)?;
+        }
+        return Err(error);
     }
     let engine = engine.as_mut().expect("built above");
     let reload = Reload {
@@ -673,32 +596,18 @@ fn tick_body(
         world.refresh_settings(Some(reload));
         world.compatibility_tick();
     }
-    let enabled = store.settings_facts()?.enabled;
-    if Some(enabled) != *last_enabled {
-        world.info(if enabled {
-            "auto-resume is enabled"
-        } else {
-            "auto-resume is disabled (kill switch active; no submissions)"
-        });
-        *last_enabled = Some(enabled);
-    }
-    // Before any gate runs: what fell due during a long sleep waits for a person first.
-    let mut slept_first = |world: &dyn HomesApp, engine: &mut dyn TickEngine, homes: &mut Homes| {
-        let Some(waking) = waking.as_deref_mut() else {
-            return Ok(());
-        };
-        let default = engine;
-        let mut every = EveryHome { default, homes };
-        let log = |line: &str| world.info(line);
-        let held = waking.before(Some(&mut every), &world.values(), &log);
-        held.map(|_| ())
-    };
-    slept_first(world, &mut **engine, &mut state.homes)?;
+    driver::enabled(world, store, last_enabled)?;
+    driver::before(
+        world,
+        waking.as_deref_mut(),
+        &mut **engine,
+        &mut state.homes,
+    )?;
     engine.tick()?;
     #[cfg(feature = "soak-probe")]
     crate::probe::after_tick(&engine.probe_sizes(), store);
     state.homes.look(world, store, &mut |world, homes| {
-        slept_first(world, &mut **engine, homes)
+        driver::before(world, waking.as_deref_mut(), &mut **engine, homes)
     })
 }
 
@@ -858,7 +767,9 @@ fn run_loop(
         if let Some(afterwork) = &afterwork {
             interval = afterwork.cap(interval);
         }
-        if between_ticks(world, state, wake, engine.as_mut(), interval, last_tick) == Fired::Stop {
+        let fired = between_ticks(world, state, wake, engine.as_mut(), interval, last_tick);
+        state.build_retry.wake = fired == Fired::Wake;
+        if fired == Fired::Stop {
             world.info("stop requested; watcher exiting");
             end = Some("clean");
             break;
@@ -889,6 +800,7 @@ fn run_loop(
     }
     if !once && end == Some("clean") {
         flush_receipts(world, state);
+        state.stop_refunds(&mut engine, &store);
     }
     if icon {
         world.stop_tray();

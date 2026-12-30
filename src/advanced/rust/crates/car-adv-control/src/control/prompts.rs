@@ -18,7 +18,7 @@ use crate::images::{self, ImageError, MOST_BYTES, MOST_IMAGES};
 use crate::state::Error;
 use crate::state::prompts::{COMPLETED, PENDING, PER_CONVERSATION, PROMPTS_LIMIT, When};
 use crate::state::sql::{Row, get as input};
-use crate::vocabulary::{Measurement, PromptState, Refusal};
+use crate::vocabulary::{Measurement, PromptReason, PromptState, Refusal};
 
 pub const CAPABILITY: &str = "prompt_queue";
 pub const SHOWN: &[&str] = &[
@@ -159,6 +159,16 @@ pub fn view(runtime: &dyn Context) -> Value {
             continue;
         }
         let mut item = shown(row, SHOWN);
+        if pending
+            && !crate::state::prompts::matches_home(row, || super::resets::codex_home(runtime).ok())
+        {
+            item.insert("gate_reason".into(), text("other_home"));
+            // What Cancel could not take back is said before where it is.
+            if !is(&get(row, "reason"), PromptReason::WithdrawRefused.as_str()) {
+                item.insert("reason".into(), text("other_home"));
+            }
+            item.insert("reason_key".into(), text("homes.state.other_home"));
+        }
         item.insert(Str::new("words"), get(row, "words"));
         let in_flight = is(&get(row, "record_state"), "in_flight");
         let sent = !matches!(get(row, "sent_at"), Value::Null);
@@ -394,6 +404,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
+    let home = super::resets::codex_home(runtime)?;
     let empty = Value::Array(Vec::new());
     let asked = argument.get("images").unwrap_or(&empty);
     let (chosen, made) = match staged(runtime, asked, None)? {
@@ -401,6 +412,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         Err(word) => return Ok(refused(&word, Some(runtime))),
     };
     let when = When {
+        home: text(&home),
         held: Value::Bool(!chosen.is_empty()),
         request: arg(argument, "request_id"),
         pictures: Value::Array(chosen.iter().map(|id| text(id)).collect()),
@@ -435,7 +447,8 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
 }
 
 fn cancel_at(runtime: &dyn Context, prompt: &Value, at: &Value) -> Result<&'static str> {
-    state(runtime, "cancel_prompt")?.cancel_prompt(prompt, at)
+    state(runtime, "cancel_prompt")?
+        .cancel_prompt_in(prompt, at, || super::resets::codex_home(runtime).ok())
 }
 
 /// `cancel(runtime, prompt, generation)`: advanced-prompt-cancel.

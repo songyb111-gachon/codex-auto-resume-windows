@@ -25,6 +25,7 @@ pub struct Reading {
     /// Every heap's allocated bytes but Rust's and SQLite's: what Windows and the C runtime keep for us.
     pub native: i64,
     pub handles: i64,
+    pub threads: i64,
 }
 
 /// What one database's page cache may hold: car-store's cap (CACHE_SIZE_KIB, 256) and SQLite's headers on its pages.
@@ -51,6 +52,7 @@ pub fn read(cache: i64) -> Reading {
         bytes,
         sqlite: sqlite - cache.min(CACHE_CAP * CAPPED.load(Ordering::SeqCst)),
         native: heaps - bytes - sqlite,
+        threads: 0,
         handles: car_platform::win::handle_count().map_or(0, i64::from),
     }
 }
@@ -82,6 +84,7 @@ fn kept_of(n: i64, first: &Reading, second: &Reading, fourth: &Reading) -> Vec<S
     // of `detection-check`, 25 KiB over 96, so not a call's. Less than this is seen only with more rounds, by hand.
     look("native bytes", |each| each.native, (256 * n).max(64 * 1024));
     look("handles", |each| each.handles, n);
+    look("threads", |each| each.threads, n);
     kept
 }
 
@@ -118,6 +121,10 @@ impl Found {
             self.readings[1].handles,
             self.readings[2].handles,
         );
+        if self.readings[0].threads > 0 {
+            let [one, two, four] = self.readings.map(|reading| reading.threads);
+            text.push_str(&format!("  threads {one} {two} {four}"));
+        }
         for each in &self.kept {
             text.push_str(&format!("\n    KEPT {each}"));
         }
@@ -186,7 +193,13 @@ fn once(
         for _ in 0..calls {
             act();
         }
-        settled(cache)
+        let mut reading = settled(cache);
+        // The process also has short-lived threads of its own. Judge a reader thread left
+        // on every restart by the same growth across N, 2N, 4N as a handle left open.
+        if name.contains("-asked") {
+            reading.threads = car_platform::ownnumbers::threads().expect("own threads") as i64;
+        }
+        reading
     };
     let readings = [done(n), done(n), done(2 * n)];
     let mut kept = kept_of(n as i64, &readings[0], &readings[1], &readings[2]);

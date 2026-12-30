@@ -12,6 +12,8 @@ S0.4's proof, end to end:
 """
 from __future__ import annotations
 
+from rustdiff import rust_settings
+
 import json
 import os
 from pathlib import Path
@@ -132,11 +134,11 @@ class DefaultsDiff(Base):
                            environment=reference.scratch_environment(mine), cwd=mine)
         self.assertEqual((expected.returncode, expected.stderr), (0, b""), expected.stderr[-2000:])
         self.assertEqual((actual.returncode, actual.stderr), (0, b""), actual.stderr[-2000:])
-        reply = canonical(actual.stdout, rust_home)
+        reply = rust_settings.wire(canonical(actual.stdout, rust_home))
         self.assertEqual(reply, canonical(expected.stdout, reference_home), "the reply line differs from the tag's")
         self.assertEqual(reply, golden_line("defaults"), "the reply line differs from tests/golden/bridge/defaults.json")
         written = (rust_home / "config" / "settings.json").read_bytes()
-        self.assertEqual(written, (reference_home / "config" / "settings.json").read_bytes(),
+        self.assertEqual(rust_settings.saved(written), (reference_home / "config" / "settings.json").read_bytes(),
                          "settings.json differs from the tag's")
         RECORD.append("defaults: reply %d bytes, settings.json %d bytes, identical to %s and to the golden"
                       % (len(reply), len(written), reference.TAG))
@@ -221,7 +223,7 @@ class ShimRoutes(Base):
                 home = profile / "HOME"
                 self.assertEqual(done.returncode, 0, done.stderr[-2000:])
                 self.assertIn(b"main=bridge", done.stderr)
-                self.assertEqual(canonical(done.stdout, home), golden_line("defaults"))
+                self.assertEqual(canonical(rust_settings.wire(done.stdout), home), golden_line("defaults"))
                 self.assertTrue((home / "config" / "settings.json").is_file())
         RECORD.append("shim: controlcli.main ran car-core-stub through tests/sitecustomize.py and test_parts' lane")
 

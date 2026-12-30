@@ -16,6 +16,16 @@ fn others(item: &Map, sent: &str) -> bool {
     text_of(item, "words_hash").is_some_and(|now| now != sent)
 }
 
+/// A reduced receipt may identify an item, but never supplies a deletion
+/// target. Keep its id for correlation even after a failed or repaired open.
+pub(super) fn deletion_id(item: &Map) -> &Value {
+    if truthy(get(item, "read_only")) {
+        &car_machine::json::NULL
+    } else {
+        get(item, "id")
+    }
+}
+
 /// `_delete(thread, queue_id)`: whether the backend said the delete happened (`is True`); a failure is no.
 pub(super) fn delete<H: Host>(
     host: &mut H,
@@ -48,7 +58,7 @@ fn unchanged<H: Host>(host: &H, row: &Row, thread: &str, id: &str, strict: bool)
         .map_or(!strict, |items| {
             // An explicit stop still wins when a digest cannot be read. An installation can wait.
             items.iter().any(|item| {
-                text_of(item, "id") == Some(id)
+                text(deletion_id(item)) == Some(id)
                     && if strict {
                         text_of(item, "words_hash") == Some(&sent)
                     } else {
@@ -147,7 +157,7 @@ pub fn handover<H: Host>(host: &mut H, row: &Row) -> Py<bool> {
     stops::withdraw_checked(
         host,
         row,
-        std::slice::from_ref(get(item, "id")),
+        std::slice::from_ref(deletion_id(item)),
         &reason,
         true,
         None,

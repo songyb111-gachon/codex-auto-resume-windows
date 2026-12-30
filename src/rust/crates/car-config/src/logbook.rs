@@ -129,9 +129,13 @@ fn safe_detail(detail: &Value) -> String {
     }
 }
 
+// The generated table is the reference tag verbatim. Keep later events beside it.
+const RECORDED_ONLY: &str = "detection_unavailable_recorded_only";
+
 /// Only registered event names can reach the watcher's log.
 pub fn watcher_code(code: &str) -> &str {
     if code == SKIPPED
+        || code == RECORDED_ONLY
         || crate::vocab_gen::logbook::STATE_CODES.contains(&code)
         || MESSAGES.iter().any(|(name, _, _)| *name == code)
         // Engine events without a dedicated sentence in the logbook.
@@ -154,6 +158,11 @@ pub fn watcher_code(code: &str) -> &str {
 }
 
 fn template(code: &str, reason: Option<&str>) -> Option<&'static str> {
+    if code == RECORDED_ONLY && reason.is_none() {
+        return Some(
+            "New interruptions could not be detected. Recorded recoveries are still checked.",
+        );
+    }
     MESSAGES
         .iter()
         .find(|(each, why, _)| *each == code && *why == reason)
@@ -571,6 +580,33 @@ mod tests {
             format_local(&Value::from(32_536_800_000_i64), &Tokyo),
             "unknown-time"
         );
+    }
+
+    #[test]
+    fn detection_events_distinguish_recorded_recoveries() {
+        for (code, sentence) in [
+            (
+                "detection_unavailable_no_submission",
+                "Codex local state unavailable; detection skipped, no submission",
+            ),
+            (
+                "detection_unavailable_recorded_only",
+                "New interruptions could not be detected. Recorded recoveries are still checked.",
+            ),
+        ] {
+            assert_eq!(watcher_code(code), code);
+            assert_eq!(
+                render(
+                    &Value::Null,
+                    &Value::from(code),
+                    &Value::Null,
+                    &Value::Null,
+                    &Tokyo
+                )
+                .unwrap(),
+                sentence
+            );
+        }
     }
 
     #[test]

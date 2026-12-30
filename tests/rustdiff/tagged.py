@@ -13,7 +13,7 @@ installer_blocked_program installer_left_launcher installer_ownership installer_
 privacy_claims private_release released_calls released_calls_1 released_calls_2
 released_calls_3 released_calls_4 rev_install review9_install rust_baseline_tools
 rust_edition_left rust_install rust_install_undo_state rust_instfix rust_oldproof rust_oldup
-rust_release rust_updown rustdiff_refguard schema_golden schema_v4 schema_v5 settings setup
+rust_release rust_settings_additions rust_updown rustdiff_refguard schema_golden schema_v4 schema_v5 settings setup
 setup_again setup_answers setup_words state_readable_from store tag_amendments
 version_picker version_rule window_core
 """.split()

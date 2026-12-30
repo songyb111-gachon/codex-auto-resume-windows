@@ -57,3 +57,40 @@ impl App {
         }
     }
 }
+
+/// `codex_exe or self.settings.get("codex_exe")`: the watcher has no argument; a setting that is text and not empty.
+pub(super) fn codex_exe_setting(settings: &Map) -> Option<String> {
+    settings
+        .get("codex_exe")
+        .and_then(crate::join::text)
+        .filter(|found| !found.is_empty())
+        .map(str::to_owned)
+}
+
+pub(super) fn adapter(error: car_machine::domain::errors::AdapterError) -> Adapter {
+    Adapter(error.0.to_owned())
+}
+
+impl App {
+    /// `_read_settings()`: the stored settings, or None while the file is there and cannot be read (said once).
+    pub(super) fn read_settings(&mut self) -> Option<Map> {
+        match car_policy::settings::read_stamped(&*self.os, self.paths.path(Which::SettingsFile)) {
+            Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => {
+                if !self.settings_unread {
+                    self.settings_unread = true;
+                    self.info(&format!("the settings file could not be read ({reason}); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick"));
+                }
+                None
+            }
+            Err(_) => None,
+            Ok((stored, stamp)) => {
+                self.settings_stamp.set(Some(stamp));
+                if self.settings_unread {
+                    self.settings_unread = false;
+                    self.info("the settings file was read again");
+                }
+                Some(stored)
+            }
+        }
+    }
+}

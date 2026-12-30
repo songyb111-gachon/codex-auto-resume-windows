@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 
@@ -214,9 +215,29 @@ def dump(home: Path) -> dict:
         for table in tables:
             rows = connection.execute("SELECT * FROM %s ORDER BY rowid" % table).fetchall()
             found[table] = [list(row) for row in rows]
-        return found
+        return named_homes(found)
     finally:
         connection.close()
+
+
+HOME_NOTE = re.compile(r"home:(\d+):([0-9a-f]{64})")
+
+
+def named_homes(found: dict) -> dict:
+    """The note a scheduled message keeps of the Codex home it was written for (v0.6.30) ends in the digest of that home's
+    path, another one on every PC. A scenario drives one home, so one digest stands for it everywhere: it is read as
+    `<home>`, and each note has to be its own message's."""
+    homes = set()
+    for row in found.get("options", []):
+        note = HOME_NOTE.fullmatch(row[1]) if row[0] == "prompt_queue" and isinstance(row[1], str) else None
+        if note:
+            if note[1] != str(row[2]):
+                raise AssertionError("a home note of another message: %r" % (row,))
+            homes.add(note[2])
+            row[1] = "home:%s:<home>" % note[1]
+    if len(homes) > 1:
+        raise AssertionError("the notes of one scenario name %d homes" % len(homes))
+    return found
 
 
 def run_reference(scenario: dict, home: Path, catalog_dir: Path, scratch: Path) -> dict:

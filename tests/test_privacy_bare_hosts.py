@@ -88,7 +88,7 @@ CHAIN = re.compile(r"(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 # the property key `System.AppUserModel.ID`).
 CODE_NAMES = frozenset("""
 args.home arguments.home authfile.name autoresult.fail brand.design chooser.id dayart.fit definition.id
-each.id entry.name error.code exc.code gone.code helpnode.id made.name marketplace.name mcpserverstatus.tools
+each.id entry.name error.code exc.code gone.code helpnode.id l.page made.name marketplace.name mcpserverstatus.tools
 measurement.mk measurement.mq measurement.mr measurement.ms measurement.mu os.name p.parts path.name
 paths.home pwsh.run refused.code reporter.windows self.code self.home softmenurenderer.fit style.name
 system.io threads.name app.logger.info self.logger.info entry.psobject.properties system.appusermodel.id

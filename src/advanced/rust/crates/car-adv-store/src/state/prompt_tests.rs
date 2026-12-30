@@ -373,6 +373,7 @@ fn launch_checks(name: &str, chat: bool, wait: bool) {
             .unwrap();
     } else {
         let when = When {
+            home: string("local"),
             while_running: string(if wait { "wait" } else { "queue" }),
             ..times(3)
         };
@@ -413,11 +414,17 @@ fn launch_checks(name: &str, chat: bool, wait: bool) {
             ("thread_id", string(THREAD)),
             ("client_id", string("client")),
             ("opening", Value::Bool(opening)),
+            (
+                "home_note",
+                string(&super::prompt_save::note(&int(1), "local")),
+            ),
             ("turn_idle", Value::Bool(idle)),
         ] {
             fields.insert(field.into(), value);
         }
-        ledger.record(&core, &Value::Object(fields), NOW).unwrap()
+        ledger
+            .record_in(&core, &fields, NOW, || Some("local".into()))
+            .unwrap()
     };
     if wait {
         assert_eq!(ask(false, false), Answer::Hold);
@@ -670,3 +677,6 @@ fn an_older_editor_can_remove_or_replace_the_picture() {
         }
     }
 }
+
+#[path = "prompt_refund.rs"]
+mod prompt_refund;

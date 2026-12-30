@@ -23,14 +23,14 @@ impl car_scheduler::Source for Slow<Box<dyn Source>> {
         fn marker_rows(t:&str,m:&str)->Vec<Map>;
         fn queued_rows(t:&str,m:&str)->Vec<Map>;
         fn queue_row(t:&str,id:&str,m:&str)->Map;
-        fn later_turns(t:&str,o:&Value,m:&str)->Vec<Map>;
+        fn later_turns(t:&str,o:&Value,after_turn:Option<&str>,m:&str)->Vec<Map>;
         fn foreign_queued(t:&str,m:&str)->i64;
     }
 }
 impl Source for Slow<Box<dyn Source>> {
     reads! {
         fn latest(t:&str)->Option<Map>;
-        fn progress(t:&str,o:&Value)->Map;
+        fn progress(t:&str,o:&Value,after_turn:Option<&str>)->Map;
         fn latest_failures(s:f64,k:&[&str],a:bool,b:bool)->Vec<Map>;
         fn passed_over(s:f64,b:f64,k:&BTreeSet<String>)->Map;
         fn reset_hint(t:&str,id:&str)->Map;

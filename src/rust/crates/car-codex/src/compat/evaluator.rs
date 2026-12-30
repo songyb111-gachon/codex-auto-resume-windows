@@ -15,8 +15,8 @@ use car_platform::pwsh;
 use super::cache::{Cache, cache_empty, coerce, judge_cache, read_cache, sources_of};
 use super::files::{REFRESH_EXIT, REFRESH_TIMEOUT_SECONDS, load_bundled, stamp, write_json_atomic};
 use super::probes::{
-    api_checks, candidate_paths, engine_from_backend, engine_from_discovery, server_check,
-    source_checks,
+    api_checks, candidate_paths, documented_checks, engine_from_backend, engine_from_discovery,
+    server_check,
 };
 use super::standing::{FAIL, INCOMPATIBLE, UNKNOWN, accepted_word_on};
 use super::views::{Registry, assemble};
@@ -199,9 +199,10 @@ impl Evaluator {
                     engine_from_discovery(self.registry.system.as_ref(), discovery, Some(count))?
                 }
             };
-            let mut other = source_checks(
+            let mut other = documented_checks(
                 self.registry.system.as_ref(),
                 &super::probes::source_home(&self.codex_home),
+                backend.as_deref(),
             );
             for (key, value) in api_checks(self.registry.system.as_ref()) {
                 other.insert(key, value);

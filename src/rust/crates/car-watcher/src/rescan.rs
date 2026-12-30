@@ -36,8 +36,14 @@ pub trait RescanEngine {
     fn proof(&mut self, row: &Map) -> Res<Value>;
     /// `source.turn_observation(thread, turn_id, proof)`.
     fn turn_observation(&mut self, thread: &Value, turn_id: &Value, proof: &Value) -> Res<Value>;
-    /// `source.later_turns(thread, ordinal, proof)`.
-    fn later_turns(&mut self, thread: &Value, ordinal: &Value, proof: &Value) -> Res<Value>;
+    /// `source.later_turns(thread, ordinal, proof)`, with the id of the turn that ordinal belongs to.
+    fn later_turns(
+        &mut self,
+        thread: &Value,
+        ordinal: &Value,
+        after_turn: Option<&str>,
+        proof: &Value,
+    ) -> Res<Value>;
     /// `engine.persons_turns(thread, turns)`.
     fn persons_turns(&mut self, thread: &Value, turns: &Value) -> Res<Vec<Value>>;
     /// `engine.foreign(row, turn)`.
@@ -102,7 +108,8 @@ pub fn persons(
     };
     let thread = key("thread_id")?;
     let proof = engine.proof(row)?;
-    let seen = engine.turn_observation(&thread, &key("turn_id")?, &proof)?;
+    let failed = key("turn_id")?;
+    let seen = engine.turn_observation(&thread, &failed, &proof)?;
     let Value::Object(seen) = &seen else {
         return Err(Fault::named("AttributeError", "get"));
     };
@@ -112,7 +119,7 @@ pub fn persons(
     {
         return Ok((Vec::new(), false));
     }
-    let later = engine.later_turns(&thread, &ordinal, &proof)?;
+    let later = engine.later_turns(&thread, &ordinal, car_machine::pyval::text(&failed), &proof)?;
     let (mut found, mut unprojected) = (Vec::new(), false);
     for turn in engine.persons_turns(&thread, &later)? {
         let Value::Object(fields) = &turn else {

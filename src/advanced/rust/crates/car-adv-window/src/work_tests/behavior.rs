@@ -608,6 +608,7 @@ fn a_message_due_today_has_no_date_after_a_snapshot_or_a_listing() {
     d.now = now;
     s.rebuild(&d);
     let due = s.pending[0]["row_cells"].clone();
+    assert_eq!(s.pending[0].get("eligible_at"), Some(&Value::from(now)));
     plug.lists.shared.replace(s);
     plug.snapshot(None);
     assert_eq!(plug.lists.shared.borrow().pending[0]["row_cells"], due);

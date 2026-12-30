@@ -48,6 +48,7 @@ impl Runtime {
                 None => own(),
             }
         };
+        let mut unproven = Vec::new();
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
             for rule in read("messages_in_flight", &|| self.state.messages_in_flight())? {
@@ -58,7 +59,12 @@ impl Runtime {
             })? {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
             }
-            let prompts = read("prompts_in_flight", &|| self.state.prompts_in_flight())?;
+            let home = std::cell::OnceCell::new();
+            let current = || {
+                home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
+                    .clone()
+            };
+            let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
             if prompts.iter().any(|row| {
                 let none = |name: &str| matches!(crate::state::sql::get(row, name), Value::Null);
                 none("sent_at") && !none("launching_at")
@@ -67,7 +73,21 @@ impl Runtime {
                 let _ = self.state.settle_launched_prompts();
             }
             for row in prompts {
-                flying.push(crate::engine::promptqueue::handed(&Value::Object(row)));
+                if !row.contains_key("home_note") || current().is_none() {
+                    continue;
+                }
+                if crate::state::prompts::matches_home(&row, current) {
+                    flying.push(crate::engine::promptqueue::handed(&Value::Object(row)));
+                } else if let Some(sent) = row.get("sent_at").and_then(number) {
+                    // No queue or history query in the other home. The next ordinary
+                    // look retries a failed write, including when watching only.
+                    let at = self.now();
+                    if at - sent >= crate::engine::promptqueue::DUE_FOR
+                        && matches!(self.state.finish_unwatched(row.clone(), at), Ok(true))
+                    {
+                        unproven.push(row);
+                    }
+                }
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
             for row in read("chats_in_flight", &|| self.state.chats_in_flight())? {
@@ -85,6 +105,20 @@ impl Runtime {
             }
             Ok(flying)
         })();
+        // Told even where a later read above was refused: these rows are not seen again.
+        // A scheduled message this edition ended unproven itself, because another home is driven: what follows is what
+        // follows core's own word for one.
+        for mut row in unproven {
+            let capability = Value::from(PROMPT_QUEUE);
+            let at = Value::Float(self.now());
+            caught(
+                self.state
+                    .counted(&capability, &Value::from("unknown"), &at),
+            )?;
+            row.insert("capability".into(), capability);
+            row.insert("trip".into(), Value::Bool(true));
+            self.follow_move(&row, "unproven");
+        }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core
         // takes; then one due of each capability in the registry's order, then the rest.

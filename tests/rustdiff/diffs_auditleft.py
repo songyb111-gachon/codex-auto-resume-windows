@@ -74,7 +74,18 @@ class O4WordsDiff(BridgeBase):
                 self.assertEqual(keys[keys.index(order[0]):keys.index("edition.standard")], order)
                 intended.held(self, "heading order " + locale,
                               [theirs["strings"].get(k) for k in order], [mine["strings"][k] for k in order])
-                beside = (O4_KEY,) + nu13.SORT + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY + nu13.LOGS76 + nu13.MEMNOW
+                start = keys.index("compat.route.meaning") + 1
+                self.assertEqual(keys[start:start + len(nu13.READ_WORDS)], list(nu13.READ_WORDS))
+                for key in nu13.READ_WORDS:
+                    self.assertEqual(mine["strings"][key], this_trees_catalog(locale)[key])
+                # The added setting's label and help, each before the word this tree's catalog has next.
+                ours = this_trees_catalog(locale)
+                spoken = list(ours)
+                for key in nu13.AGENT_WORDS:
+                    self.assertEqual(mine["strings"][key], ours[key])
+                    self.assertEqual(keys[keys.index(key) + 1], spoken[spoken.index(key) + 1])
+                beside = ((O4_KEY,) + nu13.SORT + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY
+                          + nu13.LOGS76 + nu13.MEMNOW + nu13.READ_WORDS + nu13.AGENT_WORDS)
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
                 # The Compatible sentence (NU13), the saved reset's (resetname) and, in Korean, the Checked one (makerword)

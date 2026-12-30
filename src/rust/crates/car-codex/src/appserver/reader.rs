@@ -147,12 +147,30 @@ pub fn next_message<R: Read>(
     Ok(oversize(&head, &tail, size, log))
 }
 
-/// The helper's stdout as the reader thread reads it, with the reference's `process.stdout.close()`: once `closed`
-/// is set, the read in progress ends as it would and the next one fails (`ValueError: I/O operation on closed
-/// file`), so the reader returns, as Python's buffered reader lets a close in only between two reads.
+// If cancellation itself fails, even a permanently stuck reader keeps its
+// slot. Repeated helper starts must never accumulate unbounded threads.
+static READING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub(super) struct Closable {
-    pub(super) inner: std::process::ChildStdout,
-    pub(super) closed: Arc<AtomicBool>,
+    inner: std::process::ChildStdout,
+    closed: Arc<AtomicBool>,
+}
+
+impl Closable {
+    pub(super) fn new(inner: std::process::ChildStdout, closed: Arc<AtomicBool>) -> Result<Self> {
+        READING
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+                (n < 128).then_some(n + 1)
+            })
+            .map_err(|_| Error::unavailable())?;
+        Ok(Self { inner, closed })
+    }
+}
+
+impl Drop for Closable {
+    fn drop(&mut self) {
+        READING.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Read for Closable {
@@ -166,10 +184,28 @@ impl Read for Closable {
 
 pub(super) struct Reader {
     pub(super) done: Receiver<()>,
-    thread: std::thread::JoinHandle<()>,
+    pub(super) thread: std::thread::JoinHandle<()>,
 }
 
 impl Reader {
+    pub(super) fn finish(self, closed: &AtomicBool) {
+        let grace = Duration::from_secs_f64(JOIN_SECONDS);
+        let mut result = self.done.recv_timeout(grace);
+        closed.store(true, Ordering::SeqCst);
+        // A read may start between checking closed and the first cancellation.
+        // Retry only during teardown. Never join a worker still inside read.
+        let until = Instant::now() + grace;
+        while matches!(result, Err(RecvTimeoutError::Timeout)) {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            car_platform::win::cancel_synchronous_io(&self.thread);
+            result = self.done.recv_timeout(left.min(Duration::from_millis(50)));
+        }
+        let _ = self.join();
+    }
+
     pub(super) fn join(self) -> std::thread::Result<()> {
         self.thread.join()
     }

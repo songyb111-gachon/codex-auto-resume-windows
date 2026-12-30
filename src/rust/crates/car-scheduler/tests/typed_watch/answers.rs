@@ -87,7 +87,13 @@ impl Source for Script {
         assert_eq!((thread, queue, marker), ("thread", "queue", "marker"));
         self.read(Clone::clone)
     }
-    fn later_turns(&self, thread: &str, after: &Value, marker: &str) -> Answer<Vec<Row>> {
+    fn later_turns(
+        &self,
+        thread: &str,
+        after: &Value,
+        _: Option<&str>,
+        marker: &str,
+    ) -> Answer<Vec<Row>> {
         assert_eq!(after, &Value::Bool(false));
         self.rows(thread, marker)
     }
@@ -197,6 +203,7 @@ fn every_source_answer_preserves_complete_rows_and_failures() {
             TurnRow,
             "thread",
             &Value::Bool(false),
+            Some("turn"),
             "marker"
         );
         let old = source.queue_row("thread", "queue", "marker");

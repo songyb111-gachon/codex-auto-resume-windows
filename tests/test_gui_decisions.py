@@ -24,8 +24,10 @@ class DecisionTests(unittest.TestCase):
         self.assertIn('return Repair::new("diag.repair_busy")', worker)
         self.assertIn('Repair::parse(code, &printed, &errors)', worker)
         answer = (WINDOW / "maintenance/answer.rs").read_text(encoding="utf-8")
-        self.assertRegex(answer, r'if code == 0 \|\| \(code == 2 && out\.contains\("state: "\)\) \{\s*'
-                                 r'Self::new\("diag.repair_done"\)')
+        # Exit 2 with a state line: the files are in place, but the check at the end did not pass. Not "done".
+        self.assertRegex(answer, r'if code == 0 \{\s*Self::new\("diag.repair_done"\)\s*'
+                                 r'\} else if code == 2 && out\.contains\("state: "\) \{\s*'
+                                 r'Self::new\("msg.setup_unconfirmed"\)')
 
     def test_overview_counts_only_started_turns_as_running(self):
         data = (WINDOW / "data.rs").read_text(encoding="utf-8")

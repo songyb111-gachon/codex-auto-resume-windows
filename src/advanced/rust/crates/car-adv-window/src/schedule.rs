@@ -378,6 +378,9 @@ impl Bar {
                     let note = s.c.w(match k {
                         "advanced-reset-go-on" => "done.go_on",
                         "advanced-prompt-go-on" => "done.prompt_added",
+                        "advanced-prompt-cancel" if get(&r, "cancelled") == "withdraw_refused" => {
+                            "queue.state.refused"
+                        }
                         _ => "done.reset_cancelled",
                     });
                     self.note = Some((self.selection.clone(), note));
@@ -404,6 +407,31 @@ impl Bar {
     }
 }
 impl Page for Bar {
+    fn draft_write(&self, tag: Key) -> bool {
+        crate::editor::SAVE.contains(&tag)
+    }
+    fn settle(&mut self, key: Key, composing: bool) -> Option<bool> {
+        if key != "compose" {
+            return None;
+        }
+        self.editor.as_mut()?.settle(composing)
+    }
+    fn dirty(&self) -> bool {
+        self.editor
+            .as_ref()
+            .is_some_and(crate::editor::Editor::dirty)
+    }
+    fn draft_tab(&self) -> Option<(Key, String)> {
+        let (name, tab) = if self.pending {
+            ("pending", "nav.pending")
+        } else {
+            ("history", "nav.history")
+        };
+        Some((
+            name,
+            car_window::hero::word(&self.shared.borrow().c.locale, tab),
+        ))
+    }
     fn build(&mut self, v: &mut View<'_>) {
         if let Some(s) = lists::shared(v) {
             self.shared = s
@@ -602,5 +630,28 @@ fn regression_joined_rows_refuse_a_missing_selection() {
             q.tree.get::<Label>(q.body).unwrap().name(),
             bar.shared.borrow().c.w(word)
         );
+    }
+}
+
+#[test]
+fn a_cancel_that_took_nothing_back_does_not_say_cancelled() {
+    for (how, word) in [
+        ("cancelled", "done.reset_cancelled"),
+        ("withdraw_refused", "queue.state.refused"),
+    ] {
+        let mut bar = Bar::new(true);
+        bar.shared.borrow_mut().c.words = crate::tests::english();
+        bar.selection = "prompt 1".into();
+        let said = fields([("done", true.into()), ("cancelled", how.into())]);
+        let answer = Ok(Reply::Ok(fields([("result", said.into())])));
+        bar.reply(
+            "advanced-prompt-cancel",
+            answer,
+            &Data::default(),
+            &mut vec![],
+        );
+        let word = bar.shared.borrow().c.w(word);
+        assert!(!word.is_empty());
+        assert_eq!(bar.note, Some(("prompt 1".into(), word)));
     }
 }

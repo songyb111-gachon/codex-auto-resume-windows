@@ -12,6 +12,8 @@ Run by run.py with diffs.py; never by the lanes' discovery (tests/rustdiff has n
 """
 from __future__ import annotations
 
+from rustdiff import rust_settings
+
 import json
 import os
 from pathlib import Path
@@ -108,10 +110,13 @@ class BridgeBase(Base):
             if side == "reference":
                 code, out, stderr = bw.ask_reference(target / "home", asked_world, mode=mode, stdin=asked, argv=argv)
             else:
+                initial = bw.files_of(target / "home")
                 code, out = bw.ask_rust(self.harness, target / "home", asked_world, mode=mode, stdin=asked, argv=argv)
                 stderr = b""
             ran.append((code, out, stderr, bw.files_of(target / "home")))
         (code, expected, stderr, theirs), (actual_code, actual, _, mine) = ran
+        rust_settings.files(mine, initial)
+        actual = rust_settings.wire(actual)
         # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
         # are taken out here.
         actual = intended.without_added_words(actual)

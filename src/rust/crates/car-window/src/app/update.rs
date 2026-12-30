@@ -125,10 +125,14 @@ impl Watch {
         &mut self,
         root: &Path,
         book: &mut Book,
-        reopening: bool,
+        dialogs: Option<&mut dialogs::Host>,
         record: impl FnOnce() -> String,
     ) -> bool {
         let raised = self.event.as_ref().is_some_and(UpdateNotice::raised);
+        let reopening = dialogs.is_none();
+        if let Some(host) = dialogs {
+            host.review(book, raised || self.leaving());
+        }
         self.answer(
             raised,
             root,

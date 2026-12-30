@@ -25,24 +25,13 @@ use crate::homes::{HeldLock, HomeBackend};
 use crate::watchloop::{RecoveryFacts, TickEngine};
 
 mod history;
+mod timed;
 
 /// v0.6.13: a minute, then twice as long each time, up to every 15 minutes.
 pub const ELSEWHERE_FIRST_WAIT: f64 = 60.0;
 pub const ELSEWHERE_LONGEST_WAIT: f64 = 15.0 * 60.0;
 
-/// `_file_stamp(path)`: (size, write time in ns), or None when nothing stands there.
-type Stamp = Option<(u64, u128)>;
-
-fn file_stamp(path: &str) -> Stamp {
-    let meta = std::fs::metadata(path).ok()?;
-    let modified = meta
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    Some((meta.len(), modified))
-}
+use crate::enginemoved::{Stamp, file_stamp};
 
 /// The stamp as the layout file keeps it (`[size, mtime_ns]`, or null).
 fn stamp_value(stamp: Stamp) -> Value {
@@ -89,9 +78,12 @@ pub struct Joined {
     system: Option<Arc<dyn System>>,
     backend: Rc<RefCell<Option<Arc<Transport>>>>,
     backend_stamp: Stamp,
+    last_exe: Option<String>,
+    discovery_failed: bool,
     history: history::Watch,
     discovery: Vec<(String, Value)>,
     elsewhere_seen: BTreeSet<(String, (u64, u128))>,
+    elsewhere_thread: Option<String>,
     elsewhere_due: f64,
     elsewhere_wait: f64,
     compat: Rc<RefCell<Option<car_codex::compat::evaluator::Evaluator>>>,
@@ -101,6 +93,7 @@ pub struct Joined {
     dispatch_lock: Arc<Mutex<()>>,
     /// The backends `home_backend` made, by home path, for the engine `home_engine` makes next.
     homes: HashMap<String, Arc<Transport>>,
+    breaks: RefCell<car_codex::source::BreakHistory>,
 }
 
 impl Joined {
@@ -138,13 +131,16 @@ impl Joined {
         if let Some(found) = self.backend.borrow().as_ref() {
             return Ok(Arc::clone(found));
         }
+        let Some(bound) = self.bound.take() else {
+            return Err(Fault::named("EngineNotJoined", "not bound"));
+        };
         let system = self.system();
-        let bound = self
-            .bound
-            .take()
-            .ok_or_else(|| Fault::named("EngineNotJoined", "not bound"))?;
         let found = self.discover(&system, &bound);
         self.bound = Some(bound);
+        self.discovery_failed = found.is_err();
+        if found.is_err() {
+            self.elsewhere_seen.clear();
+        }
         found
     }
 
@@ -159,16 +155,16 @@ impl Joined {
         };
         let env = |name: &str| std::env::var(name).ok();
         let config = car_config::Os::here(false, Arc::new(crate::app::Probe));
+        let thread = self.elsewhere_thread.take();
         let preferred = self
             .elsewhere_seen
             .first()
-            .filter(|_| self.elsewhere_seen.len() == 1)
-            .map(|p| p.0.as_str());
+            .filter(|_| self.elsewhere_seen.len() == 1);
         let ((chosen, asked), record) = car_codex::compat::probes::recorded_recovery(
             (system.as_ref(), &bound.codex_home),
             bound.codex_exe.as_deref(),
             compatible,
-            preferred,
+            preferred.map(|(path, _)| (path.as_str(), thread.as_deref())),
             &env,
             &config,
         );
@@ -178,16 +174,14 @@ impl Joined {
         }
         let exe = chosen.map_err(|error| match error {
             car_config::codex::DiscoverError::Config(error) => Fault::named("ConfigError", error.0),
-            car_config::codex::DiscoverError::Check(message) => {
-                Fault::named("AdapterError", message)
-            }
+            car_config::codex::DiscoverError::Check(msg) => Fault::named("AdapterError", msg),
         })?;
+        self.last_exe = Some(exe.clone());
         let mut backend = Codex::new(Arc::clone(system), &bound.codex_home, &exe, false, &version);
         backend.named_engine = Self::named(bound);
         backend.compatible().map_err(|error| codex_failed(&error))?;
         let engine_version = backend.engine_version.clone();
-        // NU11: an engine accepted on the second route says so, and the data in force can lift it no higher than
-        // COMPATIBLE (the evaluator's own cap, `acting_for`); every other engine is as before.
+        // NU11: acting_for caps the second route at COMPATIBLE.
         let app_server = backend.last_route() == Some(car_codex::transport::Route::AppServer);
         let word = crate::cliengine::word_on(
             &registry_of(bound, Arc::clone(system)).bundled,
@@ -388,6 +382,13 @@ fn engine_state(state: Option<&str>, backend: Option<&Arc<Transport>>) -> String
 }
 
 impl EngineMaker for Joined {
+    fn failed_stamp(&self) -> Stamp {
+        self.last_exe
+            .as_deref()
+            .or_else(|| self.bound.as_ref()?.codex_exe.as_deref())
+            .or_else(|| self.discovery.first().map(|(p, _)| p.as_str()))
+            .and_then(file_stamp)
+    }
     fn unmatched(&self) -> Option<&'static str> {
         self.backend.borrow().as_ref()?.recent_unmatched()
     }
@@ -421,6 +422,7 @@ impl EngineMaker for Joined {
             Box::new(move || Ok(home_lock())),
             plug,
         )?;
+        let (source, timer) = timed::attach(source, &backend, &mut self.breaks.borrow_mut());
         let mut engine = Engine::new(
             Box::new(EngineStore(Rc::clone(store), None)),
             Box::new(CodexSource(source)),
@@ -430,9 +432,10 @@ impl EngineMaker for Joined {
         engine.default_home_key = key;
         engine.word_wait = self.word_wait.clone();
         engine.reconciliation_log = Some(bound.log.reconciliation());
+        engine.awake = Some(car_platform::power::awake_seconds);
         engine.monotonic = Box::new(crate::clock::monotonic);
         engine.apply_policy(&Value::Object(values.clone()), Some(managed.clone()));
-        Ok(Box::new(Driven(engine)))
+        Ok(timed::drive(Driven(engine), timer))
     }
     fn engine_moved(&mut self) -> bool {
         let (Some(transport), Some(bound)) = (self.backend.borrow().clone(), &self.bound) else {
@@ -457,6 +460,9 @@ impl EngineMaker for Joined {
             } else {
                 self.elsewhere_wait = (self.elsewhere_wait * 2.0).min(ELSEWHERE_LONGEST_WAIT);
             }
+            self.elsewhere_thread = elsewhere
+                .first()
+                .and_then(|(path, _)| held(&transport).writer_for(path).map(str::to_owned));
             self.elsewhere_seen = elsewhere;
             self.elsewhere_due = now + self.elsewhere_wait;
             log.info("the ChatGPT app runs its Codex server from another official Codex engine than the one found earlier; looking for it again");
@@ -523,11 +529,17 @@ impl EngineMaker for Joined {
         )
     }
     fn codex_exe(&mut self) -> Option<String> {
+        if self.discovery_failed {
+            return None;
+        }
         let transport = self.backend().ok()?;
         let exe = held(&transport).codex_exe.clone();
         Some(exe)
     }
     fn app_identity(&mut self) -> Res<Value> {
+        if self.discovery_failed {
+            return Ok(Value::Null);
+        }
         let transport = self.backend()?;
         let found = held(&transport).app_identity();
         found
@@ -546,18 +558,7 @@ impl EngineMaker for Joined {
         )
     }
     fn home_backend(&mut self, path: &str, exe: &str) -> Res<Box<dyn HomeBackend>> {
-        let version = Self::version(self.bound()?);
-        let system = self.system();
-        let mut backend = Codex::new(system, path, exe, true, &version);
-        backend.named_engine = self
-            .backend
-            .borrow()
-            .as_ref()
-            .is_some_and(|default| held(default).named_engine);
-        let transport = Arc::new(Transport::new(backend));
-        self.homes.retain(|_, t| Arc::strong_count(t) > 1);
-        self.homes.insert(path.to_owned(), Arc::clone(&transport));
-        Ok(Box::new(self.home_transport(transport)))
+        self.make_home_backend(path, exe)
     }
     fn home_engine(
         &mut self,
@@ -569,34 +570,7 @@ impl EngineMaker for Joined {
         values: &Map,
         managed: &Managed,
     ) -> Res<Box<dyn TickEngine>> {
-        let backend = match self.homes.get(path) {
-            Some(found) => Arc::clone(found),
-            None => {
-                self.home_backend(path, exe)?;
-                Arc::clone(&self.homes[path])
-            }
-        };
-        let bound = self.bound()?;
-        let source = self.source(bound, path)?;
-        let mut given = self.given(
-            bound,
-            path,
-            key,
-            Box::new(move || Ok(lock.borrow().held())),
-            Arc::new(Guarded::null()),
-        )?;
-        self.home_compatibility(&mut given, &backend, exe);
-        let mut engine = Engine::new(
-            Box::new(EngineStore(Rc::clone(store), None)),
-            Box::new(CodexSource(source)),
-            Box::new(backend),
-            given,
-        );
-        engine.word_wait = self.word_wait.clone();
-        engine.reconciliation_log = Some(bound.log.reconciliation());
-        engine.monotonic = Box::new(crate::clock::monotonic);
-        engine.apply_policy(&Value::Object(values.clone()), Some(managed.clone()));
-        Ok(Box::new(Driven(engine)))
+        self.build_home(store, path, exe, key, lock, (values, managed))
     }
 }
 
@@ -707,31 +681,4 @@ fn recovery_facts(
 }
 
 #[cfg(test)]
-mod served_tests {
-    use super::*;
-
-    struct Elsewhere(Vec<String>);
-
-    impl car_policy::plug::Plug for Elsewhere {
-        fn served_elsewhere(&self) -> Result<Vec<String>, car_policy::plug::HookFailed> {
-            Ok(self.0.clone())
-        }
-    }
-
-    /// Seat guardfix (coreport2's seam left): the watcher's own `engine_moved` takes the plug's engines where core's
-    /// pairing saw none, as the command line's does and v0.6.26 final's `_served_elsewhere` does.
-    #[test]
-    fn the_plugs_engines_are_taken_where_cores_pairing_saw_none() {
-        let plug = Guarded::new(Box::new(Elsewhere(vec![r"C:\plug\codex.exe".to_owned()])));
-        assert_eq!(
-            served_or_plugs(Vec::new(), &plug),
-            vec![r"C:\plug\codex.exe".to_owned()]
-        );
-        assert_eq!(
-            served_or_plugs(vec![r"C:\core\codex.exe".to_owned()], &plug),
-            vec![r"C:\core\codex.exe".to_owned()],
-            "core's own look comes first"
-        );
-        assert!(served_or_plugs(Vec::new(), &Guarded::null()).is_empty());
-    }
-}
+mod served_tests;
