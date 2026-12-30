@@ -883,7 +883,9 @@ fn os_error(class: &str) -> Option<std::io::Error> {
 }
 
 /// The old test double expects a file and a script. Keep that exchange
-/// entirely in this example. Only the test double may supply the reply.
+/// entirely in this example. Missing PowerShell, PID file errors, spawn
+/// errors, script errors and arbitrary shell exits test only the retired
+/// transport. Native provider failures have no such shell or file.
 pub fn start_world(
     paths: &Paths,
     session: i64,
@@ -902,7 +904,7 @@ pub fn start_world(
                 asker.ask("pwsh_available", Vec::new()),
                 Ok(Value::Bool(true))
             ) {
-                return Err("no_powershell");
+                return Err(text("no_powershell"));
             }
             let source = include_str!("../../../../../../../tests/data/ref26/codexstart.txt");
             let script = source
@@ -910,9 +912,9 @@ pub fn start_world(
                 .and_then(|(_, rest)| rest.split_once("\"\"\""))
                 .expect("reference script")
                 .0;
-            let token = car_platform::random::token_hex(8).map_err(|_| "OSError")?;
+            let token = car_platform::random::token_hex(8).map_err(|_| text("OSError"))?;
             let file = std::env::temp_dir().join(format!("car-swc-{token}"));
-            std::fs::File::create_new(&file).map_err(|e| os_class(&e))?;
+            std::fs::File::create_new(&file).map_err(|e| text(os_class(&e)))?;
             let mut named = car_machine::json::Map::new();
             named.insert("WMI_COMMAND".into(), text(command));
             named.insert("WMI_PIDFILE".into(), text(&file.to_string_lossy()));
@@ -926,20 +928,24 @@ pub fn start_world(
             );
             let pid = std::fs::read_to_string(&file)
                 .ok()
-                .and_then(|s| s.trim().parse::<u32>().ok());
+                .and_then(|s| s.trim().parse::<i64>().ok());
             let _ = std::fs::remove_file(file);
             match answer {
-                Ok(Value::Int(ref whole)) => Ok(match whole.as_i64() {
+                Ok(ref exit @ Value::Int(ref whole)) => Ok(match whole.as_i64() {
                     Some(0) => pid.map_or(Answer::Invalid, Answer::Started),
                     Some(4) => Answer::NoReply,
-                    Some(code) if code >= 100 => Answer::Refused((code - 100) as u32),
-                    _ => Answer::Failed,
+                    Some(code) if code >= 100 && code <= i64::from(i32::MAX) => {
+                        Answer::Refused((code - 100) as i32)
+                    }
+                    _ => return Err(exit.clone()),
                 }),
                 Err(error) if error.class == "TimeoutExpired" => Ok(Answer::Timeout),
-                Err(error) => Err(os_error(&error.class)
-                    .as_ref()
-                    .map_or("PowerShellError", os_class)),
-                _ => Ok(Answer::Failed),
+                Err(error) => Err(text(
+                    os_error(&error.class)
+                        .as_ref()
+                        .map_or("PowerShellError", os_class),
+                )),
+                _ => Err(text("PowerShellError")),
             }
         }),
     )

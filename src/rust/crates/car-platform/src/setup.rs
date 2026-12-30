@@ -135,17 +135,11 @@ pub(crate) fn retire_matching(
 ) -> std::io::Result<Option<[u8; 32]>> {
     use std::{
         io::Read,
-        os::windows::{
-            fs::{MetadataExt, OpenOptionsExt},
-            io::AsRawHandle,
-        },
+        os::windows::fs::{MetadataExt, OpenOptionsExt},
     };
     use windows::Win32::{
-        Foundation::{GENERIC_READ, HANDLE},
-        Storage::FileSystem::{
-            DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO,
-            FILE_FLAG_OPEN_REPARSE_POINT, FileDispositionInfo, SetFileInformationByHandle,
-        },
+        Foundation::GENERIC_READ,
+        Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT},
     };
     let mut file = std::fs::OpenOptions::new()
         .access_mode(GENERIC_READ.0 | DELETE.0)
@@ -176,6 +170,18 @@ pub(crate) fn retire_matching(
     {
         return answer;
     }
+    dispose(&file)?;
+    answer
+}
+
+pub(crate) fn dispose(file: &std::fs::File) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{
+            FILE_DISPOSITION_INFO, FileDispositionInfo, SetFileInformationByHandle,
+        },
+    };
     {
         let info = FILE_DISPOSITION_INFO { DeleteFile: true };
         // SAFETY: file owns this exclusive handle and info is the exact
@@ -189,7 +195,7 @@ pub(crate) fn retire_matching(
             )
         }?;
     }
-    answer
+    Ok(())
 }
 pub fn system_cmd() -> std::io::Result<PathBuf> {
     Ok(system_directory()?.join("cmd.exe"))

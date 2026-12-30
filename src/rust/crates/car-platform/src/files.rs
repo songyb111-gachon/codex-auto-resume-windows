@@ -20,6 +20,13 @@ use crate::paths::wide_file;
 use crate::win::Handle;
 
 mod mapped;
+pub(crate) fn inspect_handle(file: &std::fs::File) -> Option<BY_HANDLE_FILE_INFORMATION> {
+    use std::os::windows::io::AsRawHandle;
+    mapped::inspect(
+        windows::Win32::Foundation::HANDLE(file.as_raw_handle()),
+        None,
+    )
+}
 pub(crate) use mapped::open_identity;
 pub use mapped::{mapped_header, regular_identity};
 

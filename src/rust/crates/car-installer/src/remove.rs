@@ -1,30 +1,28 @@
 //! SettingsRemove. Only the installation's own kept script may be run.
 //! The first instance copies the Dashboard away so Windows can remove it.
 use crate::{
-    Flow, Mode, NOT_STARTED, carrier::Output, folder::Folder, live, look, runner::Delivery,
-    window::Window,
+    Flow, Mode, NOT_STARTED, carrier::Output, live, look, runner::Delivery, window::Window,
 };
 use car_platform::{
     pwsh,
-    spawn::{Spawn, SpawnError, Stream, SystemStarter},
+    spawn::{
+        Spawn, Stream,
+        removal::{self, Temporary},
+    },
     ui::installer,
 };
 use std::{
     ffi::OsString,
-    fs, io,
+    io,
     path::{Path, PathBuf},
 };
 
-const PREFIX: &str = "CodexAutoResume-Uninstall-";
+use removal::PREFIX;
 const NOT_OURS: &str = "Codex Auto Resume cannot be removed from here: this is not its installation's own uninstaller.";
 const SCRIPT: &str = r"uninstall\install.ps1";
 const HOME: &str = "CODEX_AUTO_RESUME_PLUGIN_HOME";
-const TIDY: &str = concat!(
-    "$p = [int]$env:CODEX_AR_UNINSTALL_PID; try { Wait-Process -Id $p -Timeout 120 -ErrorAction Stop } catch { }; ",
-    "$f = $env:CODEX_AR_UNINSTALL_FOLDER; $t = [IO.Path]::GetTempPath().TrimEnd('\\'); ",
-    "if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) ",
-    "{ Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue }"
-);
+#[cfg(test)]
+use {crate::folder::Folder, std::fs};
 
 fn same(a: &Path, b: &Path) -> bool {
     let (Ok(a), Ok(b)) = (a.canonicalize(), b.canonicalize()) else {
@@ -61,33 +59,6 @@ fn copied_script(parent: i32, beside: &Path, temp: &Path, home: &Path) -> Option
     kept(home, &home.join(SCRIPT))
 }
 
-fn copy(
-    exe: &Path,
-    home: &Path,
-    temp: &Path,
-    launch: impl FnOnce(&Spawn) -> io::Result<()>,
-) -> io::Result<()> {
-    let name = format!(
-        "{PREFIX}{}",
-        car_platform::random::token_hex(8).map_err(|_| io::ErrorKind::Other)?
-    );
-    let mut folder = Folder::fresh(temp, &name).map_err(io::Error::other)?;
-    let path = folder
-        .path
-        .join(exe.file_name().ok_or(io::ErrorKind::InvalidInput)?);
-    io::copy(&mut fs::File::open(exe)?, &mut fs::File::create_new(&path)?)?;
-    let start = Spawn::new([
-        path.to_string_lossy().as_ref(),
-        "--uninstall-from",
-        home.to_string_lossy().as_ref(),
-        &std::process::id().to_string(),
-    ])
-    .with_program_quoted()
-    .with_cwd(&folder.path);
-    launch(&start)?;
-    folder.leave();
-    Ok(())
-}
 fn powershell<const N: usize>(
     temp: &Path,
     run: pwsh::Run<'_>,
@@ -111,21 +82,6 @@ fn powershell<const N: usize>(
         .with_program_quoted()
         .with_cwd(temp)
         .with_env(env))
-}
-fn cleanup(folder: &Path, temp: &Path) -> Option<Spawn> {
-    let folder = copy_folder(folder, temp)?;
-    powershell(
-        temp,
-        pwsh::Run::Command(TIDY),
-        [
-            (
-                "CODEX_AR_UNINSTALL_PID",
-                std::process::id().to_string().into(),
-            ),
-            ("CODEX_AR_UNINSTALL_FOLDER", folder.into()),
-        ],
-    )
-    .ok()
 }
 /// The kept script's uninstall, for the installation at `home` and no other.
 fn plan(home: &Path, script: &Path, flow: &Flow) -> io::Result<Spawn> {
@@ -201,11 +157,11 @@ pub fn refused() -> i32 {
 /// What the entry does to the PC. A test's only writes it down.
 trait Acts {
     fn refuse(&mut self, home: &Path, where_: &str) -> i32;
-    fn start(&mut self, copy: &Spawn) -> io::Result<()>;
+    fn start(&mut self, copy: Temporary) -> io::Result<()>;
     fn wait(&mut self, parent: u32);
     /// The window's code, or nothing where it was closed before its run.
     fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>>;
-    fn tidy(&mut self, folder: &Path, temp: &Path);
+    fn tidy(&mut self, folder: &Path, temp: &Path) -> io::Result<()>;
 }
 fn start_copy(
     plan: &Spawn,
@@ -221,20 +177,8 @@ impl Acts for Windows {
     fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
         refuse(home, where_)
     }
-    fn start(&mut self, copy: &Spawn) -> io::Result<()> {
-        start_copy(
-            copy,
-            |plan| {
-                SystemStarter
-                    .launch(plan)
-                    .map(|child| child.id())
-                    .map_err(|e| match e {
-                        SpawnError::Os(e) => e,
-                        other => io::Error::other(other),
-                    })
-            },
-            installer::allow_foreground,
-        )
+    fn start(&mut self, copy: Temporary) -> io::Result<()> {
+        start_copy(copy.plan(), |_| copy.launch(), installer::allow_foreground)
     }
     fn wait(&mut self, parent: u32) {
         car_platform::setup::wait_parent(parent)
@@ -248,10 +192,8 @@ impl Acts for Windows {
         .map(|end| end.code)
         .map_err(|e| io::Error::other(e.to_string()))
     }
-    fn tidy(&mut self, folder: &Path, temp: &Path) {
-        if let Some(plan) = cleanup(folder, temp) {
-            let _ = SystemStarter.launch(&plan);
-        }
+    fn tidy(&mut self, _: &Path, temp: &Path) -> io::Result<()> {
+        removal::finish(temp)
     }
 }
 
@@ -274,7 +216,7 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
         if kept(beside, Path::new(named)).is_none() {
             return pc.refuse(beside, named);
         }
-        return match copy(exe, beside, temp, |spawn| pc.start(spawn)) {
+        return match Temporary::prepare(exe, beside, temp).and_then(|copy| pc.start(copy)) {
             Ok(()) => 0,
             Err(e) => pc.refuse(beside, &crate::lines::windows(&e)),
         };
@@ -285,7 +227,7 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
     };
     pc.wait(parent as u32);
     let code = pc.show(&home, &script);
-    pc.tidy(beside, temp);
+    let _ = pc.tidy(beside, temp);
     code.map_or(1, |code| code.unwrap_or(0))
 }
 
@@ -296,6 +238,7 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
     struct Told {
         said: Vec<String>,
         copy: Vec<String>,
+        held: Option<Temporary>,
         blocked: bool,
         code: Option<i32>,
     }
@@ -309,13 +252,15 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
                 .push(format!("refuse {} {where_}", home.display()));
             1
         }
-        fn start(&mut self, copy: &Spawn) -> io::Result<()> {
+        fn start(&mut self, copy: Temporary) -> io::Result<()> {
             if self.blocked {
                 return Err(io::Error::from_raw_os_error(5));
             }
-            self.copy = copy.argv().to_vec();
-            let folder = Path::new(&copy.argv()[0]).parent().unwrap();
-            assert!(format!("{copy:?}").contains(&format!("cwd: Some({folder:?})")));
+            self.copy = copy.plan().argv().to_vec();
+            let plan = copy.plan();
+            let folder = Path::new(&plan.argv()[0]).parent().unwrap();
+            assert!(format!("{plan:?}").contains(&format!("cwd: Some({folder:?})")));
+            self.held = Some(copy);
             Ok(())
         }
         fn wait(&mut self, parent: u32) {
@@ -325,8 +270,9 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
             self.said.push(format!("show {}", script.display()));
             Ok(self.code)
         }
-        fn tidy(&mut self, folder: &Path, _: &Path) {
-            self.said.push(format!("tidy {}", folder.display()))
+        fn tidy(&mut self, folder: &Path, _: &Path) -> io::Result<()> {
+            self.said.push(format!("tidy {}", folder.display()));
+            Err(io::ErrorKind::PermissionDenied.into())
         }
     }
     let temp = Folder::fresh(
@@ -493,38 +439,6 @@ fn only_the_kept_script_and_the_direct_copy_qualify() {
 }
 
 #[test]
-fn cleanup_only_passes_the_direct_copy_through_the_environment() {
-    let folder = crate::contracts::scratch("tidy");
-    let temp = &folder.path;
-    let copy = temp.join(format!("{PREFIX}reader's copy"));
-    let foreign = temp.join("other");
-    let nested = foreign.join(format!("{PREFIX}copy"));
-    fs::create_dir(&copy).unwrap();
-    fs::create_dir_all(&nested).unwrap();
-    assert!(cleanup(&nested, temp).is_none());
-    assert!(cleanup(&foreign, temp).is_none());
-    let plan = cleanup(&copy, temp).unwrap();
-    assert_eq!(
-        Path::new(&plan.argv()[0]),
-        car_platform::setup::system_directory()
-            .unwrap()
-            .join(r"WindowsPowerShell\v1.0\powershell.exe")
-    );
-    assert_eq!(plan.flags() & 0x08000018, 0x08000000);
-    assert_ne!(plan.flags() & car_platform::spawn::CREATE_NO_WINDOW, 0);
-    assert_eq!(plan.argv().last().unwrap(), TIDY);
-    assert!(TIDY.contains("(Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*'"));
-    assert!(TIDY.contains("(Split-Path -Parent $f) -eq $t"));
-    assert!(plan.argv().iter().all(|s| !s.contains("reader's copy")));
-    let env = plan.env().unwrap();
-    assert!(env.contains(&("CODEX_AR_UNINSTALL_FOLDER".into(), copy.into_os_string())));
-    assert!(env.contains(&(
-        "CODEX_AR_UNINSTALL_PID".into(),
-        std::process::id().to_string().into()
-    )));
-}
-
-#[test]
 fn only_the_started_copy_gets_foreground_rights() {
     let folder = crate::contracts::scratch("foreground");
     let temp = &folder.path;
@@ -532,9 +446,9 @@ fn only_the_started_copy_gets_foreground_rights() {
     fs::write(&exe, "sample").unwrap();
     for blocked in [false, true] {
         let mut grant = None;
-        let result = copy(&exe, temp, temp, |plan| {
+        let result = Temporary::prepare(&exe, temp, temp).and_then(|copy| {
             start_copy(
-                plan,
+                copy.plan(),
                 |p| {
                     assert_eq!(p.argv()[1], "--uninstall-from");
                     if blocked {
