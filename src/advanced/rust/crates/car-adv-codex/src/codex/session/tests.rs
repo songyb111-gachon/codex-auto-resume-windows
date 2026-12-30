@@ -84,3 +84,201 @@ fn a_reader_that_panics_ends_as_a_closed_stream() {
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
     ));
 }
+
+/// A world where nothing may be asked but where a folder is: `gone` is nowhere.
+struct Nowhere;
+
+impl car_codex::system::System for Nowhere {
+    fn env(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn processes_named(&self, _: &[&str], _: &[&str]) -> Result<Vec<Value>, Error> {
+        unreachable!()
+    }
+    fn resource_users(&self, _: &[String]) -> Result<Vec<Value>, Error> {
+        unreachable!()
+    }
+    fn process_identity(&self, _: &Value) -> Result<Value, Error> {
+        unreachable!()
+    }
+    fn signer(&self, _: &str) -> Result<String, Option<&'static str>> {
+        Err(None)
+    }
+    fn own_pid(&self) -> i64 {
+        1
+    }
+    fn monotonic(&self) -> f64 {
+        0.0
+    }
+    fn resolve(&self, text: &str) -> Option<String> {
+        (text != "gone").then(|| text.to_owned())
+    }
+    fn restart_manager_available(&self) -> bool {
+        unreachable!()
+    }
+    fn package_roots(&self, _: &str) -> Result<Vec<String>, Error> {
+        unreachable!()
+    }
+}
+
+fn backend() -> Backend {
+    let exe = r"C:\no-such-folder\codex.exe";
+    Backend::new(Arc::new(Nowhere), r"C:\home", exe, false, "0.6.31")
+}
+
+fn nowhere() -> Session {
+    Session::new(backend(), Some(Measurement::M1), None, Vec::new()).unwrap()
+}
+
+fn answer(text: &str) -> Map {
+    let Value::Object(found) = &car_machine::json::from_str(text).unwrap() else {
+        unreachable!()
+    };
+    found.clone()
+}
+
+#[test]
+fn a_failure_of_core_keeps_its_class_and_a_refusal_its_code() {
+    for (error, class, text) in [
+        (Error::Adapter("some_code"), "AdapterError", "some_code"),
+        (Error::Os, "OSError", "OSError"),
+        (
+            Error::Python("OverflowError"),
+            "OverflowError",
+            "OverflowError",
+        ),
+        (Error::Sqlite, "Error", "Error"),
+        (Error::unavailable(), "SourceError", "SourceError"),
+        (Error::history_not_yet(), "HistoryNotYet", "HistoryNotYet"),
+    ] {
+        let failure = SessionError::from(error);
+        assert_eq!((failure.class(), failure.text()), (class, text));
+        assert_eq!(failure.method(), None);
+    }
+    for (failure, said) in [
+        (FaultKind::Io.into(), "OSError"),
+        (SessionError::Adapter("code"), "AdapterError: code"),
+        (
+            SessionError::Refused,
+            "SessionRefused: method not permitted for this session",
+        ),
+        (
+            SessionError::ByCodex {
+                method: "planted".into(),
+                code: Some(7),
+            },
+            "RefusedByCodex: protocol_request_failed",
+        ),
+    ] {
+        assert_eq!(failure.to_string(), said);
+    }
+}
+
+#[test]
+fn a_session_of_both_kinds_or_none_and_a_closed_pipe_are_bad_values() {
+    let bad = SessionError::Raised("ValueError");
+    let both = (Some(Measurement::M1), Some("headless_run"));
+    for (measurement, capability) in [both, (None, None)] {
+        let made = Session::new(backend(), measurement, capability, Vec::new());
+        assert_eq!(made.err(), Some(bad.clone()));
+    }
+    let closed: Input = Arc::default();
+    assert_eq!(write_line(&closed, &Value::Null), Err(bad));
+}
+
+#[test]
+fn an_engine_that_does_not_start_is_the_systems_failure() {
+    let mut session = nowhere();
+    assert_eq!(session.start(), Err(SessionError::Raised("OSError")));
+    assert!(session.process.is_none());
+}
+
+const READER: &str = "CAR_TEST_GREETED";
+
+/// The program that reads the requests, in its own process: its exit code says how many lines came.
+#[test]
+fn greeted_reader() {
+    let Ok(role) = std::env::var(READER) else {
+        return;
+    };
+    let wanted = if role == "leaves" { 1 } else { usize::MAX };
+    let lines = std::io::stdin().lines().take(wanted);
+    std::process::exit(20 + lines.map(Result::unwrap).count() as i32);
+}
+
+/// `initialize` answered with `reply` while its reader stays, or after it left: how it ended, and the lines read.
+#[cfg(test)]
+fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
+    use car_platform::spawn::{Spawn, Stream, SystemStarter};
+    let program = std::env::current_exe().unwrap();
+    let mut env: Vec<_> = std::env::vars_os().collect();
+    env.push((READER.into(), if stays { "stays" } else { "leaves" }.into()));
+    let spawn = Spawn::new(vec![
+        program.to_str().unwrap().to_owned(),
+        "session::tests::greeted_reader".into(),
+    ])
+    .with_env(env)
+    .with_streams(Stream::Piped, Stream::Null, Stream::Null);
+    let mut child = SystemStarter.start_listed(&spawn).unwrap();
+    let mut session = nowhere();
+    *session.input.lock().unwrap() = child.stdin.take();
+    let (send, receive) = sync_channel(1);
+    session.responses = Some(receive);
+    let answer = answer(&format!(r#"{{"id":1,"result":{reply}}}"#));
+    let served = std::thread::spawn(move || {
+        let reply = || send.send(answer).unwrap();
+        let left = |child: &mut car_platform::spawn::Child| child.wait().unwrap().code().unwrap();
+        let code = if stays {
+            reply();
+            left(&mut child)
+        } else {
+            let code = left(&mut child);
+            reply();
+            code
+        };
+        code - 20
+    });
+    let done = session.hello();
+    drop(session);
+    (done, served.join().unwrap())
+}
+
+#[test]
+fn a_greeting_that_fails_says_why() {
+    let elsewhere = SessionError::Adapter("protocol_home_mismatch");
+    let os = SessionError::Raised("OSError");
+    for (reply, expected) in [
+        ("7", elsewhere.clone()),
+        (r#"{"codexHome":"C:\\other"}"#, elsewhere.clone()),
+        ("{}", elsewhere),
+        (r#"{"codexHome":7}"#, SessionError::Raised("TypeError")),
+        (r#"{"codexHome":"gone"}"#, os.clone()),
+    ] {
+        assert_eq!(greeted(reply, true), (Err(expected), 1), "{reply}");
+    }
+    let home = r#"{"codexHome":"C:\\HOME"}"#;
+    assert_eq!(greeted(home, true), (Ok(()), 2));
+    // the pipe broke after the greeting was answered
+    assert_eq!(greeted(home, false), (Err(os), 1));
+}
+
+#[test]
+fn an_answer_that_does_not_come_keeps_its_word() {
+    let gone = Err(SessionError::Adapter("protocol_unavailable"));
+    let mut session = nowhere();
+    assert_eq!(session.receive_within("m", 1, None, 0.05), gone);
+    let (send, receive) = sync_channel(4);
+    session.responses = Some(receive);
+    assert_eq!(session.receive_within("m", 1, None, 0.05), gone);
+    let late = Err(SessionError::Adapter("protocol_timeout"));
+    assert_eq!(session.receive_within("m", 1, None, 0.0), late);
+    send.send(answer(r#"{"id":1,"error":{"code":-32600}}"#))
+        .unwrap();
+    let by_codex = SessionError::ByCodex {
+        method: "m".into(),
+        code: Some(-32600),
+    };
+    assert_eq!(session.receive_within("m", 1, None, 5.0), Err(by_codex));
+    drop(send);
+    assert_eq!(session.receive_within("m", 1, None, 5.0), gone);
+}

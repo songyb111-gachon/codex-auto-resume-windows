@@ -17,6 +17,8 @@ mod toml;
 
 use std::path::{Path, PathBuf};
 
+use car_machine::lax::FaultKind;
+
 use crate::state::seam::Tokens;
 pub use crate::state::seam::accounts::{LIMIT, RECURSION};
 
@@ -35,7 +37,34 @@ pub const TEMPORARY_STALE: f64 = 60.0;
 /// too, so how deeply nested a config may be before it is a RecursionError depends on who asked (AUDIT-v0628).
 pub const FRAMES: usize = 3;
 
-/// What the reference raises, by its class (`AuthFileError` for a sign-in file that cannot be read, is not one Codex
+/// What went wrong with the saved accounts or the sign-in file: a refusal of our own, or a shared kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    SignIn,
+    Profile,
+    Locked,
+    Shared(FaultKind),
+}
+
+impl Kind {
+    /// The one name it has outside.
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::SignIn => "AuthFileError",
+            Self::Profile => "ProfileError",
+            Self::Locked => "Locked",
+            Self::Shared(kind) => kind.class(),
+        }
+    }
+}
+
+impl From<FaultKind> for Kind {
+    fn from(kind: FaultKind) -> Self {
+        Self::Shared(kind)
+    }
+}
+
+/// A failure by its outside name, with its words (`AuthFileError` for a sign-in file that cannot be read, is not one Codex
 /// writes, or could not be put in place; `OSError` for any other operating system error; `ValueError`,
 /// `UnicodeDecodeError`, `RecursionError` and the rest for what goes on through every `except OSError`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,12 +81,20 @@ impl Fault {
         }
     }
 
+    pub fn of(kind: impl Into<Kind>, message: &str) -> Fault {
+        Fault::new(kind.into().class(), message)
+    }
+
+    pub fn is(&self, kind: impl Into<Kind>) -> bool {
+        self.class == kind.into().class()
+    }
+
     pub fn auth(message: &str) -> Fault {
-        Fault::new("AuthFileError", message)
+        Fault::of(Kind::SignIn, message)
     }
 
     pub fn os(error: &std::io::Error) -> Fault {
-        Fault::new("OSError", &error.to_string())
+        Fault::of(FaultKind::Io, &error.to_string())
     }
 
     /// Whether `except OSError` catches it: OSError and its subclasses (AuthFileError, ProfileError, Locked,
@@ -100,6 +137,8 @@ impl std::fmt::Display for Fault {
     }
 }
 
+impl std::error::Error for Fault {}
+
 /// Whether the C runtime's `open` says ENOENT for this error (FileNotFoundError): what `_dosmaperr` maps to it.
 fn not_found(error: &std::io::Error) -> bool {
     matches!(
@@ -132,8 +171,8 @@ pub fn store_mode_at(codex_home: &Path, frames: usize) -> Result<Option<&'static
     let text = match read_text(&codex_home.join(CONFIG)) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
-            return Err(Fault::new(
-                "UnicodeDecodeError",
+            return Err(Fault::of(
+                FaultKind::Decoding,
                 "'utf-8' codec can't decode the config",
             ));
         }
@@ -145,11 +184,13 @@ pub fn store_mode_at(codex_home: &Path, frames: usize) -> Result<Option<&'static
         Ok(Some(toml::Found::Str(mode))) => Ok(MODES.into_iter().find(|each| *each == mode)),
         Ok(Some(toml::Found::Other)) => Ok(None),
         Err(toml::Error::Decode) => Ok(None),
-        Err(toml::Error::Recursion) => Err(Fault::new(
-            "RecursionError",
+        Err(toml::Error::Recursion) => Err(Fault::of(
+            FaultKind::NestingLimit,
             "maximum recursion depth exceeded",
         )),
-        Err(toml::Error::Index) => Err(Fault::new("IndexError", "list index out of range")),
+        Err(toml::Error::Index) => {
+            Err(Fault::of(FaultKind::OutOfBounds, "list index out of range"))
+        }
     }
 }
 
@@ -159,7 +200,7 @@ pub fn usable(codex_home: &Path) -> Result<&'static str, Fault> {
     // The audit's F7 (seat fixb): a config that is not UTF-8 is one that cannot be read - UNREADABLE, so a switch is
     // refused with its code; the tag let UnicodeDecodeError out of `usable`.
     let mode = match store_mode_at(codex_home, FRAMES + 2) {
-        Err(fault) if fault.class == "UnicodeDecodeError" => return Ok(UNREADABLE),
+        Err(fault) if fault.is(FaultKind::Decoding) => return Ok(UNREADABLE),
         found => found?,
     };
     Ok(match mode {
@@ -180,7 +221,7 @@ pub fn usable(codex_home: &Path) -> Result<&'static str, Fault> {
 pub fn check(data: &[u8]) -> Result<Vec<u8>, Fault> {
     crate::state::seam::accounts::check(data).map_err(|failure| {
         if failure.0 == RECURSION {
-            Fault::new("RecursionError", RECURSION)
+            Fault::of(FaultKind::NestingLimit, RECURSION)
         } else {
             Fault::auth(&failure.0)
         }
@@ -458,7 +499,7 @@ impl Scratch {
         let path = self.path.clone().unwrap_or_default();
         self.after = match read(&path) {
             Ok(found) => Some(found),
-            Err(fault) if fault.class == "AuthFileError" => None,
+            Err(fault) if fault.is(Kind::SignIn) => None,
             Err(fault) => return Err(fault),
         };
         let mut removed = remove_tree(&path);
