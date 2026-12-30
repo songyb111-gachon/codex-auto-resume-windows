@@ -1,5 +1,6 @@
 //! Keep the database gates in step with saved settings and managed policy.
 use super::*;
+use car_machine::lax::Decode;
 
 impl App {
     /// A settings change (including removal) during a long look must be
@@ -23,14 +24,11 @@ impl App {
         let result = crate::fail::guarded(|| {
             let file = self.paths.path(Which::SettingsFile);
             let _lock = car_policy::settings::hold(file)
-                .map_err(|_| Fault::named("OSError", "settings busy"))?;
+                .map_err(|_| Fault::new(FaultKind::Io, "settings busy"))?;
             let saved = car_policy::settings::read(&*self.os, file)
-                .map_err(|_| Fault::named("OSError", "settings unreadable"))?;
+                .map_err(|_| Fault::new(FaultKind::Io, "settings unreadable"))?;
             let values = managed::clamp(&saved, &self.managed);
-            store.set_observe_only(matches!(
-                values.get("observe_only"),
-                Some(Value::Bool(true))
-            ))?;
+            store.set_observe_only(observes_only(&values))?;
             Ok(())
         });
         if let Err(failed) = result {
@@ -58,10 +56,38 @@ impl App {
     }
 }
 
+/// A switch of the settings in force that is exactly on or off. Anything else there is neither, as is no cell at all.
+fn switch(key: keys::SettingKey<bool>, settings: &Map) -> Option<bool> {
+    key.lookup(settings).and_then(bool::decode)
+}
+
+pub(super) fn observes_only(settings: &Map) -> bool {
+    switch(keys::observe_only(), settings) == Some(true)
+}
+
+/// The person's own quiet hours, cell by cell as they were stored.
+pub(super) fn quiet_hours(stored: &Map) -> [Option<&car_machine::json::Value>; 3] {
+    [
+        keys::quiet_hours_start().lookup(stored),
+        keys::quiet_hours_end().lookup(stored),
+        keys::quiet_hours_days().lookup(stored),
+    ]
+}
+
+/// The sound of a notice that needs the person.
+pub(super) fn sounds(settings: &Map) -> bool {
+    switch(keys::needs_you_sound(), settings) == Some(true)
+}
+
+/// Only an icon turned off is not drawn: a cell that says nothing draws it.
+pub(super) fn hides_icon(settings: &Map) -> bool {
+    switch(keys::show_tray(), settings) == Some(false)
+}
+
 /// `codex_exe or self.settings.get("codex_exe")`: the watcher has no argument; a setting that is text and not empty.
 pub(super) fn codex_exe_setting(settings: &Map) -> Option<String> {
-    settings
-        .get("codex_exe")
+    keys::codex_exe()
+        .lookup(settings)
         .and_then(crate::join::text)
         .filter(|found| !found.is_empty())
         .map(str::to_owned)

@@ -65,7 +65,7 @@ fn tray_early_failure_replaces_even_the_first_popup_read() {
                 shared.snapshot = Some(Map::from([("waiting".into(), 1.into())]));
             }
         }
-        publish(&popup, &events, 0, || Err(Fault::named("StoreError", "")));
+        publish(&popup, &events, 0, || Err(Fault::new(FaultKind::Store, "")));
         let Some(Value::Object(event)) = &events.next(std::time::Duration::ZERO) else {
             panic!("unavailable event missing")
         };
@@ -107,7 +107,7 @@ impl App {
             let look = self.tray_control.look(store)?;
             let snapshot = car_surface::tray::model::Counts::try_of(
                 &look.pending,
-                look.disabled.as_ref().map_err(|_| "StoreError"),
+                look.disabled.as_ref().map_err(|_| FaultKind::Store.class()),
                 car_machine::lax::Lax::Typed(look.settings.enabled),
                 &look.marks,
             )
